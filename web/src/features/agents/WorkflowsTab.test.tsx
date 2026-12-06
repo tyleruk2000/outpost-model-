@@ -236,6 +236,19 @@ it("offers Resume on an interrupted durable run, says what is on disk, and resum
   await waitFor(() => expect(posted).toEqual([{ journal: true }]));
 });
 
+it("offers Resume on a durable run a stopped lab left running, and says that this is the crash durable execution is for", async () => {
+  const { interrupted } = durableRuns;
+  const left = { ...interrupted, state: "running", ended: null, ended_detail: null, left_running: true } as unknown as RunRecord;
+  const posted: unknown[] = [];
+  durableOpen(left, { "notes.txt": [], "scratch-notes.txt": [] }, {
+    [`POST ${base}/runs/${left.id}/resume`]: (init: RequestInit | undefined) => { posted.push(JSON.parse(String(init?.body)));
+      return { status: 202, body: { ...durableOverview.runs[0], state: "running" } }; } });
+  draw(`/agents/workflows?run=${left.id}`);
+  expect(await screen.findByText(/The lab stopped while this run was going/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+  await waitFor(() => expect(posted).toEqual([{ journal: true }]));
+});
+
 it("draws which steps a resume replayed from the journal, what that saved, and the write made once", async () => {
   const { resumed } = durableRuns;
   durableOpen(resumed, durableRuns.notes);

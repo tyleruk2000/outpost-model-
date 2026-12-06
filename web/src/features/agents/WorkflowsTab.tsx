@@ -59,7 +59,9 @@ function DurableIdea() {
     <p className="ag-note">The lab’s journal is a small illustration. A real engine also keeps timers that survive a restart, retries failed steps with
       growing waits (back-off), lets workflow code change while runs are under way (versioning), and spreads work over many worker machines
       (<a href={TEMPORAL.href}>{TEMPORAL.label}</a>). None of that is here. How the lab interrupts: at the point you choose, the workflow raises an
-      exception that ends its thread, and the run’s in-memory state is dropped. It is the lab’s own process, not a separate process being killed.</p>
+      exception that ends its thread, and the run’s in-memory state is dropped. It is the lab’s own process, not a separate process being killed.
+      If the lab itself is closed or killed during a durable run, the run is left saved as running; when the lab starts again it shows Resume for
+      that run too, and the resume carries on from the journal in the same way.</p>
   </div>;
 }
 
@@ -212,7 +214,9 @@ function DurablePanel({ record }: { record: RunRecord }) {
   const lines = notes.data?.[file] ?? [];
   const keyed = lines.filter(l => l.endsWith(`[key ${key}]`)).length;
   const last = info.attempts.at(-1);
-  const canResume = record.state === "interrupted" || record.state === "stopped";
+  // A run saved as running that this lab is not running was left by a lab process that stopped mid-run.
+  const leftRunning = record.state === "running" && !!record.left_running;
+  const canResume = record.state === "interrupted" || record.state === "stopped" || leftRunning;
   return <section className="ag-block ag-stack" aria-labelledby="ag-durable">
     <h4 id="ag-durable">{copy ? "A copy resumed without the journal" : "Attempts, the journal and the write"}</h4>
     {copy && info.copy_of && <p className="note">This run is a copy of run {info.copy_of.slice(0, 8)}, started again from the top with no journal and no key check.
@@ -236,8 +240,11 @@ function DurablePanel({ record }: { record: RunRecord }) {
             ? `${lines.length} line${lines.length === 1 ? "" : "s"}: ${lines.length > 1 ? "the write was done again, because nothing checked for it" : "written once"}`
             : `${keyed} line${keyed === 1 ? "" : "s"} with this run’s key: ${keyed === 1 ? "written exactly once" : keyed ? "written more than once" : "not written"}`}</p></>}
     {canResume && <div className="ag-stack">
-      <p className="ag-note">{record.state === "interrupted" ? `Interrupted ${INTERRUPT_WORDS[record.settings.interrupt_at!]?.toLowerCase() ?? "at the chosen point"}.` : "Stopped."}
-        {" "}The run’s thread has ended and nothing of it is kept in memory; what is saved on disk is the record{copy ? "" : " and the journal"}.</p>
+      {leftRunning ? <p className="ag-note">The lab stopped while this run was going (it was closed, or its process was killed), so the saved record
+        still says running and nothing in the lab is running it now. This is the failure durable execution is for: Resume reads the record and the
+        journal from disk and carries on. A step that had started but not been journalled when the lab stopped is sent again.</p>
+        : <p className="ag-note">{record.state === "interrupted" ? `Interrupted ${INTERRUPT_WORDS[record.settings.interrupt_at!]?.toLowerCase() ?? "at the chosen point"}.` : "Stopped."}
+        {" "}The run’s thread has ended and nothing of it is kept in memory; what is saved on disk is the record{copy ? "" : " and the journal"}.</p>}
       <div className="ag-choices">
         <Explained action="agents.workflow.resume">
           {control => <button {...control} type="button" className="button button--primary" disabled={resume.isPending}
