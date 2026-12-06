@@ -84,7 +84,7 @@ with the text drawn on the page.
 | Panel | Program | Worked example: what the screen and the program both gave |
 | --- | --- | --- |
 | Tokens \* | `tokens` | 17 of 64 tokens; chosen token 7 has ID 11, "d" |
-| Embeddings | `embeddings` | Row 11 of the token table starts `0.0482, -0.0986, -0.0388`; adding position row 6 gives `0.0495, -0.0865, -0.043` |
+| Embeddings | `embeddings` | Row 11 of the token table starts 0.0482, -0.0986, -0.0388; adding position row 6 gives 0.0495, -0.0865, -0.043 |
 | Embeddings, nearest tokens | `neighbours` | Nearest to "d": "n" at similarity 0.6701, then "t" at 0.5692 |
 | Embeddings, vocabulary map | `vocab_map` | "d" sits at (0.3617, -0.0238) |
 | Attention \* | `attention_row` | Layer 1, head 1: "d" looks most at "T", 55% (0.5489), then "r", 34% |
@@ -94,7 +94,7 @@ with the text drawn on the page.
 | Which parts made the answer | `attribution` | For a space: the largest push up is layer 1's MLP, +2.16; the score adds up to 3.8386 |
 | Surprise \* | `surprise` | Opening of the validation text: mean 1.71 nats (2.47 bits), perplexity 5.55; a uniform guess would cost ln 30 = 3.40 |
 | Walkthrough | `trace_step` | The first operation, token lookup, gives the same 32 numbers as the Embeddings row above |
-| Step through \* | `generate` | With two parts switched off, seed 0, temperature 1: the same 20 token IDs, starting `2, 25, 2, 8` (" t a") |
+| Step through \* | `generate` | With two parts switched off, seed 0, temperature 1: the same 20 token IDs, starting 2, 25, 2, 8 (" t a") |
 | Compare A and B | `attention_grid`, `logit_lens`, `odds` | At step 90 a space is 67.5% likely; at step 30, 34.2% |
 
 ## Runs and Learning path
