@@ -90,6 +90,23 @@ describe("One step", () => {
     await waitFor(() => expect(snippets.at(-1)).toEqual({ ...body, train_steps: 3 }));
   });
 
+  it("says what a training step is, with this run's own sizes, before the controls", async () => {
+    const { all } = routes(() => ({ body: fromCheckpoint }));
+    fakeFetch(all);
+    renderAt(`/runs/${RUN}/one-step`);
+    const intro = await screen.findByRole("region", { name: "What one training step does" });
+    const stages = within(intro).getAllByRole("listitem").map(item => item.textContent);
+    expect(stages).toEqual([
+      "BatchTake 32 windows of 64 tokens from the training text.",
+      "ForwardThe model guesses each next token; the loss measures how wrong it was.",
+      "BackwardEvery weight gets a gradient: which way, and how strongly, to move to lower the loss.",
+      "UpdateAdamW moves every weight a small step, steered by its gradients so far; the learning rate sets how far. If the gradients' total size is over 1, they are all scaled down together to about 1 first.",
+    ]);
+    expect(intro).toHaveTextContent("This run is set to repeat it 300 times.");
+    const start = screen.getByRole("combobox", { name: "Start from" });
+    expect(intro.compareDocumentPosition(start) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("asks for the step, seed, steps and weight the address names", async () => {
     const { all, requests } = routes(() => ({ body: fromCheckpoint }));
     fakeFetch(all);
