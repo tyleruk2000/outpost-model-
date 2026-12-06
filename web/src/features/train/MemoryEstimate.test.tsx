@@ -31,6 +31,8 @@ describe("Train memory estimate", () => {
   it("shows the training subtotal, CPU runtime and separate disk, with expandable details", async () => {
     const user = userEvent.setup();
     renderWithApp(<Estimate {...props} />);
+    // The breakdown is one action away under the estimate (changed on purpose).
+    await user.click(screen.getByText("Memory and saved files", { selector: "summary" }));
     const memory = screen.getByRole("region", { name: "Memory and saved files" });
     expect(within(memory).getByText("Training on MPS")).toBeVisible();
     expect(within(memory).getByText("4.0 kB")).toBeVisible();
@@ -73,9 +75,10 @@ describe("Train memory estimate", () => {
     expect(screen.getByText("71 kB")).toBeVisible();
   });
 
-  it("does not display a cache amount for noncausal GPT", () => {
+  it("does not display a cache amount for noncausal GPT", async () => {
     const memory = { ...estimate.memory, inference: { device: "cpu" as const, weight_bytes: 1000 } };
     renderWithApp(<Estimate {...props} estimate={{ ...estimate, memory }} />);
+    await userEvent.click(screen.getByText("Memory and saved files", { selector: "summary" }));
     expect(screen.getByText(/No key-value cache payload is included in this estimate/)).toBeVisible();
     expect(screen.getByText(/When the model runs without a cache, it recomputes the whole context/)).toBeVisible();
     expect(screen.queryByText("1.5 kB")).not.toBeInTheDocument();

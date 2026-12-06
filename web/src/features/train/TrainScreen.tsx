@@ -121,7 +121,8 @@ function TrainSettings({ admission, experiments = false }: { admission: EncoderA
     {!experiments && id === "gpt" && <p><Link to="/microscope">Open Model microscope</Link> to follow a saved model from text to updated weights.</p>}
     {!experiments && kind?.id === "gpt" && <RunTrainingByHand stage="training" />}
     {!experiments && id === "gpt" && <p><Link to="/ngram">Open the N-gram lab</Link> to learn how a count table predicts the next token.</p>}
-    {id === "gpt" && <>
+    {id === "gpt" && <details className="train__deeper">
+      <summary>Go deeper: the code behind training, and tools outside the lab</summary>
       <SeeElsewhere topic="training" />
       <div className="explain-pair">
         {experiments ? <ExplainPanel topic="experiments" /> : <>
@@ -131,7 +132,7 @@ function TrainSettings({ admission, experiments = false }: { admission: EncoderA
         </>}
         <ExplainPanel topic="break_it" />
       </div>
-    </>}
+    </details>}
   </Page>;
 }
 

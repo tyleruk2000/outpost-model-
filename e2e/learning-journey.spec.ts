@@ -135,6 +135,8 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
     await page.getByRole("combobox", { name: "Dataset" }).selectOption(datasetId);
     await page.getByRole("combobox", { name: "Tokeniser" }).selectOption(tokeniserId);
     await page.getByRole("button", { name: "Tiny", exact: true }).click();
+    // Every setting past the dataset, tokeniser and preset is one action away (changed on purpose).
+    await page.locator("summary", { hasText: "Every setting, one line each" }).click();
     await page.getByRole("combobox", { name: "Device" }).selectOption("cpu");
     await page.getByRole("textbox", { name: "Training steps" }).fill("5000");
     await page.getByRole("button", { name: "Start training", exact: true }).click();

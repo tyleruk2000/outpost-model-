@@ -92,6 +92,8 @@ async function startTinyRun(page: Page, dataset: string, steps: number, tokenise
   await choose(page.getByRole("combobox", { name: "Dataset" }), `${dataset} \\(`);
   await expect(page.getByRole("combobox", { name: "Tokeniser" })).toContainText(tokeniser);
   await page.getByRole("button", { name: "Tiny" }).click();
+  // Every setting past the dataset, tokeniser and preset is one action away (changed on purpose).
+  await page.locator("summary", { hasText: "Every setting, one line each" }).click();
   await page.getByRole("textbox", { name: "Training steps" }).fill(String(steps));
   await page.getByRole("button", { name: "Start training", exact: true }).click();
   await expect(page).toHaveURL(/\/runs\/[0-9a-f]+$/);

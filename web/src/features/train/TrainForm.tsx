@@ -89,6 +89,10 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
   const [typed, setTyped] = useState<FormValues>(() =>
     Object.fromEntries(fields.map((field) => [field.name, params.get(field.name) ?? initialValue(field)])),
   );
+  // Every setting past the dataset, tokeniser and preset is one action away, so the form
+  // opens on what to choose and Start. A link that sets one of them opens them all.
+  const [moreOpened, setMoreOpened] = useState(() =>
+    fields.some((field) => field.name !== "dataset_id" && field.name !== "tokeniser_id" && params.has(field.name)));
 
   const start = useMutation({
     mutationFn: startRun,
@@ -342,6 +346,12 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
     </fieldset>
   );
 
+  // Shown whenever one of them needs attention or the address names one (`#field`).
+  const inMore = new Set([...groups.filter((group) => group !== inputGroup).flatMap((group) => group.fields), ...switches].map((field) => field.name));
+  const moreNeeded = Object.keys(problems).some((name) => inMore.has(name)) || (refusedField !== null && inMore.has(refusedField))
+    || [...inMore].some((name) => `#${encodeURIComponent(trainFieldId(name))}` === hash);
+  const moreOpen = moreOpened || moreNeeded;
+
   return (
     <form className="train" ref={form} onSubmit={submit} noValidate>
       <div className="train__setup">
@@ -405,6 +415,11 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
           updating={updatingEstimate}
         />
       </div>
+      <details className="train__more" open={moreOpen} onToggle={(event) => setMoreOpened(event.currentTarget.open)}>
+        <summary className="train__more-summary">
+          <span className="train__more-title">Every setting, one line each</span>
+          <span className="train__more-hint">The preset filled them all in. Inside: {groups.filter((group) => group !== inputGroup).map((group) => group.title.toLowerCase()).join(", ")}{switches.length ? ", the learning-rate schedule and Break it" : ""}, with a picture of how a layer fits into a prediction. Each setting’s full explanation is behind its ? button.</span>
+        </summary>
       <div className="train__groups">
         {kind.id === "gpt" && <TrainingDiagrams layers={shapeValues.n_layer} heads={number("n_head")} width={shapeValues.n_embd} context={shapeValues.block_size} steps={shapeValues.steps} vocabSize={tokeniser?.vocab_size} values={values} tokeniser={tokeniser} />}
         {groups.filter(group => group !== inputGroup).map(fieldGroup)}
@@ -414,6 +429,7 @@ export function TrainForm({ kind, datasets, notReady, tokenisers }: TrainFormPro
               ? [`${fields.find(field => field.name === name)?.label ?? name}: ${problems[name]}`] : [])} />}
         <BreakIt fields={switches} values={values} onChange={change} idPrefix={formId} />
       </div>
+      </details>
     </form>
   );
 }

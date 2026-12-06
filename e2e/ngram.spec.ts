@@ -155,6 +155,8 @@ test("fit, inspect and compare a count model on the same held-back IDs", async (
     await expect(main.getByRole("combobox", { name: "Dataset", exact: true })).toHaveValue(dataset);
     await expect(main.getByRole("combobox", { name: "Tokeniser", exact: true })).toHaveValue(tokeniser);
     await button("Tiny").click();
+    // Every setting past the dataset, tokeniser and preset is one action away (changed on purpose).
+    await main.locator("summary", { hasText: "Every setting, one line each" }).click();
     await main.getByRole("combobox", { name: "Device" }).selectOption("cpu");
     await main.getByRole("textbox", { name: "Training steps", exact: true }).fill("4");
     await press(button("Start training"));
