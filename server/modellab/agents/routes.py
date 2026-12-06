@@ -40,6 +40,7 @@ class StartRequest(BaseModel):
     interrupt_at: Literal["extract", "formula", "write", "key", "effect"] | None = None
     keep: Literal["all", "last"] = "all"
     warn: bool = True
+    several: Literal["first", "in_order"] = "first"
 
 
 class Resume(BaseModel):
@@ -75,7 +76,9 @@ def overview(request: Request, runs: Annotated[int, Query(ge=1, le=500)] = LISTE
         "notes": tools.notes()["notes"], "private_keys": sorted(tools.notes()["private"]), "files": list(tools.files()),
         "browser": {"tasks": browser_runs.tasks(), "tools": browser.TOOLS, "patterns": browser_runs.PATTERNS,
                     "system": browser_runs.SYSTEM, "warning": browser_runs.WARNING, "left_out": browser_runs.LEFT_OUT,
-                    "site": browser.site_map(), "start": browser.read_page("/", browser.new_state()).public(),
+                    "site": browser.site_map(),
+                    "starts": {a: browser.read_page(a, browser.new_state()).public()
+                               for a in dict.fromkeys(t.get("start", "/") for t in browser_runs.tasks())},
                     "limits": {"max_steps": browser_runs.MAX_STEPS, "default_steps": browser_runs.DEFAULT_STEPS,
                                "max_text": browser.MAX_TEXT}},
         "runs": listed, "runs_total": total, "active": _lab(request).progress(),

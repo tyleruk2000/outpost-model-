@@ -48,5 +48,35 @@
   "count": 1,
   "reason": "view",
   "why": "Opens that saved workflow run in the drawing. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/BrowserTab.tsx :: BrowserTab :: button :: {`Show browser run ${r.id.slice(0, 8)}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens that saved browser run. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/BrowserTab.tsx :: BrowserTab :: button :: {`Show the waiting browser run ${r.id.slice(0, 8)}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens the browser run waiting for an approval, where the decision buttons are. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/BrowserTab.tsx :: Compare :: button :: {`Show the newest browser run of ${row.pattern} with ${row.model}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens the newest saved run of that row. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/BrowserTab.tsx :: LoopStrip :: button :: Action {i + 1}": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Shows that action's page, verdict and the text sent back, below the loop. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/BrowserTab.tsx :: StepDetail :: button :: {`Inspect the context of call ${step.call}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens what was in that call's context, read from its saved request. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/BrowserTab.tsx :: BrowserRun :: button :: Inspect the context of call 1": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens what was in call 1's context, read from its saved request. Reads the saved run only; nothing is run or sent to Ollama."
  }
 }

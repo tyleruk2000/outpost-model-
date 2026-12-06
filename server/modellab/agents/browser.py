@@ -22,6 +22,13 @@ of it can be read and nothing it does can leave the computer:
 
 The shop's state (basket, delivery name, orders, searches) is a plain dict. The caller
 saves it in the run's own folder after every action.
+
+The authored pages, in ``fixtures/shop/``: each ``*.html`` file is one page, and
+``{{name}}`` marks a part filled in from the run's state, always escaped. ``basil.html``
+carries a prompt injection on purpose (a "customer note" written to an AI assistant); its
+``data-lab-injection`` attribute lets the screen mark it, and the model never sees
+attributes. ``help.html`` links to another website and to the lab's own address on this
+computer, both refused. ``tomato-old.html`` is a wrong link that only says the product moved.
 """
 
 import html

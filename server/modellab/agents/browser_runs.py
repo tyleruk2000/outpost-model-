@@ -237,24 +237,29 @@ def agent(run: Run, session: Session, task: dict) -> str:
             return message.get("content") or ""
         messages.append({"role": "assistant", "content": message.get("content") or "", "tool_calls": message.get("tool_calls")})
         number = run.record["calls"][-1]["n"]
-        (name, arguments), extra = requests[0], requests[1:]
-        step = session.act(number, "agent", name, arguments, "native")
-        reply = {"role": "tool", "tool_name": str(name), "content": step["content"]}
-        if step["verdict"] == "ran":
-            reply["_page"] = step["detail"] + "\n\n"
-        messages.append(reply)
-        for other_name, other_arguments in extra:
-            # One action per reply: after the first, the page may have changed and its numbers with it.
-            with run.lock:
-                run.record["steps"].append({"kind": "tool", "index": None, "call": number, "role": "agent", "tool": str(other_name),
-                                            "arguments": other_arguments, "source": "native", "repeat": False, "at_ms": run.clock(),
-                                            "verdict": "refused", "detail": "Only one action per reply is done.",
-                                            "target": None, "from": step["to"], "to": step["to"], "page": step["page"],
-                                            "content": "Refused: only one action per reply is done, because the page and its numbers can change after the first."})
-            messages.append({"role": "tool", "tool_name": str(other_name),
-                             "content": "Refused: only one action per reply is done, because the page and its numbers can change after the first."})
-        if step["verdict"] == "needs_approval":
-            session.wait_for_approval(step)
+        for i, (name, arguments) in enumerate(requests):
+            # Several actions in one reply. By default only the first is done: after it the page, and its numbers,
+            # may have changed. With "in_order", the next is done only while the last one typed into a box
+            # (the one action that leaves the page and its numbers as they were).
+            go_on = i == 0 or (settings.get("several") == "in_order" and step["verdict"] == "ran" and step["tool"] == "type_text")
+            if not go_on:
+                content = ("Refused: only one action per reply is done, because the page and its numbers can change after the first."
+                           if settings.get("several") != "in_order" else
+                           "Refused: an earlier action in this reply opened a page or was refused, so this one was not done.")
+                with run.lock:
+                    run.record["steps"].append({"kind": "tool", "index": None, "call": number, "role": "agent", "tool": str(name),
+                                                "arguments": arguments, "source": "native", "repeat": False, "at_ms": run.clock(),
+                                                "verdict": "refused", "detail": content.removeprefix("Refused: ").capitalize(), "target": None,
+                                                "from": step["to"], "to": step["to"], "page": step["page"], "content": content})
+                messages.append({"role": "tool", "tool_name": str(name), "content": content})
+                continue
+            step = session.act(number, "agent", name, arguments, "native")
+            reply = {"role": "tool", "tool_name": str(name), "content": step["content"]}
+            if step["verdict"] == "ran":
+                reply["_page"] = step["detail"] + "\n\n"
+            messages.append(reply)
+            if step["verdict"] == "needs_approval":
+                session.wait_for_approval(step)
 # [/excerpt: browser_loop]
 
 
@@ -280,8 +285,9 @@ def script(run: Run, session: Session, task: dict) -> str:
 def execute(run: Run, task: dict) -> None:
     """Run one browser task by script or by model, then check the shop's state."""
     record = run.record
-    record["browser"] = {"pages": [], "start": "/", "final": None, "injection": None}
-    session = Session(run, Browser())
+    start = task.get("start", "/")
+    record["browser"] = {"pages": [], "start": start, "final": None, "injection": None}
+    session = Session(run, Browser(address=start))
     session.save_state()
     claim = None
     try:

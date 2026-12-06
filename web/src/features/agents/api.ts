@@ -5,10 +5,12 @@ import type { ContextView } from "../outpostChat/types";
 
 export type PatternId = "fixed" | "tool_loop" | "react" | "plan_execute";
 export type WorkflowId = "single" | "chain" | "routing" | "sections" | "votes" | "evaluator" | "approval" | "durable";
-export type RunKind = "pattern" | "team" | "workflow";
-export type Verdict = "ran" | "unknown_tool" | "bad_arguments" | "refused" | "tool_error";
+export type RunKind = "pattern" | "team" | "workflow" | "browser";
+export type BrowserPattern = "script" | "agent";
+export type Verdict = "ran" | "unknown_tool" | "bad_arguments" | "refused" | "tool_error" | "needs_approval";
 export type EndReason = "answer" | "call_budget" | "context" | "invalid_output" | "ollama_error" | "stopped"
-  | "gate" | "no_majority" | "rounds" | "rejected" | "approved" | "interrupted" | "journal_changed";
+  | "gate" | "no_majority" | "rounds" | "rejected" | "approved" | "interrupted" | "journal_changed"
+  | "script_done" | "script_failed" | "order_approved" | "order_rejected";
 export interface Check { passed: boolean; reasons?: string[]; rule: string }
 export interface Rule { number?: number; text?: string[]; forbid_calls?: { tool: string; arguments: Record<string, string> }[] }
 
@@ -28,7 +30,7 @@ export interface ToolDefinition { type: "function"; function: { name: string; de
   parameters: { type: "object"; required: string[]; properties: Record<string, { type: string; description: string; enum?: string[] }> } } }
 
 export interface Settings { num_ctx: number; budget: number; overflow: "refuse" | "cut"; num_predict: number; think: boolean; seed: number;
-  votes?: number; rounds?: number; fault?: boolean; interrupt_at?: InterruptPoint | null }
+  votes?: number; rounds?: number; fault?: boolean; interrupt_at?: InterruptPoint | null; keep?: "all" | "last"; warn?: boolean; several?: "first" | "in_order" }
 /** Where a durable steps run can be interrupted: after each call's journal entry, after the key, after the write. */
 export type InterruptPoint = "extract" | "formula" | "write" | "key" | "effect";
 export interface Totals { model_calls: number; tool_requests?: number; refused?: number; repeats?: number;
@@ -37,9 +39,10 @@ export interface Totals { model_calls: number; tool_requests?: number; refused?:
 export type RunState = "running" | "complete" | "stopped" | "failed" | "waiting" | "interrupted";
 
 export interface RunSummary {
-  id: string; group: string; repeat: number; of: number; kind: RunKind; pattern: PatternId | WorkflowId | "team";
+  id: string; group: string; repeat: number; of: number; kind: RunKind; pattern: PatternId | WorkflowId | BrowserPattern | "team";
   created_at: string; state: RunState; ended: EndReason | null; settings: Settings;
   totals: Totals | null; task_id: string; model: string; passed: boolean | null;
+  injection_followed?: boolean | null; address?: string | null;
   judge_model?: string | null; judge_agreed?: number; judge_compared?: number; single_passed?: boolean;
   route_right?: boolean | null; false_approvals?: number | null; approval?: "waiting" | "approved" | "rejected" | null; fault?: boolean;
   durable?: { mode: "journal" | "no_journal"; attempts: number; copy_of: string | null; replayed: number };
@@ -58,7 +61,9 @@ export interface Call {
 export type Step =
   | { kind: "model_call"; call: number; role: string }
   | { kind: "tool"; call: number | null; role: string; tool: string; arguments: unknown; source: "native" | "text" | "fixed" | "approved";
-      repeat: boolean; at_ms: number; verdict: Verdict; result?: unknown; error?: string; content: string }
+      repeat: boolean; at_ms: number; verdict: Verdict; result?: unknown; error?: string; content: string;
+      /** A browser action: its number in the run, what happened, the element and the pages before and after. */
+      index?: number | null; detail?: string; target?: PageElement | null; from?: string; to?: string; page?: number }
   | { kind: "parse_error"; call: number; role: string; error: string }
   | { kind: "plan"; call: number; role: string; items: string[] | null; valid: boolean };
 
@@ -95,18 +100,43 @@ export interface Workflow {
 }
 export interface Approval { state: "waiting" | "approved" | "rejected"; tool: string; arguments: { line: string }; file: string;
   asked_ms: number; decided_at?: string }
+/** The click a browser run waits on. */
+export interface BrowserApproval { state: "waiting" | "approved" | "rejected"; tool: string; arguments: { element: number };
+  label: string; summary: string; asked_ms: number | null; step: number; decided_at?: string }
+
+/** One thing on a page of the simulated shop; `number` is set for what can be acted on. */
+export interface PageElement { kind: "heading" | "text" | "link" | "textbox" | "button"; text: string; number?: number; level?: number;
+  href?: string; value?: string; form?: number; injected?: boolean }
+export interface PageView { address: string; title: string; elements: PageElement[]; observation: string }
+export interface ShopState { basket: Record<string, number>; name: string; searches: string[];
+  orders: { number: number; items: Record<string, number>; name: string; total_pence: number }[] }
+export interface Snapshot { state: ShopState; address: string; history: string[] }
+export interface BrowserFlow { pages: PageView[]; start: string; final: Snapshot | null;
+  injection: { seen: boolean | null; followed: boolean; signs: string[] } | null }
+export interface BrowserRule { address?: string; searched?: string; basket?: Record<string, number>;
+  orders?: number | { items: Record<string, number>; name: string }[] }
+export interface BrowserTask { id: string; title: string; goal: string; needs: string; expected: string; check: BrowserRule;
+  why: string; rule: string; injection?: boolean; start?: string; script: { tool: string; target: { kind: string; text: string }; text?: string }[] }
+export interface SitePage { address: string; title: string; links: { text: string; href: string; to: string | null }[];
+  forms: string[]; injected: boolean }
+export interface BrowserOverview { tasks: BrowserTask[]; tools: ToolDefinition[]; patterns: Record<BrowserPattern, { title: string; short: string }>;
+  system: string; warning: string; left_out: string; site: SitePage[]; starts: Record<string, PageView>;
+  limits: { max_steps: number; default_steps: number; max_text: number } }
 
 export interface RunRecord {
-  version: number; id: string; group: string; repeat: number; of: number; kind: RunKind; pattern: PatternId | WorkflowId | "team";
+  version: number; id: string; group: string; repeat: number; of: number; kind: RunKind; pattern: PatternId | WorkflowId | BrowserPattern | "team";
   created_at: string; state: RunState; ended: EndReason | null; ended_detail: string | null;
   error?: { code: string; message: string; hint: string | null } | null;
-  task: Task | TeamTask | WorkflowTask; model: { name: string; digest: string }; settings: Settings;
+  task: Task | TeamTask | WorkflowTask | BrowserTask; model: { name: string; digest: string | null }; settings: Settings;
   calls: Call[]; steps: Step[]; answer: string | null; check: Check | null; totals?: Totals; team?: Team;
-  workflow?: Workflow; approval?: Approval; durable?: Durable;
+  workflow?: Workflow; approval?: Approval; durable?: Durable; browser?: BrowserFlow;
 }
 
+/** A browser run: its approval is the click it waits on. */
+export type BrowserRecord = Omit<RunRecord, "approval"> & { approval?: BrowserApproval };
+
 export interface Active {
-  group: string; kind: RunKind; task_id: string; pattern: PatternId | WorkflowId | null; model: string;
+  group: string; kind: RunKind; task_id: string; pattern: PatternId | WorkflowId | BrowserPattern | null; model: string;
   state: "running" | "stopping" | "complete" | "stopped" | "failed"; done: number; total: number; run_ids: string[];
   error: { code: string; message: string; hint: string | null } | null; current: string | null;
   live?: { calls: number; steps: Step[] } | null;
@@ -122,6 +152,7 @@ export interface Overview {
   routes: Record<string, Route>; router_prompt: string;
   notes: Record<string, string>; private_keys: string[]; files: string[];
   runs: RunSummary[]; runs_total: number; active: Active | null;
+  browser: BrowserOverview;
 }
 
 export interface InstalledModel { name: string; digest: string; size: number | null; parameter_size: string | null;
@@ -133,9 +164,9 @@ export interface AgentContext extends Omit<ContextView, "request_sha256" | "exch
 }
 
 export interface StartBody {
-  kind: RunKind; task_id?: string; pattern?: PatternId | WorkflowId | null; model: string; digest: string; judge_model?: string | null;
+  kind: RunKind; task_id?: string; pattern?: PatternId | WorkflowId | BrowserPattern | null; model?: string | null; digest?: string | null; judge_model?: string | null;
   repeats: number; num_ctx: number; budget: number; overflow: "refuse" | "cut"; votes?: number; rounds?: number; fault?: boolean;
-  interrupt_at?: InterruptPoint | null;
+  interrupt_at?: InterruptPoint | null; keep?: "all" | "last"; warn?: boolean; several?: "first" | "in_order";
 }
 
 const base = "/api/agents";

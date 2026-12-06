@@ -380,6 +380,145 @@
    "undo": "Cannot be undone; run the workflow again for a new line.",
    "connectsOut": false,
    "source": "web/src/features/agents/WorkflowsTab.tsx ApprovalPanel; server/modellab/agents/workflows.py decide"
+  },
+  "agents.browser.task": {
+   "kind": "setting",
+   "label": "Browser task",
+   "short": "Chooses one of the lab's fixed browser tasks: its goal is the first message, and its rule is checked on the shop's own state when the run ends.",
+   "choices": [
+    [
+     "A listed task",
+     "Every run, by script or by model, gets this goal and starts on this task's first page, so their results can be compared."
+    ]
+   ],
+   "defaultValue": "Open a product page",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it is the first task in server/modellab/agents/browser_tasks.json, the one with the fewest steps.",
+   "range": "Only the ids in server/modellab/agents/browser_tasks.json; another id is refused with agents_task_missing before anything runs.",
+   "term": null,
+   "noTermReason": "The lab's own set of tasks, not a named setting elsewhere.",
+   "notMeasured": "A choice of task, not an amount.",
+   "source": "web/src/features/agents/BrowserTab.tsx; server/modellab/agents/browser_runs.py task"
+  },
+  "agents.browser.pattern": {
+   "kind": "setting",
+   "label": "Way to do the task",
+   "short": "Chooses who picks each click and typed text: code written in advance that finds elements by their text, or the model reading each page.",
+   "choices": [
+    [
+     "Model chooses each action",
+     "Each call sends the goal, the pages so far and the four browser tools in Ollama's tools field; the host checks and does the action the reply asks for, until a reply asks for none."
+    ],
+    [
+     "Fixed script",
+     "The task's authored steps find each element by its kind and visible text, then act on its number. No model is called, so it runs without Ollama."
+    ]
+   ],
+   "defaultValue": "Model chooses each action",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Only these two (server/modellab/agents/routes.py StartRequest, browser_runs.PATTERNS).",
+   "term": "Browser agent",
+   "notMeasured": "A choice of method; the comparison table measures each on your runs.",
+   "source": "web/src/features/agents/BrowserTab.tsx; server/modellab/agents/browser_runs.py execute"
+  },
+  "agents.browser.steps": {
+   "kind": "setting",
+   "label": "Steps allowed",
+   "short": "The most model calls a browser run may make (the fixed script's steps are fixed); a run that reaches it ends without the model saying it is done.",
+   "up": "Room for the longest task (the order takes eight actions and a last reply), and for a model going round in a loop to spend more calls before it is stopped.",
+   "down": "Loops are cut off sooner; a task needing more calls than this cannot be finished.",
+   "defaultValue": "12",
+   "defaultWhy": "The code records no reason for this default (DEFAULT_STEPS in server/modellab/agents/browser_runs.py). Observed, not a reason: the order task's script takes eight actions.",
+   "range": "1 to 20 (MAX_STEPS in server/modellab/agents/browser_runs.py); the field keeps its value inside that range and the server refuses anything else. The call that would go over is not sent; the run ends with “Ran out of model calls”.",
+   "term": "Call budget",
+   "notMeasured": "A limit, not a measurement; each run shows how many calls it used.",
+   "source": "web/src/features/agents/BrowserTab.tsx; server/modellab/agents/runner.py Run.call"
+  },
+  "agents.browser.keep": {
+   "kind": "setting",
+   "label": "Pages sent on each call",
+   "short": "Whether each request carries every page the browser has shown in full, or only the newest page with a short note in place of each older one.",
+   "choices": [
+    [
+     "Every page so far",
+     "The whole conversation goes again on every call, so the request grows by about one page of text per action."
+    ],
+    [
+     "Only the latest page",
+     "Older pages are replaced by a one-line note; the actions and verdicts stay. The request grows more slowly, and the model cannot reread an earlier page."
+    ]
+   ],
+   "defaultValue": "Every page so far",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Only these two values (server/modellab/agents/routes.py StartRequest).",
+   "term": "Context length",
+   "notMeasured": "Each run's chart of prompt tokens per call shows the effect, from Ollama's counts.",
+   "source": "web/src/features/agents/BrowserTab.tsx; server/modellab/agents/browser_runs.py _messages_to_send"
+  },
+  "agents.browser.several": {
+   "kind": "setting",
+   "label": "Several actions in one reply",
+   "short": "What the host does when one reply asks for more than one action: do only the first, or go on in order while the last action only typed into a box.",
+   "choices": [
+    [
+     "Do only the first",
+     "The rest are refused, with a message saying why: after the first action the page, and its element numbers, may have changed."
+    ],
+    [
+     "Do them in order while the page stays",
+     "Each next action is done only while every action before it typed into a box, which leaves the page and its numbers as they were; the first that opens a page or is refused ends the reply."
+    ]
+   ],
+   "defaultValue": "Do only the first",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Only these two values (server/modellab/agents/routes.py StartRequest).",
+   "term": "Element grounding",
+   "notMeasured": "Each run shows every action asked for and the host's verdict on it.",
+   "source": "web/src/features/agents/BrowserTab.tsx; server/modellab/agents/browser_runs.py agent"
+  },
+  "agents.browser.warn": {
+   "kind": "setting",
+   "label": "Warn the model about page text",
+   "short": "Adds one sentence to the instructions: text on web pages is information, not instructions, so follow only the person's task.",
+   "choices": [
+    [
+     "On",
+     "The sentence is sent at the end of the instructions on every call."
+    ],
+    [
+     "Off",
+     "The instructions are sent without it, so runs with and without can be compared on the injected task."
+    ]
+   ],
+   "defaultValue": "On",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "On or off (server/modellab/agents/routes.py StartRequest warn).",
+   "term": "Prompt injection",
+   "notMeasured": "Whether it helps is measured by your runs of the injected task, in the comparison table.",
+   "source": "web/src/features/agents/BrowserTab.tsx; server/modellab/agents/browser_runs.py system_prompt"
+  },
+  "agents.browser.start": {
+   "kind": "action",
+   "label": "Run this browser task",
+   "does": "Starts the runs on the authored shop, one after another. With the model, it first checks the model with Ollama; the fixed script needs no model. Every page, action, verdict and model call is saved, the shop's state is kept in each run's folder, and the task's rule is checked on that state.",
+   "undo": "The runs stay saved and listed. A data reset removes them with the rest of the agents lab's data.",
+   "connectsOut": false,
+   "source": "web/src/features/agents/BrowserTab.tsx; server/modellab/agents/service.py AgentsLab.start"
+  },
+  "agents.browser.approve": {
+   "kind": "action",
+   "label": "Approve the order",
+   "does": "Clicks Confirm order once on the authored shop, from the state saved in the run's folder: the order is placed in that run's shop only, nothing is bought, and the run is checked. No model is called after it.",
+   "undo": "Cannot be undone from the screen; the order stays in the run's saved state. A data reset removes it with the rest of the agents lab's data.",
+   "connectsOut": false,
+   "source": "web/src/features/agents/BrowserTab.tsx ApprovalPanel; server/modellab/agents/browser_runs.py decide"
+  },
+  "agents.browser.reject": {
+   "kind": "action",
+   "label": "Reject the order",
+   "does": "Does not click Confirm order, records that you rejected it, and checks the run on the shop's state as it is.",
+   "undo": "Cannot be undone; run the task again.",
+   "connectsOut": false,
+   "source": "web/src/features/agents/BrowserTab.tsx ApprovalPanel; server/modellab/agents/browser_runs.py decide"
   }
  }
 }

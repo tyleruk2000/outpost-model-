@@ -157,7 +157,8 @@ class AgentsLab:
 
     def start(self, *, kind: str, task_id: str, pattern: str | None, model: str | None, digest: str | None, repeats: int,
               num_ctx: int, budget: int, overflow: str, judge_model: str | None = None, votes: int = 3, rounds: int = 3,
-              fault: bool = False, interrupt_at: str | None = None, keep: str = "all", warn: bool = True) -> dict:
+              fault: bool = False, interrupt_at: str | None = None, keep: str = "all", warn: bool = True,
+              several: str = "first") -> dict:
         """Check everything, then start the batch in the background. Contacts Ollama to confirm the model.
 
         A browser task run by the fixed script calls no model, so it needs neither Ollama nor a model."""
@@ -168,7 +169,7 @@ class AgentsLab:
                 raise LabError("agents_settings", "Choose an installed model first.", status=422)
         if kind == "browser":
             task = browser_runs.task(task_id)
-            if pattern not in browser_runs.PATTERNS or keep not in ("all", "last") \
+            if pattern not in browser_runs.PATTERNS or keep not in ("all", "last") or several not in ("first", "in_order") \
                     or not 1 <= budget <= browser_runs.MAX_STEPS:
                 raise LabError("agents_settings", "These run settings are outside what the lab allows.", status=422)
         elif kind == "workflow":
@@ -214,7 +215,7 @@ class AgentsLab:
                             "current": None}
         settings = {"num_ctx": num_ctx, "budget": budget, "overflow": overflow, "num_predict": NUM_PREDICT, "think": False}
         if kind == "browser":
-            settings.update(keep=keep, warn=warn)
+            settings.update(keep=keep, warn=warn, several=several)
             if scripted:
                 settings = {"budget": budget}
                 model, digest = None, None

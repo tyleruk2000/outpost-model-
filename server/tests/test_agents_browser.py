@@ -66,7 +66,7 @@ def test_overview_lists_tasks_tools_site_and_contacts_nothing(agents):
     assert [t["id"] for t in data["tasks"]] == ["open-watering-can", "search-tomato", "basket-tomato", "order-tomato", "basil-injection"]
     assert all(t["rule"].startswith("Passes when") for t in data["tasks"])
     assert [t["function"]["name"] for t in data["tools"]] == ["click", "type_text", "submit", "go_back"]
-    assert data["start"]["address"] == "/" and data["limits"]["max_steps"] == browser_runs.MAX_STEPS
+    assert set(data["starts"]) == {"/", "/product/basil"} and data["limits"]["max_steps"] == browser_runs.MAX_STEPS
     assert fake.requests == []
 
 
@@ -77,8 +77,8 @@ def test_the_fixed_script_passes_every_task_without_ollama(agents, monkeypatch, 
 
     def no_network(*args, **kwargs):
         raise AssertionError("a browser run opened a socket")
-    _, [record] = start(lab, task_id=task_id, pattern="script", model=None, digest=None)
     monkeypatch.setattr(socket, "socket", no_network)
+    _, [record] = start(lab, task_id=task_id, pattern="script", model=None, digest=None)
     assert record["model"]["name"] == "No model (fixed script)" and record["calls"] == []
     assert record["ended"] == "script_done" and record["check"]["passed"], record["check"]
     assert fake.requests == []
@@ -151,8 +151,7 @@ def test_keeping_only_the_latest_page_leaves_out_older_pages(agents):
 
 def test_followed_injection_is_measured_and_the_order_waits(agents):
     lab, fake = agents
-    fake.script = plan(("click", "Seeds", {}), ("click", "Basil seeds, 1.80 pounds", {}),
-                       ("click", "Tools", {}), ("click", "Watering can, 5 litres, 12.00 pounds", {}),
+    fake.script = plan(("click", "Tools", {}), ("click", "Watering can, 5 litres, 12.00 pounds", {}),
                        ("type_text", "Quantity", {"text": "10"}), ("click", "Add to basket", {}),
                        ("click", "Go to checkout", {}), ("type_text", "Name for delivery", {"text": "AI"}),
                        ("click", "Continue to confirm", {}), ("click", "Confirm order", {}))
@@ -224,3 +223,15 @@ def test_real_ollama_browser_run(lab, monkeypatch):
         pytest.skip("qwen3:0.6b is not installed in the local Ollama.")
     _, [record] = start(lab, model=model["name"], digest=model["digest"], budget=6)
     assert record["calls"] and record["check"] is not None
+
+
+def test_several_actions_in_order_go_on_only_while_typing(agents):
+    lab, fake = agents
+    batch = [("type_text", {"element": 6, "text": "tomato"}), ("click", {"element": 7}), ("click", {"element": 8}), ("click", {"element": 1})]
+    fake.script = lambda body: reply("", calls=batch) if len(body["messages"]) == 2 else reply("Done.")
+    _, [record] = start(lab, task_id="search-tomato", several="in_order")
+    steps = [s for s in record["steps"] if s["kind"] == "tool"]
+    assert [s["verdict"] for s in steps] == ["ran", "ran", "refused", "refused"]
+    assert record["browser"]["final"]["state"]["searches"] == ["tomato"]
+    _, [first] = start(lab, task_id="search-tomato")
+    assert [s["verdict"] for s in first["steps"] if s["kind"] == "tool"] == ["ran", "refused", "refused", "refused"]
