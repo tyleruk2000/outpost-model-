@@ -4,6 +4,8 @@ import { Heatmap } from "../../../components/Heatmap";
 import { TableScroll } from "../../../components/TableScroll";
 import { guideHref } from "../../guides/guideSlugs";
 import type { CapturedStep, CaptureRecord, Prediction } from "./debuggerApi";
+import type { Piece } from "../prompt/promptApi";
+import { shortPiece } from "../vocabulary";
 
 const stages = [
   ["Prepare the batch", "The training input is a window of token IDs. Each target is the next ID in the saved stream."],
@@ -92,20 +94,23 @@ function VectorGrid({ label, series, axis, start = 0, signed = true }: {
   </div>;
 }
 
-function Predictions({ prediction, title }: { prediction: Prediction; title: string }) {
+function Predictions({ prediction, title, pieces }: { prediction: Prediction; title: string; pieces?: readonly Piece[] }) {
+  const named = (id: number) => pieces?.[id] ? shortPiece(pieces[id]!, 12) : undefined;
+  const target = named(prediction.target);
   const top = prediction.probabilities.map((chance, id) => ({ id, chance }))
     .sort((left, right) => right.chance - left.chance || left.id - right.id).slice(0, 5);
   if (!top.some(({ id }) => id === prediction.target)) top.push({ id: prediction.target, chance: prediction.target_probability });
   const maximum = top[0]?.chance || 1;
   return <>
-    <p>The target is ID <strong>{prediction.target}</strong>. Its probability is <strong>{compact(prediction.target_probability)}</strong>.</p>
+    <p>The target is ID <strong>{prediction.target}</strong>{target && <>, the piece <strong>“{target}”</strong></>}.
+      {" "}Its probability is <strong>{compact(prediction.target_probability)}</strong>.</p>
     <div>
       <h4>{title}</h4>
       <p>The full bar is the largest measured probability, {compact(maximum)}.</p>
-      <ul className="debugger-probabilities">
+      <ul className="debugger-probabilities" aria-label={title}>
         {top.map(({ id, chance }) => <li key={id}>
-          <span>ID {id}{id === prediction.target ? " · target" : ""}</span>
-          <meter min={0} max={maximum} value={chance} aria-label={`Probability for ID ${id}`} />
+          <span>ID {id}{named(id) !== undefined && <> · <code>{named(id)}</code></>}{id === prediction.target ? " · target" : ""}</span>
+          <meter min={0} max={maximum} value={chance} aria-label={`Probability for ID ${id}${named(id) !== undefined ? `, piece ${named(id)}` : ""}`} />
           <span>{compact(chance)}</span>
         </li>)}
       </ul>
@@ -117,7 +122,7 @@ function Predictions({ prediction, title }: { prediction: Prediction; title: str
           <caption className="visually-hidden">{title}</caption>
           <thead><tr><th scope="col">Token ID</th><th scope="col">Score</th><th scope="col">Probability</th></tr></thead>
           <tbody>{top.map(({ id, chance }) => <tr key={id}>
-            <th scope="row">{id}{id === prediction.target ? " · target" : ""}</th>
+            <th scope="row">{id}{named(id) !== undefined && <> · <code>{named(id)}</code></>}{id === prediction.target ? " · target" : ""}</th>
             <td>{exact(prediction.logits[id]!)}</td><td>{exact(chance)}</td>
           </tr>)}</tbody>
         </table>
@@ -164,7 +169,7 @@ function ParameterMaps({ record, series, sharedScale = false }: {
   </div>;
 }
 
-export function CaptureStageData({ record, index }: { record: CaptureRecord; index: number }) {
+export function CaptureStageData({ record, index, pieces }: { record: CaptureRecord; index: number; pieces?: readonly Piece[] }) {
   switch (index) {
     case 0:
       return <Batch record={record} />;
@@ -192,7 +197,7 @@ export function CaptureStageData({ record, index }: { record: CaptureRecord; ind
       </>;
     }
     case 3:
-      return <Predictions prediction={record.prediction} title="Top recorded training probabilities" />;
+      return <Predictions prediction={record.prediction} title="Top recorded training probabilities" pieces={pieces} />;
     case 4:
       return <>
         <p>Mean training loss <strong>{compact(record.loss.mean_nats)} nats per token</strong> over {record.loss.positions} target positions.</p>
@@ -259,14 +264,14 @@ export function CaptureStageData({ record, index }: { record: CaptureRecord; ind
       return <>
         <p>Mean evaluation loss after the update <strong>{compact(record.evaluation.mean_nats)} nats per token</strong>.</p>
         {record.build.dropout > 0 && <p>The earlier training loss includes dropout. This evaluation uses the updated weights with dropout switched off, so those two losses reflect both changes.</p>}
-        <Predictions prediction={record.evaluation.prediction} title="Top recorded evaluation probabilities" />
+        <Predictions prediction={record.evaluation.prediction} title="Top recorded evaluation probabilities" pieces={pieces} />
       </>;
     default:
       return null;
   }
 }
 
-export function CapturedReplay({ capture }: { capture: CapturedStep }) {
+export function CapturedReplay({ capture, pieces }: { capture: CapturedStep; pieces?: readonly Piece[] }) {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [showRaw, setShowRaw] = useState(false);
@@ -310,7 +315,7 @@ export function CapturedReplay({ capture }: { capture: CapturedStep }) {
     <section className="debugger-stage" aria-labelledby={title}>
       <h3 id={title}>{current[0]}</h3>
       <p>{current[1]}</p>
-      <CaptureStageData record={record} index={index} />
+      <CaptureStageData record={record} index={index} pieces={pieces} />
       <details>
         <summary>Where this happens in Python</summary>
         <p>The running lab calls <code>{functionName}</code>. <Link to={`/guides/source/server/modellab/${codeFolder[file]}/${file}`}>Read {file}</Link></p>

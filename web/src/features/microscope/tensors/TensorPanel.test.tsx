@@ -60,12 +60,32 @@ function observed(paired: boolean) {
 }
 
 describe("saved tensor panel", () => {
-  it("carries an explicit snapshot through the catalogue read", async () => {
-    const { fetch } = setup({ primary: { ...primary, format: "snapshot" } }, {
-      [`POST ${base}/catalogue`]: { body: { ...catalogue, manifest: { ...catalogue.manifest, format: "snapshot" } } },
-    });
-    await screen.findByRole("button", { name: "Show values" });
-    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)).primary.format).toBe("snapshot");
+  it("names each token-table row with the piece the server sends with the window", async () => {
+    const user = userEvent.setup();
+    const row_pieces = [{ id: 0, text: "a", kind: "piece", bytes_hex: null }, { id: 1, text: " ", kind: "piece", bytes_hex: null }];
+    const { fetch } = setup({ primary }, { [`POST ${base}/window`]: { body: { ...observed(false), row_pieces } } });
+    await user.click(await screen.findByRole("button", { name: "Show values" }));
+    const a = await screen.findByRole("group", { name: /A · saved step 0: 2 by 2/ });
+    expect(within(screen.getByRole("region", { name: "A · saved step 0" })).getByRole("status"))
+      .toHaveTextContent("Row 0 (a), column 0 = -3");
+    a.focus();
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(within(screen.getByRole("region", { name: "A · saved step 0" })).getByRole("status")).toHaveTextContent("Row 1 (␣), column 0 = 2");
+    expect(screen.getByText(/Row 1 is the learned vector for token ID 1, the piece “␣”\./)).toBeVisible();
+    expect(cellMeaning({ ...observed(false), row_pieces: [{ id: 0, text: "\ufffd", kind: "unknown", bytes_hex: null }] } as never,
+      { row: 0, col: 0 })).toMatch(/^Row 0 is the learned vector for token ID 0, the unknown token, used for anything outside the vocabulary\./);
+    await user.click(screen.getByText("Exact window values"));
+    const table = await screen.findByRole("table", { name: "Exact window values" });
+    expect(within(table).getAllByRole("columnheader").map(header => header.textContent)).toEqual(["Row", "Piece", "Column", "Value"]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the numbers alone when the window carries no pieces", async () => {
+    const user = userEvent.setup();
+    setup({ primary }, { [`POST ${base}/window`]: { body: observed(false) } });
+    await user.click(await screen.findByRole("button", { name: "Show values" }));
+    expect(within(await screen.findByRole("region", { name: "A · saved step 0" })).getByRole("status"))
+      .toHaveTextContent("Row 0, column 0 = -3");
   });
 
   it("waits for a verified selection, then preserves native aliases and the exact original seed", async () => {

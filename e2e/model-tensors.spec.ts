@@ -90,8 +90,11 @@ test("opens exact private tensor values, checkpoint differences, a download and 
   const grid = panel.getByRole("group", { name: /A · saved step 0/ });
   await grid.press("ArrowRight");
   await expect(grid).toBeFocused();
-  await expect(panel.getByRole("region", { name: "A · saved step 0" }).getByRole("status"))
-    .toHaveText(`Row 0, column 1 = ${native["0"]!.a[1]}`);
+  // tok_emb.weight rows are token IDs, so the window carries each row's piece and the readout names it.
+  const readout = panel.getByRole("region", { name: "A · saved step 0" }).getByRole("status");
+  await expect(readout).toContainText("Row 0 (");
+  await expect(readout).toContainText(`), column 1 = ${native["0"]!.a[1]}`);
+  expect(paired.row_pieces?.map(piece => piece.id)).toEqual(Array.from({ length: paired.window.rows }, (_, index) => paired.window.row + index));
   await expect(panel.getByText("Shared signed scale for A and B")).toBeVisible();
   await expect(panel.getByText("Signed difference scale for this window")).toBeVisible();
 
@@ -114,10 +117,10 @@ test("opens exact private tensor values, checkpoint differences, a download and 
   expect(bundle.metadata.comparison.source).toEqual(paired.comparison?.source);
   expect(JSON.stringify(bundle.metadata)).not.toContain("Estuary");
   expect(JSON.stringify(bundle.metadata)).not.toContain(data);
-  const choices = tensorRequests[1]?.body;
+  const choices = tensorRequests.find(value => value.path === "/api/model-tensors/window")?.body;
   expect(choices?.primary).toMatchObject({ step: 0, expected_revision: paired.primary.source.revision, confirm_private: true });
   expect(choices?.comparison).toMatchObject({ step: 3, expected_revision: paired.comparison?.source.revision, confirm_private: true });
-  expect(tensorRequests[2]?.body).toEqual({ ...choices, format: "npz" });
+  expect(tensorRequests.find(value => value.path === "/api/model-tensors/export")?.body).toEqual({ ...choices, format: "npz" });
 
   const paging = nextWindow();
   await panel.getByRole("button", { name: "Next rows" }).press("Enter");

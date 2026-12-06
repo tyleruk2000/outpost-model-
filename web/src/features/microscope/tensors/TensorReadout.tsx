@@ -1,8 +1,10 @@
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { HeatLegend, Heatmap, type HeatCell } from "../../../components/Heatmap";
 import { Histogram } from "../../../components/Histogram";
 import { TableScroll } from "../../../components/TableScroll";
 import { formatCount } from "../../../components/format";
+import type { Piece } from "../prompt/promptApi";
+import { shortPiece } from "../vocabulary";
 import type { CellValue, Statistics, TensorWindow, WindowArm } from "./tensorApi";
 
 export function displayCell(value: CellValue | undefined): string {
@@ -23,22 +25,39 @@ function symmetric(values: (CellValue | undefined)[]): [number, number] {
   return [-max, max];
 }
 
-function coordinates(result: TensorWindow, cell: Pick<HeatCell, "row" | "col">): string {
+function coordinates(result: TensorWindow, cell: Pick<HeatCell, "row" | "col">, pieces?: Piece[]): string {
   if (result.axes.length === 0) return "Scalar";
   const column = result.window.column + cell.col;
   if (result.axes.length === 1) return `Index ${column}`;
-  return `Row ${result.window.row + cell.row}, column ${column}`;
+  const row = result.window.row + cell.row;
+  const piece = pieces?.[row];
+  return `Row ${row}${piece ? ` (${shortPiece(piece)})` : ""}, column ${column}`;
+}
+
+/**
+ * The shown rows' pieces, indexed by row number, for the matrices whose rows are token IDs
+ * (server/modellab/model/gpt.py: tok_emb and the output head). The server sends them with the window.
+ */
+function rowPieces(result: TensorWindow): Piece[] | undefined {
+  const shown = result.row_pieces;
+  if (!shown?.length || result.axes.length !== 2) return undefined;
+  const pieces: Piece[] = [];
+  shown.forEach((piece, index) => { if (piece.id === result.window.row + index) pieces[piece.id] = piece; });
+  return pieces;
 }
 
 /**
  * What one selected number does in the model, for the matrices whose layout is fixed by the GPT build
  * (server/modellab/model/gpt.py: nn.Embedding tables and nn.Linear weights, which are stored output × input).
  */
-export function cellMeaning(result: TensorWindow, cell: Pick<HeatCell, "row" | "col">): string | undefined {
+export function cellMeaning(result: TensorWindow, cell: Pick<HeatCell, "row" | "col">, pieces = rowPieces(result)): string | undefined {
   if (result.axes.length !== 2 || result.array !== "weight") return undefined;
   const row = result.window.row + cell.row, column = result.window.column + cell.col;
   const width = result.tensor.shape[1];
-  if (result.name === "tok_emb.weight") return `Row ${row} is the learned vector for token ID ${row}. Column ${column} is one of its ${width} features: the model reads this number whenever token ID ${row} is in the input.${result.tensor.aliases.includes("head.weight") ? ` The same table is saved as head.weight, so it also scores token ID ${row} as a possible next piece.` : ""}`;
+  const piece = pieces?.[row];
+  const named = !piece ? "" : piece.kind === "unknown" ? ", the unknown token, used for anything outside the vocabulary"
+    : `, the piece “${shortPiece(piece, 16)}”`;
+  if (result.name === "tok_emb.weight") return `Row ${row} is the learned vector for token ID ${row}${named}. Column ${column} is one of its ${width} features: the model reads this number whenever token ID ${row} is in the input.${result.tensor.aliases.includes("head.weight") ? ` The same table is saved as head.weight, so it also scores token ID ${row} as a possible next piece.` : ""}`;
   if (result.name === "pos_emb.weight") return `Row ${row} is the learned vector added at input position ${row}, counted from 0. Column ${column} is one of its ${width} features.`;
   if (/\.(qkv|proj|fc)\.weight$/.test(result.name)) return `This layer multiplies an input vector by this matrix. Row ${row} makes output value ${row}; column ${column} is the input feature it multiplies. So output ${row} gets this number times input feature ${column}, added to the products from the other columns and then to the bias.`;
   return undefined;
@@ -47,8 +66,8 @@ export function cellMeaning(result: TensorWindow, cell: Pick<HeatCell, "row" | "
 export type TensorCell = Pick<HeatCell, "row" | "col">;
 type CellSelection = { selected: TensorCell; choose: (cell: TensorCell) => void };
 
-function WindowHeatmap({ title, result, values, domain, revision, selected, choose }: CellSelection & {
-  title: string; result: TensorWindow; values: CellValue[]; domain: [number, number]; revision?: string;
+function WindowHeatmap({ title, result, values, domain, revision, selected, choose, pieces }: CellSelection & {
+  title: string; result: TensorWindow; values: CellValue[]; domain: [number, number]; revision?: string; pieces?: Piece[];
 }) {
   const id = useId();
   const [preview, setPreview] = useState<TensorCell | null>(null);
@@ -58,7 +77,10 @@ function WindowHeatmap({ title, result, values, domain, revision, selected, choo
     const value = values[r * columns + c];
     return typeof value === "number" ? value : 0;
   }));
-  const rowLabels = result.axes.length === 2 ? Array.from({ length: rows }, (_, r) => String(row + r)) : undefined;
+  const rowLabels = result.axes.length === 2 ? Array.from({ length: rows }, (_, r) => {
+    const piece = pieces?.[row + r];
+    return piece ? `${row + r} · ${shortPiece(piece, 6)}` : String(row + r);
+  }) : undefined;
   const colLabels = result.axes.length ? Array.from({ length: columns }, (_, c) => String(column + c)) : undefined;
   return <section className="tensor-card tensor-map" aria-labelledby={id}>
     <h3 id={id}>{title}</h3>
@@ -68,7 +90,7 @@ function WindowHeatmap({ title, result, values, domain, revision, selected, choo
       onHover={setPreview} onSelect={cell => { setPreview(null); choose(cell); }} isNone={(r, c) => typeof values[r * columns + c] !== "number"}
       noneLabel="No finite value" formatValue={displayCell} />
     <output className="tensor-map__readout" aria-live="polite">
-      {coordinates(result, cell)} = <code>{displayCell(values[cell.row * columns + cell.col])}</code>
+      {coordinates(result, cell, pieces)} = <code>{displayCell(values[cell.row * columns + cell.col])}</code>
     </output>
   </section>;
 }
@@ -113,7 +135,7 @@ function TensorDistribution({ arm, label }: { arm: WindowArm; label: string }) {
   </section>;
 }
 
-function WindowTable({ result, selected, choose }: { result: TensorWindow } & CellSelection) {
+function WindowTable({ result, selected, choose, pieces }: { result: TensorWindow; pieces?: Piece[] } & CellSelection) {
   const [open, setOpen] = useState(false);
   const { row, column, columns } = result.window;
   return <details className="tensor-detail" onToggle={event => setOpen(event.currentTarget.open)}>
@@ -122,7 +144,8 @@ function WindowTable({ result, selected, choose }: { result: TensorWindow } & Ce
       <table className="data-table">
         <caption className="visually-hidden">Exact window values</caption>
         <thead><tr>
-          {result.axes.length ? result.axes.map(axis => <th key={axis} scope="col">{axis[0]?.toUpperCase()}{axis.slice(1)}</th>)
+          {result.axes.length ? result.axes.map(axis => <Fragment key={axis}><th scope="col">{axis[0]?.toUpperCase()}{axis.slice(1)}</th>
+            {axis === "row" && pieces && <th scope="col">Piece</th>}</Fragment>)
             : <th scope="col">Coordinate</th>}
           <th scope="col">{result.comparison ? "A" : "Value"}</th>
           {result.comparison && <><th scope="col">B</th><th scope="col">B − A</th></>}
@@ -132,6 +155,7 @@ function WindowTable({ result, selected, choose }: { result: TensorWindow } & Ce
           const chosen = selected.row === cell.row && selected.col === cell.col;
           return <tr key={index} className={chosen ? "tensor-selected-row" : undefined}>
           {result.axes.length === 2 && <td>{row + Math.floor(index / columns)}</td>}
+          {result.axes.length === 2 && pieces && <td><code>{pieces[row + cell.row] ? shortPiece(pieces[row + cell.row]!, 16) : "Unavailable"}</code></td>}
           <td><button type="button" className="button button--small" data-no-explain="selection" aria-label={`Select ${coordinates(result, cell).toLowerCase()}`}
             aria-pressed={chosen} onClick={() => choose(cell)}>{result.axes.length ? column + cell.col : "Scalar"}</button></td>
           <td>{displayCell(value)}</td>
@@ -144,6 +168,7 @@ function WindowTable({ result, selected, choose }: { result: TensorWindow } & Ce
 }
 
 export function TensorReadout({ result, initialCell, onCell }: { result: TensorWindow; initialCell?: TensorCell; onCell?: (cell: TensorCell) => void }) {
+  const pieces = rowPieces(result);
   const [selected, setSelected] = useState(initialCell ?? { row: 0, col: 0 });
   function choose({ row, col }: TensorCell) {
     setSelected({ row, col });
@@ -169,14 +194,14 @@ export function TensorReadout({ result, initialCell, onCell }: { result: TensorW
     <p className="tensor-muted">Blue marks negative values, neutral marks zero and red marks positive values. Stronger colours mark larger magnitudes.
       Blank cells have no finite number on the scale. Use the arrow keys to preview a number. Press Enter or choose a table row to select that coordinate in every view.</p>
     <div className={b ? "tensor-maps tensor-maps--comparison" : "tensor-maps"}>
-      <WindowHeatmap selected={selected} choose={choose} title={`A · saved step ${a.source.step}`} result={result} values={a.values} domain={common} revision={a.source.revision} />
-      {b && <WindowHeatmap selected={selected} choose={choose} title={`B · saved step ${b.source.step}`} result={result} values={b.values} domain={common} revision={b.source.revision} />}
-      {delta && differenceDomain && <WindowHeatmap selected={selected} choose={choose} title="Difference · B − A" result={result} values={delta.values} domain={differenceDomain} />}
+      <WindowHeatmap selected={selected} choose={choose} title={`A · saved step ${a.source.step}`} result={result} values={a.values} domain={common} revision={a.source.revision} pieces={pieces} />
+      {b && <WindowHeatmap selected={selected} choose={choose} title={`B · saved step ${b.source.step}`} result={result} values={b.values} domain={common} revision={b.source.revision} pieces={pieces} />}
+      {delta && differenceDomain && <WindowHeatmap selected={selected} choose={choose} title="Difference · B − A" result={result} values={delta.values} domain={differenceDomain} pieces={pieces} />}
     </div>
-    {cellMeaning(result, selected) && <p className="tensor-meaning" aria-live="polite"><strong>The selected number.</strong> {cellMeaning(result, selected)}</p>}
+    {cellMeaning(result, selected, pieces) && <p className="tensor-meaning" aria-live="polite"><strong>The selected number.</strong> {cellMeaning(result, selected, pieces)}</p>}
     {b && <p className="tensor-muted">B − A subtracts the value in A from B at the same coordinate. It shows the change between these
       saves and can cover several updates. A difference is unavailable when either value is non-finite.</p>}
-    <WindowTable result={result} selected={selected} choose={choose} />
+    <WindowTable result={result} selected={selected} choose={choose} pieces={pieces} />
     <div className="tensor-distributions">
       <TensorDistribution arm={a} label={`A · step ${a.source.step}`} />
       {b && <TensorDistribution arm={b} label={`B · step ${b.source.step}`} />}

@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import type { RunEvalRow, RunInfo, RunMetrics, RunStepRow } from "../../../api/types";
 import { formatValue } from "../../../components/chart";
 import { formatCount } from "../../../components/format";
+import { GlossaryTerm } from "../../../components/GlossaryTerm";
 import { LineChart, type ChartMarker } from "../../../components/LineChart";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { TableScroll } from "../../../components/TableScroll";
@@ -209,6 +210,9 @@ function Measurements({ run, step, comparisonStep, vocabSize }: Props) {
   const returnSearch = microscopeSearch({ step, ...(comparisonStep !== undefined ? { compare: comparisonStep } : {}) });
   return <>
     {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
+    <p>Loss is −ln of the chance the model gave each real next piece, averaged;
+      it is measured in <GlossaryTerm term="Nat">nats</GlossaryTerm>. Lower means the real pieces were given higher chances.
+      {" "}<GlossaryTerm term="Perplexity">Perplexity</GlossaryTerm> is e (2.718…) raised to the loss: about as unsure as choosing evenly among that many pieces.</p>
     <div className="training-measurements__saves">
       {markers.map((marker, index) => <MeasurementsAt key={marker.x} marker={marker} metrics={metrics}
         config={run.config} isComparison={index === 1} />)}

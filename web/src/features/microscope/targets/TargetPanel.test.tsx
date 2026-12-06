@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -45,15 +45,20 @@ describe("training data and targets", () => {
     expect(await screen.findByText("The current split matches the run’s recorded text hash.")).toBeVisible();
     expect(screen.getByText(/A character tokeniser gives one ID per character/)).toBeVisible();
     expect(screen.queryByText(/Byte-pair rules/)).not.toBeInTheDocument();
-    const first = screen.getByRole("button", { name: "Prediction at position 1" });
+    // Positions count from 0 across the Microscope, as the typed position fields and the server do.
+    const first = screen.getByRole("button", { name: "Prediction at position 0" });
     expect(first).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Position 0 can read input position 0.")).toBeVisible();
     first.focus();
     await user.keyboard("{ArrowRight}");
-    expect(screen.getByRole("button", { name: "Prediction at position 2" })).toHaveFocus();
-    expect(screen.getByText("Position 2 can read input positions 1–2.")).toBeVisible();
-    expect(screen.getByText(/Expected next piece for position 2/)).toHaveTextContent("c");
+    expect(screen.getByRole("button", { name: "Prediction at position 1" })).toHaveFocus();
+    expect(screen.getByText("Position 1 can read input positions 0–1.")).toBeVisible();
+    expect(screen.getByText(/Expected next piece for position 1/)).toHaveTextContent("c");
     await user.click(screen.getByText("Exact IDs and shapes"));
-    expect(screen.getByRole("table", { name: "Exact input and target IDs" })).toBeVisible();
+    const exact = screen.getByRole("table", { name: "Exact input and target IDs" });
+    expect(exact).toBeVisible();
+    expect(screen.getByText(/Positions and offsets start at 0\./)).toBeVisible();
+    expect(within(exact).getAllByRole("rowheader").map(cell => cell.textContent)).toEqual(["0", "1"]);
     await user.click(screen.getByText("Causal access matrix"));
     expect(screen.getByRole("table", { name: "Input access by prediction position" })).toBeVisible();
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -92,6 +97,24 @@ describe("training data and targets", () => {
     await user.click(await screen.findByRole("button", { name: "Read the current private data" }));
     expect(await screen.findByText("The current split matches the run’s recorded text hash.")).toBeVisible();
     expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body)).confirm_current_private).toBe(true);
+  });
+
+  it("numbers reproduced batch rows and displayed positions from 0", async () => {
+    const rows = [0, 1].map(batch => ({ ...baseRow, batch_row: batch, stream_start: 10 * batch, column: 24 }));
+    const answer = { ...sample, mode: "next_batch", rows, shown_shape: [2, 2], excerpt: null,
+      mask: { ...sample.mask, positions: [24, 25], visible_counts: [25, 26] },
+      next_batch: { status: "reproduced", update: 4, sampling: "random", epoch: null, reason: null } };
+    fakeFetch({ [`POST ${path}`]: { body: answer } });
+    render(view());
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Data to inspect" }), "stream");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Read from the stream" }), "next_batch");
+    await user.click(screen.getByRole("button", { name: "Reproduce next batch" }));
+    expect(await screen.findByRole("button", { name: "Row 0" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Row 1" })).toBeVisible();
+    expect(screen.getByText(/Displayed input positions 24–25\./)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Prediction at position 24" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Position 24 can read input positions 0–24.")).toBeVisible();
   });
 
   it("identifies an unavailable next batch and can switch to a selected stream window", async () => {

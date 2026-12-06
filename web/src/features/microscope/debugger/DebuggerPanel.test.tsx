@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -71,6 +71,22 @@ beforeEach(() => {
 });
 
 describe("the captured training debugger", () => {
+  it("names the piece behind each scored ID with the save's own vocabulary", async () => {
+    const user = userEvent.setup();
+    const pieces = [{ id: 0, text: "a", kind: "piece", bytes_hex: null }, { id: 1, text: " ", kind: "piece", bytes_hex: null }];
+    const { fetch } = setup({ "POST /api/model-tensors/vocabulary": { body: {
+      source: { run_id: source.runId, step: source.step, revision: source.revision, format: "checkpoint" }, pieces } } });
+    await user.click(await screen.findByRole("button", { name: "Capture next update" }));
+    await user.click(await screen.findByRole("button", { name: "Score the next token" }));
+    expect(screen.getByText(/The target is ID/)).toHaveTextContent("The target is ID 1, the piece “␣”. Its probability is 0.73106.");
+    const bars = screen.getByRole("list", { name: "Top recorded training probabilities" });
+    expect(within(bars).getAllByRole("listitem").map(item => item.textContent))
+      .toEqual(["ID 1 · ␣ · target0.73106", "ID 0 · a0.26894"]);
+    expect(within(bars).getByRole("meter", { name: "Probability for ID 1, piece ␣" })).toBeVisible();
+    const call = fetch.mock.calls.find(([url]) => url === "/api/model-tensors/vocabulary");
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ primary: expectedSource });
+  });
+
   it("starts on explicit action and presents nine offline frames with an unchanged checksum", async () => {
     const user = userEvent.setup();
     const { fetch } = setup();
@@ -80,7 +96,8 @@ describe("the captured training debugger", () => {
     expectEveryControlExplained();
     await user.click(await screen.findByRole("button", { name: "Capture next update" }));
     expect(await screen.findByRole("heading", { name: "Prepare the batch" })).toBeVisible();
-    expect(fetch.mock.calls.map(([url]) => url)).toEqual([`${base}/start`, `${base}/status`]);
+    // The piece names are read once the capture is ready; this fake answers that read with 404.
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([`${base}/start`, `${base}/status`, "/api/model-tensors/vocabulary"]);
     expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({ source: expectedSource, probe });
     await user.click(screen.getByText("Captured data and source", { exact: true }));
     expect(screen.getByText(checksum)).toBeVisible();
@@ -98,7 +115,7 @@ describe("the captured training debugger", () => {
     await user.click(screen.getByRole("button", { name: "Replay" }));
     expect(stage("Prepare the batch")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Pause replay" }));
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(3);
     expect(screen.getByLabelText("Captured frame data").textContent).toBe(original);
     expect(screen.getByText(checksum)).toBeVisible();
     expect(JSON.stringify(localStorage)).not.toContain(token);

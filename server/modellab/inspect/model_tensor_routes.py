@@ -14,6 +14,8 @@ from modellab.errors import LabError
 from modellab.inspect.checkpoint import Manifest, Observation, OptimiserUnavailable, Source, StateRequest, admission
 from modellab.inspect.checkpoint_optimiser import OptimiserInfo
 from modellab.inspect.checkpoint_tensors import MAX_WINDOW, ArrayKind, Axes, Cell, InvalidWindow, Statistics, TensorInfo, TensorWindow, Window
+from modellab.inspect.model_prompt_forward import _piece
+from modellab.inspect.model_prompt_types import Piece
 from modellab.inspect.model_state_routes import ModelStateRoute
 
 router = APIRouter(route_class=ModelStateRoute)
@@ -102,6 +104,11 @@ class WindowResult:
     array: ArrayKind
     scope: Literal["parameter_window", "optimiser_moment_window"]
     order: Literal["row-major"] = "row-major"
+    # The vocabulary piece for each shown row of a matrix whose rows are token IDs (tok_emb, head).
+    row_pieces: tuple[Piece, ...] | None = None
+
+
+TOKEN_ROW_TENSORS = frozenset({"tok_emb.weight", "head.weight"})
 
 
 def _arm(manifest: Manifest, result: TensorWindow, step: int | None = None) -> Arm:
@@ -118,10 +125,12 @@ def _check_comparable(a: Manifest, b: Manifest) -> None:
                        "Choose two saves with the same model settings and frozen vocabulary.", status=409)
 
 
-async def _window(body: WindowRequest, request: Request, *, statistics: bool) -> WindowResult:
+async def _window(body: WindowRequest, request: Request, *, statistics: bool, pieces: bool = False) -> WindowResult:
     coordinates = body.coordinates()
+    row_pieces: tuple[Piece, ...] | None = None
 
     def read(view: Observation) -> tuple[Manifest, TensorWindow | None, int | None, str | None]:
+        nonlocal row_pieces
         step = reason = None
         try:
             if body.array == "weight":
@@ -132,6 +141,11 @@ async def _window(body: WindowRequest, request: Request, *, statistics: bool) ->
             result, reason = None, str(error)
         except InvalidWindow:
             result = None
+        if pieces and result is not None and len(result.axes) == 2 and (
+                {result.tensor.name, *result.tensor.aliases} & TOKEN_ROW_TENSORS):
+            tokeniser = view.frozen_tokeniser()
+            last = min(coordinates.row + coordinates.rows, result.tensor.shape[0])
+            row_pieces = tuple(_piece(tokeniser, token) for token in range(coordinates.row, last))
         return view.manifest, result, step, reason
 
     sources = (body.primary.source(include_optimiser=body.array != "weight"),)
@@ -161,7 +175,7 @@ async def _window(body: WindowRequest, request: Request, *, statistics: bool) ->
                                              for left, right in zip(primary.values, comparison.values, strict=True)))
     scope = "parameter_window" if body.array == "weight" else "optimiser_moment_window"
     return WindowResult(body.name, a_values.tensor, coordinates, a_values.axes, primary, comparison, difference,
-                        body.array, scope)
+                        body.array, scope, row_pieces=row_pieces)
 
 
 @router.post("/api/model-tensors/catalogue")
@@ -173,14 +187,36 @@ async def catalogue(body: CatalogueRequest, request: Request) -> Catalogue:
     return result
 
 
+@dataclass(frozen=True)
+class Vocabulary:
+    source: Identity
+    pieces: tuple[Piece, ...]
+
+
+@router.post("/api/model-tensors/vocabulary")
+async def vocabulary(body: CatalogueRequest, request: Request) -> Vocabulary:
+    """The piece for every token ID of this verified save, in ID order: the rows of tok_emb.weight."""
+    def read(view: Observation) -> Vocabulary:
+        manifest = view.manifest
+        tokeniser = view.frozen_tokeniser()
+        size = manifest.architecture.vocab_size
+        return Vocabulary(Identity(manifest.run_id, manifest.step, manifest.revision, manifest.format),
+                          tuple(_piece(tokeniser, token) for token in range(size)))
+
+    with admission() as observe:
+        result, = await run_in_threadpool(observe, request.app.state.data_dir, (body.primary.source(),), read)
+    return result
+
+
 @router.post("/api/model-tensors/window")
 async def tensor_window(body: WindowRequest, request: Request) -> WindowResult:
     """Read zero-based coordinates. Vectors use column as index; a scalar is one cell."""
-    return await _window(body, request, statistics=True)
+    return await _window(body, request, statistics=True, pieces=True)
 
 
 def _export_json(result: WindowResult) -> dict:
     data = asdict(result)
+    del data["row_pieces"]  # a download keeps only the numbers and their provenance
     for arm in ("primary", "comparison"):
         if data[arm] is not None:
             del data[arm]["statistics"]

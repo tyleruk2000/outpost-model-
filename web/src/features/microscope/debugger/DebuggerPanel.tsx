@@ -8,6 +8,8 @@ import { guideHref } from "../../guides/guideSlugs";
 import { useMicroscopeSelection, type MicroscopeSelection } from "../selection";
 import { usePlaybackReadiness } from "../timeline/readiness";
 import { CapturedReplay } from "./CapturedReplay";
+import { readVocabulary } from "../vocabulary";
+import type { Piece } from "../prompt/promptApi";
 import { cancelCapture, readCapture, startCapture, type CapturedStep, type Probe, type WorkingPhase } from "./debuggerApi";
 import "./debugger.css";
 
@@ -160,6 +162,7 @@ function CaptureForm({ busy, again, onCapture }: {
 function Session({ source, onReopen, onPrivateRefusal }: Callbacks & { source: MicroscopeSelection }) {
   const [state, setState] = useState<PanelState>({ kind: "idle" });
   const current = useRef<Attempt | null>(null);
+  const vocabulary = useRef<Piece[] | undefined>(undefined);
   usePlaybackReadiness(state.kind === "working" ? "pending" : state.kind === "error" ? "failed" : "ready");
 
   useEffect(() => () => {
@@ -195,6 +198,9 @@ function Session({ source, onReopen, onPrivateRefusal }: Callbacks & { source: M
         const status = await readCapture(source, attempt.token, probe, signal);
         signal.throwIfAborted();
         if (status.phase === "ready") {
+          // The piece names only label IDs already in the capture: a failed read leaves them out.
+          vocabulary.current ??= await readVocabulary(source, signal);
+          signal.throwIfAborted();
           setState({ kind: "ready", capture: status.capture });
           return;
         }
@@ -234,7 +240,7 @@ function Session({ source, onReopen, onPrivateRefusal }: Callbacks & { source: M
           {control => <button {...control} className="button" type="button" onClick={() => onReopen(source.step)}>{`Reopen step ${source.step}`}</button>}
         </Explained>}
     </>}
-    {state.kind === "ready" && <CapturedReplay key={state.capture.checksum} capture={state.capture} />}
+    {state.kind === "ready" && <CapturedReplay key={state.capture.checksum} capture={state.capture} pieces={vocabulary.current} />}
   </>;
 }
 

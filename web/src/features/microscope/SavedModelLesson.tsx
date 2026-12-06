@@ -7,6 +7,7 @@ import { pieceName } from "../learning/TrainingExample";
 import type { ModelManifest } from "./modelState";
 import type { PromptObservation } from "./prompt/promptApi";
 import { lessons } from "./lessons";
+import { StageExample } from "./StageExample";
 import { microscopeSearch, type StageId } from "./paths";
 import "../follow/follow.css";
 
@@ -17,7 +18,7 @@ export function SavedModelLesson({manifest:m,comparison,mode,stage,prompt}: {man
   return <section className="microscope-stage" aria-label="Reading the selected model">
     {mode==="Learn" && <>
       <h2>{piece ? "What did this save calculate for the selected piece?" : "What follows a piece in this model’s training text?"}</h2>
-      {piece && input ? <><p>Position {input.position+1} of {input.ids.length}: <strong>{pieceName(piece)}</strong> (ID {piece.id}).
+      {piece && input ? <><p>Position {input.position} of positions 0–{input.ids.length-1}: <strong>{pieceName(piece)}</strong> (ID {piece.id}).
         This explicit prompt has no training target. These values came from an evaluation with fixed weights.</p>
         <p>Retained pieces: {input.pieces.map((p,i)=><span key={i}>{i===input.position ? <mark>{pieceName(p)}</mark> : pieceName(p)} </span>)}</p></>
        : <p>Step {m.step} supplies the model’s saved weights. Open a training example to read the actual passage, select an occurrence and reveal the following piece.</p>}
@@ -28,8 +29,9 @@ export function SavedModelLesson({manifest:m,comparison,mode,stage,prompt}: {man
       ]}/>
       <p><strong>These counts come from this saved model’s configuration.</strong> This diagram explains the route; it is not a recording of a new calculation.</p>
       <p><strong>{lesson.title}: why this stage exists.</strong> {lesson.what} {lesson.why}</p>
+      <StageExample stage={stage} manifest={m} prompt={prompt} />
       {piece && prompt && <VisualReading
-        what={<>For {pieceName(piece)} at position {input!.position+1}, ID {piece.id} selects row {piece.id} of the saved token table.</>}
+        what={<>For {pieceName(piece)} at position {input!.position}, ID {piece.id} selects row {piece.id} of the saved token table.</>}
         how="The row is a list of numerical features. The first coordinate below is one cell of that list, not the token’s meaning or a probability."
         why="This lookup supplies the position’s starting representation. Where enabled, position numbers are added before the first transformer block. Reading the row does not change its weights."
         notice={<>First token-row coordinate: {prompt.primary.embedding.token[0] ?? "unavailable"}.
