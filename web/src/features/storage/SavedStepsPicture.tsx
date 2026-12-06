@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { count, decision, inStepOrder, kindName, size, type Preview, type SavedFile } from "./retention";
 
-const COLUMN = 44;
+const COLUMN = 56;
 const BAR = 28;
 const PLOT = 120;
 const TOP = 8;

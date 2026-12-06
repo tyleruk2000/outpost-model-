@@ -41,7 +41,7 @@ function SavedFileTable({ entries }: { entries: SavedFile[] }) {
               <td>{kindName(file.format)}</td>
               <td className="data-table__num">{file.bytes == null ? "Unknown" : size(file.bytes)}</td>
               <td>{file.byte_source === "measured" ? "Measured now" : file.byte_source === "recorded" ? "Last recorded" : "Unknown"}</td>
-              <td>{word === "Remove" ? <strong>Removed</strong> : "Kept"}</td>
+              <td className="retention-table__word">{word === "Remove" ? <strong>Removed</strong> : "Kept"}</td>
               <td>{why}</td>
             </tr>;
           })}
@@ -324,10 +324,10 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
             : <>
               <p>A full checkpoint is what training continues from. The lab keeps every one of them until it has proved, in a
                 fresh process on the CPU, that the newest full checkpoint continues training exactly as the run would have.
-                The check lasts {checked ? count(checked.expires_in_seconds) : "60"} seconds. A run that trains on a graphics
+                The lab holds a passed check for 60 seconds. A run that trains on a graphics
                 processor (MPS or CUDA) keeps all of its full checkpoints, because the check runs on the CPU only.</p>
               {checked
-                ? <p role="status">Checked: the full checkpoint at step {count(checked.step)} continues training exactly. Preview the limit again to see what this allows.</p>
+                ? <p role="status">Checked: the full checkpoint at step {count(checked.step)} continues training exactly. Held for {count(checked.expires_in_seconds)} seconds from now: preview the limit again to see what it allows.</p>
                 : <div className="storage-actions">
                   <Explained action="storage.retention.check">
                     {control => <button className="button button--small" type="button" {...control} disabled={loading}
