@@ -41,6 +41,10 @@ it explicitly. See [local Spark processing](spark-processing.md).
 
 In the lab's code, an interface through which Explore and Chat tokenise, describe and call a trained model. In fine-tuning, an adapter can instead mean a small set of learned extra parameters, such as LoRA weights used with a matching base model. These are different meanings. See [adding a model kind](adding-a-model-kind.md) and [standard tools](standard-tools.md).
 
+### Agent host (host)
+
+The ordinary program around a model in an agent. It sends the requests, reads the model's tool calls, checks each one (is the tool allowed, are the arguments right) and runs only those that pass, then sends the results back. The model itself only writes text. In the [agents lab](concepts/agents.md) the host is `server/modellab/agents/tools.py` `run_tool` and `runner.py`.
+
 ### API (application programming interface)
 
 An agreed way for one program to ask another to do something. The lab’s optional chat API lets a program list models and request a continuation. An SSH tunnel can reach the lab’s loopback listener from another computer, with access controlled by the SSH login. A direct non-loopback call requires network mode and a Bearer token. See [calling the chat API](chat-and-generation.md#call-the-chat-api) and [using an SSH tunnel](running-on-another-machine.md#use-an-ssh-tunnel).
@@ -175,6 +179,10 @@ A tokeniser that can use a fixed set of 256 IDs, one for each possible byte. In 
 ### Byte-pair encoding (BPE)
 
 A method that learns to join frequent neighbouring pairs into longer pieces. The lab starts with the 256 possible bytes, so a common word can become one token while a rare spelling can use individual bytes. See [tokens](concepts/tokens.md).
+
+### Call budget (step budget)
+
+The most model calls a role in an agent run may make. A model that keeps asking for the same tool is stopped when its budget is spent, and the run ends without an answer. See the [agents lab](concepts/agents.md).
 
 ### Captured turn
 
@@ -510,6 +518,10 @@ A pause in training to measure without learning: the loss averaged over 20 batch
 each split, a 200-token sample, and every parameter's size and spread. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
+### Fan-out and gather (parallel workers, orchestrator-workers)
+
+Splitting a task into parts, sending each part to its own model calls at the same time, then joining the answers. Anthropic's "Building effective agents" calls a version of this orchestrator-workers and parallelisation (https://www.anthropic.com/research/building-effective-agents). Whether the calls really run at once depends on the server. See the [agents lab](concepts/agents.md).
+
 ### Feed-forward layer (MLP, No MLP, `use_mlp`)
 
 The second half of a block: widen each token's vector to `4C`, apply GELU, narrow back
@@ -538,6 +550,10 @@ once it has been turned to match it as well as it can: `|X R - Ref|² / |Ref|²`
 every token, 0 for an exact match. Nothing is scaled, so it counts a difference in size
 as well as in shape: the reference's own shape at half its size scores 0.25, and a tight
 cloud near the middle close to 1 whatever its shape. See [embeddings](concepts/embeddings.md).
+
+### Fixed workflow (workflow)
+
+Code that calls a model and tools in an order written in advance, so the model does not choose the next step. Anthropic defines workflows as "systems where LLMs and tools are orchestrated through predefined code paths" (https://www.anthropic.com/research/building-effective-agents). See the [agents lab](concepts/agents.md).
 
 ### Forced token
 
@@ -731,6 +747,10 @@ the end (`ln_1`, `ln_2`, `ln_f`). The
 *(setting)* How big a step the optimiser takes; under AdamW, roughly how far each weight
 moves per step. It warms up, then decays to a tenth. See
 [the optimiser](concepts/optimiser-and-learning-rate.md).
+
+### LLM-as-a-judge (judge model)
+
+Using a language model to grade another model's answers. Zheng and others, "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena" (2023, https://arxiv.org/abs/2306.05685), studied it and named position, verbosity and self-enhancement biases. A judge's verdicts need checking against known answers, as the [agents lab](concepts/agents.md) does.
 
 ### Loading script
 
@@ -1074,6 +1094,10 @@ Source: Hugging Face Transformers documentation, "Text generation"
 (https://huggingface.co/docs/transformers/llm_tutorial): "A LLM is trained to generate
 the next word (token) given some initial text (prompt)".
 
+### Prompt injection (indirect prompt injection)
+
+Text that changes a model's behaviour in ways its developer did not intend. In the indirect kind, the text arrives from an outside source the model reads, such as a file or web page returned by a tool. OWASP Top 10 for LLM Applications, LLM01 (https://genai.owasp.org/llmrisk/llm01-prompt-injection/). See the [agents lab](concepts/agents.md).
+
 ### PySpark
 
 The Python interface to Apache Spark. Python describes the operations; Spark executes the data-processing work. See [data platforms](real-world/data-platforms.md).
@@ -1092,6 +1116,10 @@ The positive and negative token scores in a simplified projection of one unit of
 neuron’s activation. With final layer norm, the lab centres its output column,
 applies the learned scale and holds the positive divisor at one. Without the norm,
 it projects the raw column. Later computations can change the actual prediction. See [the residual stream](concepts/residual-stream.md).
+
+### ReAct (reason, act, observe)
+
+A way of prompting a model to write a reasoning step and then an action, read the action's result (the observation) and repeat. From Yao and others, "ReAct: Synergizing Reasoning and Acting in Language Models" (2022, https://arxiv.org/abs/2210.03629). The written reasoning is output text, not a record of the model's internal calculation. See the [agents lab](concepts/agents.md).
 
 ### Recorder session
 
@@ -1241,6 +1269,10 @@ characters, rounded down. Reading back an export can preserve existing splits.
 
 One turn of a loop: in training, one batch and one optimiser update; in generation, one
 new token. See [loss and gradients](concepts/loss-and-gradients.md).
+
+### Structured output (format schema)
+
+Asking a model server to make the reply follow a JSON schema. Ollama takes the schema in the request's `format` field (https://docs.ollama.com/capabilities/structured-outputs). The lab still checks the reply with code. See the [agents lab](concepts/agents.md).
 
 ### Surprise
 
@@ -1435,6 +1467,10 @@ One file in a sequence of files containing token IDs. A shard uses a fixed numbe
 *(setting)* What cuts text into tokens and gives each an id, and turns ids back into
 text. See [tokens](concepts/tokens.md).
 
+### Tool-use loop (agent loop)
+
+The loop at the heart of an agent: send the task and tool definitions, run any tool the reply asks for, add the result and ask again, until a reply asks for no tool. Ollama's documentation describes it as letting "the model decide when to invoke tools and incorporate their results into its replies" (https://docs.ollama.com/capabilities/tool-calling). See the [agents lab](concepts/agents.md).
+
 ### Top-k
 
 Keeping only the `k` likeliest tokens before the pick; every other token's probability
@@ -1459,6 +1495,10 @@ is trained on. See [loss and gradients](concepts/loss-and-gradients.md).
 ### Training token files (`token_location_id`)
 
 The files of token numbers a run reads for its training and validation batches. Putting these files on a second drive leaves the original text where it was.
+
+### Trajectory (agent trace)
+
+The record of one agent run, step by step: each model call, each tool request with the host's verdict, each result, and the final answer. Reading trajectories is how you find where a failed run went wrong. See the [agents lab](concepts/agents.md).
 
 ### Transaction log
 

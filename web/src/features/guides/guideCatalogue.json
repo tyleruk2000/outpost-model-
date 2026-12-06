@@ -40,6 +40,7 @@
       "docs/concepts/sampling.md",
       "docs/concepts/kv-cache.md",
       "docs/concepts/thinking-models.md",
+      "docs/concepts/agents.md",
       "docs/concepts/context-and-comparison.md",
       "docs/concepts/gpu-infrastructure.md"
     ]

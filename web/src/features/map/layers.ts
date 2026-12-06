@@ -44,7 +44,8 @@ export const layers: StackLayer[] = [
     lab: "The FastAPI server lays out the conversation as token ids, runs generation and streams the reply. Keeping these steps in Python makes it possible to follow one message through the code. Chat does no passage lookup.",
     next: "Read how a chat request moves between the browser and Python.",
     links: [{ label: "Architecture guide", href: architectureUrl, document: true },
-      { label: "What Outpost put in a model’s context", href: "/recorder?view=captures" }],
+      { label: "What Outpost put in a model’s context", href: "/recorder?view=captures" },
+      { label: "A model in a loop with tools: the Agents lab", href: "/agents" }],
   },
   {
     name: "Data and vector stores",
