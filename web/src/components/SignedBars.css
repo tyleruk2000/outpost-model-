@@ -89,7 +89,8 @@ button.signed-bars__row:hover {
 .signed-bars__axis {
   padding-block: 0;
   color: var(--ink-3);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-xs);
 }
 
@@ -148,7 +149,8 @@ button.signed-bars__row:hover {
 }
 
 .signed-bars__value {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-variant-numeric: tabular-nums;
   text-align: end;
   white-space: nowrap;
