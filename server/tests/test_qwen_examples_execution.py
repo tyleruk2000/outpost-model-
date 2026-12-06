@@ -55,10 +55,14 @@ def test_source_closure_pins_custom_policy_child_and_checked_loader_only():
             'examples/standard_tools/qwen_examples/supervision.py',
             'examples/standard_tools/qwen_examples/entrypoint.py'}<=set(paths)
     # Review S5: lab-side modules are already imported, so hashing them binds
-    # nothing; the child cannot read the recipe (the profile denies it).
-    for name in ('server/modellab/fine_tuning/qwen_custody.py','server/modellab/fine_tuning/qwen_execution.py',
-                 'examples/standard_tools/chat_tuning/recipe.py'):
+    # nothing.
+    for name in ('server/modellab/fine_tuning/qwen_custody.py','server/modellab/fine_tuning/qwen_execution.py'):
         assert name not in paths
+    # The training role runs the lesson's recipe unchanged, so the child reads
+    # it and the identity pins it with the modules it imports.
+    for name in ('recipe','maths','resources','targets'):
+        assert f'examples/standard_tools/chat_tuning/{name}.py' in paths
+    assert 'examples/standard_tools/qwen_examples/checkpoint.py' in paths
 
 
 def test_uncertain_pin_close_never_retries_reused_descriptor(tmp_path,monkeypatch):

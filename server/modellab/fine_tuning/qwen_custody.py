@@ -12,7 +12,7 @@ import time
 from uuid import uuid4
 from .gpt2_assets import HeldDirectory,stamp
 from .qwen_contracts import digest
-from .qwen_constructor import OperationBinding,ROLES,KIND,validate_ledger
+from .qwen_constructor import OperationBinding,ROLES,KIND,spec,validate_ledger
 from .qwen_ledger_io import LedgerFiles,read_ledger,decode,require
 
 
@@ -23,8 +23,10 @@ ADMITTED=frozenset(('operation.json','queued.json','admission-closed.json'))
 class PreparationClock:
     """Coordinator creates this before preparation validation, never per child."""
     started:float=field(default_factory=time.monotonic,init=False)
+    # Whole-attempt budget: 600 s for preparation, 1,800 s for training.
+    seconds:int=600
     @property
-    def deadline(self):return self.started+600
+    def deadline(self):return self.started+self.seconds
     def check(self):
         if time.monotonic()>=self.deadline:raise TimeoutError('Preparation attempt exceeded its shared deadline')
 
@@ -49,7 +51,7 @@ def _owned(binding):
     """Callback-free ownership check usable for cleanup after cancellation."""
     lease=binding.lease;ticket=binding.ticket;op=binding.operation
     require(lease.worker is binding.worker and lease.custody is ticket and ticket.worker is binding.worker
-            and ticket.matches_lease(lease) and lease.heavy is True and ticket.kind=='prepare'
+            and ticket.matches_lease(lease) and lease.heavy is True and ticket.kind==spec(op)['ticket']
             and ticket.generation==op['generation'] and ticket.request_digest==op['request_revision']
             and ticket.operation_id==op['operation_id']==lease.operation_id and ticket.job_id==op['job_id'])
 
@@ -278,7 +280,8 @@ class CompositeOwner:
         self.binding=binding;self.registry=registry;self.clock=clock;self.operation=binding.operation
         self.owner_id=uuid4().hex;self._children=[];self.store=None;self.authority=None;self.claim=None
         self.constructing=True;self.sealed=False;self.terminal_durable=False;self.cleanup_failed=False
-        self.path=Path(binding.worker.data_dir)/'qwen-prepare-work'/self.operation['operation_id']
+        self.roles=spec(self.operation)['roles']
+        self.path=Path(binding.worker.data_dir)/spec(self.operation)['root']/self.operation['operation_id']
         try:
             self.check_active()
             self.store=LedgerFiles.__new__(LedgerFiles);LedgerFiles.__init__(self.store,self.path,self.operation)
@@ -286,10 +289,10 @@ class CompositeOwner:
             # precede the claim (qwen_admission); the admission is closed.
             require(self.store.names()==ADMITTED)
             self.authority=FinalAuthority.__new__(FinalAuthority);FinalAuthority.__init__(self.authority,binding)
-            claim=dict(version=1,kind=KIND,owner_id=self.owner_id,operation_id=self.operation['operation_id'],
+            claim=dict(version=1,kind=self.operation['kind'],owner_id=self.owner_id,operation_id=self.operation['operation_id'],
                 reader_operation_id=self.operation['reader_operation_id'],generation=self.operation['generation'],
                 operation_revision=binding.operation_revision,execution={k:self.operation[k] for k in ('source_revision','runtime_revision','guard_revision')},
-                expected_roles=list(ROLES),inputs=self.operation['inputs'])
+                expected_roles=list(self.roles),inputs=self.operation['inputs'])
             self.store.write('composite.json',claim,check=self.check_active);self.claim=claim
         finally:self.constructing=False
 
@@ -305,7 +308,7 @@ class CompositeOwner:
     def children(self):return tuple(getattr(self,'_children',()))
 
     def begin_child(self,role):
-        self.check_active();require(type(role) is str and len(self.children)<2 and role==ROLES[len(self.children)])
+        self.check_active();require(type(role) is str and len(self.children)<len(self.roles) and role==self.roles[len(self.children)])
         require(not self.children or self.children[-1].successful)
         child=ChildOwner.__new__(ChildOwner);self._children.append(child)
         # The composite/lease retain this object before any child __init__/mkdir.
@@ -335,7 +338,7 @@ class CompositeOwner:
         if outcome=='completed':
             # Actual successful-child terminal support is supplied only by the
             # later native wrapper, never by a test receipt or an absent process.
-            require(len(self.children)==2 and all(child.successful for child in self.children)
+            require(len(self.children)==len(self.roles) and all(child.successful for child in self.children)
                     and type(preparation_revision) is str and len(preparation_revision)==64)
             self.check_publication()
         else:require(preparation_revision is None)
@@ -346,7 +349,7 @@ class CompositeOwner:
             if outcome=='completed':self.check_publication()
             if self.claim is None:
                 require(not self.children and self.store.names()==ADMITTED)
-                terminal=dict(version=1,kind=KIND,owner_id=self.owner_id,operation_id=self.operation['operation_id'],
+                terminal=dict(version=1,kind=self.operation['kind'],owner_id=self.owner_id,operation_id=self.operation['operation_id'],
                     reader_operation_id=self.operation['reader_operation_id'],generation=self.operation['generation'],
                     operation_revision=self.binding.operation_revision,outcome='registered_before_claim_without_launch',
                     constructors_started=0,children_created=0,launch_attempted=False,registration_closed=True,
@@ -354,7 +357,7 @@ class CompositeOwner:
                 self.store.write('registration-failure.json',terminal)
             else:
                 roles=[]
-                for i,role in enumerate(ROLES):
+                for i,role in enumerate(self.roles):
                     roles.append(dict(role=role,outcome='settled' if i<len(self.children) else 'never_attempted',
                         terminal_sha256=digest(self.children[i].terminal) if i<len(self.children) else None))
                 terminal=dict(version=1,owner_id=self.owner_id,claim_sha256=digest(self.claim),

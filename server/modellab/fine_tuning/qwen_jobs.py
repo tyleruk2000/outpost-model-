@@ -79,13 +79,13 @@ class PreparationFolderBusy(RuntimeError):
     """Another holder has, or this service no longer has, the preparation folder lock."""
 
 
-def _take_folder_lock(data_dir):
+def _take_folder_lock(data_dir, name=LOCK_NAME):
     """Exclusive, non-blocking flock on data_dir/qwen-prepare-work.lock.
 
     Returns (fd, identity). The lock lasts as long as the descriptor; a process
     that exits releases it. Close-on-exec, so no launched child inherits it.
     """
-    path = Path(os.path.realpath(data_dir)) / LOCK_NAME
+    path = Path(os.path.realpath(data_dir)) / name
     fd = os.open(str(path), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, 0o600)
     try:
         node = os.fstat(fd)
@@ -148,13 +148,25 @@ class PreparationJobs:
     ``(outcome, preparation_revision)``; any exception records failed (or
     stopped after cancellation).
     """
-    def __init__(self, worker, examples, *, identity, body, host=None, retry_seconds=1.0):
+    def __init__(self, worker, examples, *, identity, body, host=None, retry_seconds=1.0,
+                 kind=contracts.KIND, request_inputs=None, clock_seconds=600):
+        """``kind`` is an operation kind in ``qwen_constructor.KINDS``. A kind
+        other than preparation supplies ``request_inputs(owned, operation_id)``,
+        which derives its role inputs from held files; the binding calls it
+        again at every check."""
         from modellab.training.worker import TrainingWorker
         from .qwen_data import ExamplesService
         _require(type(worker) is TrainingWorker and type(examples) is ExamplesService and examples.worker is worker)
         _require(type(identity) is dict and set(identity) == set(IDENTITY)
                  and all(type(v) is str and re.fullmatch('[0-9a-f]{64}', v) for v in identity.values()))
-        _require(callable(body))
+        _require(callable(body) and kind in contracts.KINDS and type(clock_seconds) is int
+                 and 0 < clock_seconds <= 1800
+                 and (request_inputs is None if kind == contracts.KIND else callable(request_inputs)))
+        self.kind = kind
+        self.spec = contracts.KINDS[kind]
+        self.root = self.spec['root']
+        self.request_inputs = request_inputs
+        self.clock_seconds = clock_seconds
         self.worker = worker
         self.examples = examples
         self.identity = dict(identity)
@@ -167,7 +179,7 @@ class PreparationJobs:
         self._closing = False
         # Before anything reads or changes qwen-prepare-work; refused services
         # reconcile and sweep nothing.
-        self._folder_fd, self._folder_identity = _take_folder_lock(worker.data_dir)
+        self._folder_fd, self._folder_identity = _take_folder_lock(worker.data_dir, self.root + '.lock')
         self._archive_unconfirmed = False
         self.reconcile()
         self.archive_dead_queued()
@@ -198,7 +210,7 @@ class PreparationJobs:
         """
         try:
             self._require_folder()
-            return archive.reconcile(self.worker)
+            return archive.reconcile(self.worker, self.root)
         except Exception:
             return None
 
@@ -209,7 +221,7 @@ class PreparationJobs:
         An unconfirmed move stops admission in this service."""
         try:
             return archive.archive_dead_queued(self.worker, live=lambda: live_operations(),
-                                               require_lock=self._require_folder)
+                                               require_lock=self._require_folder, root=self.root)
         except archive.ArchiveUnconfirmed:
             self._archive_unconfirmed = True
             return None
@@ -242,22 +254,23 @@ class PreparationJobs:
                 examples_id, examples_revision, confirm_private=confirm_private,
                 operation_id=job.reader_operation_id, check_stop=job.check_stop))
             info = owned.info
-            request = dict(version=1, kind=contracts.KIND, operation_id=operation_id,
+            request = dict(version=1, kind=self.kind, operation_id=operation_id,
                            reader_operation_id=job.reader_operation_id, job_id=job.job_id,
                            examples_id=info.examples_id, examples_revision=info.revision,
                            permission_revision=info.permission_revision,
                            effective_private=info.effective_private, **self.identity,
-                           expected_roles=list(contracts.ROLES),
-                           inputs=contracts.input_bindings(owned, operation_id))
+                           expected_roles=list(self.spec['roles']),
+                           inputs=(contracts.input_bindings(owned, operation_id) if self.request_inputs is None
+                                   else self.request_inputs(owned, operation_id)))
             revision = contracts.request_revision(request)
-            ticket = self.worker.pending_job_custody(operation_id=operation_id, kind='prepare',
+            ticket = self.worker.pending_job_custody(operation_id=operation_id, kind=self.spec['ticket'],
                                                      job_id=job.job_id, request_digest=revision)
             job.ticket = ticket
             job.operation = contracts.validate_operation(
                 {**request, 'request_revision': revision, 'generation': ticket.generation})
             admission.publish_operation(self.worker.data_dir, job.operation)
             job.thread = threading.Thread(target=self._run, args=(job, owned), daemon=True,
-                                          name='qwen-examples-prepare-' + operation_id[:8])
+                                          name='qwen-examples-' + self.spec['ticket'] + '-' + operation_id[:8])
             retention_host.start_thread(job.thread, host=self.host)
             return job
         except BaseException:
@@ -300,7 +313,7 @@ class PreparationJobs:
 
     def _admitted(self, job, owned):
         try:
-            context = self.worker.auxiliary_job(operation_id=job.operation_id, kind='prepare',
+            context = self.worker.auxiliary_job(operation_id=job.operation_id, kind=self.spec['ticket'],
                                                 check_stop=job.check_stop)
             lease = context.__enter__()
         except BaseException as error:
@@ -329,10 +342,14 @@ class PreparationJobs:
             self._retain(job)
 
     def _with_lease(self, job, owned, lease):
-        clock = PreparationClock()
+        clock = PreparationClock(seconds=self.clock_seconds)
         self._sweep(job)
         try:
-            job.binding = contracts.OperationBinding(lease, owned, job.operation)
+            inputs = None
+            if self.request_inputs is not None:
+                operation_id = job.operation_id
+                inputs = lambda: self.request_inputs(owned, operation_id)
+            job.binding = contracts.OperationBinding(lease, owned, job.operation, inputs)
             job.admission = admission.close_admission(job.binding)
         except BaseException:
             self._settle_without_composite(job, lease)
@@ -418,7 +435,7 @@ class PreparationJobs:
         """Under the heavy lease: archive earlier settled operations (never queued ones)."""
         self._require_folder()
         try:
-            archive.sweep(self.worker.data_dir, live=live_operations() | {job.operation_id})
+            archive.sweep(self.worker.data_dir, live=live_operations() | {job.operation_id}, root=self.root)
         except archive.ArchiveUnconfirmed:
             job.retained = True
             raise
@@ -430,7 +447,8 @@ class PreparationJobs:
         next job's sweep tries again; only an unconfirmed move keeps the lease.
         """
         try:
-            archive.archive_operation(self.worker.data_dir, job.operation_id, allow_queued=allow_queued)
+            archive.archive_operation(self.worker.data_dir, job.operation_id, allow_queued=allow_queued,
+                                      root=self.root)
         except archive.ArchiveUnconfirmed:
             job.retained = True
             raise

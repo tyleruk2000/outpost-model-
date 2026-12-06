@@ -124,9 +124,9 @@ def test_failed_post_move_check_puts_the_operation_back(examples, monkeypatch):
     monkeypatch.undo()
     real = admission.inspect_operation
     calls = []
-    def second_differs(path, budget):
+    def second_differs(path, budget, *root):
         calls.append(Path(path).parent.name)
-        state = real(path, budget)
+        state = real(path, budget, *root)
         if Path(path).parent.name == archive.ARCHIVE_NAME:
             raise ValueError('changed while moving')
         return state
