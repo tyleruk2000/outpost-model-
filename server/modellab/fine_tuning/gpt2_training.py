@@ -79,8 +79,9 @@ def failure_info(error=None):
     if getattr(error,'code',None)=='model_slot_busy':
         return dict(code='model_slot_busy',message=error.message,hint=error.hint)
     reason=getattr(error,'gpt2_reason',None);progress=getattr(error,'gpt2_progress',None)
-    if isinstance(reason,dict):
-        if not isinstance(progress,dict):progress={}
+    # Without the attempt's progress nothing is known about what was saved, so the
+    # general message, never "No state has been saved yet".
+    if isinstance(reason,dict) and isinstance(progress,dict):
         try:found=_reason_text(reason,progress.get('saved_step'),progress.get('started') is True)
         except (ValueError,TypeError,KeyError):found=None
         if found is not None:
@@ -91,7 +92,9 @@ def failure_info(error=None):
 
 
 def _note_progress(error,saved_step,started):
-    """Record, on the way out, what this attempt had committed (for failure_info)."""
+    """Record, on the way out, what this attempt had committed (for failure_info).
+    Progress already recorded nearer the failure (by a segment) is kept."""
+    if isinstance(getattr(error,'gpt2_progress',None),dict):return
     try:error.gpt2_progress={'saved_step':saved_step,'started':started}
     except (AttributeError,TypeError):pass
 
@@ -127,7 +130,16 @@ def recorded_inputs(config):
 
 
 def drive_gpt2(ctx, execution):
-    """Report only committed saves, stopping at the next safe segment boundary."""
+    """Report only committed saves, stopping at the next safe segment boundary.
+    An error raised outside a segment (a deadline while paused or between segments)
+    leaves carrying the last committed step and whether this attempt had begun."""
+    try:_drive_gpt2(ctx,execution)
+    except BaseException as error:
+        _note_progress(error,execution.step,getattr(execution,'_admitted',False) is True)
+        raise
+
+
+def _drive_gpt2(ctx, execution):
     ctx.pause_health = execution.pause_health
     while execution.step is None or execution.step < execution.identity['goal']:
         if ctx.should_stop():return
@@ -172,8 +184,10 @@ class Gpt2Training:
             if resume_step is not None:
                 self._segment(validate_only=True)
             self._preparing_stop=None
-        except BaseException:
+        except BaseException as error:
             # Caller retains lease.execution and closes only after actual settlement.
+            # Nothing of this attempt has run: what is kept is the step it resumes from.
+            _note_progress(error,resume_step,False)
             raise
 
     def check_storage(self, *, extra_work=0, extra_saved=0):

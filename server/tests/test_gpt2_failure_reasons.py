@@ -181,3 +181,102 @@ def test_parent_free_space_refusal_carries_numbers(structural_runtime,monkeypatc
     assert result.error['code']=='gpt2_storage_stopped'
     assert result.error['message'].startswith('Not started: this needs ')
     assert result.error['message'].endswith(' of free disk space and 1 GiB is free now.')
+
+
+# Errors raised outside a segment: while paused, between segments, or while an attempt is
+# being opened. Each must carry what was really saved, or say nothing about it.
+
+class _PausedRun:
+    """The worker's context while paused: `wait_if_paused` calls the health check."""
+    def __init__(self):
+        from types import SimpleNamespace
+        self.run=SimpleNamespace(id='r'*12);self.pause_health=None;self.reports=[]
+    def should_stop(self):return False
+    def wait_if_paused(self):self.pause_health()
+    def report(self,event):self.reports.append(event)
+
+
+def _session_deadline():
+    """The real SessionBudget (examples/standard_tools/gpt2_product/execution.py) past its 900 s."""
+    import sys
+    from pathlib import Path
+    tools=str(Path(__file__).resolve().parents[2]/'examples'/'standard_tools')
+    if tools not in sys.path:sys.path.insert(0,tools)
+    from gpt2_product.execution import SessionBudget
+    return SessionBudget('a'*32,0.,900.)
+
+
+@pytest.mark.parametrize('where',['paused','between segments'])
+def test_a_deadline_outside_a_segment_keeps_the_saved_steps(where):
+    from modellab.fine_tuning.gpt2_training import drive_gpt2, failure_info
+    budget=_session_deadline()
+    class Execution:
+        step=5;identity={'goal':40};_admitted=True
+        def pause_health(self):budget.check(now=901.)
+        def advance(self):raise AssertionError('not reached')
+    ctx=_PausedRun()
+    if where=='between segments':ctx.wait_if_paused=lambda:None
+    with pytest.raises(BaseException) as caught:drive_gpt2(ctx,Execution())
+    assert failure_info(caught.value)=={'code':'gpt2_deadline',
+        'message':'Stopped: this attempt reached its 15-minute time limit. Saved states up to step 5 are kept.',
+        'hint':'Continue starts a new attempt with a new time limit.'}
+
+
+def test_a_deadline_before_any_save_still_says_nothing_was_saved():
+    from modellab.fine_tuning.gpt2_training import drive_gpt2, failure_info
+    budget=_session_deadline()
+    class Execution:
+        step=None;identity={'goal':40};_admitted=False
+        def pause_health(self):budget.check(now=901.)
+        def advance(self):raise AssertionError('not reached')
+    with pytest.raises(BaseException) as caught:drive_gpt2(_PausedRun(),Execution())
+    assert failure_info(caught.value)['message']==('Not started: this attempt reached its 15-minute time limit. '
+                                                   'No state has been saved yet.')
+
+
+def test_a_segment_s_own_progress_is_not_replaced_on_the_way_out():
+    from modellab.fine_tuning.gpt2_training import drive_gpt2, failure_info
+    class Execution:
+        step=7;identity={'goal':40};_admitted=True
+        def pause_health(self):pass
+        def advance(self):
+            error=reason_error(cause='memory_stopped',limit_bytes=4*GIB,available_bytes=GIB)
+            error.gpt2_progress={'saved_step':6,'started':True};raise error
+    with pytest.raises(BaseException) as caught:drive_gpt2(_PausedRun(),Execution())
+    assert 'step 6 are kept' in failure_info(caught.value)['message']
+
+
+def test_a_reason_without_progress_falls_back_rather_than_claiming_nothing_was_saved():
+    from modellab.fine_tuning.gpt2_training import failure_info
+    value=failure_info(reason_error(TimeoutError,cause='deadline',scope='attempt',seconds=900))
+    assert value['code']=='gpt2_training_failed'
+    assert 'No state has been saved' not in value['message']+value['hint']
+
+
+def test_a_continue_refused_for_storage_before_its_first_segment_names_the_saved_step(structural_runtime,monkeypatch):
+    from uuid import uuid4
+    from modellab.fine_tuning import gpt2_attempt_storage, gpt2_publication as publication
+    from modellab.fine_tuning.gpt2_contracts import ContinueRequest
+    service,run,workers,budgets,events=structural_runtime
+    publish=publication.publish_checkpoint
+    def stop_at_one(*args,**kwargs):
+        saved=publish(*args,**kwargs)
+        if saved.step==1:service.worker.stop(run.id)
+        return saved
+    monkeypatch.setattr(publication,'publish_checkpoint',stop_at_one)
+    run_queue(service)
+    assert service.worker.store.get(run.id,measure=False).checkpoints==[0,1]
+    started=len(workers)
+    monkeypatch.setattr(gpt2_attempt_storage,'JOB_BYTES',1)
+    request=ContinueRequest(expected_revision=run.config['gpt2_product']['identity']['lineage_revision'],operation_id=str(uuid4()))
+    failed=None
+    try:service.continue_run(run.id,request)
+    except Exception as error:failed=error
+    if service.worker._thread:service.worker._thread.join(10)
+    assert len(workers)==started
+    from modellab.fine_tuning.gpt2_training import failure_info
+    result=service.worker.store.get(run.id,measure=False)
+    info=failure_info(failed) if failed is not None else result.error
+    assert info['code']=='gpt2_storage_stopped', info
+    assert info['message'].startswith('Not started: this attempt’s files would take ')
+    assert info['hint']=='Saved states up to step 1 are kept. Continue starts a new attempt with its own working files.'
