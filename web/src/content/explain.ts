@@ -103,8 +103,8 @@ export async function loadExplain(topic: ExplainTopic): Promise<ExplainEntry & {
   const entry = load ? (await load()).entries[topic] : undefined;
   if (!entry) throw new Error(`The lab has no teaching text called ${topic}.`);
   if (!entry.excerpt) return entry;
-  const { excerptContexts, excerptTopicNotes } = await import("./explain/contexts");
-  return { ...entry, context: excerptContexts[entry.excerpt], contextNote: excerptTopicNotes[topic] };
+  const { excerptContexts, excerptTopicNotes, topicContexts } = await import("./explain/contexts");
+  return { ...entry, context: { ...excerptContexts[entry.excerpt], ...topicContexts[topic] }, contextNote: excerptTopicNotes[topic] };
 }
 
 /** The query for `topic`'s text: loaded once, kept for as long as the app is open. */
