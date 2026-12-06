@@ -9,7 +9,7 @@ import { lossAnswer, trainingRun } from "./runLosses";
 import { agentElement } from "./assistantReveals";
 
 /** Computations read from the newest run rather than the tokeniser. */
-const RUN_KINDS = new Set<Compute["kind"]>(["context-length", "val-below-ln-v", "val-train-gap", "chance-from-val"]);
+const RUN_KINDS = new Set<Compute["kind"]>(["context-length", "ln-v-minus-val", "val-train-gap", "chance-from-val"]);
 
 export type Need = "tokeniser" | "run";
 
