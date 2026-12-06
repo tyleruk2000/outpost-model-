@@ -31,6 +31,7 @@
   "/api/downloads/{download_id}",
   "/api/embeddings/bundles",
   "/api/embeddings/bundles/{bundle_id}",
+  "/api/embeddings/bundles/{bundle_id}/grading",
   "/api/embeddings/bundles/{bundle_id}/passages",
   "/api/embeddings/bundles/{bundle_id}/passages/{passage_id}",
   "/api/embeddings/bundles/{bundle_id}/queries",

@@ -10,6 +10,7 @@ import { ControlHelp, Explained, useExplained } from "../../components/ControlHe
 import { ErrorState, Loading } from "../../components/StateViews";
 import { corpusApi, downloadAttachment, volatileReads, type Detail, type Lookup } from "./api";
 import { Grades } from "./Grades";
+import { GradingEditor } from "./GradingEditor";
 import { ExclusionRows, PassageCard, SavedPassage, Sources, sourceNames } from "./Passages";
 import { useCorpusAction } from "./useCorpusAction";
 import { labelImportState, trainEncoderPath } from "./evidenceLinks";
@@ -30,7 +31,8 @@ export function Bundle({ id }: { id: string }) {
   </section>;
   const question = params.get("question") ?? "";
   const passage = params.get("passage") ?? "";
-  return <BundleView key={JSON.stringify([question, passage])} bundle={result.data} initialQuestion={question} initialPassage={passage} />;
+  const grading = params.get("view") === "grade";
+  return <BundleView key={JSON.stringify([question, passage, grading])} bundle={result.data} initialQuestion={question} initialPassage={passage} grading={grading} />;
 }
 
 /** The screen's focused heading, scrolled into view with the focus. */
@@ -42,10 +44,10 @@ export function BundleHeading({ children }: { children: string }) {
   return <h2 className="corpus-heading" ref={heading} tabIndex={-1}>{children}</h2>;
 }
 
-function BundleView({ bundle, initialQuestion, initialPassage }: { bundle: Detail; initialQuestion: string; initialPassage: string }) {
+function BundleView({ bundle, initialQuestion, initialPassage, grading }: { bundle: Detail; initialQuestion: string; initialPassage: string; grading: boolean }) {
   const authored = bundle.source_kind === "authored" && bundle.origin.revision === "authored-1";
   const local = bundle.source_kind === "local";
-  const [view, setView] = useState<"sources" | "grades">(initialQuestion ? "grades" :
+  const [view, setView] = useState<"sources" | "grades" | "grading">(grading ? "grading" : initialQuestion ? "grades" :
     initialPassage || authored || !bundle.counts.queries ? "sources" : "grades");
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -118,7 +120,7 @@ function BundleView({ bundle, initialQuestion, initialPassage }: { bundle: Detai
         ? `${bundle.counts.queries} saved ${bundle.counts.queries === 1 ? "question" : "questions"}` : "No saved questions or grades"}{bundle.private && " · Private"}</p>
       {!local && (bundle.counts.eligible_training_queries > 0 ? <div className="corpus-actions">
         <Link to={trainEncoderPath(bundle.bundle_id)} className="button button--primary">Train an embedding model from scratch</Link>
-      </div> : <p>Train an embedding model by <Link to="/guides/embedding-lab#repeat-preparation-outside-the-browser">adding questions and grades</Link> through a JSONL import linked to this corpus version.</p>)}
+      </div> : <p>Train an embedding model by adding questions and grades: <Link to={`/embeddings/${encodeURIComponent(bundle.bundle_id)}?view=grade`}>grade in the browser</Link>, or use <Link to="/guides/embedding-lab#repeat-preparation-outside-the-browser">a JSONL import</Link> linked to this corpus version.</p>)}
     </header>
 
     {local ? <CorpusReadiness bundle={bundle} /> : exactLookup}
@@ -126,9 +128,11 @@ function BundleView({ bundle, initialQuestion, initialPassage }: { bundle: Detai
     <div className="corpus-view-switch" role="group" aria-label="Inspect the saved corpus">
       <button type="button" className="button" data-no-explain="view" aria-pressed={view === "sources"} onClick={() => setView("sources")}>Sources and passages</button>
       <button type="button" className="button" data-no-explain="view" aria-pressed={view === "grades"} onClick={() => setView("grades")}>Questions and grades</button>
+      <button type="button" className="button" data-no-explain="view" aria-pressed={view === "grading"} onClick={() => setView("grading")}>Grade in the browser</button>
     </div>
     {view === "sources"
       ? <Sources bundle={bundle} initialPassage={initialPassage} />
+      : view === "grading" ? <GradingEditor bundle={bundle} />
       : <Grades bundle={bundle} compare={value => enterLookup(value, true)} initialQuestion={initialQuestion} initialPassage={initialPassage} />}
     {local && exactLookup}
     <BundleFiles bundle={bundle} />
@@ -149,6 +153,7 @@ function CorpusReadiness({ bundle }: { bundle: Detail }) {
     </p>}
     <div className="corpus-actions">
       {eligible > 0 && <Link to={trainEncoderPath(bundle.bundle_id)} className="button button--primary">Train an embedding model from scratch</Link>}
+      <Link to={`/embeddings/${encodeURIComponent(bundle.bundle_id)}?view=grade`} className="button">Grade in the browser</Link>
       <Link to="/embeddings" state={labelImportState(bundle)} className="button">Import questions and grades</Link>
     </div>
     <details>

@@ -143,6 +143,38 @@ function pagePath(path: string, filters: Record<string, string | null>) {
   return params.size ? `${path}?${params}` : path;
 }
 
+export interface DraftQuestion { id: string; text: string; family_id: string; grades: Record<string, Grade> }
+export interface GradingDraft { version: 1; questions: DraftQuestion[] }
+export type ReadinessStatus = "ready" | "needs_answer" | "needs_unrelated" | "held_back" | "not_training";
+export interface GradingCheck {
+  readiness: {
+    questions: { id: string; status: ReadinessStatus; positive_ids: string[]; negative_ids: string[]; zero_not_usable_ids: string[] }[];
+    trainer: { training_questions: number; ready_questions: number; positives: number; negatives: number; pairs: number };
+  };
+  summary: {
+    splits: Record<Split, Record<"0" | "1" | "2" | "3" | "ungraded" | "questions", number>>;
+    without_positive: string[];
+  };
+  changes: {
+    added: { id: string; text: string; added: string[]; changed: string[]; removed: string[] }[];
+    changed: { id: string; text: string; added: string[]; changed: string[]; removed: string[]; version_from: number; version_to: number }[];
+    unchanged: number;
+  };
+  id_map: Record<string, string>;
+  problem: ErrorInfo | null;
+  saved_at: string | null;
+}
+export interface GradingPassage extends PassageRow { text: string }
+export interface GradingWorkspace extends Summary, GradingCheck {
+  families: { id: string; split: Split }[];
+  passages: GradingPassage[];
+  saved_questions: { id: string; version: number; inventory: "all" | "split"; use: "train_example" | "evaluation"; split: Split }[];
+  saved_grade_sources: Record<string, EvidenceKind>;
+  draft: GradingDraft;
+  has_draft: boolean;
+}
+export interface GradingSaved extends GradingCheck { saved: Summary; previous_bundle_id: string }
+
 export const IMPORT_MAX_BYTES = 8 * 1024 * 1024;
 export const catalogueKey = ["embedding-catalogue"] as const;
 export const volatileReads = { gcTime: 0, retry: false, refetchOnWindowFocus: false };
@@ -164,6 +196,11 @@ export const corpusApi = {
   save: (selection: Selection, expected_corpus_id: string) =>
     api.post<Summary>(`${base}/prepare`, { ...selection, expected_corpus_id }),
   import: (file: File, signal: AbortSignal) => api.postJsonLines<Summary>(`${base}/import-jsonl`, file, { signal }),
+  grading: (id: string, signal: AbortSignal) => api.get<GradingWorkspace>(`${route(id)}/grading`, { signal }),
+  saveDraft: (id: string, draft: GradingDraft, signal?: AbortSignal) =>
+    api.put<GradingCheck>(`${route(id)}/grading/draft`, { draft }, signal ? { signal } : {}),
+  discardDraft: (id: string) => api.delete<{ discarded: true }>(`${route(id)}/grading/draft`),
+  saveVersion: (id: string, draft: GradingDraft) => api.post<GradingSaved>(`${route(id)}/grading/save`, { draft }),
   export: (id: string, confirm_private: boolean, signal: AbortSignal) =>
     api.postJsonLinesAttachment(`${route(id)}/export`, { confirm_private }, { signal }),
 };
