@@ -46,3 +46,8 @@
 .tree-lowrank__full { fill: var(--heat-2); stroke: var(--line-2); }
 .tree-lowrank__thin { fill: var(--series-1); }
 .tree-lowrank__text { font-size: var(--text-xs); fill: var(--ink-2); }
+
+@media (max-width: 48rem) {
+  .tree-drawing ul { padding-inline-start: var(--space-4); margin-inline-start: var(--space-3); }
+  .tree-drawing ul > li::before { inset-inline-start: calc(-1 * var(--space-4)); inline-size: var(--space-3); }
+}

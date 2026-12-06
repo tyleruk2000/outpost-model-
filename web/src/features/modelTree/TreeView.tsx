@@ -28,27 +28,32 @@ function childrenOf(id: NodeId): NodeId[] {
 }
 
 const count = (value: number) => value.toLocaleString("en-GB");
+/** Short names for the bar charts, where a long label would be cut off. */
+const shortNames: Record<NodeId, string> = {
+  base: "Base", fine_tune: "Fine-tune", adapter: "Adapter", merged: "Merged", average: "Average", int8: "8-bit", int4: "4-bit",
+};
 
 /** One node of the drawn tree: a button showing the node's kind, size, numbers changed and held-back loss. */
-function NodeCard({ node, tree, selected, onSelect }: { node: TreeNode; tree: Tree; selected: boolean; onSelect: (id: NodeId) => void }) {
-  const other = node.parents.slice(1).map(id => tree.nodes.find(n => n.id === id)?.label).filter(Boolean);
+function NodeCard({ node, tree, under, selected, onSelect }: { node: TreeNode; tree: Tree; under: NodeId | undefined; selected: boolean; onSelect: (id: NodeId) => void }) {
+  // A merge has two parents; it is drawn under one, and the card names the other.
+  const other = node.parents.filter(id => id !== under).map(id => tree.nodes.find(n => n.id === id)?.label).filter(Boolean);
   return <button type="button" className="tree-node" data-kind={node.kind} aria-pressed={selected} data-no-explain="selection"
     onClick={() => onSelect(node.id)}>
     <span className="tree-node__kind">{kindNames[node.kind]}</span>
     <span className="tree-node__label">{node.label}</span>
     {other.length > 0 && <span className="tree-node__meta">also from: {other.join(", ")}</span>}
-    <span className="tree-node__meta">{bytes(node.file_bytes)} file · {node.kind === "adapter" ? `${count(node.learned)} numbers learned` : `${count(node.changed)} numbers changed`}</span>
+    <span className="tree-node__meta">{bytes(node.file_bytes)} file · {node.kind === "adapter" ? `${count(node.learned)} numbers learned` : node.kind === "quantized" ? `${count(node.changed)} numbers rounded` : `${count(node.changed)} numbers changed`}</span>
     <span className="tree-node__meta">held-back loss {figure(node.held_back_loss)}</span>
   </button>;
 }
 
-function Branch({ id, tree, selected, onSelect }: { id: NodeId; tree: Tree; selected: NodeId; onSelect: (id: NodeId) => void }) {
+function Branch({ id, under, tree, selected, onSelect }: { id: NodeId; under?: NodeId; tree: Tree; selected: NodeId; onSelect: (id: NodeId) => void }) {
   const node = tree.nodes.find(n => n.id === id);
   if (!node) return null;
   const children = childrenOf(id);
   return <li>
-    <NodeCard node={node} tree={tree} selected={selected === id} onSelect={onSelect} />
-    {children.length > 0 && <ul>{children.map(child => <Branch key={child} id={child} tree={tree} selected={selected} onSelect={onSelect} />)}</ul>}
+    <NodeCard node={node} tree={tree} under={under} selected={selected === id} onSelect={onSelect} />
+    {children.length > 0 && <ul>{children.map(child => <Branch key={child} id={child} under={id} tree={tree} selected={selected} onSelect={onSelect} />)}</ul>}
   </li>;
 }
 
@@ -71,11 +76,11 @@ export function TreeView({ tree, node, onNode }: { tree: Tree; node: NodeId; onN
       <div className="tree-pair">
         <div>
           <h3>File size</h3>
-          <BarList label="File size of each model" items={tree.nodes.map(n => ({ key: n.id, label: n.label, value: n.file_bytes }))} format={bytes} />
+          <BarList label="File size of each model" items={tree.nodes.map(n => ({ key: n.id, label: shortNames[n.id], value: n.file_bytes }))} format={bytes} />
         </div>
         <div>
           <h3>Held-back loss</h3>
-          <BarList label="Held-back loss of each model" items={tree.nodes.map(n => ({ key: n.id, label: n.label, value: n.held_back_loss }))} format={value => figure(value)} />
+          <BarList label="Held-back loss of each model" items={tree.nodes.map(n => ({ key: n.id, label: shortNames[n.id], value: n.held_back_loss }))} format={value => figure(value)} />
         </div>
       </div>
       <TableScroll label="Every model in the tree">
@@ -169,7 +174,7 @@ function LowRankPicture({ tree }: { tree: Tree }) {
       <text x={w / 2} y={h + 16} className="tree-lowrank__text" textAnchor="middle">change {out} × {inp}</text>
       <text x={w + 12} y={h / 2} className="tree-lowrank__text" textAnchor="middle">=</text>
       <rect x={w + 24} y={0} width={thin} height={h} className="tree-lowrank__thin" />
-      <text x={w + 24 + thin / 2} y={h + 16} className="tree-lowrank__text" textAnchor="middle">B</text>
+      <text x={w + 24 + thin / 2} y={h + 16} className="tree-lowrank__text" textAnchor="middle">B {out} × {r}</text>
       <text x={w + 34 + thin} y={h / 2} className="tree-lowrank__text" textAnchor="middle">@</text>
       <rect x={w + 44 + thin} y={0} width={w} height={thin} className="tree-lowrank__thin" />
       <text x={w + 44 + thin + w / 2} y={thin + 14} className="tree-lowrank__text" textAnchor="middle">A {r} × {inp}</text>
@@ -210,8 +215,8 @@ function AverageDetail({ byId }: { byId: Record<NodeId, TreeNode> }) {
   return <>
     <p>A second kind of merge: every number is the average of the full fine-tune’s and the merged adapter model’s. That only makes sense because both started from the same base, so the weight in one place does the same job in both. Measured here, its held-back loss is {figure(node.held_back_loss)}, against {figure(a.held_back_loss)} for the full fine-tune and {figure(b.held_back_loss)} for the merged adapter model: {verdict}.</p>
     <BarList label="Held-back loss of the average and its two parents" items={[
-      { key: "fine_tune", label: a.label, value: a.held_back_loss }, { key: "merged", label: b.label, value: b.held_back_loss },
-      { key: "average", label: node.label, value: node.held_back_loss }]} format={value => figure(value)} />
+      { key: "fine_tune", label: shortNames.fine_tune, value: a.held_back_loss }, { key: "merged", label: shortNames.merged, value: b.held_back_loss },
+      { key: "average", label: shortNames.average, value: node.held_back_loss }]} format={value => figure(value)} />
     <ExplainPanel topic="model_tree_average" />
   </>;
 }
