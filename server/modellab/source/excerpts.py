@@ -39,6 +39,7 @@ TITLES: dict[str, str] = {
     "storage_speed": "Reading the temporary speed-test file",
     "archive_run": "Copying a run’s saved weights to or from the archive",
     "dataset_reader": "How a source becomes text",
+    "parquet_table_reader": "Read one column of a Parquet table",
     "dataset_record": "The columns in a passage record",
     "dataset_split": "Splitting a dataset for training and validation",
     "char_tokeniser": "The character tokeniser",

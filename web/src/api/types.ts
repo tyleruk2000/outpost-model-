@@ -1628,6 +1628,7 @@ export type ExcerptName =
   | "archive_run"
   | "download_plan"
   | "dataset_reader"
+  | "parquet_table_reader"
   | "dataset_record"
   | "dataset_split"
   | "char_tokeniser"
