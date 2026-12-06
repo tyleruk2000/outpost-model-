@@ -107,12 +107,14 @@ export function ExchangeEvidence({ sid, x, stage, sourceRevision }: { sid: strin
         description={`Compare the lengths of ${sizes.length} text content fields from the first ${Math.min(64, messages.length)} messages. Each bar counts bytes after encoding the content as UTF-8. JSON keys, escaping, roles and tools also take space in the full request.`} />}
     </>}
     {(stage === "answer" || stage === "rounds") && <>
-      <h4>Visible model reply in this exchange</h4>
+      <h4>Model reply in this exchange</h4>
       {reply?.choices.length ? reply.choices.map(choice => <div key={choice.index}>
         {reply.choices.length > 1 && <p>Choice {choice.index}</p>}
-        {choice.thinking && <><h4>Thinking text Ollama returned separately</h4>
-          <p>Ollama sent this in <code>message.thinking</code>, apart from the reply. The model wrote it before the reply; it is output, not a record of the calculation inside the model.</p>
+        {choice.thinking && <><h4>Thinking text Ollama returned</h4>
+          <p>Ollama sent this in <code>{x.protocol === "native" ? "message.thinking" : "reasoning"}</code>, apart from the visible reply. Outpost may
+            not show this to its user. The model wrote it before the reply; it is output, not a record of the calculation inside the model.</p>
           <DataText value={choice.thinking} label="Model thinking text" /></>}
+        <h4>Visible reply text</h4>
         <DataText value={choice.text} label="Model reply text" />
         {choice.tools.length > 0 && <><h4>Model tool-call fields in order</h4><DataText value={choice.tools} /></>}
       </div>) : <p>No readable model reply in the available preview.</p>}

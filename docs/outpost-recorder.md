@@ -257,8 +257,10 @@ That observation concerns transport and parsing.
 
 Exact token boundaries, tokens for each message section, the rendered backend
 template, hidden reasoning and neural activations are outside what these
-captures establish. Any explicit thinking field in a captured response describes
-only the text that Ollama returned. The context limit is how much the model is
+captures establish. When a captured reply has a separate thinking field (native
+`message.thinking`, or `reasoning` in the compatibility format), the recorder shows it
+under its own heading, apart from the visible reply. It describes only the text that
+Ollama returned, which Outpost may not show to its user. The context limit is how much the model is
 asked to work with at once. The reply limit bounds the requested generation.
 Backend usage fields give reported counts for that exchange.
 [Recorded fields and timing code](../server/modellab/recorder/capture.py) ·

@@ -31,6 +31,14 @@ it("preserves native visible text, separate thinking text and tool payloads acro
   // A reply without thinking text has no thinking field.
   expect(readReply('{"message":{"content":"a"},"done":true}\n', "native").choices[0]).toEqual({ index: 0, text: "a", tools: [] });
 });
+it("keeps the compatibility protocol's separate reasoning text the same way as native thinking", () => {
+  // Ollama 0.40.16's /v1/chat/completions returned message.reasoning for qwen3:0.6b; streamed replies carry it in delta.
+  const wire = 'data: {"choices":[{"index":0,"delta":{"content":"","reasoning":"Synthetic"}}]}\n\ndata: {"choices":[{"index":0,"delta":{"content":"a","reasoning":" reasoning"}}]}\n\ndata: [DONE]\n\n';
+  expect(readReply(wire, "compatibility")).toEqual({ choices: [{ index: 0, text: "a", thinking: "Synthetic reasoning", tools: [] }], incomplete: false });
+  // The native thinking field name means nothing in the compatibility format, and the reverse.
+  expect(readReply('data: {"choices":[{"index":0,"delta":{"content":"a","thinking":"x"}}]}\n\n', "compatibility").choices[0]).toEqual({ index: 0, text: "a", tools: [] });
+  expect(readReply('{"message":{"content":"a","reasoning":"x"},"done":true}\n', "native").choices[0]).toEqual({ index: 0, text: "a", tools: [] });
+});
 it.each([
   ["native", '{"message":{"content":"Synthetic prefix."}}\n{"message":{"content":"cut'],
   ["compatibility", 'data: {"choices":[{"index":0,"delta":{"content":"Synthetic prefix."}}]}\n\ndata: {"choices":['],

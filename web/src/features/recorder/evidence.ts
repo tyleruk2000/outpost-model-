@@ -53,7 +53,8 @@ export function requestFields(text: string | null) {
   try { return object(JSON.parse(text)); } catch { return; }
 }
 
-/** `thinking` holds Ollama's separate native `message.thinking` text, when any arrived. */
+/** `thinking` holds the separate thinking text Ollama returned, when any arrived: `message.thinking` in the
+ * native format, `reasoning` (in `message` or `delta`) in the compatibility format. */
 interface ReplyChoice { index: number; text: string; thinking?: string; tools: unknown[] }
 function* replyEvents(text: string, truncated: boolean): Generator<unknown> {
   if (!truncated) {
@@ -92,7 +93,8 @@ export function readReply(text: string, protocol: Exchange["protocol"], truncate
     if (!msg) return;
     const choice = choices.get(index) ?? { index, text: "", tools: [] };
     if (typeof msg.content === "string") choice.text += msg.content;
-    if (protocol === "native" && typeof msg.thinking === "string" && msg.thinking) choice.thinking = (choice.thinking ?? "") + msg.thinking;
+    const thought = protocol === "native" ? msg.thinking : msg.reasoning;
+    if (typeof thought === "string" && thought) choice.thinking = (choice.thinking ?? "") + thought;
     if (msg.tool_calls !== undefined) choice.tools.push(msg.tool_calls);
     choices.set(index, choice);
   }
