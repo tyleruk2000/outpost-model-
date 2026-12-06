@@ -1,6 +1,7 @@
 import { scaleLinear } from "d3-scale";
 import { useId, useState, type ReactNode } from "react";
 import type { Merge, Token } from "../../api/types";
+import { niceTicks } from "../../components/chart";
 import { exactText, visibleText } from "../../components/TokenStrip";
 import { Explained } from "../../components/ControlHelp";
 import { BYTE_COUNT } from "../tokenisers/bpe";
@@ -52,7 +53,7 @@ function RankedPairs({ pairs, selected, onSelect, vocabulary, merge }: {
   </>;
 }
 
-function FittingChart({ values, selected, name, baseline, onStep }: {
+export function FittingChart({ values, selected, name, baseline, onStep }: {
   values: number[]; selected: number; name: string; baseline?: number; onStep: (index: number) => void;
 }) {
   const title = useId();
@@ -62,9 +63,10 @@ function FittingChart({ values, selected, name, baseline, onStep }: {
   const last = Math.max(first + 1, ...values);
   const x = scaleLinear().domain([0, Math.max(values.length - 1, 1)]).range([left, right]);
   const y = scaleLinear().domain([first, last]).range([bottom, top]);
-  const ticks = y.ticks(3).filter(Number.isInteger);
-  const labels = [...new Set([first, ...ticks, last])].filter((value, i, all) => value === first || value === last
-    || (Math.abs(y(value) - y(first)) > 13 && Math.abs(y(value) - y(last)) > 13 && (i < 2 || Math.abs(y(value) - y(all[i - 1]!)) > 13)));
+  // Evenly spaced round ticks only (1, 2 or 5 × a power of ten): each point carries its
+  // own value, so the axis need not repeat the first or last value at an uneven step.
+  // The first point sits on the axis with its value printed above it; a tick there would print it twice.
+  const labels = niceTicks(first, last, 2).filter(value => Number.isInteger(value) && value !== values[0]);
   return <figure className="lesson-origin-chart">
     <figcaption>{name}</figcaption>
     <div className="lesson-origin-chart__canvas">
@@ -73,7 +75,7 @@ function FittingChart({ values, selected, name, baseline, onStep }: {
       <desc id={description}>{values.map((value, step) => `Step ${step}: ${value}.`).join(" ")}</desc>
       {labels.map(value => <g key={value}>
         <line className="lesson-origin-chart__grid" x1={left} y1={y(value)} x2={right} y2={y(value)} />
-        <text x={left - 5} y={y(value) + 3} textAnchor="end">{value}</text>
+        <text className="lesson-origin-chart__tick" x={left - 5} y={y(value) + 3} textAnchor="end">{value}</text>
       </g>)}
       <line className="lesson-origin-chart__cursor" x1={x(selected)} x2={x(selected)} y1={top - 8} y2={bottom} />
       <polyline className="lesson-origin-chart__trend" points={values.map((value, step) => `${x(step)},${y(value)}`).join(" ")} />
