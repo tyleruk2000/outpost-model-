@@ -229,7 +229,7 @@ describe("Surprise", () => {
     await strip();
     const view = await panel();
     expect(view).toHaveTextContent("Choose a token to see the probability the model gave it");
-    expect(view).toHaveTextContent('For example, the most surprising, token 13 "t": the model gave it 1 in 162,755, and minus the natural log of that is −ln 0.000006144 = 12.00 nats.');
+    expect(view).toHaveTextContent('For example, the most surprising, token 12 "t": the model gave it 1 in 162,755, and minus the natural log of that is −ln 0.000006144 = 12.00 nats.');
   });
 
   it("tells a chosen token's probability, rank and what was expected", async () => {
@@ -238,12 +238,12 @@ describe("Surprise", () => {
     const tokens = within(await strip()).getAllByRole("option");
     await userEvent.click(tokens[3] as HTMLElement);
     const view = await panel();
-    expect(view).toHaveTextContent('Token 4, "b": the model gave it 5.0%, a surprise of 3.00 nats (4.33 bits). It came 3rd among its guesses; it expected "e".');
+    expect(view).toHaveTextContent('Token 3, "b": the model gave it 5.0%, a surprise of 3.00 nats (4.33 bits). It came 3rd among its guesses; it expected "e".');
     // The sum behind it, to check by hand: surprise is −ln p.
     expect(view).toHaveTextContent("Surprise is minus the natural log of the probability: −ln 0.04979 = 3.00 nats.");
     // The hardest list chooses too.
     const list = within(view).getByRole("list", { name: "The most surprising tokens, most surprising first, in nats" });
-    expect(list).toHaveTextContent(/token 13.*12\.00/);
+    expect(list).toHaveTextContent(/token 12.*12\.00/);
   });
 
   it("refreshes the open program for a chosen token and comparison, including the first token", async () => {
@@ -460,9 +460,9 @@ describe("Surprise", () => {
     expect(tokens).toHaveLength(PAGE_TOKENS);
     const view = await panel();
     expect(view).toHaveTextContent("read in 374 overlapping windows of 8 tokens");
-    expect(view).toHaveTextContent("Tokens 1–1,000 of 1,500");
+    expect(view).toHaveTextContent("Tokens 0–999 of 0–1,499");
     await userEvent.click(within(view).getByRole("button", { name: "Next tokens" }));
-    expect(view).toHaveTextContent("Tokens 1,001–1,500 of 1,500");
+    expect(view).toHaveTextContent("Tokens 1,000–1,499 of 0–1,499");
     expect(within(await strip()).getAllByRole("option")).toHaveLength(500);
   });
 

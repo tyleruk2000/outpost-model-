@@ -338,9 +338,9 @@ describe("Train", () => {
     fakeFetch(routes());
     renderTrain();
     const diagram = within(await screen.findByRole("region", { name: "How a layer fits into a prediction" }));
-    expect(diagram.getByText("Layer 2")).toBeVisible();
+    expect(diagram.getByText("Layer 1")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Small" }));
-    expect(diagram.getByText("Layer 4")).toBeVisible();
+    expect(diagram.getByText("Layer 3")).toBeVisible();
     const block = diagram.getByText("Look inside one layer");
     await user.click(block);
     expect(diagram.getByText(/4 heads work side by side/)).toBeVisible();
@@ -351,7 +351,7 @@ describe("Train", () => {
     expect(diagram.getByText(/50% chance/)).toBeVisible();
     expect(diagram.getByText(/1% chance/)).toBeVisible();
     await user.clear(screen.getByLabelText("Layers"));
-    expect(diagram.queryByText("Layer 4")).toBeNull();
+    expect(diagram.queryByText("Layer 3")).toBeNull();
   });
 
   it("shows what the three uses of the model read and change", async () => {

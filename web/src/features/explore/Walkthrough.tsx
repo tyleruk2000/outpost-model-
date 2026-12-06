@@ -229,7 +229,7 @@ export function Walkthrough({ inputs, position, result, onSelectPosition, untied
             <select {...control} id={headId} className="field__input" value={head} onChange={(event) => setHead(Number(event.target.value))}>
               {Array.from({ length: arch.n_head }, (_, one) => (
                 <option key={one} value={one}>
-                  Head {one + 1}
+                  Head {one}
                 </option>
               ))}
             </select>
@@ -242,7 +242,7 @@ export function Walkthrough({ inputs, position, result, onSelectPosition, untied
               <option value="embeddings">Embeddings</option>
               {Array.from({ length: blocks }, (_, layer) => (
                 <option key={layer} value={`block-${layer}`}>
-                  Block {layer + 1}
+                  Block {layer}
                 </option>
               ))}
               <option value="output">Output</option>
@@ -283,7 +283,7 @@ export function Walkthrough({ inputs, position, result, onSelectPosition, untied
             <header className="walk__current-header">
               <p className="walk__eyebrow">
                 {groups.find((group) => group.steps.some((placed) => placed.index === index))?.title}
-                {step.head !== null ? ` · head ${step.head + 1}` : ""}
+                {step.head !== null ? ` · head ${step.head}` : ""}
               </p>
               <h3 className="walk__title">{step.title}</h3>
               <p className="walk__count">

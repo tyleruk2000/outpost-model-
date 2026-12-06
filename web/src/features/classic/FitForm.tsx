@@ -71,7 +71,7 @@ export function FitForm({ limits, job }: { limits: Limits; job: ReturnType<typeo
       </>}
       <Explained id="classic.fit.rounds">{control => <label>Boosting rounds<input {...control} type="number" min={1} max={limits.max_rounds} step={1} required value={rounds} onChange={e => setRounds(e.target.value)} /></label>}</Explained>
       <Explained id="classic.fit.boost_depth">{control => <label>Depth of each boosting tree<select {...control} value={depth} onChange={e => setDepth(e.target.value)}>
-        {Array.from({ length: limits.max_boost_depth }, (_, i) => i + 1).map(d => <option key={d} value={d}>{d}</option>)}
+        {[...Array(limits.max_boost_depth).keys()].map(i => i + 1).map(d => <option key={d} value={d}>{d}</option>)}
       </select></label>}</Explained>
     </fieldset>
     {model && !eligible.length && runs.isSuccess && <p>No saved GPT was trained on exactly these token IDs, so the comparison will show the count model and the three classic models only. <Link to={`/train?dataset_id=${model.dataset_id}&tokeniser_id=${model.tokeniser_id}`}>Set up a GPT on the same inputs</Link>.</p>}

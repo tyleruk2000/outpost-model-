@@ -257,7 +257,7 @@ it("reads a repeated prediction as a rounded percentage", async () => {
   renderWithApp(<TinyLaboratory />, {path:`/tiny-laboratory?run=${id}`});
   fireEvent.click(await screen.findByRole("button",{name:"Open captured lesson"}));
   fireEvent.click(await screen.findByRole("button",{name:"Repeat prediction"}));
-  expect(await screen.findByText(/At position 1, step 1 gives the true next token "b" a 7.42% chance\./)).toBeVisible();
+  expect(await screen.findByText(/At position 0, step 1 gives the true next token "b" a 7.42% chance\./)).toBeVisible();
 });
 
 it("keeps the chosen saved step in the address with the run, so a reload returns to it", async () => {
@@ -289,4 +289,15 @@ it("says under Planned updates when a run is so short that the learning rate nev
   expect(screen.getByText("With 1 update the warm-up covers it: the learning rate is 0.003 at that update and never decays. Choose 5 or more to see it fall.")).toBeVisible();
   fireEvent.change(box, { target: { value: "5" } });
   expect(screen.queryByText(/never decays/)).toBeNull();
+});
+
+it("says that each Initialise with the recipe makes a new dataset and tokeniser, and where they can be removed", async () => {
+  fakeFetch({ "/api/tiny-laboratory/runs": { body: { runs: [], total_bytes: 0 } },
+    "/api/datasets": { body: [] }, "/api/tokenisers": { body: [] } });
+  renderWithApp(<TinyLaboratory />);
+  await screen.findByRole("button", { name: "Initialise" });
+  const note = screen.getByText(/Each Initialise with the built-in recipe makes a new copy/);
+  expect(note).toHaveTextContent("Each Initialise with the built-in recipe makes a new copy of its dataset and tokeniser, even when an earlier copy is saved.");
+  expect(within(note).getByRole("link", { name: "Datasets" })).toHaveAttribute("href", "/datasets");
+  expect(within(note).getByRole("link", { name: "Tokenisers" })).toHaveAttribute("href", "/tokenisers");
 });

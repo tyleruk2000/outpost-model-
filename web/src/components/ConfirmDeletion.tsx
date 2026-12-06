@@ -52,6 +52,8 @@ export interface DeletionPreview {
   /** Work running on it now, as a clause ("A search is reading it"); the delete is refused until it ends. */
   working?: string | null;
   token?: string;
+  /** Places of earlier confirmed removals, cut short, that this preview finished (server: `deletion.sweep`). */
+  finished?: string[];
 }
 
 /** What the server reports it removed. */
@@ -233,6 +235,8 @@ export function ConfirmDeletion(props: ConfirmDeletionProps) {
           ) : null}
           {heldBack ? <p className="confirm-deletion__held" id={heldId} role="status">{heldBack}</p> : null}
           {keeps ? <div className="confirm-deletion__keeps">{keeps}</div> : null}
+          {preview.finished?.length ? <p className="section__note">Before this preview, the lab finished {formatCount(preview.finished.length)}{" "}
+            earlier {preview.finished.length === 1 ? "deletion" : "deletions"} that had been confirmed and then cut short.</p> : null}
           {!blocked ? <p>It cannot be undone.</p> : null}
           <div className="confirm-deletion__buttons">
             {!empty ? (deleteButton ? deleteButton(remove, pending || blocked, pending) : (

@@ -103,17 +103,17 @@ export function toRequest(parts: SwitchedOff[], mode: AblationMode): AblationReq
   return { components: tidy(parts), mode };
 }
 
-/** A part as the screen names it, counting from 1: "Layer 1, head 2", "Layer 2 MLP", "Block 3". */
+/** A part as the screen names it, counting from 0: "Layer 0, head 1", "Layer 1 MLP", "Block 2". */
 export function partName(part: SwitchedOff | AppliedComponent): string {
   switch (part.kind) {
     case "head":
-      return `Layer ${part.layer + 1}, head ${(part.head ?? 0) + 1}`;
+      return `Layer ${part.layer}, head ${part.head ?? 0}`;
     case "mlp":
-      return `Layer ${part.layer + 1} MLP`;
+      return `Layer ${part.layer} MLP`;
     case "attn_bias":
-      return `Layer ${part.layer + 1} attention bias`;
+      return `Layer ${part.layer} attention bias`;
     case "block":
-      return `Block ${part.layer + 1}`;
+      return `Block ${part.layer}`;
   }
 }
 

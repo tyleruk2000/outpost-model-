@@ -156,14 +156,14 @@ it("keeps the verified occurrence and original deadline through all three readin
   await user.selectOptions(screen.getByLabelText("Example"), "next_batch");
   await user.click(screen.getByRole("button", { name: "Follow this example" }));
   await screen.findByRole("heading", {name: "What follows this piece in the training text?"});
-  await user.click(screen.getByRole("button", {name:"Position 2, token 2"}));
+  await user.click(screen.getByRole("button", {name:"Position 1, token 2"}));
   const calls = fetch.mock.calls.length, deadline = readLesson()?.expires;
   for (const name of ["Explore","Inspect","Learn"]) await user.click(screen.getByRole("button", {name}));
   expect(readLesson()?.expires).toEqual(deadline);
   expect(readLesson()?.position).toBe(1);
   expect(screen.getByLabelText("Selected piece").textContent).toBe("a");
-  // The selector counts from 1, like the position buttons above it.
-  expect(screen.getByRole("combobox", { name: "Prediction position" })).toHaveDisplayValue('2 · "a" · ID 2');
+  // The selector counts from 0, like the position buttons above it.
+  expect(screen.getByRole("combobox", { name: "Prediction position" })).toHaveDisplayValue('1 · "a" · ID 2');
   expect(fetch.mock.calls.length).toBe(calls);
 });
 

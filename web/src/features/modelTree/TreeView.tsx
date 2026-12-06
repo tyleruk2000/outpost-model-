@@ -4,6 +4,7 @@ import { BarList } from "../../components/BarList";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Heatmap } from "../../components/Heatmap";
+import { partNumber } from "../../components/partNumbers";
 import { LineChart } from "../../components/LineChart";
 import { TableScroll } from "../../components/TableScroll";
 import { guideHref } from "../guides/guideSlugs";
@@ -143,7 +144,9 @@ function ChangePicture({ tree, which }: { tree: Tree; which: "full" | "adapter" 
     <p>Each square is one weight of the first block’s attention output layer ({rows} × {cols} numbers{shown[0] < rows || shown[1] < cols ? `, the top-left ${shown[0]} × ${shown[1]} shown` : ""}): its value after minus its value in the base. Red went up, blue went down, grey did not move. {which === "full"
       ? "The full fine-tune moved each weight on its own."
       : "The adapter’s change is B @ A: every row is a mix of the same few rows of A, so the picture has a striped look."}</p>
-    <Heatmap values={values} scale="diverging" label={`Change to ${tree.layer.name}, ${which === "full" ? "full fine-tune" : "adapter"}`} maxCell={8} strongest={3} />
+    {/* Rows and columns are the weight's own indexes in the saved tensor, from 0 (DESIGN.md, numbering). */}
+    <Heatmap values={values} scale="diverging" label={`Change to ${tree.layer.name}, ${which === "full" ? "full fine-tune" : "adapter"}`} maxCell={8} strongest={3}
+      rowLabels={values.map((_, index) => `Row ${partNumber(index)}`)} colLabels={(values[0] ?? []).map((_, index) => `Column ${partNumber(index)}`)} drawLabels={false} />
     <h4>How many independent directions the change has</h4>
     <p>The <GlossaryTerm term="Singular values">singular values</GlossaryTerm> of the change, largest first, measure how much of it lies along each independent direction. {which === "full"
       ? `The full fine-tune’s change has ${directions} directions above one millionth of the largest${directions >= Math.min(rows, cols) ? ": it is full rank, as many as the layer allows." : `, out of at most ${Math.min(rows, cols)}.`}`

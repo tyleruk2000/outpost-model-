@@ -223,7 +223,7 @@ describe("Neurons", () => {
     expect(table).toHaveTextContent("under 0.01%");
     expect(recorded.active[0]).toEqual({ step: 200, text: "Hi!", position: 2, layer: 0 });
     // The most active one opens at once.
-    expect(await within(view).findByRole("region", { name: "Layer 1, neuron 5" })).toBeInTheDocument();
+    expect(await within(view).findByRole("region", { name: "Layer 0, neuron 5" })).toBeInTheDocument();
   });
 
   it("opens a neuron chosen from the list or by number, with its firing rate, passages and effects", async () => {
@@ -232,7 +232,7 @@ describe("Neurons", () => {
     renderAt(`/explore?run=${NEW}`);
     const view = await panel();
     await userEvent.click(await within(view).findByRole("button", { name: "Neuron 7" }));
-    const detail = await within(view).findByRole("region", { name: "Layer 1, neuron 7" });
+    const detail = await within(view).findByRole("region", { name: "Layer 0, neuron 7" });
     await within(detail).findByText(/12\.5% of 80 positions/);
     expect(recorded.neurons).toContain("0:7");
     const passage = within(detail).getByRole("list", { name: "Passage 1, shaded by the neuron's activation" });
@@ -247,7 +247,7 @@ describe("Neurons", () => {
     expectEveryControlExplained();
     await userEvent.type(within(view).getByRole("textbox", { name: "Neuron number" }), "8");
     await userEvent.click(within(view).getByRole("button", { name: "Open" }));
-    const silent = await within(view).findByRole("region", { name: "Layer 2, neuron 8" });
+    const silent = await within(view).findByRole("region", { name: "Layer 1, neuron 8" });
     expect(await within(silent).findByText(/never fired in the 10 passages read/)).toBeInTheDocument();
     expect(within(silent).getByRole("table", { name: "Largest positive projections" })).toHaveTextContent("No tokens with this sign");
     expect(silent).toHaveTextContent("its activation was never above 0");
@@ -325,7 +325,7 @@ describe("Neurons", () => {
     fakeFetch(routes(recorded, () => READY));
     renderAt(`/explore?run=${NEW}&nlayer=1&neuron=7`);
     const view = await panel();
-    expect(await within(view).findByRole("region", { name: "Layer 2, neuron 7" })).toBeInTheDocument();
+    expect(await within(view).findByRole("region", { name: "Layer 1, neuron 7" })).toBeInTheDocument();
     expect(recorded.neurons).toEqual(["1:7"]);
     // Width 4: 16 neurons a layer, numbered 0 to 15.
     expect(view).toHaveTextContent("Each layer's 10 neurons are numbered 0 to 9");
@@ -334,7 +334,7 @@ describe("Neurons", () => {
     expect(box).toHaveAttribute("aria-invalid", "true");
     expect(within(view).getByRole("button", { name: "Open" })).toBeDisabled();
     await userEvent.click(within(view).getByRole("button", { name: "Neuron 5" }));
-    await within(view).findByRole("region", { name: "Layer 2, neuron 5" });
+    await within(view).findByRole("region", { name: "Layer 1, neuron 5" });
     expect(address().get("neuron")).toBe("5");
     expect(address().get("nlayer")).toBe("1");
   });
@@ -343,7 +343,7 @@ describe("Neurons", () => {
     fakeFetch(routes(recorder(), () => READY));
     renderAt(`/explore?run=${NEW}`);
     const view = within(await panel());
-    const list = await view.findByRole("listbox", { name: "All neurons in the chosen layer", description: /Layer 1$/ });
+    const list = await view.findByRole("listbox", { name: "All neurons in the chosen layer", description: /Layer 0$/ });
     let options = within(list).getAllByRole("option");
     expect(options).toHaveLength(10);
     expect(options[0]).toHaveValue("9");
@@ -352,9 +352,9 @@ describe("Neurons", () => {
     expect(options[0]).toHaveValue("8");
     expect(options[0]).toHaveTextContent("0 of 80");
     await userEvent.selectOptions(list, "8");
-    expect(await view.findByRole("region", { name: "Layer 1, neuron 8" })).toBeInTheDocument();
+    expect(await view.findByRole("region", { name: "Layer 0, neuron 8" })).toBeInTheDocument();
     await userEvent.selectOptions(view.getByLabelText("Layer", { exact: true }), "1");
-    expect(await view.findByRole("listbox", { name: "All neurons in the chosen layer", description: /Layer 2$/ })).toBeInTheDocument();
+    expect(await view.findByRole("listbox", { name: "All neurons in the chosen layer", description: /Layer 1$/ })).toBeInTheDocument();
   });
 
   it("stops the selected checkpoint cooperatively and offers to build again", async () => {

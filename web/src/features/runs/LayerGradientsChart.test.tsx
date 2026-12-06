@@ -7,13 +7,15 @@ import { LayerGradientsChart } from "./LayerGradientsChart";
 const row = (step: number, norms?: Record<string, number>) =>
   ({ type: "run.step", run_id: "r", step, loss: 4, lr: 1e-3, grad_norm: 1, tokens_per_s: 1, ...(norms ? { layer_grad_norms: norms } : {}) }) as RunStepRow;
 
-it("draws one line per layer from the recorded norms", () => {
+it("draws one line per layer from the recorded norms, numbering blocks from 0 though the saved rows say \"block 1\" for blocks.0", () => {
   render(<MemoryRouter><LayerGradientsChart runId="r" recording status="running" steps={[
     row(1, { embeddings: 0.2, "block 1": 0.5, "final layer norm": 0.01 }),
     row(2, { embeddings: 0.1, "block 1": 0.4, "final layer norm": 0.02 }),
   ]} /></MemoryRouter>);
   expect(screen.getByRole("img", { name: "Gradient norm by layer against step" })).toBeInTheDocument();
-  expect(screen.getByText(/At step 2 the largest is block 1, 0.400/)).toBeInTheDocument();
+  expect(screen.getByText(/At step 2 the largest is block 0, 0.400/)).toBeInTheDocument();
+  expect(document.body).toHaveTextContent(/block 0/);
+  expect(document.body).not.toHaveTextContent(/block 1/);
 });
 
 it("says why nothing is drawn for a run that did not record them, and links the replay and the layer table", () => {

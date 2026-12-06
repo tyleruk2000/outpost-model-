@@ -459,3 +459,11 @@ def test_a_window_start_is_limited_by_the_parameter_s_own_shape_not_8192(fixture
     beyond = window(fixture[0], primary, row=50_000, rows=1, columns=1)
     # Refused by the shape check (the matrix has far fewer rows), not by a fixed limit.
     assert beyond.json()["error"]["code"] == "tensor_window_invalid", beyond.text
+
+
+def test_a_block_parameter_is_named_by_its_layer_counted_from_0_as_its_name_counts():
+    """DESIGN.md, "Numbering the parts of a model": `blocks.0` is Layer 0 on every screen."""
+    from modellab.inspect.checkpoint_tensors import _role
+
+    assert _role("blocks.0.attn.qkv.weight", ()) == "Layer 0 query, key and value projection"
+    assert _role("blocks.3.mlp.proj.bias", ()) == "Layer 3 feed-forward projection bias"

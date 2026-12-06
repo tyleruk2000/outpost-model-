@@ -163,9 +163,34 @@ def test_storage_and_the_data_reset_name_saved_thinking_runs(lab, monkeypatch):
     use(lab, monkeypatch, daemon)
     run_id = run(lab)["run_id"]
     size = (lab.data_dir / "knowledge_bases" / "thinking" / f"{run_id}.json").stat().st_size
+    # Counted once: under Other saved records (the thinking-run catalogue), not again in
+    # the knowledge-base evidence row of Stored items (CURRENT-STATE, 7 Dec 2026).
     items = [item for item in lab.client.get("/api/storage").json()["items"] if item["id"] == "knowledge_bases"]
-    assert len(items) == 1 and "thinking runs" in items[0]["name"] and items[0]["bytes"] == size
+    assert items == []
+    rows = lab.client.get("/api/deletions/thinking-run").json()
+    assert [(row["id"], row["bytes"]) for row in rows] == [(run_id, size)]
     assert "thinking runs" in COLLECTIONS["knowledge_bases"]
+
+
+def test_storage_counts_practice_attempts_and_thinking_runs_once(lab, monkeypatch):
+    """Every byte under knowledge_bases is in exactly one Storage row: the evidence row
+    holds snapshots, searches and comparisons; practice attempts and thinking runs are
+    counted only in their own catalogues under Other saved records."""
+    daemon = OllamaReply(show=dict(REAL_SHOW), chat=THINKING_REPLY)
+    use(lab, monkeypatch, daemon)
+    run(lab)
+    practice = lab.data_dir / "knowledge_bases" / "practice"
+    practice.mkdir(parents=True, exist_ok=True)
+    (practice / ("ab" * 16 + ".json")).write_text("{}", encoding="utf-8")
+    evidence = lab.data_dir / "knowledge_bases" / "snapshots" / ("cd" * 16)
+    evidence.mkdir(parents=True)
+    (evidence / "evidence.json").write_text("{\"x\": 1}", encoding="utf-8")
+    storage = lab.client.get("/api/storage").json()["items"]
+    knowledge = sum(item["bytes"] for item in storage if item["type"] == "knowledge")
+    catalogued = sum(row["bytes"] for kind in ("practice-attempt", "thinking-run")
+                     for row in lab.client.get(f"/api/deletions/{kind}").json())
+    on_disk = sum(path.stat().st_size for path in (lab.data_dir / "knowledge_bases").rglob("*") if path.is_file())
+    assert knowledge + catalogued == on_disk
 
 
 def test_without_the_local_only_setting_nothing_is_sent_and_the_reason_is_given(lab, monkeypatch):

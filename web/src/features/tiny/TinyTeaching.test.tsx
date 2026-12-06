@@ -83,12 +83,12 @@ it("matches a Tiny residual and population-variance layer normalisation using th
 it("shows the captured batch mean separately from the selected position’s loss", () => {
   const { rerender } = renderWithApp(<LearningStory trace={trace} position={0} />);
   const item = () => screen.getByText("4 · Measure the error").closest("li");
-  expect(item()).toHaveTextContent("Position 1 loss 2.303 nats");
+  expect(item()).toHaveTextContent("Position 0 loss 2.303 nats");
   expect(item()).toHaveTextContent("Batch mean 1.498 nats over all 2 input positions");
   const chance = trace.forward!.probabilities!.values[trace.targets![0]!]!;
   expect(item()).toHaveTextContent(`Check by hand: −ln(${Number(chance.toPrecision(4))}) ≈ ${(-Math.log(chance)).toFixed(3)}`);
   rerender(<LearningStory trace={{ ...trace, loss: undefined }} position={1} />);
-  expect(item()).toHaveTextContent("Position 2 loss 0.6931 nats");
+  expect(item()).toHaveTextContent("Position 1 loss 0.6931 nats");
   expect(item()).not.toHaveTextContent("Batch mean");
 });
 

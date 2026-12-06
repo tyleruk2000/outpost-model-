@@ -54,7 +54,8 @@ def _role(name: str, aliases: tuple[str, ...]) -> str:
         "mlp.proj.weight": "feed-forward projection",
         "mlp.proj.bias": "feed-forward projection bias",
     }[member]
-    return f"Layer {int(block) + 1} {kind}"
+    # Numbered from 0, as the name itself (`blocks.0`) and every screen number layers.
+    return f"Layer {int(block)} {kind}"
 
 
 def catalogue(weights: dict[str, torch.Tensor]) -> tuple[TensorInfo, ...]:

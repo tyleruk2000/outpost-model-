@@ -8,7 +8,7 @@ describe("walk", () => {
   it("groups the steps by stage and block, in the trace's own order", () => {
     const { steps } = fakeTrace(tokens, 3, 0, { layers: 2 });
     const groups = groupSteps(steps);
-    expect(groups.map((group) => group.title)).toEqual(["Embeddings", "Block 1 · attention", "Block 1 · MLP", "Block 2 · attention", "Block 2 · MLP", "Output"]);
+    expect(groups.map((group) => group.title)).toEqual(["Embeddings", "Block 0 · attention", "Block 0 · MLP", "Block 1 · attention", "Block 1 · MLP", "Output"]);
     // Every step once, in order.
     expect(groups.flatMap((group) => group.steps.map((placed) => placed.index))).toEqual(steps.map((_, index) => index));
     expect(groups[1]?.steps.map((placed) => placed.step.id)).toEqual(["ln1", "qkv", "scores", "mask", "softmax", "mix", "proj", "add_attn"]);

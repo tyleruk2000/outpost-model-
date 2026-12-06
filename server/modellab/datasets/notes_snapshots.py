@@ -46,7 +46,9 @@ from modellab.datasets.uploads import UPLOAD_INFO, UploadInfo, use_upload
 from modellab.errors import LabError
 
 router = APIRouter()
-_LOCK = Lock()  # one snapshot is numbered and written at a time
+_LOCK = Lock()  # one snapshot is numbered and written (or deleted) at a time
+LOCK = _LOCK
+HIGHEST = "highest-number"  # the highest snapshot number given, kept when that snapshot is deleted
 _COLLECTION_ID = re.compile(r"[0-9a-f]{12}")
 # A name ending in a space and 32 hexadecimal characters: read as (title, page id).
 _NOTION_NAME = re.compile(r"^(?P<title>.*?) (?P<id>[0-9a-f]{32})$")
@@ -146,6 +148,24 @@ def _numbers(folder: Path) -> list[int]:
     return sorted(int(item.name) for item in snapshots.iterdir() if item.name.isdigit()) if snapshots.is_dir() else []
 
 
+def highest_number(folder: Path) -> int:
+    """The highest snapshot number this collection has ever given: the larger of the
+    snapshots there now and the number recorded in `HIGHEST`, so a deleted newest
+    snapshot's number is never given to a later import."""
+    try:
+        recorded = int((folder / HIGHEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        recorded = 0
+    return max([recorded, *_numbers(folder)])
+
+
+def record_highest_number(folder: Path) -> None:
+    """Write `highest_number` down (replacing the old record whole). Called under `LOCK`."""
+    temporary = folder / f".{HIGHEST}.{uuid.uuid4().hex}"
+    temporary.write_text(str(highest_number(folder)), encoding="utf-8")
+    temporary.replace(folder / HIGHEST)
+
+
 def _collection_folder(data_dir: Path, collection_id: str) -> Path:
     folder = _root(data_dir) / collection_id
     if not _COLLECTION_ID.fullmatch(collection_id) or not (folder / "collection.json").is_file():
@@ -232,7 +252,7 @@ def take_snapshot(data_dir: Path, upload_id: str, collection: str) -> tuple[dict
         for entry, text in members:
             if text is not None:
                 _write_once(folder / "blobs" / entry["text_sha256"], text.encode("utf-8"))
-        number = (previous["number"] if previous else 0) + 1
+        number = highest_number(folder) + 1
         snapshot = {"collection_id": collection_id, "collection": collection, "number": number,
                     "previous": previous["number"] if previous else None, "made_at": _now(), "zip_name": zip_name,
                     "zip_sha256": zip_sha, "pages": pages, "counts": _counts(pages)}
@@ -240,6 +260,7 @@ def take_snapshot(data_dir: Path, upload_id: str, collection: str) -> tuple[dict
         staging.mkdir()
         (staging / "snapshot.json").write_text(json.dumps(snapshot, indent=1), encoding="utf-8")
         staging.rename(folder / "snapshots" / str(number))
+        record_highest_number(folder)
     changes = compare(folder, previous, snapshot) if previous else None
     return {**snapshot, "unchanged": False, "changes": changes}, True
 

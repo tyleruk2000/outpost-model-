@@ -56,8 +56,8 @@ last retained occurrence. **Calculate this cell** runs one evaluation with the
 selected saved revision. The next-token probability uses every vocabulary ID in
 the same row, even when the operands show a small window.
 
-For attention, choose a layer, then **Attention → Attention heads → Head 2** if
-your saved model has that head. Choose **Attention weight**, enter a key position
+For attention, choose a layer, then **Attention → Attention heads → Head 1** (the
+second head: layers and heads are numbered from 0) if your saved model has that head. Choose **Attention weight**, enter a key position
 and calculate. A token ID identifies the piece. The position identifies an
 occurrence of that piece, so repeated IDs can have different outputs. Positions in
 the retained input start at 0. If you explicitly keep only the end of a long

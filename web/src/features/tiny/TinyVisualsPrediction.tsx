@@ -3,6 +3,7 @@ import { BarList } from "../../components/BarList";
 import { formatValue } from "../../components/chart";
 import { tokenText } from "./TinyVisualsNetwork";
 import type { Trace } from "./types";
+import { partNumber } from "../../components/partNumbers";
 
 const probability = new Intl.NumberFormat("en-GB", { style: "percent", maximumSignificantDigits: 3 }).format;
 const pageSize = 16;
@@ -26,9 +27,9 @@ export function PredictionVisuals({ trace, position }: { trace: Trace; position:
   const largest = Math.max(...before, ...after);
 
   return <>
-    <div className="tiny-card-heading"><h4>Next-token prediction</h4><span>Position {position + 1}</span></div>
+    <div className="tiny-card-heading"><h4>Next-token prediction</h4><span>Position {partNumber(position)}</span></div>
     <p className="tiny-note">The largest chances in either pass, with the true next token. A full bar is {probability(largest)} at every position.</p>
-    <BarList label={`Prediction candidates at position ${position + 1}`} format={probability} max={largest}
+    <BarList label={`Prediction candidates at position ${partNumber(position)}`} format={probability} max={largest}
       valueName="Before update" compareName="After update" selected={shortlist.findIndex(candidate => candidate.id === selected.id)}
       items={shortlist.map(({ id, before: previous, after: next }) => ({
         key: id, label: <>{tokenText(vocabulary, id)}{id === target && <small>True next token</small>}</>,
@@ -41,12 +42,12 @@ export function PredictionVisuals({ trace, position }: { trace: Trace; position:
     </section>
     {trace.loss !== undefined && trace.after_loss !== undefined && <p className="tiny-note">
       Mean loss on this window {formatValue(trace.loss)} → {formatValue(trace.after_loss)} nats
-      {trace.position_loss?.[position] !== undefined && <> · Position {position + 1} before update {formatValue(trace.position_loss[position])} nats</>}
+      {trace.position_loss?.[position] !== undefined && <> · Position {partNumber(position)} before update {formatValue(trace.position_loss[position])} nats</>}
     </p>}
     <details className="tiny-detail" onToggle={event => setTableOpen(event.currentTarget.open)}>
       <summary>Exact predictions · {vocabulary.length} tokens</summary>
       {tableOpen && <>
-        <div className="tiny-scroll" role="region" aria-label="Exact prediction table" tabIndex={0}><table><caption>Prediction at position {position + 1} on the same input</caption>
+        <div className="tiny-scroll" role="region" aria-label="Exact prediction table" tabIndex={0}><table><caption>Prediction at position {partNumber(position)} on the same input</caption>
           <thead><tr><th scope="col">Token</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
           <tbody>{candidates.slice(page, last).map(candidate => <tr key={candidate.id}
             className={selected.id === candidate.id ? "tiny-table__selected" : undefined}>

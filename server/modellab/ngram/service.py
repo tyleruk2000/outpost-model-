@@ -106,11 +106,29 @@ class NgramService:
         with self.catalogue_lock:
             return store.metadata(self.data_dir, model_id, self.summaries)
 
+    def in_use(self, model_id) -> bool:
+        """Whether a fit, a score or a read is working on this saved model. Read under `lock`."""
+        return self.reading == model_id or bool(self.worker and self.job.model_id == model_id)
+
     def delete(self, model_id):
-        with self.lock:
-            if self.reading == model_id or (self.worker and self.job.model_id == model_id):
+        """The older route's deletion, with no preview: the same refusals as before, and the
+        file removed by the shared helper (`modellab.deletion.remove`: renamed to a hidden
+        name, then removed, never through a link), under the helper's lock first."""
+        from modellab import deletion
+
+        with deletion._LOCK, self.lock:
+            if self.in_use(model_id):
                 raise LabError("ngram_busy", "This saved model is in use.", "Stop its operation before deleting it.", 409)
-            store.delete(self.data_dir, model_id)
+            name = store._filename(model_id)
+            with store._read_errors(), store.collection(self.data_dir) as folder:
+                if folder.lstat(name) is None:
+                    raise FileNotFoundError(name)
+            with store._read_errors():
+                deletion.remove(self.data_dir, [deletion.Item("ngram model", model_id, model_id, ("ngram", name))])
+        self.forget(model_id)
+
+    def forget(self, model_id):
+        """Drop a deleted model's cached header."""
         with self.catalogue_lock:
             self.summaries.pop(model_id, None)
 

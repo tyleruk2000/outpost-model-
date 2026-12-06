@@ -43,19 +43,19 @@ function switchable(component: AttributedComponent): SwitchedOff | null {
 }
 
 /**
- * A contribution's name within its layer ("Head 2"), or in full ("Layer 1, head 2").
+ * A contribution's name within its layer ("Head 1"), or in full ("Layer 0, head 1"), counting from 0.
  * The embeddings are the token's vector, plus its position's in a model that has them.
  */
 function contributionName(component: AttributedComponent, full: boolean, positions = true): string {
   if (component.kind === "embed") return full ? "Embeddings" : positions ? "Token and position" : "Token (no position embeddings)";
   const layer = component.layer ?? 0;
-  if (component.kind === "head") return full ? partName({ kind: "head", layer, head: component.head ?? 0 }) : `Head ${(component.head ?? 0) + 1}`;
+  if (component.kind === "head") return full ? partName({ kind: "head", layer, head: component.head ?? 0 }) : `Head ${component.head ?? 0}`;
   if (component.kind === "mlp") return full ? partName({ kind: "mlp", layer }) : "MLP";
   return full ? partName({ kind: "attn_bias", layer, head: null }) : "Attention bias";
 }
 
 function groupOf(component: AttributedComponent): string {
-  return component.kind === "embed" ? "Embeddings" : `Layer ${(component.layer ?? 0) + 1}`;
+  return component.kind === "embed" ? "Embeddings" : `Layer ${component.layer ?? 0}`;
 }
 
 /** The largest push each way, in words: the chart's text alternative. */

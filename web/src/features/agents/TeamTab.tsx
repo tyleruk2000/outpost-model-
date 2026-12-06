@@ -15,7 +15,7 @@ import { VisualReading } from "../../components/VisualReading";
 import { formatCount } from "../../components/format";
 import { type Call, type Connection, type Overview, overviewKey, type RunRecord, startRuns, stopRuns, useRun } from "./api";
 import { ContextInspector } from "./ContextInspector";
-import { endWord, LiveProgress, ms, type RunSettings, SettingsFields } from "./shared";
+import { DeleteRun, endWord, LiveProgress, ms, type RunSettings, SettingsFields } from "./shared";
 
 const roleOrder = (role: string) => role === "planner" ? 0 : role.startsWith("worker") ? 1 : role === "judge" ? 2 : 3;
 
@@ -233,6 +233,7 @@ export function TeamTab({ overview, connection, model }: { overview: Overview; c
                 <TeamResult record={run.data} onInspect={n => show(run.data.id, n)} />
                 {callN && <section className="ag-block" aria-labelledby="ag-team-context"><h3 id="ag-team-context">What was in the context of call {callN}</h3>
                   <ContextInspector record={run.data} n={callN} /></section>}</>}
+      <DeleteRun runId={runId} onGone={() => setParams(old => { const next = new URLSearchParams(old); next.delete("run"); next.delete("call"); return next; })} />
     </section>
     <section className="ag-panel" aria-labelledby="ag-team-saved">
       <h2 id="ag-team-saved">Saved team runs</h2>

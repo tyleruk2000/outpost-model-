@@ -118,7 +118,7 @@ it("follows a keyboard-selected feature into the matching token-plus-position ca
   const value = { ...lesson, stage: 6, position: 1, prompt: promptAt(1) };
   const { rerender } = render(evidence(value));
   const reading = () => within(screen.getByRole("region", { name: "Reading this visual" }));
-  expect(reading().getByText(/space at position 2.*ID 2/)).toBeVisible();
+  expect(reading().getByText(/space at position 1.*ID 2/)).toBeVisible();
   expect(reading().getByRole("status")).toHaveTextContent("Feature 0");
   const user = userEvent.setup();
   screen.getByRole("group", { name: /Token row.*Enter to choose/ }).focus();
@@ -200,7 +200,7 @@ it("connects the captured target chance to the selected and batch losses", () =>
   render(evidence({ ...lesson, stage: 12, position: 1, capture: lastPositionCapture(2, true) }));
   const table = within(screen.getByRole("table", { name: "From one answer to the batch loss" }));
   expect(table.getByRole("row", { name: /Chance.*1\.5%/ })).toBeInTheDocument();
-  expect(table.getByRole("row", { name: /Position 2 loss.*4\.2/ })).toBeInTheDocument();
+  expect(table.getByRole("row", { name: /Position 1 loss.*4\.2/ })).toBeInTheDocument();
   expect(table.getByRole("row", { name: /Batch mean.*2 target positions.*3\.71/ })).toBeInTheDocument();
   expect(screen.getByText(/This batch was used for the update/)).toBeInTheDocument();
 });

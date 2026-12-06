@@ -296,8 +296,9 @@ export function RunView() {
       {info.kind === "chat_tuning" && <p><Link to={chatTuningPath(info.id, info.checkpoints.at(-1))}>Open chat model lesson</Link> · Qwen3 adapter lesson</p>}
       {info.kind === "gpt" && config.native_fine_tuning != null && <p><Link to={`/train/fine-tune?child=${info.id}`}>Open fine-tuning before and after</Link></p>}
       {lesson && <TrainingLessonResult key={info.id} run={info} metrics={metrics} />}
-      {info.kind === "gpt" && <RunTrainingByHand key={`terminal-${info.id}`} stage={lesson ? "comparison" : "training"} />}
       {refetchError}
+      {body}
+      {/* After the loss curve, so the run's picture comes first, on a phone too. */}
       {info.kind === "gpt" && !archiveOffline(info) && (anchor !== undefined ? <>
         <p className="run-chart__note"><Link to={`/microscope?${microscopeSearch({
           runId: info.id, step: anchor, ...(comparison !== undefined ? { compare: comparison } : {}), view: "metrics",
@@ -306,7 +307,7 @@ export function RunView() {
           <p className="run-chart__note">The requested comparison save is unavailable.</p>}
       </> : requestedSave !== undefined
         ? <p className="run-chart__note">The saved step requested for training measurements is unavailable.</p> : null)}
-      {body}
+      {info.kind === "gpt" && <RunTrainingByHand key={`terminal-${info.id}`} stage={lesson ? "comparison" : "training"} />}
       {/* Until the metrics answer, it is not known whether these become tiles, so neither is drawn yet. */}
       {!tiles && (encoder || metrics.data !== undefined || metrics.isError) && <>
         <RunSection title="Hardware" topic={encoder ? undefined : "hardware"}>

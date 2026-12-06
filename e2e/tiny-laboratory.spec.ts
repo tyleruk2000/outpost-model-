@@ -76,7 +76,7 @@ test("whole-word Tiny leads with each step's evidence and keeps the model diagra
   const before=update.forward!.probabilities!.values[target]!;
   const after=update.after_probabilities!.values[target]!;
   await expect(story.getByRole("listitem").nth(2)).toContainText(format.format(before));
-  await expect(story.getByRole("listitem").nth(3)).toContainText(`Position 1 loss ${rounded(update.position_loss![0]!)} nats`);
+  await expect(story.getByRole("listitem").nth(3)).toContainText(`Position 0 loss ${rounded(update.position_loss![0]!)} nats`);
   await expect(story.getByRole("listitem").nth(3)).toContainText(`Batch mean ${rounded(update.loss!)} nats over all ${update.targets!.length} input positions`);
   await expect(story.getByRole("listitem").nth(5)).toContainText(format.format(after));
   const token=update.inputs![0]!;
@@ -85,11 +85,11 @@ test("whole-word Tiny leads with each step's evidence and keeps the model diagra
   const changed=table.before!.findIndex((value,cell)=>Math.floor(cell/stride)===token && value!==table.after[cell]);
   expect(changed).toBeGreaterThanOrEqual(0);
   await expect(story.getByRole("listitem").nth(4)).toContainText(roundedPair(table.before![changed]!, table.after[changed]!).join(" → "));
-  const secondPosition=opened.getByRole("button",{name:/^Position 2,/});
+  const secondPosition=opened.getByRole("button",{name:/^Position 1,/});
   await secondPosition.press("Enter");
   await expect(secondPosition).toBeFocused();
-  await expect(story).toContainText("We follow position 2.");
-  await opened.getByRole("button",{name:/^Position 1,/}).press("Enter");
+  await expect(story).toContainText("We follow position 1.");
+  await opened.getByRole("button",{name:/^Position 0,/}).press("Enter");
   await expect(graph).toHaveCount(0);
   const beforeReading=writes.length;
   for(const width of [1440,390]) for(const theme of ["Light","Dark"]){
@@ -197,12 +197,12 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
   await expect(page.getByRole("region", {name: "Network diagram"})).toBeVisible();
   await page.getByRole("button", {name: "Predictions", exact:true}).click();
   await expect(page.getByText(/Mean loss on this window/)).toBeVisible();
-  await page.getByRole("button", {name:"Position 16,", exact:false}).click();
-  await expect(page.getByRole("list", {name: "Prediction candidates at position 16"})).toBeVisible();
+  await page.getByRole("button", {name:"Position 15,", exact:false}).click();
+  await expect(page.getByRole("list", {name: "Prediction candidates at position 15"})).toBeVisible();
   await page.getByText(/Exact predictions ·/).click();
-  await expect(page.getByRole("table", {name:"Prediction at position 16 on the same input"})).toBeVisible();
+  await expect(page.getByRole("table", {name:"Prediction at position 15 on the same input"})).toBeVisible();
   await page.getByRole("button", {name: "Weights", exact:true}).click();
-  await page.getByRole("button", {name:"Position 1,", exact:false}).click();
+  await page.getByRole("button", {name:"Position 0,", exact:false}).click();
   await page.getByRole("combobox", {name:"Parameter", exact:true}).selectOption("pos_emb.weight");
   await page.getByRole("combobox",{name:"Explanation depth",exact:true}).selectOption("Technical");
   await page.getByRole("button", {name:"Next cells"}).focus();
@@ -210,7 +210,7 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
   await expect(page.getByRole("heading", {name:"Selected [4, 0]", exact:true})).toBeVisible();
   await page.getByRole("combobox",{name:"Prediction checkpoint",exact:true}).selectOption("1");
   await page.getByRole("button", {name:"Repeat prediction", exact:true}).click();
-  await expect(page.getByText(/At position 1, step 1 gives the true next token .* chance\./)).toBeVisible();
+  await expect(page.getByText(/At position 0, step 1 gives the true next token .* chance\./)).toBeVisible();
   if (process.env.MODELLAB_SCREENSHOTS_DIR) {
     await page.getByRole("combobox",{name:"Explanation depth",exact:true}).selectOption("Beginner");
     await page.locator(".tiny-workspace").screenshot({ path: `${process.env.MODELLAB_SCREENSHOTS_DIR}/tiny-laboratory-light.png` });
@@ -247,9 +247,9 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
   await page.keyboard.press("Enter");
   await expect(page.getByRole("region", {name:"Selected attention cell"})).toContainText("Blocked by the causal mask");
   await page.getByRole("button", {name:"Predictions", exact:true}).click();
-  await expect(page.getByRole("list", {name:"Prediction candidates at position 1"})).toBeVisible();
+  await expect(page.getByRole("list", {name:"Prediction candidates at position 0"})).toBeVisible();
   if (process.env.MODELLAB_SCREENSHOTS_DIR) {
-    await page.getByRole("button", {name:"Position 6,", exact:false}).click();
+    await page.getByRole("button", {name:"Position 5,", exact:false}).click();
     await page.getByRole("button", {name:"Attention", exact:true}).click();
     await page.addStyleTag({content:".shell__header { position: static !important; }"});
     await page.getByRole("button", {name:"Expand the visual workspace"}).click();

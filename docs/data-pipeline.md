@@ -172,6 +172,15 @@ otherwise by path. A page whose text differs lists the lines removed and added. 
 export is a snapshot, not a link: nothing is synchronised, and no Notion account is
 used.
 
+A snapshot is deleted one at a time from **Storage → Other saved records → Notes
+snapshots**, after a preview listing every file that goes. The snapshot's folder goes
+with only the page text that no other snapshot of the collection holds; text another
+snapshot shares stays (and when another snapshot's manifest cannot be read, no text is
+removed). While a dataset names the snapshot as its source ("<collection>, snapshot
+<n>"), the deletion is refused and the preview names that dataset. The collection keeps
+the highest number it has given (`highest-number`), so a later import never reuses a
+deleted snapshot's number.
+
 ### Tables: CSV, JSON lines, JSON and Parquet
 
 A table file gives one chosen column (the **CSV column or JSON-lines field** field, or

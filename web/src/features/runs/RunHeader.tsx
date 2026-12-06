@@ -22,6 +22,9 @@ import { kindsQuery } from "../train/queries";
 import { metricsKey } from "./metrics";
 import { isActive, RESUMABLE, type RunAction, runAction, runActionKey } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";
+import { useNarrowScreen } from "./useNarrowScreen";
+
+const NOTHING = () => undefined;
 
 const speeds = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
@@ -53,6 +56,7 @@ export interface RunHeaderProps {
 }
 
 export function RunHeader({ run, latest }: RunHeaderProps) {
+  const narrow = useNarrowScreen(NOTHING);
   const client = useQueryClient();
   // The learning rate's lowest value on the Train form, so a suggested retry stays within it.
   const kinds = useQuery(kindsQuery);
@@ -103,12 +107,17 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
     onClick: () => action.mutate(name),
   });
 
+  const about = <p className="run-header__note">This run is one training attempt created on Train. A step updates the weights once; the progress count shows updates completed, not a percentage of knowledge learned. Pause waits between updates; Resume carries on. Stop ends the attempt and saves a checkpoint when possible.</p>;
   return (
     <section className="run-header" aria-label="Run status">
       <ArchiveNotice run={run} restore />
       {run.token_location_connected != null && <p className="note">Training token file on {String(run.config.token_location_name ?? "the chosen location")}.
         {run.token_location_connected ? " Connected." : " Disconnected. Reconnect that folder before continuing training. Saved weights on a connected disk can still be opened."}</p>}
-      <p className="run-header__note">This run is one training attempt created on Train. A step updates the weights once; the progress count shows updates completed, not a percentage of knowledge learned. Pause waits between updates; Resume carries on. Stop ends the attempt and saves a checkpoint when possible.</p>
+      {/* On a phone the paragraph is folded, so the loss curve starts in the first screen. */}
+      {narrow ? <details className="run-header__about">
+        <summary>What a step, Pause and Stop mean</summary>
+        {about}
+      </details> : about}
       <div className="run-header__status">
         <RunStatusWord status={run.status} />
         <span className="progress">

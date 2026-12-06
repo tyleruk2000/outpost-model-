@@ -22,6 +22,7 @@ import { formatLoss, isActive } from "./queries";
 import { type EvaluationSelection, LearningRateChart, SpeedCharts, UpdateSpeedChart } from "./RunCharts";
 import { SampleViewer } from "./SampleViewer";
 import { WhereTimeGoes } from "./WhereTimeGoes";
+import { savedPartLabel } from "../../components/partNumbers";
 
 const speeds = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
@@ -70,7 +71,7 @@ export function RunTiles({ run, steps, evals, vocabSize, vocabLoading, gradClip,
       <LossComparison steps={steps} evals={evals} vocabSize={vocabSize} vocabLoading={vocabLoading} />
     </ChartTile>}
     {gpt && <ChartTile id="gradients-by-layer" title="Gradients by layer"
-      value={largest ? `Largest at step ${formatCount(largest.step)}: ${largest.name}, ${formatValue(largest.value)}`
+      value={largest ? `Largest at step ${formatCount(largest.step)}: ${savedPartLabel(largest.name)}, ${formatValue(largest.value)}`
         : recording ? "None recorded yet" : "Not recorded for this run"}
       summary="How large each part's gradient was at every update, one line per part, so one part fading or exploding shows."
       explanation={<Explanation topic="gradients" />}>

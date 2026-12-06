@@ -113,7 +113,7 @@ export function EmbeddingsPanel({ inputs, position, result }: StageProps) {
         <p className="explore-panel__text">
           Token id <span className="num">{token.id}</span> <code>{exactText(token.text)}</code> at position <span className="num">{position}</span>: its row of the
           token table plus row <span className="num">{position}</span> of the position table, <span className="num">{C}</span> numbers each, added one by one. The
-          sum is what enters block 1.
+          sum is what enters block 0, the first.
         </p>
         {strip("Token embedding", tokenVector)}
         <p className="embedding-sum__op" aria-hidden="true">

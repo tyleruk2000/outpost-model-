@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
 import { api } from "../../api/client";
+import { ConfirmDeletion, serverDeletion } from "../../components/ConfirmDeletion";
 import { ContextHelp } from "../../components/ContextHelp";
 import { Explained } from "../../components/ControlHelp";
 import { Page } from "../../components/Page";
@@ -20,43 +21,36 @@ export function seconds(value: number): string {
 }
 
 function SavedModel({ entry, limits, onDeleted }: { entry: ModelEntry; limits: Limits; onDeleted: () => void }) {
-  const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<{ error: unknown; action: "export" | "delete" }>();
+  const [failure, setFailure] = useState<{ error: unknown; action: "export" }>();
   const [notice, setNotice] = useState("");
   const download = useRef<HTMLButtonElement>(null);
-  const confirmOpener = useRef<HTMLButtonElement>(null);
-  const confirmation = useRef<HTMLButtonElement>(null);
   const work = useRef<AbortController | null>(null);
   useEffect(() => () => work.current?.abort(), []);
-  useEffect(() => { if (confirm) confirmation.current?.focus(); }, [confirm]);
+  // The shared preview and confirmation (server: the `ngram-model` kind in deletion_kinds.py).
+  const deletion = serverDeletion("ngram-model", entry.id);
 
-  async function act(action: "export" | "delete") {
-    if (busy || (action === "delete" && !confirm)) return;
+  async function act(action: "export") {
+    if (busy) return;
     const controller = new AbortController();
     work.current = controller;
     setBusy(true);
     setFailure(previous => previous?.action === action ? previous : undefined);
     setNotice("");
     try {
-      if (action === "export") {
-        const blob = await api.getBlob(modelPath(entry.id) + "/export", { signal: controller.signal });
-        if (controller.signal.aborted) return;
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url; link.download = `ngram-${entry.id}.json`;
-        document.body.append(link);
-        try { link.click(); } finally { link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }
-        const retryHadFocus = document.activeElement?.closest('[role="alert"]') != null;
-        setFailure(undefined);
-        setNotice("Model export is ready.");
-        if (retryHadFocus) requestAnimationFrame(() => {
-          if (document.activeElement === document.body) download.current?.focus();
-        });
-      } else {
-        await api.delete(modelPath(entry.id), { signal: controller.signal });
-        if (!controller.signal.aborted) onDeleted();
-      }
+      const blob = await api.getBlob(modelPath(entry.id) + "/export", { signal: controller.signal });
+      if (controller.signal.aborted) return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url; link.download = `ngram-${entry.id}.json`;
+      document.body.append(link);
+      try { link.click(); } finally { link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }
+      const retryHadFocus = document.activeElement?.closest('[role="alert"]') != null;
+      setFailure(undefined);
+      setNotice("Model export is ready.");
+      if (retryHadFocus) requestAnimationFrame(() => {
+        if (document.activeElement === document.body) download.current?.focus();
+      });
     } catch (error) {
       if (!controller.signal.aborted) setFailure({ error, action });
     } finally { if (!controller.signal.aborted) setBusy(false); }
@@ -76,8 +70,14 @@ function SavedModel({ entry, limits, onDeleted }: { entry: ModelEntry; limits: L
     </>}
     <div className="ngram-actions">
       {!("error" in entry) && <Explained action="ngram.saved.export">{control => <button {...control} ref={download} className="button" disabled={busy} onClick={() => void act("export")}>Export model</button>}</Explained>}
-      <Explained action="ngram.saved.delete">{control => <button {...control} ref={confirmOpener} className="button" disabled={busy || confirm} onClick={() => { setFailure(undefined); setConfirm(true); }}>Delete model</button>}</Explained>
     </div>
+    <ConfirmDeletion key={entry.id} title="Delete this saved model?" load={deletion.load} confirm={deletion.confirm} unavailable={busy ? "Wait for the export to finish." : null}
+      describe={() => <p>The saved count table <code>{entry.id}</code> goes from the lab. The dataset, the tokeniser and the encoded token files stay.</p>}
+      opener={(open, disabled) => <Explained action="ngram.saved.delete">{control => <button {...control} type="button" className="button" disabled={disabled}
+        onClick={() => { setFailure(undefined); open(); }}>Delete model</button>}</Explained>}
+      deleteButton={(remove, disabled, pending) => <Explained action="ngram.saved.confirm_delete">{control => <button {...control} type="button" className="button"
+        disabled={disabled} onClick={remove}>{pending ? "Deleting…" : "Confirm deletion"}</button>}</Explained>}
+      onDeleted={() => onDeleted()} />
     {!("error" in entry) && <div className="context-help-row">
       <p>The exported JSON keeps the table and tokeniser so you can repeat a lookup or draw in the terminal.</p>
       <ContextHelp term="using the exported model">
@@ -86,11 +86,6 @@ function SavedModel({ entry, limits, onDeleted }: { entry: ModelEntry; limits: L
         <Link to="/guides/concepts-ngram-baseline#reproduce-outside-the-app">Open the exported table in the terminal</Link>
       </ContextHelp>
     </div>}
-    {confirm && <div role="group" aria-label="Confirm model deletion"><p>Delete the saved count table <code>{entry.id}</code>? This permanently removes this model from the lab.</p>
-      <div className="ngram-actions">
-        <Explained action="ngram.saved.confirm_delete">{control => <button {...control} ref={confirmation} className="button" disabled={busy} onClick={() => void act("delete")}>Confirm deletion</button>}</Explained>
-        <button className="button" data-no-explain="disclosure" disabled={busy} onClick={() => { setFailure(undefined); setConfirm(false); requestAnimationFrame(() => confirmOpener.current?.focus()); }}>Keep model</button>
-      </div></div>}
     <div role="status">{busy ? "Working on the saved model…" : notice}</div>
     {failure && <ErrorState error={failure.error} retry={() => void act(failure.action)} />}
     {!("error" in entry) && <><InspectCounts model={entry} limits={limits} /><HeldBackScores model={entry} /></>}

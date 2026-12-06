@@ -62,7 +62,9 @@ it("links fit and export to the runnable guide without requesting either operati
 it("reads metadata only on entry and selection, names a damaged file, reloads it and deletes explicitly", async () => {
   let deleted = false;
   const net = mount({ [base]: () => ({ body: { models: deleted ? [model] : [model, damaged], limits } }),
-    ["DELETE " + base + "/" + other]: () => { deleted = true; return { body: { id: other, deleted: true } }; } });
+    ["/api/deletions/ngram-model/" + other]: { body: { items: [{ id: other, kind: "n-gram model", name: "Saved n-gram model (its header could not be read)",
+      path: `ngram/${other}.json`, files: 1, bytes: 15 }], files: 1, bytes: 15, used_by: [], working: null, token: "1.n", finished: [] } },
+    ["POST /api/deletions/ngram-model/" + other]: () => { deleted = true; return { body: { deleted: [], files: 1, bytes: 15 } }; } });
   const select = await screen.findByLabelText("Saved model");
   await userEvent.selectOptions(select, other);
   expect(await screen.findByRole("alert")).toHaveTextContent(damaged.error.hint);
@@ -358,11 +360,14 @@ it("keeps the mounted lesson, header, hardware and live updates on a read-only r
 });
 it("requires fresh confirmation after withdrawing a failed deletion", async () => {
   let attempts = 0;
-  mount({ ["DELETE " + path]: () => { attempts++; return { status: 409, body: { error: { code: "busy", message: "Model busy." } } }; } });
+  const id = path.split("/").at(-1)!;
+  mount({ ["/api/deletions/ngram-model/" + id]: { body: { items: [{ id, name: "Saved n-gram model", path: `ngram/${id}.json`, files: 1, bytes: 15 }],
+      files: 1, bytes: 15, used_by: [], working: null, token: "1.n", finished: [] } },
+    ["POST /api/deletions/ngram-model/" + id]: () => { attempts++; return { status: 409, body: { error: { code: "busy", message: "Model busy." } } }; } });
   await userEvent.click(await screen.findByRole("button", { name: "Delete model" }));
   await userEvent.click(button("Confirm deletion"));
   await screen.findByText("Model busy.");
-  await userEvent.click(button("Keep model"));
+  await userEvent.click(button("Keep it"));
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   expect(attempts).toBe(1);
   await userEvent.click(button("Delete model"));

@@ -260,8 +260,8 @@ def attention_row(f: Filled) -> tuple[str, str]:
         "# capture.attn[layer][0, head] is the head's whole (T, T) pattern, every token's row.",
     ]
     return _inspection(f, lines), (
-        f"Prints how much the chosen token looks at each of the prompt's tokens in layer {f.layer + 1}, head "
-        f"{f.head + 1} (layer {f.layer}, head {f.head} counted from 0), and the token it looks at most. Ties in the displayed weights go to the earliest position."
+        f"Prints how much the chosen token looks at each of the prompt's tokens in layer {f.layer}, head "
+        f"{f.head} (both counted from 0), and the token it looks at most. Ties in the displayed weights go to the earliest position."
     )
 
 
@@ -538,7 +538,7 @@ def neuron(f: Filled) -> tuple[str, str]:
         if not f.use_residual and f.layer < f.n_layer - 1:
             said += ". With residual connections off, this earlier block has no direct additive path to the final stream"
     return _inspection(f, lines), (
-        f"Prints the {min(20, 4 * f.n_embd)} neurons of layer {f.layer + 1} (layer {f.layer} counted from 0) most active at the chosen "
+        f"Prints the {min(20, 4 * f.n_embd)} neurons of layer {f.layer} (counted from 0) most active at the chosen "
         f"token, with their activations{said}."
     )
 

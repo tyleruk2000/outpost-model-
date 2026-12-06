@@ -1,5 +1,5 @@
-import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RunEvalRow, RunInfo, RunStepRow } from "../../api/types";
 import { renderWithApp } from "../../test/render";
 import { RunSummary } from "./RunSummary";
@@ -50,5 +50,32 @@ describe("RunSummary", () => {
     expect(screen.queryByText("Held-back text")).not.toBeInTheDocument();
     expect(item("Status")).toHaveTextContent("Running");
     expect(item("Status")).toHaveTextContent("The numbers on this page change as it trains.");
+  });
+
+  describe("on a phone-narrow window", () => {
+    afterEach(() => { vi.unstubAllGlobals(); });
+    const narrow = () => vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 48rem)", media: query, addEventListener: () => undefined, removeEventListener: () => undefined,
+    }));
+
+    it("shows the updates, the loss and the held-back loss in a compact strip, with everything else one action away", () => {
+      narrow();
+      renderWithApp(<RunSummary run={RUN} kindName="Text generator (GPT)" steps={[step(1, 3.415), step(120, 1.62)]}
+        evals={[evaluation(120, 1.716, 1.677)]} vocabSize={30} vocabLoading={false} />);
+      const strip = screen.getByRole("region", { name: "This run at a glance" });
+      expect(item("For")).toHaveTextContent("120 of 120 updates");
+      expect(item("Loss")).toHaveTextContent("3.415 → 1.620");
+      expect(item("Held-back text")).toHaveTextContent("1.677");
+      // The detail lines and the other facts wait behind one disclosure.
+      expect(within(strip).queryByText("Trained", { selector: "dt" })).not.toBeInTheDocument();
+      expect(strip).not.toHaveTextContent("ln 30 = 3.401");
+      const more = within(strip).getByRole("button", { name: "All six facts and what they mean" });
+      expect(more).toHaveAttribute("aria-expanded", "false");
+      fireEvent.click(more);
+      expect(more).toHaveAttribute("aria-expanded", "true");
+      expect(item("Trained")).toHaveTextContent("Text generator (GPT)");
+      expect(item("Loss")).toHaveTextContent("ln 30 = 3.401");
+      expect(item("Status")).toHaveTextContent("Ended at update 120 of 120.");
+    });
   });
 });

@@ -128,7 +128,7 @@ it("links the captured token ID and position to their own embedding rows", () =>
   const map = screen.getByRole("group", { name: /After heatmap/ });
   fireEvent.keyDown(map, { key: "ArrowRight" });
   fireEvent.keyDown(map, { key: "Enter" });
-  fireEvent.click(screen.getByRole("button", { name: "Position 2, token 0" }));
+  fireEvent.click(screen.getByRole("button", { name: "Position 1, token 0" }));
   expect(selected).toHaveTextContent("Selected [0, 1]");
   expect(selected).toHaveTextContent('Token 0 "a"');
   fireEvent.click(screen.getByRole("button", { name: /Position embedding/ }));
@@ -146,10 +146,10 @@ it("reads a saved causal mask and links the query position to paired predictions
   expect(screen.getByRole("region", { name: "Selected attention cell" })).toHaveTextContent("Blocked by the causal mask");
   fireEvent.keyDown(map, { key: "ArrowDown" });
   fireEvent.keyDown(map, { key: "Enter" });
-  expect(screen.getByRole("button", { name: "Position 2, token 1" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "Position 1, token 1" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("region", { name: "Selected attention cell" })).toHaveTextContent("0.25");
   fireEvent.click(screen.getByRole("button", { name: "Predictions" }));
-  const candidates = screen.getByRole("list", { name: /Prediction candidates at position 2/ });
+  const candidates = screen.getByRole("list", { name: /Prediction candidates at position 1/ });
   expect(within(candidates).getByText("80%")).toBeInTheDocument();
   expect(within(candidates).getByText("True next token")).toBeInTheDocument();
   fireEvent.click(within(network).getByRole("button", { name: /GELU/ }));
@@ -171,13 +171,13 @@ it("starts a captured update at the text and keeps the selected occurrence and p
   expect(within(summary).queryByText("aba")).not.toBeInTheDocument();
   expect(screen.getByLabelText("Decoded training window")).toHaveTextContent("aba");
   expect(screen.queryByRole("region",{name:"Feed-forward network connections"})).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button",{name:"Position 2, token 1"}));
-  expect(screen.getByRole("button",{name:"Position 2, token 1"})).toHaveFocus();
+  fireEvent.click(screen.getByRole("button",{name:"Position 1, token 1"}));
+  expect(screen.getByRole("button",{name:"Position 1, token 1"})).toHaveFocus();
   expect(summary).toHaveTextContent(/same text again.*80%/);
   fireEvent.click(screen.getByRole("button",{name:"Pin this reading"}));
-  fireEvent.click(screen.getByRole("button",{name:"Position 1, token 0"}));
+  fireEvent.click(screen.getByRole("button",{name:"Position 0, token 0"}));
   for (const name of ["Explore","Inspect","Learn"]) fireEvent.click(screen.getByRole("button",{name}));
-  expect(screen.getByLabelText("Pinned Tiny reading")).toHaveTextContent("position 2");
+  expect(screen.getByLabelText("Pinned Tiny reading")).toHaveTextContent("position 1");
   expect(screen.getByLabelText("Selected piece")).toHaveTextContent("a");
 });
 

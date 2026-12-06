@@ -6,6 +6,7 @@ import { TableScroll } from "../../../components/TableScroll";
 import { TokenStrip, visibleText } from "../../../components/TokenStrip";
 import type { ActivationVector, AttentionEvidence, EvidenceArm, Piece, PromptObservation } from "./promptApi";
 import { describePiece, pieceKind, piecesForStrip } from "./promptPieces";
+import { partNumber } from "../../../components/partNumbers";
 
 const exact = (value: number) => Object.is(value, -0) ? "-0" : String(value);
 const compact = (value: number) => Number(value.toPrecision(5)).toString();
@@ -241,7 +242,7 @@ function Attention({ observation, query, onCell, selectedKey: key, setKey }: {
   if (a.kind !== "attention" || (b && b.kind !== "attention")) return null;
   return <section className="prompt-evidence" aria-labelledby={title}>
     <h3 id={title}>Attention weights</h3>
-    <p>Layer {a.layer + 1}, head {a.head + 1}. Each row is a query, the position being updated.
+    <p>Layer {partNumber(a.layer)}, head {partNumber(a.head)}. Each row is a query, the position being updated.
       Each column is a key, a position that can contribute information to that update.
       {a.visible_counts ? " Each query can read itself and earlier positions." : " The mask is off. Queries can read later positions in this input."}</p>
     <p>The head uses the row as weights when mixing information from the available positions.
@@ -285,7 +286,7 @@ function activationSeries(arm: EvidenceArm): [string, ActivationVector][] {
   const e = arm.evidence;
   if (e.kind !== "activations") return [];
   return [
-    ...e.blocks.map((vector, index): [string, ActivationVector] => [`Block ${index + 1} output`, vector]),
+    ...e.blocks.map((vector, index): [string, ActivationVector] => [`Block ${partNumber(index)} output`, vector]),
     ...Object.entries(e.sites).map(([name, vector]): [string, ActivationVector] => [siteNames[name] ?? name, vector]),
     ["Final stream", e.final_stream], ["Input to the output projection", e.projection_input],
   ];

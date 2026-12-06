@@ -13,7 +13,7 @@ const storage = { data_dir: "/lab", total_bytes: 4e9, free_bytes: 2e9, items: [r
   archive: { path: "/mounted/archive", connected: true, free_bytes: 3e9 }, transfers: [] };
 const moving = { type: "storage.progress", run_id: "r", action: "archive", status: "running", done: 0, total: 1e6, error: null };
 // Other saved records (SavedRecords.tsx): none, unless a test says otherwise.
-const noRecords = { "/api/deletions/practice-attempt": { body: [] }, "/api/deletions/thinking-run": { body: [] }, "/api/deletions/embedding-corpus": { body: [] }, "/api/deletions/minilm-file": { body: [] }, "/api/deletions/model-tree": { body: [] } };
+const noRecords = { "/api/deletions/practice-attempt": { body: [] }, "/api/deletions/thinking-run": { body: [] }, "/api/deletions/embedding-corpus": { body: [] }, "/api/deletions/minilm-file": { body: [] }, "/api/deletions/model-tree": { body: [] }, "/api/deletions/notes-snapshot": { body: [] } };
 function open(routes: Routes = {}) {
   const requests = fakeFetch({ "/api/storage": { body: storage }, "/api/runs": { body: [{ id: "r", status: "finished" }] }, ...noRecords, ...routes });
   renderWithApp(<StorageScreen />);
@@ -244,19 +244,42 @@ describe("Storage", () => {
     expect(await screen.findByText("No stored items")).toBeVisible();
     expect(screen.getByText("No archive folder set.")).toBeVisible();
   });
-  it("keeps the delete question and keyboard focus when an item is in use", async () => {
+  it("keeps a dataset a run uses, naming the run, with the delete out of reach", async () => {
     const user = userEvent.setup();
-    const dataset = { type: "dataset", id: "corpus", name: "My corpus", bytes: 200, archived: false };
+    const dataset = { type: "dataset", id: "c0ffee000000", name: "My corpus", bytes: 200, archived: false };
     open({ "/api/storage": { body: { ...storage, items: [dataset] } },
-      "DELETE /api/datasets/corpus": { status: 409, body: { error: { code: "dataset_in_use", message: "A run uses this dataset.", hint: "Keep its training text." } } } });
+      "/api/deletions/dataset/c0ffee000000": { body: { items: [{ id: dataset.id, kind: "dataset", name: "Dataset “My corpus”", path: "datasets/c0ffee000000",
+        files: 3, bytes: 200, used_by: ["run fedcba987654"] }], files: 3, bytes: 200, used_by: [], working: null, token: "1.d", finished: [] } } });
     const row = within(await screen.findByRole("group", { name: dataset.name }));
     await user.click(row.getByRole("button", { name: "Delete" }));
-    const confirm = row.getByRole("button", { name: "Confirm deletion" });
-    await user.tab();
-    expect(confirm).toHaveFocus();
-    await user.keyboard("{Enter}");
-    expect(await row.findByText("Keep its training text.")).toBeVisible();
-    expect(confirm).toHaveFocus();
+    const question = await row.findByRole("region", { name: "Delete this dataset?" });
+    expect(question).toHaveFocus();
+    expect(within(question).getByText(/^Still used by run fedcba987654\./)).toBeVisible();
+    expect(within(question).getByText(/token files and downloaded payloads/)).toBeVisible();
+    expect(within(question).getByRole("button", { name: "Delete what is listed" })).toBeDisabled();
+    expectEveryControlExplained();
+  });
+  it("deletes a tokeniser through the shared preview, which names a run that uses it", async () => {
+    const user = userEvent.setup();
+    let deleted = false;
+    const tokeniser = { type: "tokeniser", id: "0123456789ab", name: "char tokeniser", bytes: 300, archived: false };
+    const listing = (usedBy: string[]) => ({ body: { items: [{ id: tokeniser.id, kind: "tokeniser", name: "Character tokeniser 0123456789ab, fitted on “Sample”",
+      path: "tokenisers/0123456789ab", files: 2, bytes: 300, used_by: usedBy }], files: 2, bytes: 300, used_by: [], working: null, token: "1.t", finished: [] } });
+    let users = ["run fedcba987654"];
+    const requests = open({ "/api/storage": () => ({ body: { ...storage, items: deleted ? [] : [tokeniser] } }),
+      "/api/deletions/tokeniser/0123456789ab": () => listing(users),
+      "POST /api/deletions/tokeniser/0123456789ab": () => { deleted = true; return { body: { deleted: [], files: 2, bytes: 300 } }; } });
+    const row = within(await screen.findByRole("group", { name: tokeniser.name }));
+    await user.click(row.getByRole("button", { name: "Delete" }));
+    const question = await row.findByRole("region", { name: "Delete this tokeniser?" });
+    expect(within(question).getByText(/^Still used by run fedcba987654\./)).toBeVisible();
+    expect(within(question).getByRole("button", { name: "Delete what is listed" })).toBeDisabled();
+    await user.click(within(question).getByRole("button", { name: "Keep it" }));
+    users = [];
+    await user.click(row.getByRole("button", { name: "Delete" }));
+    await user.click(within(await row.findByRole("region", { name: "Delete this tokeniser?" })).getByRole("button", { name: "Delete what is listed" }));
+    await waitFor(() => expect(screen.queryByRole("group", { name: tokeniser.name })).toBeNull());
+    expect(requests.mock.calls.every(([, init]) => init?.method !== "DELETE")).toBe(true);
   });
   it("confirms deletion, restores focus on Escape and removes the row after success", async () => {
     const user = userEvent.setup();

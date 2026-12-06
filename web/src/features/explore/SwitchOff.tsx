@@ -23,7 +23,7 @@ import { appliedEffect, countApplied, isOff, listed, partName, toggle } from "./
 import { oddsQuery, type PromptInputs } from "./queries";
 import "./attribution.css";
 
-/** "Switch off layer 1, head 2": what a toggle does, as its name. */
+/** "Switch off layer 0, head 1": what a toggle does, as its name (parts count from 0). */
 export function switchName(part: SwitchedOff): string {
   const name = partName(part);
   return `Switch off ${name.charAt(0).toLowerCase()}${name.slice(1)}`;
@@ -50,7 +50,7 @@ export function SwitchOffControls({ arch, off, applied, mode, onChange, onMode }
   // Shown at once: the address, which holds the mode, catches up a moment later.
   const [shownMode, setShownMode] = useState(mode);
   useEffect(() => setShownMode(mode), [mode]);
-  const blocksOff = off.filter((one) => one.kind === "block").map((one) => one.layer + 1);
+  const blocksOff = off.filter((one) => one.kind === "block").map((one) => one.layer);
   const layers = Array.from({ length: arch.n_layer }, (_, layer) => layer);
   const heads = Array.from({ length: arch.n_head }, (_, head) => head);
   const hasMlp = arch.has_mlp !== false;
@@ -69,7 +69,7 @@ export function SwitchOffControls({ arch, off, applied, mode, onChange, onMode }
           aria-describedby={toggleHelpId}
           className={`switch-grid__toggle${effect ? " switch-grid__toggle--off" : selected ? " switch-grid__toggle--selected" : ""}`}
           // The visible state is in the name too ("…, now off"), and why a toggle cannot be used.
-          aria-label={`${switchName(part)}, ${state}${inBlock ? `, with block ${part.layer + 1}` : ""}`}
+          aria-label={`${switchName(part)}, ${state}${inBlock ? `, with block ${part.layer}` : ""}`}
           aria-pressed={selected}
           disabled={inBlock}
           onClick={() => onChange(toggle(off, part))}
@@ -90,7 +90,7 @@ export function SwitchOffControls({ arch, off, applied, mode, onChange, onMode }
               <th scope="col">Layer</th>
               {heads.map((head) => (
                 <th key={head} scope="col">
-                  Head {head + 1}
+                  Head {head}
                 </th>
               ))}
               {hasMlp ? <th scope="col">MLP</th> : null}
@@ -101,7 +101,7 @@ export function SwitchOffControls({ arch, off, applied, mode, onChange, onMode }
             {layers.map((layer) => (
               <tr key={layer}>
                 <th scope="row" className="num">
-                  {layer + 1}
+                  {layer}
                 </th>
                 {heads.map((head) => cell({ kind: "head", layer, head }))}
                 {hasMlp ? cell({ kind: "mlp", layer }) : null}

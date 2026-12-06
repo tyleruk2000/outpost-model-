@@ -106,8 +106,8 @@ dropout and copied to the CPU (`GPT.forward`, then `inspect/service.py`).
   prompt are still masked, so every position computes exactly what it did in training.
 - **"A token attends to the text."** It attends to vectors: in the first layer, the
   embeddings; in later layers, residual streams that already hold what earlier layers
-  gathered. A head in layer 2 looking at token 5 sees token 5 *plus* everything token 5
-  collected in layer 1.
+  gathered. A head in layer 1 looking at token 5 sees token 5 *plus* everything token 5
+  collected in layer 0 (layers are numbered from 0, as on every screen).
 - **"Attention is cheap."** Its scores are `T × T` per head, so its cost grows with the
   square of the context. This is one reason the context length is limited.
 

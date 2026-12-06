@@ -7,6 +7,7 @@ import { tensorMeaning, tokenText } from "./TinyVisualsNetwork";
 
 import { ActivationLesson } from "./TinyTeaching";
 import { AttentionRelationships, FeedForwardRelationships, type FeedForwardArray } from "./TinyRelationships";
+import { partNumber } from "../../components/partNumbers";
 
 const pageSize = 32;
 const percent = new Intl.NumberFormat("en-GB", { style: "percent", maximumSignificantDigits: 3 }).format;
@@ -161,7 +162,7 @@ export function ParameterVisuals({ parameter, depth, index, onSelect, lr, gradie
   const rowLabels = useMemo(() => {
     if (!rowKind) return undefined;
     return Array.from({ length: shape[0] ?? 0 }, (_, row) => {
-      if (rowKind === "positions") return `Position ${row + 1}`;
+      if (rowKind === "positions") return `Position ${partNumber(row)}`;
       return vocabulary?.[row] !== undefined ? `Token ${row} ${tokenText(vocabulary, row)}` : `Token ${row}`;
     });
   }, [vocabulary, rowKind, shape]);
@@ -238,7 +239,7 @@ export function ActivationVisuals({ trace, depth, tensor, name, position, setPos
     </div>}
     <TensorMap label={`${label} heatmap`} tensor={tensor} index={index} onSelect={onSelect}
       domain={nonNegative ? [0, 1] : undefined} nonNegative={nonNegative} colLabels={colLabels}
-      rowLabels={Array.from({ length: rows }, (_, i) => `Position ${i + 1}`)} />
+      rowLabels={Array.from({ length: rows }, (_, i) => `Position ${partNumber(i)}`)} />
     <CellFacts label="Selected activation" index={index} shape={tensor.shape}
       facts={[{ label: useVocabulary ? tokenText(vocabulary, column) : "Value", value: exact(tensor.values[index]) }]} />
     {arrayMeaning(name) && <p className="tiny-note">{arrayMeaning(name)}</p>}
@@ -261,7 +262,7 @@ export function AttentionVisuals({ trace, tensor, position, setPosition, depth, 
   const query = Math.min(position, rows - 1);
   const index = query * cols + keyPosition;
   const at = (i: number) => trace.inputs?.[i] !== undefined && trace.vocabulary
-    ? `${i + 1} ${tokenText(trace.vocabulary, trace.inputs[i]!)}` : String(i + 1);
+    ? `${partNumber(i)} ${tokenText(trace.vocabulary, trace.inputs[i]!)}` : partNumber(i);
   const select = ({ row, col }: Pick<HeatCell, "row" | "col">) => {
     setPosition(row);
     setKeyPosition(col);
@@ -272,7 +273,7 @@ export function AttentionVisuals({ trace, tensor, position, setPosition, depth, 
     <details className="tiny-detail"><summary>Compact attention heatmap</summary>
     <h5>Query positions ↓ <span className="tiny-shape">Key positions →</span></h5>
     <Heatmap label="Causal attention map" values={values} domain={[0, 1]} curve="sqrt"
-      rowLabels={values.map((_, i) => String(i + 1))} colLabels={Array.from({ length: cols }, (_, i) => String(i + 1))}
+      rowLabels={values.map((_, i) => partNumber(i))} colLabels={Array.from({ length: cols }, (_, i) => partNumber(i))}
       isNone={mask ? isBlocked : undefined} noneLabel="Blocked" formatValue={percent} formatLegendValue={percent}
       strongest={0} selected={{ row: query, col: keyPosition }} onSelect={select} maxCell={26} />
     </details>

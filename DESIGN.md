@@ -163,12 +163,41 @@ Layers, attention heads and neurons are numbered **from 0** on every screen: the
 layer is layer 0, as the saved weights name it (`blocks.0`), as the Microscope shows it,
 and as interpretability tools write it (TransformerLens: `blocks.0.attn.hook_pattern`,
 "Head 5 in Layer 5"; https://transformerlensorg.github.io/TransformerLens/generated/demos/Main_Demo.html,
-read 6 December 2026). Token positions in the Microscope are also from 0. A count of
-things in order, not a stored part (lesson 2 of 16, rule 1, question 1 of 4, reply 3),
-stays from 1. Decided 6 December 2026 (lab-06k). Not yet applied: Explore (Neurons,
-Switch off), the run page's Timeline, and Follow's token positions, which still count
-from 1. The reorganisation of the run page, Explore and the Microscope (6 December 2026)
-moved those parts without renumbering them, so this is still to do.
+read 6 December 2026). Token positions and the rows (windows) of a batch are also from
+0. A count of things in order, not a stored part or an index into the model's input
+(lesson 2 of 16, rule 1, question 1 of 4, reply 3), stays from 1. Decided 6 December 2026 (lab-06k).
+
+The reason is the code, not a convention: the model keeps its blocks in a PyTorch
+`nn.ModuleList` (`server/modellab/model/gpt.py`, `self.blocks`), so the saved weights
+name the first block `blocks.0`, the forward pass enumerates `layer` from 0, and the
+inspect routes take 0-based layer, head and position indexes (`Field(ge=0)` in
+`server/modellab/inspect/model_prompt_types.py` and `model_debugger_frames.py`). Showing
+the same index the file and the server use means a number read on screen can be found
+in the saved weights and in a request without converting it.
+
+Applied everywhere a person reads one of these numbers (7 December 2026). A screen
+either prints the index unchanged or uses `web/src/components/partNumbers.ts`, and none
+adds 1 itself: `partNumber` writes a layer, block, head, neuron,
+token position or batch row (a window of a batch, `batch_row` in the requests) as its
+index; `positionRange` writes the positions of a sequence as one range (`Token 2 of
+0–2`, `Tokens 0–999 of 0–1,499`); `countNumber` writes a count of things in order from 1
+(a reply's generated tokens, lessons, table rows, clusters), so its intent is named.
+That covers Explore, the run page (Timeline, gradients by layer, the layer table's
+parameter names, One step's windows and positions), Follow, the Tiny laboratory, the
+learning path's training example, the Microscope (architecture map, operation panel,
+stage example, prompt readout, debugger replay), the encoder study's heads, the
+tokeniser's encoded tokens, the knowledge prompt evidence's input tokens, the training
+form's layer diagram, and the server's display strings (the Microscope's tensor names,
+`inspect/checkpoint_tensors.py`; the Reproduce programs' descriptions,
+`snippets/templates.py`). The tokens of a chat reply are steps of generation and still
+count from 1 (`token 1 of reply 1`).
+
+Saved labels are not rewritten. The training loop writes `block 1` for `blocks.0` into
+each run's saved step rows (`layer_gradient_norms` in
+`server/modellab/training/loop.py`, every run since gradients by layer were added), so
+old and new runs keep that label on disk and the screen converts it when it draws it
+(`savedPartLabel`). A unit test (`web/src/components/partNumbers.sites.test.ts`) fails
+when a screen writes one of these words beside a `+ 1` instead of using the helper.
 
 ### Long pages: one thing first, the rest one action away
 A page that grows past a few screens is reorganised, not shortened: the first screen
@@ -180,6 +209,10 @@ it is opened. Nothing is removed; the long explanations become that one action.
   saying what the value is. Every value is also on the page below, with its chart and
   explanation. Used by the run page (what was trained, on what, for how long, the first
   and latest loss beside ln V, held-back loss, status).
+  On a phone-narrow window (`compact`), only the items marked `key` show, values only,
+  side by side, with one disclosure button for every item and its line, so the page's
+  first picture starts in the first screen (the run page's loss curve at 390 x 844,
+  `e2e/first-screen.spec.ts`).
 - **Small multiples that open in place** (`components/ChartTile`): a grid of closed
   tiles, each a heading button (`aria-expanded`) holding the measure's name, its one
   key number and one line on what is inside, with a `Sparkline` of the series in its

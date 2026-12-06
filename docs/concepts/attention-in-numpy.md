@@ -46,7 +46,7 @@ Read across a row to see where the first head gathered its values. The first row
 give weight one to the first token, its only allowed key. Later rows can spread their
 weight over more positions. Changing a later character leaves the earlier rows alone
 when you use the same weights. Explore's **Attention** panel shows this same pattern
-for the run and prompt you select. Its **Layer 1, head 1** is the first block’s array at head index 0. [Attention guide](attention.md)
+for the run and prompt you select. Its **Layer 0, head 0** is the first block’s array at head index 0 (the screen counts layers and heads from 0, as the code does). [Attention guide](attention.md)
 
 The parity test passes the same ids and trained weights to both versions and compares
 every logit with an absolute tolerance of `0.0001`. On a CPU run with the prompt

@@ -58,7 +58,7 @@ export function fakeTrace(tokens: Token[], position: number, head: number, model
   let seed = 1 + head * 100 + position * 1000;
   const add = (id: TraceStepId, title: string, inputs: StepValue[], output: StepValue, layer: number | null = null, perHead = false) => {
     const [excerpt, line] = LINES[id];
-    steps.push({ id, title, formula: `${id}(x)`, layer, head: perHead ? head : null, excerpt, line, inputs, output, note: `Note for ${id}${layer === null ? "" : ` in block ${layer + 1}`}${perHead ? `, head ${head + 1}` : ""}.` });
+    steps.push({ id, title, formula: `${id}(x)`, layer, head: perHead ? head : null, excerpt, line, inputs, output, note: `Note for ${id}${layer === null ? "" : ` in block ${layer}`}${perHead ? `, head ${head}` : ""}.` });
   };
   const next = (n: number) => numbers(n, seed++);
   add("tok_emb", "Token embedding", [{ name: "token id", shape: [], kind: "scalar", values: [tokens[position]?.id ?? 0], row: null, labels: null }], vector("token vector", next(C)));

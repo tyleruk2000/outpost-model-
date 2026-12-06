@@ -10,6 +10,7 @@ import { DescentIllustration } from "./DescentIllustration";
 import { rounded, roundedPair } from "./format";
 import type { Trace } from "./types";
 import { CheckpointLesson } from "./CheckpointLesson";
+import { partNumber } from "../../components/partNumbers";
 
 type Chapter = {title:string; node?:NodeId; array?:string};
 export const chapters: readonly Chapter[] = [
@@ -52,7 +53,7 @@ export function TinyCourse({trace, position, selectPosition, chapter, name, visi
     <Explained id="tiny.course.lesson">{control => <label>Lesson <select {...control} value={chapter} onChange={event=>visit(Number(event.target.value))}>{chapters.map((c,i)=><option key={c.title} value={i}>{i+1}. {c.title}</option>)}</select></label>}</Explained>
     {chapter!==0 && <h4>{entry.title}</h4>}
     {chapter===0 && <p>The highlighted occurrence supplies a question about the next piece. Reveal its answer above, then follow the same occurrence through the model. <button className="button" type="button" data-no-explain="navigation" onClick={()=>visit(3)}>Follow this piece into its embedding</button></p>}
-    {chapter===1 && <p>The stored practice window contains {trace.inputs?.length} input IDs. At position {position+1} its tokeniser produced ID {id} for {token}.
+    {chapter===1 && <p>The stored practice window contains {trace.inputs?.length} input IDs. At position {partNumber(position)} its tokeniser produced ID {id} for {token}.
       Read each numbered piece in order, including spaces and line breaks. The fixed encoding supplies the row numbers for the model’s lookup.</p>}
     {chapter===2 && <p>The saved dictionary contains {vocabulary.length} entries. ID {id} names {token} and occurs {trace.inputs?.filter(x=>x===id).length} times in this input.
       That count covers this window. Its embedding comes from row {id} of the shared token table.</p>}
@@ -66,7 +67,7 @@ export function TinyCourse({trace, position, selectPosition, chapter, name, visi
     {chapter===9 && (trace.forward?.mlp_activation && trace.forward.mlp_input && trace.forward.mlp_output ? <FeedForwardRelationships trace={trace} position={position} array={name} column={column} onSelect={selectNeuron}/> : missing)}
     {chapter===13 && (trace.forward?.probabilities && trace.after_probabilities && target !== undefined && trace.vocabulary
       ? <PredictionVisuals trace={trace} position={position}/> : missing)}
-    {chapter===14 && <><p>Position {position+1} expected {target === undefined ? "an unavailable piece" : tokenText(vocabulary,target)}.
+    {chapter===14 && <><p>Position {partNumber(position)} expected {target === undefined ? "an unavailable piece" : tokenText(vocabulary,target)}.
       Its pre-update chance was {targetChance === undefined ? "unavailable" : percentage(targetChance)}. Lower chances incur a larger penalty.</p>
       <p>{targetChance !== undefined && targetChance > 0 ? <>Taking −ln({rounded(targetChance)}) gives {rounded(-Math.log(targetChance))} nats. </> : "A finite log calculation needs a recorded chance above zero. "}
         Recorded position loss {loss === undefined ? "unavailable" : rounded(loss)} nats. Mean over the {trace.position_loss?.length ?? "recorded"} training positions: {trace.loss === undefined ? "unavailable" : rounded(trace.loss)} nats.</p>
@@ -88,7 +89,7 @@ export function TinyCourse({trace, position, selectPosition, chapter, name, visi
         Open Inspect to choose the weight and read the bias correction and decay arithmetic.</p>}</>}
     {(chapter===15 || chapter===17) && <DescentIllustration/>}
     {chapter===18 && <LearningStory trace={trace} position={position}/>}
-    {chapter===19 && <><p>The captured chances describe continuations of the prefix ending in {token} at position {position+1}.
+    {chapter===19 && <><p>The captured chances describe continuations of the prefix ending in {token} at position {partNumber(position)}.
       The target came from the dataset. This capture has no sampled reply. Repeat the prediction below to evaluate the same stored IDs with a chosen save.</p>
       <Link to="/chat">Open Chat to generate a new reply deliberately</Link> · <Link to="/knowledge">Compare replies with different source passages</Link></>}
     {(name || chapter===9) && <p><Link to="/guides/source/server/modellab/model/gpt.py">Read this model’s Python implementation</Link> · <Link to="/coding-laboratory">Open the local coding exercise</Link></p>}

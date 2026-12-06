@@ -310,14 +310,14 @@ describe("Timeline", () => {
     const strip = region.getByRole("listbox", { name: /whose attention to follow/ });
     await userEvent.click(within(strip).getAllByRole("option")[0] as HTMLElement);
     const visible = masked ? 1 : TOKENS.length;
-    await waitFor(() => expect(region.getByText(/looks most at/)).toHaveTextContent(`token 1`));
+    await waitFor(() => expect(region.getByText(/looks most at/)).toHaveTextContent(`token 0`)); // positions count from 0 (DESIGN.md)
     expect(region.getByText(/looks most at/)).toHaveTextContent(`spread evenly over all ${visible} is ${Math.log(visible).toFixed(2)}`);
     const current = region.getByRole("listbox", { name: /whose attention to follow/ });
     for (const [i, token] of within(current).getAllByRole("option").entries()) {
       const tip = document.getElementById(token.getAttribute("aria-describedby") ?? "");
       expect(tip).toHaveTextContent(i < visible ? `${(100 / visible).toFixed(1)}% of the attention` : "cannot look here");
     }
-    const grid = region.getByRole("group", { name: /Attention from token 1 at every step read/ });
+    const grid = region.getByRole("group", { name: /Attention from token 0 at every step read/ });
     expect(grid).toHaveAccessibleName(new RegExp(`by ${visible};`));
   });
 

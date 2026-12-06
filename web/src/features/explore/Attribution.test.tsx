@@ -216,8 +216,8 @@ describe("Attribution and switching off", () => {
     const panel = await attributionPanel();
     const chart = await within(panel).findByRole("group", { name: /Direct pushes on the score of "a"/ });
     expect(within(chart).getByRole("list", { name: "Embeddings" })).toHaveTextContent("+0.5");
-    const layer2 = within(chart).getByRole("list", { name: "Layer 2" });
-    expect(layer2).toHaveTextContent("Head 2−0.75");
+    const layer2 = within(chart).getByRole("list", { name: "Layer 1" });
+    expect(layer2).toHaveTextContent("Head 1−0.75");
     expect(layer2).toHaveTextContent("MLP+2.5");
     expect(within(panel).getByText(/These are direct effects only/)).toBeInTheDocument();
     // The parts plus the final norm's bias, against the real score.
@@ -255,7 +255,7 @@ describe("Attribution and switching off", () => {
     await within(panel).findByRole("group", { name: /Direct pushes/ });
     await userEvent.click(within(panel).getByRole("radio", { name: "Largest first" }));
     const rows = within(within(panel).getByRole("group", { name: /Direct pushes/ })).getAllByRole("listitem");
-    expect(rows[0]).toHaveTextContent("Layer 2 MLP+2.5");
+    expect(rows[0]).toHaveTextContent("Layer 1 MLP+2.5");
   });
 
   it("switches a head off from the grid: the address says so, and the odds come from the damaged model beside the whole one", async () => {
@@ -263,9 +263,9 @@ describe("Attribution and switching off", () => {
     fakeFetch(routes(recorded));
     renderAt(`/explore?run=${NEW}`);
     const grid = await switchGrid();
-    await userEvent.click(within(grid).getByRole("button", { name: /^Switch off layer 1, head 2,/ }));
+    await userEvent.click(within(grid).getByRole("button", { name: /^Switch off layer 0, head 1,/ }));
     await waitFor(() => expect(address().get("off")).toBe("h0.1"));
-    expect(within(grid).getByRole("button", { name: /^Switch off layer 1, head 2,/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(grid).getByRole("button", { name: /^Switch off layer 0, head 1,/ })).toHaveAttribute("aria-pressed", "true");
 
     await waitFor(() => expect(damagedOdds(recorded).length).toBeGreaterThan(0));
     expect(damagedOdds(recorded)[0]?.ablation).toEqual({ components: [{ kind: "head", layer: 0, head: 1 }], mode: "zero" });
@@ -311,16 +311,16 @@ describe("Attribution and switching off", () => {
     expect(note.compareDocumentPosition(odds) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await showPanel("Which parts made the answer");
     const grid = within(await switchGrid());
-    const head = grid.getByRole("button", { name: /^Switch off layer 1, head 1,/ });
+    const head = grid.getByRole("button", { name: /^Switch off layer 0, head 0,/ });
     expect(head).toHaveAccessibleName(/selected, still on/);
     expect(head).toHaveTextContent("Selected");
     expect(head).toHaveAttribute("aria-pressed", "true");
     const chart = await within(await attributionPanel()).findByRole("group", { name: /Direct pushes/ });
-    expect(within(chart).getByRole("button", { name: /Switch off layer 1, head 1/ })).toHaveTextContent("selected");
+    expect(within(chart).getByRole("button", { name: /Switch off layer 0, head 0/ })).toHaveTextContent("selected");
     expect(damagedOdds(recorded)).toHaveLength(0);
     expect(screen.queryByRole("region", { name: "The model is damaged" })).not.toBeInTheDocument();
 
-    await userEvent.click(grid.getByRole("button", { name: /^Switch off layer 9 MLP,/ }));
+    await userEvent.click(grid.getByRole("button", { name: /^Switch off layer 8 MLP,/ }));
     await waitFor(() => expect(damagedOdds(recorded).length).toBeGreaterThan(0));
     const request = damagedOdds(recorded)[0]?.ablation;
     const expected = Array.from({ length: 12 }, (_, layer) => {
@@ -341,7 +341,7 @@ describe("Attribution and switching off", () => {
     fakeFetch(routes(recorded));
     renderAt(`/explore?run=${NEW}&off=h0.1,b1`);
     const banner = await screen.findByRole("region", { name: "The model is damaged" });
-    expect(within(banner).getByRole("list", { name: "Switched off" })).toHaveTextContent("Layer 1, head 2Block 2");
+    expect(within(banner).getByRole("list", { name: "Switched off" })).toHaveTextContent("Layer 0, head 1Block 1");
     await waitFor(() => expect(banner).toHaveTextContent(/The server switched off 3 heads, 1 attention bias and 1 MLP \(5 parts\)/));
     expect(within(banner).getByText(ZERO_NOTE)).toBeInTheDocument();
     await userEvent.click(within(banner).getByRole("button", { name: "Put everything back" }));
@@ -367,14 +367,14 @@ describe("Attribution and switching off", () => {
     renderAt(`/explore?run=${NEW}`);
     const panel = await attributionPanel();
     const chart = await within(panel).findByRole("group", { name: /Direct pushes/ });
-    await userEvent.click(within(chart).getByRole("button", { name: /Switch off layer 2 MLP/ }));
+    await userEvent.click(within(chart).getByRole("button", { name: /Switch off layer 1 MLP/ }));
     await waitFor(() => expect(address().get("off")).toBe("m1"));
-    expect(within(chart).getByRole("button", { name: /Switch off layer 2 MLP/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(chart).getByRole("button", { name: /Switch off layer 1 MLP/ })).toHaveAttribute("aria-pressed", "true");
     // The embeddings and an attention bias are not switched off on their own.
     expect(within(within(chart).getByRole("list", { name: "Embeddings" })).queryByRole("button")).not.toBeInTheDocument();
     // Before and after for the chosen candidate, side by side.
     expect(await within(panel).findByText(/With the parts switched off, "a" went from 50% to at most 15%/)).toBeInTheDocument();
-    await userEvent.click(within(chart).getByRole("button", { name: /Switch off layer 2 MLP/ }));
+    await userEvent.click(within(chart).getByRole("button", { name: /Switch off layer 1 MLP/ }));
     await waitFor(() => expect(address().get("off")).toBeNull());
   });
 
@@ -383,15 +383,15 @@ describe("Attribution and switching off", () => {
     fakeFetch(routes(recorded));
     renderAt(`/explore?run=${NEW}&off=h1.0`);
     const grid = await switchGrid();
-    await userEvent.click(within(grid).getByRole("button", { name: /^Switch off block 2,/ }));
+    await userEvent.click(within(grid).getByRole("button", { name: /^Switch off block 1,/ }));
     await waitFor(() => expect(address().get("off")).toBe("b1"));
-    const head = within(grid).getByRole("button", { name: /^Switch off layer 2, head 1,/ });
+    const head = within(grid).getByRole("button", { name: /^Switch off layer 1, head 0,/ });
     expect(head).toHaveAttribute("aria-pressed", "true");
     expect(head).toBeDisabled();
     // The visible state is in the name, and why it cannot be chosen is said in words.
-    expect(head).toHaveAccessibleName("Switch off layer 2, head 1, now off, with block 2");
+    expect(head).toHaveAccessibleName("Switch off layer 1, head 0, now off, with block 1");
     expect(head).toHaveTextContent("off");
-    expect(await attributionPanel()).toHaveTextContent(/The heads and MLP of block 2 are off with the whole block/);
+    expect(await attributionPanel()).toHaveTextContent(/The heads and MLP of block 1 are off with the whole block/);
   });
 
   it("says, for a block switched off by its average, that its attention bias is left as it is", async () => {
@@ -401,20 +401,20 @@ describe("Attribution and switching off", () => {
     const banner = await screen.findByRole("region", { name: "The model is damaged" });
     await waitFor(() =>
       expect(banner).toHaveTextContent(
-        "The server replaced 2 heads and 1 MLP (3 parts) by their average over the prompt. Layer 2 attention bias is left as it is: the same at every token, so its average is itself.",
+        "The server replaced 2 heads and 1 MLP (3 parts) by their average over the prompt. Layer 1 attention bias is left as it is: the same at every token, so its average is itself.",
       ),
     );
     expect(banner).not.toHaveTextContent(/server switched off/);
     expect(within(banner).getByText(MEAN_NOTE)).toBeInTheDocument();
-    expect(within(banner).getByText("Layer 2 attention bias: named, but left as it is")).toBeInTheDocument();
+    expect(within(banner).getByText("Layer 1 attention bias: named, but left as it is")).toBeInTheDocument();
   });
 
   it("capitalises only the first bias in a sentence about two blocks", async () => {
     fakeFetch(routes(recorder()));
     renderAt(`/explore?run=${NEW}&off=b0,b1&mode=mean`);
     const banner = await screen.findByRole("region", { name: "The model is damaged" });
-    expect(banner).toHaveTextContent("Layer 1 attention bias and layer 2 attention bias are left as they are");
-    expect(within(banner).getByText("Layer 2 attention bias: named, but left as it is")).toBeInTheDocument();
+    expect(banner).toHaveTextContent("Layer 0 attention bias and layer 1 attention bias are left as they are");
+    expect(within(banner).getByText("Layer 1 attention bias: named, but left as it is")).toBeInTheDocument();
   });
 
   it("shows the chosen mode at once, before the address catches up", () => {
@@ -482,7 +482,7 @@ describe("Attribution and switching off", () => {
     fakeFetch(routes(recorded));
     renderAt(`/explore?run=${NEW}&off=h0.5,h0.0`);
     const banner = await screen.findByRole("region", { name: "The model is damaged" });
-    expect(within(banner).getByText(/This model has no Layer 1, head 6: it is left out/)).toBeInTheDocument();
+    expect(within(banner).getByText(/This model has no Layer 0, head 5: it is left out/)).toBeInTheDocument();
     await waitFor(() => expect(damagedOdds(recorded).length).toBeGreaterThan(0));
     expect(damagedOdds(recorded).every((request) => request.ablation?.components.length === 1)).toBe(true);
   });

@@ -16,6 +16,10 @@ const dataset: DatasetInfo = {
   files: [], skipped: [], train_chars: 0, val_chars: 0, preview: "", created_at: "2026-11-29",
 };
 const path = "/api/datasets/" + dataset.id;
+// The shared deletion's preview of this dataset (server: the `dataset` kind in deletion_kinds.py).
+const deletionPath = "/api/deletions/dataset/" + dataset.id;
+const deletionPreview = { items: [{ id: dataset.id, kind: "dataset", name: `Dataset “${dataset.name}”`, path: `datasets/${dataset.id}`, files: 3, bytes: 900, used_by: [] }],
+  files: 3, bytes: 900, used_by: [], working: null, token: "1.d", finished: [] };
 function renderDataset(detail = true) {
   return renderWithApp(<Routes><Route element={<Layout />}>
     <Route path="/datasets/*" element={<DatasetsScreen />} />
@@ -87,23 +91,24 @@ it("shows only the available actions, displays cancellation and retry results, a
       // The worker finished before the building response reached the client.
       return { body: dataset };
     },
-    ["DELETE " + path]: { status: 409, body: { error: refused } },
+    [deletionPath]: { body: deletionPreview },
+    ["POST " + deletionPath]: { status: 409, body: { error: refused } },
   });
   renderDataset();
   await user.click(await screen.findByRole("button", { name: "Cancel build" }));
   expect(await screen.findByText("Build cancelled.")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Retry build" }));
   await user.click(await screen.findByRole("button", { name: "Delete dataset" }));
-  expect(fetch.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
-  const confirmation = screen.getByRole("group", { name: "Confirm deletion" });
+  expect(fetch.mock.calls.some(([url, init]) => init?.method === "DELETE" || (init?.method === "POST" && String(url).includes("/api/deletions")))).toBe(false);
+  const confirmation = await screen.findByRole("region", { name: `Delete ${dataset.name}?` });
   expectEveryControlExplained();
   expect(confirmation).toHaveTextContent(/token files.*downloads/i);
   expect(confirmation).toHaveTextContent(/other drives/i);
   expect(confirmation).toHaveTextContent(/original source files.*keep|keep.*original source files/i);
-  await user.click(screen.getByRole("button", { name: "Keep dataset" }));
+  await user.click(screen.getByRole("button", { name: "Keep it" }));
   expect(screen.queryByRole("button", { name: "Confirm deletion" })).toBeNull();
   await user.click(screen.getByRole("button", { name: "Delete dataset" }));
-  await user.click(screen.getByRole("button", { name: "Confirm deletion" }));
+  await user.click(await screen.findByRole("button", { name: "Confirm deletion" }));
   expect(await screen.findByText(refused.message)).toBeInTheDocument();
   expect(screen.getByText(refused.hint)).toBeInTheDocument();
 });
@@ -167,11 +172,12 @@ it("returns to the refreshed list after confirmed deletion", async () => {
   fakeFetch({
     [path]: { body: ready },
     "/api/datasets": () => ({ body: deleted ? [] : [ready] }),
-    ["DELETE " + path]: () => { deleted = true; return { body: { deleted: true, id: dataset.id } }; },
+    [deletionPath]: { body: deletionPreview },
+    ["POST " + deletionPath]: () => { deleted = true; return { body: { deleted: [], files: 3, bytes: 900 } }; },
   });
   renderDataset();
   await user.click(await screen.findByRole("button", { name: "Delete dataset" }));
-  await user.click(screen.getByRole("button", { name: "Confirm deletion" }));
+  await user.click(await screen.findByRole("button", { name: "Confirm deletion" }));
   expect(await screen.findByRole("heading", { name: "No datasets yet" })).toBeVisible();
 });
 
@@ -223,12 +229,13 @@ it("finishes deleting from the cache without leaving a screen opened during the 
   const ready = { ...dataset, status: "ready" };
   fakeFetch({
     [path]: { body: ready },
-    ["DELETE " + path]: async () => { await wait; return { body: { deleted: true, id: dataset.id } }; },
+    [deletionPath]: { body: deletionPreview },
+    ["POST " + deletionPath]: async () => { await wait; return { body: { deleted: [], files: 3, bytes: 900 } }; },
   });
   const { client } = renderDataset();
   client.setQueryData(["datasets"], [ready]);
   await userEvent.click(await screen.findByRole("button", { name: "Delete dataset" }));
-  await userEvent.click(screen.getByRole("button", { name: "Confirm deletion" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Confirm deletion" }));
   await userEvent.click(screen.getByRole("link", { name: "Settings" }));
   expect(screen.getByRole("heading", { name: "Settings destination" })).toBeVisible();
   await act(async () => { finish(); await wait; });

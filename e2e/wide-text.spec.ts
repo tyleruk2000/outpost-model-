@@ -146,6 +146,10 @@ test("keeps this week's run, chat, explore, microscope, train, datasets and menu
 
   await page.goto(`/runs/${run.id}`);
   await check("run page: summary strip and closed tiles");
+  // At 390 px the strip is compact; its one button opens every fact in place.
+  await main.getByRole("button", { name: /^All (five|six) facts and what they mean$/ }).press("Enter");
+  await expect(main.getByRole("button", { name: "Show only the key facts", exact: true })).toBeVisible();
+  await check("run page: every summary fact open");
   // Each is a tile that opens in place; open both, then measure.
   await main.getByRole("button", { name: /^What the loss measures/ }).press("Enter");
   await main.getByRole("button", { name: /^Gradients by layer/ }).press("Enter");
@@ -179,10 +183,21 @@ test("keeps this week's run, chat, explore, microscope, train, datasets and menu
   await expect(views.getByRole("link", { name: "Training debugger", exact: true })).toBeVisible();
   await check("microscope: view index open");
 
+  // Arriving without a step: playback and the save's file details wait behind one button.
+  await page.goto(`/microscope?run=${run.id}`);
+  await main.getByRole("checkbox", { name: "Use this private model" }).check();
+  const saveTools = main.getByRole("button", { name: "Play through saved steps and check this save", exact: true });
+  await expect(saveTools).toHaveAttribute("aria-expanded", "false");
+  await expect(main.getByRole("group", { name: "How to read this model" })).toBeVisible();
+  await check("microscope: saved steps folded, three reading modes explained");
+  await saveTools.press("Enter");
+  await expect(main.getByRole("region", { name: "Saved-step playback" })).toBeVisible();
+  await check("microscope: playback and the save's details open");
+
   await page.goto(`/microscope?run=${run.id}&step=2&view=architecture`);
   await main.getByRole("checkbox", { name: "Use this private model" }).check();
   const architecture = main.getByRole("region", { name: "Model architecture", exact: true });
-  await architecture.getByRole("button", { name: "Inspect Layer 1" }).press("Enter");
+  await architecture.getByRole("button", { name: "Inspect Layer 0" }).press("Enter");
   await architecture.locator("summary", { hasText: /^Feed-forward layer/ }).first().press("Enter");
   await expect(architecture.locator(".feed-forward svg")).toBeVisible();
   await check("microscope: feed-forward drawing");

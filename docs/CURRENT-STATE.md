@@ -159,19 +159,24 @@ the code and its tests, not seen.
   unavailable even when it is switched on (the field is in a locked file); the page reads
   the true state from its own preparation status. The page writes the 80-character name
   limit and the 1 MiB file limit itself rather than reading them from the server.
-- **Deletion, not done yet.** Runs and their snapshots, datasets, tokenisers, n-gram
-  models, recorder sessions, knowledge evidence and Delete lab data keep their own
-  routes. Agents and workflow runs, notes snapshots, Qwen example sets and preparations,
-  and the GPT-2 and Qwen model copies cannot be deleted one at a time (the last three
-  need locked files). Downloads, including Hub ones, are removed from Downloads.
-  Storage counts practice attempts and thinking runs twice: in the knowledge row and
-  again under Other saved records.
+- **Deletion, not done yet.** A confirmed removal cut short is finished at the next
+  preview (`deletion.sweep`). Now on the shared preview and confirmation: one agents lab
+  run of any kind (kept while its batch goes, or while a durable copy names it), one
+  notes snapshot (with only the page text no other snapshot keeps; kept while a dataset
+  names it), n-gram models, tokenisers and datasets (each with its earlier refusals; the
+  older `DELETE` routes still work). Still on their own routes: runs and their
+  snapshots, recorder sessions and knowledge evidence. Delete lab data and retention
+  keep their own protocols on purpose. Qwen example sets and preparations and the GPT-2
+  and Qwen model copies cannot be deleted one at a time (they need locked files).
+  Downloads, including Hub ones, are removed from Downloads.
 - **Private corpora.** The passage list of a private embedding corpus still shows each
   passage's first 200 characters without the agreement; the grading view and a whole
   passage need it. Whether the list should need it too is the owner's decision.
-- **Long pages, left.** The Microscope's playback controls and saved-state card still
-  come before its views; Explore's odds bars start about 1,100 px down at 1440 px; on a
-  phone the run page's summary strip pushes the loss curve below the first screen.
+- **Long pages.** Fixed 7 December: the Microscope folds playback and the save's file
+  details behind one button when opened from the menu, and explains Learn, Explore and
+  Inspect beside their buttons; Explore's odds bars start at about 816 px at 1440 x 900;
+  on a phone the run page's loss chart starts at about 778 px of 844
+  (`e2e/first-screen.spec.ts`).
 - **Local GPT-2 fine-tuning.** Its source identity changed this week, so its acceptance
   must be re-run on disposable data and reviewed; the owner then activates it.
 - **The container image** (`lab-9bu`) and sandbox file writes (`lab-hk`).
@@ -185,9 +190,10 @@ the code and its tests, not seen.
 - **From the beginner review**, proposed and not yet done: a collapsible menu at 390 px;
   names instead of hex ids in run and tokeniser pickers; defining nats and perplexity
   where they first appear; plain decimals for learning rates; glossary links for the Tiny
-  form's terms; the Evaluate table at 390 px. Numbering: layers, heads and neurons count
-  from 0 (DESIGN.md) in Chat, Follow and the encoder study, but Explore's Neurons and
-  Switch off, the run page's Timeline and Follow's token positions still count from 1.
+  form's terms; the Evaluate table at 390 px. Numbering: layers, blocks, heads, neurons, token
+  positions and batch rows count from 0 on every screen through one helper
+  (`partNumbers.ts`, DESIGN.md); runs' saved gradients-by-layer labels (`block 1` for
+  `blocks.0`) are kept on disk and converted when drawn.
 - **Not seen in a browser by anyone this week:** loading states (too quick to catch),
   the access page in network mode, anything needing Ollama, Docker, MiniLM, Qwen or
   GPT-2 files, and a download in progress.

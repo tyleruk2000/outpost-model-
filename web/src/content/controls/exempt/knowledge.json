@@ -34,7 +34,7 @@
  "web/src/features/knowledge/PromptEvidence.tsx :: PromptEvidence :: button :: {armTitle[item.name]}": { "count": 1, "reason": "view", "why": "Chooses which arm of the saved input is shown." },
  "web/src/features/knowledge/PromptEvidence.tsx :: InputArm :: button :: {label(item)}": { "count": 1, "reason": "selection", "why": "Chooses which segment of the input is described." },
  "web/src/features/knowledge/PromptEvidence.tsx :: InputArm :: button :: Inspect this passage in search": { "count": 1, "reason": "navigation", "why": "Moves to the Find passages stage with this passage inspected. Nothing is run again." },
- "web/src/features/knowledge/PromptEvidence.tsx :: InputArm :: button :: {`Input token ${index + 1}, ID ${item.id}`}": { "count": 1, "reason": "selection", "why": "Chooses which input token, and its segment, is highlighted." },
+ "web/src/features/knowledge/PromptEvidence.tsx :: InputArm :: button :: {`Input token ${partNumber(index)}, ID ${item.id}`}": { "count": 1, "reason": "selection", "why": "Chooses which input token, and its segment, is highlighted." },
  "web/src/features/knowledge/PromptEvidence.tsx :: InputArm :: button :: Previous tokens": { "count": 1, "reason": "paging", "why": "Shows the previous page of input tokens." },
  "web/src/features/knowledge/PromptEvidence.tsx :: InputArm :: button :: Next tokens": { "count": 1, "reason": "paging", "why": "Shows the next page of input tokens." },
  "web/src/features/knowledge/Retrieval.tsx :: Retrieval :: button :: Build model input": { "count": 1, "reason": "navigation", "why": "Moves to the Build model input stage." },

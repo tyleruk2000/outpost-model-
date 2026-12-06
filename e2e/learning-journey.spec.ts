@@ -238,7 +238,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
     await showExplorePanel(page, "Which parts made the answer");
     const changed = responseAt(page, "/api/inspect", "POST", response => !!response.request().postDataJSON()?.ablation);
     const switches = page.getByRole("table", { name: "Parts to switch off" });
-    const head = switches.getByRole("button", { name: "Switch off layer 1, head 1, now on" });
+    const head = switches.getByRole("button", { name: "Switch off layer 0, head 0, now on" });
     await keyboardActivate(head);
     const edited = await changed;
     expect(edited.ok()).toBeTruthy();
@@ -252,7 +252,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
       const before = previous.get(candidate.id);
       return before !== undefined && Math.abs(candidate.prob - before) > 1e-7;
     })).toBe(true);
-    await expect(page.getByRole("list", { name: "Switched off", exact: true })).toContainText(/Layer 1, head 1/i);
+    await expect(page.getByRole("list", { name: "Switched off", exact: true })).toContainText(/Layer 0, head 0/i);
     await showExplorePanel(page, "Next-token odds");
     const odds = page.getByRole("region", { name: "Next-token odds", exact: true });
     await expect(odds.getByLabel(/^Switched off against the whole model, after/)).toBeVisible();

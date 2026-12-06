@@ -208,6 +208,13 @@ describe("Explore", () => {
     expect(within(picker).getByRole("option", { name: /25.*snapshot/ })).toBeInTheDocument();
     await waitFor(() => expect(requests.some((request) => request.run_id === NEW && request.step === expectedStep)).toBe(true));
   });
+  it("links its guide from the header, before the panels, as well as from the lesson below them", async () => {
+    fakeFetch(routes([]));
+    renderAt("/explore");
+    const lede = await screen.findByText(/One checkpoint opened up/);
+    expect(within(lede).getByRole("link", { name: "Read the guide to this screen" })).toHaveAttribute("href", expect.stringContaining("5-explore-inside-one-checkpoint"));
+  });
+
   it("says it is loading", () => {
     fakeFetch(routes([], { "/api/runs": never }));
     renderAt("/explore");
@@ -278,7 +285,7 @@ describe("Explore", () => {
     expect(await screen.findByRole("region", { name: "Layers" })).toBeVisible();
     expect(within(index).getByRole("link", { name: "Layers" })).toHaveFocus();
     // The chosen token stays in reach beside the index.
-    expect(within(screen.getByRole("group", { name: "Chosen token" })).getByText("of", { exact: false })).toHaveTextContent("Token 3 of 3");
+    expect(within(screen.getByRole("group", { name: "Chosen token" })).getByText("of", { exact: false })).toHaveTextContent("Token 2 of 0–2");
   });
 
   it("opens the run, checkpoint, prompt and token named in the address", async () => {
@@ -443,11 +450,11 @@ describe("Explore", () => {
     fakeFetch(routes(requests));
     renderAt("/explore?panel=attention");
     const attention = await screen.findByRole("region", { name: "Attention" });
-    const head = await within(attention).findByRole("button", { name: /Layer 2, head 1/ });
+    const head = await within(attention).findByRole("button", { name: /Layer 1, head 0/ });
     expect(within(attention).getByRole("link", { name: "Transformer Explainer" })).toBeInTheDocument();
     await userEvent.click(head);
     await waitFor(() => expect(partsOf(requests, "attention_layer")[0]).toMatchObject({ layer: 1, head: 0 }));
-    expect(await within(attention).findByRole("group", { name: /Layer 2, head 1: every token's attention/ })).toBeInTheDocument();
+    expect(await within(attention).findByRole("group", { name: /Layer 1, head 0: every token's attention/ })).toBeInTheDocument();
   });
 
   it.each([
@@ -470,7 +477,7 @@ describe("Explore", () => {
     }));
     renderAt("/explore?text=Hi!&pos=0&panel=attention");
     const attention = await screen.findByRole("region", { name: "Attention" });
-    const head = await within(attention).findByRole("button", { name: /Layer 1, head 1/ });
+    const head = await within(attention).findByRole("button", { name: /Layer 0, head 0/ });
     const overlay = attention.querySelector(".attn-tokens");
     expect(overlay?.children[1]).toHaveTextContent(`i${later}`);
     expect(overlay?.children[1]).toHaveAttribute("title", later === "masked" ? expect.stringMatching(/causal mask/) : later);
@@ -481,7 +488,7 @@ describe("Explore", () => {
     }
 
     await userEvent.click(head);
-    const map = await within(attention).findByRole("group", { name: /Layer 1, head 1: every token's attention/ });
+    const map = await within(attention).findByRole("group", { name: /Layer 0, head 0: every token's attention/ });
     const figure = within(map.closest("figure")!);
     const legend = figure.getByRole("img", { name: /Colour scale/ });
     if (later === "masked") expect(legend).toHaveAccessibleName(/masked/);
@@ -512,13 +519,13 @@ describe("Explore", () => {
     renderAt(`/explore?run=${NEW}&run2=${OLD}&step2=50&text=Hi!&pos=0`);
     const compare = await screen.findByRole("region", { name: "Compare" });
     const strips = await waitFor(() => {
-      const found = within(compare).getAllByRole("img", { name: /Layer 1, head 1/ });
+      const found = within(compare).getAllByRole("img", { name: /Layer 0, head 0/ });
       expect(found).toHaveLength(2);
       return found;
     });
     expect(strips[0]?.querySelectorAll("rect")).toHaveLength(1);
     expect(strips[1]?.querySelectorAll("rect")).toHaveLength(3);
-    expect(strips[1]).toHaveAccessibleName(/token 2\) 75%/);
+    expect(strips[1]).toHaveAccessibleName(/token 1\) 75%/);
   });
 
   it("keeps everything above the heads the same when another head is hovered while one is open", async () => {
@@ -527,18 +534,18 @@ describe("Explore", () => {
     fakeFetch(routes([]));
     renderAt("/explore?panel=attention");
     const attention = await screen.findByRole("region", { name: "Attention" });
-    await userEvent.click(await within(attention).findByRole("button", { name: /Layer 2, head 1/ }));
-    await within(attention).findByRole("group", { name: /Layer 2, head 1: every token's attention/ });
+    await userEvent.click(await within(attention).findByRole("button", { name: /Layer 1, head 0/ }));
+    await within(attention).findByRole("group", { name: /Layer 1, head 0: every token's attention/ });
     const over = attention.querySelector(".attn-over") as HTMLElement;
     const shape = () => Array.from(over.children, (child) => `${child.tagName}.${child.className}`);
     const before = shape();
     const note = "Hover over a token to see what it looks at in this head.";
     expect(within(over).getByText(note)).toBeInTheDocument();
 
-    await userEvent.hover(within(attention).getByRole("button", { name: /Layer 1, head 2/ }));
-    expect(within(over).getByText(/^Layer 1, head 2$/)).toBeInTheDocument();
+    await userEvent.hover(within(attention).getByRole("button", { name: /Layer 0, head 1/ }));
+    expect(within(over).getByText(/^Layer 0, head 1$/)).toBeInTheDocument();
     // Cut to two lines on screen, the whole sentence is kept in the tooltip.
-    expect(within(over).getByText(/^Layer 1, head 2$/).closest("p")).toHaveAttribute("title", expect.stringMatching(/^Layer 1, head 2: the chosen token .+ looks most at .+\.$/));
+    expect(within(over).getByText(/^Layer 0, head 1$/).closest("p")).toHaveAttribute("title", expect.stringMatching(/^Layer 0, head 1: the chosen token .+ looks most at .+\.$/));
     expect(within(over).getByText(note)).toBeInTheDocument();
     expect(shape()).toEqual(before);
   });
@@ -569,7 +576,7 @@ describe("Explore", () => {
     fakeFetch(routes(requests));
     renderAt("/explore?panel=attention");
     const attention = await screen.findByRole("region", { name: "Attention" });
-    const head = await within(attention).findByRole("button", { name: /Layer 1, head 2/ });
+    const head = await within(attention).findByRole("button", { name: /Layer 0, head 1/ });
     await waitFor(() => expect(partsOf(requests, "attention_row")).toHaveLength(1));
     await userEvent.hover(head);
     expect(partsOf(requests, "attention_layer")).toHaveLength(0);
@@ -587,7 +594,7 @@ describe("Explore", () => {
     }));
     renderAt(`/explore?run=${NEW}&text=Hi!&pos=1&panel=attention`);
     const region = await screen.findByRole("region", { name: "Attention" });
-    await userEvent.click(await within(region).findByRole("button", { name: /Layer 2, head 2/ }));
+    await userEvent.click(await within(region).findByRole("button", { name: /Layer 1, head 1/ }));
     expect(requests).toHaveLength(0);
     await userEvent.click(within(region).getByRole("button", { name: "Reproduce this in Python" }));
     await waitFor(() => expect(requests).toEqual([{ run_id: NEW, step: 200, ids: [1, 2, 3], position: 1, layer: 1, head: 1 }]));
@@ -603,7 +610,7 @@ describe("Explore", () => {
     expect(rows[0]).toHaveTextContent("7 of 10");
     expect(rows[0]).toHaveTextContent("2%");
     expect(rows[2]).toHaveTextContent("1 of 10");
-    expect(within(layers).getByRole("list", { name: 'The probability of "a" at each stage' })).toHaveTextContent("after block 1");
+    expect(within(layers).getByRole("list", { name: 'The probability of "a" at each stage' })).toHaveTextContent("after block 0");
     expect(layers).toHaveTextContent("It becomes the top guess only after the last block.");
   });
 

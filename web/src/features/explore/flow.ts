@@ -252,15 +252,15 @@ export function layoutFlow({ tokens, position, steps, attention, nHead }: FlowIn
       label: ROW >= LABELLED_ROW ? exactText(token.text) : "",
       detail:
         j === position
-          ? `Token ${j + 1} ${exactText(token.text)}: the token followed, id ${token.id}`
-          : `Token ${j + 1} ${exactText(token.text)}: choose it to follow this token instead`,
+          ? `Token ${j} ${exactText(token.text)}: the token followed, id ${token.id}`
+          : `Token ${j} ${exactText(token.text)}: choose it to follow this token instead`,
       column: 0,
       order: 0,
       token: j,
       step: j === position ? tokIndex : -1,
     }),
   );
-  stages.push(`Tokens: ${T}, of which token ${position + 1} ${chosen} is followed.`);
+  stages.push(`Tokens: ${T}, of which token ${position} ${chosen} is followed.`);
 
   // The embeddings, on the lane.
   const embed = node({
@@ -332,8 +332,8 @@ export function layoutFlow({ tokens, position, steps, attention, nHead }: FlowIn
       y: (TOP - 30 + frameBottom) / 2,
       w: 284,
       h: frameBottom - (TOP - 30),
-      label: `Block ${layer + 1}`,
-      detail: `Block ${layer + 1}: attention ${residual ? "adds" : "puts in the stream's place"} a vector of length ${two(numbers.attnAdded)}${hasMlp ? `, the MLP one of length ${two(numbers.mlpAdded ?? 0)}` : ", and it has no MLP"}`,
+      label: `Block ${layer}`,
+      detail: `Block ${layer}: attention ${residual ? "adds" : "puts in the stream's place"} a vector of length ${two(numbers.attnAdded)}${hasMlp ? `, the MLP one of length ${two(numbers.mlpAdded ?? 0)}` : ", and it has no MLP"}`,
       column: column++,
       order: base,
       layer,
@@ -351,7 +351,7 @@ export function layoutFlow({ tokens, position, steps, attention, nHead }: FlowIn
     const headColumn = column++;
     const heads = Array.from({ length: H }, (_, head) => {
       const row = attention?.[layer]?.[head];
-      const name = `Block ${layer + 1}, head ${head + 1}`;
+      const name = `Block ${layer}, head ${head}`;
       const made = node({
         id: `head-${layer}-${head}`,
         kind: "head",
@@ -359,7 +359,7 @@ export function layoutFlow({ tokens, position, steps, attention, nHead }: FlowIn
         y: headY(head),
         w: 46,
         h: 20,
-        label: `h${head + 1}`,
+        label: `h${head}`,
         detail: `${name}: from ${chosen}, ${looks(row, tokens, visible)}`,
         column: headColumn,
         order: base + 1,
@@ -385,7 +385,7 @@ export function layoutFlow({ tokens, position, steps, attention, nHead }: FlowIn
       w: 56,
       h: 20,
       label: "attn",
-      detail: `Block ${layer + 1} attention output: the heads side by side, projected, length ${two(numbers.attnAdded)}`,
+      detail: `Block ${layer} attention output: the heads side by side, projected, length ${two(numbers.attnAdded)}`,
       column: column++,
       order: base + 2,
       layer,
@@ -401,8 +401,8 @@ export function layoutFlow({ tokens, position, steps, attention, nHead }: FlowIn
       h: 20,
       label: residual ? "+" : "=",
       detail: residual
-        ? `Block ${layer + 1}: attention's output (length ${two(numbers.attnAdded)}) added, the stream is now length ${two(numbers.afterAttn)}`
-        : `Block ${layer + 1}: attention's output (length ${two(numbers.attnAdded)}) replaces the stream`,
+        ? `Block ${layer}: attention's output (length ${two(numbers.attnAdded)}) added, the stream is now length ${two(numbers.afterAttn)}`
+        : `Block ${layer}: attention's output (length ${two(numbers.attnAdded)}) replaces the stream`,
       column: column++,
       order: base + 3,
       layer,
@@ -413,8 +413,8 @@ export function layoutFlow({ tokens, position, steps, attention, nHead }: FlowIn
     link("add", out.id, addAttn.id, point(out, "right"), point(addAttn, "top"), numbers.attnAdded, lengthWidth(numbers.attnAdded), base + 3);
     streamLength = numbers.afterAttn;
     streamEnd = { id: addAttn.id, at: point(addAttn, "right") };
-    const headWords = heads.map((head) => `head ${(head.head ?? 0) + 1} ${looks(attention?.[layer]?.[head.head ?? 0], tokens, visible)}`).join("; ");
-    let words = `Block ${layer + 1}: attention from ${chosen}: ${headWords}. Its output, length ${two(numbers.attnAdded)}, ${residual ? `is added; the stream is now length ${two(numbers.afterAttn)}` : "replaces the stream"}.`;
+    const headWords = heads.map((head) => `head ${head.head ?? 0} ${looks(attention?.[layer]?.[head.head ?? 0], tokens, visible)}`).join("; ");
+    let words = `Block ${layer}: attention from ${chosen}: ${headWords}. Its output, length ${two(numbers.attnAdded)}, ${residual ? `is added; the stream is now length ${two(numbers.afterAttn)}` : "replaces the stream"}.`;
 
     if (hasMlp) {
       const mlp = node({
@@ -425,7 +425,7 @@ export function layoutFlow({ tokens, position, steps, attention, nHead }: FlowIn
         w: 50,
         h: 22,
         label: "MLP",
-        detail: `Block ${layer + 1} MLP: reads the stream and gives an output of length ${two(numbers.mlpAdded ?? 0)}`,
+        detail: `Block ${layer} MLP: reads the stream and gives an output of length ${two(numbers.mlpAdded ?? 0)}`,
         column: column++,
         order: base + 4,
         layer,
@@ -440,8 +440,8 @@ export function layoutFlow({ tokens, position, steps, attention, nHead }: FlowIn
         h: 20,
         label: residual ? "+" : "=",
         detail: residual
-          ? `Block ${layer + 1}: the MLP's output (length ${two(numbers.mlpAdded ?? 0)}) added, the stream is now length ${two(numbers.afterMlp ?? 0)}`
-          : `Block ${layer + 1}: the MLP's output (length ${two(numbers.mlpAdded ?? 0)}) replaces the stream`,
+          ? `Block ${layer}: the MLP's output (length ${two(numbers.mlpAdded ?? 0)}) added, the stream is now length ${two(numbers.afterMlp ?? 0)}`
+          : `Block ${layer}: the MLP's output (length ${two(numbers.mlpAdded ?? 0)}) replaces the stream`,
         column: column++,
         order: base + 4,
         layer,

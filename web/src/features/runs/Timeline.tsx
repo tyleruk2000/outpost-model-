@@ -188,7 +188,7 @@ function PromptForm({ text, onText, layer, head, layers, heads, onHead }: Prompt
         <select {...control} id={layerId} className="field__input field__input--short" value={layer} onChange={(event) => onHead(Number(event.target.value), head)}>
           {Array.from({ length: layers }, (_, index) => (
             <option key={index} value={index}>
-              {index + 1}
+              {index}
             </option>
           ))}
         </select>
@@ -202,7 +202,7 @@ function PromptForm({ text, onText, layer, head, layers, heads, onHead }: Prompt
         <select {...control} id={headId} className="field__input field__input--short" value={head} onChange={(event) => onHead(layer, Number(event.target.value))}>
           {Array.from({ length: heads }, (_, index) => (
             <option key={index} value={index}>
-              {index + 1}
+              {index}
             </option>
           ))}
         </select>

@@ -164,18 +164,18 @@
   "ngram.saved.delete": {
    "kind": "action",
    "label": "Delete model",
-   "does": "Asks you to confirm. Nothing is deleted until you press Confirm deletion.",
-   "undo": "Press Keep model to close the question.",
+   "does": "Asks the lab to list exactly what deleting this model would remove: its count file, with its size measured now, and any work running on it. Nothing is deleted until you press Confirm deletion.",
+   "undo": "Press Keep it to close the question.",
    "connectsOut": false,
-   "source": "web/src/features/ngram/NgramLab.tsx SavedModel"
+   "source": "web/src/features/ngram/NgramLab.tsx SavedModel; web/src/components/ConfirmDeletion.tsx; server/modellab/deletion.py preview"
   },
   "ngram.saved.confirm_delete": {
    "kind": "action",
    "label": "Confirm deletion",
-   "does": "Permanently removes this model's count file from the lab data folder. The dataset, the tokeniser and the encoded token files stay. It is refused while this model is in use.",
+   "does": "Permanently removes the count file the preview listed from the lab data folder, only if it is still exactly what the preview measured. The dataset, the tokeniser and the encoded token files stay. It is refused while work is running on this model.",
    "undo": "Cannot be undone. Fitting the same dataset, tokeniser, order and smoothing again counts the same table, under a new ID.",
    "connectsOut": false,
-   "source": "web/src/features/ngram/NgramLab.tsx SavedModel act; server/modellab/ngram/service.py NgramService.delete; server/modellab/ngram/store.py delete"
+   "source": "web/src/features/ngram/NgramLab.tsx SavedModel; server/modellab/deletion.py confirm, remove; server/modellab/deletion_kinds.py ngram-model"
   },
   "ngram.counts.prompt": {
    "kind": "setting",

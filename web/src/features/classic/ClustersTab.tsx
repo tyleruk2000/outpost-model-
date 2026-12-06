@@ -12,6 +12,7 @@ import { figure, percent, useClassicJob, visible, type ClusterResult, type Clust
 import { JobStatus } from "./JobStatus";
 import { Scatter } from "./Scatter";
 import { formatCount } from "../../components/format";
+import { countNumber } from "../../components/partNumbers";
 
 function ClusterMap({ result, title, width }: { result: Clustered; title: string; width: number }) {
   const sizes = result.clusters.map(c => `cluster ${c.index + 1}: ${c.size} ${c.size === 1 ? "piece" : "pieces"}`).join(", ");
@@ -20,7 +21,7 @@ function ClusterMap({ result, title, width }: { result: Clustered; title: string
     <Scatter hideAxes xLabel="First principal direction" yLabel="Second principal direction"
       summary={`${title}: ${result.points.length} pieces drawn as dots coloured by their cluster, with each cluster's centre numbered. ${sizes}.`}
       dots={[...result.points.map(p => ({ x: p.x, y: p.y, series: p.cluster + 1, label: `${visible(p.text)} · cluster ${p.cluster + 1}` })),
-        ...result.centres.map((c, j) => ({ x: c.x, y: c.y, series: j + 1, large: true, label: String(j + 1) }))]} />
+        ...result.centres.map((c, j) => ({ x: c.x, y: c.y, series: j + 1, large: true, label: countNumber(j) }))]} />
     <p className="classic-caption">Each row has {width} numbers; this picture squashes them onto the two directions along which they spread most (principal component analysis), which hold {percent(result.projection_share)} of the spread. Dots that look close here may be far apart in the full space. Inertia {figure(result.inertia)} after {result.iterations} rounds of assign-and-move.</p>
     <ol className="classic-clusters">{result.clusters.map(c => <li key={c.index}>
       <span className="classic-swatch" style={{ ["--dot" as string]: `var(--series-${c.index + 1})` }} aria-hidden="true" />

@@ -29,12 +29,12 @@ it("says in plain words what each raw parameter name is, under the picker and in
     layers: names.map(name => ({ name, weight_norm: 1, grad_norm: 0.1, weight_hist: hist, grad_hist: hist })) };
   render(<LayerStats evals={[row]} />);
   expect(screen.getByTestId("parameter-gloss")).toHaveTextContent(
-    "blocks.0.attn.qkv.weight: block 1, attention: the matrix that makes each position's query, key and value, all three in one.");
+    "blocks.0.attn.qkv.weight: block 0, attention: the matrix that makes each position's query, key and value, all three in one.");
   const table = within(screen.getByRole("table"));
   expect(table.getByRole("rowheader", { name: /^tok_emb\.weight/ })).toHaveTextContent(
     "tok_emb.weightthe token embedding table: one row of numbers per vocabulary entry (with tied weights, also the output layer)");
   expect(table.getByRole("rowheader", { name: /^blocks\.1\.mlp\.fc\.bias/ })).toHaveTextContent(
-    "blocks.1.mlp.fc.biasblock 2, feed-forward network (MLP): the numbers added after its first layer, which widens each vector to four times the width");
+    "blocks.1.mlp.fc.biasblock 1, feed-forward network (MLP): the numbers added after its first layer, which widens each vector to four times the width");
   expect(table.getByRole("rowheader", { name: /^ln_f\.weight/ })).toHaveTextContent("the final layer norm's scale, one number for each number in a token's vector");
 });
 

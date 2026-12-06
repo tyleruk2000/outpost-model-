@@ -106,8 +106,8 @@ has its own one-position-shifted answers. The rows do not attend to one another.
 flowchart LR
   accTitle: Several practice windows contribute to one update
   accDescr: Two independent source windows each produce an input row and a target row. The model predicts at all input positions, compares the predictions with their own target rows, averages the losses and makes one update.
-  S1["Source window 1: T + 1 pieces"] --> R1["Input row 1 and target row 1"]
-  S2["Source window 2: T + 1 pieces"] --> R2["Input row 2 and target row 2"]
+  S1["Source window 0: T + 1 pieces"] --> R1["Input row 0 and target row 0"]
+  S2["Source window 1: T + 1 pieces"] --> R2["Input row 1 and target row 1"]
   R1 --> P["Predict at every input position"]
   R2 --> P
   P --> L["Check each prediction against its own target"]

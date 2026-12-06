@@ -68,7 +68,7 @@ test("one verified example stays connected through captured arithmetic and infer
   await expect(trainingExample).toContainText("Reproduced batch for update 1 from saved step 0");
   await expect(page.getByRole('heading', { name: 'Start with writing', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '5. Make questions and answers', exact: true }).click();
-  await page.getByRole('button', { name: 'Prediction at position 3', exact: true }).click();
+  await page.getByRole('button', { name: 'Prediction at position 2', exact: true }).click();
   await expect(page.getByRole('combobox', { name: 'Prediction position', exact: true })).toHaveValue('2');
   await page.getByRole('button', { name: '10. Mix and transform information', exact: true }).click();
   const recording = page.waitForResponse(async response => new URL(response.url()).pathname === "/api/model-debugger/status"
@@ -84,8 +84,8 @@ test("one verified example stays connected through captured arithmetic and infer
   await expect(loss.getByRole("row", { name: /Chance/ })).toContainText(formatProbability(record.prediction.target_probability));
   const position = record.probe.position;
   const recordingSummary = page.locator("p").filter({ has: page.getByText("Displayed recording:", { exact: true }) });
-  await expect(recordingSummary).toContainText(`position ${position + 1} (stored index ${position})`, { timeout: 2_000 });
-  await expect(loss.getByRole("row", { name: `Position ${position + 1} loss`, exact: false }))
+  await expect(recordingSummary).toContainText(`position ${position}, weight`, { timeout: 2_000 });
+  await expect(loss.getByRole("row", { name: `Position ${position} loss`, exact: false }))
     .toContainText(formatValue(record.loss.per_position[record.probe.batch_row]![position]!));
   await expect(loss.getByRole("row", { name: /Batch mean/ })).toContainText(`${formatValue(record.loss.mean_nats)} nats per token`);
   const readOnly = posts.length;

@@ -14,7 +14,7 @@ import { type Connection, type Overview, overviewKey, type PatternId, startRuns,
 import { ContextInspector } from "./ContextInspector";
 import { Evaluation } from "./Evaluation";
 import { PATTERN_TEXT } from "./patterns";
-import { endWord, LiveProgress, ms, type RunSettings, SettingsFields } from "./shared";
+import { DeleteRun, endWord, LiveProgress, ms, type RunSettings, SettingsFields } from "./shared";
 import { Trajectory } from "./Trajectory";
 
 const PATTERN_ORDER: PatternId[] = ["fixed", "tool_loop", "react", "plan_execute"];
@@ -153,6 +153,7 @@ export function PatternsTab({ overview, connection, model }: { overview: Overvie
         : run.isPending ? <Loading label="Opening the saved run" />
           : run.isError ? <ErrorState error={run.error} retry={() => void run.refetch()} />
             : <Trajectory record={run.data} selectedCall={callN} onInspect={n => show(run.data.id, n)} />}
+      <DeleteRun runId={runId} onGone={() => setParams(old => { const next = new URLSearchParams(old); next.delete("run"); next.delete("call"); return next; })} />
     </section>
 
     <section className="ag-panel" aria-labelledby="ag-context">

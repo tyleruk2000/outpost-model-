@@ -154,20 +154,20 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
     // Tiny has 2 layers of 2 heads: one cell of the grid for each.
     const heads = attention.getByRole("button", { name: /^Layer \d, head \d: looks most at/ });
     await expect(heads).toHaveCount(4);
-    for (const name of ["Layer 1, head 1", "Layer 1, head 2", "Layer 2, head 1", "Layer 2, head 2"]) {
+    for (const name of ["Layer 0, head 0", "Layer 0, head 1", "Layer 1, head 0", "Layer 1, head 1"]) {
       await expect(attention.getByRole("button", { name: new RegExp(`^${name}:`) })).toBeVisible();
     }
     // Opened, the head's whole pattern: one row and column per token of "th".
-    await attention.getByRole("button", { name: /^Layer 1, head 1:/ }).click();
-    await expect(attention.getByRole("group", { name: /^Layer 1, head 1: every token's attention: 2 by 2;/ })).toBeVisible();
+    await attention.getByRole("button", { name: /^Layer 0, head 0:/ }).click();
+    await expect(attention.getByRole("group", { name: /^Layer 0, head 0: every token's attention: 2 by 2;/ })).toBeVisible();
     // With the pointer resting on another head, the page stays put: the open pattern
     // stays open, and a button below can still be clicked (it would not be, were the
     // layout to keep shifting under the pointer).
-    await attention.getByRole("button", { name: /^Layer 2, head 2:/ }).hover();
+    await attention.getByRole("button", { name: /^Layer 1, head 1:/ }).hover();
     await expect(attention.getByText("Hover over a token to see what it looks at in this head.")).toBeVisible();
     await attention.getByRole("button", { name: "Close" }).click({ timeout: 5_000 });
-    await attention.getByRole("button", { name: /^Layer 1, head 1:/ }).click();
-    await expect(attention.getByRole("group", { name: /^Layer 1, head 1: every token's attention: 2 by 2;/ })).toBeVisible();
+    await attention.getByRole("button", { name: /^Layer 0, head 0:/ }).click();
+    await expect(attention.getByRole("group", { name: /^Layer 0, head 0: every token's attention: 2 by 2;/ })).toBeVisible();
   });
 
   await test.step("step through three tokens", async () => {
@@ -314,7 +314,7 @@ test("hovering the heads never moves the attention grid (byte-pair tokens, a nar
 
   await showExplorePanel(page, "Attention");
   const attention = page.getByRole("region", { name: "Attention" });
-  const names = ["Layer 1, head 1", "Layer 1, head 2", "Layer 2, head 1", "Layer 2, head 2"];
+  const names = ["Layer 0, head 0", "Layer 0, head 1", "Layer 1, head 0", "Layer 1, head 1"];
   const head = (name: string) => attention.getByRole("button", { name: new RegExp(`^${name}:`) });
   // Where the grid starts on the page (not in the window, which scrolls to the head).
   const gridTop = () => head(names[0]).evaluate((cell) => Math.round(cell.getBoundingClientRect().top + window.scrollY));
@@ -328,7 +328,7 @@ test("hovering the heads never moves the attention grid (byte-pair tokens, a nar
   for (const opened of [false, true]) {
     if (opened) {
       await head(names[0]).click();
-      await expect(attention.getByRole("group", { name: /^Layer 1, head 1: every token's attention:/ })).toBeVisible();
+      await expect(attention.getByRole("group", { name: /^Layer 0, head 0: every token's attention:/ })).toBeVisible();
     }
     const tops = [await gridTop()];
     for (const name of [...names.slice(1), names[0], ...names.slice(1)]) {

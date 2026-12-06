@@ -35,6 +35,7 @@ import { Panel, type StageProps } from "./Panel";
 import type { ExploreParams } from "./state";
 import { activeNeuronsQuery, buildNeurons, neuronLayerQuery, neuronQuery, neuronsStatusQuery, stopNeurons } from "./queries";
 import "./neurons.css";
+import { partNumber, positionRange } from "../../components/partNumbers";
 
 /** How often the status is asked again while an index builds, besides its events. */
 export const STATUS_POLL_MS = 3000;
@@ -228,7 +229,7 @@ function IndexedLayer({ runId, step, layer, selected, choose }: {
       <Explained id="explore.neurons.list">
         {control => <label className="field">
         <span className="field__label">All neurons in the chosen layer</span>
-        <span className="field__help" aria-hidden="true" id={`${control["aria-describedby"]}-layer`}>Layer {layer + 1}</span>
+        <span className="field__help" aria-hidden="true" id={`${control["aria-describedby"]}-layer`}>Layer {layer}</span>
         <select {...control} aria-describedby={`${control["aria-describedby"]} ${control["aria-describedby"]}-layer`} className="field__input" size={6} value={selected ?? ""} onChange={event => choose(Number(event.target.value))}>
           {rows.map(row => <option key={row.neuron} value={row.neuron}>
             Neuron {row.neuron} · {formatRate(row.firing_rate)} ({formatCount(row.fires)} of {formatCount(listing.data.tokens)})
@@ -289,7 +290,7 @@ function NeuronPicker({ inputs, position, result, arch, onOpenWalkthrough, statu
           >
             {Array.from({ length: arch.n_layer }, (_, index) => (
               <option key={index} value={index}>
-                Layer {index + 1}
+                Layer {index}
               </option>
             ))}
           </select>
@@ -329,8 +330,8 @@ function NeuronPicker({ inputs, position, result, arch, onOpenWalkthrough, statu
           ) : null}
           <span className="field__help neurons__help" id={numberHelpId}>
             {width === null
-              ? "Neurons are numbered from 0, as the server counts them; layers are shown from 1."
-              : `Each layer's ${formatCount(width)} neurons are numbered 0 to ${formatCount(width - 1)}, as the server counts them; layers are shown from 1.`}
+              ? "Neurons and layers are numbered from 0, as the server counts them."
+              : `Each layer's ${formatCount(width)} neurons are numbered 0 to ${formatCount(width - 1)}, and layers from 0, as the server counts them.`}
           </span>
         </form>
       </div>
@@ -339,7 +340,7 @@ function NeuronPicker({ inputs, position, result, arch, onOpenWalkthrough, statu
       <div className="neurons__layout">
         <section className="neurons__active">
           <h3 className="explore-panel__subtitle">
-            Most active at token {position + 1}
+            Most active at token {position}
             {token ? (
               <>
                 , <code>{exactText(token.text)}</code>
@@ -351,9 +352,9 @@ function NeuronPicker({ inputs, position, result, arch, onOpenWalkthrough, statu
           ) : active.isError ? (
             <ErrorState error={active.error} retry={() => void active.refetch()} />
           ) : (
-            <TableScroll label={`Neurons of layer ${shownLayer + 1} most active at the chosen token`}>
+            <TableScroll label={`Neurons of layer ${shownLayer} most active at the chosen token`}>
               <table className="data-table neurons__table">
-                <caption className="visually-hidden">Neurons of layer {shownLayer + 1} most active at the chosen token, most active first</caption>
+                <caption className="visually-hidden">Neurons of layer {shownLayer} most active at the chosen token, most active first</caption>
                 <thead>
                   <tr>
                     <th scope="col">Neuron</th>
@@ -420,19 +421,19 @@ function NeuronDetail({ runId, step, layer, neuron, onOpenWalkthrough }: DetailP
   const query = useQuery(neuronQuery(runId, step, layer, neuron));
   const heading = (
     <h3 className="explore-panel__subtitle">
-      Layer {layer + 1}, neuron {neuron}
+      Layer {layer}, neuron {neuron}
     </h3>
   );
   if (query.isPending)
     return (
-      <section className="neuron" aria-label={`Layer ${layer + 1}, neuron ${neuron}`}>
+      <section className="neuron" aria-label={`Layer ${layer}, neuron ${neuron}`}>
         {heading}
         <Loading label="Reading the neuron's passages" />
       </section>
     );
   if (query.isError)
     return (
-      <section className="neuron" aria-label={`Layer ${layer + 1}, neuron ${neuron}`}>
+      <section className="neuron" aria-label={`Layer ${layer}, neuron ${neuron}`}>
         {heading}
         <ErrorState error={query.error} retry={() => void query.refetch()} />
       </section>
@@ -440,7 +441,7 @@ function NeuronDetail({ runId, step, layer, neuron, onOpenWalkthrough }: DetailP
   const data = query.data;
   const read = data.windows * (data.window_tokens ?? 0);
   return (
-    <section className="neuron" aria-label={`Layer ${layer + 1}, neuron ${neuron}`}>
+    <section className="neuron" aria-label={`Layer ${layer}, neuron ${neuron}`}>
       {heading}
       <dl className="facts">
         <div>
@@ -467,7 +468,7 @@ function NeuronDetail({ runId, step, layer, neuron, onOpenWalkthrough }: DetailP
       {onOpenWalkthrough ? (
         <p>
           <button type="button" className="button button--small" data-no-explain="navigation" onClick={() => onOpenWalkthrough(layer)}>
-            See block {layer + 1}'s MLP in the walkthrough
+            See block {layer}'s MLP in the walkthrough
           </button>
         </p>
       ) : null}
@@ -498,8 +499,7 @@ function Passages({ data }: { data: NeuronResult }) {
           return (
             <li key={index} className="neuron__passage">
               <p className="neuron__caption">
-                Peak <span className="num">{formatActivation(example.activation)}</span> at <code>{exactText(peak?.text ?? "")}</code>, token {example.position + 1} of{" "}
-                {example.tokens.length}
+                Peak <span className="num">{formatActivation(example.activation)}</span> at <code>{exactText(peak?.text ?? "")}</code>, token {partNumber(example.position)} of {positionRange(example.tokens.length)}
                 <button
                   type="button"
                   className="button button--small"

@@ -1092,18 +1092,18 @@ export const datasetsDetailControls = {
   "datasets.build.delete": {
     kind: "action",
     label: "Delete dataset",
-    does: "Asks you to confirm the deletion; nothing is deleted until Confirm deletion.",
-    undo: "Press Keep dataset or Escape to close the question.",
+    does: "Asks the lab to list exactly what deleting this dataset would remove, with its size measured now, and any tokeniser or run that still uses it. Nothing is deleted until Confirm deletion.",
+    undo: "Press Keep it or Escape to close the question.",
     connectsOut: false,
-    source: "web/src/features/datasets/DatasetBuild.tsx DatasetActions",
+    source: "web/src/features/datasets/DatasetBuild.tsx DatasetActions; server/modellab/deletion.py preview; server/modellab/deletion_kinds.py dataset",
   },
   "datasets.build.confirm_delete": {
     kind: "action",
     label: "Confirm deletion",
-    does: "Deletes the dataset: its saved text, token files and downloads that belong to it, including files on other drives. The folders it was read from are not touched.",
-    undo: "It cannot be undone; make the dataset again from its sources. The server refuses while it is building or while a tokeniser or run uses it.",
+    does: "Deletes the dataset the preview listed, only if it is still exactly what the preview measured: its saved text, token files and downloads that belong to it, including files on other drives. The folders it was read from are not touched.",
+    undo: "It cannot be undone; make the dataset again from its sources. The server refuses while it is building or in use, or while a tokeniser or run uses it.",
     connectsOut: false,
-    source: BUILD + " remove_dataset; server/modellab/datasets/store.py delete_dataset",
+    source: "server/modellab/deletion.py confirm; server/modellab/deletion_kinds.py dataset; server/modellab/datasets/store.py delete_dataset",
   },
 
   // ---------------------------------------------------------------- export

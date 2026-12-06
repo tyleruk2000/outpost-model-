@@ -17,6 +17,7 @@ import { ArchitectureEvidence } from "./ArchitectureEvidence";
 import { LossFromPrediction } from "./LossFromPrediction";
 import { pieceDisplay, PredictionChange, PredictionInputs, PredictionReadout } from "./PredictionReadout";
 import { selectLessonInput, type Lesson } from "./session";
+import { partNumber } from "../../components/partNumbers";
 
 function EmbeddingReadout({ lesson, row }: { lesson: Lesson; row: TargetRow }) {
   const [feature, setFeature] = useState(0);
@@ -45,7 +46,7 @@ function EmbeddingReadout({ lesson, row }: { lesson: Lesson; row: TargetRow }) {
     ? "Training can temporarily change this row through dropout before the first Transformer block uses it."
     : "The row goes to the first Transformer block.";
   return <div className="follow-prediction">
-    <VisualReading what={<>{pieceName(piece)} at position {lesson.position + 1} in this window has ID {piece.id}.
+    <VisualReading what={<>{pieceName(piece)} at position {partNumber(lesson.position)} in this window has ID {piece.id}.
       That number selects row {piece.id} from the saved token table. {skipPosition && "Position embeddings are switched off. The token row passes through this stage unchanged."}</>}
       how={<>Each column is one place to hold a number, called a feature. Table rows and columns are numbered from zero.
         {addition && " The two stored rows are at the top and their temporary sum is below them. All three share a scale."}
@@ -130,7 +131,7 @@ export function StageEvidence({ lesson, datasetName }: { lesson: Lesson; dataset
           <tr><th scope="row">Chance of {answer ? pieceName(answer) : `ID ${prediction.target}`}
             <small>The next piece came from the training text.</small></th>
             <td>{formatProbability(prediction.target_probability)}</td></tr>
-          <tr><th scope="row">Position {probe.position + 1} loss
+          <tr><th scope="row">Position {partNumber(probe.position)} loss
             <small>A smaller chance for this answer gives a larger penalty.</small></th>
             <td>{positionLoss === undefined ? "Unavailable" : `${formatValue(positionLoss)} nats`}</td></tr>
           <tr><th scope="row">Batch mean

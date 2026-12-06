@@ -6,6 +6,7 @@ import { guideHref } from "../../guides/guideSlugs";
 import type { CapturedStep, CaptureRecord, Prediction } from "./debuggerApi";
 import type { Piece } from "../prompt/promptApi";
 import { shortPiece } from "../vocabulary";
+import { partNumber } from "../../../components/partNumbers";
 
 const stages = [
   ["Prepare the batch", "The training input is a window of token IDs. Each target is the next ID in the saved stream."],
@@ -187,7 +188,7 @@ export function CaptureStageData({ record, index, pieces }: { record: CaptureRec
     case 2: {
       const { forward, probe } = record;
       return <>
-        <p>Layer {probe.layer + 1}, head {probe.head + 1}, query position {probe.position}.
+        <p>Layer {partNumber(probe.layer)}, head {partNumber(probe.head)}, query position {partNumber(probe.position)}.
           Key positions start at {forward.key_start}. Values after attention dropout are the actual inputs to the value mix.</p>
         <p>{record.build.use_causal_mask ? "The mask lets a query see its own position and earlier ones." : "The mask is off, so the query can also see later positions in this input."}</p>
         <VectorGrid label="Attention before and after dropout" axis="Key" start={forward.key_start} signed={false}

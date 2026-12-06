@@ -16,6 +16,7 @@
 import { type KeyboardEvent, memo, type MouseEvent, type PointerEvent, type ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { formatValue } from "./chart";
 import "./Heatmap.css";
+import { countNumber } from "./partNumbers";
 
 export type HeatScale = "sequential" | "diverging";
 
@@ -215,8 +216,8 @@ export function HeatLegend({ domain, scale = "sequential", curve = "linear", for
 }
 
 function cellName(row: number, col: number, rowLabels?: string[], colLabels?: string[]): string {
-  const rowName = rowLabels?.[row] ?? `row ${row + 1}`;
-  const colName = colLabels?.[col] ?? `column ${col + 1}`;
+  const rowName = rowLabels?.[row] ?? `row ${countNumber(row)}`;
+  const colName = colLabels?.[col] ?? `column ${countNumber(col)}`;
   return `${rowName} → ${colName}`;
 }
 
@@ -437,7 +438,7 @@ export const Heatmap = memo(function Heatmap({
         )}
         {top.length > 0 ? (
           <span className="heatmap__strongest">
-            {strongestRow === undefined ? "Strongest" : `Strongest in ${rowLabels?.[strongestRow] ?? `row ${strongestRow + 1}`}'s row`}: {top.map((cell) => `${cellName(cell.row, cell.col, rowLabels, colLabels)} ${format(cell.value)}`).join(", ")}.
+            {strongestRow === undefined ? "Strongest" : `Strongest in ${rowLabels?.[strongestRow] ?? `row ${countNumber(strongestRow)}`}'s row`}: {top.map((cell) => `${cellName(cell.row, cell.col, rowLabels, colLabels)} ${format(cell.value)}`).join(", ")}.
           </span>
         ) : null}
         {note}

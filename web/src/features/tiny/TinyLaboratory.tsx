@@ -16,6 +16,7 @@ import { TinyEvidence } from "./TinyEvidence";
 import { percentage } from "./TinyTeaching";
 import { active, base, count, type Depth, type Detail, type Run, type Trace, type Receipt } from "./types";
 import "./tiny.css";
+import { partNumber } from "../../components/partNumbers";
 
 function requestId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, "0")).join("");
@@ -107,6 +108,10 @@ function NewModel({opened}: {opened: (id: string) => void}) {
       {dataset?.private && <Explained id="tiny.new.private">{control => <label><input {...control} type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/> Use this private dataset</label>}</Explained>}
       {datasetId && !match.length && <p>No ready matching tokeniser. <Link to="/tokenisers">Open Tokenisers</Link></p>}
       {selected && selected.vocab_size > 128 && <p>This vocabulary exceeds the 128-entry lesson limit. <Link to="/train">Use ordinary Train</Link>.</p>}
+      {/* tiny/service.py initialise creates the recipe's dataset and tokeniser afresh each time (lab-wwg). */}
+      {!datasetId && <p className="section__note">Each Initialise with the built-in recipe makes a new copy of its dataset and tokeniser, even when an earlier
+        copy is saved. Extra copies can be deleted in <Link to="/tokenisers">Tokenisers</Link> and then <Link to="/datasets">Datasets</Link>, once no run
+        uses them (a dataset is kept while a tokeniser fitted on it exists; a run made here is deleted from its page in Runs).</p>}
       <Explained action="tiny.new.initialise">{control => <button {...control} className="button button--primary" disabled={action.pending || !!(datasetId && (!selected || selected.vocab_size > 128)) || (dataset?.private && !confirmed)}>Initialise</button>}</Explained>
     </form>
     {action.pending && <Loading label="Initialising the tiny run"/>}
@@ -310,7 +315,7 @@ function SavedRun({id, depth, exit, focusStartingWeights, desired, setDesired}: 
           revision: selectedModel.revision, confirm_private: confirmed}, {signal}), setPrediction)}>Repeat prediction</button>}</Explained>
       {prediction && prediction.revision === selectedModel.revision && prediction.trace_step === evidence.step && <p>{(() => {
         const chance = prediction.probabilities[selectedPosition]?.[evidence.targets![selectedPosition]!];
-        return `At position ${selectedPosition + 1}, step ${prediction.step} gives the true next token ${JSON.stringify(evidence.vocabulary![evidence.targets![selectedPosition]!])} ${chance === undefined ? "no recorded" : `a ${percentage(chance)}`} chance.`;
+        return `At position ${partNumber(selectedPosition)}, step ${prediction.step} gives the true next token ${JSON.stringify(evidence.vocabulary![evidence.targets![selectedPosition]!])} ${chance === undefined ? "no recorded" : `a ${percentage(chance)}`} chance.`;
       })()}</p>}
     </section>}
     {depth === "Developer" && selected && <details open><summary>Read a saved result in Terminal</summary>

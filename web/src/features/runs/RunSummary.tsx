@@ -11,6 +11,9 @@ import { SummaryStrip, type SummaryItem } from "../../components/SummaryStrip";
 import { sessionTime } from "./Hardware";
 import { describeShape, formatLoss, isActive, trainedOnName } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";
+import { useNarrowScreen } from "./useNarrowScreen";
+
+const NOTHING = () => undefined;
 
 export interface RunSummaryProps {
   run: RunInfo;
@@ -44,6 +47,10 @@ function trainingTime(run: RunInfo): string {
 }
 
 export function RunSummary({ run, kindName, steps, evals, vocabSize, vocabLoading }: RunSummaryProps) {
+  // On a phone the full strip is about 550 px tall and pushes the loss curve out of the
+  // first screen. There it shows only the updates and the two losses (what was trained,
+  // and on what, are in the title's line; the status is in the run header below it).
+  const narrow = useNarrowScreen(NOTHING);
   const config = run.config;
   const shape = describeShape(config);
   const dataset = trainedOnName(config);
@@ -66,11 +73,13 @@ export function RunSummary({ run, kindName, steps, evals, vocabSize, vocabLoadin
     {
       label: "For",
       value: `${formatCount(run.step)} of ${formatCount(run.total_steps)} updates`,
+      key: true,
       detail: trainingTime(run),
     },
     {
       label: "Loss",
       value: first && latest ? `${formatLoss(first.loss)} → ${formatLoss(latest.loss)}` : "No update recorded yet",
+      key: true,
       detail: first && latest
         ? <>Nats per token on the practice batch at step {formatCount(first.step)} and at step {formatCount(latest.step)}; lower is better.{uniformLine}</>
         : uniformLine,
@@ -79,8 +88,9 @@ export function RunSummary({ run, kindName, steps, evals, vocabSize, vocabLoadin
   if (held) items.push({
     label: "Held-back text",
     value: formatLoss(held.val_loss),
+    key: true,
     detail: `Loss at step ${formatCount(held.step)} on text kept out of training: a check on text the model never learned from.`,
   });
   items.push({ label: "Status", value: <RunStatusWord status={run.status} />, detail: statusLine(run) });
-  return <SummaryStrip label="This run at a glance" items={items} />;
+  return <SummaryStrip label="This run at a glance" items={items} compact={narrow} />;
 }

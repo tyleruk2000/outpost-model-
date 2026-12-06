@@ -519,3 +519,15 @@
     min-block-size: var(--control-height);
   }
 }
+
+/* The one button in front of playback and the save's file details (MicroscopeScreen). */
+.microscope-save-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.microscope-save-tools__body {
+  display: contents;
+}

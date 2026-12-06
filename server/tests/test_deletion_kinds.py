@@ -211,3 +211,13 @@ def test_a_model_tree_id_that_is_not_a_tree_or_is_a_link_is_refused(lab, tmp_pat
     refused = lab.client.get(f"/api/deletions/model-tree/{'9' * 32}")
     assert refused.status_code == 409 and refused.json()["error"]["code"] == "deletion_not_ours"
     assert (outside / "tree.json").is_file()
+
+
+def test_every_kind_names_the_folders_it_removes_from_so_a_cut_short_removal_is_finished():
+    """`deletion.sweep` empties `.deleting-confirmed-*` only in the folders kinds declare."""
+    from modellab import deletion, deletion_kinds  # noqa: F401
+
+    for name in ("practice-attempt", "upload", "embedding-corpus", "minilm-file", "thinking-run", "model-tree"):
+        staging = deletion.KINDS[name].staging
+        assert staging, name
+        assert all(place and all(part and "/" not in part and part not in (".", "..") for part in place) for place in staging), name

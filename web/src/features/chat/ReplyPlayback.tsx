@@ -3,6 +3,7 @@ import { Explained } from "../../components/ControlHelp";
 import { authoriseChatHandoff, selectChatHandoffStep, type ChatHandoff } from "./chatHandoff";
 import { playbackPhases, ReplyPlaybackEvidence } from "./ReplyPlaybackEvidence";
 import "./ReplyPlayback.css";
+import { countNumber } from "../../components/partNumbers";
 
 const lastPhase = playbackPhases.length - 1;
 const delayMs = 1800;
@@ -99,7 +100,7 @@ export function ReplyPlayback({ receipt, playing, setPlaying, children }: {
     <div className="reply-playback__controls" role="group" aria-label="Step between phases">
       <button className="button button--small" type="button" data-no-explain="view" disabled={phase === 0} onClick={() => choosePhase(phase - 1)}>Previous phase</button>
       <button className="button button--small" type="button" data-no-explain="view" disabled={phase === lastPhase} onClick={() => choosePhase(phase + 1)}>Next phase</button>
-      <p className="visually-hidden" role="status" aria-live={active ? "off" : "polite"}>{playbackPhases[phase]?.title}, token {selected.step + 1} of {count}</p>
+      <p className="visually-hidden" role="status" aria-live={active ? "off" : "polite"}>{playbackPhases[phase]?.title}, token {countNumber(selected.step)} of {count}</p>
     </div>
     {children}
   </section>;
