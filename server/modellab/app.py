@@ -457,10 +457,11 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(runs_routes.router)
     app.include_router(gpt2_routes.router)
     app.include_router(gpt2_run_routes.router)
-    from modellab.fine_tuning import qwen_prepare_routes, qwen_routes, qwen_train_routes
+    from modellab.fine_tuning import qwen_export_routes, qwen_prepare_routes, qwen_routes, qwen_train_routes
     app.include_router(qwen_routes.router)
     app.include_router(qwen_prepare_routes.router)
     app.include_router(qwen_train_routes.router)
+    app.include_router(qwen_export_routes.router)
     app.include_router(native_fine_tuning_router)
     app.include_router(chat_assets_routes.router)
     app.include_router(chat_run_routes.router)

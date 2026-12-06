@@ -58,6 +58,7 @@
   "/api/fine-tuning/qwen/setup",
   "/api/fine-tuning/qwen/training",
   "/api/fine-tuning/qwen/training/{operation_id}",
+  "/api/fine-tuning/qwen/training/{operation_id}/steps/{step}/export",
   "/api/hardware",
   "/api/hub/datasets",
   "/api/hub/datasets/{dataset_id}",
