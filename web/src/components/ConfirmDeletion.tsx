@@ -7,7 +7,8 @@
  *    uses each one. While anything uses an item, or work is running on it, the delete
  *    button is not offered: deleting evidence a saved record points at would break it.
  * 3. "Delete what is listed" sends back the preview's token; the server deletes only
- *    if the listing is still exactly the same, and says what it removed.
+ *    if the listing is still exactly the same, and says what it removed (and any earlier
+ *    confirmed deletion, cut short, that it finished first).
  *
  * Keyboard: opening the preview moves focus to it, a region named by its question (in a
  * layout effect, before paint, so a fast reply cannot race it); Escape or "Keep it"
@@ -52,14 +53,14 @@ export interface DeletionPreview {
   /** Work running on it now, as a clause ("A search is reading it"); the delete is refused until it ends. */
   working?: string | null;
   token?: string;
-  /** Places of earlier confirmed removals, cut short, that this preview finished (server: `deletion.sweep`). */
-  finished?: string[];
 }
 
 /** What the server reports it removed. */
 export interface DeletionResult {
   files?: number;
   bytes?: number;
+  /** Places of earlier confirmed removals, cut short, that this confirmation finished first (server: `deletion.sweep`). */
+  finished?: string[];
 }
 
 /** The preview and confirmation routes of a kind registered with `modellab.deletion`. */
@@ -235,8 +236,6 @@ export function ConfirmDeletion(props: ConfirmDeletionProps) {
           ) : null}
           {heldBack ? <p className="confirm-deletion__held" id={heldId} role="status">{heldBack}</p> : null}
           {keeps ? <div className="confirm-deletion__keeps">{keeps}</div> : null}
-          {preview.finished?.length ? <p className="section__note">Before this preview, the lab finished {formatCount(preview.finished.length)}{" "}
-            earlier {preview.finished.length === 1 ? "deletion" : "deletions"} that had been confirmed and then cut short.</p> : null}
           {!blocked ? <p>It cannot be undone.</p> : null}
           <div className="confirm-deletion__buttons">
             {!empty ? (deleteButton ? deleteButton(remove, pending || blocked, pending) : (
@@ -263,5 +262,7 @@ function defaultDone(preview: DeletionPreview, result: DeletionResult | unknown)
   const files = typeof reported.files === "number" ? reported.files : preview.files;
   const names = preview.items.map(item => item.name);
   const what = names.length <= 3 ? names.join(", ") : `${names.slice(0, 2).join(", ")} and ${formatCount(names.length - 2)} more`;
-  return `Deleted ${what} (${sizeWords(files, bytes)}).`;
+  const finished = reported.finished?.length ?? 0;
+  const earlier = finished === 0 ? "" : ` First, the lab finished ${formatCount(finished)} earlier ${finished === 1 ? "deletion" : "deletions"} that had been confirmed and then cut short.`;
+  return `Deleted ${what} (${sizeWords(files, bytes)}).${earlier}`;
 }

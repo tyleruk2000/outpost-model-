@@ -369,6 +369,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.storage = StorageService(data_dir, app.state.bus)
     app.state.storage.recover()
     storage_routes.clear_interrupted_deletes(data_dir)
+    # Confirmed deletions a stopped lab cut short are finished now, not at a preview.
+    deletion.finish_interrupted(data_dir)
     runs = RunStore(data_dir)
     app.state.worker = TrainingWorker(data_dir, app.state.bus, runs)
     app.state.gpt2_assets, app.state.gpt2_jobs = gpt2_services.open_services(
