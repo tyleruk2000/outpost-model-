@@ -101,7 +101,8 @@ describe("saved tensor panel", () => {
     await user.click(within(table).getByRole("button", { name: "Select row 1, column 0" }));
     expect(within(screen.getByRole("region", { name: "A · saved step 0" })).getByRole("status")).toHaveTextContent("Row 1, column 0 = 2");
     expect(within(screen.getByRole("region", { name: "B · saved step 3" })).getByRole("status")).toHaveTextContent("Row 1, column 0 = 1");
-    expect(screen.getByText(/Row 1 is the learned vector for token ID 1\. Column 0 is one of its 2 features/)).toBeVisible();
+    expect(screen.getByText(/Row 1 is the learned vector for token ID 1\. Column 0 is one of its 2 features/))
+      .toHaveTextContent("The same table is saved as head.weight, so it also scores token ID 1 as a possible next piece.");
     expect(within(table).getByRole("cell", { name: "-3" })).toBeVisible();
     expect(within(table).getAllByRole("columnheader").map(header => header.textContent))
       .toEqual(["Row", "Column", "A", "B", "B − A"]);
