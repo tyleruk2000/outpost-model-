@@ -426,3 +426,16 @@ def test_a_preview_taken_while_a_comparison_runs_cannot_be_confirmed(chat):
     fresh = lab.client.get(f"/api/outpost-chat/runs/{run_id}/delete-preview").json()
     assert fresh["running"] is False and fresh["replies"] == 2
     assert lab.client.post(f"/api/outpost-chat/runs/{run_id}/delete", json={"confirm": True, "token": fresh["token"]}).status_code == 200
+
+
+def test_a_deletion_preview_expires_after_the_shared_time_limit(chat, monkeypatch):
+    from modellab import deletion
+
+    lab, _ = chat
+    set_id = make_set(lab)
+    preview = lab.client.get(f"/api/outpost-chat/sets/{set_id}/delete-preview").json()
+    later = deletion.time.time() + deletion.TOKEN_SECONDS + 5
+    monkeypatch.setattr(deletion.time, "time", lambda: later)
+    stale = lab.client.post(f"/api/outpost-chat/sets/{set_id}/delete", json={"runs": [], "token": preview["token"]})
+    assert stale.status_code == 409 and stale.json()["error"]["code"] == "outpost_chat_preview_stale"
+    assert lab.client.get(f"/api/outpost-chat/sets/{set_id}").status_code == 200

@@ -17,6 +17,7 @@ from uuid import uuid4
 
 import httpx
 
+from modellab import deletion
 from modellab.errors import LabError
 from modellab.knowledge.ollama import DEFAULT_URL, _local_tag, _remote_fields
 from modellab.knowledge.ollama_transport import endpoint
@@ -376,9 +377,10 @@ class OutpostChat:
 
     # ---- deleting, always after a preview ----
     #
-    # A preview carries a token: the SHA-256 of what it listed (each comparison's replies and
-    # bytes). A confirmation must bring that token back, so a comparison that grew after the
-    # preview (one previewed while it ran) is refused as stale rather than deleted unseen.
+    # A preview carries a token from the lab's shared deletion helper (modellab/deletion.py):
+    # bound to what it listed (each comparison's replies and bytes) and valid for ten minutes.
+    # A confirmation must bring that token back, so a comparison that grew after the preview
+    # (one previewed while it ran) is refused as stale rather than deleted unseen.
 
     def _running(self, run_ids=(), set_id=None) -> bool:
         with self._lock:
@@ -391,9 +393,6 @@ class OutpostChat:
             raise LabError("outpost_chat_busy", "A comparison of this case set is running.",
                            "Stop it or wait for it to finish, then preview deletion again.", 409)
 
-    @staticmethod
-    def _token(listing: dict) -> str:
-        return store.sha256(json.dumps(listing, sort_keys=True).encode("utf-8"))
 
     def _runs_of(self, set_id):
         return [r for r in self.runs() if r["set_id"] == set_id]
@@ -411,16 +410,18 @@ class OutpostChat:
     def set_deletion_preview(self, set_id) -> dict:
         listing = self._set_listing(set_id)
         running = self._running([r["id"] for r in listing["runs"]], set_id)
-        return {**listing, "token": self._token(listing), "running": running}
+        return {**listing, "token": deletion.issue(f"outpost-chat-set/{set_id}", listing), "running": running}
 
     def delete_set(self, set_id, confirmed_runs: list[str], token: str):
         with self._custody:
             listing = self._set_listing(set_id)
             current = [r["id"] for r in listing["runs"]]
             self._require_idle(current, set_id)
-            if sorted(confirmed_runs) != current or token != self._token(listing):
-                raise LabError("outpost_chat_preview_stale", "The comparisons of this case set have changed since the preview.",
-                               "Preview deletion again and confirm the listed comparisons.", 409)
+            stale = LabError("outpost_chat_preview_stale", "The comparisons of this case set have changed since the preview.",
+                             "Preview deletion again and confirm the listed comparisons.", 409)
+            if sorted(confirmed_runs) != current:
+                raise stale
+            deletion.check(f"outpost-chat-set/{set_id}", listing, token, stale)
             for run_id in current:
                 store.delete_run(self.data_dir, run_id)
             store.delete_set(self.data_dir, set_id)
@@ -433,15 +434,15 @@ class OutpostChat:
 
     def run_deletion_preview(self, run_id) -> dict:
         listing = self._run_listing(run_id)
-        return {**listing, "token": self._token(listing), "running": self._running([run_id])}
+        return {**listing, "token": deletion.issue(f"outpost-chat-run/{run_id}", listing), "running": self._running([run_id])}
 
     def delete_run(self, run_id, token: str):
         with self._custody:
             listing = self._run_listing(run_id)
             self._require_idle([run_id])
-            if token != self._token(listing):
-                raise LabError("outpost_chat_preview_stale", "This comparison has changed since the preview.",
-                               "Preview deletion again.", 409)
+            deletion.check(f"outpost-chat-run/{run_id}", listing, token,
+                           LabError("outpost_chat_preview_stale", "This comparison has changed since the preview.",
+                                    "Preview deletion again.", 409))
             store.delete_run(self.data_dir, run_id)
 
     def _one(self, record, case, model) -> dict:
