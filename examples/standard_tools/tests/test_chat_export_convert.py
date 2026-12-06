@@ -354,3 +354,32 @@ def test_a_nested_conversion_or_check_outside_an_app_sandbox_is_refused(tmp_path
         reference.measure(variants, tmp_path, tmp_path / 'inputs.json', ['a'], tools=tools, sandbox=False,
                           nested=True, out=tmp_path)
     assert not (tmp_path / 'gguf').exists()
+
+
+NESTED = '''
+import json, sys
+sys.path.insert(0, sys.argv[1])
+from chat_export import convert
+receipt = json.loads(open(sys.argv[4]).read())
+result = convert.convert(sys.argv[2], sys.argv[3], tools=sys.argv[5], receipt=receipt, sandbox=False, nested=True)
+print(json.dumps(result['sandboxed']))
+'''
+
+
+@pytest.mark.skipif(not SANDBOX, reason='sandbox-exec exists only on macOS')
+def test_a_nested_conversion_runs_inside_one_guarded_app_child(tmp_path, variants, monkeypatch):
+    # The app's shape: one guarded child with a receipt runs the whole step; the
+    # converter children run inside its fence and group.
+    monkeypatch.setattr(guard, 'lock_path', lambda: tmp_path / 'native.lock')
+    tools, pinned = _tools(tmp_path)
+    (tmp_path / 'pinned.json').write_text(json.dumps(pinned))
+    (tmp_path / 'nested.py').write_text(NESTED)
+    job = tmp_path / 'jobs' / ('export-' + 'a' * 32)
+    ran = guard.run(job, [sys.executable, '-I', '-B', tmp_path / 'nested.py', ROOT, variants,
+                          job / 'output' / 'gguf', tmp_path / 'pinned.json', tools],
+                    reads=[ROOT, variants, tools, tmp_path, Path(sys.prefix), Path(sys.base_prefix)],
+                    programs=guard.executables(sys.executable), seconds=120, max_output_bytes=2**26,
+                    receipt=True)
+    assert ran['output_bytes'] > 0
+    assert (job / 'output' / 'gguf' / 'receipt.json').is_file()
+    assert json.loads((job / 'supervisor.json').read_text())['child_exit_confirmed'] is True
