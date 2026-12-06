@@ -40,7 +40,7 @@ export function MeasuredPath({ trace }: { trace: TraceResult }) {
       <ol>{attention.map(s => {
         const weights = s.output.values.flat().map(value => value ?? 0);
         const peak = weights.indexOf(Math.max(...weights));
-        return <li key={s.layer}>Layer {(s.layer ?? 0) + 1} · strongest weight {formatProbability(weights[peak] ?? 0)} on position {peak} <code>{exactText(trace.tokens[peak]?.text ?? "")}</code>.</li>;
+        return <li key={s.layer}>Layer {s.layer ?? 0} · strongest weight {formatProbability(weights[peak] ?? 0)} on position {peak} <code>{exactText(trace.tokens[peak]?.text ?? "")}</code>.</li>;
       })}</ol>
       <p>A large attention weight alone cannot tell us why a token won or whether the model understood the message.</p>
     </details>

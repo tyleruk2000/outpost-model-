@@ -107,7 +107,7 @@ export function ArithmeticReadout({ record, technical = false }: { record: Arith
       </ol>
       <details open={technical}><summary>Exact neuron arithmetic</summary>
         <p>Add the input–weight products and bias. GELU then applies a smooth curve to the resulting value.</p>
-        <TableScroll label="Neuron products"><table className="data-table"><caption>Neuron 0 · layer {record.probe.layer + 1}</caption>
+        <TableScroll label="Neuron products"><table className="data-table"><caption>Neuron 0 · layer {record.probe.layer}</caption>
           <thead><tr><th scope="col">Feature</th><th scope="col">Input</th><th scope="col">Weight</th><th scope="col">Product</th></tr></thead>
           <tbody>{neuron.inputs.map((value, i) => <tr key={i}><th scope="row">{i}</th><td>{value}</td><td>{neuron.weights[i]}</td><td>{neuronProducts[i]}</td></tr>)}</tbody>
           <tfoot><tr><th scope="row">Bias</th><td>{neuron.bias}</td><th scope="row">Before and after GELU</th><td>{neuron.before_gelu} → {neuron.after_gelu}</td></tr></tfoot>

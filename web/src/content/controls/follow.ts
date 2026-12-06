@@ -163,9 +163,9 @@ export const followControls = {
   "follow.probe.layer": {
     kind: "setting",
     label: "Transformer layer",
-    short: "Which transformer block's attention the next recording captures, numbered from 1 (stored index from 0).",
+    short: "Which transformer block's attention the next recording captures, numbered from 0 as the saved weights name the blocks (blocks.0 is the first).",
     choices: [["A layer", NEXT_RECORDING]],
-    defaultValue: "1 · stored index 0",
+    defaultValue: "0 (the first)",
     defaultWhy: NO_REASON,
     range: "1 to the model's number of layers.",
     term: "Layers",
@@ -175,9 +175,9 @@ export const followControls = {
   "follow.probe.head": {
     kind: "setting",
     label: "Attention head",
-    short: "Which attention head's query, key and value arithmetic the next recording captures, numbered from 1.",
+    short: "Which attention head's query, key and value arithmetic the next recording captures, numbered from 0, as the Microscope numbers heads.",
     choices: [["A head", NEXT_RECORDING]],
-    defaultValue: "1 · stored index 0",
+    defaultValue: "0 (the first)",
     defaultWhy: NO_REASON,
     range: "1 to the model's number of heads.",
     term: "Attention heads",

@@ -308,7 +308,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
           ]} />
           <details open={lesson.depth !== "beginner"}><summary>How this operation works</summary><p>{current.how}</p></details>
           <p><strong>What changes? </strong>{current.change}</p>
-          {lesson.capture && <p><strong>Displayed recording:</strong> layer {lesson.capture.record.probe.layer + 1}, head {lesson.capture.record.probe.head + 1}, position {lesson.capture.record.probe.position + 1} (stored index {lesson.capture.record.probe.position}), weight <code>{lesson.capture.record.probe.name}</code>, row {lesson.capture.record.probe.row}, column {lesson.capture.record.probe.column}. Draft controls below affect only the next capture.</p>}
+          {lesson.capture && <p><strong>Displayed recording:</strong> layer {lesson.capture.record.probe.layer}, head {lesson.capture.record.probe.head}, position {lesson.capture.record.probe.position + 1} (stored index {lesson.capture.record.probe.position}), weight <code>{lesson.capture.record.probe.name}</code>, row {lesson.capture.record.probe.row}, column {lesson.capture.record.probe.column}. Draft controls below affect only the next capture.</p>}
           {readingMode === "Explore" && lesson.stage !== 5 && <ArchitectureEvidence manifest={lesson.observation.manifest} inputIds={row!.inputs} technical={false} />}
           {lesson.stage===0 && readingMode==="Learn" && <button className="button" type="button" data-no-explain="navigation" onClick={()=>visit(6)}>Follow this piece into its embedding</button>}
           <StageEvidence lesson={readingMode === "Inspect" ? {...lesson, depth:"technical"} : lesson}
