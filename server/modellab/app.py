@@ -64,6 +64,8 @@ from modellab.kinds import registry
 from modellab.kinds import routes as kinds_routes
 from modellab.classic import routes as classic_routes
 from modellab.classic.service import ClassicService
+from modellab.model_tree import routes as model_tree_routes
+from modellab.model_tree.service import ModelTreeService
 from modellab.ngram import routes as ngram_routes
 from modellab.ngram.service import NgramService
 from modellab.openai import routes as openai_routes
@@ -118,7 +120,7 @@ def system(request: Request, response: Response) -> dict:
     # These registers have separate locks. This describes observed activity and
     # does not acquire any lease or issue permission to stop a changing system.
     busy = bool(training_busy or task_count or download_count or any(inspections.values())
-                or state.ngram.busy() or state.classic.busy() or state.recorder.activity_busy
+                or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.recorder.activity_busy
                 or state.chat_assets.busy() or state.chat_runs.busy or unsettled_chat_jobs)
     response.headers["Cache-Control"] = "no-store"
     return {
@@ -278,6 +280,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         # Let a transfer finish or leave a recoverable copy before closing its event bus.
         await stop_owned(app.state.ngram.shutdown)
         await stop_owned(app.state.classic.shutdown)
+        await stop_owned(app.state.model_tree.shutdown)
         await stop_owned(app.state.knowledge.shutdown)
         await stop_owned(app.state.recorder.shutdown)
         await stop_owned(locations.stop_benchmarks, data_dir)
@@ -337,6 +340,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.bus = EventBus()
     app.state.ngram = NgramService(data_dir)
     app.state.classic = ClassicService(data_dir)
+    app.state.model_tree = ModelTreeService(data_dir)
     app.state.knowledge = KnowledgeService(data_dir)
     app.state.knowledge.store.register("searches", SearchReceipt)
     app.state.knowledge.store.register("comparisons", Comparison)
@@ -406,6 +410,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(system_router)
     app.include_router(ngram_routes.router)
     app.include_router(classic_routes.router)
+    app.include_router(model_tree_routes.router)
     app.include_router(embeddings_routes.router)
     app.include_router(development_routes.router)
     app.include_router(minilm_routes.router)
