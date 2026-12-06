@@ -58,7 +58,11 @@ export const fileName = (file: { format: SavedFile["format"]; step: number }) =>
 
 /** Every reason the planner can give for keeping a file, in plain words. */
 export const protectionText: Record<string, string> = {
-  unregistered: "The lab has no record that it wrote this exact file, so it never removes it",
+  // The guide's words (docs/saved-file-limits.md, "Interrupted removals"): a file put back after an
+  // interrupted removal is listed this way and stays kept.
+  unregistered: "The lab has no record that it wrote this exact file, so it is kept for good and no limit removes it. "
+    + "A file put back after an interrupted removal is listed this way: moving it back changed its change time, "
+    + "so the lab can no longer prove the bytes are the ones it saved. You can still delete the run",
   unknown_owner: "Who wrote this file is unknown",
   offline: "Its storage location is disconnected",
   unresolved: "The file differs from the lab’s record",

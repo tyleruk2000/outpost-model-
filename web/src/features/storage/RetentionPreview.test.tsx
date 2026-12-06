@@ -197,3 +197,15 @@ describe("Saved files and their limit", () => {
     expect(posts(requests)).toContainEqual([`${base}/settle`, {}]);
   });
 });
+
+describe("A file the lab has no record of writing", () => {
+  it("says, as the guide does, that it is kept for good and why, including a file put back after an interrupted removal", async () => {
+    const { decision } = await import("./retention");
+    const why = decision(file("snapshot", 2, 66_355, { protected: ["unregistered"] })).why;
+    expect(why).toMatch(/kept for good/);
+    expect(why).toMatch(/no limit removes it/);
+    expect(why).toMatch(/put back after an interrupted removal/);
+    expect(why).toMatch(/change time/);
+    expect(why).toMatch(/You can still delete the run/);
+  });
+});
