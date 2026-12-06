@@ -1,4 +1,4 @@
-import { type ChangeEvent, useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { ApiError } from '../../api/client';
@@ -14,11 +14,15 @@ import { datasetsQuery, datasetIsUsable } from '../datasets/queries';
 import { observeStep } from '../microscope/modelState';
 import { savedChoices, type SaveChoice } from '../runs/savedComparison';
 import { archiveOffline } from '../storage/ArchiveNotice';
+import { guideHref } from '../guides/guideSlugs';
 import { previewNative, startNative, type NativePreview, type NativeSelection } from './nativeApi';
 import { NativeFineTuningResult } from './NativeFineTuningResult';
 import './fineTuning.css';
 
-export function NativeFineTuning() {
+const glossary=(anchor:string)=>guideHref('docs/glossary.md',anchor);
+const count=(value:number)=>value.toLocaleString('en-GB');
+
+export function NativeFineTuning({navigation}:{navigation?:ReactNode}={}) {
  const runs=useQuery(readOnlyRunsQuery), datasets=useQuery(datasetsQuery);
  const [params,setParams]=useSearchParams();
  const locked=useAccessRequired();
@@ -30,13 +34,18 @@ export function NativeFineTuning() {
  function change(key:string,value:string) {const next=new URLSearchParams(params);next.delete('child');next.set(key,value);if(key==='run'){next.delete('step');next.delete('format');}if(key==='step'){const save=choices.find(s=>String(s.step)===value);if(save)next.set('format',save.format);}setParams(next);}
  const unavailable=!run ? 'Choose an available saved run.' : run.kind!=='gpt' ? 'Only saved lab GPT models are supported here. Encoder models cannot use this recipe.' : !choice ? 'Choose an available exact saved step.' : archiveOffline(run)||run.checkpoint_location_connected===false||run.checkpoint_operation_pending ? 'Reconnect the saved weights and finish any storage operation before previewing.' : !dataset||!datasetIsUsable(dataset) ? 'Choose a ready, connected dataset.' : undefined;
  return <Page title="Fine-tune a saved model" lede="Keep the model you have. Teach a separate copy with new text, then compare its saved steps.">
+ {navigation}
  <div className="native-fine-tuning">
- <p><Link to="/train">Train from new starting weights</Link> · <Link to="/runs">Saved runs and Continue</Link></p>
- <p>This flow supports saved lab GPT models. The supported local pretrained branch uses GPT-2 prose training; own Qwen chat examples remain pending.</p>
- <ol className="native-flow"><li>Exact parent save</li><li>New text, original dictionary</li><li>Fresh learning run</li><li>Child saved steps</li></ol>
- <p>Fine-tuning starts a separate run with the selected weights and a fresh AdamW optimiser. Continue resumes an existing run with its own training state.</p>
+ <p className="native-intro"><Link to={glossary('fine-tuning')}>Fine-tuning</Link> means training a model that has already learnt something, starting from its saved <Link to={glossary('parameter-weight')}>weights</Link> (the numbers it learnt) instead of random ones. The lab copies one save of a run you trained into a new child run and trains that copy on new text. The original run is not changed. <strong>First:</strong> choose a parent run, one of its saves and the new text, then press Preview new text.</p>
+ <ol className="native-flow" aria-label="What this page does with your choices">
+  <li><strong>Parent save</strong><span>{run&&choice?<>run <code>{run.id}</code>, step {choice.step}</>:'Choose a run and a save below.'}</span></li>
+  <li><strong>New text</strong><span>{dataset?<>{dataset.name}, cut into pieces by the parent’s own dictionary</>:'Choose the new text below.'}</span></li>
+  <li><strong>Child run</strong><span>Copies those weights and trains them with a fresh optimiser.</span></li>
+  <li><strong>Child saves</strong><span>Step 0 is the parent’s weights. Later saves show what the new text changed.</span></li>
+ </ol>
+ <p>A fresh <Link to={glossary('adamw')}>AdamW optimiser</Link> is the rule that decides how far each weight moves after each batch; fresh means it has no memory of the parent’s earlier updates. <Link to="/runs">Continue in Runs</Link> is different: it resumes an existing run with its own training state. To start from random weights instead, use <Link to="/train">A run of your own</Link>. To fine-tune a model you did not train here, use Supported local pretrained model (GPT-2) or the Fine-tune a chat model tab (Qwen3-0.6B, authored examples only).</p>
  {runs.isPending||datasets.isPending ? <Loading label="Loading saved models and datasets"/> : runs.isError||datasets.isError ? <ErrorState error={runs.error??datasets.error} retry={()=>{void runs.refetch();void datasets.refetch();}}/> : <>
- {!runs.data.length && <Empty title="No saved model yet" hint="Train a lab GPT and save a step before fine-tuning."/>}
+ {!runs.data.length && <Empty title="No saved model yet" hint="Fine-tuning needs a model to start from. Train a lab GPT first; every run saves its starting weights and later steps, and those saves appear here." action={<Link to="/train">Train a model</Link>}/>}
  {!datasets.data.length && <Empty title="No new text yet" action={<Link to="/datasets">Make a dataset</Link>}/>}
  <div className="native-fields">
  <Explained id="fineTuning.native.parent_run">{control=><label className="field"><span className="field__label">Parent run</span><select className="field__input" {...control} value={runId} onChange={e=>change('run',e.target.value)}><option value="">Choose a saved run</option>{runId&&!run&&<option value={runId}>Requested run unavailable</option>}{runs.data.map(r=><option key={r.id} value={r.id}>{r.id} · {r.kind}</option>)}</select></label>}</Explained>
@@ -111,8 +120,9 @@ function Preparation({run,choice,dataset,unavailable,onStarted}:{run?:RunInfo;ch
 }
 function PreviewReadout({result}:{result:NativePreview}) {
  return <div className="native-stack"><h2>Actual new text in the original dictionary</h2>
- <p>{result.source.architecture.n_layer} layers · {result.source.architecture.n_head} heads per layer · width {result.source.architecture.n_embd} · {result.source.architecture.parameter_count} unique parameters · {result.source.architecture.parameter_bytes} weight bytes.</p>
+ <p>{result.source.architecture.n_layer} layers · {result.source.architecture.n_head} heads per layer · width {result.source.architecture.n_embd} · {count(result.source.architecture.parameter_count)} unique parameters (the learned numbers) · {count(result.source.architecture.parameter_bytes)} weight bytes.</p>
  <p>{result.source.architecture.vocab_size} vocabulary entries · {result.source.tokeniser.type} · context {result.source.architecture.block_size}. The dictionary and its IDs stay fixed. Unknown pieces remain in both inputs and targets.</p>
+ <UnknownPieces result={result}/>
  <p>Child step 0 copies parent {result.source.run_id}, saved step {result.source.step}, before this new run makes an update. These are already the parent’s weights, not fresh random weights. The optimiser starts without the parent’s learning history.</p>
  {(['train','val'] as const).map(split=>{const row=result.split_preview[split];return <section key={split}>
  <h3>{split==='train'?'Training':'Held-back'} text</h3><p>{row.tokens} tokens · {row.unknown_tokens} unknown · {row.known_target_tokens} known next-piece targets.</p>
@@ -122,4 +132,13 @@ function PreviewReadout({result}:{result:NativePreview}) {
  {result.unavailable.map(reason=><p role="status" key={reason.code}>{reason.message} {reason.hint}</p>)}
  <details><summary>Exact preparation record</summary><pre>{JSON.stringify(result,null,2)}</pre></details>
  </div>;
+}
+
+/** What the unknown count means for this child, in the preview's own numbers. */
+export function UnknownPieces({result}:{result:NativePreview}) {
+ const train=result.split_preview.train;
+ if(!train.unknown_tokens||!train.tokens)return null;
+ const share=(100*train.unknown_tokens/train.tokens).toLocaleString('en-GB',{maximumFractionDigits:1});
+ const piece=[...train.first_pairs,...result.split_preview.val.first_pairs].flatMap(pair=>[pair.input,pair.target]).find(p=>p.unknown);
+ return <p className="note" data-testid="native-unknown"><strong>{count(train.unknown_tokens)} of {count(train.tokens)} training pieces ({share}%) are not in the parent’s dictionary.</strong> The parent’s tokeniser turns each into the <Link to={glossary('unknown-token')}>unknown token</Link>{piece&&<> (id {piece.id}, shown as <code>{JSON.stringify(piece.text)}</code>)</>}. They stay in the text, so the child is still trained to predict the unknown token at those places, and it can never write the missing pieces: the dictionary cannot grow in this flow.</p>;
 }

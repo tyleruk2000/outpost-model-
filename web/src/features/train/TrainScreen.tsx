@@ -52,7 +52,7 @@ export function TrainScreen() {
   const admission = useEncoderAdmission();
   return <Routes>
     <Route path="chat-tuning" element={<Suspense fallback={<Loading label="Loading the chat model lesson" />}><ChatTuning navigation={<Tabs />} /></Suspense>} />
-    <Route path="fine-tune" element={<FineTuning />} />
+    <Route path="fine-tune" element={<FineTuning navigation={<Tabs />} />} />
     <Route path="lesson" element={
       <Page title="Watch training change a model" lede="Train one small model and compare its actual starting numbers with what it saves later.">
         <Tabs />

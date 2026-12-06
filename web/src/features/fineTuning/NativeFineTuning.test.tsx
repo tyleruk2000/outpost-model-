@@ -127,3 +127,26 @@ it('consumes the private Preview acknowledgement without authorising a second pr
  const user=userEvent.setup();await user.click(await screen.findByLabelText('Allow private text for this preview'));await user.click(screen.getByRole('button',{name:'Preview new text'}));
  await screen.findByRole('button',{name:'Start new learning run'});expect(screen.getByLabelText('Allow private text for this preview')).not.toBeChecked();expect(screen.getByRole('button',{name:'Preview new text'})).toBeDisabled();expect(screen.getByRole('button',{name:'Start new learning run'})).toBeDisabled();
 });
+it('opens with what fine-tuning is, keeps the Train tabs and shows the selection in the steps',async()=>{
+ setup();
+ await screen.findByRole('button',{name:'Preview new text'});
+ expect(screen.getByText(/means training a model that has already learnt something/)).toBeVisible();
+ expect(screen.getByRole('link',{name:'Fine-tuning'})).toHaveAttribute('href','/guides/glossary#fine-tuning');
+ expect(screen.getByRole('navigation',{name:'Train'})).toBeVisible();
+ const steps=screen.getByRole('list',{name:'What this page does with your choices'});
+ expect(steps).toHaveTextContent(`run ${parent.id}, step 1`);
+ expect(steps).toHaveTextContent('New notes, cut into pieces by the parent’s own dictionary');
+});
+it('explains the unknown pieces with the preview’s own numbers',async()=>{
+ setup();const user=userEvent.setup();
+ await user.click(await screen.findByRole('button',{name:'Preview new text'}));
+ const note=await screen.findByTestId('native-unknown');
+ expect(note).toHaveTextContent('22 of 225 training pieces (9.8%) are not in the parent’s dictionary.');
+ expect(note).toHaveTextContent('it can never write the missing pieces');
+});
+it('the empty state links to Train when there is no saved model',async()=>{
+ fakeFetch({'/api/runs?read_only=true':{body:[]},'/api/datasets':{body:[]}});
+ renderWithApp(<Routes><Route path='/train/*' element={<TrainScreen/>}/></Routes>,{path:'/train/fine-tune'});
+ expect(await screen.findByText('No saved model yet')).toBeVisible();
+ expect(screen.getByRole('link',{name:'Train a model'})).toHaveAttribute('href','/train');
+});
