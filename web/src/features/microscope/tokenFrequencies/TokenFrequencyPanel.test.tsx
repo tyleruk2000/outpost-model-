@@ -85,6 +85,19 @@ describe("exact token frequencies", () => {
     expect(JSON.parse(String(fetch.mock.calls[2]?.[1]?.body))).toEqual({ source: requestSource, split: "train", scope: "exact", token });
   });
 
+  it("finds a piece whatever its capitals, as the tensor search does (lab-06k)", async () => {
+    const user = userEvent.setup();
+    setup({ primary }, { [`POST ${base}/result`]: { body: {
+      ...result, vocabulary: { ...result.vocabulary, pieces: ["�", "The", "the", "z", "w", " "] } } } });
+    await count(user);
+    const table = await screen.findByRole("table", { name: "Frozen vocabulary counts" });
+    await user.type(screen.getByRole("searchbox", { name: "Find by text or ID" }), "THE");
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(3);
+    expect(within(rows[1]!).getByRole("button", { name: "Inspect vocabulary ID 1" })).toBeVisible();
+    expect(within(rows[2]!).getByRole("button", { name: "Inspect vocabulary ID 2" })).toBeVisible();
+  });
+
   it("keeps every zero count when a verified split is empty", async () => {
     const user = userEvent.setup();
     setup({ primary }, { [`POST ${base}/result`]: {

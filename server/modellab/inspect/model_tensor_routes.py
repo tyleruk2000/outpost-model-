@@ -42,8 +42,10 @@ class WindowRequest(CatalogueRequest):
     comparison: ExactSource | None = None
     array: ArrayKind = "weight"
     name: str = Field(min_length=1, max_length=80, pattern=r"^[a-z][a-z0-9_.]*$")
-    row: int = Field(ge=0, lt=8192)
-    column: int = Field(ge=0, lt=8192)
+    # The parameter's own shape bounds the start (`checkpoint_tensors.measure`); this only
+    # keeps the number a plain 32-bit index. A fixed 8,192 refused GPT-2's later rows (lab-06k).
+    row: int = Field(ge=0, lt=2**31)
+    column: int = Field(ge=0, lt=2**31)
     rows: int = Field(ge=1, le=MAX_WINDOW)
     columns: int = Field(ge=1, le=MAX_WINDOW)
 

@@ -756,7 +756,7 @@
    "down": "A window nearer the top, down to row 0.",
    "defaultValue": "0, or the row of the token you came from",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: a link from the embedding map opens the token's own row.",
-   "range": "0 to the rows minus 1. The server also refuses a start at row 8,192 or later, even in a larger matrix.",
+   "range": "0 to the rows minus 1; the server refuses a window that would run past the last row (server/modellab/inspect/checkpoint_tensors.py measure).",
    "term": "Row-major order",
    "notMeasured": "A position, not an amount.",
    "source": "server/modellab/inspect/model_tensor_routes.py WindowRequest (row)"
@@ -769,7 +769,7 @@
    "down": "A window nearer the left edge, down to column 0.",
    "defaultValue": "0",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: the window starts at the first coordinate.",
-   "range": "0 to the columns minus 1, and below 8,192 (server). Locked at 0 while One complete row is chosen.",
+   "range": "0 to the columns minus 1; the server refuses a window that would run past the last column. Locked at 0 while One complete row is chosen.",
    "term": "Coordinate",
    "notMeasured": "A position, not an amount.",
    "source": "server/modellab/inspect/model_tensor_routes.py WindowRequest (column)"
@@ -782,7 +782,7 @@
    "down": "Values nearer its start, down to index 0.",
    "defaultValue": "0",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: the window starts at the first value.",
-   "range": "0 to the length minus 1, and below 8,192 (server).",
+   "range": "0 to the length minus 1; the server refuses a window that would run past the end.",
    "term": "Coordinate",
    "notMeasured": "A position, not an amount.",
    "source": "server/modellab/inspect/model_tensor_routes.py WindowRequest (column)"
@@ -1049,7 +1049,7 @@
     ],
     [
      "Some text",
-     "Keeps entries whose piece contains it. Capitals count: \"The\" does not find \"the\"."
+     "Keeps entries whose piece contains it, whatever its capitals: \"the\" finds both \"The\" and \"the\", which are separate vocabulary entries."
     ],
     [
      "A whole number",
@@ -1058,7 +1058,7 @@
    ],
    "defaultValue": "Empty",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: empty lists every entry.",
-   "range": "Any text. Matching is case-sensitive.",
+   "range": "Any text. Matching ignores capitals, as the tensor search does.",
    "term": "Token frequency",
    "notMeasured": "A filter, not an amount.",
    "source": "web/src/features/microscope/tokenFrequencies/FrequencyReadout.tsx FrequencyReadout (matching)"
