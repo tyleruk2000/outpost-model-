@@ -40,6 +40,8 @@ TITLES: dict[str, str] = {
     "archive_run": "Copying a run’s saved weights to or from the archive",
     "dataset_reader": "How a source becomes text",
     "parquet_table_reader": "Read one column of a Parquet table",
+    "notes_snapshot_entry": "Describe one file of a notes export",
+    "notes_snapshot_diff": "Compare two notes snapshots",
     "dataset_record": "The columns in a passage record",
     "dataset_split": "Splitting a dataset for training and validation",
     "char_tokeniser": "The character tokeniser",

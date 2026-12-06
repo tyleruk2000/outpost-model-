@@ -1629,6 +1629,8 @@ export type ExcerptName =
   | "download_plan"
   | "dataset_reader"
   | "parquet_table_reader"
+  | "notes_snapshot_entry"
+  | "notes_snapshot_diff"
   | "dataset_record"
   | "dataset_split"
   | "char_tokeniser"

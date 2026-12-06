@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from modellab.config import REPO_ROOT
-from modellab.datasets import hub, outpost_mcp_routes, pages, pipeline, search, spark
+from modellab.datasets import hub, notes_snapshots, outpost_mcp_routes, pages, pipeline, search, spark
 from modellab.datasets.builds import cancel_dataset, retry_dataset
 from modellab.datasets.cleaning import LABELS, CleaningStep
 from modellab.datasets.sources import MAX_BYTES, PUBLIC_TEXTS, Source
@@ -28,6 +28,7 @@ from modellab.errors import LabError
 
 router = APIRouter()
 router.include_router(outpost_mcp_routes.router)
+router.include_router(notes_snapshots.router)
 
 DEFAULT_SOURCE = REPO_ROOT.parent / "outpost" / "docs"
 
