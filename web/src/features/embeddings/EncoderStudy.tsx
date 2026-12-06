@@ -1,4 +1,7 @@
 import { VisualReading } from "../../components/VisualReading";
+import { formatCount, utf8Length } from "../../components/format";
+import { useLimits, type TextLimit } from "../../api/limits";
+import { fitsTextLimit } from "../../components/TextLimitNote";
 import { Explained } from "../../components/ControlHelp";
 import { type FormEvent, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -17,8 +20,9 @@ import { numberReading, scratchApi, verifyStep, type EncodedInput, type EncoderI
 import type { RankInspection } from "./scratchLinks";
 import { settledEncoder, useSavedEvidence } from "./scratchState";
 
-const bytes = (value: string) => new TextEncoder().encode(value).byteLength;
-const fits = (value: EncoderInput) => value.kind === "text" ? bytes(value.text) <= 1024 : !!value.id;
+/** Whether an input can be read: text within the server's byte limit (`GET /api/limits`), or a chosen record. */
+const fits = (value: EncoderInput, limit: TextLimit | undefined) =>
+  value.kind === "text" ? !limit || fitsTextLimit(value.text, limit) : !!value.id;
 const coordinateNames = Array.from({ length: 32 }, (_, index) => String(index));
 
 export function EncoderStudy({ run, bundle, step, confirmed, permission, rankInspection }: {
@@ -30,9 +34,10 @@ export function EncoderStudy({ run, bundle, step, confirmed, permission, rankIns
   const [coordinate, setCoordinate] = useState(0);
   const [pad, setPad] = useState(false);
   const evidence = useSavedEvidence<InspectReceipt>(run, [step], permission);
+  const textLimit = useLimits().data?.text.encoder_text;
   const result = evidence.state.status === "ready" ? evidence.state.value : null;
   const resultHeading = useRef<HTMLHeadingElement>(null);
-  const canRead = !evidence.busy && evidence.state.status !== "pending" && fits(primary) && (!against || fits(against));
+  const canRead = !evidence.busy && evidence.state.status !== "pending" && fits(primary, textLimit) && (!against || fits(against, textLimit));
 
   useLayoutEffect(() => {
     if (result) resultHeading.current?.focus();
@@ -91,8 +96,9 @@ export function EncoderStudy({ run, bundle, step, confirmed, permission, rankIns
       </div>
       <Explained id="embeddings.inspect.padding" live={result?.padding ? <p>Largest difference {result.padding.max_abs_difference} against a tolerance of {result.padding.tolerance}.</p> : undefined}>{control => <label className="corpus-check"><input {...control} type="checkbox" checked={pad} onChange={event => { setPad(event.target.checked); evidence.clear(); }} />
         Compare with padding up to 64 pieces</label>}</Explained>
-      {([primary, against] as const).some(item => item?.kind === "text" && !fits(item)) &&
-        <p role="status">Each text field accepts at most 1,024 UTF-8 bytes. </p>}
+      {textLimit && ([primary, against] as const).some(item => item?.kind === "text" && !fits(item, textLimit)) &&
+        <p role="status">Each text field accepts at most {formatCount(textLimit.bytes)} UTF-8 bytes{([primary, against] as const)
+          .filter(item => item?.kind === "text").map(item => item?.kind === "text" ? ` (${formatCount(utf8Length(item.text))} now)` : "").join("")}. A letter outside plain English takes 2 to 4 bytes.</p>}
       <Explained action="embeddings.inspect.run">{control => <button {...control} type="submit" className="button button--primary" disabled={!canRead}>Inspect saved weights</button>}</Explained>
     </form>
     {evidence.busy && <p role="status">Wait for the storage or run action to finish before inspecting.</p>}

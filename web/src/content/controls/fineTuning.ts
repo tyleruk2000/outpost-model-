@@ -397,7 +397,7 @@ export const fineTuningControls = {
     choices: [["Your text", "Both states read exactly the same token ids."]],
     defaultValue: "Empty",
     defaultWhy: `${NO_REASON} Observed, not a reason: Compare stays unavailable until you write one.`,
-    range: "Not empty, at most 256 characters, 256 bytes of UTF-8 and no more tokens than the model's context. The box does not count them; the server refuses a longer prompt rather than cutting it.",
+    range: "Not empty, at most 256 characters, 256 bytes of UTF-8 and no more tokens than the model's context. The count under the box shows the bytes and characters as you type, and over either limit the button stays unavailable; the server refuses a longer prompt rather than cutting it.",
     term: null,
     noTermReason: "The lab's own name. Elsewhere the text a model reads before predicting is simply called a prompt.",
     notMeasured: "It sets what is measured, not how the model learns.",

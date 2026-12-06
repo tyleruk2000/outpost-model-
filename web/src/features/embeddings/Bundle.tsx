@@ -1,4 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
+import { formatCount, utf8Length } from "../../components/format";
+import { useLimits } from "../../api/limits";
+import { fitsTextLimit } from "../../components/TextLimitNote";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ApiError } from "../../api/client";
@@ -49,7 +52,9 @@ function BundleView({ bundle, initialQuestion, initialPassage }: { bundle: Detai
   const [selected, setSelected] = useState("");
   const lookup = useCorpusAction<Lookup>();
   const matches = lookup.state.status === "success" ? lookup.state.value.matches : null;
-  const tooLong = new TextEncoder().encode(text).length > 128;
+  // The route counts UTF-8 bytes (`GET /api/limits`), so the page counts the same.
+  const lookupLimit = useLimits().data?.text.embeddings_lookup;
+  const tooLong = !!lookupLimit && !fitsTextLimit(text, lookupLimit);
   const validLookup = text.trim().length > 0 && !tooLong;
 
   function enterLookup(value: string, focus = false) {
@@ -90,7 +95,7 @@ function BundleView({ bundle, initialQuestion, initialPassage }: { bundle: Detai
           {lookup.pending ? "Looking up…" : "Look up"}
         </button>}</Explained>
       </form>
-      {tooLong && <p id="corpus-lookup-limit" role="status">Exact lookup accepts at most 128 UTF-8 bytes. Shorten the text to try it.</p>}
+      {tooLong && <p id="corpus-lookup-limit" role="status">Exact lookup accepts at most {formatCount(lookupLimit?.bytes ?? 0)} UTF-8 bytes; this text has {formatCount(utf8Length(text))}. Shorten it to try it.</p>}
       {lookup.pending && <Loading label="Looking up the exact text" />}
       {lookup.state.status === "error" && <ErrorState error={lookup.state.error} retry={submitLookup} />}
       {matches && <div className="corpus-stack">
