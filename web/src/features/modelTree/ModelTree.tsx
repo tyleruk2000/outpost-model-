@@ -122,7 +122,7 @@ export function ModelTree() {
       </section>
       <section className="tree-section" aria-labelledby="tree-grow-heading">
         <h2 id="tree-grow-heading">Grow a tree from your fine-tune</h2>
-        <p>The lab reads your fine-tune’s first save (the base) and last save (the full fine-tune), trains the adapter on the same text, makes the merges and the quantised copies, measures every one on the fine-tune’s held-back text and saves each as a <GlossaryTerm term="Safetensors">safetensors</GlossaryTerm> file. Nothing already saved is changed. Here, a 32-wide Tiny GPT with a 200-update fine-tune took about half a second.</p>
+        <p>The lab reads your fine-tune’s first save (the base) and last save (the full fine-tune), trains the adapter on the same text, makes the merges and the quantised copies, measures every one on the fine-tune’s held-back text and saves each as a <GlossaryTerm term="Safetensors">safetensors</GlossaryTerm> file. Nothing already saved is changed. Here, a 2-layer GPT 32 wide (narrower than the Tiny preset’s 64) with a 200-update fine-tune took about half a second.</p>
         {limits.isError ? <ErrorState error={limits.error} retry={() => void limits.refetch()} /> : limits.isPending ? <Loading label="Loading the choices" /> : <GrowForm limits={limits.data} onGrown={grown} />}
       </section>
       <section className="tree-section" aria-labelledby="tree-saved-heading">

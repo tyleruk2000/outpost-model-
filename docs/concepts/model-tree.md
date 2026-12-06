@@ -143,7 +143,7 @@ or if another tree or a run's settings name it (none do today).
 ## Measured on this computer
 
 One tree, grown on the owner's Mac (Apple M2 Max, macOS 15.6.1, arm64, one CPU thread)
-on 6 December 2026, from a Tiny GPT (2 blocks, 32 wide, context 64, 28,480 weights)
+on 6 December 2026, from a GPT of 2 blocks, 32 wide (narrower than the Tiny preset's 64), context 64, 28,480 weights,
 trained 120 updates on an authored hen story, then fine-tuned 200 updates at learning
 rate 0.001 on an authored practice text (seed 7, batch 4). Adapter rank 4. Growing the
 whole tree took 0.52 s; training the adapter 0.36 s.
@@ -177,12 +177,14 @@ These are single measurements on one small model, not benchmarks.
 
 ## How it is done in real work, and how the lab differs
 
-People make adapters with libraries such as PEFT on models of billions of weights, and
-publish the adapter and the base separately; the lab's standard-tools example does this
-for GPT-2 ([standard tools](../standard-tools.md)). Hu et al. report that on GPT-3 175B,
+Adapters are made with libraries such as PEFT, and on the Hugging Face Hub an adapter can
+be published on its own, with its model card naming the base model it applies to
+([model cards, "Specifying a base model"](https://huggingface.co/docs/hub/model-cards),
+read 6 December 2026); the lab's standard-tools example makes one for GPT-2
+([standard tools](../standard-tools.md)). Hu et al. report that on GPT-3 175B,
 with r = 4 and only the query and value matrices adapted, the saved checkpoint shrank
-"from 350GB to 35MB" (section 4.2). Quantised language models are usually published as
-GGUF files for llama.cpp and Ollama. The lab's tree uses a model of tens of thousands of
+"from 350GB to 35MB" (section 4.2). llama.cpp and Ollama run quantised models as
+GGUF files (sourced above). The lab's tree uses a model of tens of thousands of
 weights on one CPU, its own quantiser and its own file layout, so the sizes and losses
 above say what the operations do, not how they behave at scale.
 

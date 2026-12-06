@@ -803,7 +803,7 @@ export const excerptContexts = {
     operation: "Each block's qkv and proj layer is wrapped: its weight W0 is frozen, A (R × I) starts small and random, B (O × R) starts at zero, and the output becomes W0 x + B(A x). Only A and B are given to the optimiser.",
     output: "Two thin matrices per adapted layer: the adapter file.",
     next: "The adapter's held-back loss is measured; then it is folded into the base.",
-    example: "Worked example: a 32-wide Tiny GPT's proj layer is 32 × 32 = 1,024 weights; at rank 4 its adapter learns 4 × (32 + 32) = 256 numbers.",
+    example: "Worked example: in a 2-layer GPT 32 wide (narrower than the Tiny preset's 64), a proj layer is 32 × 32 = 1,024 weights; at rank 4 its adapter learns 4 × (32 + 32) = 256 numbers. In the Tiny preset it is 64 × 64 = 4,096 weights and 4 × (64 + 64) = 512 numbers.",
   },
   lora_merge: {
     title: "Fold the adapter into the base",
