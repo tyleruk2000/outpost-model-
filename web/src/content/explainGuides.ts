@@ -21,6 +21,7 @@ export const explainGuides = {
   network_access: guide("docs/running-on-another-machine.md", "Read how to reach the lab from another machine"),
   lab_overview: guide("README.md", "Read how to start the lab and train a first model"),
   application_stack: guide("docs/the-stack.md", "Read how the application layers fit together"),
+  engineering_patterns: guide("docs/engineering-patterns.md", "Read every pattern and how its status was decided"),
   resources: guide("docs/resources.md", "Browse resources by topic"),
   the_model: forwardPass,
   datasets: pipeline,

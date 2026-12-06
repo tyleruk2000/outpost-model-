@@ -1,3 +1,5 @@
 {
- "web/src/features/map/MapScreen.tsx :: MapScreen :: button :: {layer.name}": { "count": 1, "reason": "selection", "why": "Chooses which layer's description is shown beside the drawing. It changes only what this page shows; nothing is saved or sent." }
+ "web/src/features/map/MapScreen.tsx :: StackView :: button :: {layer.name}": { "count": 1, "reason": "selection", "why": "Chooses which layer's description is shown beside the drawing. It changes only what this page shows; nothing is saved or sent." },
+ "web/src/features/map/PatternsView.tsx :: PatternsView :: button :: {pattern.name}": { "count": 1, "reason": "selection", "why": "Chooses which pattern's card is shown and moves focus to it. Opening a card reads only the lab's own saved records; nothing is started, saved or sent." },
+ "web/src/features/map/PatternsView.tsx :: PatternsView :: button :: {value === \"all\" ? \"All\" : STATUS_LABELS[value]} ( {formatCount(count)} )": { "count": 1, "reason": "view", "why": "Shows only the patterns with one status, or all of them. It changes only which rows the table shows." }
 }
