@@ -335,6 +335,18 @@ describe("a lesson step", () => {
     expect(reveal).not.toHaveTextContent("“d”, the start of your guess");
   });
 
+  it("draws the bars down to the learner's guess when it is below the model's tenth choice", async () => {
+    const user = userEvent.setup();
+    const candidates = Array.from({ length: 14 }, (_, index) => ({ id: index, text: ` w${index}`, logit: 3 - index / 10, prob: 0.05 - index / 1000 }));
+    lab({ "POST /api/inspect": { body: { tokens: [], arch: { vocab_size: 300, block_size: 64 }, truncated: false, unknown: [], position: 5, odds: { raw: candidates, adjusted: candidates } } } });
+    open(`/courses/${COURSE}/next-token?step=3`);
+    await screen.findByRole("heading", { name: "Your guess against your model's" });
+    await user.type(screen.getByRole("textbox", { name: "Your prediction" }), " w11");
+    await user.click(screen.getByRole("button", { name: "Run it and compare" }));
+    await screen.findByRole("group", { name: "Your guess is your model's choice number 12" });
+    expect(within(screen.getByRole("list", { name: "Your model's 12 likeliest next tokens" })).getAllByRole("listitem")).toHaveLength(12);
+  });
+
   it("shows each next token's score beside its chance where the step is about softmax", async () => {
     const candidates = [{ id: 101, text: "e", logit: 1.5, prob: 0.6 }, { id: 32, text: " ", logit: -0.25, prob: 0.4 }];
     lab({ "POST /api/inspect": { body: { tokens: [], arch: { vocab_size: 300, block_size: 64 }, truncated: false, unknown: [], position: 5, odds: { raw: candidates, adjusted: candidates } } } });

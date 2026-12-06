@@ -104,6 +104,8 @@ function Revealed({ reveal, lab, committed, options, context }: {
     const start = loose >= 0 ? -1 : candidates.reduce((best, candidate, index) =>
       candidate.text !== "" && typedStart.startsWith(candidate.text.toLowerCase()) && (best < 0 || candidate.text.length > candidates[best]!.text.length) ? index : best, -1);
     const v = data.inspect.arch.vocab_size;
+    // Down to the guess's place when it is below the tenth, so the choice named is drawn too.
+    const shownCount = Math.max(10, (loose >= 0 ? loose : start) + 1);
     title = loose >= 0 ? `Your guess is your model's choice number ${loose + 1}` : start >= 0 ? `Your model's pieces are shorter than your guess` : `Your guess is not in your model's top ${candidates.length}`;
     body = <>
       <p>You guessed {shownToken(guess)}.{" "}
@@ -111,7 +113,7 @@ function Revealed({ reveal, lab, committed, options, context }: {
           : start >= 0 ? `${shownToken(candidates[start]!.text)}, the start of your guess, is its choice number ${start + 1}, with ${percent(candidates[start]!.prob)}.`
           : `Your model's top choice is ${shownToken(candidates[0]!.text)}, with ${percent(candidates[0]!.prob)}.`}{" "}
         Knowing nothing, it would give each of its {v.toLocaleString("en-GB")} tokens {percent(1 / v)}.</p>
-      <OddsBars candidates={candidates} label="Your model's ten likeliest next tokens" />
+      <OddsBars candidates={candidates} count={shownCount} label={shownCount === 10 ? "Your model's ten likeliest next tokens" : `Your model's ${shownCount} likeliest next tokens`} />
       <p className="course-feedback__source">{savedAt(lab.run!)}</p>
     </>;
   } else if (data.kind === "temperature" && reveal.kind === "temperature") {
