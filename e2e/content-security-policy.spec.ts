@@ -46,12 +46,14 @@ test("no screen reports a Content-Security-Policy violation", async ({ page, req
   const { dataset, tokeniser, run } = await records(request);
   const violations = await watch(page);
   const screens = [
-    "/", "/datasets", `/datasets/${dataset}`, "/tokenisers", `/tokenisers/${tokeniser}`, "/tokenisers/compare",
+    // The start screen first, so its "step n of 6" strip shows on every screen after it.
+    "/", "/start", "/datasets", `/datasets/${dataset}`, "/tokenisers", `/tokenisers/${tokeniser}`, "/tokenisers/compare",
     "/train", "/train/lesson", "/train/experiments", "/train/fine-tune", "/train/chat-tuning", "/runs", `/runs/${run}`,
     `/runs/${run}/one-step`, `/runs/${run}/timeline`, `/explore?run=${run}&step=6`, `/explore?run=${run}&step=6&panel=attention`,
     `/microscope?run=${run}&step=6`, `/chat?run=${run}&step=6`, "/ngram", "/classic", "/model-tree", "/embeddings",
-    "/embeddings/evaluate", "/knowledge", "/knowledge/practice", "/knowledge/changed-note", "/learn", "/learn/follow",
-    "/tiny-laboratory", "/agents", "/coding-laboratory", "/coding-lab.html", "/guides", "/recorder", "/downloads",
+    "/embeddings/evaluate", "/knowledge", "/knowledge/practice", "/knowledge/changed-note", "/knowledge/thinking",
+    "/knowledge/thinking/steps", "/knowledge/learn-or-look-up", "/learn", "/learn/follow",
+    "/tiny-laboratory", "/agents", "/agents/team", "/agents/workflows", "/agents/browser", "/coding-laboratory", "/coding-lab.html", "/guides", "/guides/concepts-learn-or-look-up", "/recorder", "/downloads",
     "/storage", "/map", "/resources", "/settings", "/runs/000000000000", "/nothing-here",
   ];
   for (const screen of screens) {
@@ -63,6 +65,19 @@ test("no screen reports a Content-Security-Policy violation", async ({ page, req
     await page.waitForTimeout(300);
     expect(violations, `after ${screen}`).toEqual([]);
   }
+  // The grouped menu, folded and open, at phone width.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/storage");
+  const menu = page.getByRole("button", { name: /^Menu/ });
+  await menu.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Storage", exact: true })).toBeVisible();
+  // Into the menu by keyboard, then Escape closes it and gives focus back to the button.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(menu).toBeFocused();
+  expect(violations, "after the phone menu").toEqual([]);
 });
 
 test("a page on another site cannot show the lab in a frame", async ({ page, baseURL }) => {
