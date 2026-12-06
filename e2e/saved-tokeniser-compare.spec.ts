@@ -195,14 +195,12 @@ test("compares exact Unicode and byte pieces from two fitted catalogue files", a
   await expect(armA).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Compare", exact: true })).toBeDisabled();
   expect(observed).toHaveLength(1);
+  // Changed on purpose (6 Dec 2026): empty text is no longer sent; the page asks for some text.
   await field.fill("");
-  await page.getByRole("button", { name: "Compare", exact: true }).press("Enter");
-  await expect(page.getByText("Empty input has no per-token ratio.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Compare", exact: true })).toBeDisabled();
+  await expect(page.getByText("Type some text to compare: an empty text has no pieces to cut.")).toBeVisible();
   await expect(page.getByText("Bytes per token", { exact: true })).toHaveCount(0);
-  expect(observed[1]).toEqual({ path: "/api/tokenisers/compare", body: {
-    text: "", a: { id: a, expected_revision: charExpected!.revision }, b: { id: b, expected_revision: bpeExpected!.revision },
-  } });
-  expect(observed).toHaveLength(2);
+  expect(observed).toHaveLength(1);
   expect(new URL(page.url()).search).toBe("");
   expect(problems).toEqual([]);
 

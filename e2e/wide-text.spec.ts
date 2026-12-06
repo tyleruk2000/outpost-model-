@@ -307,3 +307,38 @@ test("keeps the embedding grading view within 390 px when text is wider", async 
   await check("grading view with a draft, the add form and the grade rule open");
   expect(wide).toEqual([]);
 });
+
+test("keeps the questions and notes said before work is discarded within 390 px when text is wider", async ({ page, request }) => {
+  test.setTimeout(120_000);
+  assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
+  const run = await train(request);
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const main = page.getByRole("main");
+  const { wide, check } = checker(page);
+  // Chat's in-page question before New conversation clears the messages.
+  await page.goto(`/chat?run=${run.id}&step=2`);
+  // train() makes a private dataset, so the run's private-model agreement comes first.
+  await main.getByRole("checkbox", { name: "Use this private model" }).check();
+  await main.getByRole("textbox", { name: "Your message", exact: true }).fill("Grey");
+  await main.getByRole("button", { name: "Send", exact: true }).press("Enter");
+  await expect(main.getByRole("button", { name: "New conversation", exact: true })).toBeEnabled();
+  await expect(main.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
+  await main.getByRole("button", { name: "New conversation", exact: true }).press("Enter");
+  await expect(main.getByRole("heading", { name: "Start a new conversation?" })).toBeFocused();
+  await check("/chat New conversation question");
+  // Tiny laboratory's note under Planned updates for a run too short to decay.
+  await page.goto("/tiny-laboratory");
+  await main.getByLabel("Planned updates", { exact: true }).fill("3");
+  await expect(main.getByText(/warm-up covers every one/)).toBeVisible();
+  await check("/tiny-laboratory short schedule note");
+  // Compare tokenisers with one tokeniser chosen twice.
+  await page.goto("/tokenisers/compare");
+  const first = main.getByRole("combobox", { name: "Tokeniser A", exact: true });
+  const value = await first.locator("option").nth(1).getAttribute("value");
+  await first.selectOption(value!);
+  await main.getByRole("combobox", { name: "Tokeniser B", exact: true }).selectOption(value!);
+  await expect(main.getByText(/Choose two different tokenisers/)).toBeVisible();
+  await check("/tokenisers/compare same tokeniser twice");
+  expect(wide).toEqual([]);
+});

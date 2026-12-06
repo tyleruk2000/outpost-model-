@@ -330,6 +330,9 @@ test("compares real BM25, scratch and MiniLM ranks and rotates the MiniLM map by
   await comparison.getByRole("row").filter({ hasText: supporting.id.slice(0, 8) }).getByRole("combobox", { name: /^Relevance for this passage / }).selectOption("2");
   await comparison.getByRole("checkbox", { name: "Question was held back before choosing search settings", exact: true }).check();
   await comparison.getByRole("button", { name: "Reveal ranks and evaluate", exact: true }).press("Enter");
+  // Revealing is one-way, so the page asks first and moves focus to the question.
+  await expect(comparison.getByRole("heading", { name: "Reveal the ranks?" })).toBeFocused();
+  await comparison.getByRole("button", { name: "Reveal the ranks", exact: true }).press("Enter");
   const evaluation = comparison.getByRole("table", { name: "Held-back question evaluation" });
   await expect(evaluation).toContainText("Unjudged in top-k");
   await expect(comparison).toContainText(`1 of ${snapshot.chunks.length} passages judged`);
