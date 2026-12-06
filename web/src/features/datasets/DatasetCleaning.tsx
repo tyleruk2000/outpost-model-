@@ -36,7 +36,7 @@ export function DatasetCleaning() {
   });
   return <details><summary>Cleaning steps</summary>
     <fieldset className="field"><legend className="visually-hidden">Cleaning steps</legend>
-      <div className="context-help-row" style={{ gridTemplateColumns: "minmax(0, max-content) auto" }}>
+      <div className="context-help-row">
         <p className="field__help">Cleaning changes what the model can practise on. Choose steps in the order shown. With none selected, the lab keeps the extracted text as read.</p>
         <ContextHelp term="cleaning steps">
           <p>A blank line separates the two passages below. Collapse white space makes the spacing between their words match. Drop exact duplicate passages then keeps the first copy.</p>

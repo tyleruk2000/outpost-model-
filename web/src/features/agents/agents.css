@@ -16,7 +16,7 @@
 .ag-note { color: var(--ink-2); font-size: var(--text-sm); }
 .ag-tabs { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .ag-fields { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); align-items: start; }
-.ag-fields .field, .ag-panel > .field, .ag-panel .field { display: grid; gap: var(--space-2); min-inline-size: 0; }
+.ag-fields .field, .ag-panel > .field, .ag-panel .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-inline-size: 0; }
 .ag-panel select { max-inline-size: 100%; }
 .ag-choices { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .ag-pattern { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); align-items: start; }
