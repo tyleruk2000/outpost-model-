@@ -23,7 +23,11 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
 - **Search.** Embeddings (a scratch encoder trained from nothing) and the Knowledge-base
   lab with word search, the scratch encoder and the lab's own GPT as the answer model.
 - **Agents.** The Agents lab opens saved runs and their evidence without anything
-  extra; new runs need Ollama (below).
+  extra; new runs need Ollama (below). Its **Workflows** tab runs the workflow patterns
+  (prompt chaining with gates, routing, parallel sections and votes, evaluator and
+  optimiser, a human approval point) beside one call and the agents on the same tasks,
+  with two guides: [agentic workflows](concepts/agentic-workflows.md) and
+  [designing an agentic workload](concepts/designing-an-agentic-workload.md).
 - **Map patterns.** The Map's **Engineering patterns** tab lists the common patterns
   these systems are built from, marks each as running here, explained only or not in
   the lab yet, and shows your latest saved measurement where there is one.

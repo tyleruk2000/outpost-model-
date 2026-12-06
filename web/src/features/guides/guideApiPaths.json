@@ -4,6 +4,7 @@
   "/api/agents/runs/{run_id}",
   "/api/agents/runs/{run_id}/calls/{number}/context",
   "/api/agents/runs/{run_id}/calls/{number}/{side}",
+  "/api/agents/runs/{run_id}/note",
   "/api/browse",
   "/api/chat-tuning/runs/{run_id}",
   "/api/chat-tuning/runs/{run_id}/comparison",

@@ -41,6 +41,8 @@
       "docs/concepts/kv-cache.md",
       "docs/concepts/thinking-models.md",
       "docs/concepts/agents.md",
+      "docs/concepts/agentic-workflows.md",
+      "docs/concepts/designing-an-agentic-workload.md",
       "docs/concepts/context-and-comparison.md",
       "docs/concepts/classic-models.md",
       "docs/concepts/gpu-infrastructure.md",

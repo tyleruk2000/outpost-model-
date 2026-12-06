@@ -42,6 +42,8 @@ CONCEPTS = [
     "thinking-models",
     "context-and-comparison",
     "agents",
+    "agentic-workflows",
+    "designing-an-agentic-workload",
     "classic-models",
 ]
 
