@@ -1,5 +1,6 @@
 import { api, ApiError } from "../../../api/client";
 import type { ModelManifest } from "../modelState";
+import type { Piece } from "../prompt/promptApi";
 import { canReadSavedEvidence, type MicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
 
 export type TensorInfo = {
@@ -39,6 +40,8 @@ export type TensorWindow = {
   primary: WindowArm;
   comparison: WindowArm | null;
   difference: { operation: "B-A"; values: CellValue[] } | null;
+  /** The piece for each shown row when the rows are token IDs (tok_emb.weight, head.weight). */
+  row_pieces?: Piece[] | null;
 };
 export type TensorQuery = TensorCoordinates & { name: string; array: TensorArray };
 

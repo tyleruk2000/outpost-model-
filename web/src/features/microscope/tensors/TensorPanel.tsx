@@ -9,9 +9,7 @@ import { readChatHandoffKey } from "../../chat/chatHandoff";
 import { guideHref } from "../../guides/guideSlugs";
 import { microscopeSearch } from "../paths";
 import { canReadSavedEvidence, useMicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
-import { rowsAreTokens, TensorReadout, type TensorCell } from "./TensorReadout";
-import { readVocabulary } from "../vocabulary";
-import type { Piece } from "../prompt/promptApi";
+import { TensorReadout, type TensorCell } from "./TensorReadout";
 import { downloadWindow, readCatalogue, readWindow, type ExportFormat, type TensorArray,
   type CatalogueRead, type TensorCatalogue, type TensorInfo, type TensorQuery, type TensorWindow } from "./tensorApi";
 import type { SavedWeightCell } from "../prompt/promptApi";
@@ -129,7 +127,6 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requested
   const [size, setSize] = useState<number | "row">(remembered?.size ?? (requestedRow === undefined ? 8 : "row"));
   const [array, setArray] = useState<TensorArray>(exact?.array ?? "weight");
   const [result, setResult] = useState<TensorWindow | undefined>(exact?.result);
-  const [vocabulary, setVocabulary] = useState<{ source: string; pieces: Piece[] }>();
   const [cell, setCell] = useState<TensorCell | undefined>(exact?.cell);
   const [format, setFormat] = useState<ExportFormat>("npz");
   const [error, setError] = useState<{ error: unknown; operation: "read" | "export" }>();
@@ -198,10 +195,6 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requested
       if (operation === "read") {
         const observed = await readWindow(pair, query, signal);
         if (canReadSavedEvidence(authoriseWindow, signal)) setResult(observed);
-        if (rowsAreTokens(observed) && vocabulary?.source !== source) {
-          const pieces = await readVocabulary(pair.primary, signal);
-          if (pieces && canReadSavedEvidence(authoriseWindow, signal)) setVocabulary({ source, pieces });
-        }
       } else {
         const downloaded = await downloadWindow({ ...pair, authorise: authoriseWindow }, query, format, signal);
         if (downloaded && canReadSavedEvidence(authoriseWindow, signal)) setDownloaded(true);
@@ -324,8 +317,7 @@ function Windows({ catalogue, first, pair, onReopen, onPrivateRefusal, requested
     {busy === "read" && <Loading label="Reading the saved window" />}
     {error && <TensorError error={error.error} pair={pair} onReopen={onReopen} retry={retry} />}
     {result && <>
-      <TensorReadout result={result} initialCell={cell} onCell={setCell}
-        pieces={vocabulary?.source === source ? vocabulary.pieces : undefined} />
+      <TensorReadout result={result} initialCell={cell} onCell={setCell} />
       <div className="tensor-cluster tensor-export">
         <Explained id="microscope.tensors.format">
           {control => <label className="field">

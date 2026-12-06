@@ -416,6 +416,19 @@ def test_tensor_routes_cap_body_and_require_an_explicit_revision(fixture):
     assert response.headers["Cache-Control"] == "no-store"
 
 
+def test_token_table_windows_name_their_rows_and_other_tensors_do_not(fixture):
+    lab, run_id = fixture
+    primary = source(fixture)
+    expected = lab.client.get(f"/api/runs/{run_id}/vocab", params={"step": 0}).json()
+    for name in ("tok_emb.weight", "head.weight"):
+        result = window(lab, primary, name=name, array="weight").json()
+        assert [piece["id"] for piece in result["row_pieces"]] == [1, 2]
+        assert [piece["text"] for piece in result["row_pieces"]] == [expected[1]["text"], expected[2]["text"]]
+    assert window(lab, primary, name="pos_emb.weight").json()["row_pieces"] is None
+    exported = inspect(lab, "export", primary=primary, name="tok_emb.weight", row=1, column=2, rows=2, columns=3, format="json")
+    assert "row_pieces" not in exported.json()
+
+
 def test_vocabulary_names_every_row_id_of_the_pinned_save_and_respects_private_consent(fixture):
     lab, run_id = fixture
     primary = source(fixture)

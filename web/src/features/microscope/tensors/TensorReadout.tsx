@@ -34,16 +34,23 @@ function coordinates(result: TensorWindow, cell: Pick<HeatCell, "row" | "col">, 
   return `Row ${row}${piece ? ` (${shortPiece(piece)})` : ""}, column ${column}`;
 }
 
-/** The matrices whose rows are token IDs (server/modellab/model/gpt.py: tok_emb and the output head). */
-export function rowsAreTokens(result: TensorWindow): boolean {
-  return result.axes.length === 2 && (result.name === "tok_emb.weight" || result.name === "head.weight");
+/**
+ * The shown rows' pieces, indexed by row number, for the matrices whose rows are token IDs
+ * (server/modellab/model/gpt.py: tok_emb and the output head). The server sends them with the window.
+ */
+function rowPieces(result: TensorWindow): Piece[] | undefined {
+  const shown = result.row_pieces;
+  if (!shown?.length || result.axes.length !== 2) return undefined;
+  const pieces: Piece[] = [];
+  shown.forEach((piece, index) => { if (piece.id === result.window.row + index) pieces[piece.id] = piece; });
+  return pieces;
 }
 
 /**
  * What one selected number does in the model, for the matrices whose layout is fixed by the GPT build
  * (server/modellab/model/gpt.py: nn.Embedding tables and nn.Linear weights, which are stored output × input).
  */
-export function cellMeaning(result: TensorWindow, cell: Pick<HeatCell, "row" | "col">, pieces?: Piece[]): string | undefined {
+export function cellMeaning(result: TensorWindow, cell: Pick<HeatCell, "row" | "col">, pieces = rowPieces(result)): string | undefined {
   if (result.axes.length !== 2 || result.array !== "weight") return undefined;
   const row = result.window.row + cell.row, column = result.window.column + cell.col;
   const width = result.tensor.shape[1];
@@ -160,12 +167,8 @@ function WindowTable({ result, selected, choose, pieces }: { result: TensorWindo
   </details>;
 }
 
-export function TensorReadout({ result, initialCell, onCell, pieces: vocabulary }: {
-  result: TensorWindow; initialCell?: TensorCell; onCell?: (cell: TensorCell) => void;
-  /** The save's pieces in ID order. Shown only for the matrices whose rows are token IDs. */
-  pieces?: Piece[];
-}) {
-  const pieces = vocabulary && rowsAreTokens(result) ? vocabulary : undefined;
+export function TensorReadout({ result, initialCell, onCell }: { result: TensorWindow; initialCell?: TensorCell; onCell?: (cell: TensorCell) => void }) {
+  const pieces = rowPieces(result);
   const [selected, setSelected] = useState(initialCell ?? { row: 0, col: 0 });
   function choose({ row, col }: TensorCell) {
     setSelected({ row, col });

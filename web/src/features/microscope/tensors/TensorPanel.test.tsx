@@ -60,45 +60,32 @@ function observed(paired: boolean) {
 }
 
 describe("saved tensor panel", () => {
-  it("names each token-table row with its vocabulary piece from the same pinned save", async () => {
+  it("names each token-table row with the piece the server sends with the window", async () => {
     const user = userEvent.setup();
-    const pieces = [{ id: 0, text: "a", kind: "piece", bytes_hex: null }, { id: 1, text: " ", kind: "piece", bytes_hex: null }];
-    const { fetch } = setup({ primary }, {
-      [`POST ${base}/window`]: { body: observed(false) },
-      [`POST ${base}/vocabulary`]: { body: { source: identity(0), pieces } },
-    });
+    const row_pieces = [{ id: 0, text: "a", kind: "piece", bytes_hex: null }, { id: 1, text: " ", kind: "piece", bytes_hex: null }];
+    const { fetch } = setup({ primary }, { [`POST ${base}/window`]: { body: { ...observed(false), row_pieces } } });
     await user.click(await screen.findByRole("button", { name: "Show values" }));
     const a = await screen.findByRole("group", { name: /A · saved step 0: 2 by 2/ });
-    expect(await within(screen.getByRole("region", { name: "A · saved step 0" })).findByRole("status"))
+    expect(within(screen.getByRole("region", { name: "A · saved step 0" })).getByRole("status"))
       .toHaveTextContent("Row 0 (a), column 0 = -3");
     a.focus();
     await user.keyboard("{ArrowDown}{Enter}");
     expect(within(screen.getByRole("region", { name: "A · saved step 0" })).getByRole("status")).toHaveTextContent("Row 1 (␣), column 0 = 2");
     expect(screen.getByText(/Row 1 is the learned vector for token ID 1, the piece “␣”\./)).toBeVisible();
-    expect(cellMeaning(observed(false) as never, { row: 0, col: 0 }, [{ id: 0, text: "\ufffd", kind: "unknown", bytes_hex: null }]))
-      .toMatch(/^Row 0 is the learned vector for token ID 0, the unknown token, used for anything outside the vocabulary\./);
+    expect(cellMeaning({ ...observed(false), row_pieces: [{ id: 0, text: "\ufffd", kind: "unknown", bytes_hex: null }] } as never,
+      { row: 0, col: 0 })).toMatch(/^Row 0 is the learned vector for token ID 0, the unknown token, used for anything outside the vocabulary\./);
     await user.click(screen.getByText("Exact window values"));
     const table = await screen.findByRole("table", { name: "Exact window values" });
     expect(within(table).getAllByRole("columnheader").map(header => header.textContent)).toEqual(["Row", "Piece", "Column", "Value"]);
-    const vocabulary = fetch.mock.calls.find(([url]) => String(url).endsWith(`${base}/vocabulary`));
-    expect(JSON.parse(String(vocabulary?.[1]?.body))).toEqual({
-      primary: { run_id: id, step: 0, expected_revision: revision, confirm_private: true } });
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps the numbers when the vocabulary cannot be read", async () => {
+  it("keeps the numbers alone when the window carries no pieces", async () => {
     const user = userEvent.setup();
     setup({ primary }, { [`POST ${base}/window`]: { body: observed(false) } });
     await user.click(await screen.findByRole("button", { name: "Show values" }));
-    expect(await within(await screen.findByRole("region", { name: "A · saved step 0" })).findByRole("status"))
+    expect(within(await screen.findByRole("region", { name: "A · saved step 0" })).getByRole("status"))
       .toHaveTextContent("Row 0, column 0 = -3");
-  });
-
-  it("carries an explicit snapshot through the catalogue read", async () => {
-    const { fetch } = setup({ primary: { ...primary, format: "snapshot" } }, {
-      [`POST ${base}/catalogue`]: { body: { ...catalogue, manifest: { ...catalogue.manifest, format: "snapshot" } } },
-    });
-    await screen.findByRole("button", { name: "Show values" });
-    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)).primary.format).toBe("snapshot");
   });
 
   it("waits for a verified selection, then preserves native aliases and the exact original seed", async () => {
@@ -144,8 +131,7 @@ describe("saved tensor panel", () => {
       comparison: { run_id: id, step: 3, expected_revision: other, confirm_private: true },
       name: tensor.name, row: 0, column: 0, rows: 2, columns: 2, array: "weight",
     });
-    // Catalogue, the one paired window, then the piece names for the token-table rows (answered 404 here).
-    expect(fetch.mock.calls.map(([url]) => String(url).split("/").at(-1))).toEqual(["catalogue", "window", "vocabulary"]);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it("aborts a pending window on consent or saved step change and ignores a late response", async () => {

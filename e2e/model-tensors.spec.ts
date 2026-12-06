@@ -90,12 +90,11 @@ test("opens exact private tensor values, checkpoint differences, a download and 
   const grid = panel.getByRole("group", { name: /A · saved step 0/ });
   await grid.press("ArrowRight");
   await expect(grid).toBeFocused();
-  // tok_emb.weight rows are token IDs, so the readout names the save's piece for row 0 too.
+  // tok_emb.weight rows are token IDs, so the window carries each row's piece and the readout names it.
   const readout = panel.getByRole("region", { name: "A · saved step 0" }).getByRole("status");
   await expect(readout).toContainText("Row 0 (");
   await expect(readout).toContainText(`), column 1 = ${native["0"]!.a[1]}`);
-  const vocabulary = tensorRequests.find(value => value.path === "/api/model-tensors/vocabulary");
-  expect(vocabulary?.body).toEqual({ primary: tensorRequests[0]?.body.primary });
+  expect(paired.row_pieces?.map(piece => piece.id)).toEqual(Array.from({ length: paired.window.rows }, (_, index) => paired.window.row + index));
   await expect(panel.getByText("Shared signed scale for A and B")).toBeVisible();
   await expect(panel.getByText("Signed difference scale for this window")).toBeVisible();
 
