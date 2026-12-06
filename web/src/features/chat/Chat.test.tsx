@@ -355,7 +355,7 @@ describe("Chat", () => {
     expect(fetch.mock.calls.every(([, init]) => init?.method !== "POST")).toBe(true);
   });
 
-  it("starts with a simple conversation and offers teaching tools on request", async () => {
+  it("starts with a simple conversation and opens the first reply's first token's odds when it finishes", async () => {
     fakeFetch(routes({ "POST /api/chat": cannedChat([]) }));
     renderAt(`/chat?run=${NEW}`);
     const inspect = await screen.findByRole("checkbox", { name: "Inspect reply tokens" });
@@ -363,14 +363,44 @@ describe("Chat", () => {
     expect(screen.getByRole("region", { name: "What you are talking to" })).not.toBeVisible();
     // Before the first reply, a newcomer is told why a short run's reply can be scrambled.
     expect(screen.getByText(/after a short run a reply can read as scrambled letters, not an answer/)).toBeVisible();
+    expect(document.querySelector(".chat-side")).not.toBeInTheDocument();
     await say("hi");
     await waitFor(() => expect(liveRegion()).toHaveTextContent("Model: ok"));
-    expect(screen.queryByRole("listbox", { name: "Reply 1, token by token" })).not.toBeInTheDocument();
-    expect(document.querySelector(".chat-side")).not.toBeInTheDocument();
-    await userEvent.click(inspect);
+    // The heading promises every token's odds: the first reply shows them without a setting.
+    await waitFor(() => expect(inspect).toBeChecked());
     expect(replyTokens(1)).toEqual(["␣ok", "↵"]);
+    const side = screen.getByRole("complementary", { name: "Candidates" });
+    expect(within(side).getByRole("heading", { name: /Token 1 of reply 1/ })).toBeInTheDocument();
+    // Opening the odds does not take focus from where the person was.
+    expect(side).not.toContainElement(document.activeElement as HTMLElement);
     await userEvent.click(screen.getByText("How replies work", { exact: true }));
     expect(screen.getByRole("region", { name: "What you are talking to" })).toBeVisible();
+  });
+
+  it("opens the odds only once, and never after the person has set Inspect reply tokens", async () => {
+    fakeFetch(routes({ "POST /api/chat": cannedChat([]) }));
+    renderAt(`/chat?run=${NEW}`);
+    const inspect = await screen.findByRole("checkbox", { name: "Inspect reply tokens" });
+    await say("hi");
+    await waitFor(() => expect(inspect).toBeChecked());
+    await userEvent.click(inspect);
+    await say("again");
+    await waitFor(() => expect(liveRegion()).toHaveTextContent("Model: ok"));
+    await waitFor(() => expect(screen.getAllByText("ok")).toHaveLength(2));
+    expect(inspect).not.toBeChecked();
+    expect(document.querySelector(".chat-side")).not.toBeInTheDocument();
+  });
+
+  it("leaves a plain first reply plain when the person cleared Inspect reply tokens before it", async () => {
+    fakeFetch(routes({ "POST /api/chat": cannedChat([]) }));
+    renderAt(`/chat?run=${NEW}`);
+    const inspect = await screen.findByRole("checkbox", { name: "Inspect reply tokens" });
+    await userEvent.click(inspect);
+    await userEvent.click(inspect);
+    await say("hi");
+    await waitFor(() => expect(liveRegion()).toHaveTextContent("Model: ok"));
+    expect(inspect).not.toBeChecked();
+    expect(document.querySelector(".chat-side")).not.toBeInTheDocument();
   });
 
   it("offers an exact-token continuation when the work limit ends a reply", async () => {

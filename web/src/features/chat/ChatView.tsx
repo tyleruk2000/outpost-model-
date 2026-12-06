@@ -5,7 +5,7 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import type { RunInfo } from "../../api/types";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
@@ -84,6 +84,27 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
   const [chosen, setChosen] = useState<{ key: string; token: TokenRef } | null>(null);
   const chosenToken = chosen?.key === key ? chosen.token : null;
   const selection = resolve(turns, chosenToken);
+
+  // The page promises every token's odds. So the first reply that finishes in this view
+  // opens them at its first token, once, unless the person has already set Inspect reply
+  // tokens themselves (ticked, cleared or by Explain this reply). Focus stays where it is.
+  const viewChosen = useRef(false);
+  const wasStreaming = useRef(false);
+  useEffect(() => {
+    const ended = wasStreaming.current && !conversation.streaming;
+    wasStreaming.current = conversation.streaming;
+    if (!ended || viewChosen.current) return;
+    const last = turns.findLastIndex(turn => turn.role === "model");
+    const turn = turns[last];
+    if (turn?.role !== "model" || turn.reply.steps.length === 0) return;
+    viewChosen.current = true;
+    setPlain(false);
+    setChosen({ key, token: { turn: last, step: 0 } });
+  }, [conversation.streaming, turns, key]);
+  const choosePlain = (next: boolean) => {
+    viewChosen.current = true;
+    setPlain(next);
+  };
 
   const datasetId = typeof run.config.dataset_id === "string" ? run.config.dataset_id : null;
   const dataset = useQuery({ ...datasetQuery(datasetId ?? ""), enabled: datasetId !== null });
@@ -166,7 +187,7 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
             </h2>
             <Explained id="chat.view.inspect">
               {control => <label className="chat-conversation__toggle">
-                <input {...control} type="checkbox" checked={!plain} onChange={(event) => setPlain(!event.target.checked)} />
+                <input {...control} type="checkbox" checked={!plain} onChange={(event) => choosePlain(!event.target.checked)} />
                 Inspect reply tokens
               </label>}
             </Explained>
@@ -181,7 +202,7 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
             selection={selection}
             onSelect={(token) => setChosen({ key, token })}
             onExplain={token => {
-              setPlain(false);
+              choosePlain(false);
               setChosen({ key, token });
               explainFocus.current = document.activeElement;
               setExplainRequest(count => count + 1);
