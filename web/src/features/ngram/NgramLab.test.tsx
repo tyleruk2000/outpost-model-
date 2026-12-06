@@ -178,7 +178,7 @@ it("keeps cancellation available during a slow fit poll and ignores its late com
     "POST /api/ngram/jobs/j/cancel": { body: { ...state, state: "cancelled" } },
   }, "/ngram");
   await userEvent.click(await screen.findByRole("button", { name: "Fit counts" }));
-  expect(await screen.findByText(/5 of 10/)).toHaveTextContent("2 contexts");
+  expect(await screen.findByText(/5 of 10/)).toHaveTextContent("2 histories");
   await waitFor(() => expect(polls).toBe(2));
   expectEveryControlExplained();
   await userEvent.click(button("Cancel fit"));

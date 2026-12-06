@@ -334,8 +334,8 @@ export default function TinyLaboratory() {
       <p>Make a model small enough to see every <Link to={guideHref("docs/glossary.md", "parameter-weight")}>weight</Link> (a learned number it calculates with). Save its starting state, train on one real example, then trace how that example changed its next prediction.</p>
       {!id && !required && !!list.data?.runs.length && <nav className="tiny-continue" aria-label="Continue a saved tiny model">
         <h2>Continue a saved model</h2>
-        <p>Open one to carry on from its saved step, or set up a new one below.</p>
-        <ul>{list.data.runs.slice(0, 3).map(r => <li key={r.id}><Link to={`?run=${r.id}`}>{r.dataset} · update {Math.max(r.step, 0)} of {r.horizon}</Link></li>)}</ul>
+        <p>Open one to carry on from its last saved update, or set up a new one below. Lesson run lists every saved model.</p>
+        <ul>{list.data.runs.slice(0, 3).map(r => <li key={r.id}><Link to={`?run=${r.id}`}>{r.dataset} · {Math.max(r.step, 0)} of {r.horizon} planned updates</Link></li>)}</ul>
       </nav>}
       {!id && !required && <div className="tiny-entry">
         <a href="#tiny-model-setup" className={list.data?.runs.length ? "button" : "button button--primary"}>Set up starting weights</a>

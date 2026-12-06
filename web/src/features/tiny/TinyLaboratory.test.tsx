@@ -212,7 +212,7 @@ it("offers saved models to a returning person and keeps the opened one in the ad
     [`/api/tiny-laboratory/runs/${id}`]:{body:r}});
   renderWithApp(<TinyLaboratory />);
   const saved = await screen.findByRole("navigation", {name:"Continue a saved tiny model"});
-  const link = within(saved).getByRole("link", {name:"Red hen · update 8 of 32"});
+  const link = within(saved).getByRole("link", {name:"Red hen · 8 of 32 planned updates"});
   expect(link).toHaveAttribute("href", `/?run=${id}`);
   fireEvent.click(link);
   await waitFor(() => expect(screen.getByLabelText("Lesson run")).toHaveValue(id));

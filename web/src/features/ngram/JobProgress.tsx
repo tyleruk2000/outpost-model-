@@ -89,7 +89,7 @@ export function JobProgress<R>({ job, action, retry }: { job: ReturnType<typeof 
     <div role="status" ref={notice} tabIndex={-1}>{job.busy && !s && "Waiting for the lab…"}
       {s && <>{stages[s.stage] ?? s.stage.replaceAll("_", " ")} · {s.state} · {s.elapsed_seconds.toFixed(2)} s
         {s.total > 0 && <> · {s.done.toLocaleString()} of {s.total.toLocaleString()} <progress value={s.done} max={s.total} aria-label={stages[s.stage] ?? s.stage} /></>}
-        {s.contexts !== undefined && <> · {s.contexts.toLocaleString()} contexts · {s.pairs?.toLocaleString()} distinct pairs</>}
+        {s.contexts !== undefined && <> · {s.contexts.toLocaleString()} histories · {s.pairs?.toLocaleString()} distinct pairs</>}
       </>}
     </div>
     {job.busy && (action === "fit"
