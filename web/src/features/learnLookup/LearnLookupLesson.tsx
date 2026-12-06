@@ -37,8 +37,10 @@ const STAGE_TITLES: Record<string, string> = {
   asking_after: "Asking again after the note changed", saving: "Saving the record",
 };
 
-export const ms = (value: number) => value >= 10_000 ? `${formatCount(Math.round(value / 1000))} s`
-  : value >= 1000 ? `${(Math.round(value / 100) / 10).toLocaleString("en-GB")} s` : `${formatCount(Math.round(value))} ms`;
+export const ms = (value: number) => value >= 120_000 ? `${Math.floor(value / 60_000)} min ${Math.round((value % 60_000) / 1000)} s`
+  : value >= 10_000 ? `${formatCount(Math.round(value / 1000))} s`
+  : value >= 1000 ? `${(Math.round(value / 100) / 10).toLocaleString("en-GB")} s`
+  : value >= 10 ? `${formatCount(Math.round(value))} ms` : `${(Math.round(value * 10) / 10).toLocaleString("en-GB")} ms`;
 const short = (sha: string) => sha.slice(0, 12);
 
 export function LearnLookupLesson() {
@@ -199,7 +201,7 @@ function Paths({ record, overview }: { record?: RunRecord; overview: Overview })
       { label: "Training", visual: "adjust", why: "Each update nudges every weight so the next character of the notes becomes more likely.",
         detail: trained?.training ? `${formatCount(trained.training.steps)} updates in ${ms(trained.training.wall_ms)}` : `${formatCount(overview.recipe.notes_steps)} updates` },
       { label: "Changed weights", visual: "layers", why: "The notes now exist only as changes to these numbers.",
-        detail: trained ? `${formatCount(trained.parameters)} weights, ${formatBytes(trained.bytes)}; SHA-256 ${short(trained.sha256)} (base ${short(trained.started_from ?? "")})` : "A new copy of the weights" },
+        detail: trained ? `${formatCount(trained.parameters)} weights, ${formatBytes(trained.bytes)}; fingerprint (SHA-256 of the weights) ${short(trained.sha256)}, started from the base’s ${short(trained.started_from ?? "")}` : "A new copy of the weights" },
       { label: "Answer", visual: "chat", why: "The question alone goes in; nothing from the notes is in the input.",
         detail: tuned ? `“${question}” → “${tuned.check.read || "(nothing)"}”` : question },
     ]} />
@@ -210,7 +212,7 @@ function Paths({ record, overview }: { record?: RunRecord; overview: Overview })
       { label: "Input", visual: "append", why: "The chosen note’s text is placed before the question.",
         detail: servers ? `${formatCount(servers.answer.input_tokens)} input tokens, passage included` : "Instructions, passage [1], question" },
       { label: "Unchanged model", visual: "layers", why: "The base model’s weights are not touched.",
-        detail: record ? `Base SHA-256 ${short(record.models.base.sha256)}, ${record.base_unchanged ? "the same after answering" : "CHANGED (unexpected)"}` : "The base model" },
+        detail: record ? `Base fingerprint (SHA-256 of the weights) ${short(record.models.base.sha256)}, ${record.base_unchanged ? "the same after answering" : "changed, which should not happen"}` : "The base model" },
       { label: "Answer", visual: "chat", why: "It can only use the note if it learned to read passages.",
         detail: servers ? `“${servers.check.read || "(nothing)"}”` : "" },
     ]} />
@@ -287,12 +289,14 @@ function Results({ record, overview }: { record: RunRecord; overview: Overview }
   const changedAfter = (arm: ArmId) => record.after.find(item => item.arm === arm && item.kind === "changed");
   return <>
     <p className="section__note">Saved {formatDate(record.created_at)} · {record.machine.system} {record.machine.machine}, {record.machine.device},
-      PyTorch {record.machine.torch}, {record.machine.torch_threads} threads · {ms(record.timing.wall_ms)} in all. Times were measured
+      PyTorch {record.machine.torch}, {record.machine.torch_threads} {record.machine.torch_threads === 1 ? "thread" : "threads"} · {ms(record.timing.wall_ms)} in all. Times were measured
       while anything else on this computer was also running.</p>
     <SummaryStrip label="Right answers by arm, snapshot 1" items={overview.before.map(arm => {
       const { right, total } = tally(record.before, arm);
       return { label: overview.arms[arm].title, value: `${right} of ${total}`, detail: `right; notes in ${overview.arms[arm].notes_in}` };
     })} />
+
+    <Notice record={record} overview={overview} />
 
     <h3>Every answer, snapshot 1</h3>
     <p className="section__note">Each cell is a saved answer: ✓ right, ✗ wrong, ? could not check, then the text that was read.
@@ -312,6 +316,29 @@ function Results({ record, overview }: { record: RunRecord; overview: Overview }
     <Costs record={record} overview={overview} />
     <LossCharts record={record} />
   </>;
+}
+
+/** Plain sentences computed from the record: what the person's own run shows. */
+function Notice({ record, overview }: { record: RunRecord; overview: Overview }) {
+  const answerable = overview.questions.filter(item => item.kind !== "absent").map(item => item.id);
+  const count = (arm: ArmId, ids: string[]) => record.before.filter(row => row.arm === arm && ids.includes(row.question_id) && row.check.verdict === "right").length;
+  const absent = overview.questions.filter(item => item.kind === "absent").map(item => item.id);
+  const looked = record.before.filter(row => row.arm === "retrieval" && answerable.includes(row.question_id));
+  const held = looked.filter(row => row.search?.chosen[0]?.text.includes(row.check.expected));
+  const used = held.filter(row => row.check.verdict === "right");
+  const changed = record.after.filter(row => row.kind === "changed");
+  const said = (arm: ArmId) => changed.find(row => row.arm === arm)?.check.read ?? "—";
+  return <div className="ll-notice">
+    <h3>What your run shows</h3>
+    <ul>
+      {overview.before.map(arm => <li key={arm}><strong>{overview.arms[arm].title}</strong>: {count(arm, answerable)} of {answerable.length} questions
+        the notes answer, and {count(arm, absent)} of {absent.length} they do not.</li>)}
+      <li>In {held.length} of {looked.length} answerable questions the note the search put into D’s input held the right answer; the model
+        wrote that answer in {used.length} of them. A passage helps only if the model reads it.</li>
+      <li>After the note changed to 5 servers: C (trained on the old note) wrote “{said("trained")}”, D (searching the new note) wrote
+        “{said("retrieval")}”, and the base retrained on the new note wrote “{said("retrained")}”.</li>
+    </ul>
+  </div>;
 }
 
 function Matrix({ rows, arms, overview, part, selected, onChoose }: { rows: Row[]; arms: ArmId[]; overview: Overview; part: "before" | "after";
@@ -382,7 +409,8 @@ function Detail({ row, overview }: { row: Row; overview: Overview }) {
     </>}
     <h4>The exact input, and what came back</h4>
     <pre className="ll-text" tabIndex={0} aria-label="The exact input text">{row.prompt}<mark className="ll-output">{row.answer.output}</mark></pre>
-    <p className="section__note">The highlighted part is what the model wrote. Only the text up to the first line break is checked: {question.rule}</p>
+    <p className="section__note">The highlighted part is what the model wrote. Only the text up to the first line break is checked.</p>
+    <details className="kb-details"><summary>The whole checking rule</summary><p>{row.check.rule}</p></details>
   </>;
 }
 
@@ -402,12 +430,11 @@ function Costs({ record, overview }: { record: RunRecord; overview: Overview }) 
           <th scope="col" className="data-table__num">Mean input tokens</th><th scope="col" className="data-table__num">Mean answer time</th></tr></thead>
         <tbody>{overview.before.map(arm => {
           const m = model(arm);
-          const own = arm === "base" || arm === "retrieval" ? null : m.training;
           return <tr key={arm}>
             <th scope="row">{overview.arms[arm].title}</th>
             <td>{overview.arms[arm].notes_in === "weights" ? "into the weights" : overview.arms[arm].notes_in === "input" ? "into the input, each question" : "nowhere"}</td>
-            <td className="data-table__num">{own ? formatCount(own.steps) : "none of its own"}</td>
-            <td className="data-table__num">{own ? ms(own.wall_ms) : "none of its own"}</td>
+            <td className="data-table__num">{arm === "retrieval" ? "none (uses B)" : m.training ? formatCount(m.training.steps) : "—"}</td>
+            <td className="data-table__num">{arm === "retrieval" ? "none (uses B)" : m.training ? ms(m.training.wall_ms) : "—"}</td>
             <td className="data-table__num">{formatBytes(m.bytes)}{arm === "retrieval" ? " (shared with B)" : ""}</td>
             <td className="data-table__num">{formatCount(Math.round(average(arm, row => row.answer.input_tokens)))}</td>
             <td className="data-table__num">{ms(average(arm, row => row.answer.wall_ms))}</td>

@@ -82,3 +82,7 @@
 
 .ll-questions th[scope="row"] { min-inline-size: 10rem; font-weight: var(--weight-regular); }
 .ll-questions td:last-child { min-inline-size: 12rem; }
+
+.ll-notice { padding: var(--space-3) var(--space-4); border: var(--line-width) solid var(--section-line); border-radius: var(--radius-md); background: var(--section-wash); }
+.ll-notice h3 { margin: 0 0 var(--space-2); }
+.ll-notice ul { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-1); }

@@ -61,6 +61,12 @@ it("shows a saved comparison: every answer, the change, costs, and the chosen an
   await waitFor(() => expect(chosen).toHaveFocus());
   expect(within(chosen).getByLabelText("The exact input text").textContent).toBe(row.prompt + row.answer.output);
   expect(screen.getByRole("table", { name: "Cost of each arm, measured in this run" })).toBeVisible();
+  // The notice is computed from the record: the passage held the answer for every answerable question here.
+  const looked = record.before.filter(item => item.arm === "retrieval" && item.kind !== "absent");
+  const held = looked.filter(item => item.search?.chosen[0]?.text.includes(item.check.expected));
+  const used = held.filter(item => item.check.verdict === "right");
+  expect(screen.getByText(`In ${held.length} of ${looked.length} answerable questions`, { exact: false }))
+    .toHaveTextContent(`the model wrote that answer in ${used.length} of them.`);
   expectEveryControlExplained();
 });
 
