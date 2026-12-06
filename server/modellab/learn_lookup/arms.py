@@ -33,15 +33,21 @@ class Recipe:
     n_layer: int = 4
     n_head: int = 4
     n_embd: int = 128
-    block_size: int = 128
+    # 256 characters holds a whole practice piece (instructions, passage, question and
+    # answer, about 150), so most training windows that contain an answer also contain
+    # the passage it was read from.
+    block_size: int = 256
     practice_items: int = 3000
     practice_seed: int = 0
     base_steps: int = 1500
-    base_batch: int = 32
+    base_batch: int = 16
     base_rate: float = 3e-3
     notes_steps: int = 150
     notes_batch: int = 8
     notes_rate: float = 1e-3
+    # Windows of the notes are shorter than the model's context, so each update reads a
+    # different stretch of the 267-character notes rather than all of it in one place.
+    notes_window: int = 64
     scratch_rate: float = 3e-3
     weight_decay: float = 0.1
     grad_clip: float = 1.0
@@ -92,12 +98,14 @@ def parameters(model: GPT) -> int:
 
 
 def train(model: GPT, ids: list[int], *, steps: int, batch: int, rate: float, recipe: Recipe, seed: int,
-          check_stop: Callable[[], None], progress: Callable[[int], None]) -> dict:
+          window: int, check_stop: Callable[[], None], progress: Callable[[int], None]) -> dict:
     """Next-token training on `ids` for `steps` updates; returns what was measured.
 
-    Each update reads `batch` random windows of `block_size` tokens and their targets,
+    Each update reads `batch` random windows of `window` tokens and their targets,
     the same tokens shifted one place (training/loop.py get_batch), then takes one
     AdamW step at a constant rate."""
+    if len(ids) <= window:
+        raise ValueError(f"The training text has {len(ids)} tokens; a window needs more than {window}.")
     data = torch.tensor(ids)  # (N,)
     generator = torch.Generator().manual_seed(seed)
     optimiser = make_optimiser(model, rate, recipe.weight_decay)
@@ -105,13 +113,13 @@ def train(model: GPT, ids: list[int], *, steps: int, batch: int, rate: float, re
     losses, wall, cpu = [], time.perf_counter(), time.process_time()
     for step in range(1, steps + 1):
         check_stop()
-        inputs, targets = get_batch(data, batch, recipe.block_size, generator)  # (B, T), (B, T)
+        inputs, targets = get_batch(data, batch, window, generator)  # (B, T), (B, T)
         loss, _ = training_step(model, optimiser, inputs, targets, rate, recipe.grad_clip)
         if step % LOSS_EVERY == 0 or step in (1, steps):
             losses.append([step, loss])
         progress(step)
     model.eval()
-    return {"steps": steps, "batch": batch, "rate": rate, "tokens_seen": steps * batch * recipe.block_size,
+    return {"steps": steps, "batch": batch, "rate": rate, "window": window, "tokens_seen": steps * batch * window,
             "text_tokens": len(ids), "losses": losses,
             "wall_ms": (time.perf_counter() - wall) * 1000, "process_cpu_ms": (time.process_time() - cpu) * 1000}
 

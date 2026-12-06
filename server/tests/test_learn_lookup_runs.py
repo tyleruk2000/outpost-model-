@@ -9,7 +9,7 @@ from modellab.learn_lookup.runs import compare
 from modellab.tuning.chat_assets import COLLECTION
 from modellab.tuning.chat_lesson_contract import ASSET_REVISION
 
-TINY = arms.Recipe(n_layer=1, n_head=2, n_embd=16, block_size=128, practice_items=60, base_steps=6, base_batch=4,
+TINY = arms.Recipe(n_layer=1, n_head=2, n_embd=16, block_size=128, notes_window=16, practice_items=60, base_steps=6, base_batch=4,
                    notes_steps=4, notes_batch=2, max_new_tokens=6)
 
 

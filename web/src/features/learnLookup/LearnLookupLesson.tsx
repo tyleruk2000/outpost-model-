@@ -233,8 +233,8 @@ function RunExplanation({ overview, lastMs }: { overview: Overview; lastMs?: num
       <dl className="ll-recipe">
         <div><dt>Model shape</dt><dd>{r.n_layer} layers, {r.n_head} heads, width {r.n_embd}, context {formatCount(r.block_size)} tokens</dd></div>
         <div><dt>Tokeniser</dt><dd>One token per character, built from the training texts</dd></div>
-        <div><dt>Base training</dt><dd>{formatCount(r.base_steps)} updates of {r.base_batch} windows, learning rate {formatLearningRate(r.base_rate)}, {formatCount(r.practice_items)} practice pieces (seed {r.practice_seed})</dd></div>
-        <div><dt>Notes training</dt><dd>{formatCount(r.notes_steps)} updates of {r.notes_batch} windows; learning rate {formatLearningRate(r.notes_rate)} from the base, {formatLearningRate(r.scratch_rate)} from scratch</dd></div>
+        <div><dt>Base training</dt><dd>{formatCount(r.base_steps)} updates of {r.base_batch} windows of {formatCount(r.block_size)} characters, learning rate {formatLearningRate(r.base_rate)}, {formatCount(r.practice_items)} practice pieces (seed {r.practice_seed})</dd></div>
+        <div><dt>Notes training</dt><dd>{formatCount(r.notes_steps)} updates of {r.notes_batch} windows of {formatCount(r.notes_window)} characters; learning rate {formatLearningRate(r.notes_rate)} from the base, {formatLearningRate(r.scratch_rate)} from scratch</dd></div>
         <div><dt>Retrieval</dt><dd>BM25 over whole notes, the top {r.passages} placed in the input</dd></div>
         <div><dt>Answers</dt><dd>Greedy (the most likely character each time), up to {r.max_new_tokens} characters or a line break</dd></div>
       </dl>

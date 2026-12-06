@@ -10,7 +10,7 @@ export interface Question { id: string; kind: Kind; text: string; expected: Reco
   check: { type: string } }
 export interface Recipe {
   n_layer: number; n_head: number; n_embd: number; block_size: number; practice_items: number; practice_seed: number;
-  base_steps: number; base_batch: number; base_rate: number; notes_steps: number; notes_batch: number; notes_rate: number;
+  base_steps: number; base_batch: number; base_rate: number; notes_steps: number; notes_batch: number; notes_rate: number; notes_window: number;
   scratch_rate: number; weight_decay: number; grad_clip: number; seed: number; passages: number; max_new_tokens: number;
 }
 export interface Arm { title: string; weights: string; notes_in: "weights" | "input" | "nowhere" }
@@ -36,7 +36,7 @@ export interface Overview {
   qwen: Qwen;
 }
 
-export interface Training { steps: number; batch: number; rate: number; tokens_seen: number; text_tokens: number;
+export interface Training { steps: number; batch: number; rate: number; window: number; tokens_seen: number; text_tokens: number;
   losses: [number, number][]; wall_ms: number; process_cpu_ms: number }
 export interface ModelRecord { sha256: string; bytes: number; parameters: number; started_from: string | null;
   training: Training | null; initial_sha256?: string }

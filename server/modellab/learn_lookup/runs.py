@@ -200,20 +200,20 @@ def compare(recipe: arms.Recipe, *, check_stop, stage) -> dict:
     base = arms.new_model(recipe, vocab, recipe.seed)
     initial, _ = arms.weights_digest(base)
     base_training = arms.train(base, tok.encode(practice), steps=recipe.base_steps, batch=recipe.base_batch,
-                               rate=recipe.base_rate, recipe=recipe, seed=recipe.seed, check_stop=check_stop,
+                               rate=recipe.base_rate, recipe=recipe, seed=recipe.seed, window=recipe.block_size, check_stop=check_stop,
                                progress=lambda step: stage("base", step, recipe.base_steps))
     base_digest, _ = arms.weights_digest(base)
 
     stage("scratch", 0, recipe.notes_steps)
     scratch = arms.new_model(recipe, vocab, recipe.seed + 1)
     scratch_training = arms.train(scratch, tok.encode(notes[1]), steps=recipe.notes_steps, batch=recipe.notes_batch,
-                                  rate=recipe.scratch_rate, recipe=recipe, seed=recipe.seed + 1, check_stop=check_stop,
+                                  rate=recipe.scratch_rate, recipe=recipe, seed=recipe.seed + 1, window=recipe.notes_window, check_stop=check_stop,
                                   progress=lambda step: stage("scratch", step, recipe.notes_steps))
 
     stage("trained", 0, recipe.notes_steps)
     trained = arms.copy_model(base)
     trained_training = arms.train(trained, tok.encode(notes[1]), steps=recipe.notes_steps, batch=recipe.notes_batch,
-                                  rate=recipe.notes_rate, recipe=recipe, seed=recipe.seed + 2, check_stop=check_stop,
+                                  rate=recipe.notes_rate, recipe=recipe, seed=recipe.seed + 2, window=recipe.notes_window, check_stop=check_stop,
                                   progress=lambda step: stage("trained", step, recipe.notes_steps))
 
     stage("asking")
@@ -225,7 +225,7 @@ def compare(recipe: arms.Recipe, *, check_stop, stage) -> dict:
     stage("retrained", 0, recipe.notes_steps)
     retrained = arms.copy_model(base)
     retrained_training = arms.train(retrained, tok.encode(notes[2]), steps=recipe.notes_steps, batch=recipe.notes_batch,
-                                    rate=recipe.notes_rate, recipe=recipe, seed=recipe.seed + 2, check_stop=check_stop,
+                                    rate=recipe.notes_rate, recipe=recipe, seed=recipe.seed + 2, window=recipe.notes_window, check_stop=check_stop,
                                     progress=lambda step: stage("retrained", step, recipe.notes_steps))
     stage("asking_after")
     index_started = perf_counter()
