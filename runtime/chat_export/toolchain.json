@@ -1,0 +1,24 @@
+{
+ "approved": "The owner approved this one download on 6 December 2026: llama.cpp's source at one release tag, kept in tools/llama.cpp, nothing installed system-wide.",
+ "llama_cpp": {
+  "url": "https://github.com/ggml-org/llama.cpp",
+  "release": "https://github.com/ggml-org/llama.cpp/releases/tag/v1.1.1",
+  "tag": "v1.1.1",
+  "published": "2026-12-04T08:21:49Z",
+  "commit": "1579b02545274244eb159d204218d8dfab37baf0",
+  "clone": "git clone --depth 1 --branch v1.1.1 https://github.com/ggml-org/llama.cpp tools/llama.cpp",
+  "checkout_kib": 249256,
+  "licence": "MIT",
+  "licence_sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d",
+  "converter_sha256": "e816a9d7a0d10433009a2fa594e95e8d942f5ba5a40a57d3747708bd43884133",
+  "converter_digest": "d1c0d4f9161903c5a97a2f723045ea9ba87b2028d03863797b80304bef06f201",
+  "converter_files": 154,
+  "gguf_py_version": "0.19.0"
+ },
+ "reference_build": {
+  "configure": ["-DCMAKE_BUILD_TYPE=Release", "-DGGML_CCACHE=OFF", "-DGGML_METAL=OFF", "-DGGML_BLAS=OFF", "-DGGML_CPU_KLEIDIAI=OFF", "-DGGML_OPENMP=OFF", "-DLLAMA_BUILD_TESTS=OFF", "-DLLAMA_BUILD_TOOLS=OFF", "-DLLAMA_BUILD_EXAMPLES=OFF", "-DLLAMA_BUILD_SERVER=OFF", "-DLLAMA_BUILD_APP=OFF", "-DLLAMA_BUILD_COMMON=OFF", "-DLLAMA_USE_PREBUILT_UI=OFF", "-DLLAMA_OPENSSL=OFF", "-DBUILD_SHARED_LIBS=ON"],
+  "target": "llama",
+  "build_folder": "build-cpu",
+  "note": "Configured and built under sandbox-exec with all network access denied, so nothing could be fetched."
+ }
+}
