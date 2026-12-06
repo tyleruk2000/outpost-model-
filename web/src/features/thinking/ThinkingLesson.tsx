@@ -1,0 +1,268 @@
+/**
+ * Thinking on and off: one authored question asked of a local Ollama model both ways,
+ * shown as saved evidence. Nothing contacts Ollama until the person presses a button.
+ */
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { ApiError } from "../../api/client";
+import { CodeExcerpt } from "../../components/CodeExcerpt";
+import { Explained } from "../../components/ControlHelp";
+import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { connect, overviewKey, overviewQuery, readJob, runQuery, startRun, stopJob,
+  type Connection, type InstalledModel, type Job, type Overview, type RunRecord, type RunSummary } from "./api";
+import { ArmColumn, armTitle, TemplateLines } from "./Evidence";
+import "./thinking.css";
+
+export const thinkingGuide = "/guides/thinking-models";
+
+export function ThinkingLesson() {
+  const overview = useQuery(overviewQuery);
+  if (overview.isPending) return <Loading label="Opening the thinking lesson" />;
+  if (overview.isError) return <ErrorState error={overview.error} retry={() => void overview.refetch()} />;
+  return <Lesson overview={overview.data} />;
+}
+
+const ms = (value: number | null) => value == null ? "—" : `${Math.round(value).toLocaleString("en-GB")} ms`;
+
+function Lesson({ overview }: { overview: Overview }) {
+  const client = useQueryClient();
+  const [questionId, setQuestion] = useState(overview.questions[0]?.id ?? "");
+  const [modelKey, setModel] = useState("");
+  const [jobId, setJob] = useState(overview.active?.id ?? "");
+  const [shown, setShown] = useState<{ on?: string; off?: string }>({});
+  const link = useMutation({ mutationFn: connect });
+  const connection = link.data;
+  const model = connection?.models.find(item => `${item.model}@${item.digest}` === modelKey);
+  const question = overview.questions.find(item => item.id === questionId);
+  const start = useMutation({ mutationFn: startRun, onSuccess: job => { setJob(job.id); client.setQueryData(["thinking", "job", job.id], job); } });
+  const job = useQuery({
+    queryKey: ["thinking", "job", jobId], queryFn: () => readJob(jobId), enabled: !!jobId,
+    refetchInterval: query => query.state.data && !["running", "stopping"].includes(query.state.data.state) ? false : 400,
+  });
+  const stop = useMutation({ mutationFn: stopJob, onSuccess: next => client.setQueryData(["thinking", "job", next.id], next) });
+  const running = !!job.data && ["running", "stopping"].includes(job.data.state);
+  const finished = job.data && !running ? job.data : undefined;
+
+  useEffect(() => {
+    if (!finished) return;
+    if (finished.run_id) setShown(old => ({ ...old, [finished.think ? "on" : "off"]: finished.run_id! }));
+    void client.invalidateQueries({ queryKey: overviewKey });
+  }, [client, finished?.id, finished?.state]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const latest = (think: boolean) => overview.runs.find(run => run.question_id === questionId && run.think === think
+    && (!model || run.model === model.model && run.digest === model.digest))?.id;
+  const onId = shown.on && overview.runs.some(run => run.id === shown.on && run.question_id === questionId) ? shown.on : latest(true);
+  const offId = shown.off && overview.runs.some(run => run.id === shown.off && run.question_id === questionId) ? shown.off : latest(false);
+  const onRun = useQuery(runQuery(onId ?? ""));
+  const offRun = useQuery(runQuery(offId ?? ""));
+  const run = (think: boolean) => model && question && start.mutate({ question_id: question.id, model: model.model, digest: model.digest, think });
+  const blocked = !model ? "Connect and choose an installed model first." : !connection?.local_only_attested
+    ? "Runs are refused until Model lab is started with MODELLAB_OLLAMA_LOCAL_ONLY=1 (see below)."
+    : running ? "A run is going. Wait for it or stop it." : null;
+
+  return <div className="kb-stack thinking">
+    <section className="kb-panel">
+      <div className="kb-head"><h2>Thinking on and off</h2><Link to={thinkingGuide}>Thinking models guide</Link></div>
+      <p>Some models write a section of text before their answer, often called thinking or reasoning. Here you ask one installed
+        local model the same question twice, once with that section switched on and once with it off, and compare what came back,
+        how many tokens it took, how long it took and whether the answer was right.</p>
+      <p>The thinking text is output: the model writes it token by token, like the answer, and then reads it while writing the
+        answer. It is not a record of the calculation inside the model, and it can give a reason that is not the real one
+        (Turpin and others, 2023). The screen shows what came back; it cannot show why.</p>
+    </section>
+
+    <section className="kb-panel" aria-labelledby="thinking-connect">
+      <h2 id="thinking-connect">1. Connect to the local model</h2>
+      <p className="section__note">Asks the Ollama service on this computer for its installed models and their chat templates.
+        It sends no question. Opening this page contacted nothing.</p>
+      <Explained action="thinking.ollama.connect">
+        {control => <button {...control} type="button" className="button" disabled={link.isPending || running}
+          onClick={() => link.mutate()}>Connect to local Ollama</button>}
+      </Explained>
+      {link.isPending && <Loading label="Asking the local Ollama for its models" />}
+      {link.isError && <><ErrorState error={link.error} retry={() => link.mutate()} />
+        <p className="section__note">If Ollama is not running, start it on this computer (for example <code>ollama serve</code>), then try again.</p></>}
+      {connection && <ConnectionView connection={connection} modelKey={modelKey} onModel={setModel} disabled={running} />}
+    </section>
+
+    <section className="kb-panel" aria-labelledby="thinking-question">
+      <h2 id="thinking-question">2. Choose a question</h2>
+      {!overview.questions.length ? <Empty title="No questions" hint="The lesson’s question file is empty." /> : <>
+        <Explained id="thinking.run.question">
+          {control => <label className="kb-single-field">Question<select {...control} value={questionId} disabled={running}
+            onChange={event => { setQuestion(event.target.value); setShown({}); }}>
+            {overview.questions.map(item => <option key={item.id} value={item.id}>{item.text}</option>)}
+          </select></label>}
+        </Explained>
+        {question && <dl className="thinking-question">
+          <div><dt>Kind</dt><dd>{question.kind}</dd></div>
+          <div><dt>Expected answer</dt><dd>{question.expected}</dd></div>
+          <div><dt>How it is checked</dt><dd>{question.check.rule}</dd></div>
+          <div><dt>Why it is here</dt><dd>{question.why}</dd></div>
+        </dl>}
+      </>}
+    </section>
+
+    <section className="kb-panel" aria-labelledby="thinking-run">
+      <h2 id="thinking-run">3. Ask it both ways</h2>
+      <p className="section__note">Both runs use the same settings: at most {overview.settings.max_new_tokens.toLocaleString("en-GB")} output
+        tokens, a {overview.settings.num_ctx.toLocaleString("en-GB")}-token window and seed {overview.settings.seed}. Temperature,
+        top-k and top-p are not sent, so Ollama uses the model’s own defaults. The only difference is Ollama’s <code>think</code> field.</p>
+      <div className="kb-actions">
+        <Explained action="thinking.run.with">
+          {control => <button {...control} type="button" className="button button--primary" disabled={!!blocked || start.isPending}
+            onClick={() => run(true)}>Run with thinking</button>}
+        </Explained>
+        <Explained action="thinking.run.without">
+          {control => <button {...control} type="button" className="button" disabled={!!blocked || start.isPending}
+            onClick={() => run(false)}>Run without thinking</button>}
+        </Explained>
+      </div>
+      {blocked && <p className="section__note">{blocked}</p>}
+      {start.isError && <ErrorState error={start.error} />}
+      {job.isError && <ErrorState error={job.error} retry={() => void job.refetch()} />}
+      {job.data && <LiveJob job={job.data} onStop={() => stop.mutate(job.data!.id)} stopping={stop.isPending} />}
+      {stop.isError && <ErrorState error={stop.error} />}
+    </section>
+
+    <section className="kb-panel" aria-labelledby="thinking-compare">
+      <h2 id="thinking-compare">4. Compare the two answers</h2>
+      <p className="section__note">The latest saved run of this question each way{model ? ` with ${model.model}` : ""}. Choose another
+        from the saved runs below. Each column shows the saved record, not a new run.</p>
+      <div className="thinking-arms">
+        {[{ think: true, id: onId, query: onRun }, { think: false, id: offId, query: offRun }].map(({ think, id, query }) =>
+          id && query.isPending ? <Loading key={String(think)} label={`Opening the run ${armTitle(think).toLowerCase()}`} />
+            : query.isError ? <ErrorState key={String(think)} error={query.error} retry={() => void query.refetch()} />
+              : <ArmColumn key={String(think)} think={think} record={id ? query.data : undefined} settings={overview.settings} />)}
+      </div>
+      <Notice on={onRun.data} off={offRun.data} />
+    </section>
+
+    <section className="kb-panel" aria-labelledby="thinking-template">
+      <h2 id="thinking-template">5. How the chat template switches thinking</h2>
+      <TemplateView model={connection ? model : undefined} connected={!!connection} overview={overview}
+        prompts={[onRun.data, offRun.data]} />
+    </section>
+
+    <SavedRuns runs={overview.runs} questions={overview.questions} onShow={item => setShown(old => ({ ...old, [item.think ? "on" : "off"]: item.id }))}
+      onQuestion={setQuestion} />
+
+    <section className="kb-panel" aria-labelledby="thinking-code">
+      <h2 id="thinking-code">The code that does it</h2>
+      <p className="section__note">How the lab times each piece of the reply, and how it finds the template lines that switch thinking.</p>
+      <CodeExcerpt name="thinking_run" />
+      <CodeExcerpt name="thinking_template" />
+    </section>
+  </div>;
+}
+
+function ConnectionView({ connection, modelKey, onModel, disabled }: { connection: Connection; modelKey: string; onModel: (key: string) => void; disabled: boolean }) {
+  return <>
+    <p className="kb-wrap">Ollama {connection.version} · <code>{connection.endpoint}</code></p>
+    {!connection.local_only_attested && <p className="note">Runs are disabled until the operator configures Ollama with cloud
+      features off and starts Model lab with <code>MODELLAB_OLLAMA_LOCAL_ONLY=1</code>. Reading the list and templates still works.</p>}
+    {!connection.models.length ? <Empty title="No eligible installed models" hint="Install a local model from the Ollama terminal, then connect again." />
+      : <Explained id="thinking.run.model">
+        {control => <label className="kb-single-field">Installed Ollama model<select {...control} value={modelKey} disabled={disabled}
+          onChange={event => onModel(event.target.value)}>
+          <option value="">Choose an installed model</option>
+          {connection.models.map(item => <option key={item.model + item.digest} value={`${item.model}@${item.digest}`}>
+            {item.model}{item.thinking ? "" : " (no thinking capability)"}</option>)}
+        </select></label>}
+      </Explained>}
+    {connection.listing_truncated && <p className="section__note">Only the first 32 installed models are listed.</p>}
+  </>;
+}
+
+function LiveJob({ job, onStop, stopping }: { job: Job; onStop: () => void; stopping: boolean }) {
+  const running = job.state === "running" || job.state === "stopping";
+  return <div className="thinking-live" role="status" aria-live="polite">
+    <p><strong>{armTitle(job.think)}</strong> · {job.state === "running" ? "running" : job.state === "stopping" ? "stopping"
+      : job.state === "complete" ? "finished and saved" : job.state === "stopped" ? "stopped" : "failed"}
+      {job.elapsed_ms != null && running && <> · {ms(job.elapsed_ms)} since the request was sent · {job.pieces} pieces</>}</p>
+    {job.error && <ErrorState error={new ApiError({ status: 0, code: job.error.code, message: job.error.message, hint: job.error.hint })} />}
+    {job.error?.code === "ollama_connection" && <p className="section__note">Ollama did not answer. Check that it is running on this computer.</p>}
+    {running && <>
+      {job.thinking && <pre className="thinking-text thinking-text--thinking thinking-text--live" tabIndex={0} aria-label="Thinking text so far">{job.thinking}</pre>}
+      {job.content && <pre className="thinking-text thinking-text--live" tabIndex={0} aria-label="Answer text so far">{job.content}</pre>}
+      <Explained action="thinking.run.stop">
+        {control => <button {...control} type="button" className="button" disabled={stopping || job.state === "stopping"} onClick={onStop}>Stop this run</button>}
+      </Explained>
+    </>}
+  </div>;
+}
+
+function Notice({ on, off }: { on: RunRecord | undefined; off: RunRecord | undefined }) {
+  if (!on?.reply.metrics || !off?.reply.metrics || !on.check || !off.check) return <p className="section__note">
+    When both columns hold finished runs, a summary of the difference appears here.</p>;
+  const extra = (on.reply.metrics.eval_count ?? 0) - (off.reply.metrics.eval_count ?? 0);
+  const verdict = on.check.right === off.check.right ? (on.check.right ? "Both answers were right" : "Both answers were wrong")
+    : on.check.right ? "Only the answer with thinking was right" : "Only the answer without thinking was right";
+  return <p className="thinking-summary"><strong>In these two saved runs:</strong> {verdict}. With thinking, Ollama counted {extra.toLocaleString("en-GB")} more
+    output tokens and the first answer piece arrived after {ms(on.timing.first_answer_ms)} instead of {ms(off.timing.first_answer_ms)}.
+    One run each way is one sample: with sampling on, the same question can come out differently next time.</p>;
+}
+
+function TemplateView({ model, connected, overview, prompts }: { model: InstalledModel | undefined; connected: boolean;
+  overview: Overview; prompts: (RunRecord | undefined)[] }) {
+  const written = prompts.filter((record): record is RunRecord => !!record?.rendered_prompt);
+  return <>
+    <p>A chat model reads one stream of text. Ollama builds it from the messages using the model’s chat template, and turns the
+      <code>think</code> field into text in that stream. Ollama does not return the text it built, so the lab writes it out from the
+      template it checked (Qwen3’s, read from this computer’s Ollama).</p>
+    {!connected ? <Empty title="Template not read yet" hint="Connect to the local model to read its chat template from Ollama’s /api/show." />
+      : !model ? <Empty title="No model chosen" hint="Choose an installed model to see its template." />
+        : !model.template_lines ? <Empty title="No template returned" hint="Ollama returned no template for this model, or one larger than the lab keeps (16 KiB)." />
+          : <>
+            <p className="section__note">{model.model} · template sha256 <code>{model.template_sha256?.slice(0, 12)}</code> ·
+              {model.thinking ? " lists the thinking capability" : " does not list the thinking capability"}. Marked lines decide thinking.</p>
+            <TemplateLines lines={model.template_lines} marks={overview.marks} />
+            {!model.renders && <p className="note">The lab writes out the prompt only for the template it checked. This one is shown with its
+              thinking lines marked, but the text it makes is not written out.</p>}
+          </>}
+    <h3>The text the template made</h3>
+    {!written.length ? <p className="section__note">Run the question to see the exact text written out for each choice.</p>
+      : written.map(record => <div key={record.id}>
+        <p><strong>{armTitle(record.think)}</strong> · Ollama read {record.reply.metrics?.prompt_eval_count?.toLocaleString("en-GB") ?? "an unreported number of"} prompt tokens
+          (<code>prompt_eval_count</code>).</p>
+        <pre className="thinking-text" tabIndex={0} aria-label={`${armTitle(record.think)}: rendered prompt`}>{record.rendered_prompt}</pre>
+      </div>)}
+    <p className="section__note">With thinking on, the template adds <code> /think</code> to the question and leaves the reply open; the
+      model writes its own <code>&lt;think&gt;</code> section, which Ollama returns separately as <code>message.thinking</code>. With it
+      off, the template adds <code> /no_think</code> and starts the reply with an empty <code>&lt;think&gt;</code> section, so the
+      model’s first words are already past it. The Qwen3 technical report (section 4.3) describes both: the two switches, and an
+      empty thinking section kept in replies trained without thinking.</p>
+  </>;
+}
+
+function SavedRuns({ runs, questions, onShow, onQuestion }: { runs: RunSummary[]; questions: Overview["questions"];
+  onShow: (run: RunSummary) => void; onQuestion: (id: string) => void }) {
+  const text = (id: string) => questions.find(item => item.id === id)?.text ?? id;
+  return <section className="kb-panel" aria-labelledby="thinking-saved">
+    <h2 id="thinking-saved">Saved runs</h2>
+    {!runs.length ? <Empty title="No saved runs yet" hint="Each run you make is saved with its exact request and reply, and listed here." /> : <>
+      <p className="section__note">Every run on this computer, newest first. Output tokens are Ollama’s count; times are the lab’s clock.</p>
+      <div className="thinking-table">
+        <table>
+          <caption>Saved thinking runs</caption>
+          <thead><tr><th scope="col">Question</th><th scope="col">Thinking</th><th scope="col">Model</th><th scope="col">Check</th>
+            <th scope="col">Output tokens</th><th scope="col">First answer piece</th><th scope="col">Total time</th><th scope="col">Open</th></tr></thead>
+          <tbody>{runs.map(item => <tr key={item.id}>
+            <th scope="row">{text(item.question_id)}</th>
+            <td>{item.think ? "On" : "Off"}</td>
+            <td>{item.model}</td>
+            <td>{item.state !== "complete" ? item.state === "stopped" ? "Stopped" : "Failed" : item.right ? "Right" : "Wrong"}
+              {item.done_reason === "length" && " (hit the output limit)"}</td>
+            <td>{item.eval_count?.toLocaleString("en-GB") ?? "—"}</td>
+            <td>{ms(item.first_answer_ms)}</td>
+            <td>{ms(item.wall_ms)}</td>
+            <td><button type="button" className="button button--small" data-no-explain="view"
+              aria-label={`Show run ${item.id.slice(0, 8)} in the comparison`}
+              onClick={() => { onQuestion(item.question_id); onShow(item); }}>Show</button></td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </>}
+  </section>;
+}

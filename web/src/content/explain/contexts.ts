@@ -335,6 +335,26 @@ export const excerptContexts = {
     next: "Chat uses the boundaries to describe the context window and passes the ids to generation.",
     example: "The final `cue` encodes `Model:`. The new reply continues immediately after that cue.",
   },
+  thinking_template: {
+    title: "Find the template lines that switch thinking",
+    trigger: "You press Connect to local Ollama in Thinking on and off.",
+    location: "Thinking lesson on the Python server",
+    input: "The chat template text Ollama returned from /api/show for each installed model.",
+    operation: "Python numbers each line and searches it for the pieces that decide thinking: the think field, the /think and /no_think switches and the <think> tags.",
+    output: "Numbered lines, each with the marks it contains.",
+    next: "The screen draws the template with the marked lines highlighted and explains each mark.",
+    example: "In the Qwen3 template the line `{{- \" \"}}/no_think` is marked as the switch added to the last user message when thinking is off.",
+  },
+  thinking_run: {
+    title: "Time a reply and keep each piece",
+    trigger: "You press Run with thinking or Run without thinking.",
+    location: "Thinking lesson on the Python server",
+    input: "Each streamed line of Ollama's reply, with its thinking text, answer text or both.",
+    operation: "Python notes the time since the chat request was sent and keeps the text with its kind.",
+    output: "Timed pieces, the first thinking and first answer times, and how many pieces of each kind arrived.",
+    next: "The run is saved with Ollama's own counts; the screen draws the pieces on a time line.",
+    example: "A piece `[1908.7, \"answer\", \"4\"]` means one streamed line reached the lab 1,908.7 ms after the request was sent and carried the answer text `4`.",
+  },
 } satisfies Record<ExcerptName, ExcerptContext>;
 
 export const excerptTopicNotes: Partial<Record<ExplainTopic, string>> = {
