@@ -11,6 +11,7 @@ import { CodeExcerpt } from "../../components/CodeExcerpt";
 import { Explained } from "../../components/ControlHelp";
 import { formatBytes, formatCount, formatDate, formatLearningRate } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
+import { countNumber } from "../../components/partNumbers";
 import { LearningFlow } from "../../components/LearningFlow";
 import { LineChart } from "../../components/LineChart";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -149,7 +150,7 @@ function Lesson({ overview }: { overview: Overview }) {
 
     <section className="kb-panel" aria-labelledby="ll-practice">
       <h2 id="ll-practice">How this is done in real work</h2>
-      <p>Lewis and others (2020) introduced retrieval-augmented generation. They describe knowledge stored in a model’s parameters (its
+      <p>Lewis and others (2020) introduced retrieval-augmented generation. They describe knowledge stored in a model’s <GlossaryTerm term="Parameter">parameters</GlossaryTerm> (its
         weights) and knowledge in an explicit memory the model reads, in their case an index of Wikipedia passages found by a
         search model, and list “updating their world knowledge” as an open problem for models that hold knowledge only in their
         weights (<a href="https://arxiv.org/abs/2005.11401">arXiv 2005.11401</a>, abstract read 6 December 2026).</p>
@@ -159,7 +160,7 @@ function Lesson({ overview }: { overview: Overview }) {
         (<a href="https://arxiv.org/abs/2312.05934">arXiv 2312.05934</a>, abstract read 6 December 2026). Model C here is that kind of
         training: plain next-token training on the notes’ text.</p>
       <p className="section__note">Where the lab differs: one tiny model and five notes, against models with hundreds of millions to
-        billions of weights and benchmarks of thousands of questions. The lab’s search is word matching (BM25) over whole notes.</p>
+        billions of weights and benchmarks of thousands of questions. The lab’s search is word matching (<GlossaryTerm term="BM25">BM25</GlossaryTerm>) over whole notes.</p>
     </section>
   </div>;
 }
@@ -278,7 +279,7 @@ function LiveJob({ job, overview, lastMs, onStop, stopping }: { job: Job; overvi
   return <div className="ll-live" role="status" aria-live="polite">
     <p><strong>{job.state === "running" ? "Running" : job.state === "stopping" ? "Stopping" : job.state === "complete" ? "Finished and saved"
       : job.state === "stopped" ? "Stopped: nothing was saved" : "Failed"}</strong>
-      {running && <> · step {index + 1} of {overview.stages.length}: {STAGE_TITLES[job.stage] ?? job.stage}
+      {running && <> · step {countNumber(index)} of {overview.stages.length}: {STAGE_TITLES[job.stage] ?? job.stage}
         {job.total ? ` (${formatCount(job.done ?? 0)} of ${formatCount(job.total)} updates)` : ""}</>}</p>
     {running && job.total ? <progress max={job.total} value={job.done ?? 0} aria-label="Updates in this step" /> : null}
     {running && Number.isFinite(elapsed) && elapsed >= 0 && <p className="section__note">{ms(elapsed)} so far.
@@ -311,7 +312,7 @@ function Results({ record, overview }: { record: RunRecord; overview: Overview }
   const row = record[selected.part].find(item => item.arm === selected.arm && item.question_id === selected.question);
   const changedAfter = (arm: ArmId) => record.after.find(item => item.arm === arm && item.kind === "changed");
   return <>
-    <p className="section__note">Saved {formatDate(record.created_at)} · {record.machine.system} {record.machine.machine}, {record.machine.device},
+    <p className="section__note">Saved {formatDate(record.created_at)} · {record.machine.system} {record.machine.machine}, {record.machine.device === "cpu" ? <GlossaryTerm term="CPU">CPU</GlossaryTerm> : record.machine.device},
       PyTorch {record.machine.torch}, {record.machine.torch_threads} {record.machine.torch_threads === 1 ? "thread" : "threads"}, seed {record.recipe.seed} · {ms(record.timing.wall_ms)} in all. Times were measured
       while anything else on this computer was also running. The same settings, seed and thread count give the same answers again.
       Another seed, or another thread count (which rounds the sums differently), can change which answers are right: “Your
@@ -463,7 +464,7 @@ function Detail({ row, overview }: { row: Row; overview: Overview }) {
       <div><dt>Verdict</dt><dd><span className="ll-verdict" data-verdict={row.check.verdict}>{verdict.mark} {verdict.word}</span>
         {row.check.reason ? ` because ${row.check.reason}` : row.check.how ? `: read ${row.check.found}, ${row.check.how}` : ""}. Right answer: {row.check.expected}.</dd></div>
       <div><dt>Weights</dt><dd>{overview.arms[row.arm].weights}</dd></div>
-      <div><dt>Cost</dt><dd>{formatCount(row.answer.input_tokens)} input tokens{row.answer.dropped_input_tokens ? ` (${formatCount(row.answer.dropped_input_tokens)} oldest dropped: the model reads at most ${formatCount(overview.recipe.block_size)})` : ""},
+      <div><dt>Cost</dt><dd>{formatCount(row.answer.input_tokens)} input <GlossaryTerm term="Token">tokens</GlossaryTerm>{row.answer.dropped_input_tokens ? ` (${formatCount(row.answer.dropped_input_tokens)} oldest dropped: the model reads at most ${formatCount(overview.recipe.block_size)})` : ""},
         {" "}{formatCount(row.answer.output_tokens)} output tokens, {ms(row.answer.wall_ms)}; stopped at {row.answer.stopped === "line_break" ? "a line break" : "the token limit"}</dd></div>
     </dl>
     {row.search && <>
@@ -549,13 +550,13 @@ function QwenPanel({ overview }: { overview: Overview }) {
     <dl className="ll-recipe">
       <div><dt>Bundle in this lab</dt><dd>{q.bundle_present ? "Present (copied in by the chat-tuning lesson; its files are checked when that lesson uses them)." : "Not present."}</dd></div>
       <div><dt>Can run here</dt><dd>No. Answering knowledge-base questions with Qwen in float, and continued pretraining of Qwen on notes, need code
-        in the chat-tuning lesson’s worker, whose files are pinned by reviewed evidence and change only in a reviewed batch.</dd></div>
+        in the chat-tuning lesson’s worker, whose files are pinned by reviewed evidence and change only after a review.</dd></div>
     </dl>
     <ol className="ll-steps">
       <li>{q.bundle_present ? "Done: the bundle is in this lab." : <>Bring the bundle in on the <Link to="/train/chat-tuning">chat model lesson</Link>: start Model lab with
         {" "}<code>MODELLAB_QWEN3_SOURCE</code> set to the folder holding it and press <em>Use a verified local copy</em>, or use that
-        page’s owner-approved <em>Download the training model</em>. Revision <code>{short(q.revision)}</code>.</>}</li>
-      <li>Add the Qwen answer and continued-pretraining steps to the chat-tuning worker (listed for the next pinned-file batch).</li>
+        page’s owner-approved <em>Download the training model</em>. <GlossaryTerm term="Revision">Revision</GlossaryTerm> <code>{short(q.revision)}</code>.</>}</li>
+      <li>Add the Qwen answer and continued-pretraining steps to the chat-tuning worker (listed for the next review of the pinned files).</li>
       <li>Build the Qwen arms into this lesson on those steps, asking the same questions. Until then, the comparison runs only the small models above.</li>
     </ol>
   </section>;

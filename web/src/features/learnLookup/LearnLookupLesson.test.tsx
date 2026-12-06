@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { fakeFetch } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
+import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { renderWithApp } from "../../test/render";
 import { LearnLookupLesson } from "./LearnLookupLesson";
 import type { Overview, RunRecord } from "./api";
@@ -39,6 +40,7 @@ it("opens with nothing trained, the notes, the questions and an empty result", a
   expect(screen.getByText("Not present.")).toBeVisible();
   expect(calls.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
   expectEveryControlExplained();
+  await expectGlossaryAtFirstUseSoon(document.body);
 });
 
 it("shows a saved comparison: every answer, the change, costs, and the chosen answer's evidence", async () => {
@@ -77,6 +79,7 @@ it("shows a saved comparison: every answer, the change, costs, and the chosen an
   expect(screen.getByText(/^Why C often writes pieces of the notes/).parentElement).toHaveTextContent(
     `C’s ${tuned.steps} updates read ${tuned.tokens_seen} characters of the ${tuned.text_tokens}-character notes, about ${Math.round(tuned.tokens_seen / tuned.text_tokens)} times over, at a constant learning rate of 0.001.`);
   expectEveryControlExplained();
+  await expectGlossaryAtFirstUseSoon(document.body);
 });
 
 it("runs, shows the stage and saves; Stop is offered while it runs", async () => {
