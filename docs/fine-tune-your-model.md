@@ -195,8 +195,8 @@ implicitly approved. The full installed contract is in
 | Check | Initial policy |
 | --- | --- |
 | Model bundle | At most 512 MiB; each file also has its own limit. |
-| Available memory before opening | At least 8 GiB. |
-| Available memory while running | Stop below 4 GiB. |
+| Available memory to start or continue | At least 8 GiB when Start or Continue opens the model. |
+| Available memory while running | Stop below 4 GiB, checked before every update and save and every 125 ms. |
 | Model child memory | 4 GiB sampled resident-memory limit. |
 | Free disk before work | At least 6 GiB. |
 | Job and temporary files | At most 2 GiB per job and 1 GiB of temporary files. |
@@ -207,6 +207,27 @@ Memory is sampled every 125 ms. A sample is an observation, not a guarantee that
 an allocation cannot briefly exceed it. Passing admission does not reserve
 memory or disk space for later work. The lab rechecks availability and can refuse
 or stop an operation while preserving already committed saves.
+
+Each Start or Continue is one attempt. Its first step opens the model, and that
+needs 8 GiB of free memory. After that, the attempt carries on while at least 4 GiB
+is free, so other apps can use memory while it runs without stopping it.
+
+### When a limit stops a run
+
+The run's page then shows which limit it met, with the real numbers. Every saved
+state up to the step it names is kept; nothing from the unfinished update is saved.
+
+| What happened | What the page says (example numbers) |
+| --- | --- |
+| Too little free memory to open the model | Not started: this needs 8 GiB of free memory and 6.4 GiB is free now. Saved states up to step 3 are kept. Close other apps, then Continue. |
+| Free memory fell while it ran | Stopped: free memory fell below 4 GiB. Saved states up to step 21 are kept. Close other apps, then Continue. |
+| Free disk space ran low | Stopped: free disk space fell below 4 GiB (3.2 GiB free). Saved states up to step 5 are kept. Free some space, then Continue. |
+| The attempt's working files reached their limit | Stopped: this attempt’s working files would take 1.5 GiB, over their 1 GiB limit. Saved states up to step 5 are kept. Continue starts a new attempt with its own working files. |
+| The attempt's time ran out | Stopped: this attempt reached its 15-minute time limit. Saved states up to step 12 are kept. Continue starts a new attempt with a new time limit. |
+| One step took too long | Stopped: one update took longer than its 90-second limit. Saved states up to step 8 are kept. A busy computer can slow a step. Close other apps, then Continue. |
+
+If the run had saved nothing yet, the page says "No state has been saved yet." Any
+other failure shows "The checked GPT-2 attempt could not finish." with what to check.
 
 ### Keep a child's dependencies together
 
@@ -279,6 +300,50 @@ At most 32 sources are accepted, and the configuration is bounded to 64 KiB.
 The separate `MODELLAB_GPT2_APPROVAL_FILE` must identify an independently reviewed
 execution receipt for the installed environment. Editing the source list cannot
 bypass an unavailable runtime or missing approval.
+
+The source list must be a JSON list of at most 32 objects, each with exactly the
+keys `id`, `label`, `path` (absolute), `private`, `licence` and `provenance`, in a
+file of at most 65,536 bytes that has one name only (no hard link), is owned by the
+lab's account and is not writable by group or others.
+
+### Turn local GPT-2 training on
+
+This is for the owner, once an acceptance run and its independent review have
+passed for one source identity. The steps follow the review of 6 December 2026.
+
+1. Unpack the accepted commit into a folder that survives a restart and has no
+   symbolic link anywhere in its path (not `/tmp` or `/private/tmp`):
+   `git archive <commit> | tar -x -C <installation>`. The lab finds its files from
+   its own code, so it must run from this folder.
+2. Install the two environments exactly: `uv sync --locked --python 3.13` in
+   `<installation>/examples/standard_tools`, then `uv sync --locked` in
+   `<installation>/server`.
+3. Print the four identity values:
+   `cd <installation>/server && .venv/bin/python -c "from modellab.fine_tuning.gpt2_assets import GuardedExecutor; from modellab.fine_tuning.gpt2_runtime import _snapshot; print(_snapshot(GuardedExecutor(), lambda: None)[1])"`.
+   The source identity must be the one the acceptance ran against.
+4. Write the approval receipt: JSON with exactly the keys `schema_version` (the
+   number 1, not a string), `policy_sha256`, `worker_source_revision`,
+   `runtime_revision`, `guard_policy_revision` (the four values above),
+   `accepted_shape_classes` (`["development","standard124m"]`), `maximum_start_steps`
+   (the number 40), `acceptance_report_sha256` and `independent_review_sha256`. It
+   must be at most 16,384 bytes, have no repeated key, have one name only (no hard
+   link), be owned by the lab's account, and not be writable by group or others:
+   run `chmod 600` on it.
+5. Stop the lab that is running (the usual one on port 8321), then start it from the
+   installation:
+   `MODELLAB_DATA=<data> MODELLAB_GPT2_APPROVAL_FILE=<receipt> MODELLAB_GPT2_SOURCES_FILE=<sources> <installation>/scripts/start.sh`.
+   Do not set `MODELLAB_GPT2_ACCEPTANCE`.
+
+What the lab checks, and what it does not: it compares the four identity values and
+the model's shape class with the installed files before any model work, and records
+the receipt's SHA-256 with each admission. It checks only that the two report digests
+are 64 hexadecimal characters; it never opens those reports, so keeping them tied to
+the right report and review is up to you. If anything differs, GPT-2 training stays
+unavailable and Continue is refused (HTTP 409).
+
+The policy pins macOS 15.6.1 on an Apple M2 Max. Any macOS update, even a minor one,
+turns GPT-2 training off until the policy names the new version and the acceptance
+has been run again and reviewed for it.
 
 ## Repeat the native request in Terminal
 
