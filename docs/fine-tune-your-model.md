@@ -274,7 +274,7 @@ still requires the matching reviewed approval described above.
 
 ### Configure an existing local source
 
-This is an operator step on the server machine. Create a JSON file owned by the
+This is done once by the person who starts the lab, on the computer it runs on. Create a JSON file owned by the
 account running Model lab, without group or other write permission. Use an
 absolute path for both this file and the existing model directory. For example,
 save the following as `gpt2-sources.json`, replacing the example directory and

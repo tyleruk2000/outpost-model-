@@ -1160,7 +1160,10 @@ in `server/modellab/datasets/provenance.py`). The refusal warns that such a mode
 repeat parts of the writing word for word. The lab has not measured how often a model
 does; the nearest observation is the byte-pair run in "Characters against byte-pair
 tokens" (`docs/experiments.md`), whose samples held short phrases from the built-in
-sample it trained on.
+sample it trained on. That a trained language model can repeat its training text word
+for word is shown for a much larger model: Carlini et al., "Extracting Training Data
+from Large Language Models" (2021), extracted "hundreds of verbatim text sequences" from
+GPT-2's training data (https://arxiv.org/abs/2012.07805, read 6 December 2026).
 
 ### Profiling
 
