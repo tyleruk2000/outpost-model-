@@ -527,7 +527,7 @@ test("keeps Learn or look up within 390 px when text is wider, before a run and 
   await check("/knowledge/learn-or-look-up, no comparison yet");
   await savedComparison(page);
   await page.goto("/knowledge/learn-or-look-up");
-  await expect(page.getByRole("table", { name: "Answers against snapshot 2" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Answers against snapshot 2", exact: true })).toBeVisible();
   await page.getByText("Every setting the run uses").click();
   await page.getByText("Training loss of each model").click();
   await check("/knowledge/learn-or-look-up, a saved comparison with its details open");
