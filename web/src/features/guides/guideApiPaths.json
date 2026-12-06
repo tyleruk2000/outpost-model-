@@ -55,6 +55,8 @@
   "/api/fine-tuning/qwen/preparation",
   "/api/fine-tuning/qwen/preparation/{operation_id}",
   "/api/fine-tuning/qwen/setup",
+  "/api/fine-tuning/qwen/training",
+  "/api/fine-tuning/qwen/training/{operation_id}",
   "/api/hardware",
   "/api/hub/datasets",
   "/api/hub/datasets/{dataset_id}",

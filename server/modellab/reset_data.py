@@ -47,6 +47,10 @@ COLLECTIONS = {
     "qwen-prepare-work": "Own-example Qwen preparation jobs under way or not yet archived, with their custody records",
     "qwen-preparations": "Prepared own Qwen chat examples: token IDs, pieces and labels made from your private examples",
     "qwen-prepare-archive": "Finished own-example Qwen preparation records, including token IDs made from your private examples",
+    "qwen-train-work": "Own-example Qwen training jobs under way or not yet archived, with their custody records and staged copies",
+    "qwen-train-archive": "Finished own-example Qwen training jobs: custody records, each update's evidence and the adapter saves",
+    "qwen-training-runs": "Saved own-example Qwen training run records: losses, save hashes and the base model's hash before and after",
+    "chat-export-jobs": "Records of chat export children (merge and convert) run from the app",
     "minilm-work": "Interrupted MiniLM working files",
     "minilm-exports": "Local MiniLM inference exports",
     "knowledge_bases": "Knowledge-base snapshots, source text, questions and saved answers, saved thinking runs, worked-steps runs and learn-or-look-up comparisons",
@@ -157,7 +161,7 @@ def _inventory(data_dir: Path):
             from modellab.ngram.store import MODEL_ID
             entry["count"] = sum(1 for child in path.iterdir() if child.suffix == ".json" and MODEL_ID.fullmatch(child.stem)
                                  and stat.S_ISREG(child.lstat().st_mode))
-        if name == "qwen-prepare-archive":
+        if name in ("qwen-prepare-archive", "qwen-train-archive"):
             from uuid import UUID
 
             def operation(child):

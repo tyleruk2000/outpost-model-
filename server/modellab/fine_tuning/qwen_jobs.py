@@ -125,6 +125,11 @@ class PreparationJob:
         self.admission = None
         self.binding = None
         self.retained = False
+        # Training only: what the request names (the preparation), each
+        # update's numbers as they arrive, and a graceful stop request.
+        self.context = None
+        self.progress = []
+        self.stop_requested = threading.Event()
 
     def check_stop(self):
         if self.cancelled.is_set():
@@ -132,6 +137,13 @@ class PreparationJob:
 
     def cancel(self):
         self.cancelled.set()
+
+    def request_stop(self):
+        """Training: finish after the current update, keeping the saves made so far.
+        A job that has not started yet is cancelled instead."""
+        self.stop_requested.set()
+        if self.state == 'queued':
+            self.cancelled.set()
 
     def status(self):
         return dict(operation_id=self.operation_id, job_id=self.job_id, state=self.state,
@@ -228,7 +240,7 @@ class PreparationJobs:
         except Exception:
             return None
 
-    def submit(self, *, examples_id, examples_revision, confirm_private, operation_id):
+    def submit(self, *, examples_id, examples_revision, confirm_private, operation_id, context=None):
         """Admit one preparation; returns its job once the thread has started."""
         _require(type(operation_id) is str and str(UUID(operation_id)) == operation_id)
         _require(type(confirm_private) is bool)
@@ -241,6 +253,7 @@ class PreparationJobs:
         self.reconcile()
 
         job = PreparationJob(self, operation_id)
+        job.context = context
         with self._lock:
             _require(not self._closing and operation_id not in self.jobs and len(self.jobs) < MAX_JOBS)
             # Strong entry before any persistence or dispatch.
@@ -261,7 +274,7 @@ class PreparationJobs:
                            effective_private=info.effective_private, **self.identity,
                            expected_roles=list(self.spec['roles']),
                            inputs=(contracts.input_bindings(owned, operation_id) if self.request_inputs is None
-                                   else self.request_inputs(owned, operation_id)))
+                                   else self.request_inputs(owned, operation_id, context)))
             revision = contracts.request_revision(request)
             ticket = self.worker.pending_job_custody(operation_id=operation_id, kind=self.spec['ticket'],
                                                      job_id=job.job_id, request_digest=revision)
@@ -347,8 +360,8 @@ class PreparationJobs:
         try:
             inputs = None
             if self.request_inputs is not None:
-                operation_id = job.operation_id
-                inputs = lambda: self.request_inputs(owned, operation_id)
+                operation_id, context = job.operation_id, job.context
+                inputs = lambda: self.request_inputs(owned, operation_id, context)
             job.binding = contracts.OperationBinding(lease, owned, job.operation, inputs)
             job.admission = admission.close_admission(job.binding)
         except BaseException:

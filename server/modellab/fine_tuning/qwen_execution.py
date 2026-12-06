@@ -289,7 +289,13 @@ def checked_execution(acceptance,binding,asset,runtime,*,weights=False):
         for name,expected_file in manifest['files'].items():
             if name=='model.safetensors' and not weights:continue
             binding.recheck();asset.recheck()
-            observed=asset.files[name].sha256(65536,(lambda _:binding.recheck()) if weights else (lambda _:None))
+            # Reading the weights, the binding is rechecked every 64 MiB (and
+            # before and after): each recheck re-derives the operation's inputs.
+            blocks=[0]
+            def every(_,blocks=blocks):
+                blocks[0]+=1
+                if blocks[0]%1024==0:binding.recheck()
+            observed=asset.files[name].sha256(65536,every if weights else (lambda _:None))
             require(observed==expected_file['sha256'])
         binding.recheck();asset.recheck()
         inventory={};captured_policy=None

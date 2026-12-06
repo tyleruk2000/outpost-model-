@@ -12,6 +12,10 @@ owner turns it on, and then only in a separate disposable practice lab:
 3. Verify the Qwen3-0.6B copy you already have on Train, Fine-tune a chat model
    (``MODELLAB_QWEN3_SOURCE``); nothing is downloaded.
 
+The same switch and practice lab also allow own-example training
+(``qwen_training``): one more sandboxed child that runs the chat lesson's
+recipe on a completed preparation's train rows.
+
 Every other case is a truthful unavailable state with its reasons; the
 examples import and the template preview work everywhere, because they read
 and write only the person's own files and start no process.
@@ -97,6 +101,7 @@ class QwenPreparation:
     acceptance: object = None
     runtime: object = None
     asset_data_dir: Path | None = None
+    training: object = None
 
     def model_ready(self):
         from modellab.tuning.chat_assets import read_receipt
@@ -112,18 +117,24 @@ class QwenPreparation:
             reasons.append(reason('model_missing'))
         return dict(switch=self.switch, available=self.jobs is not None and not reasons, reasons=reasons)
 
-    def active(self):
-        if self.jobs is None:
+    def active(self, service=None):
+        service = self.jobs if service is None else service
+        if service is None:
             return []
-        with self.jobs._lock:
-            jobs = list(self.jobs.jobs.values())
+        with service._lock:
+            jobs = list(service.jobs.values())
         return [job.status() for job in jobs if job.state in ('queued', 'running', 'retained')]
 
     def close(self):
         jobs, self.jobs = self.jobs, None
+        training, self.training = self.training, None
         try:
-            if jobs is not None:
-                jobs.close()
+            try:
+                if training is not None:
+                    training.close()
+            finally:
+                if jobs is not None:
+                    jobs.close()
         finally:
             acceptance, self.acceptance = self.acceptance, None
             if acceptance is not None:
@@ -185,16 +196,27 @@ def open_service(data_dir, worker, examples, *, network=None, host=None, flag=No
         acceptance = open_acceptance(data_dir, identity)
     except (OSError, ValueError):
         return QwenPreparation(data_dir, True, ('acceptance_changed',))
+    from . import qwen_training
+    jobs = training = None
     try:
         jobs = PreparationJobs(worker, examples, identity=identity, host=host,
                                body=preparation_body(data_dir, acceptance, runtime, asset_data_dir=asset_data_dir))
+        training = PreparationJobs(worker, examples, identity=identity, host=host, kind=qwen_training.KIND,
+                                   request_inputs=qwen_training.request_inputs(data_dir, identity),
+                                   clock_seconds=qwen_training.CLOCK_SECONDS,
+                                   body=qwen_training.training_body(data_dir, acceptance, runtime,
+                                                                    asset_data_dir=asset_data_dir))
     except PreparationFolderBusy:
+        if jobs is not None:
+            jobs.close()
         acceptance.close()
         return QwenPreparation(data_dir, True, ('folder_busy',))
     except BaseException:
+        if jobs is not None:
+            jobs.close()
         acceptance.close()
         raise
-    return QwenPreparation(data_dir, True, (), jobs, acceptance, runtime, asset_data_dir)
+    return QwenPreparation(data_dir, True, (), jobs, acceptance, runtime, asset_data_dir, training)
 
 
 def create(parent):

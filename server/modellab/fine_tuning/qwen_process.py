@@ -49,6 +49,7 @@ class NativeOwner:
         self.child=child;self.constructing=True;self.initialised=False;self.cleanup_failed=False
         self.execution=None;self.files=None;self.backend=None;self.backend_type=None
         self.closed=False;self.failed=False;self.output_sha256=None;self.commands_completed=False
+        self.observe=None
         try:
             require(type(child) is ChildOwner and type(execution) is CheckedExecution and type(files) is PreparationFiles)
             require(child.native_owners==(self,) and child.files==(files,) and execution.binding is child.parent.binding)
@@ -129,6 +130,7 @@ class NativeOwner:
             raise ValueError('worker_failed') from None
 
     def _run(self):
+        if self.child.role=='train':return self._train()
         require(self.initialised and not self.commands_completed and not self.closed)
         self.check();group='train' if self.child.role=='prepare-train' else 'heldout'
         rows=partition_inputs(self.child.parent.binding.examples.document.rows)[group]
@@ -154,6 +156,58 @@ class NativeOwner:
                 and hashlib.sha256(closed).hexdigest()==close['sha256'])
         self.check();self.commands_completed=True;self.output_sha256=hashlib.sha256(raw).hexdigest()
         return outcomes
+
+
+    def _checked_output(self,name,reply,limit):
+        raw=self.files.read_output(name,limit)
+        require(len(raw)==reply['bytes'] and hashlib.sha256(raw).hexdigest()==reply['sha256'])
+        return raw
+
+    def _train(self):
+        """Open, save step 0, then 12 updates with saves at 1, 4, 8 and 12, then close.
+
+        ``observe(evidence)`` gets each update's published evidence (loss,
+        gradient norm, row ID) and returns True when the person asked to stop:
+        no further update is sent, the saves already made stay, and the child
+        is closed normally. Nothing here reads the person's row text.
+        """
+        require(self.initialised and not self.commands_completed and not self.closed)
+        self.check()
+        identity_raw=self.files.read_input('identity.json',65536)
+        identity=json.loads(identity_raw);require(canonical(identity)==identity_raw)
+        rows_digest=hashlib.sha256(self.files.read_input('rows.json',16*1024*1024)).hexdigest()
+        op=self.child.parent.operation
+        opened=self.backend.command('open',dict(operation_id=op['operation_id'],input_sha256=rows_digest,
+            preparation_revision=identity['preparation_revision'],identity_sha256=digest(identity)))
+        open_record=json.loads(self._checked_output('open.json',opened,262144))
+        saves={};updates=[];stopped=False
+        def save(step):
+            reply=self.backend.command('save',{})
+            require(reply['step']==step)
+            self._checked_output(f'step-{step}.safetensors',reply,16*1024*1024)
+            saves[step]=dict(sha256=reply['sha256'],bytes=reply['bytes'])
+        save(0)
+        for step in range(1,13):
+            self.check()
+            if self.observe is not None and self.observe(None) is True:
+                stopped=True;break
+            reply=self.backend.command('update',{})
+            require(reply['step']==step)
+            evidence=json.loads(self._checked_output(f'update-{step}.json',reply,262144))
+            require(type(evidence) is dict and evidence.get('step')==step)
+            summary=dict(step=step,row_id=evidence['example_id'],loss=evidence['loss'],
+                         gradient_norm_before_clip=evidence['gradient_norm_before_clip'],
+                         target_tokens=evidence['target_tokens'],input_tokens=evidence['input_tokens'],
+                         seconds=evidence['forward_through_optimizer_seconds'],sha256=reply['sha256'])
+            updates.append(summary)
+            if self.observe is not None:self.observe(summary)
+            if step in (1,4,8,12):save(step)
+        closed=self.backend.command('close',{})
+        close_raw=self._checked_output('close.json',closed,262144)
+        close_record=json.loads(close_raw)
+        self.check();self.commands_completed=True;self.output_sha256=hashlib.sha256(close_raw).hexdigest()
+        return dict(stopped=stopped,updates=updates,saves=saves,open=open_record,close=close_record,
+                    identity=identity)
 
 
 def open_preparation(child,execution,files):

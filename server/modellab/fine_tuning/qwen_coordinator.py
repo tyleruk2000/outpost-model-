@@ -61,29 +61,39 @@ def _write(folder, name, raw):
         os.close(fd)
 
 
-def stage_role(child, examples, asset):
+def stage_role(child, examples, asset, staged_inputs=None):
     """Create input/, output/ and model/ in the child's own folder only.
 
-    The tokeniser files are copied from the checked asset receipt's held
-    handles and must match the fixed manifest's sizes and digests exactly.
+    The model files (the tokeniser files; for the training role also the
+    weights) are copied from the checked asset receipt's held handles and must
+    match the fixed manifest's sizes and digests exactly. ``staged_inputs`` is
+    the training role's ``{name: bytes}`` (receipt, rows, identity), already
+    checked against the operation by the caller; preparation derives its own.
     """
+    from .qwen_files import role_files
     from modellab.tuning.chat_assets import AssetReceipt, MANIFEST, BLOCK
     _require(type(asset) is AssetReceipt and child.initialised and child.binding_durable
              and not child.launch_attempted and not child.files and child.folder is not None)
     parent = child.parent
     parent.check_active()
-    receipt, raw = role_input(examples, parent.operation, child.role)
+    names, model_names = role_files(child.role)
+    if staged_inputs is None:
+        _require(child.role in ('prepare-train', 'prepare-heldout'))
+        receipt, raw = role_input(examples, parent.operation, child.role)
+        staged_inputs = {'receipt.json': canonical(receipt), 'rows.json': raw}
+    _require(type(staged_inputs) is dict and set(staged_inputs) == set(names)
+             and all(type(v) is bytes for v in staged_inputs.values()))
     folder = child.folder
     folder.recheck()
     for name in ('input', 'output', 'model'):
         os.mkdir(name, 0o700, dir_fd=folder.fd)
     os.fsync(folder.fd)
     with HeldDirectory(Path(folder.path) / 'input') as inbox:
-        _write(inbox, 'receipt.json', canonical(receipt))
-        _write(inbox, 'rows.json', raw)
+        for name in sorted(staged_inputs):
+            _write(inbox, name, staged_inputs[name])
         os.fsync(inbox.fd)
     with HeldDirectory(Path(folder.path) / 'model') as model:
-        for name in sorted(TOKENISER_FILES):
+        for name in sorted(model_names):
             parent.check_active()
             expected = MANIFEST['files'][name]
             handle = asset.files[name]
@@ -108,7 +118,7 @@ def stage_role(child, examples, asset):
             finally:
                 os.close(fd)
         os.fsync(model.fd)
-        _require(set(os.listdir(model.fd)) == set(TOKENISER_FILES))
+        _require(set(os.listdir(model.fd)) == set(model_names))
     folder.recheck()
     parent.check_active()
 
@@ -141,21 +151,24 @@ def settle_child(child, *, wait=WAIT_SECONDS):
     child.finish_after_exit()
 
 
-def run_role(composite, role, examples, asset, execution_factory):
+def run_role(composite, role, examples, asset, execution_factory, *, staged_inputs=None, observe=None):
     """One role, start to settled terminal. Returns the validated outcomes.
 
     ``execution_factory(binding)`` issues this role's own checked execution.
-    The child is always settled before this returns or raises.
+    ``observe`` (training only) gets each update's evidence and answers
+    whether the person asked to stop. The child is always settled before this
+    returns or raises.
     """
     from .qwen_process import open_preparation
     child = composite.begin_child(role)
     outcomes = execution = None
     failure = None
     try:
-        stage_role(child, examples, asset)
+        stage_role(child, examples, asset, staged_inputs)
         files = child.prepare_files()
         execution = execution_factory(composite.binding)
         native = open_preparation(child, execution, files)
+        native.observe = observe
         outcomes = native.run()
     except BaseException as error:
         failure = error
@@ -166,7 +179,7 @@ def run_role(composite, role, examples, asset, execution_factory):
     settle_child(child)
     if failure is not None:
         raise failure
-    _require(child.successful and type(outcomes) is list)
+    _require(child.successful and type(outcomes) is (list if role.startswith('prepare') else dict))
     return outcomes
 
 

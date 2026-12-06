@@ -106,6 +106,7 @@ Read only by the test suites and the Playwright browser tests, never by the runn
 | `MODELLAB_TEST_BUSY_DIR` | A folder a test's child process waits on, to hold a tokeniser build busy. | `server/tests/bpe_children.py`, `server/tests/test_tokenisers_bpe.py` |
 | `MODELLAB_TEST_CODING_CONTAINER` | `1` runs the coding runner's container tests. | `server/tests/test_coding_laboratory.py`, `server/tests/test_coding_runner_launcher.py` |
 | `MODELLAB_TEST_QWEN_BUNDLE` | A verified local Qwen3-0.6B bundle for the tests that need one. | `examples/standard_tools/tests/test_chat_tuning.py`, `examples/standard_tools/tests/test_chat_tuning_evaluation.py` |
+| `MODELLAB_TEST_QWEN_TRAIN` | `1` runs the own-example Qwen training test on the real model (needs MODELLAB_TEST_QWEN_BUNDLE). | `server/tests/prerequisites.py` |
 | `MODELLAB_TEST_REAL_OLLAMA` | `1` runs the tests against a real local Ollama. | `server/tests/prerequisites.py`, `server/tests/test_agents.py`, `server/tests/test_agents_browser.py`, `server/tests/test_agents_workflows.py` |
 | `MODELLAB_TEST_REAL_SPARK` | `1` runs the tests against the provisioned Spark runtime. | `server/tests/test_dataset_spark.py` |
 | `MODELLAB_TEST_RECORDER_DOCKER` | `1` runs the recorder tests that use Docker. | `server/tests/test_recorder_runtime.py` |
