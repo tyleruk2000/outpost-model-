@@ -83,11 +83,23 @@ it("matches a Tiny residual and population-variance layer normalisation using th
 it("shows the captured batch mean separately from the selected position’s loss", () => {
   const { rerender } = renderWithApp(<LearningStory trace={trace} position={0} />);
   const item = () => screen.getByText("4 · Measure the error").closest("li");
-  expect(item()).toHaveTextContent("Position 1 loss 2.302585 nats");
-  expect(item()).toHaveTextContent("Batch mean 1.497866 nats over all 2 input positions");
+  expect(item()).toHaveTextContent("Position 1 loss 2.303 nats");
+  expect(item()).toHaveTextContent("Batch mean 1.498 nats over all 2 input positions");
   const chance = trace.forward!.probabilities!.values[trace.targets![0]!]!;
   expect(item()).toHaveTextContent(`Check by hand: −ln(${Number(chance.toPrecision(4))}) ≈ ${(-Math.log(chance)).toFixed(3)}`);
   rerender(<LearningStory trace={{ ...trace, loss: undefined }} position={1} />);
-  expect(item()).toHaveTextContent("Position 2 loss 0.693147 nats");
+  expect(item()).toHaveTextContent("Position 2 loss 0.6931 nats");
   expect(item()).not.toHaveTextContent("Batch mean");
+});
+
+it("rounds the story's numbers to four significant figures, with more only where a change would otherwise vanish", async () => {
+  const { rounded, roundedPair } = await import("./format");
+  expect(rounded(2.623674154281616)).toBe("2.624");
+  expect(roundedPair(-0.00581269571557641, -0.0066788820549845695)).toEqual(["-0.005813", "-0.006679"]);
+  expect(roundedPair(0.12345678, 0.12345679)).toEqual(["0.12345678", "0.12345679"]);
+  expect(roundedPair(0.5, 0.5)).toEqual(["0.5", "0.5"]);
+  const weights = {...trace, parameters: {...trace.parameters, "tok_emb.weight": {shape: [2, 2],
+    before: [-0.00581269571557641, 0.2, 0.3, 0.4], after: [-0.0066788820549845695, 0.2, 0.3, 0.4]}}};
+  renderWithApp(<LearningStory trace={weights} position={0} />);
+  expect(screen.getByText("5 · Adjust stored numbers").closest("li")).toHaveTextContent("-0.005813 → -0.006679");
 });

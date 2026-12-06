@@ -243,3 +243,19 @@ it("links the form's training words to the glossary where they first appear", as
   expect(screen.getByLabelText("Planned updates")).toHaveAccessibleDescription(/^The run's fixed number of training updates/);
   expectEveryControlExplained();
 });
+
+it("reads a repeated prediction as a rounded percentage", async () => {
+  const id="123456789abc";
+  const r={id,dataset:"Example",horizon:4,step:1,status:"stopped",disk_bytes:32,private:false,checkpoints:[1],
+    revision:"a",receipts:[{step:1,revision:"a",source_revision:"s",status:"captured",checkpoint_bytes:4}],operations:[]};
+  fakeFetch({"/api/tiny-laboratory/runs":{body:{runs:[r],total_bytes:32}}, "/api/datasets":{body:[]}, "/api/tokenisers":{body:[]},
+    [`/api/tiny-laboratory/runs/${id}`]:{body:r}, [`POST /api/tiny-laboratory/runs/${id}/steps/1`]:{body:{
+      run_id:id, step:1, revision:"a", source_revision:"s", parameters:{"tok_emb.weight":{shape:[2,2],after:[.1,.2,.3,.4]}},
+      inputs:[0],targets:[1],vocabulary:["a","b"],decoded_input_and_final_target:"ab",forward:{probabilities:{shape:[1,1,2],values:[.4,.6]}},
+      weight_bytes:16, optimiser_bytes:0, activation_bytes:8}},
+    [`POST /api/tiny-laboratory/runs/${id}/prediction`]:{body:{step:1, trace_step:1, revision:"a", probabilities:[[0.9258066415786743, 0.07419335842132568]]}}});
+  renderWithApp(<TinyLaboratory />, {path:`/tiny-laboratory?run=${id}`});
+  fireEvent.click(await screen.findByRole("button",{name:"Open captured lesson"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Repeat prediction"}));
+  expect(await screen.findByText(/At position 1, step 1 gives the true next token "b" a 7.42% chance\./)).toBeVisible();
+});

@@ -13,6 +13,7 @@ import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
 import { guideForScreen, guideHref } from "../guides/guideSlugs";
 import { tokenisersQuery, typeLabel } from "../tokenisers/queries";
 import { TinyEvidence } from "./TinyEvidence";
+import { percentage } from "./TinyTeaching";
 import { active, base, count, type Depth, type Detail, type Run, type Trace, type Receipt } from "./types";
 import "./tiny.css";
 
@@ -305,7 +306,10 @@ function SavedRun({id, depth, exit, focusStartingWeights}: {
       <Explained action="tiny.saved.predict">{control => <button {...control} className="button" disabled={action.pending} onClick={() => void action.run("predict", (_, signal) =>
         api.post<{step: number; trace_step: number; revision: string; probabilities: number[][]}>(`${url}/prediction`, {trace_step: evidence.step, step: selectedModel.step,
           revision: selectedModel.revision, confirm_private: confirmed}, {signal}), setPrediction)}>Repeat prediction</button>}</Explained>
-      {prediction && prediction.revision === selectedModel.revision && prediction.trace_step === evidence.step && <p>At position {selectedPosition + 1}, step {prediction.step} assigns probability {prediction.probabilities[selectedPosition]?.[evidence.targets![selectedPosition]!]} to the true next token {JSON.stringify(evidence.vocabulary![evidence.targets![selectedPosition]!])}.</p>}
+      {prediction && prediction.revision === selectedModel.revision && prediction.trace_step === evidence.step && <p>{(() => {
+        const chance = prediction.probabilities[selectedPosition]?.[evidence.targets![selectedPosition]!];
+        return `At position ${selectedPosition + 1}, step ${prediction.step} gives the true next token ${JSON.stringify(evidence.vocabulary![evidence.targets![selectedPosition]!])} ${chance === undefined ? "no recorded" : `a ${percentage(chance)}`} chance.`;
+      })()}</p>}
     </section>}
     {depth === "Developer" && selected && <details open><summary>Read a saved result in Terminal</summary>
       <p>In a terminal on the computer running the lab, set LAB to its local address. This request reads the published trace as JSON. Training code is in <code>server/modellab/tiny/runner.py</code> and <code>server/modellab/training/loop.py</code>.</p>

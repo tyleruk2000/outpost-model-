@@ -433,3 +433,13 @@ it("puts the fit form first when no model is open", async () => {
   const saved = screen.getByRole("heading", { name: "Saved count models" });
   expect(fit.compareDocumentPosition(saved) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
+
+it("shows chances to three significant figures, never rounding a possible token to 0% or an uncertain one to 100%", async () => {
+  const { percentage } = await import("./api");
+  expect(percentage(0.8242424242)).toBe("82.4%");
+  expect(percentage(1 / 3)).toBe("33.3%");
+  expect(percentage(0.00606060606)).toBe("0.606%");
+  expect(percentage(0.9999962)).toBe("99.9996%");
+  expect(percentage(1)).toBe("100%");
+  expect(percentage(0)).toBe("0%");
+});

@@ -96,7 +96,7 @@ test("fit, inspect and compare a count model on the same held-back IDs", async (
     await press(button("Inspect counts"));
     await expect(main.getByText(/followed the history 809 times out of 809/)).toBeVisible();
     const bars = main.getByRole("list", { name: "Fitted next-token probabilities" });
-    await expect(bars.getByRole("listitem").first()).toContainText(/a · ID 1 · count 809.*99\.7537%/);
+    await expect(bars.getByRole("listitem").first()).toContainText(/a · ID 1 · count 809.*99\.8%/);
     let afterLookup = 0;
     page.on("request", request => {
       if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/inspect")) afterLookup++;
@@ -119,7 +119,7 @@ test("fit, inspect and compare a count model on the same held-back IDs", async (
     await prompt.fill("aa");
     await press(button("Inspect counts"));
     await expect(main.getByText(/this history never occurred/i)).toContainText("1 / 3");
-    await expect(main.getByRole("figure", { name: "Chance of b (ID 2)" })).toContainText("1 / 3 ≈ 33.3333%");
+    await expect(main.getByRole("figure", { name: "Chance of b (ID 2)" })).toContainText("1 / 3 ≈ 33.3%");
   });
 
   await test.step("continue the saved model with explicit private consent", async () => {

@@ -46,4 +46,15 @@ export interface Job<Result> {
 }
 export const serviceError = (error: ErrorInfo) => new ApiError({ ...error, status: 409 });
 export const number = (value: number) => Number(value.toPrecision(6)).toString();
-export const percentage = (value: number) => number(value * 100) + "%";
+/**
+ * A chance as a percentage to three significant figures (82.4%, 0.606%). A chance below
+ * one keeps more figures until it no longer reads as 100%, so an uncertain token never
+ * looks certain; the exact counts and denominator are shown beside it.
+ */
+export function percentage(value: number): string {
+  for (let digits = 3; digits < 12; digits++) {
+    const shown = Number((value * 100).toPrecision(digits));
+    if (value >= 1 || shown < 100) return shown + "%";
+  }
+  return number(value * 100) + "%";
+}

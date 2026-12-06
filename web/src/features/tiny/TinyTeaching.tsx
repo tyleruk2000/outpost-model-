@@ -1,10 +1,10 @@
 import { VisualReading } from "../../components/VisualReading";
 import { normalisedCell, residualCell, projectionCalculation } from "./TinyOperations";
 import { tokenText } from "./TinyVisualsNetwork";
+import { rounded, roundedPair } from "./format";
 import type { Trace } from "./types";
 
 export const percentage = (value: number) => new Intl.NumberFormat("en-GB", { style: "percent", maximumFractionDigits: 2 }).format(value);
-const number = (value: number | undefined) => value === undefined ? "Not recorded" : String(value);
 
 export function LearningStory({ trace, position }: { trace: Trace; position: number }) {
   if (!trace.inputs || !trace.targets || !trace.forward) return <section className="tiny-example" aria-label="What happened in this learning step">
@@ -31,12 +31,12 @@ export function LearningStory({ trace, position }: { trace: Trace; position: num
       <li><strong>2 · Expected next piece</strong><span>{tokenText(trace.vocabulary ?? [], target)}</span><small>Token ID {target}. This is the answer supplied by the dataset.</small></li>
       <li><strong>3 · Guess before learning</strong><span>{before === undefined ? "Not recorded" : percentage(before)}</span><small>Probability assigned to that correct next piece. {highest !== undefined && <>Highest-scored piece: {tokenText(trace.vocabulary ?? [], highest)} ({percentage(choices[highest]!)}). This is a prediction ranking, not a sampled reply.</>}</small></li>
       <li><strong>4 · Measure the error</strong>
-        <span>Position {position + 1} loss {positionLoss === undefined ? "unavailable" : `${positionLoss} nats`}</span>
-        {trace.loss !== undefined && <span>Batch mean {trace.loss} nats over all {trace.targets.length} input {trace.targets.length === 1 ? "position" : "positions"}</span>}
+        <span>Position {position + 1} loss {positionLoss === undefined ? "unavailable" : `${rounded(positionLoss)} nats`}</span>
+        {trace.loss !== undefined && <span>Batch mean {rounded(trace.loss)} nats over all {trace.targets.length} input {trace.targets.length === 1 ? "position" : "positions"}</span>}
         {before !== undefined && before > 0 && <span>Check by hand: −ln({Number(before.toPrecision(4))}) ≈ {(-Math.log(before)).toFixed(3)}, minus the natural logarithm of the chance in step 3.</span>}
         <small>The loss grows when the model gives the expected piece a smaller chance. The update uses the average over all input positions.</small>
       </li>
-      <li><strong>5 · Adjust stored numbers</strong><span>{changed >= 0 ? <>{number(parameter?.before?.[changed])} → {number(parameter?.after[changed])}</> : "Inspect Weights below"}</span><small>{changed >= 0 ? `Token-table row ${tokenRow}, column ${changed % embeddingWidth}: one weight for the selected input piece. This cell is not the only reason predictions change.` : "No change was recorded in this input piece’s embedding row. Other weights can still change."}</small></li>
+      <li><strong>5 · Adjust stored numbers</strong><span>{changed >= 0 ? <>{roundedPair(parameter!.before![changed]!, parameter!.after[changed]!).join(" → ")}</> : "Inspect Weights below"}</span><small>{changed >= 0 ? `Token-table row ${tokenRow}, column ${changed % embeddingWidth}: one weight for the selected input piece. This cell is not the only reason predictions change.` : "No change was recorded in this input piece’s embedding row. Other weights can still change."}</small></li>
       <li><strong>6 · Try the same text again</strong><span>{after === undefined ? "Not recorded" : percentage(after)}</span><small>Probability of the same correct answer after this update. A single answer can get worse even when the average improves.</small></li>
     </ol>
     <details className="tiny-detail"><summary>Which saved model does this evidence belong to?</summary><p>Before update: <code>{trace.source_revision ?? "Not recorded"}</code>. After update: <code>{trace.revision}</code>. Run: <code>{trace.run_id}</code>.</p></details>
