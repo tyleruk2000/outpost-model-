@@ -258,6 +258,14 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Real-world name: Experiment tracking.
 - In the lab: The exercise copies two runs’ settings and final losses into MLflow on this computer.
 
+### Scheduled batch pipeline
+
+**Explained only.** Write a pipeline’s steps and what each needs once, and let a program start each step when its inputs are ready, on a timetable or a trigger.
+
+- Real-world name: Batch pipeline orchestrator.
+- In the lab: The example’s four tasks were run as plain Python with a small stand-in runner; Airflow itself was not installed or run.
+- Which tools do this at scale: [what runs this in real work](concepts/what-runs-this-in-real-work.md#4-batch-pipeline-orchestrators).
+
 ### Tool use
 
 **Runs here.** Let a model ask a program to do something, such as look something up, then use the result in its reply.
