@@ -65,7 +65,7 @@ test("keeps the coding exercise editable when the runner is unavailable or clean
   await page.getByLabel("Open Python file", { exact: true }).setInputFiles({
     name: "audited_signal.py", mimeType: "text/plain", buffer: Buffer.from("print('authored signal')\n"),
   });
-  const editor = page.getByLabel("Experiment Python source");
+  const editor = page.getByRole("textbox", { name: "Experiment Python source", exact: true });
   await expect(editor).toContainText("authored signal");
   cleanup = true;
   await page.getByRole("button", { name: "Check runner" }).press("Enter");
