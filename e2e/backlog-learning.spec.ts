@@ -44,14 +44,18 @@ test("starts with the sample, replaces a missing upload and opens local learning
   };
 
   await page.setViewportSize({ width: 390, height: 900 });
-  // The front door: one start action, in the first screen at 390 px, opens Datasets with
-  // the built-in sample chosen (changed on purpose from pressing Try the built-in sample).
+  // The front door: one start action, in the first screen at 390 px, opens the guided
+  // course; its do-it step opens Datasets with the built-in sample chosen (changed on
+  // purpose from pressing Try the built-in sample, then from a Start here link straight to Datasets).
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/start");
   await expect(page.getByRole("heading", { name: "Start here", level: 1 })).toBeVisible();
-  const start = page.getByRole("main").getByRole("link", { name: "Start here", exact: true });
+  const start = page.getByRole("main").getByRole("link", { name: "Take the guided course", exact: true });
   await expect(start).toBeInViewport();
   await start.press("Enter");
+  await expect(page.getByRole("heading", { name: "A model reads pieces, not words", level: 2 })).toBeFocused();
+  await page.goto("/courses/how-a-language-model-writes/text-to-tokens?step=3");
+  await page.getByRole("main").getByRole("link", { name: "Open Datasets with the sample chosen", exact: true }).press("Enter");
   await expect(page.getByRole("heading", { name: "Datasets", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "New dataset", exact: true })).toBeFocused();
   await expect(page.getByRole("link", { name: "Start with a tiny model", exact: true })).toHaveAttribute("href", "/tiny-laboratory");

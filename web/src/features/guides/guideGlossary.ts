@@ -1,9 +1,9 @@
 import type { Parent, Root, RootContent } from "mdast";
 import glossary from "../../../../docs/glossary.md?raw";
-import { guideHeadings } from "./guideHeadings";
+import { outlineHeadings } from "./guideHeadings";
 
 const aliases = new Map<string, string>();
-for (const { title, id, level } of guideHeadings(glossary)) {
+for (const { title, id, level } of outlineHeadings(glossary)) {
   if (level !== 3) continue;
   const [name, rest] = title.split(/ \((?=[^()]*\)$)/);
   for (const entry of [name ?? "", ...(rest?.slice(0, -1).split(",") ?? [])]) {

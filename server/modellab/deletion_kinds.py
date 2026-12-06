@@ -428,6 +428,46 @@ register(Kind("learn-lookup-run", "learn-or-look-up comparison", _learn_lookup_l
               catalogue=_learn_lookup_catalogue))
 
 
+# ---------------------------------------------------------------- course progress
+# courses/<course id>.json (courses/progress.py). One record per course that nothing else
+# reads; deleting it starts that course afresh and leaves everything the lessons made.
+
+def _course_listing(state, course_id: str) -> list[Item]:
+    from modellab.courses import manifest
+    from modellab.courses.progress import FOLDER
+
+    try:
+        title = manifest.course(course_id)["title"]
+    except LabError:
+        raise _unknown("course progress", course_id) from None
+    return [Item("course progress", course_id, f"Course progress: {title}", (FOLDER, course_id + ".json"))]
+
+
+def _course_catalogue(state) -> list[dict]:
+    from modellab import deletion
+    from modellab.courses import manifest
+
+    rows = []
+    for course in manifest.courses():
+        try:
+            item = deletion.measure(state.data_dir, _course_listing(state, course["id"])[0])
+        except LabError:
+            continue
+        if item is not None:
+            rows.append({"id": item.id, "name": item.name, "bytes": item.bytes, "used_by": []})
+    return rows
+
+
+def _course_lock(state, course_id: str):
+    from modellab.courses.progress import LOCK
+
+    return LOCK
+
+
+register(Kind("course-progress", "course progress", _course_listing, catalogue=_course_catalogue, lock=_course_lock,
+              staging=(("courses",),)))
+
+
 # ---------------------------------------------------------------- chat lesson exports
 # chat-export/<run>/step-<n>/ (tuning/chat_export.py): the merged FP32 copies, the GGUF
 # files, their receipts and the Modelfile of one saved chat lesson step, written by the

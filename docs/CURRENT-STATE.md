@@ -10,10 +10,23 @@ orders the ideas.
 After `scripts/start.sh`, on the CPU, with the built-in sample text:
 
 - **A first step for an empty lab.** While the lab holds no dataset and no run, `/`
-  opens **Start here** (`/start`), whose one button opens Datasets with the built-in
-  sample chosen. Once `/start` has been opened, a strip at the top of each screen says
-  "Step n of 6" and links the next action (dataset, tokeniser, the short training run,
-  the run, Explore, Chat) until it is hidden; it is kept in this browser only. The menu
+  opens **Start here** (`/start`), whose one button, **Take the guided course**, opens the
+  first lesson of the first course. Once `/start` or a lesson has been opened, a strip at
+  the top of each screen names the course you are in (the unfinished one you last worked
+  in, else the first unfinished one), which of its lessons you are on, and links back to
+  it, until it is hidden (whether it shows is kept in this browser only).
+- **Courses.** Three courses of short lessons on the lab's real screens (`/courses`):
+  "How a language model writes", "How a model learns" and "From model to assistant",
+  each ending in a build. A step is one screen with one idea and, on most, an exercise
+  whose feedback says why; answers that depend on the lab are computed from the
+  person's own tokeniser and runs, and do-it steps are checked by the server against
+  what the lab holds. "How a model learns" reads one run throughout: the newest finished
+  run trained from scratch, the one its "finished run" check passed, with that run's own
+  tokeniser. Steps that quote an outside document (Hugging Face, OWASP, Anthropic) link
+  it one disclosure away; the agent-run view sets a model's last reply, its claim,
+  beside the basket the shop really holds. Progress (no scores) is kept in the data folder's `courses/`,
+  counted and deleted per course under Storage, and cleared by Delete lab data. Each
+  Learning path lesson links to the course lessons on the same ideas. The menu
   is grouped (Start, Make a model, Look closer, Build with models, Practise and
   reference, Lab) and folds behind a Menu button at 390 px; Train's tabs are in learner
   order. The short lesson run, Fine-tune a saved model and the Microscope choose the
@@ -279,6 +292,16 @@ the code and its tests, not seen.
   fragments of them, so neither wrote the changed fact in ten measured runs. On Qwen the
   adapter kept the old fact, and a fresh adapter trained on snapshot 2 wrote the new one
   in all five measured seeds; the guide gives both.
+- **Courses, what is left.** Reviewed by two second agents (one each for the framework
+  and for the content of courses 2 and 3) and reconciled on 6 December. Course 2's middle
+  lessons (One training step, Gradient descent on your run, Overfitting and held-back
+  text, Fine-tuning and adapters) and course 1's context-window lesson are still mostly
+  text with a quiz: few live views, no do-it. A build's do-its pass on what the lab already
+  holds, so a lab with an older fine-tune, model tree, word search or passed agent run
+  passes them without making new ones. A model run of an agent task needs Ollama with the
+  lab's local-only setting; the reconciling agent took course 3's build with the fixed
+  script only (the second reviewer ran qwen3:1.7b). The finished strip stays on every
+  screen until it is hidden.
 - **The beginner path, partly done.** "Show less by default" is done only on Train →
   A run of your own (settings, the memory breakdown and code one action away); Agents,
   One step and Storage still show everything. The glossary-at-first-use check

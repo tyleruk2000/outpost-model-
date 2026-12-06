@@ -16,6 +16,7 @@
   "/api/classic/limits",
   "/api/classic/timings",
   "/api/coding-runner/status",
+  "/api/courses/progress",
   "/api/datasets",
   "/api/datasets/default-source",
   "/api/datasets/one-format",

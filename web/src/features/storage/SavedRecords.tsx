@@ -1,6 +1,6 @@
 /**
  * Saved records that have no row of their own under Stored items: knowledge practice
- * attempts, thinking runs, embedding corpora, MiniLM exports, ONNX comparisons and
+ * attempts, thinking runs, course progress, embedding corpora, MiniLM exports, ONNX comparisons and
  * older development reports, chat model exports, model trees and notes snapshots. Each group lists what is saved with the size measured now, what
  * still uses it, and deletes one through the lab's shared deletion question
  * (components/ConfirmDeletion, server/modellab/deletion_kinds.py).
@@ -27,6 +27,8 @@ const GROUPS = [
     what: "Each finished run of the worked-steps exercise saves every model's held-back checks and what it wrote; the trained models themselves are not kept." },
   { kind: "learn-lookup-run", title: "Learn-or-look-up comparisons", where: "/knowledge/learn-or-look-up", place: "Knowledge, Learn or look up",
     what: "Each comparison saves every answer with its exact input, search ranking and check, and the trained models' sizes and digests. The models themselves were never saved." },
+  { kind: "course-progress", title: "Course progress", where: "/courses", place: "Courses",
+    what: "One record per course you have started: which steps are done, which answers wait for review and the step to continue from. Deleting it starts that course afresh; what the lessons made in the lab (datasets, tokenisers, runs) stays." },
   { kind: "embedding-corpus", title: "Embedding corpora", where: "/embeddings", place: "Embeddings",
     what: "Passages, questions and grades saved for training and testing an encoder, with any unsaved grading draft. A corpus a run trained on cannot be deleted while that run exists: the run's record points at it." },
   { kind: "minilm-file", title: "MiniLM exports, ONNX comparisons and older reports", where: "/embeddings", place: "Embeddings",

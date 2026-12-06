@@ -21,6 +21,7 @@ import { type BrowserPattern, type BrowserRecord, type BrowserTask, type Connect
   type PageElement, type PageView, type RunRecord, type RunSummary, type Snapshot, type Step, startRuns, stopRuns, useRun } from "./api";
 import { ContextInspector } from "./ContextInspector";
 import { count, DeleteRun, endWord, LiveProgress, ms, verdictWord } from "./shared";
+import { itemsWords, pounds, productNames } from "./shopWords";
 
 export const browserGuide = guideHref("docs/concepts/browser-agents.md");
 const OWASP = "https://genai.owasp.org/llmrisk/llm01-prompt-injection/";
@@ -37,20 +38,6 @@ export function actionWords(step: Action): string {
   const target = step.target ? ` “${step.target.text}”` : "";
   const text = typeof args.text === "string" ? ` with “${args.text}”` : "";
   return `${step.tool}${element}${target}${text}`;
-}
-
-const pounds = (pence: number) => `${(pence / 100).toFixed(2)} pounds`;
-const itemsWords = (items: Record<string, number>, names: Record<string, string>) =>
-  Object.entries(items).map(([p, n]) => `${n} × ${names[p] ?? p}`).join(", ") || "nothing";
-
-/** Product names as the shop's pages show them, read from the authored site map. */
-function productNames(overview: Overview): Record<string, string> {
-  const names: Record<string, string> = {};
-  for (const page of overview.browser.site) {
-    const m = /^\/product\/([a-z-]+)$/.exec(page.address);
-    if (m && m[1] !== "tomato-old") names[m[1]!] = page.title.split(" · ")[0]!;
-  }
-  return names;
 }
 
 /** The loop a browser agent runs: a drawing of what the lab's code does, not data. */

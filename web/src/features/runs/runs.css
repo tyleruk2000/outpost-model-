@@ -636,6 +636,15 @@
   color: var(--ink-1);
 }
 
+/* A run's progress bar and its numbers share the value column; at phone width with wide
+   text the numbers wrap under the bar rather than push the page sideways. */
+.run-item__facts .progress {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+  max-inline-size: 100%;
+}
+
 .delete-run__why {
   max-inline-size: var(--measure);
   color: var(--ink-2);

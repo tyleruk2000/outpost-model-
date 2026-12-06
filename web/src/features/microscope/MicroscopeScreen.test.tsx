@@ -3,13 +3,14 @@ import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunInfo } from "../../api/types";
 import { appRoutes } from "../../app/routes";
 import { fakeEventSource, fakeFetch, type Route, type Routes } from "../../test/fakes";
 import { testQueryClient } from "../../test/render";
 import { catalogueFixture } from "./architecture/architectureFixtures";
 import { BUSY_RETRY_DELAYS_MS, useSavedObservations } from "./useSavedObservations";
+import { FRAME_MS } from "../runs/Scrubber";
 import { expectEveryControlExplained } from "../../test/explained";
 
 const id = "0123456789ab";
@@ -81,6 +82,15 @@ const BUSY_READS = BUSY_RETRY_DELAYS_MS.length + 1;
 const BUSY_WAIT_MS = BUSY_RETRY_DELAYS_MS.reduce((total, delay) => total + delay, 0);
 /** Run fake timers forward, letting each read settle between them. */
 const flush = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+// The route's screen and the glossary its terms link to are loaded on demand. Under Vitest
+// each first load transforms and evaluates the module graph in this worker, which took up
+// to about a second on a busy two-core runner: charged to the first test's wait, or, for a
+// load a finished test started, to whichever test the worker was running when it settled.
+// Loading both once here keeps every test's wait for what the screen itself does.
+beforeAll(async () => {
+  await Promise.all([import("./MicroscopeScreen"), import("../guides/guideGlossary")]);
+});
 
 beforeEach(() => {
   fakeEventSource();
@@ -295,6 +305,23 @@ describe("the microscope route", () => {
     expect(JSON.stringify(client.getQueryCache().getAll().map(query => query.queryKey))).not.toContain("secret prompt");
     expect(JSON.stringify(localStorage)).not.toMatch(/private-data-id|secret|confirm/);
     expect(JSON.stringify(sessionStorage)).not.toMatch(/private-data-id|secret|confirm/);
+  });
+
+  it("never commits an address holding a prompt, token IDs or consent, on arrival, a later move or a recorded reply", async () => {
+    const privateData = { trained_on: { dataset_id: "private-data-id", dataset_name: "Private notebook", dataset_private: true } };
+    const secret = "&text=secret+prompt&ids=3,7&confirm_private=true";
+    const { router } = setup(`${route}&step=0${secret}`, [run({ config: privateData })]);
+    // Every address the router commits, from its first: the screen never renders under one holding private text.
+    const committed: string[] = router.state.initialized ? [router.state.location.search] : [];
+    router.subscribe(state => { if (state.initialized) committed.push(state.location.search); });
+    expect(await screen.findByRole("checkbox", { name: "Use this private model" })).not.toBeChecked();
+    expect(router.state.location.search).toBe(`?run=${id}&step=0`);
+    await act(() => router.navigate(`/microscope?run=${id}&step=3${secret}`));
+    await waitFor(() => expect(router.state.location.search).toBe(`?run=${id}&step=3`));
+    await act(() => router.navigate(`/microscope?reply=${"a".repeat(32)}${secret}`));
+    await waitFor(() => expect(router.state.location.search).toBe(`?reply=${"a".repeat(32)}`));
+    expect(committed.length).toBeGreaterThan(0);
+    expect(committed.filter(search => /secret|ids|confirm/.test(search))).toEqual([]);
   });
 
   it("honours a server privacy refusal after the run header changed", async () => {
@@ -1135,7 +1162,10 @@ it("keeps playing an explicitly pinned snapshot when a full save also occupies t
   const play = await screen.findByRole("button", { name: "Play saved steps" });
   await waitFor(() => expect(play).toBeEnabled());
   await user.click(play);
-  await waitFor(() => expect(requests.some(request => request.step === 3 && request.format === "snapshot")).toBe(true));
+  // Playback holds each save on screen for FRAME_MS before it reads the next, so the default
+  // one-second wait left a tenth of a second for the read itself.
+  await waitFor(() => expect(requests.some(request => request.step === 3 && request.format === "snapshot")).toBe(true),
+    { timeout: FRAME_MS + 2500 });
   expect(await screen.findByRole("heading", { name: "Finished model — saved step 6" }, { timeout: 4300 })).toBeVisible();
 }, 6000);
 

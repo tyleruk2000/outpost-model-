@@ -172,6 +172,7 @@ data/
 │   └── comparisons/<id>/   exact model input, original output and terminal state
 │   └── thinking/<id>.json   one thinking run: exact Ollama request, timed pieces, counts, answer check
 │   └── learn_lookup/<id>.json  one learn-or-look-up comparison: every answer, input, search and check; weight digests and costs
+├── courses/<course id>.json  progress through one course: steps done, answers kept for review, the step to continue from
 ├── agents/runs/<id>/     record.json (trajectory, verdicts, answer, check) and calls/NNN-request.json, NNN-response.json, the exact bytes
 ├── ngram/<id>.json       a saved count model, frozen tokeniser and both split fingerprints
 ├── experiments/
@@ -302,6 +303,21 @@ with a retrained copy. It holds the knowledge-base work lease, reports its stage
 job the screen polls (`GET` or `DELETE /api/learn-lookup/jobs/{id}`) and saves one record
 under `knowledge_bases/learn_lookup/`; no model files are kept. Stop saves nothing.
 [Learn or look up](concepts/learn-or-look-up.md)
+
+### Courses
+
+**Courses** (`/api/courses`) keeps the learner's progress through the courses on the
+server: `GET /api/courses/progress` reads every course's record, `POST
+/api/courses/{course}/steps` records one step (seen, done, right or wrong, and whether
+it was answered in review) and writes `courses/<course id>.json` whole under a temporary
+name before renaming it into place. The lessons themselves are typed content in the web
+app (`web/src/content/courses/`); its content test writes
+`server/modellab/courses/manifest.json`, so the server accepts only real course, lesson and
+step ids. A do-it step is recorded as done only when its named check in
+`server/modellab/courses/checks_*.py` passes against what the lab holds now (`POST
+/api/courses/{course}/{lesson}/{step}/check` runs it without recording anything). Storage
+lists each course's record under Other saved records and deletes it with the shared
+preview-then-confirm deletion (`course-progress`); Delete lab data removes the folder.
 
 ### Embedding corpus preparation
 

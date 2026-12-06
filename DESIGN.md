@@ -238,23 +238,56 @@ it is opened. Nothing is removed; the long explanations become that one action.
 ### The front door and the first-steps strip
 A learner starting from nothing meets one path, not three. While the lab holds no
 dataset and no run, `/` opens the **start screen** (`features/start/StartScreen`,
-`/start`): the next action first, as the screen's only primary button ("Start here",
-then the next step's own words), then the six steps as pictures (`LearningFlow`), then a
-checklist of the steps marked Done, Next or Later (a word with each mark, never colour
-alone; the next step takes the selected surface and accent edge). Once the lab holds
-anything, `/` opens Datasets as before.
-- The steps are worked out, not remembered where possible: dataset, tokeniser and first
+`/start`): the next action first, as the screen's only primary button ("Take the guided
+course", then "Continue: <lesson>, step n"), then the six steps as pictures
+(`LearningFlow`), then the guided course's lessons marked Done, Next or Later (a word with
+each mark, never colour alone; the next lesson takes the selected surface and accent
+edge). Under each lesson, the first things it makes in the lab (dataset, tokeniser, first
+training, the run, Explore, Chat) say done or not yet. Once the lab holds anything, `/`
+opens Datasets as before.
+- What the lab holds is worked out, not remembered: dataset, tokeniser and first
   training are done when the lab holds them; looking at the run, Explore and Chat are
-  done once this browser opened them (`localStorage`, a per-viewer convenience).
+  done once this browser opened them (`localStorage`, a per-viewer convenience). Course
+  progress is the lab's own record (below).
 - **First-steps strip** (`features/start/JourneyStrip`): one quiet panel-surface line
-  at the top of every screen, "Step n of 6 · <step>. Next: <link>", six dots (done:
-  status ok; next: accent wash), an "All steps" link and a small "Hide steps" button.
-  It appears only after the start screen was opened, never on the start screen itself,
-  never takes focus, and wraps at 390 px.
+  at the top of every screen, "Guided course, lesson n of 6: <lesson>. Next: <link>", six
+  dots (finished: status ok; next: accent wash), an "All lessons" link and a small "Hide
+  steps" button. It appears only after the start screen or a lesson was opened, never on
+  the start screen or a course screen, never takes focus, and wraps at 390 px.
+
+### Courses: one step per screen
+`features/courses`, content in `content/courses/` (`docs/superpowers/specs/2026-12-06-courses-design.md`).
+Course → sections → lessons (5 to 10 steps) → steps. No points, streaks or timers: only
+progress, kept by the lab in its data folder.
+- **Lesson step** (`StepView`): the step marks in a row (`.course-marks`: a numbered
+  circle each, done as ✓ on the status-ok wash, the current one with the accent edge and
+  `aria-current="step"`, each a link named "Step n of N: <title>, done"), the position
+  line, the step title (`--text-xl`, focused before paint when the step opens), one to
+  three short paragraphs in `--text-lg` with glossary links at first use on the step, a
+  picture or live widget, the exercise, then Back and Next. The step is in the address
+  (`?step=n`, `?step=end` for the summary).
+- **Exercise** (`.course-exercise`): the prompt in bold, the options as full-width
+  buttons that stay pressed (`aria-pressed`, the button's on state; ○/◉ or ☐/☑ as a mark
+  as well as the colour), arrow keys between them, one primary Check (Enter in a blank
+  presses it), and Show a hint as a disclosure. Order uses ↑ and ↓ buttons beside each
+  item; focus follows the item that moved. A do-it has its link to the screen that does
+  it and Check my lab. A prediction becomes read-only once committed.
+- **Feedback** (`.course-feedback`): a word and a mark that say right (✓, status ok
+  wash), not quite (✗, status warn wash, never danger: a wrong answer is not a failure)
+  or what happened (→, status info wash), then why for the answer given, then the way on
+  ("Next step: <title>") inside it, so the next Tab after the feedback reaches it. It
+  takes focus before paint each time it appears.
+- **Progress** (`.course-card`, `.course-lesson-row`): counts in words and tabular
+  numbers ("4 of 6 lessons finished · 33 of 35 steps done") with a native `progress` bar
+  in the section accent; lessons as numbered rows marked Done, Next, Started or Later.
+- **Live widgets** reuse the shared components (`TokenStrip`, `BarList` with a full bar
+  meaning a chance of 1, `LearningFlow`, `LineChart`) small, each with a caption saying
+  whose tokeniser or run it read and which saved step. Results inside feedback are not
+  focusable, so they do not stand between the feedback and the way on.
 
 ### The menu
 Grouped for learning, each group a quiet `--text-xs` bold `--ink-2` title over its list
-(`app/nav.ts` `navGroups`): Start (Start here, Learning path, Tiny laboratory, Guides);
+(`app/nav.ts` `navGroups`): Start (Start here, Courses, Learning path, Tiny laboratory, Guides);
 Make a model, step by step (the six numbered steps, an ordered list); Look closer;
 Build with models; Practise and reference; Lab. On a phone the groups stack inside the
 folded menu. Menu Train opens the short training experiment; the Train tabs run in
