@@ -290,3 +290,14 @@ it("says under Planned updates when a run is so short that the learning rate nev
   fireEvent.change(box, { target: { value: "5" } });
   expect(screen.queryByText(/never decays/)).toBeNull();
 });
+
+it("says that each Initialise with the recipe makes a new dataset and tokeniser, and where they can be removed", async () => {
+  fakeFetch({ "/api/tiny-laboratory/runs": { body: { runs: [], total_bytes: 0 } },
+    "/api/datasets": { body: [] }, "/api/tokenisers": { body: [] } });
+  renderWithApp(<TinyLaboratory />);
+  await screen.findByRole("button", { name: "Initialise" });
+  const note = screen.getByText(/Each Initialise with the built-in recipe makes a new copy/);
+  expect(note).toHaveTextContent("Each Initialise with the built-in recipe makes a new copy of its dataset and tokeniser, even when an earlier copy is saved.");
+  expect(within(note).getByRole("link", { name: "Datasets" })).toHaveAttribute("href", "/datasets");
+  expect(within(note).getByRole("link", { name: "Tokenisers" })).toHaveAttribute("href", "/tokenisers");
+});
