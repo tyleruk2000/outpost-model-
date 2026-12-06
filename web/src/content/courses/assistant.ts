@@ -877,7 +877,7 @@ export const assistantCourse = {
               id: "done",
               title: "What you can now explain",
               text: [
-                "You laid out a conversation as text, searched your own notes, and watched an agent loop checked by code. The list below is what you can now explain, with your own lab as the example.",
+                "You laid out a conversation as text, searched your own notes, and watched an agent loop checked by code. After this check, the end of the lesson lists what you can now explain, with your own lab as the example.",
               ],
               exercise: {
                 kind: "several",

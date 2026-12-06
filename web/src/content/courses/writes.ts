@@ -684,7 +684,7 @@ export const writesCourse = {
               id: "done",
               title: "What you can now explain",
               text: [
-                "You turned text into tokens, trained a model on them and watched it write. The list below is what you can now explain, with your own lab as the example.",
+                "You turned text into tokens, trained a model on them and watched it write. After this check, the end of the lesson lists what you can now explain, with your own lab as the example.",
               ],
               exercise: {
                 kind: "several",

@@ -729,7 +729,7 @@ export const learnsCourse = {
               id: "done",
               title: "What you can now explain",
               text: [
-                "You measured a model's error, followed it down as it trained, kept text back to test it, and changed a trained model and measured the change. The list below is what you can now explain.",
+                "You measured a model's error, followed it down as it trained, kept text back to test it, and changed a trained model and measured the change. After this check, the end of the lesson lists what you can now explain.",
               ],
               exercise: {
                 kind: "choose",
