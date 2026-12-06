@@ -605,3 +605,42 @@ def test_settlement_evidence_records_the_sandbox_check_and_old_records_still_rea
     for bad in ({**guard,'network_refused':False},{**guard,'network_refused':1},{'outside_read_refused':True}):
         with pytest.raises(ValueError):_evidence({**base,'version':2,'guard':bad},identity,'op')
     with pytest.raises(ValueError):_evidence({**base,'version':2},identity,'op')
+
+
+def _tree(path):
+    return {str(p.relative_to(path)):(p.stat().st_size,p.stat().st_mtime_ns,p.read_bytes() if p.is_file() else None)
+            for p in sorted(path.rglob('*'))}
+
+
+def test_publication_state_previews_a_durable_interrupted_publication_without_writing(env,monkeypatch):
+    """The preview reads only: a complete journal whose index commit was interrupted
+    is 'recoverable' (with its step and operation); recovery then completes exactly it."""
+    m=api();args=staged(env);original=m._write_index
+    assert m.publication_state(env.store,env.run,identity=env.identity)=={'state':'none','step':None,'operation_id':None}
+    def fail_commit(folder,value,*a,**k):
+        if value['committed']:raise OSError('injected index failure')
+        return original(folder,value,*a,**k)
+    monkeypatch.setattr(m,'_write_index',fail_commit)
+    with pytest.raises(OSError):m.publish_checkpoint(env.store,env.run,**args)
+    monkeypatch.setattr(m,'_write_index',original)
+    before=_tree(env.directory)
+    state=m.publication_state(env.store,env.run,identity=env.identity)
+    assert state=={'state':'recoverable','step':0,'operation_id':args['operation_id']}
+    assert _tree(env.directory)==before and m.committed_steps(env.store,env.run)==()
+    recovered=m.recover_operation(env.store,env.run,operation_id=state['operation_id'],identity=env.identity)
+    assert recovered.step==0
+    assert m.publication_state(env.store,env.run,identity=env.identity)['state']=='none'
+
+
+def test_publication_state_reports_an_incomplete_journal_as_not_recoverable(env,monkeypatch):
+    m=api();args=staged(env);original=m._exclusive_record
+    def fail(folder,name,value):
+        if name=='.complete.json':raise OSError('injected completion failure')
+        return original(folder,name,value)
+    monkeypatch.setattr(m,'_exclusive_record',fail)
+    with pytest.raises(OSError):m.publish_checkpoint(env.store,env.run,**args)
+    monkeypatch.setattr(m,'_exclusive_record',original)
+    before=_tree(env.directory)
+    state=m.publication_state(env.store,env.run,identity=env.identity)
+    assert state=={'state':'incomplete','step':0,'operation_id':args['operation_id']}
+    assert _tree(env.directory)==before

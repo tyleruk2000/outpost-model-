@@ -1,10 +1,12 @@
 import { api } from '../../api/client';
 import type { RunInfo } from '../../api/types';
-import type { AdmissionRequest, CompareRequest, ContinueRequest, JobInfo, PrepareRequest, ScanRequest, SavedReadRequest, SavedStateInfo, SourceInfo, StartRequest } from './gpt2Types';
+import type { AdmissionRequest, CompareRequest, ContinueRequest, JobInfo, PrepareRequest, PublicationRecoveryRequest, PublicationRequest, PublicationState, ScanRequest, SavedReadRequest, SavedStateInfo, SourceInfo, StartRequest } from './gpt2Types';
 const root='/api/fine-tuning/gpt2';
 const post=<T,>(path:string,body:unknown,signal?:AbortSignal):Promise<T>=>api.postJsonText(path,body,{signal,cache:'no-store'}).then(JSON.parse);
 export const gpt2Api={
  saved:(id:string,body:SavedReadRequest,signal:AbortSignal)=>post<SavedStateInfo>(`${root}/runs/${encodeURIComponent(id)}/saved`,body,signal),
+ publication:(id:string,body:PublicationRequest,signal:AbortSignal)=>post<PublicationState>(`${root}/runs/${encodeURIComponent(id)}/publication`,body,signal),
+ finishPublication:(id:string,body:PublicationRecoveryRequest,signal:AbortSignal)=>post<PublicationState>(`${root}/runs/${encodeURIComponent(id)}/publication/finish`,body,signal),
  sources:(signal:AbortSignal)=>api.get<SourceInfo[]>(`${root}/sources`,{signal}),
  scan:(body:ScanRequest,signal:AbortSignal)=>post<JobInfo>(`${root}/scan`,body,signal),
  admit:(body:AdmissionRequest,signal:AbortSignal)=>post<JobInfo>(`${root}/admit`,body,signal),

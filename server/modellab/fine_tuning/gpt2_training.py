@@ -640,6 +640,60 @@ class Gpt2RunService:
                         receipt.recheck=original
         return owned()
 
+    def _publication_run(self,run_id,request):
+        """The run, its recorded inputs and a current-permission check, as for saved reads."""
+        run=self.worker.store.get(run_id,measure=False);inputs=recorded_inputs(run.config)
+        if inputs.identity['lineage_revision']!=request.expected_revision:raise unavailable('Lineage changed.')
+        if inputs.effective_private and not request.confirm_private:
+            raise PermissionError('Private saved states need acknowledgement')
+        asset,_=self.assets._asset_metadata(inputs.identity['asset_id'])
+        access=self.assets.access(asset.source_id,'admit')
+        def check():
+            self.assets._authorise(access,request.confirm_private,'admit');self.recheck_run(run)
+        check()
+        return run,inputs,check
+
+    def _publication_state(self,run,inputs):
+        from . import gpt2_publication, gpt2_contracts as c
+        with self.worker._changed:
+            if self.worker._run_id==run.id or self.worker._starting==run.id:
+                value=dict(state='running',step=None,operation_id=None)
+            else:value=gpt2_publication.publication_state(self.worker.store,run,identity=inputs.identity)
+        step=value['step']
+        message={
+            'none':'No save was interrupted. Every finished save is in the run’s saved states.',
+            'recoverable':(f'Saving step {step} was interrupted after its file and its record were written in full; '
+                           f'both check. Finishing adds step {step} to the run’s saved states. It removes nothing.'),
+            'incomplete':(f'Saving step {step} was interrupted before its record was complete, so the lab cannot finish it. '
+                          'It removes nothing; Continue stays unavailable for this run.'),
+            'review':'The run’s checkpoint folder holds entries the lab did not write, so it does not change it.',
+            'busy':'A save is being written now. Check again when it has finished.',
+            'running':'This run is training now. Check again after it stops.',
+        }[value['state']]
+        return c.PublicationState(run_id=run.id,message=message,**value)
+
+    def publication_preview(self,run_id,request):
+        """Read only: what an interrupted save left. Never calls the recovery path."""
+        run,inputs,check=self._publication_run(run_id,request)
+        value=self._publication_state(run,inputs);check()
+        return value
+
+    def recover_publication(self,run_id,request):
+        """Finish only the save the preview found complete; refused if anything changed."""
+        from . import gpt2_publication
+        with self._lock:
+            run,inputs,check=self._publication_run(run_id,request)
+            with self.worker._changed:
+                if self.worker._run_id==run.id or self.worker._starting==run.id:
+                    raise unavailable('This run is training now. Check again after it stops.')
+                found=gpt2_publication.publication_state(self.worker.store,run,identity=inputs.identity)
+                if found!=dict(state='recoverable',step=request.step,operation_id=request.operation_id):
+                    raise unavailable('The interrupted save changed since the preview. Check again.')
+                check()
+                gpt2_publication.recover_operation(self.worker.store,run,operation_id=request.operation_id,
+                                                   identity=inputs.identity,check_stop=check)
+            return self._publication_state(run,inputs)
+
     def read_saved(self,run_id,lineage_revision,confirm_private):
         from .gpt2_publication import committed_steps
         run=self.worker.store.get(run_id,measure=False);inputs=recorded_inputs(run.config)

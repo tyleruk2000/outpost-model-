@@ -44,7 +44,7 @@ import { ControlHelp, Explained, useExplained } from '../../components/ControlHe
 import { Loading, Empty, ErrorState } from '../../components/StateViews';
 import { accessRequired, sessionGeneration, useAccessRequired } from '../access/session';
 import { isActive, runAction } from '../runs/queries';
-import type { JobInfo, SavedStateInfo } from './gpt2Types';
+import type { JobInfo, PublicationState, SavedStateInfo } from './gpt2Types';
 import { gpt2Api, waitForPoll } from './gpt2Api';
 
 export function Gpt2SavedRun({id}:{id:string}){
@@ -111,7 +111,8 @@ function SavedActions({run,lineage,privateSource,refresh}:{run:RunInfo;lineage:s
  return <div className="gpt2-stack">
  {isActive(run)&&<><button className="button" data-action="fineTuning.gpt2.stop_run" aria-describedby={stopRunHelp.help.describedId} onClick={()=>void stop()}>Stop GPT-2 run</button><ControlHelp {...stopRunHelp.help}/></>}
  {run.error&&<p role="alert">{run.error.message}{run.error.hint?` ${run.error.hint}`:''}</p>}
- {unavailable?<Empty title="Saved weights unavailable" hint="Reconnect storage and resolve the pending publication before reading or continuing."/>:<>
+ {run.checkpoint_operation_pending&&!isActive(run)&&run.checkpoint_location_connected!==false&&!run.archived?<InterruptedSave run={run} lineage={lineage} privateSource={privateSource} refresh={refresh}/>
+ :unavailable?<Empty title="Saved weights unavailable" hint="Reconnect storage and resolve the pending publication before reading or continuing."/>:<>
  {acknowledgement('read','Allow private saved files for this read',<input {...box('read')} data-explain="fineTuning.gpt2.read_private"/>)}<button className="button" data-action="fineTuning.gpt2.read" aria-describedby={help.read.help.describedId} disabled={busy||privateRead&&!consent.read} onClick={()=>void perform('read')}>Read saved states</button><ControlHelp {...help.read.help}/>
  {saved&&<><p>{saved.states.length?`Last committed step: ${saved.states.at(-1)!.step}. ${Math.max(0,run.total_steps-saved.states.at(-1)!.step)} updates remain towards the original goal.`:'No state is committed yet. No update is recorded in a saved state.'}</p>
  <Explained id="fineTuning.gpt2.saved_state">{control=><label className="field"><span className="field__label">Saved state to compare</span><select className="field__input" {...control} disabled={busy} value={selected} onChange={e=>{setSelected(e.target.value);setResult(undefined);setConsent(v=>({...v,compare:false}));}}><option value="">Choose an exact saved state</option>{saved.states.filter(s=>s.step>0).map(s=><option key={s.step} value={s.step}>Step {s.step}</option>)}</select></label>}</Explained>
@@ -124,4 +125,43 @@ function SavedActions({run,lineage,privateSource,refresh}:{run:RunInfo;lineage:s
  {busy&&<Loading label={job?`Comparison ${job.status}`:'Checking the exact saved operation'}/>}{busy&&job&&(job.status==='queued'||job.status==='running')&&<><button className="button" data-action="fineTuning.gpt2.stop_comparison" aria-describedby={stopComparisonHelp.help.describedId} onClick={()=>void stop()}>Stop comparison</button><ControlHelp {...stopComparisonHelp.help}/></>}
  {error!==undefined&&<ErrorState error={error}/>}{result&&<Gpt2FineTuningResult result={result}/>}
  </div>;
+}
+
+/** An interrupted save: a read-only check first, then, only if the save's file and
+ * record are complete, an explicit second press that adds that one step to the run's
+ * saved states (server: gpt2_publication.publication_state, recover_operation). */
+function InterruptedSave({run,lineage,privateSource,refresh}:{run:RunInfo;lineage:string;privateSource:boolean;refresh:()=>void}){
+ const [state,setState]=useState<PublicationState>(),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>();
+ const [consent,setConsent]=useState({check:false,finish:false});
+ const controller=useRef<AbortController|null>(null),mounted=useRef(true);
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;controller.current?.abort();};},[]);
+ const help={check:useExplained('fineTuning.gpt2.check_save','action'),finish:useExplained('fineTuning.gpt2.finish_save','action')};
+ const consentHelp={check:useExplained('fineTuning.gpt2.check_save_private'),finish:useExplained('fineTuning.gpt2.finish_save_private')};
+ async function send(action:'check'|'finish'){
+  if(controller.current||accessRequired()||(privateSource&&!consent[action]))return;
+  if(action==='finish'&&(state?.state!=='recoverable'||state.step===null||state.operation_id===null))return;
+  const c=new AbortController();controller.current=c;setBusy(true);setError(undefined);setConsent({check:false,finish:false});
+  try{
+   const body={expected_revision:lineage,confirm_private:privateSource};
+   const next=action==='check'?await gpt2Api.publication(run.id,body,c.signal)
+    :await gpt2Api.finishPublication(run.id,{...body,operation_id:state!.operation_id!,step:state!.step!},c.signal);
+   if(!mounted.current||c.signal.aborted)return;
+   if(next.run_id!==run.id)throw new Error('The check does not match this run.');
+   setState(next);if(action==='finish')refresh();
+  }catch(e){if(mounted.current&&!c.signal.aborted){setError(e);setState(undefined);}}
+  finally{if(mounted.current){setBusy(false);controller.current=null;}}
+ }
+ const box=(action:'check'|'finish')=>({type:'checkbox',checked:consent[action],disabled:busy,'aria-describedby':consentHelp[action].help.describedId,
+  onChange:(e:ChangeEvent<HTMLInputElement>)=>setConsent(v=>({...v,[action]:e.target.checked}))});
+ return <section className="gpt2-stack" aria-label="Interrupted save"><h3>A save was interrupted</h3>
+ <p>Reading, comparing and continuing wait until the lab knows what the interrupted save left. The check only reads; it changes nothing.</p>
+ {privateSource&&<><label className="choice"><input {...box('check')} data-explain="fineTuning.gpt2.check_save_private"/>Allow private saved files for this check</label><ControlHelp {...consentHelp.check.help}/></>}
+ <button className="button" data-action="fineTuning.gpt2.check_save" aria-describedby={help.check.help.describedId} disabled={busy||privateSource&&!consent.check} onClick={()=>void send('check')}>Check the interrupted save</button><ControlHelp {...help.check.help}/>
+ {busy&&<Loading label="Checking the interrupted save"/>}
+ {state&&<p role="status">{state.message}</p>}
+ {state?.state==='recoverable'&&state.step!==null&&<>
+  {privateSource&&<><label className="choice"><input {...box('finish')} data-explain="fineTuning.gpt2.finish_save_private"/>Allow private saved files to finish this save</label><ControlHelp {...consentHelp.finish.help}/></>}
+  <button className="button" data-action="fineTuning.gpt2.finish_save" aria-describedby={help.finish.help.describedId} disabled={busy||privateSource&&!consent.finish} onClick={()=>void send('finish')}>{`Finish saving step ${state.step}`}</button><ControlHelp {...help.finish.help}/></>}
+ {error!==undefined&&<ErrorState error={error}/>}
+ </section>;
 }

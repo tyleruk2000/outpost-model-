@@ -102,6 +102,8 @@ def test_app_installs_isolated_authority_and_only_explicit_routes(root,monkeypat
         paths=set(app.openapi()['paths'])
         assert '/api/fine-tuning/gpt2/runs' in paths
         assert '/api/fine-tuning/gpt2/runs/{run_id}/saved' in paths
+        assert '/api/fine-tuning/gpt2/runs/{run_id}/publication' in paths
+        assert '/api/fine-tuning/gpt2/runs/{run_id}/publication/finish' in paths
     finally:
         app.state.gpt2_jobs.close();app.state.gpt2_assets.close();app.state.worker.shutdown()
 

@@ -165,6 +165,13 @@ refusal or Stop can leave a smaller set of committed saves. Use **Read saved
 states** to see the last committed step, rather than treating transient progress
 as a saved checkpoint.
 
+If the lab stopped while a save was being written, the child shows **Check the
+interrupted save** instead of its saved states. The check only reads. When the
+save's file and its record were both written in full and still check, **Finish
+saving step N** adds that one step to the saved states; it is refused if anything
+changed since the check, and it removes nothing. A save whose record never
+completed cannot be finished, and the lab leaves it as it is.
+
 For a stopped, failed or interrupted child with a verified saved state below its
 original goal, **Continue towards N updates** restores its latest
 committed adapter, optimiser, random state and data position. It keeps the

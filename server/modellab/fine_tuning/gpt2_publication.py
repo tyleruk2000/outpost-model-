@@ -485,6 +485,33 @@ def open_checkpoint(store,run,step,expected_revision,*,identity,check_stop=lambd
         except BaseException:scope.close();raise
 
 
+def publication_state(store,run,*,identity):
+    """Read only, for a preview: what an interrupted publication left. Writes nothing.
+
+    'recoverable': the pending step's journal is complete and its checkpoint checks,
+    so recover_operation can add exactly that step to the index; 'incomplete': the
+    journal never completed, so nothing can be finished; 'review': unexpected
+    entries; 'busy': a publication is running now; 'none': nothing is pending."""
+    checkpoint.validate_identity(identity)
+    with storage.transfer_lock:
+        if (str(store.root.resolve()),run.id) in _ACTIVE:return dict(state='busy',step=None,operation_id=None)
+        with _Scope(store,run,identity) as scope:
+            if scope.layout():return dict(state='review',step=None,operation_id=None)
+            pending=scope.index['pending']
+            if pending is None:return dict(state='none',step=None,operation_id=None)
+            found=dict(step=pending['step'],operation_id=pending['operation_id'])
+            try:
+                folder=scope.step(pending['step'])
+                done,_=_read_record(folder,'.complete.json')
+                _exact(done,('version','phase','begin_revision','record','exit'))
+                item=_record(done['record'],identity)
+                if (done['begin_revision']!=pending['begin_revision'] or item.step!=pending['step']
+                        or item.operation_id!=pending['operation_id']):raise ValueError('Pending operation identity differs')
+                _checked_step(scope,done['record']);scope.recheck()
+            except (OSError,ValueError):return dict(state='incomplete',**found)
+            return dict(state='recoverable',**found)
+
+
 def recover_operation(store,run,*,operation_id,identity,check_stop=lambda:None):
     """Only a complete matching journal may append the exact next state."""
     _operation(operation_id);checkpoint.validate_identity(identity)
