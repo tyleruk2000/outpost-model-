@@ -16,9 +16,9 @@ lab first turns every source into the same thing: rows of one table with six col
 | `position` | where the passage starts in that document, in characters |
 | `chars` | how many characters the passage has |
 
-A fixed list of columns and their types is a **schema**. Once every source is in the
-same schema, one piece of code does the rest for all of them: splitting into training
-and validation, counting, tokenising, and loading batches. The row also carries its own
+A fixed list of columns and their types is a **schema**. Once a reader has turned a
+source into plain text, one piece of code does the rest for all of them: cleaning,
+splitting into training and validation, saving the rows, tokenising, and loading batches. The row also carries its own
 origin, so a passage can always be traced back to the file it came from.
 
 ```mermaid
@@ -80,8 +80,10 @@ A passage ends after a blank line and is at most 100,000 characters
   `prefetch_factor`; [torch.utils.data](https://docs.pytorch.org/docs/stable/data.html), read 6 December 2026).
 
 The lab works on one computer, on gigabytes at most, with one process reading, and no
-worker processes or prefetching: batches are read inside the training loop. That is why
-a slow drive shows up as time spent preparing batches in
+worker processes or prefetching. A training split of 16 MiB or less is read into memory
+before the first step (`shards.MAP_ABOVE_BYTES`); a larger one is memory-mapped, so its
+batches are read from the drive inside the training loop. That is when a slow drive
+shows up as time spent preparing batches in
 [storage and training time](../storage-and-timing.md).
 
 ## Common misunderstandings

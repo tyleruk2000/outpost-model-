@@ -69,8 +69,8 @@ export function OneFormat() {
     <section className="panel one-format__idea" aria-labelledby={flowId}>
       <h2 id={flowId}>The idea</h2>
       <p>A web page, a book, a table and your notes all look different on disk. Before training, the lab turns each one
-        into rows with the same six columns. After that point, one piece of code splits, counts, tokenises and loads all of
-        them, and nothing downstream needs to know where a passage came from: the row says so itself. A fixed list of
+        into plain text, and then into rows with the same six columns. After the reader, one piece of code cleans, splits,
+        saves, tokenises and loads all of them, and nothing downstream needs to know where a passage came from: the row says so itself. A fixed list of
         columns and their types is called a <GlossaryTerm term="Schema">schema</GlossaryTerm>.</p>
       <ol className="one-format__flow" aria-label="From a source to a training batch">
         {STEPS.map(([name, what], index) => <li key={name} className={index === 3 ? "one-format__step one-format__step--row" : "one-format__step"}>
@@ -89,8 +89,9 @@ export function OneFormat() {
       <p>The lab works on one computer, on gigabytes at most, with one process reading. PyTorch&apos;s <code>DataLoader</code> can
         instead start several worker processes (<code>num_workers</code>), each loading batches in advance
         (<code>prefetch_factor</code>, “Number of batches loaded in advance by each worker”, docs.pytorch.org/docs/stable/data.html),
-        so storage is read while the processor computes. The lab does neither: its batches are read in the training loop
-        itself, which is why a slow drive shows up as time spent preparing batches. See{" "}
+        so storage is read while the processor computes. The lab does neither. A training split of 16 MiB or less is read
+        into memory before the first step; a larger one is memory-mapped, so its batches are read from the drive inside the
+        training loop, and a slow drive then shows up as time spent preparing batches. See{" "}
         <Link to="/train/experiments">Local disk against the NAS</Link> to measure that on your own folders.</p>
     </section>
     <ExplainPanel topic="data_formats" />

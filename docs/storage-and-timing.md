@@ -197,15 +197,18 @@ to connect these results to memory and processor work.
 **The guided pair.** **Train → Guided experiments → Local disk against the NAS** runs
 that comparison for you: two runs of one recipe, the baseline reading its token file
 from the lab data folder and the variant from the location you choose. On a network
-drive, preparing batches can take longer than computing the step: training then waits
+drive, preparing batches from a memory-mapped split (one larger than 16 MiB, or
+**Read token windows from disk**) can take longer than computing the step: training then waits
 on storage (it is *I/O-bound*) rather than on the processor. The screen shows your own
 two runs; nothing is filled in in advance. In this repository the pair was run only
 between two folders on one local disk (6 December 2026), never on a NAS, so no NAS
 result is recorded here.
 
-**What is written on the other drive, and removing it.** The lab writes on a location
-only inside one folder of its own, `.modellab-` followed by the location's id, made
-when the location is first chosen for output and marked with a file the lab checks.
+**What is written on the other drive, and removing it.** The lab keeps what it saves on
+a location inside one folder of its own, `.modellab-` followed by the location's id,
+marked with a file the lab checks. Two other names appear beside it for a short time:
+the speed test's temporary file (`.modellab-speed-…`), deleted when the test ends, and
+`.modellab-setup-…`, the folder being prepared before it is renamed to its final name.
 On **Storage**, **Preview removal of the lab folder** lists that folder's files and
 bytes by kind and which saved runs or datasets still use the location, reading nothing
 else on the drive. **Remove the lab folder** then deletes that folder alone. It is
