@@ -10,7 +10,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const corpus: CatalogueRow = { id: "pair_" + "a".repeat(64), name: "Embedding corpus “Relay notes”", bytes: 52_000, used_by: ["run 0123456789ab"], draft: true };
 const report: CatalogueRow = { id: "older-development-reports", name: "2 older development reports (replaced by a later rerun)", bytes: 9_000, used_by: [] };
-const empty = { "/api/deletions/practice-attempt": { body: [] }, "/api/deletions/thinking-run": { body: [] }, "/api/deletions/embedding-corpus": { body: [] }, "/api/deletions/minilm-file": { body: [] }, "/api/deletions/model-tree": { body: [] } };
+const empty = { "/api/deletions/practice-attempt": { body: [] }, "/api/deletions/thinking-run": { body: [] }, "/api/deletions/embedding-corpus": { body: [] }, "/api/deletions/minilm-file": { body: [] }, "/api/deletions/model-tree": { body: [] }, "/api/deletions/notes-snapshot": { body: [] } };
 
 it("shows each group with what it takes and what still uses it", async () => {
   fakeFetch({ ...empty, "/api/deletions/embedding-corpus": { body: [corpus] }, "/api/deletions/minilm-file": { body: [report] } });
@@ -53,4 +53,20 @@ it("shows loading, then each group's error with Try again", async () => {
   renderWithApp(<SavedRecords />);
   expect(screen.getByText("Measuring knowledge practice attempts…")).toBeVisible();
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not list them.");
+});
+
+it("lists notes snapshots, and one a dataset was made from cannot be deleted", async () => {
+  const kept: CatalogueRow = { id: "c0ffee000000-1", name: "Snapshot 1 of “Station notes”", bytes: 4_000,
+    used_by: ["dataset “d” (0123456789ab), made from this snapshot"] };
+  fakeFetch({ ...empty, "/api/deletions/notes-snapshot": { body: [kept] },
+    "/api/deletions/notes-snapshot/c0ffee000000-1": { body: { items: [
+      { id: kept.id, kind: "notes snapshot", name: kept.name, path: "notes/c0ffee000000/snapshots/1", files: 1, bytes: 1_000, used_by: kept.used_by },
+      { id: "b".repeat(64), kind: "page text", name: "Text of “Station.md”, kept by no other snapshot", path: `notes/c0ffee000000/blobs/${"b".repeat(64)}`,
+        files: 1, bytes: 3_000, used_by: [] }], files: 2, bytes: 4_000, used_by: [], working: null, token: "1.n" } } });
+  renderWithApp(<SavedRecords />);
+  const group = within(await screen.findByRole("region", { name: "Notes snapshots" }));
+  await userEvent.click(await group.findByRole("button", { name: `Delete: ${kept.name}` }));
+  expect(await screen.findByText(`notes/c0ffee000000/blobs/${"b".repeat(64)}`)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Delete what is listed" })).toBeDisabled();
+  expectEveryControlExplained();
 });

@@ -207,18 +207,39 @@ def remove(data_dir: Path, items: list[Item]) -> None:
                 holder.fsync(strict=True)
 
 
+def _expand(root: Folder, place: tuple[str, ...]) -> list[tuple[str, ...]]:
+    """A staging place with each `*` part replaced by every plain folder there (no link,
+    no hidden name), so a kind whose records sit one folder deeper per owner (a notes
+    collection, a run) can name them all."""
+    if "*" not in place:
+        return [place]
+    star = place.index("*")
+    try:
+        holder = _open_parent(root, Item("staging", "", "", (*place[:star], "-"))) if star else None
+    except (FileNotFoundError, NotADirectoryError, UnsafeFile, LabError):
+        return []
+    found = []
+    with holder if holder is not None else nullcontext(root) as opened:
+        for name in opened.names():
+            info = opened.lstat(name)
+            if not name.startswith(".") and info is not None and stat.S_ISDIR(info.st_mode):
+                found.extend(_expand(root, (*place[:star], name, *place[star + 1:])))
+    return found
+
+
 def sweep(data_dir: Path) -> list[str]:
     """Empty the entries a confirmed removal renamed and was cut short before emptying:
-    names matching `STAGED` exactly, in the folders the registered kinds remove from,
-    each a plain file or folder (a link is left alone). Returns their places. Called
+    names matching `STAGED` exactly, in the folders the registered kinds remove from
+    (a `*` part stands for each plain folder there), each a plain file or folder (a link
+    is left alone). Returns their places. Called
     under `_LOCK`, so a removal in progress is never swept from under itself."""
     finished = []
-    places = sorted({place for kind in KINDS.values() for place in kind.staging})
     try:
         root = Folder.at(data_dir)
     except (FileNotFoundError, UnsafeFile):
         return finished
     with root:
+        places = sorted({found for kind in KINDS.values() for place in kind.staging for found in _expand(root, place)})
         for place in places:
             try:
                 # The same walk as an item's parent: one plain name at a time, no link.
@@ -257,7 +278,8 @@ class Kind:
       no list of their own.
     - `removed(state, items)` optionally runs after the files are gone (to tell the page).
     - `staging` names every folder (under the data folder) its items are removed from,
-      so `sweep` can finish a removal there that was cut short.
+      so `sweep` can finish a removal there that was cut short; a `*` part stands for
+      every plain folder at that level (`("notes", "*", "snapshots")`).
     """
     name: str
     noun: str

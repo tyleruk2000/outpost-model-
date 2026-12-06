@@ -475,3 +475,128 @@ def _agent_run_lock(state, run_id: str):
 
 register(Kind("agent-run", "agents lab run", _agent_run_listing, working=_agent_run_working, lock=_agent_run_lock,
               staging=(("agents", "runs"),)))
+
+
+# ---------------------------------------------------------------- notes snapshots
+# notes/<collection id>/snapshots/<n>/snapshot.json, and the page text in blobs/<sha256>
+# (datasets/notes_snapshots.py). The text of a page is kept once per collection and shared
+# by every snapshot that holds it, so a snapshot goes with only the text no other snapshot
+# of its collection names. When another snapshot's manifest cannot be read, no text is
+# listed: what it shares is not known. A dataset made from a snapshot records
+# "<collection>, snapshot <n>" as its source's archive name, so the snapshot is kept while
+# such a dataset exists (an unreadable dataset record counts as one). The collection stays,
+# with the highest number it gave, so a later import never reuses the number.
+
+_SNAPSHOT_ID = re.compile(r"(?P<collection>[0-9a-f]{12})-(?P<number>[1-9][0-9]{0,8})")
+
+
+def _snapshot_users(state, label: str) -> tuple[str, ...]:
+    import json
+
+    users = []
+    root = state.data_dir / "datasets"
+    for path in sorted(root.glob("*/info.json")) if root.is_dir() and not root.is_symlink() else []:
+        if path.parent.name.startswith("."):
+            continue
+        try:
+            info = json.loads(path.read_text(encoding="utf-8"))
+            sources = info.get("sources") or []
+            named = any(isinstance(source, dict) and source.get("archive_name") == label for source in sources)
+        except (OSError, ValueError, AttributeError):
+            users.append(f"dataset {path.parent.name} (its record could not be read)")
+            continue
+        if named:
+            users.append(f"dataset “{info.get('name', '')}” ({path.parent.name}), made from this snapshot")
+    return tuple(users)
+
+
+def _snapshot_listing(state, item_id: str) -> list[Item]:
+    import json
+
+    from modellab.datasets.notes_snapshots import read_snapshot
+
+    match = _SNAPSHOT_ID.fullmatch(item_id)
+    if not match:
+        raise _unknown("notes snapshot", item_id)
+    collection_id, number = match["collection"], int(match["number"])
+    try:
+        manifest = read_snapshot(state.data_dir, collection_id, number)
+        collection = manifest["collection"]
+    except LabError as error:
+        if error.status == 404:
+            raise _unknown("notes snapshot", item_id) from None
+        raise
+    except (OSError, ValueError, KeyError, TypeError):
+        manifest, collection = None, None
+    folder = state.data_dir / "notes" / collection_id
+    label = f"{collection}, snapshot {number}" if collection else None
+    name = f"Snapshot {number} of “{collection}”" if collection else f"Snapshot {number} (its manifest could not be read)"
+    items = [Item("notes snapshot", item_id, name, ("notes", collection_id, "snapshots", str(number)),
+                  used_by=_snapshot_users(state, label) if label else ("its own manifest, which could not be read",))]
+    if manifest is None:
+        return items
+    kept: set[str] = set()
+    for other in sorted((folder / "snapshots").iterdir()):
+        if not other.name.isdigit() or other.name == str(number):
+            continue
+        try:
+            pages = json.loads((other / "snapshot.json").read_text(encoding="utf-8"))["pages"]
+            kept.update(page["text_sha256"] for page in pages if page.get("text_sha256"))
+        except (OSError, ValueError, KeyError, TypeError):
+            return items  # What it shares is not known, so no page text is listed.
+    titles: dict[str, str] = {}
+    for page in manifest.get("pages", []):
+        sha = page.get("text_sha256")
+        if sha and _HEX64.fullmatch(sha) and sha not in kept:
+            titles.setdefault(sha, page.get("path", sha))
+    for sha in sorted(titles):
+        items.append(Item("page text", sha, f"Text of “{titles[sha]}”, kept by no other snapshot",
+                          ("notes", collection_id, "blobs", sha)))
+    return items
+
+
+def _snapshot_lock(state, item_id: str):
+    from contextlib import contextmanager
+
+    from modellab.datasets import notes_snapshots
+
+    @contextmanager
+    def held():
+        with notes_snapshots.LOCK:
+            match = _SNAPSHOT_ID.fullmatch(item_id)
+            folder = state.data_dir / "notes" / match["collection"] if match else None
+            if folder is not None and (folder / "collection.json").is_file() and not folder.is_symlink():
+                # Written before anything is removed, so the number is never given again.
+                notes_snapshots.record_highest_number(folder)
+            yield
+    return held()
+
+
+_HEX64 = re.compile(r"[0-9a-f]{64}")
+
+register(Kind("notes-snapshot", "notes snapshot", _snapshot_listing, lock=_snapshot_lock,
+              staging=(("notes", "*", "snapshots"), ("notes", "*", "blobs"))))
+
+
+def _snapshot_catalogue(state) -> list[dict]:
+    from modellab import deletion
+
+    root = state.data_dir / "notes"
+    rows = []
+    for collection in sorted(root.iterdir()) if root.is_dir() and not root.is_symlink() else []:
+        snapshots = collection / "snapshots"
+        if not re.fullmatch(r"[0-9a-f]{12}", collection.name) or collection.is_symlink() or not snapshots.is_dir():
+            continue
+        for number in sorted(int(path.name) for path in snapshots.iterdir() if path.name.isdigit()):
+            try:
+                found = [deletion.measure(state.data_dir, item) for item in _snapshot_listing(state, f"{collection.name}-{number}")]
+            except LabError:
+                continue
+            found = [item for item in found if item is not None]
+            if found:
+                rows.append({"id": found[0].id, "name": found[0].name, "bytes": sum(item.bytes for item in found),
+                             "used_by": list(found[0].used_by)})
+    return rows
+
+
+register(replace(KINDS["notes-snapshot"], catalogue=_snapshot_catalogue))
