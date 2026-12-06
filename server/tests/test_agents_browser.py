@@ -252,7 +252,7 @@ def test_a_browser_run_is_deleted_through_the_shared_preview_with_its_site_state
     assert lab.client.get("/api/deletions/agent-run").status_code in (404, 405)  # no second listing under Other saved records
 
     preview = lab.client.get(f"/api/deletions/agent-run/{waiting['id']}").json()
-    assert preview["items"][0]["name"].startswith("Agents lab run: browser script on task order-tomato")
+    assert preview["items"][0]["name"].startswith("Agents lab run: browser script on task order-tomato with no model (a fixed script), ")
     assert preview["blocked"] is False and preview["files"] == sum(1 for p in run_folder.rglob("*") if p.is_file())
     lab.app.state.agents._active = {"state": "running", "run_ids": [waiting["id"]], "current": waiting["id"]}
     try:

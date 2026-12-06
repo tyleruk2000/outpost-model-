@@ -464,8 +464,11 @@ def _agent_run_name(record: dict | None) -> str:
         return "Agents lab run (its record could not be read)"
     try:
         words = {"pattern": "pattern", "team": "team", "workflow": "workflow", "browser": "browser"}.get(record.get("kind"), "run")
-        return (f"Agents lab run: {words} {record.get('pattern') or ''} on task {record['task']['id']} with "
-                f"{record['model']['name']}, {str(record['created_at'])[:16].replace('T', ' ')}").replace("  ", " ")
+        model = record["model"]["name"]
+        # A browser run by the fixed script saves "No model (fixed script)" as its model's name.
+        used = "with no model (a fixed script)" if str(model).startswith("No model") else f"with {model}"
+        return (f"Agents lab run: {words} {record.get('pattern') or ''} on task {record['task']['id']} {used}, "
+                f"{str(record['created_at'])[:16].replace('T', ' ')}").replace("  ", " ")
     except (KeyError, TypeError):
         return "Agents lab run (its record could not be read)"
 
