@@ -4,14 +4,14 @@ import { describe, expect, it } from "vitest";
 import { fakeFetch, type Routes } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
-import type { Detail, GradingCheck, GradingDraft, GradingWorkspace } from "./api";
+import type { Detail, GradingCheck, GradingDraft, GradingWorkspace, Split } from "./api";
 import { GradingEditor } from "./GradingEditor";
 
 const id = "pair_test";
 const path = `/api/embeddings/bundles/${id}/grading`;
 const counts = { families: 3, sources: 3, passages: 3, queries: 0, judgements: 0, eligible_training_queries: 0 };
 const bundle = { bundle_id: id, corpus_id: "cor_test", label: "My notes", private: false, source_kind: "local", counts } as unknown as Detail;
-function passage(pid: string, family: string, text: string, split = "train") {
+function passage(pid: string, family: string, text: string, split: Split = "train") {
   return { id: pid, source_id: pid, source_path: `${split}/${family}/${pid}.md`, family_id: family, split,
     heading_path: [pid], preview: text, exact_keys: [], text };
 }
@@ -99,6 +99,19 @@ describe("grading in the browser", () => {
     await userEvent.keyboard("u");
     await waitFor(() => expect(sent.at(-1)!.questions[0]!.grades).toEqual({ prime: 3 }), { timeout: 3000 });
     expect(within(cards[1]!).getByRole("button", { name: "Ungraded" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("changes question with ] and brings its first ungraded passage into focus", async () => {
+    const two: GradingDraft = { version: 1, questions: [...draft.questions,
+      { id: "draft-b", text: "When is the lantern lit?", family_id: "lamps", grades: { lamp: 3 } }] };
+    renderEditor({ [path]: { body: workspace({ draft: two }) } });
+    const list = await screen.findByRole("list", { name: "Passages to grade" });
+    within(list).getAllByRole("listitem")[0]!.focus();
+    await userEvent.keyboard("]");
+    expect(await screen.findByRole("heading", { name: "When is the lantern lit?" })).toBeInTheDocument();
+    const cards = within(screen.getByRole("list", { name: "Passages to grade" })).getAllByRole("listitem");
+    expect(cards[0]).toHaveTextContent("The red lantern is lit at dusk.");
+    expect(cards[1]).toHaveFocus();
   });
 
   it("adds a held-back question that sees only its own split", async () => {

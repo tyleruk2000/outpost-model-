@@ -24,16 +24,17 @@ type SaveState = "saved" | "pending" | "saving" | "error";
 
 export function GradingEditor({ bundle }: { bundle: Detail }) {
   const [acknowledged, setAcknowledged] = useState(!bundle.private);
+  const heading = useRef<HTMLHeadingElement>(null);
   const workspace = useQuery({
     ...volatileReads, queryKey: ["embedding-grading", bundle.bundle_id],
     queryFn: ({ signal }) => corpusApi.grading(bundle.bundle_id, signal),
     enabled: acknowledged,
   });
   return <section className="corpus-panel corpus-stack grading" aria-labelledby="grading-heading">
-    <h2 id="grading-heading">Grade passages in the browser</h2>
+    <h2 id="grading-heading" ref={heading} tabIndex={-1}>Grade passages in the browser</h2>
     <p>A <GlossaryTerm term="relevance grade">relevance judgement</GlossaryTerm> is your grade for one question and one passage: does this passage help answer it? Grades on a scale like 0 to 3 are called <GlossaryTerm term="Graded relevance">graded relevance</GlossaryTerm>, and search evaluations keep them in a file of <GlossaryTerm term="Qrels">qrels</GlossaryTerm>. An embedding model for search learns from them: the passages you call answers become the scores it should raise for that question, and the passages you call unrelated become the scores it should lower.</p>
     {!acknowledged && <Explained id="embeddings.grading.private_ack">{control => <label className="corpus-check">
-      <input {...control} type="checkbox" checked={acknowledged} onChange={event => setAcknowledged(event.target.checked)} />
+      <input {...control} type="checkbox" checked={acknowledged} onChange={event => { setAcknowledged(event.target.checked); heading.current?.focus(); }} />
       Show my private passages in full on this screen.
     </label>}</Explained>}
     {acknowledged && workspace.isPending && <Loading label="Opening the passages and grades" />}
@@ -56,7 +57,10 @@ function Workspace({ data }: { data: GradingWorkspace }) {
   const [state, setState] = useState<SaveState>("saved");
   const [saveError, setSaveError] = useState<unknown>(null);
   const [history, setHistory] = useState<Undo[]>([]);
-  const [current, setCurrent] = useState(0);
+  const [current, setCurrentIndex] = useState(0);
+  const [moved, setMoved] = useState(false);
+  // A question chosen by the person brings its passages into view with the focus on one.
+  const setCurrent = (index: number) => { setMoved(true); setCurrentIndex(index); };
   const [published, setPublished] = useState<GradingSaved | null>(null);
   const [publishError, setPublishError] = useState<unknown>(null);
   const [publishing, setPublishing] = useState(false);
@@ -123,7 +127,7 @@ function Workspace({ data }: { data: GradingWorkspace }) {
     if (last.kind === "add") {
       const questions = draft.questions.filter(q => q.id !== last.question);
       setDraft({ ...draft, questions });
-      setCurrent(Math.max(0, Math.min(current, questions.length - 1)));
+      setCurrentIndex(Math.max(0, Math.min(current, questions.length - 1)));
       return;
     }
     setDraft({ ...draft, questions: draft.questions.map(q => {
@@ -172,16 +176,8 @@ function Workspace({ data }: { data: GradingWorkspace }) {
       {state === "error" && <ErrorState error={saveError} retry={() => persist(draft, version.current)} />}
     </div>
 
-    <Summary check={check} questions={draft.questions} jump={id => setCurrent(draft.questions.findIndex(q => q.id === id))} />
-
-    <div className="corpus-eligibility corpus-stack">
-      <h3>What the trainer would get</h3>
-      <p>{ready.ready_questions} of {ready.training_questions} training {ready.training_questions === 1 ? "question is" : "questions are"} usable: {ready.positives} known {ready.positives === 1 ? "answer" : "answers"} and {ready.negatives} unrelated {ready.negatives === 1 ? "passage" : "passages"}, so {ready.pairs} question–passage {ready.pairs === 1 ? "pair" : "pairs"}.</p>
-      <p className="corpus-muted">The lab's server counted these with the same rule the trainer uses (<code>corpus.py _eligible</code>), on the draft as last saved. A training question needs at least one answer from its own family and at least one passage graded 0 from another Train family. A grade 0 does not count when its family holds a passage you graded 2 or 3, when the two families are flagged as near matches, or when its text nearly copies an answer.</p>
-      <p className="corpus-muted">A passage that shares words with the question but does not answer it is called a <GlossaryTerm term="Hard negative">hard negative</GlossaryTerm>; the Dense Passage Retrieval study found that adding such passages improved its search results. Grading them 0 here gives the trainer that kind of comparison.</p>
-      <p className="corpus-muted">The lab has not measured how many grades are enough. Training needs at least one usable question; each held-back question is one more check, and a check on a handful of questions says little.</p>
-    </div>
-
+    <div className="grading-layout">
+      <div className="grading-main corpus-stack">
     <AddQuestion families={data.families} add={addQuestion} />
 
     {!draft.questions.length
@@ -189,11 +185,28 @@ function Workspace({ data }: { data: GradingWorkspace }) {
       : question && <QuestionView key={question.id} question={question} index={current} count={draft.questions.length}
         questions={draft.questions} move={setCurrent} data={data} check={check}
         setGrade={(passage, grade) => setGrade(question.id, passage, grade)} undo={undo} canUndo={history.length > 0}
-        focusPassage={focusPassage} focused={() => setFocusPassage(null)} />}
+        focusPassage={focusPassage} focused={() => setFocusPassage(null)} autoFocus={moved} />}
+
+      </div>
+      <aside className="grading-side corpus-stack" aria-label="Progress and saving">
+    <Summary check={check} questions={draft.questions} jump={id => setCurrent(draft.questions.findIndex(q => q.id === id))} />
+
+    <div className="corpus-eligibility corpus-stack">
+      <h3>What the trainer would get</h3>
+      <p>{ready.ready_questions} of {ready.training_questions} training {ready.training_questions === 1 ? "question is" : "questions are"} usable: {ready.positives} known {ready.positives === 1 ? "answer" : "answers"} and {ready.negatives} unrelated {ready.negatives === 1 ? "passage" : "passages"}, so {ready.pairs} question–passage {ready.pairs === 1 ? "pair" : "pairs"}.</p>
+      <p className="corpus-muted">Counted by the lab's server with the trainer's own rule (<code>corpus.py _eligible</code>), on the draft as last saved.</p>
+      <details>
+        <summary>Which grades count</summary>
+        <p className="corpus-muted">The lab's server counted these with the same rule the trainer uses (<code>corpus.py _eligible</code>), on the draft as last saved. A training question needs at least one answer from its own family and at least one passage graded 0 from another Train family. A grade 0 does not count when its family holds a passage you graded 2 or 3, when the two families are flagged as near matches, or when its text nearly copies an answer.</p>
+      <p className="corpus-muted">A passage that shares words with the question but does not answer it is called a <GlossaryTerm term="Hard negative">hard negative</GlossaryTerm>; the Dense Passage Retrieval study found that adding such passages improved its search results. Grading them 0 here gives the trainer that kind of comparison.</p>
+      <p className="corpus-muted">The lab has not measured how many grades are enough. Training needs at least one usable question; each held-back question is one more check, and a check on a handful of questions says little.</p>
+      </details>
+    </div>
 
     <div className="corpus-stack grading-save">
       <h3>Save as a new version</h3>
       <p>Saving checks every question and grade with the corpus's own rules and writes a new version. The version you started from stays exactly as it is, so a model already trained on it still points at the grades it learned from.</p>
+      {published ? <Published result={published} /> : <>
       <ChangeList changes={check.changes} />
       {check.problem && <p role="alert"><strong>{check.problem.message}</strong> {check.problem.hint}</p>}
       <div className="corpus-actions">
@@ -207,7 +220,9 @@ function Workspace({ data }: { data: GradingWorkspace }) {
         <Explained action="embeddings.grading.discard">{control => <button {...control} type="button" className="button" onClick={discardDraft}>Discard the draft</button>}</Explained>
       </div>}
       {publishError !== null && <ErrorState error={publishError} />}
-      {published && <Published result={published} />}
+      </>}
+    </div>
+      </aside>
     </div>
   </div>;
 }
@@ -257,9 +272,12 @@ function Summary({ check, questions, jump }: { check: GradingCheck; questions: D
     </svg>
     <div className="grading-table-wrap">
       <table className="grading-table">
-        <thead><tr><th scope="col">Split</th><th scope="col">Questions</th>{parts.map(part => <th key={part} scope="col"><span className="grading-key" data-part={part} aria-hidden="true" /> {partNames[part]}</th>)}</tr></thead>
-        <tbody>{rows.map(split => <tr key={split}><th scope="row">{splitNames[split]}</th><td>{check.summary.splits[split].questions}</td>
-          {parts.map(part => <td key={part}>{check.summary.splits[split][part]}</td>)}</tr>)}</tbody>
+        <thead><tr><th scope="col">Grade</th>{rows.map(split => <th key={split} scope="col">{splitNames[split]}</th>)}</tr></thead>
+        <tbody>
+          <tr><th scope="row">Questions</th>{rows.map(split => <td key={split}>{check.summary.splits[split].questions}</td>)}</tr>
+          {parts.map(part => <tr key={part}><th scope="row"><span className="grading-key" data-part={part} aria-hidden="true" /> {partNames[part]}</th>
+            {rows.map(split => <td key={split}>{check.summary.splits[split][part]}</td>)}</tr>)}
+        </tbody>
       </table>
     </div>
     {missing.length > 0 && <div className="corpus-stack">
@@ -310,10 +328,10 @@ function roleFor(grade: Grade | undefined, id: string, row: GradingCheck["readin
   return "Not used: an ungraded passage is unknown, never assumed unrelated.";
 }
 
-function QuestionView({ question, index, count, questions, move, data, check, setGrade, undo, canUndo, focusPassage, focused }: {
+function QuestionView({ question, index, count, questions, move, data, check, setGrade, undo, canUndo, focusPassage, focused, autoFocus }: {
   question: DraftQuestion; index: number; count: number; questions: DraftQuestion[]; move: (index: number) => void;
   data: GradingWorkspace; check: GradingCheck; setGrade: (passage: string, grade: Grade | undefined) => void;
-  undo: () => void; canUndo: boolean; focusPassage: string | null; focused: () => void;
+  undo: () => void; canUndo: boolean; focusPassage: string | null; focused: () => void; autoFocus: boolean;
 }) {
   const family = data.families.find(f => f.id === question.family_id);
   const split = family?.split ?? "train";
@@ -339,6 +357,10 @@ function QuestionView({ question, index, count, questions, move, data, check, se
     card?.focus({ preventScroll: true });
     card?.scrollIntoView?.({ block: "nearest" });
   }
+  useEffect(() => {
+    if (autoFocus) focusAt(active);
+    // Only when this question opens.
+  }, []);
   useEffect(() => {
     if (!focusPassage) return;
     const at = ordered.findIndex(p => p.id === focusPassage);
@@ -369,15 +391,17 @@ function QuestionView({ question, index, count, questions, move, data, check, se
 
   const status = row?.status;
   return <section className="corpus-question corpus-stack" aria-labelledby={heading}>
-    <div className="corpus-actions grading-nav">
+    <Explained id="embeddings.grading.question">{control => <label className="grading-question-select">Question
+      <select {...control} value={question.id} onChange={event => move(questions.findIndex(q => q.id === event.target.value))}>
+        {questions.map((q, at) => <option key={q.id} value={q.id}>{at + 1}. {q.text}</option>)}
+      </select>
+    </label>}</Explained>
+    <div className="corpus-actions">
       <button type="button" className="button" data-no-explain="navigation" disabled={index === 0} onClick={() => move(index - 1)}>Previous question</button>
-      <Explained id="embeddings.grading.question">{control => <label>Question
-        <select {...control} value={question.id} onChange={event => move(questions.findIndex(q => q.id === event.target.value))}>
-          {questions.map((q, at) => <option key={q.id} value={q.id}>{at + 1}. {q.text}</option>)}
-        </select>
-      </label>}</Explained>
       <button type="button" className="button" data-no-explain="navigation" disabled={index >= count - 1} onClick={() => move(index + 1)}>Next question</button>
+      <button type="button" className="button" data-action="embeddings.grading.undo" aria-describedby={undoHelp.control["aria-describedby"]} disabled={!canUndo} onClick={undo}>Undo</button>
     </div>
+    <ControlHelp {...undoHelp.help} />
     <h3 id={heading}>{question.text}</h3>
     <p className="corpus-muted">Question {index + 1} of {count} · {question.family_id} · {splitNames[split]} · {heldBack ? "Held back for evaluation" : "Training example"} · {graded} of {ordered.length} passages graded, {ordered.length - graded} to go</p>
     <p role="status" className="grading-question-status">{status === "ready" ? `Ready for training: ${row!.positive_ids.length} known ${row!.positive_ids.length === 1 ? "answer" : "answers"} and ${row!.negative_ids.length} unrelated ${row!.negative_ids.length === 1 ? "passage" : "passages"}.`
@@ -389,10 +413,6 @@ function QuestionView({ question, index, count, questions, move, data, check, se
       <p><strong>What your grade does in training.</strong> The lab's trainer compares the question with its known answers and its unrelated passages at once. Its <GlossaryTerm term="Contrastive loss">contrastive loss</GlossaryTerm> is small when the answers take most of the score. Each update moves the weights so answers score higher (pulled closer) and unrelated passages lower (pushed apart). Related and ungraded passages take no part. <Link to={lesson}>See how a question's choices are built</Link> and <Link to={lossLesson}>how the penalty is calculated</Link>.</p>
       <p className="corpus-muted">Keys: Up and Down (or J and K) move between passages, 0 to 3 grade and move on, Backspace clears, U or Ctrl+Z undoes, [ and ] change question. Tab reaches the buttons.</p>
     </div>
-    <div className="corpus-actions">
-      <button type="button" className="button" data-action="embeddings.grading.undo" aria-describedby={undoHelp.control["aria-describedby"]} disabled={!canUndo} onClick={undo}>Undo</button>
-    </div>
-    <ControlHelp {...undoHelp.help} />
     <ul className="grading-legend corpus-list" aria-label="What each grade means">
       <li><strong>3 · Direct answer</strong>: answers the question on its own.</li>
       <li><strong>2 · Part of an answer</strong>: supplies some of what is needed.</li>
@@ -453,7 +473,7 @@ function Published({ result }: { result: GradingSaved }) {
   const eligible = result.saved.counts.eligible_training_queries;
   return <div className="corpus-stack corpus-comparison" role="status">
     <p ref={heading} tabIndex={-1}><strong>Saved as a new version.</strong> The version you started from is unchanged and still open here.</p>
-    <p className="corpus-muted">New version <code>{result.saved.bundle_id.slice(0, 17)}…</code> · {result.saved.counts.queries} questions · {result.saved.counts.judgements} grades · {eligible} ready for training · kept private, as an import of grades is.</p>
+    <p className="corpus-muted">New version <code>{result.saved.bundle_id.slice(0, 17)}…</code> · {result.saved.counts.queries} {result.saved.counts.queries === 1 ? "question" : "questions"} · {result.saved.counts.judgements} {result.saved.counts.judgements === 1 ? "grade" : "grades"} · {eligible} ready for training · kept private, as an import of grades is.</p>
     <div className="corpus-actions">
       <Link className="button button--primary" to={`/embeddings/${encodeURIComponent(result.saved.bundle_id)}?view=grade`}>Open the new version</Link>
       {eligible > 0 && <Link className="button" to={trainEncoderPath(result.saved.bundle_id)}>Train an embedding model on it</Link>}

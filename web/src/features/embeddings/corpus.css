@@ -320,18 +320,31 @@
 .grading-buttons .button[aria-pressed="true"] { border-color: var(--section-accent); background: var(--section-wash); font-weight: var(--weight-bold); }
 .grading-role { color: var(--ink-2); font-size: var(--text-sm); }
 .grading-legend { display: grid; gap: var(--space-1); font-size: var(--text-sm); }
-.grading-nav { align-items: end; }
-.grading-nav select { max-inline-size: 100%; }
-.grading-nav label { min-inline-size: 0; flex: 1 1 12rem; display: grid; }
+.grading-question-select { display: grid; gap: var(--space-1); max-inline-size: 40rem; }
+.grading-question-select select { max-inline-size: 100%; }
 .grading-add textarea { inline-size: 100%; }
 .grading-bars { inline-size: 100%; max-inline-size: 40rem; block-size: auto; }
 .grading-bars rect[data-part="3"], .grading-key[data-part="3"] { fill: var(--status-ok); background: var(--status-ok); }
 .grading-bars rect[data-part="2"], .grading-key[data-part="2"] { fill: var(--status-info); background: var(--status-info); }
 .grading-bars rect[data-part="1"], .grading-key[data-part="1"] { fill: var(--status-warn); background: var(--status-warn); }
 .grading-bars rect[data-part="0"], .grading-key[data-part="0"] { fill: var(--status-idle); background: var(--status-idle); }
-.grading-bars rect[data-part="ungraded"], .grading-key[data-part="ungraded"] { fill: var(--line-1); background: var(--line-1); }
+.grading-bars rect[data-part="ungraded"] { fill: var(--surface-sunken); stroke: var(--line-control); stroke-width: 1; }
+.grading-key[data-part="ungraded"] { background: var(--surface-sunken); border: var(--line-width) solid var(--line-control); }
 .grading-key { display: inline-block; inline-size: var(--space-3); block-size: var(--space-3); border-radius: var(--radius-sm); }
 .grading-table-wrap { max-inline-size: 100%; overflow-x: auto; }
 .grading-table { border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .grading-table :is(th, td) { padding: var(--space-1) var(--space-3); text-align: start; border-block-end: var(--line-width) solid var(--line-1); }
 .grading-leave { position: sticky; inset-block-start: var(--space-3); z-index: 1; box-shadow: var(--shadow-raised); }
+.grading-card.corpus-card:has([aria-pressed="true"]) { border-color: var(--line-1); background: var(--surface-panel); }
+.grading-card.corpus-card[data-active] { border-color: var(--section-accent); background: var(--section-wash); }
+.grading-summary { margin: 0; }
+.grading-layout { display: grid; gap: var(--space-5); container: grading / inline-size; }
+@media (min-width: 72rem) {
+  .grading-layout { grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); align-items: start; }
+  .grading-side {
+    position: sticky;
+    inset-block-start: calc(var(--header-height) + var(--space-3));
+    max-block-size: calc(100dvh - var(--header-height) - var(--space-6));
+    overflow-y: auto;
+  }
+}
