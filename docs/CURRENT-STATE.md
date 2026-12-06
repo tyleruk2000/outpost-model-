@@ -20,6 +20,11 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   Learning path, the Tiny laboratory, the N-gram lab and **Classic models** (logistic
   regression, decision trees, gradient boosting, k-means and least squares in NumPy on a
   table built from a saved count model's text, beside that count model).
+- **The model tree.** From a finished fine-tune, the **Model tree** screen makes an adapter
+  (LoRA, written by hand), merges it into the base, averages two fine-tunes and stores
+  8-bit and 4-bit copies, saves each as a safetensors file and measures each on the same
+  held-back text ([the model tree](concepts/model-tree.md)). Which program runs which
+  kind of model file: [which tool runs which model](which-tool-runs-which-model.md).
 - **Search.** Embeddings (a scratch encoder trained from nothing) and the Knowledge-base
   lab with word search, the scratch encoder and the lab's own GPT as the answer model.
 - **Agents.** The Agents lab opens saved runs and their evidence without anything
