@@ -279,7 +279,8 @@ def script(run: Run, session: Session, task: dict) -> str:
             session.wait_for_approval(step)
         if step["verdict"] != "ran":
             raise Ended("script_failed", f"The script's step was refused: {step['detail']}")
-    return f"The script ran its {len(task['script'])} steps."
+    count = len(task["script"])
+    return f"The script ran its {count} step{'' if count == 1 else 's'}."
 
 
 def execute(run: Run, task: dict) -> None:
