@@ -971,7 +971,20 @@ any other path. It does not cover the supervisor that starts the child
 the code that did the arithmetic. The supervisor is pinned instead by the chat
 evaluator's and the chat device probe's locks, so a change to it changes those two
 identities and leaves the chat tuning identity as it was. The GPT-2 product and
-GPT-2 tuning locks include their supervisors.
+GPT-2 tuning locks include their supervisors. The chat export's lock
+(`runtime/chat_export/source-hashes.json`, checked by
+`tuning/chat_export_sources.py`) names the merge, convert and check programs under
+`examples/standard_tools/chat_export/`, the guard that fences them and the pinned
+toolchain record; a changed, missing or linked file refuses.
+
+Own-example Qwen operations share one ledger shape (`fine_tuning/qwen_constructor.py`,
+`KINDS`): preparation (two tokeniser-only roles, `qwen-prepare-work`), training (one
+role, `qwen-train-work`, scheduler ticket `train`) and the held-back evaluation (a
+base arm then a tuned arm, `qwen-evaluate-work`, ticket `compare`). A launch plan
+for training or evaluation must say it reads the weights, so it always needs the
+check that hashed every byte of them. The prior-job guard
+(`tuning/chat_ownership.py`) walks all three folders, and `chat-export-jobs`, where
+a job folder without a supervisor receipt confirming the child's exit refuses.
 
 ## Helper children with one bounded exchange
 

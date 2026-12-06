@@ -1,0 +1,12 @@
+{
+  "examples/standard_tools/chat_export/__init__.py": "13145b702dc4a8def737273ee3323aab639dd222068a9993337ad496de310542",
+  "examples/standard_tools/chat_export/convert.py": "b7999e19db514f99a7a6142419d27c89ac4562e23f79211734f6ea9839d1c9dc",
+  "examples/standard_tools/chat_export/convert_child.py": "160b278df0b5238c36fd8438fc0812195ec667e8383b8f3af513132c0def5979",
+  "examples/standard_tools/chat_export/gguf_check.py": "018fe43b5d915531ac6e34cb5eb834d1b2e1bc4f6c9d683dedbbba1db2506872",
+  "examples/standard_tools/chat_export/guard.py": "49e8d5cfdb0cb5f91013d0ed20c10eb6d975466cbf5240c649b49fa3fbd2d382",
+  "examples/standard_tools/chat_export/merge.py": "289a55de2e504d1dae8048b8d982c3b389e11e58d6424509a334d1dc0b47d890",
+  "examples/standard_tools/chat_export/reference.py": "b1d70cfd63afe1a1aae13b7285dbfcbf5e076bba5d90c77f6fc3dad223470119",
+  "examples/standard_tools/chat_export/reference_logits.c": "6a342b33d663940e8c7c55c039120c200683efc795871b171a4c0d9a51144131",
+  "examples/standard_tools/chat_export/toolchain.py": "09ccf7b442ea357bb3f96db19508ca9f1cc0ccd3495b2fea120120d581a90059",
+  "runtime/chat_export/toolchain.json": "715c25ffdb0ab4527fe9dbddd4163a2090315f9ecdd4e16239eaab148b26bb71"
+}
