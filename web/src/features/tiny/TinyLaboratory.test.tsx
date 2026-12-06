@@ -229,3 +229,17 @@ it("opens the saved model named in the address", async () => {
   expect(screen.getByLabelText("Lesson run")).toHaveValue(id);
   expect(screen.queryByRole("link", {name:"Set up starting weights"})).toBeNull();
 });
+
+it("links the form's training words to the glossary where they first appear", async () => {
+  fakeFetch({ "/api/tiny-laboratory/runs": { body: { runs: [], total_bytes: 0 } },
+    "/api/datasets": { body: [] }, "/api/tokenisers": { body: [] } });
+  renderWithApp(<TinyLaboratory />);
+  await screen.findByRole("button", { name: "Initialise" });
+  for (const [name, anchor] of [["training split", "training-split-training"], ["warm-up", "warm-up-steps-warmup_steps-warm-up"],
+    ["learning rate", "learning-rate-learning_rate"], ["float32", "fp32-float32"], ["dropout", "dropout-dropout"]] as const) {
+    expect(await screen.findByRole("link", { name })).toHaveAttribute("href", `/guides/glossary#${anchor}`);
+  }
+  // Linking a word keeps the control's description the same text.
+  expect(screen.getByLabelText("Planned updates")).toHaveAccessibleDescription(/^The run's fixed number of training updates/);
+  expectEveryControlExplained();
+});

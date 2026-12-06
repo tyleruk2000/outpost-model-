@@ -88,3 +88,24 @@ it("keeps a button's line short and shows the rest of what it does in the panel"
   expect(panel.getByText("In detail", { exact: true })).toBeVisible();
   expect(panel.getByText(entry.technical)).toBeVisible();
 });
+
+it("links an entry's named terms in its visible line without changing the line's text", async () => {
+  const id = "tiny.new.horizon";
+  renderWithApp(<Explained id={id}>{control => <label>Planned updates<input {...control} defaultValue="32" /></label>}</Explained>);
+  const input = screen.getByRole("textbox", { name: "Planned updates" });
+  expect(await screen.findByRole("link", { name: "warm-up" })).toHaveAttribute("href", "/guides/glossary#warm-up-steps-warmup_steps-warm-up");
+  expect(screen.getByRole("link", { name: "learning rate" })).toHaveAttribute("href", "/guides/glossary#learning-rate-learning_rate");
+  expect(input.getAttribute("aria-describedby")).toBeTruthy();
+  expect(input).toHaveAccessibleDescription(/^The run's fixed number of training updates, N\. During warm-up, update n uses a learning rate of/);
+});
+
+it("finds every linked term in its entry's visible line and in the glossary", async () => {
+  const { controls: all } = await import("../content/controls");
+  const { glossaryAnchor } = await import("../features/guides/guideGlossary");
+  const problems = Object.entries(all).flatMap(([id, entry]) => (entry.linkTerms ?? []).flatMap(term => {
+    const line = (entry.kind === "action" ? entry.does : entry.short).toLowerCase();
+    return [...(line.includes(term.toLowerCase()) ? [] : [`${id}: "${term}" is not in its line`]),
+      ...(glossaryAnchor(term) ? [] : [`${id}: "${term}" has no glossary entry`])];
+  }));
+  expect(problems).toEqual([]);
+});

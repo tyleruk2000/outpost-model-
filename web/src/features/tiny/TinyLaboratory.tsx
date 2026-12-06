@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router";
 import { api } from "../../api/client";
 import type { TokeniserType } from "../../api/types";
 import { Explained } from "../../components/ControlHelp";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { LearningFlow } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { visibleText } from "../../components/TokenStrip";
@@ -110,7 +111,9 @@ function NewModel({opened}: {opened: (id: string) => void}) {
     {action.error != null && <ErrorState error={action.error}/>}
     {(datasets.error || tokenisers.error) && <ErrorState error={datasets.error || tokenisers.error}/>}
     {!datasetId && <RecipeTokenisation />}
-    <p>One layer, one attention head, eight numbers per token and sixteen input positions. The input table also scores the outputs. Training uses one window at a time, float32 on the CPU and zero dropout. The fixed horizon sets the learning-rate schedule.</p>
+    <p>One layer, one attention head, eight numbers per token and sixteen input positions. The input table also scores the outputs. Training uses one window at a time,
+      {" "}<GlossaryTerm term="float32">float32</GlossaryTerm> numbers (four bytes each) on the CPU and no <GlossaryTerm term="dropout">dropout</GlossaryTerm> (no values are zeroed at random).
+      {" "}The planned number of updates sets the learning-rate schedule.</p>
   </section>;
 }
 

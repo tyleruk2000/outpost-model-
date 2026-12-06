@@ -56,6 +56,8 @@ interface SettingFields {
   source: string;
   /** Optional extra detail for the panel. */
   technical?: string;
+  /** Optional words in `short`, as written there, linked to their `docs/glossary.md` entry at their first use. */
+  linkTerms?: readonly string[];
 }
 
 export type SettingExplanation = SettingFields & Effect & Term & Measure;
@@ -75,6 +77,8 @@ export interface ActionExplanation {
   source: string;
   /** Optional extra detail for the panel, so `does` stays one or two sentences. */
   technical?: string;
+  /** Optional words in `does`, as written there, linked to their `docs/glossary.md` entry at their first use. */
+  linkTerms?: readonly string[];
 }
 
 export type ControlExplanation = SettingExplanation | ActionExplanation;
