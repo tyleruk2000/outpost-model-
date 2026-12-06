@@ -17,6 +17,7 @@ import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
+from math import isfinite
 from pathlib import Path
 from time import monotonic, sleep
 
@@ -98,7 +99,8 @@ def exchange(program: Sequence[str], parts: Sequence[bytes], *, check_stop: Call
     child is reaped; an OSError while the child runs counts as IO.
     """
     check_stop()
-    if timeout <= 0:
+    # A spent, infinite or NaN deadline is refused: without a finite deadline a hung child would never be stopped.
+    if not (isfinite(timeout) and timeout > 0):
         raise errors(TIMEOUT)
     views = [memoryview(part).cast("B") for part in parts]
     if sum(len(view) for view in views) > max_input:

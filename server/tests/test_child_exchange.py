@@ -104,6 +104,12 @@ def test_a_spent_deadline_is_refused_before_any_child_starts(monkeypatch):
     refused(TIMEOUT, ECHO, timeout=0)
 
 
+@pytest.mark.parametrize("timeout", [float("nan"), float("inf"), -float("inf")])
+def test_a_deadline_that_is_not_finite_is_refused_before_any_child_starts(monkeypatch, timeout):
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: pytest.fail("started a child"))
+    refused(TIMEOUT, ECHO, timeout=timeout)
+
+
 def test_stop_before_start_starts_nothing(monkeypatch):
     monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: pytest.fail("started a child"))
 
