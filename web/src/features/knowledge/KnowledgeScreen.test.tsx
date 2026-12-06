@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Route, Routes } from "react-router";
+import { Route, Routes, useLocation } from "react-router";
 import { expect, it } from "vitest";
 import { fakeFetch, type Routes as Replies } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
@@ -13,6 +13,11 @@ const saved = (collection: string, id: string) => base + "/" + collection + "/" 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const requestBody = (init?: RequestInit) => JSON.parse(String(init?.body));
 const ollama = { kind: "ollama", model: "qwen:test", digest };
+
+function Address() {
+  const location = useLocation();
+  return <output aria-label="Address">{location.pathname + location.search}</output>;
+}
 
 function mount(replies: Replies = {}, path = "/knowledge") {
   const net = fakeFetch({
@@ -27,7 +32,7 @@ function mount(replies: Replies = {}, path = "/knowledge") {
     ] },
     ...replies,
   });
-  renderWithApp(<Routes><Route path="/knowledge/*" element={<KnowledgeScreen />} /></Routes>, { path });
+  renderWithApp(<><Routes><Route path="/knowledge/*" element={<KnowledgeScreen />} /></Routes><Address /></>, { path });
   return net;
 }
 
@@ -136,6 +141,26 @@ it("opens with the encoder chosen in Embeddings ready to pin under Find passages
   expect(screen.getByRole("combobox", { name: "Search method" })).toHaveValue("scratch_encoder");
   expect(await screen.findByRole("combobox", { name: "Search encoder run" })).toHaveValue(encoder);
   expect(screen.getByRole("combobox", { name: "Search encoder saved step" })).toHaveValue("2");
+});
+
+it("keeps a saved snapshot in the address, so a reload or a shared link opens the same documents", async () => {
+  const user = userEvent.setup();
+  mount({
+    ["POST " + base + "/preview"]: { body: snapshot },
+    ["POST " + base + "/prepare"]: { body: job("prepare", "complete", ids.snapshot) },
+  });
+  await screen.findByRole("option", { name: "Falcon notes" });
+  await user.selectOptions(screen.getByLabelText("Ready dataset"), datasetId);
+  await user.click(button("Preview document snapshot"));
+  await user.click(await screen.findByRole("button", { name: "Save document snapshot" }));
+  await waitFor(() => expect(screen.getByRole("status", { name: "Address" })).toHaveTextContent(`/knowledge?snapshot=${ids.snapshot}`));
+});
+
+it("opens the snapshot named in the address", async () => {
+  mount({}, `/knowledge?snapshot=${ids.snapshot}`);
+  const evidence = await screen.findByRole("region", { name: "Document snapshot evidence" });
+  expect(within(evidence).getByRole("heading", { name: "Saved snapshot" })).toBeVisible();
+  expect(screen.getByText("Documents").nextElementSibling).toHaveTextContent(snapshot.dataset.name);
 });
 
 it("says with the real counts how much of a long RAG input the context window cut, and what to compare the replies with", async () => {

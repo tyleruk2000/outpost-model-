@@ -22,7 +22,7 @@ export function KnowledgeScreen() {
     actions={<><Link className="button button--small" to="/knowledge/practice">Try RAG patterns</Link><Link className="button button--small" to="/knowledge/changed-note">Change a note experiment</Link><Link className="button button--small" to="/knowledge/thinking">Thinking on and off</Link><Link className="button button--small" to={guide}>Knowledge-base guide</Link></>}>
     <div className="kb-stack kb-workspace">
       <Routes>
-        <Route index element={<Workspace />} />
+        <Route index element={<Workspace keepInAddress />} />
         <Route path="changed-note" element={<ChangedNoteLesson />} />
         <Route path="practice" element={<PracticeScreen />} />
         <Route path="thinking" element={<ThinkingLesson />} />
@@ -68,13 +68,15 @@ const initialSetup = (search?: SearchReceipt): SearchSetup => ({
 const matchesSearch = (search: SearchReceipt, setup: SearchSetup) => search.question === setup.question &&
   search.top_k === Number(setup.topK) && JSON.stringify(promptSearch(search)) === JSON.stringify(setup.retrieval);
 
-function Workspace({ initialSnapshot, initialSearch, initialComparison, initialStage = 0 }: {
+function Workspace({ initialSnapshot, initialSearch, initialComparison, initialStage = 0, keepInAddress = false }: {
+  /** On the lab's own page, the chosen snapshot is kept as `?snapshot=` so a reload or a link reopens it. */
+  keepInAddress?: boolean;
   initialSnapshot?: string | undefined; initialSearch?: SearchReceipt | undefined;
   initialComparison?: Comparison | undefined; initialStage?: Stage;
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [handoff] = useState(() => initialSearch ? undefined : encoderHandoff(params));
   const [setup, writeSetup] = useState(() => handoff ? { ...initialSetup(), retrieval: null } : initialSetup(initialSearch));
   const client = useQueryClient();
@@ -83,7 +85,8 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
   const [level, selectLevel] = useState<Level>("Beginner");
 
   const [model, setModel] = useState<Model | null>(initialComparison?.preview.model ?? null);
-  const [snapshotId, setSnapshot] = useState(initialSnapshot ?? "");
+  const [snapshotId, setSnapshot] = useState(() => initialSnapshot ??
+    (keepInAddress && evidenceId(params.get("snapshot") ?? "") ? params.get("snapshot")! : ""));
   const [searchId, setSearch] = useState(initialSearch?.id ?? "");
   const [comparisonId, setComparison] = useState(initialComparison?.id ?? "");
   const [chosen, setChosen] = useState<{ search: string; ids: string[] } | null>(initialComparison?.preview.mode === "with_without" && initialSearch
@@ -142,6 +145,15 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
     void client.invalidateQueries({ queryKey: catalogueKey });
     void client.invalidateQueries({ queryKey: ["storage"] });
   }, [client, work.query.data]);
+
+  useEffect(() => {
+    if (!keepInAddress || (params.get("snapshot") ?? "") === snapshotId) return;
+    setParams(old => {
+      const next = new URLSearchParams(old);
+      if (snapshotId) next.set("snapshot", snapshotId); else next.delete("snapshot");
+      return next;
+    }, { replace: true });
+  }, [keepInAddress, params, setParams, snapshotId]);
 
   useEffect(() => {
     if (stage === 1 && focusPassage && passageHeading.current) {
