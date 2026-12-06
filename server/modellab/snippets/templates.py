@@ -734,7 +734,9 @@ def loss_curve(f: Filled) -> tuple[str, str]:
     ]
     return _inspection(f, lines), (
         f"Prints the training and validation losses recomputed on CPU for the recorded evaluation at step {f.step}. "
-        "The chart holds the values recorded during training."
+        "The chart holds the values recorded during training. It does not print the faint update-batch line: that is "
+        "the loss of the batch each update trained on, recorded as it trained. It can be recomputed only for an update "
+        "that starts from a saved full checkpoint, with One step from that checkpoint with the run's own batch."
     )
 
 

@@ -60,6 +60,7 @@
       "docs/chat-by-hand.md",
       "docs/follow-a-chat-decision.md",
       "docs/inspect-model-numbers.md",
+      "docs/reproduce-by-hand.md",
       "docs/inspect-training-inputs.md",
       "docs/inspect-training-update.md",
       "docs/compare-tokenisers.md",

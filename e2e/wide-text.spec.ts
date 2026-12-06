@@ -49,7 +49,7 @@ test("keeps the main screens within 390 px when text is wider than this machine'
   const run = await train(request);
   await page.setViewportSize({ width: 390, height: 844 });
   const screens = ["/", "/datasets", "/tokenisers", `/runs/${run.id}`, `/chat?run=${run.id}&step=2`,
-    `/explore?run=${run.id}&step=2`, `/microscope?run=${run.id}&step=2&view=architecture`, "/learn", "/guides"];
+    `/explore?run=${run.id}&step=2`, `/microscope?run=${run.id}&step=2&view=architecture`, "/learn", "/guides", "/guides/reproduce-by-hand"];
   const wide: string[] = [];
   for (const path of screens) {
     await page.goto(path);

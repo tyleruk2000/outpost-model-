@@ -6,7 +6,8 @@ failure names its case), parses what it prints, and compares it with what the pa
 own route answers for the same inputs, to within `TOLERANCE`. The cases cover what
 changes the code a template writes: a model with break-it switches off (no MLP, no
 position table, no layer norm), a snapshot and a full checkpoint, a prompt as text and
-as ids, switched-off parts, and every step of the walkthrough.
+as ids, switched-off parts, and every step of the walkthrough. `SCREEN_CASES` ask as the
+screens ask, with every field the panel holds and null for a choice not made yet.
 """
 
 import ast
@@ -255,7 +256,7 @@ def check_surprise(printed, lab, run, body):
     scored = [(i, t) for i, t in enumerate(tokens) if t["loss"] is not None]
     expected = sorted(scored, key=lambda pair: (-pair[1]["loss"], pair[0]))[:10]  # the panel's ten hardest
     close(printed["most surprising"], [(i, t["token"]["text"], t["loss"]) for i, t in expected])
-    if "selected" in body:
+    if body.get("selected") is not None:  # the screen sends null when no token is chosen
         i = body["selected"]
         for label, rows in (("chosen", tokens), ("second chosen", shown["second"])):
             if rows is None:
@@ -392,6 +393,18 @@ ZERO_PARTS = {"components": [{"kind": "head", "layer": 0, "head": 1}, {"kind": "
 MEAN_BLOCK = {"components": [{"kind": "block", "layer": 0}], "mode": "mean"}
 BARE_OPERATIONS = ["tok_emb", "qkv", "scores", "mask", "softmax", "mix", "proj", "add_attn", "unembed", "softmax_out"]
 
+SCREEN_CASES = [
+    ("surprise", "full", {"step": 30, "ids": IDS * 3, "selected": None}, check_surprise),
+    ("odds", "full", {"step": 30, "ids": IDS, "position": 6, "temperature": 1, "top_k": None}, check_odds),
+    ("attribution", "full", {"step": 30, "ids": IDS, "position": 6, "candidate": None, "measure": "logit"}, check_attribution),
+    ("generate", "full", {"step": 30, "ids": IDS, "new_tokens": 20, "temperature": 1, "top_k": None, "seed": 0,
+                          "use_cache": False, "ablation": ZERO_PARTS}, check_generate),
+    ("timeline", "full", {"step": 30, "steps": [30], "ids": IDS[:3], "position": 2, "layer": 0, "head": 0}, check_timeline),
+    ("one_step", "full", {"step": None, "seed": 1, "train_steps": 1,
+                          "weight": {"parameter": "blocks.0.mlp.proj.bias", "index": [17]}}, check_one_step),
+    ("neuron_calculation", "full", {"step": 30, "ids": IDS, "layer": 0, "neuron": 0, "position": 6}, check_calculation),
+]
+
 CASES = [
     ("attribution", "full", {"text": PROMPT, "candidate": 2, "measure": "logit_minus_mean"}, check_attribution),
     *[("surprise", "bare", {"step": first, "step2": other, "selected": chosen, "text": "A good model helps us."}, check_surprise)
@@ -467,6 +480,9 @@ CASES = [
     ("loss_curve", "full", {"step": 30}, check_loss_curve),
     ("loss_curve", "bare", {"step": 20}, check_loss_curve),
     ("timeline", "bare", {"text": PROMPT, "layer": 1, "head": 1, "steps": [5, 10, 15, 20]}, check_timeline),
+    # Requests shaped as the screens send them (read from the pages' own requests): every
+    # field the panel holds, with null for a choice not made yet.
+    *SCREEN_CASES,
 ]
 
 
@@ -686,6 +702,8 @@ def test_loss_chart_needs_an_evaluation_at_that_step(trained_lab, runs):
     ("surprise", "bare", {"text": "Hi"}, "up to ten scored tokens"),
     ("timeline_map", "bare", {}, "saved step 5, aligned to step 15"),
     ("attribution", "full", {"measure": "logit_minus_mean"}, "minus its average push"),
+    # The chart's faint update-batch line is not printed; it says where that number can be recomputed.
+    ("loss_curve", "full", {}, "one step from that checkpoint with the run's own batch"),
 ])
 def test_description_matches_executed_selection(name, run, options, description, executed):
     case = next(c for c in CASES if c[:2] == (name, run) and all(c[2].get(k) == v for k, v in options.items()))

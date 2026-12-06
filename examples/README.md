@@ -75,3 +75,10 @@ for the worked fit. For a downloaded file add `--model /path/to/export.json
 `--lab-data /path/to/original/lab/data` for verified held-back scoring. The
 [counting guide](../docs/concepts/ngram-baseline.md) explains the calculation
 and private-generation option.
+
+## Reproduce the lab's numbers by hand
+
+The programs in `reproduce_by_hand/` recompute numbers from the Model microscope,
+Follow one example and the Outpost recorder using only PyTorch and the standard
+library, from the lab's saved files. [Reproduce the lab's numbers by hand](../docs/reproduce-by-hand.md)
+shows how to run each one and what it printed on a seeded lab.
