@@ -123,3 +123,53 @@ def test_the_preset_entry_gives_the_servers_preset_values():
         expected = (f"{preset['n_layer']} layers, {preset['n_head']} heads, width {preset['n_embd']}, "
                     f"context {preset['block_size']}, learning rate {_number(preset['learning_rate'])}")
         assert expected in text, f"{name}: {text!r} should say {expected!r}"
+
+
+# Every registry entry for a generation setting, and the limits its range must give
+# (`server/modellab/generation_limits.py`, lab-hhq.14).
+def _generation_entries() -> dict:
+    from modellab import generation_limits as g
+
+    return {
+        "components.generation.temperature": g.GPT_LIMITS.temperature,
+        "components.generation.top_k": g.GPT_LIMITS.top_k,
+        "components.generation.max_new_tokens": g.GPT_LIMITS.max_new_tokens,
+        "components.generation.seed": g.GPT_LIMITS.seed,
+        "explore.odds.temperature_value": g.GPT_LIMITS.temperature,
+        "explore.odds.top_k": g.GPT_LIMITS.top_k,
+        "explore.race.length": g.GPT_LIMITS.max_new_tokens,
+        "ngram.draw.temperature": g.NGRAM_LIMITS.temperature,
+        "ngram.draw.top_k": g.NGRAM_LIMITS.top_k,
+        "ngram.draw.seed": g.NGRAM_LIMITS.seed,
+        "ngram.draw.new_tokens": g.NGRAM_LIMITS.max_new_tokens,
+        "knowledge.input.temperature": g.KNOWLEDGE_LIMITS.temperature,
+        "knowledge.input.top_k": g.KNOWLEDGE_LIMITS.top_k,
+        "knowledge.input.seed": g.KNOWLEDGE_LIMITS.seed,
+        # The budget's range names each answer model's own maximum.
+        "knowledge.input.budget": [g.Limit(1, g.KNOWLEDGE_NATIVE_NEW_TOKENS, None), g.OLLAMA_LIMITS.max_new_tokens],
+        "knowledge.input.num_ctx": g.OLLAMA_CONTEXT,
+        "microscope.generate.temperature": g.MICROSCOPE_SAMPLE_LIMITS.temperature,
+        "microscope.generate.top_k": g.MICROSCOPE_SAMPLE_LIMITS.top_k,
+        "microscope.generate.seed": g.MICROSCOPE_SAMPLE_LIMITS.seed,
+        "microscope.generate.steps": g.MICROSCOPE_SAMPLE_LIMITS.max_new_tokens,
+    }
+
+
+def test_generation_entries_give_the_servers_limits():
+    """A registry range is prose; this fails when it no longer gives the server's limit."""
+    explained = _explained()
+    problems = []
+    for name, limits in _generation_entries().items():
+        entry = explained.get(name)
+        if entry is None:
+            problems.append(f"{name}: no entry")
+            continue
+        text = entry["range"].replace("\u2212", "-")  # a minus sign, as the prose writes it
+        bounds = [bound for limit in (limits if isinstance(limits, list) else [limits]) for bound in (limit.minimum, limit.maximum)]
+        for value in bounds:
+            if value is None:
+                continue
+            written = re.escape(_number(value))
+            if not re.search(rf"(?<![\d.,]){written}(?![\d.,]*\d)", text):
+                problems.append(f"{name}: range {entry['range']!r} does not give the limit {_number(value)}")
+    assert problems == []

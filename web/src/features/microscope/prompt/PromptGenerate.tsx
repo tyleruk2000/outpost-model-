@@ -1,5 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ApiError } from "../../../api/client";
+import { useLimits } from "../../../api/limits";
+import { describedBy, FieldProblem } from "../../../components/GenerationSettings";
+import { checkNumber } from "../../../components/limits";
+import { WithLimits } from "../../../components/WithLimits";
 import { Explained } from "../../../components/ControlHelp";
 import { ErrorState, Loading } from "../../../components/StateViews";
 import { TokenStrip, visibleText } from "../../../components/TokenStrip";
@@ -59,6 +63,11 @@ export function PromptGenerate({ source, observation, generate = generatePrompt,
   const [generation, setGeneration] = useState(0);
   const active = useRef<AbortController | null>(null);
   const title = useId();
+  const seedId = useId();
+  // The seed travels as text, so it is checked exactly against the server's limit.
+  const sampleLimits = useLimits().data?.generation.microscope_sample;
+  const seedCheck = sampleLimits && mode === "sample" && /^[0-9]{1,19}$/.test(seed) ? checkNumber(seed, sampleLimits.seed, { name: "seed" }) : null;
+  const seedProblem = seedCheck && !seedCheck.ok ? seedCheck.problem : null;
   const build = observation.primary.source.architecture;
   useEffect(() => () => active.current?.abort(), []);
 
@@ -70,7 +79,7 @@ export function PromptGenerate({ source, observation, generate = generatePrompt,
 
   async function run(event: FormEvent) {
     event.preventDefault();
-    if (active.current) return;
+    if (active.current || !sampleLimits || seedProblem) return;
     const controller = new AbortController();
     active.current = controller;
     setError(undefined);
@@ -115,7 +124,7 @@ export function PromptGenerate({ source, observation, generate = generatePrompt,
         Top-k keeps the k highest scores before the remaining chances are made to add to one. Leave top-k blank to use every ID.</p>
     </details>
     <form className="prompt-form" onSubmit={event => void run(event)}>
-      <div className="prompt-fields">
+      <WithLimits>{({ generation: { microscope_sample: sample } }) => <div className="prompt-fields">
         <Explained id="microscope.generate.mode">
           {control => <label className="field"><span className="field__label">Choose how to generate</span>
             <select {...control} className="field__input" value={mode} onChange={event => setMode(event.target.value as Mode)} disabled={running}>
@@ -126,34 +135,36 @@ export function PromptGenerate({ source, observation, generate = generatePrompt,
         </Explained>
         <Explained id="microscope.generate.steps">
           {control => <label className="field"><span className="field__label">Pieces to generate</span>
-            <input {...control} className="field__input" type="number" min={1} max={8} value={steps} required disabled={running}
+            <input {...control} className="field__input" type="number" min={Number(sample.max_new_tokens.minimum)} max={Number(sample.max_new_tokens.maximum)} value={steps} required disabled={running}
               onChange={event => setSteps(event.target.valueAsNumber)} />
           </label>}
         </Explained>
         {mode === "sample" && <>
           <Explained id="microscope.generate.seed">
-            {control => <label className="field"><span className="field__label">Seed</span>
-              <input {...control} className="field__input" inputMode="numeric" pattern="[0-9]{1,19}" maxLength={19} required value={seed}
+            {control => <div className="field"><label className="field__label" htmlFor={seedId}>Seed</label>
+              <input {...control} id={seedId} className="field__input" inputMode="numeric" pattern="[0-9]{1,19}" maxLength={19} required value={seed}
+                aria-invalid={seedProblem !== null || undefined} aria-describedby={describedBy(control, seedProblem && `${seedId}-problem`)}
                 disabled={running} onChange={event => setSeed(event.target.value)} />
-            </label>}
+              <FieldProblem id={`${seedId}-problem`} problem={seedProblem} />
+            </div>}
           </Explained>
           <Explained id="microscope.generate.temperature">
             {control => <label className="field"><span className="field__label">Temperature</span>
-              <input {...control} className="field__input" type="number" min={0.0001} max={100} step="any" required value={temperature}
+              <input {...control} className="field__input" type="number" min={Number(sample.temperature.minimum)} max={Number(sample.temperature.maximum)} step="any" required value={temperature}
                 disabled={running} onChange={event => setTemperature(event.target.valueAsNumber)} />
             </label>}
           </Explained>
           <Explained id="microscope.generate.top_k">
             {control => <label className="field"><span className="field__label">Top-k</span>
-              <input {...control} className="field__input" type="number" min={1} max={build.vocab_size} value={topK}
+              <input {...control} className="field__input" type="number" min={Number(sample.top_k.minimum)} max={Math.min(build.vocab_size, Number(sample.top_k.maximum))} value={topK}
                 placeholder="All IDs" disabled={running} onChange={event => setTopK(event.target.value)} />
             </label>}
           </Explained>
         </>}
-      </div>
+      </div>}</WithLimits>
       <div className="prompt-actions">
         <Explained action="microscope.generate.run">
-          {control => <button {...control} type="submit" className="button" disabled={running}>{result ? "Continue from these pieces" : "Generate pieces"}</button>}
+          {control => <button {...control} type="submit" className="button" disabled={running || !sampleLimits || seedProblem !== null}>{result ? "Continue from these pieces" : "Generate pieces"}</button>}
         </Explained>
         {running && <Explained action="microscope.generate.stop">
           {control => <button {...control} type="button" className="button" onClick={stop}>Stop generation</button>}

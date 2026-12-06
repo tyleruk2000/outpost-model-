@@ -3,6 +3,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, JsonValue
 
+from modellab.generation_limits import KNOWLEDGE_LIMITS, OLLAMA_CONTEXT
+
 from .types import Evidence, EvidenceId, Digest, WorkError
 
 
@@ -27,12 +29,15 @@ ModelChoice = Annotated[NativeModel | OllamaModel, Field(discriminator="kind")]
 
 
 class GenerationSettings(Strict):
-    """None chooses a visible provider-specific output budget during preview."""
-    max_new_tokens: int | None = Field(default=None, ge=1, le=2048)
-    temperature: float = Field(default=0.0, ge=0, le=2)
-    top_k: int | None = Field(default=None, ge=1, le=2048)
-    seed: int = Field(default=0, ge=0, le=2**31 - 1)
-    num_ctx: int = Field(default=4096, ge=256, le=32768)
+    """None chooses a visible provider-specific output budget during preview.
+
+    The limits are `generation_limits.py KNOWLEDGE_LIMITS`: one set for both answer models.
+    """
+    max_new_tokens: int | None = KNOWLEDGE_LIMITS.max_new_tokens.field()
+    temperature: float = KNOWLEDGE_LIMITS.temperature.field()
+    top_k: int | None = KNOWLEDGE_LIMITS.top_k.field()
+    seed: int = KNOWLEDGE_LIMITS.seed.field()
+    num_ctx: int = OLLAMA_CONTEXT.field()
 
 
 class PromptRequest(Strict):

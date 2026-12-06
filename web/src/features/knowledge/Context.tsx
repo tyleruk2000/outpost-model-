@@ -1,5 +1,8 @@
 import { useMutation } from "@tanstack/react-query";
-import { type ChangeEvent, useState } from "react";
+import { type ChangeEvent, useId, useState } from "react";
+import { useLimits } from "../../api/limits";
+import { FieldProblem, describedBy } from "../../components/GenerationSettings";
+import { checkNumber } from "../../components/limits";
 import { Explained } from "../../components/ControlHelp";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -39,14 +42,31 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
     temperature: Number(settings.temperature), top_k: settings.topK === "" ? null : Number(settings.topK),
     seed: Number(settings.seed), num_ctx: provider === "ollama" ? Number(settings.context) : 4096,
   };
-  const within = (value: number | null, min: number, max: number) => value === null || Number.isInteger(value) && value >= min && value <= max;
+  // Each setting checked against the server's Knowledge limits (`GET /api/limits`); an
+  // empty budget or top-k sends no value, and the server chooses.
+  const limitsQuery = useLimits();
+  const limits = limitsQuery.data;
+  const bounds = limits?.generation.knowledge;
+  const check = (text: string, ...args: Parameters<typeof checkNumber> extends [string, ...infer Rest] ? Rest : never) => {
+    const result = checkNumber(text, ...args);
+    return result.ok ? null : result.problem;
+  };
+  const problems = bounds ? {
+    output: settings.output === "" ? null : check(settings.output,
+      provider === "native" ? { ...bounds.max_new_tokens, maximum: bounds.native_max_new_tokens } : bounds.max_new_tokens,
+      { name: "new token budget" }),
+    temperature: check(settings.temperature, bounds.temperature, { name: "temperature" }),
+    topK: settings.topK === "" ? null : check(settings.topK, bounds.top_k, { name: "sampling top-k" }),
+    seed: check(settings.seed, bounds.seed, { name: "seed" }),
+    context: provider === "ollama" ? check(settings.context, bounds.num_ctx, { name: "configured context" }) : null,
+  } : null;
+  const firstProblem = problems ? Object.values(problems).find(problem => problem !== null) ?? null : "Waiting for the server's limits on these settings.";
+  const ids = { output: useId(), temperature: useId(), topK: useId(), seed: useId(), context: useId() };
   const requested: PromptRequest | undefined = model && search ? { model, search_id: search.id, selected_chunk_ids: mode === "model_only" ? [] : chosen,
     generation, window_policy: provider === "native" ? policy : "require_fit", mode: mode, confirm_private: consent } : undefined;
   const modelReady = model?.kind === provider && (provider === "native" || connection?.local_only_attested && selected);
   const valid = requested && current && (mode === "model_only" || chosen.length > 0) && modelReady && (!needsConsent || consent) &&
-    within(generation.max_new_tokens, 1, provider === "native" ? 500 : 2048) &&
-    within(generation.top_k, 1, 2048) && settings.temperature !== "" && generation.temperature >= 0 &&
-    generation.temperature <= 2 && settings.seed !== "" && within(generation.seed, 0, 2 ** 31 - 1) && within(generation.num_ctx, 256, 32768);
+    firstProblem === null;
   const reviewed = preview.data && current && preview.variables?.revision === revision &&
     JSON.stringify(preview.variables?.body) === JSON.stringify(requested) ? preview.data : undefined;
   const locked = busy || preview.isPending || generate.isPending || connect.isPending;
@@ -56,7 +76,7 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
     else if (!modelReady) previewBlock = provider === "native" ? "Pin a saved answer model first." : "Select a verified local Ollama model first.";
     else if (mode === "with_without" && !chosen.length) previewBlock = "Choose a passage or switch to Model only.";
     else if (needsConsent && !consent) previewBlock = "Confirm use of this material above.";
-    else previewBlock = "Check the reply limit and sampling settings.";
+    else previewBlock = `Check the reply limit and sampling settings. ${firstProblem ?? ""}`.trim();
   }
   const invalidate = () => { preview.reset(); generate.reset(); onInputsChanged(); };
   const readModels = () => { invalidate(); connect.mutate(); };
@@ -127,9 +147,12 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
               <option value="model_only">Model only</option></select></label>}
           </Explained>
           <Explained id="knowledge.input.budget">
-            {control => <label>New token budget<input {...control} type="number" min={1} max={provider === "native" ? 500 : 2048}
-              placeholder={provider === "native" ? capacity == null ? "Saved model default" : String(Math.max(1, Math.min(256, Math.floor(capacity / 4)))) : "256"}
-              value={settings.output} onChange={event => set("output", event.target.value)} /></label>}
+            {control => <><label>New token budget<input {...control} type="number" min={1}
+              max={bounds ? provider === "native" ? bounds.native_max_new_tokens : Number(bounds.max_new_tokens.maximum) : undefined}
+              placeholder={provider === "native" ? capacity == null ? "Saved model default" : String(Math.max(1, Math.min(256, Math.floor(capacity / 4)))) : String(limits?.generation.ollama.max_new_tokens.default ?? "")}
+              aria-invalid={!!problems?.output || undefined} aria-describedby={describedBy(control, problems?.output && ids.output)}
+              value={settings.output} onChange={event => set("output", event.target.value)} /></label>
+              <FieldProblem id={ids.output} problem={problems?.output ?? null} /></>}
           </Explained>
           {provider === "native" && <Explained id="knowledge.input.policy">
             {control => <label>Context policy<select {...control} value={policy} onChange={event => {
@@ -137,22 +160,36 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
             }}><option value="require_fit">Keep input through output</option><option value="take_suffix">Keep newest tokens when full</option></select></label>}
           </Explained>}
           {provider === "ollama" && <Explained id="knowledge.input.num_ctx">
-            {control => <label>Configured context (tokens)<input {...control} type="number" min={256} max={32768}
-              value={settings.context} onChange={event => set("context", event.target.value)} /></label>}
+            {control => <><label>Configured context (tokens)<input {...control} type="number" min={bounds ? Number(bounds.num_ctx.minimum) : undefined}
+              max={bounds?.num_ctx.maximum == null ? undefined : Number(bounds.num_ctx.maximum)}
+              aria-invalid={!!problems?.context || undefined} aria-describedby={describedBy(control, problems?.context && ids.context)}
+              value={settings.context} onChange={event => set("context", event.target.value)} /></label>
+              <FieldProblem id={ids.context} problem={problems?.context ?? null} /></>}
           </Explained>}
         </fieldset>
         {!chosen.length && current && <p className="note">There are no selected passages. Choose Model only to preview and run an answer without passages.</p>}
         <details className="kb-details"><summary>Sampling settings</summary>
           <fieldset className="kb-fields" disabled={locked}>
             <Explained id="knowledge.input.temperature">
-              {control => <label>Temperature<input {...control} type="number" min={0} max={2} step="any" value={settings.temperature} onChange={event => set("temperature", event.target.value)} /></label>}
+              {control => <><label>Temperature<input {...control} type="number" min={bounds ? Number(bounds.temperature.minimum) : undefined}
+                max={bounds?.temperature.maximum == null ? undefined : Number(bounds.temperature.maximum)} step="any" value={settings.temperature}
+                aria-invalid={!!problems?.temperature || undefined} aria-describedby={describedBy(control, problems?.temperature && ids.temperature)}
+                onChange={event => set("temperature", event.target.value)} /></label>
+                <FieldProblem id={ids.temperature} problem={problems?.temperature ?? null} /></>}
             </Explained>
             <Explained id="knowledge.input.top_k">
-              {control => <label>Sampling top-k<input {...control} type="number" min={1} max={2048} placeholder={samplingTopKDefault(provider)}
-                value={settings.topK} onChange={event => set("topK", event.target.value)} /></label>}
+              {control => <><label>Sampling top-k<input {...control} type="number" min={bounds ? Number(bounds.top_k.minimum) : undefined}
+                max={bounds?.top_k.maximum == null ? undefined : Number(bounds.top_k.maximum)} placeholder={samplingTopKDefault(provider)}
+                aria-invalid={!!problems?.topK || undefined} aria-describedby={describedBy(control, problems?.topK && ids.topK)}
+                value={settings.topK} onChange={event => set("topK", event.target.value)} /></label>
+                <FieldProblem id={ids.topK} problem={problems?.topK ?? null} /></>}
             </Explained>
             <Explained id="knowledge.input.seed">
-              {control => <label>Seed<input {...control} type="number" min={0} max={2 ** 31 - 1} value={settings.seed} onChange={event => set("seed", event.target.value)} /></label>}
+              {control => <><label>Seed<input {...control} type="number" min={bounds ? Number(bounds.seed.minimum) : undefined}
+                max={bounds?.seed.maximum == null ? undefined : Number(bounds.seed.maximum)}
+                aria-invalid={!!problems?.seed || undefined} aria-describedby={describedBy(control, problems?.seed && ids.seed)}
+                value={settings.seed} onChange={event => set("seed", event.target.value)} /></label>
+                <FieldProblem id={ids.seed} problem={problems?.seed ?? null} /></>}
             </Explained>
           </fieldset>
         </details>
@@ -170,7 +207,8 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
             <Explained action="knowledge.input.preview">
               {control => <button {...control} className={reviewed ? "button" : "button button--primary"} disabled={!valid || locked}>Preview model input</button>}
             </Explained>
-            {previewBlock && <p className="section__note">{previewBlock}</p>}
+            {previewBlock && !limitsQuery.isError && <p className="section__note">{previewBlock}</p>}
+            {limitsQuery.isError && <ErrorState error={limitsQuery.error} retry={() => void limitsQuery.refetch()} />}
           </li>
           <li>
             <strong>Generate and check the reply</strong>

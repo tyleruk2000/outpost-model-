@@ -12,7 +12,10 @@ import { useId, useState } from "react";
 import { BarList } from "../../components/BarList";
 import { ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
 import { formatProbability } from "../../components/format";
-import { MAX_TEMPERATURE } from "../../components/GenerationSettings";
+import { describedBy, FieldProblem, useLimitedNumber } from "../../components/GenerationSettings";
+import type { GenerationLimits } from "../../api/limits";
+import { formatLimit } from "../../components/limits";
+import { WithLimits } from "../../components/WithLimits";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { exactText, visibleText } from "../../components/TokenStrip";
 import type { AblationRequest } from "../../api/types";
@@ -22,7 +25,8 @@ import { Panel, type StageProps } from "./Panel";
 import { oddsQuery } from "./queries";
 import { SoftmaxByHand } from "./SoftmaxByHand";
 
-// The slider stops at 2, where most of the change has happened; the box goes up to the routes' limit.
+// Named difference: the slider stops at 2, where most of the change has happened; the
+// box takes the server's whole range (`GET /api/limits`).
 const SLIDER_MAX = 2;
 const STEP = 0.05;
 /** How long the controls must be still before the odds are asked for again. */
@@ -35,7 +39,6 @@ export interface OddsPanelProps extends StageProps {
 
 export function OddsPanel({ inputs, position, result, ablation = null }: OddsPanelProps) {
   const [temperature, setTemperature] = useState(1);
-  const [temperatureText, setTemperatureText] = useState("1");
   const [topK, setTopK] = useState(0);
   // Each on its own: a value made afresh on every render would never settle.
   const settled = { temperature: useDebounced(temperature, SETTLE_MS), topK: useDebounced(topK, SETTLE_MS) };
@@ -47,17 +50,9 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
     // prompt, position and edits must all match to keep the previous answer.
     placeholderData: (previous, previousQuery) => previousQuery && hashKey(previousQuery.queryKey.slice(0, -1)) === subject ? previous : undefined,
   });
-  const controlsId = useId();
-  const sliderHelp = useExplained("explore.odds.temperature_slider");
-  const valueHelp = useExplained("explore.odds.temperature_value");
   const chosen = result.tokens[position];
   const V = result.arch.vocab_size;
 
-  const setFromNumber = (text: string) => {
-    setTemperatureText(text);
-    const value = Number(text);
-    if (text.trim() !== "" && Number.isFinite(value) && value >= 0 && value <= MAX_TEMPERATURE) setTemperature(value);
-  };
 
   let content;
   let damage;
@@ -136,7 +131,40 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
       }
       topics={["next_token_odds", "temperature", "top_k"]}
     >
-      <div className="odds-controls" id={controlsId}>
+      <WithLimits>{({ generation }) => <OddsControls gpt={generation.gpt} vocabSize={V} temperature={temperature} topK={topK}
+        onTemperature={setTemperature} onTopK={setTopK} />}</WithLimits>
+      {damage}
+      {content}
+      <ReproduceThis
+        name={ablation ? "ablation" : "odds"}
+        request={query.data?.result.odds && !query.isPlaceholderData && !query.isError ? snippetPrompt(inputs, query.data.result.tokens, {
+          position: query.data.result.position, temperature: query.data.temperature, top_k: query.data.topK, ...(ablation ? { ablation } : {}),
+        }) : null}
+        emptyReason="The selected odds need to finish loading first."
+      />
+    </Panel>
+  );
+}
+
+interface OddsControlsProps {
+  gpt: GenerationLimits;
+  vocabSize: number;
+  temperature: number;
+  topK: number;
+  onTemperature: (value: number) => void;
+  onTopK: (value: number) => void;
+}
+
+/** The temperature slider and box, top-k and the reset, checked against the server's limits. */
+function OddsControls({ gpt, vocabSize: V, temperature, topK, onTemperature, onTopK }: OddsControlsProps) {
+  const controlsId = useId();
+  const sliderHelp = useExplained("explore.odds.temperature_slider");
+  const valueHelp = useExplained("explore.odds.temperature_value");
+  const box = useLimitedNumber(temperature, onTemperature, gpt.temperature, { name: "temperature" });
+  const keep = useLimitedNumber(topK, onTopK, gpt.top_k, { name: "top-k", emptyValue: 0 });
+  const maximum = gpt.temperature.maximum === null ? undefined : Number(gpt.temperature.maximum);
+  return (
+    <div className="odds-controls" id={controlsId}>
         <div className="field">
           <span className="field__label" aria-hidden="true">
             Temperature
@@ -151,22 +179,24 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
               max={SLIDER_MAX}
               step={STEP}
               value={Math.min(temperature, SLIDER_MAX)}
-              onChange={(event) => setFromNumber(event.target.value)}
+              onChange={(event) => onTemperature(Number(event.target.value))}
             />
             <input
               type="number"
               data-explain="explore.odds.temperature_value"
-              aria-describedby={valueHelp.help.describedId}
               className="field__input field__input--mono field__input--short"
               aria-label="Temperature value"
-              min={0}
-              max={MAX_TEMPERATURE}
+              min={Number(gpt.temperature.minimum)}
+              max={maximum}
               step={STEP}
-              value={temperatureText}
-              onChange={(event) => setFromNumber(event.target.value)}
+              value={box.text}
+              aria-invalid={box.problem !== null || undefined}
+              aria-describedby={describedBy({ "aria-describedby": valueHelp.help.describedId }, box.problem && `${controlsId}-temperature-problem`)}
+              onChange={(event) => box.change(event.target.value)}
             />
           </div>
-          <span className="field__help">0 is greedy; 1 is the model's own odds; up to {MAX_TEMPERATURE} in the box.</span>
+          <FieldProblem id={`${controlsId}-temperature-problem`} problem={box.problem} />
+          <span className="field__help">0 is greedy; 1 is the model's own odds; up to {maximum === undefined ? "any value" : formatLimit(maximum)} in the box.</span>
           <ControlHelp {...sliderHelp.help} />
           <ControlHelp {...valueHelp.help} />
         </div>
@@ -177,18 +207,18 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
             {...control}
             type="number"
             className="field__input field__input--mono field__input--short"
-            min={0}
+            min={Number(gpt.top_k.minimum)}
             aria-label="Top-k"
-            aria-describedby={`${control["aria-describedby"]} ${controlsId}-top-k-help`}
-            max={V}
+            aria-invalid={keep.problem !== null || undefined}
+            aria-describedby={describedBy(control, keep.problem && `${controlsId}-top-k-problem`, `${controlsId}-top-k-help`)}
             step={1}
-            value={topK}
-            onChange={(event) => {
-              const value = Math.floor(Number(event.target.value));
-              setTopK(Number.isFinite(value) && value > 0 ? Math.min(value, V) : 0);
-            }}
+            value={keep.text}
+            onChange={(event) => keep.change(event.target.value)}
           />
-          <span className="field__help" id={`${controlsId}-top-k-help`}>0 keeps every token.</span>
+          <FieldProblem id={`${controlsId}-top-k-problem`} problem={keep.problem} />
+          <span className="field__help" id={`${controlsId}-top-k-help`}>
+            0 keeps every token{gpt.top_k_beyond_vocabulary ? `, and so does any number from ${formatLimit(V)}, the vocabulary's size` : ""}.
+          </span>
         </label>}
         </Explained>
         <Explained action="explore.odds.reset">
@@ -197,9 +227,8 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
           type="button"
           className="button button--small odds-controls__reset"
           onClick={() => {
-            setTemperature(1);
-            setTemperatureText("1");
-            setTopK(0);
+            onTemperature(1);
+            onTopK(0);
           }}
           disabled={temperature === 1 && topK === 0}
         >
@@ -207,15 +236,5 @@ export function OddsPanel({ inputs, position, result, ablation = null }: OddsPan
         </button>}
         </Explained>
       </div>
-      {damage}
-      {content}
-      <ReproduceThis
-        name={ablation ? "ablation" : "odds"}
-        request={query.data?.result.odds && !query.isPlaceholderData && !query.isError ? snippetPrompt(inputs, query.data.result.tokens, {
-          position: query.data.result.position, temperature: query.data.temperature, top_k: query.data.topK, ...(ablation ? { ablation } : {}),
-        }) : null}
-        emptyReason="The selected odds need to finish loading first."
-      />
-    </Panel>
   );
 }

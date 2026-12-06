@@ -7,6 +7,7 @@ import os
 import re
 
 from modellab.errors import LabError
+from modellab.generation_limits import OLLAMA_CONTEXT, OLLAMA_LIMITS
 from modellab.knowledge.ollama_transport import chat_frames, endpoint, large_reply, metadata, reply_error, run
 
 
@@ -28,12 +29,13 @@ NAMESPACE = r"[A-Za-z0-9][A-Za-z0-9_-]*"
 MODEL_TAG = re.compile(rf"(?:registry\.ollama\.ai/)?(?:{NAMESPACE}/)?{TAG_PART}:{TAG_PART}")
 MODEL_DIGEST = re.compile(r"(?:sha256:)?[a-f0-9]{64}")
 REMOTE_FIELDS = {"remote", "cloud", "remotehost", "remotemodel", "remotemodelname", "isremote", "iscloud"}
+# Each setting's Ollama option and limits (`generation_limits.py OLLAMA_LIMITS`).
 SAMPLING_OPTIONS = {
-    "max_new_tokens": ("num_predict", 1, 2048),
-    "temperature": ("temperature", 0, 2),
-    "top_k": ("top_k", 0, 2048),
-    "seed": ("seed", 0, 2**31 - 1),
-    "num_ctx": ("num_ctx", 256, 32768),
+    "max_new_tokens": ("num_predict", OLLAMA_LIMITS.max_new_tokens.minimum, OLLAMA_LIMITS.max_new_tokens.maximum),
+    "temperature": ("temperature", OLLAMA_LIMITS.temperature.minimum, OLLAMA_LIMITS.temperature.maximum),
+    "top_k": ("top_k", OLLAMA_LIMITS.top_k.minimum, OLLAMA_LIMITS.top_k.maximum),
+    "seed": ("seed", OLLAMA_LIMITS.seed.minimum, OLLAMA_LIMITS.seed.maximum),
+    "num_ctx": ("num_ctx", OLLAMA_CONTEXT.minimum, OLLAMA_CONTEXT.maximum),
 }
 
 
@@ -173,7 +175,7 @@ def _options(settings):
                        "Check the output limit, temperature, top k, seed and context size.", 422)
     if not isinstance(settings, dict) or settings.keys() - SAMPLING_OPTIONS.keys():
         raise invalid
-    options = {"num_predict": 256}
+    options = {"num_predict": OLLAMA_LIMITS.max_new_tokens.default}
     for key, value in settings.items():
         if value is None:
             continue

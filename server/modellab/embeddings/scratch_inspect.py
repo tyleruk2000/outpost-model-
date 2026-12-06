@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 import torch
 from pydantic import AfterValidator, Field
 
+from modellab.text_limits import ENCODER_TEXT
 from modellab.embeddings.corpus import Frozen, PassageId, QueryId, _utf8_text, inventory_digest
 from modellab.embeddings.evaluation import score_queries
 from modellab.errors import LabError
@@ -23,7 +24,7 @@ Temperature = Annotated[float, Field(ge=0.05, le=1, allow_inf_nan=False)]
 
 class TextInput(Frozen):
     kind: Literal["text"]
-    text: Annotated[str, AfterValidator(lambda value: _utf8_text(value, 1024))]
+    text: Annotated[str, AfterValidator(lambda value: _utf8_text(value, ENCODER_TEXT.bytes))]
 
 
 class QueryInput(Frozen):

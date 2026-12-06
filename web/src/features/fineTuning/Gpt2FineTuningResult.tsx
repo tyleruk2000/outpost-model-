@@ -31,7 +31,10 @@ export function Gpt2FineTuningResult({result:r}:{result:ComparisonInfo}) {
  </section>;
 }
 
-import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { useLimits } from '../../api/limits';
+import { describedBy } from '../../components/GenerationSettings';
+import { fitsTextLimit, TextLimitNote } from '../../components/TextLimitNote';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { ApiError } from '../../api/client';
@@ -60,6 +63,8 @@ export function Gpt2SavedRun({id}:{id:string}){
 }
 function SavedActions({run,lineage,privateSource,refresh}:{run:RunInfo;lineage:string;privateSource:boolean;refresh:()=>void}){
  const [saved,setSaved]=useState<SavedStateInfo>(),[selected,setSelected]=useState(''),[prompt,setPrompt]=useState(''),[result,setResult]=useState<ComparisonInfo>();
+ // The route counts UTF-8 bytes and characters (`GET /api/limits`), so the page counts the same.
+ const promptLimit=useLimits().data?.text.gpt2_compare_prompt,promptOver=!!promptLimit&&!fitsTextLimit(prompt,promptLimit),promptCount=useId();
  const [consent,setConsent]=useState({read:false,compare:false,continue:false}),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>(),[job,setJob]=useState<JobInfo>();
  const controller=useRef<AbortController|null>(null),mounted=useRef(true),retry=useRef<{key:string;id:string}|undefined>(undefined),stopPending=useRef(false);const generation=sessionGeneration();
  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;controller.current?.abort();};},[]);
@@ -75,7 +80,7 @@ function SavedActions({run,lineage,privateSource,refresh}:{run:RunInfo;lineage:s
  async function perform(action:'read'|'compare'|'continue'){
   if(controller.current||accessRequired()||unavailable||(privateRead&&!consent[action]))return;
   if(action==='continue'&&!canContinue)return;
-  if(action==='compare'&&(!later||!zero||!prompt.trim()))return;
+  if(action==='compare'&&(!later||!zero||!prompt.trim()||promptOver))return;
   const c=new AbortController();controller.current=c;setBusy(true);setError(undefined);setJob(undefined);setConsent({read:false,compare:false,continue:false});
   const body=action==='compare'?{run_id:run.id,zero_revision:zero!.revision,step:later!.step,expected_revision:later!.revision,prompt,confirm_private:privateRead}:{expected_revision:lineage,confirm_private:privateRead};
   const key=JSON.stringify([action,body]);if(retry.current?.key!==key)retry.current={key,id:crypto.randomUUID()};
@@ -110,9 +115,9 @@ function SavedActions({run,lineage,privateSource,refresh}:{run:RunInfo;lineage:s
  {acknowledgement('read','Allow private saved files for this read',<input {...box('read')} data-explain="fineTuning.gpt2.read_private"/>)}<button className="button" data-action="fineTuning.gpt2.read" aria-describedby={help.read.help.describedId} disabled={busy||privateRead&&!consent.read} onClick={()=>void perform('read')}>Read saved states</button><ControlHelp {...help.read.help}/>
  {saved&&<><p>{saved.states.length?`Last committed step: ${saved.states.at(-1)!.step}. ${Math.max(0,run.total_steps-saved.states.at(-1)!.step)} updates remain towards the original goal.`:'No state is committed yet. No update is recorded in a saved state.'}</p>
  <Explained id="fineTuning.gpt2.saved_state">{control=><label className="field"><span className="field__label">Saved state to compare</span><select className="field__input" {...control} disabled={busy} value={selected} onChange={e=>{setSelected(e.target.value);setResult(undefined);setConsent(v=>({...v,compare:false}));}}><option value="">Choose an exact saved state</option>{saved.states.filter(s=>s.step>0).map(s=><option key={s.step} value={s.step}>Step {s.step}</option>)}</select></label>}</Explained>
- <Explained id="fineTuning.gpt2.prompt">{control=><label className="field"><span className="field__label">Fixed prompt</span><textarea className="field__input" {...control} disabled={busy} value={prompt} onChange={e=>{setPrompt(e.target.value);setResult(undefined);setConsent(v=>({...v,compare:false}));}}/></label>}</Explained>
+ <Explained id="fineTuning.gpt2.prompt">{control=><><label className="field"><span className="field__label">Fixed prompt</span><textarea className="field__input" {...control} disabled={busy} value={prompt} aria-invalid={promptOver||undefined} aria-describedby={describedBy(control,promptLimit&&promptCount)} onChange={e=>{setPrompt(e.target.value);setResult(undefined);setConsent(v=>({...v,compare:false}));}}/></label>{promptLimit&&<TextLimitNote id={promptCount} text={prompt} limit={promptLimit}/>}</>}</Explained>
  <p>This prompt is used to measure next-token probabilities in both states. No reply is generated.</p>{acknowledgement('compare','Allow private sources for this comparison',<input {...box('compare')} data-explain="fineTuning.gpt2.compare_private"/>)}
- <button className="button" data-action="fineTuning.gpt2.compare" aria-describedby={help.compare.help.describedId} disabled={busy||!later||!zero||!prompt.trim()||privateRead&&!consent.compare} onClick={()=>void perform('compare')}>Compare saved states</button><ControlHelp {...help.compare.help}/></>}
+ <button className="button" data-action="fineTuning.gpt2.compare" aria-describedby={help.compare.help.describedId} disabled={busy||!later||!zero||!prompt.trim()||promptOver||privateRead&&!consent.compare} onClick={()=>void perform('compare')}>Compare saved states</button><ControlHelp {...help.compare.help}/></>}
  {recoverable&&!saved&&<p>Read saved states to check whether this child has a committed state to continue from.</p>}
  {canContinue&&<><p>Continue restores the latest committed state towards the same {run.total_steps}-update goal. It does not use the reader’s selected step or change the settings.</p>{acknowledgement('continue','Allow private sources for this continuation',<input {...box('continue')} data-explain="fineTuning.gpt2.continue_private"/>)}<button className="button" data-action="fineTuning.gpt2.continue" aria-describedby={help.continue.help.describedId} disabled={busy||privateRead&&!consent.continue} onClick={()=>void perform('continue')}>{`Continue towards ${run.total_steps} updates`}</button><ControlHelp {...help.continue.help}/></>}
  </>}

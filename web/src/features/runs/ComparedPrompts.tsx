@@ -1,4 +1,7 @@
 import { type ChangeEvent, useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useLimits } from "../../api/limits";
+import { describedBy } from "../../components/GenerationSettings";
+import { fitsTextLimit, TextLimitNote } from "../../components/TextLimitNote";
 import { Explained } from "../../components/ControlHelp";
 import { ApiError } from "../../api/client";
 import { BarList } from "../../components/BarList";
@@ -119,7 +122,10 @@ export function ComparedPrompts({ left, right, authorise, onFailure }: {
   left: ModelArm; right: ModelArm; authorise: () => boolean; onFailure: (side: Side, error: unknown) => void;
 }) {
   const title = useId();
+  // The route counts UTF-8 bytes (`GET /api/limits`), so the page counts the same.
+  const textLimit = useLimits().data?.text.prompt;
   const [text, setText] = useState("");
+  const textOver = !!textLimit && !fitsTextLimit(text, textLimit);
   const [suffix, setSuffix] = useState(false);
   const [stage, setStage] = useState<Stage>("prediction");
   const [a, setA] = useState(initial);
@@ -150,7 +156,7 @@ export function ComparedPrompts({ left, right, authorise, onFailure }: {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!text.trim() || !authorise()) return;
+    if (!text.trim() || textOver || !authorise()) return;
     clear();
     const controller = new AbortController();
     active.current = controller;
@@ -181,9 +187,11 @@ export function ComparedPrompts({ left, right, authorise, onFailure }: {
     <p>Give both saved models the same text to see where their predictions differ. The lab encodes the text with each saved vocabulary and uses fixed weights with dropout off.</p>
     <form className="compare-section" onSubmit={event => void submit(event)}>
       <Explained id="runs.saved.text">
-        {control => <label className="field"><span className="field__label">Text for both models</span>
-          <textarea {...control} className="field__input" rows={2} maxLength={4096} required value={text} onChange={event => { clear(); setText(event.target.value); }} />
-        </label>}
+        {control => <><label className="field"><span className="field__label">Text for both models</span>
+          <textarea {...control} className="field__input" rows={2} required value={text} onChange={event => { clear(); setText(event.target.value); }}
+            aria-invalid={textOver || undefined} aria-describedby={describedBy(control, textLimit && `${title}-count`)} />
+        </label>
+        {textLimit && <TextLimitNote id={`${title}-count`} text={text} limit={textLimit} />}</>}
       </Explained>
       <Explained id="runs.saved.keep_end">
         {control => <label className="prompt-option"><input {...control} type="checkbox" checked={suffix} onChange={event => { clear(); setSuffix(event.target.checked); }} />
@@ -206,7 +214,7 @@ export function ComparedPrompts({ left, right, authorise, onFailure }: {
       <p>Indices start at 0. Leave a position blank to use the last retained piece.</p>
       <div className="compare-model-links">
         <Explained action="runs.saved.compare_input">
-          {control => <button {...control} className="button button--primary" type="submit" disabled={busy || !text.trim()}>Compare this input</button>}
+          {control => <button {...control} className="button button--primary" type="submit" disabled={busy || textOver || !text.trim()}>Compare this input</button>}
         </Explained>
         {busy && <Explained action="runs.saved.stop_reading">
           {control => <button {...control} className="button" type="button" onClick={clear}>Stop reading</button>}

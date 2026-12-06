@@ -23,7 +23,9 @@ import type { ExplainTopic } from "../../content/explain";
 import { BarList } from "../../components/BarList";
 import { ReproduceThis } from "../../components/ReproduceThis";
 import { formatCount, formatProbability } from "../../components/format";
-import { GenerationSettings, MAX_NEW_TOKENS } from "../../components/GenerationSettings";
+import { GenerationSettings } from "../../components/GenerationSettings";
+import { useLimits } from "../../api/limits";
+import { WithLimits } from "../../components/WithLimits";
 import { ErrorState } from "../../components/StateViews";
 import { exactText, type TokenMark, TokenStrip, visibleText } from "../../components/TokenStrip";
 import { applyStep, type BranchState, branchAt, idsOf, marksOf, startState, stepSeed, textOf, tokensOf } from "./branching";
@@ -34,7 +36,9 @@ import { generate } from "./queries";
 
 const RUN_LENGTH = 20;
 /** The largest seed whose step seeds this page can still count exactly (the server takes up to 2^63 − 1). */
-const MAX_SEED = Number.MAX_SAFE_INTEGER - MAX_NEW_TOKENS;
+function seedCeiling(room: number) {
+  return { value: Number.MAX_SAFE_INTEGER - room, reason: "step i uses seed + i, and the page must count on from it exactly." };
+}
 
 export const STEP_LEDE =
   "And then one token is picked and the loop runs again: the prompt continued a token at a time, with every step's candidates, so you can take another and see where it leads.";
@@ -85,6 +89,10 @@ export function StepThrough({ consent, runId, step: checkpoint, prompt, arch, pr
   const [busy, setBusy] = useState<"one" | "run" | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [{ temperature, topK, seed }, setValues] = useState({ temperature: 1, topK: 0, seed: 0 });
+  const limits = useLimits();
+  const [settingsValid, setSettingsValid] = useState(true);
+  // Nothing is asked for until the server's limits are known and every setting is within them.
+  const held = !limits.data || !settingsValid;
   const [requestCache, setUseCache] = useState(true);
   const controller = useRef<AbortController | null>(null);
   useLayoutEffect(() => {
@@ -164,12 +172,15 @@ export function StepThrough({ consent, runId, step: checkpoint, prompt, arch, pr
     }
   };
 
-  const next = (count: number) => void request(state, state.steps.length, Math.min(count, MAX_NEW_TOKENS));
+  const next = (count: number) => {
+    if (!limits.data || held) return;
+    void request(state, state.steps.length, Math.min(count, Number(limits.data.generation.gpt.max_new_tokens.maximum)));
+  };
 
   // Only while nothing is running, so Undo always holds the whole text from before the branch.
   const branch = (index: number, tokenId: number) => {
     const current = state.steps[index];
-    if (consent.blocked || busy !== null || racing || !current || current.token.id === tokenId) return;
+    if (consent.blocked || held || busy !== null || racing || !current || current.token.id === tokenId) return;
     const branched = branchAt(state, index, tokenId);
     setUndo(state);
     setState(branched);
@@ -207,20 +218,22 @@ export function StepThrough({ consent, runId, step: checkpoint, prompt, arch, pr
     <Panel section="step" title="Step through" lede={STEP_LEDE} topics={STEP_TOPICS}>
       {consent.notice}
       <div className="step-controls">
-        <GenerationSettings
+        <WithLimits>{({ generation }) => <GenerationSettings
           values={{ temperature, topK, seed }}
+          limits={generation.gpt}
           onChange={(changes) => setValues((current) => ({ ...current, ...changes }))}
-          maxSeed={MAX_SEED}
+          seedCeiling={seedCeiling(Number(generation.gpt.max_new_tokens.maximum))}
           vocabSize={arch.vocab_size}
-        />
+          onValidityChange={setSettingsValid}
+        />}</WithLimits>
         <div className="step-controls__actions">
           <Explained action="explore.step.next">
-            {control => <button {...control} type="button" className="button button--primary" disabled={consent.blocked || busy !== null || racing} onClick={() => next(1)}>
+            {control => <button {...control} type="button" className="button button--primary" disabled={consent.blocked || held || busy !== null || racing} onClick={() => next(1)}>
               Next token
             </button>}
           </Explained>
           <Explained action="explore.step.run">
-            {control => <button {...control} type="button" className="button" disabled={consent.blocked || busy !== null || racing} onClick={() => next(RUN_LENGTH)}>
+            {control => <button {...control} type="button" className="button" disabled={consent.blocked || held || busy !== null || racing} onClick={() => next(RUN_LENGTH)}>
               {`Run ${RUN_LENGTH}`}
             </button>}
           </Explained>
@@ -249,6 +262,8 @@ export function StepThrough({ consent, runId, step: checkpoint, prompt, arch, pr
               ? "Asking for the next token…"
               : racing
                 ? "The race is running; the steps wait until it ends."
+                : limits.data && !settingsValid
+                  ? "Correct the settings above to write more."
                 : `Next token draws step i with seed + i (step ${formatCount(state.steps.length + 1)}: ${formatCount(stepSeed(seed, state.steps.length))}); Run ${RUN_LENGTH} from step n draws all its steps from one generator seeded seed + n.`}
         </span>
       </div>
@@ -324,6 +339,7 @@ export function StepThrough({ consent, runId, step: checkpoint, prompt, arch, pr
         settings={settings}
         promptIds={state.promptTokens.map((token) => token.id)}
         stepping={busy !== null}
+        held={held}
         onRacing={setRacing}
       />
     </Panel>

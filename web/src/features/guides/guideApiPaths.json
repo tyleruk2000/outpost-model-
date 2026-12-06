@@ -57,6 +57,7 @@
   "/api/knowledge/work/{identifier}",
   "/api/knowledge/{collection}/{identifier}",
   "/api/knowledge/{collection}/{identifier}/delete-preview",
+  "/api/limits",
   "/api/ngram/jobs/{job_id}",
   "/api/ngram/models",
   "/api/ngram/models/{model_id}",

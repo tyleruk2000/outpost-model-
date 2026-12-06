@@ -6,6 +6,7 @@ from dataclasses import asdict
 import torch
 
 from modellab.errors import LabError
+from modellab.generation_limits import KNOWLEDGE_NATIVE_NEW_TOKENS
 from modellab.inspect import checkpoint
 from modellab.inspect.model_prompt_forward import _check_model, forward_macs, materialise_eval
 from modellab.model.sampling import generate
@@ -14,7 +15,7 @@ from modellab.knowledge.generation_types import GenerationSettings, NativeModel
 from modellab.knowledge.prompts import assemble_text, digest, marker_check
 
 MAX_INPUT_BYTES = 64 * 1024
-MAX_NATIVE_TOKENS = 500
+MAX_NATIVE_TOKENS = KNOWLEDGE_NATIVE_NEW_TOKENS
 MAX_WORK_MACS = 600_000_000
 
 
@@ -90,7 +91,7 @@ def _prepare(manifest, frozen, model, question, chunks, settings, policy, mode):
         raise _problem("knowledge_context_limit", "This lab can inspect native contexts up to 4,096 tokens.")
     output = settings.max_new_tokens or max(1, min(256, capacity // 4))
     if output > MAX_NATIVE_TOKENS:
-        raise _problem("knowledge_output_limit", "Native generation supports at most 500 new tokens per arm.")
+        raise _problem("knowledge_output_limit", f"Native generation supports at most {MAX_NATIVE_TOKENS} new tokens per arm.")
     if settings.top_k is not None and settings.top_k > manifest.architecture.vocab_size:
         raise _problem("knowledge_top_k", "Top-k is larger than this model's vocabulary.")
     resolved = settings.model_dump(exclude={"num_ctx"})

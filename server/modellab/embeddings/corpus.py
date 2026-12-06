@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
 
+from modellab.text_limits import within_bytes
 from modellab.errors import LabError
 
 Split = Literal["train", "validation", "final"]
@@ -62,7 +63,7 @@ def digest(record_type, **fields) -> str:
 
 
 def _utf8_text(value: str, bound: int, *, readable=False) -> str:
-    if len(value.encode("utf-8")) > bound or "\0" in value:
+    if not within_bytes(value, bound) or "\0" in value:
         raise ValueError("Text exceeds its UTF-8 limit or contains NUL.")
     if readable and (not value.strip() or any(unicodedata.category(c) in {"Cc", "Cf"} for c in value)):
         raise ValueError("Supply a non-blank label without control characters.")

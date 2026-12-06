@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
+import { queryWrapper } from "../../../test/render";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { expect, it, vi } from "vitest";
@@ -23,7 +24,8 @@ it("keeps retained IDs and controls across saves and calculates only after a new
     </MicroscopeSelectionContext.Provider>
   </MemoryRouter>;
   const user = userEvent.setup();
-  const { rerender } = render(view(0));
+  // The panel reads the server's limits (`GET /api/limits`), which the test client holds.
+  const { rerender } = render(view(0), { wrapper: queryWrapper() });
   await user.type(screen.getByRole("textbox", { name: "Text for the model" }), "the two retained pieces");
   await user.type(screen.getByRole("spinbutton", { name: "Token position" }), "1");
   await user.click(screen.getByRole("button", { name: "Follow the input" }));
@@ -68,7 +70,7 @@ it("stops a pending playback observation at the existing prompt deadline", async
       } }}>
         <PromptPanel initialView="attention" read={read} playback={probe} />
       </MicroscopeSelectionContext.Provider>
-    </MemoryRouter>);
+    </MemoryRouter>, { wrapper: queryWrapper() });
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(observing?.aborted).toBe(false);
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
@@ -96,7 +98,7 @@ it("never renders a private draft when a delayed frame mounts after its deadline
       } }}>
         <PromptPanel read={read} playback={probe} />
       </MicroscopeSelectionContext.Provider>
-    </MemoryRouter>);
+    </MemoryRouter>, { wrapper: queryWrapper() });
     expect(screen.getByRole("textbox", { name: "Text for the model" })).toHaveValue("");
     await act(async () => { await Promise.resolve(); });
     expect(read).not.toHaveBeenCalled();
@@ -126,7 +128,7 @@ it("stops the shared player when the learner stops reading an automatic prompt f
     } }}>
       <PromptPanel read={read} playback={probe} onStopPlayback={stopPlayback} />
     </MicroscopeSelectionContext.Provider>
-  </MemoryRouter>);
+  </MemoryRouter>, { wrapper: queryWrapper() });
   await user.click(await screen.findByRole("button", { name: "Stop reading" }));
   expect(observing?.aborted).toBe(true);
   expect(stopPlayback).toHaveBeenCalledOnce();
@@ -158,7 +160,7 @@ it("erases an expired prompt before accepting a late observation", async () => {
         <PromptPanel read={read} playback={probe} playbackDraft={draft}
           onPlaybackDraftChange={() => {}} onPlaybackDraftExpiry={expire} />
       </MicroscopeSelectionContext.Provider>
-    </MemoryRouter>);
+    </MemoryRouter>, { wrapper: queryWrapper() });
     await act(async () => { await Promise.resolve(); });
     expect(read).toHaveBeenCalledOnce();
     vi.setSystemTime(probe.expires + 100);

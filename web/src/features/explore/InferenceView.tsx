@@ -16,7 +16,9 @@ import { Explained } from "../../components/ControlHelp";
 import { useEffect, useLayoutEffect, useId, useRef, useState } from "react";
 import type { GenStep } from "../../api/types";
 import { formatCount } from "../../components/format";
-import { MAX_NEW_TOKENS } from "../../components/GenerationSettings";
+import { describedBy, FieldProblem, useLimitedNumber } from "../../components/GenerationSettings";
+import type { GenerationLimits } from "../../api/limits";
+import { WithLimits } from "../../components/WithLimits";
 import { LineChart } from "../../components/LineChart";
 import { ErrorState } from "../../components/StateViews";
 import { exactText, visibleText } from "../../components/TokenStrip";
@@ -237,7 +239,11 @@ interface RaceProps {
   blockSize: number;
   /** Step through is waiting for a step: the race waits too. */
   stepping: boolean;
+  /** Step through's sampling settings hold a value the server refuses: the race waits too. */
+  held: boolean;
   onRacing: (racing: boolean) => void;
+  /** The server's limits for the lab's GPT. */
+  gpt: GenerationLimits;
 }
 
 /** What a race's result depends on, so a result for other settings can be marked. */
@@ -246,8 +252,11 @@ function raceKey(settings: SamplingSettings, promptIds: number[], length: number
 }
 
 /** The same prompt, seed and length run twice, cache on then cache off, with each step's time. */
-function Race({ causal, settings, promptIds, blockSize, stepping, onRacing }: RaceProps) {
+function Race({ causal, settings, promptIds, blockSize, stepping, held, onRacing, gpt }: RaceProps) {
   const [length, setLength] = useState(20);
+  const maxNewTokens = Number(gpt.max_new_tokens.maximum);
+  const lengthField = useLimitedNumber(length, setLength, gpt.max_new_tokens, { name: "number of tokens to write" });
+  const waiting = held || lengthField.problem !== null;
   const [laps, setLaps] = useState<{ on: Lap; off: Lap; key: string } | null>(null);
   const [running, setRunning] = useState<"on" | "off" | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -262,10 +271,10 @@ function Race({ causal, settings, promptIds, blockSize, stepping, onRacing }: Ra
 
   const promptLength = promptIds.length;
   const past = firstPastContext(promptLength, blockSize);
-  const pastLength = Math.min(MAX_NEW_TOKENS, past + 20);
+  const pastLength = Math.min(maxNewTokens, past + 20);
 
   const race = async () => {
-    if (settings.consent.blocked || controller.current || stepping) return;
+    if (settings.consent.blocked || controller.current || stepping || waiting) return;
     const control = new AbortController();
     controller.current = control;
     setError(null);
@@ -330,23 +339,23 @@ function Race({ causal, settings, promptIds, blockSize, stepping, onRacing }: Ra
       </p>
       <div className="race__controls">
         <Explained id="explore.race.length">
-          {control => <label className="field" htmlFor={lengthId}>
-          <span className="field__label">Tokens to write</span>
+          {control => <div className="field">
+          <label className="field__label" htmlFor={lengthId}>Tokens to write</label>
           <input
             {...control}
             id={lengthId}
             type="number"
             className="field__input field__input--mono field__input--short"
-            min={1}
-            max={MAX_NEW_TOKENS}
-            value={length}
+            min={Number(gpt.max_new_tokens.minimum)}
+            max={maxNewTokens}
+            value={lengthField.text}
             disabled={running !== null}
-            onChange={(event) => {
-              const value = Math.floor(Number(event.target.value));
-              if (Number.isFinite(value)) setLength(Math.max(1, Math.min(MAX_NEW_TOKENS, value)));
-            }}
+            aria-invalid={lengthField.problem !== null || undefined}
+            aria-describedby={describedBy(control, lengthField.problem && `${lengthId}-problem`)}
+            onChange={(event) => lengthField.change(event.target.value)}
           />
-        </label>}
+          <FieldProblem id={`${lengthId}-problem`} problem={lengthField.problem} />
+        </div>}
         </Explained>
         <Explained action="explore.race.past_context">
           {control => <button {...control} type="button" className="button button--small" disabled={running !== null || length === pastLength} onClick={() => setLength(pastLength)}>
@@ -354,7 +363,7 @@ function Race({ causal, settings, promptIds, blockSize, stepping, onRacing }: Ra
           </button>}
         </Explained>
         <Explained action="explore.race.start">
-          {control => <button {...control} type="button" className="button button--primary" disabled={settings.consent.blocked || running !== null || stepping} onClick={() => void race()}>
+          {control => <button {...control} type="button" className="button button--primary" disabled={settings.consent.blocked || running !== null || stepping || waiting} onClick={() => void race()}>
             {causal === false ? "Time both runs" : "Race: cache on against cache off"}
           </button>}
         </Explained>
@@ -372,7 +381,9 @@ function Race({ causal, settings, promptIds, blockSize, stepping, onRacing }: Ra
               ? `Second lap: step ${formatCount(laps?.off.ms.length ?? 0)} of ${formatCount(length)}…`
               : stepping
                 ? "The race waits while Step through is asking for a token."
-                : null}
+                : held
+                  ? "The race waits until the sampling settings above are ones the server takes."
+                  : null}
         </span>
       </div>
       {error ? <ErrorState error={error} retry={settings.consent.blocked ? undefined : () => void race()} /> : null}
@@ -425,10 +436,12 @@ export interface InferenceViewProps {
   promptIds: number[];
   /** Step through is waiting for a step. */
   stepping: boolean;
+  /** Step through's sampling settings hold a value the server refuses: the race waits. */
+  held?: boolean;
   onRacing: (racing: boolean) => void;
 }
 
-export function InferenceView({ step, cacheAsked, previousUsed, causal, positions, firstOfRequest, promptLength, blockSize, useCache, onUseCache, settings, promptIds, stepping, onRacing }: InferenceViewProps) {
+export function InferenceView({ step, cacheAsked, previousUsed, causal, positions, firstOfRequest, promptLength, blockSize, useCache, onUseCache, settings, promptIds, stepping, held = false, onRacing }: InferenceViewProps) {
   const switchId = useId();
   // The ids the step's request read: the prompt's and every step's before it, the
   // same count the server's computed and reused positions add up to when it fits.
@@ -451,7 +464,8 @@ export function InferenceView({ step, cacheAsked, previousUsed, causal, position
       ) : (
         <p className="explore-panel__note">Press Next token to run the loop once and see its numbers here.</p>
       )}
-      <Race causal={causal} settings={settings} promptIds={promptIds} blockSize={blockSize} stepping={stepping} onRacing={onRacing} />
+      <WithLimits>{({ generation }) => <Race causal={causal} settings={settings} promptIds={promptIds} blockSize={blockSize}
+        stepping={stepping} held={held} onRacing={onRacing} gpt={generation.gpt} />}</WithLimits>
     </div>
   );
 }

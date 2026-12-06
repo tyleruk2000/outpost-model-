@@ -8,6 +8,8 @@ from modellab.training.embedding import MAX_UPDATES
 
 from .dense import DenseEvidence, Encoding
 from .lexical import BM25Evidence, BM25Term
+from modellab.text_limits import utf8_length
+
 from .limits import MAX_CHUNKS, MAX_QUESTION_BYTES, MAX_QUESTION_CHARS, MAX_TOP_K
 from .minilm_types import MiniLMEvidence, MiniLMEncoding, MiniLMIdentity, MiniLMSelection, SearchTimings
 from .projection import Projection, ProjectionSpace
@@ -23,7 +25,7 @@ NoMatch = Literal["empty_query", "no_matching_terms", "invalid_query", "no_valid
 
 def _question_bytes(value: str) -> str:
     try:
-        n_bytes = len(value.encode("utf-8"))
+        n_bytes = utf8_length(value)
     except UnicodeError:
         raise ValueError("Enter a valid Unicode question.") from None
     if n_bytes > MAX_QUESTION_BYTES or "\0" in value:

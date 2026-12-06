@@ -10,7 +10,7 @@ from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from modellab.inspect import attribution, neuron_lesson, neurons, service, surprise, timeline, trace, training_lesson
-from modellab.model.sampling import MAX_TEMPERATURE
+from modellab.generation_limits import GPT_LIMITS
 
 router = APIRouter()
 
@@ -50,9 +50,8 @@ class InspectRequest(BaseModel):
     parts: list[Part] = []
     layer: int = 0  # for attention_layer
     head: int = 0  # for attention_layer
-    # Finite and at most MAX_TEMPERATURE: far beyond it every token is equally likely.
-    temperature: float = Field(default=1.0, ge=0, le=MAX_TEMPERATURE, allow_inf_nan=False)
-    top_k: int | None = Field(default=None, ge=0)
+    temperature: float = GPT_LIMITS.temperature.field()
+    top_k: int | None = GPT_LIMITS.top_k.field()
     ablation: AblationRequest | None = None  # None: the whole model
 
 

@@ -70,3 +70,14 @@ export function formatBytes(bytes: number): string {
 export function byteUnit(largest: number): { unit: "GB" | "MB"; divisor: number } {
   return largest >= 1e9 ? { unit: "GB", divisor: 1e9 } : { unit: "MB", divisor: 1e6 };
 }
+
+const utf8 = new TextEncoder();
+
+/**
+ * The length of `text` in UTF-8 bytes, as the server counts a text limit
+ * (`server/modellab/text_limits.py utf8_length`): 1 byte for a plain English letter,
+ * 2 to 4 for others ("é" 2, "あ" 3, "🙂" 4).
+ */
+export function utf8Length(text: string): number {
+  return utf8.encode(text).byteLength;
+}

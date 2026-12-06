@@ -6,6 +6,8 @@ import { MicroscopeSelectionContext } from "../selection";
 import { PromptPanel } from "./PromptPanel";
 import { generatePrompt, type GeneratePrompt, type ObservePrompt, type Piece, type PromptGeneration, type PromptObservation } from "./promptApi";
 import { expectEveryControlExplained } from "../../../test/explained";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { testQueryClient } from "../../../test/render";
 
 const source = { runId: "0123456789ab", step: 0, revision: "a".repeat(64), confirmPrivate: true };
 const timeout = 15 * 60 * 1000;
@@ -46,9 +48,10 @@ function generated(piece: Piece = unknown): PromptGeneration {
 }
 
 function panel(read: ObservePrompt, generate?: GeneratePrompt, onReopen?: (step: number) => void) {
-  return render(<MemoryRouter><MicroscopeSelectionContext.Provider value={{ primary: source }}>
+  // The panel reads the server's limits (`GET /api/limits`), which the test client holds.
+  return render(<QueryClientProvider client={testQueryClient()}><MemoryRouter><MicroscopeSelectionContext.Provider value={{ primary: source }}>
     <PromptPanel read={read} generate={generate} onReopen={onReopen} />
-  </MicroscopeSelectionContext.Provider></MemoryRouter>);
+  </MicroscopeSelectionContext.Provider></MemoryRouter></QueryClientProvider>);
 }
 const text = () => screen.getByRole("textbox", { name: "Text for the model" });
 
@@ -245,4 +248,18 @@ it("works the selected position's softmax and loss through with the readout's ow
   expect(worked).toHaveTextContent("Its score (logit) is 1.0986.");
   expect(worked).toHaveTextContent("e1.0986 = 3 · total over all IDs = 4 · 3 ÷ 4 = 75%");
   expect(worked).toHaveTextContent("Cross-entropy, the loss training uses, scores this guess as −ln(0.75) = 0.28768 nats of loss.");
+});
+
+it("counts the text in UTF-8 bytes, as the server does, and waits when it is over (lab-15p)", () => {
+  const read = vi.fn<ObservePrompt>();
+  panel(read);
+  // 1,366 kana are 1,366 characters but 4,098 bytes: the server refuses them.
+  fireEvent.change(text(), { target: { value: "あ".repeat(1366) } });
+  expect(screen.getByRole("alert")).toHaveTextContent("4,098 of 4,096 bytes. Shorten it by 2 bytes");
+  expect(text()).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByRole("button", { name: "Follow the input" })).toBeDisabled();
+  fireEvent.change(text(), { target: { value: "あ".repeat(1365) + "a" } });
+  expect(screen.getByText("4,096 of 4,096 bytes")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Follow the input" })).toBeEnabled();
+  expect(read).not.toHaveBeenCalled();
 });

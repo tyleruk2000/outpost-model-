@@ -3,6 +3,14 @@
  * routes, and an `EventSource` the test can push events through.
  */
 import { vi } from "vitest";
+import serverLimits from "./limits.json";
+import type { Limits } from "../api/limits";
+
+/**
+ * The server's `GET /api/limits`, as `server/tests/test_generation_limits.py` checks it
+ * is: every fake answers it unless a test gives its own, as every screen reads it.
+ */
+export const LIMITS = serverLimits as Limits;
 
 export type Route = { status?: number; body?: unknown; text?: string; headers?: Record<string, string> };
 /** A route answers with a `Route`, a `Response`, or a promise of either (one that never settles stands for a slow server). */
@@ -14,7 +22,7 @@ export function fakeFetch(routes: Routes) {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const path = url.replace(/^https?:\/\/[^/]+/, "");
     const method = (init?.method ?? "GET").toUpperCase();
-    const found = routes[`${method} ${path}`] ?? (method === "GET" ? routes[path] : undefined);
+    const found = routes[`${method} ${path}`] ?? (method === "GET" ? routes[path] ?? (path === "/api/limits" ? { body: LIMITS } : undefined) : undefined);
     if (found === undefined) {
       return jsonResponse(404, { error: { code: "not_in_test", message: `No fake for ${method} ${path}`, hint: null } });
     }

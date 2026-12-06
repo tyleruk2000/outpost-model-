@@ -268,7 +268,7 @@
    "down": "Less text before the position read. At least one character other than spaces is needed.",
    "defaultValue": "Empty",
    "defaultWhy": "The code records no reason for this default.",
-   "range": "1 to 4,096 UTF-8 bytes. The box stops typing at 4,096 characters, but the server counts bytes, so text with characters that take several bytes can pass the box and still be refused.",
+   "range": "1 to 4,096 bytes in UTF-8, counted under the field as you type, as the server counts them (server/modellab/text_limits.py PROMPT): a letter outside plain English takes 2 to 4 bytes. Over the limit the field says by how much and the button stays unavailable.",
    "term": "Prompt",
    "notMeasured": "The text read, not an amount that was measured.",
    "source": "web/src/features/runs/ComparedPrompts.tsx; server/modellab/inspect/model_prompt_forward.py _retained (MAX_TEXT_BYTES)"
