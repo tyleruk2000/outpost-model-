@@ -37,7 +37,7 @@ const pictures: FlowStep[] = [
 
 /** Which of the course's lessons makes each of the six first things (by `journeySteps` index). */
 export const MADE_IN: Record<number, string> = {
-  0: "text-to-tokens", 1: "text-to-tokens", 2: "next-token", 3: "next-token", 4: "next-token", 5: "build-continue",
+  0: "text-to-tokens", 1: "text-to-tokens", 2: "tokens-to-numbers", 3: "next-token", 4: "next-token", 5: "build-continue",
 };
 
 export function StartScreen() {

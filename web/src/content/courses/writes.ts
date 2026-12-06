@@ -150,8 +150,9 @@ export const writesCourse = {
         {
           id: "tokens-to-numbers",
           title: "Tokens become numbers",
-          summary: "Every token has an ID, and every ID picks a row of learned numbers.",
-          minutes: 5,
+          summary: "Every token has an ID, and every ID picks a row of learned numbers: train a tiny model to see its rows.",
+          minutes: 9,
+          makes: "a short training run",
           tokeniser: { type: "bpe", vocab_size: 300 },
           learningPath: "embeddings",
           steps: [
@@ -183,39 +184,38 @@ export const writesCourse = {
                 "The letter “a” on its own is one byte.",
               ],
               terms: [["byte", "Byte"]],
+              widget: { kind: "encode", text: "the cat sat" },
               exercise: {
                 kind: "fill",
                 prompt: "What ID does your tokeniser give to “a” on its own?",
                 answer: { kind: "computed", compute: { kind: "token-id", text: "a" }, tolerance: 0 },
                 why: "The ID of a single byte is the byte's own value, and “a” is stored as the byte 97 in UTF-8, the way the lab writes text as bytes.",
-                hint: "Type a single a into the box on the previous step and read the number under it.",
+                hint: "Type a single a into the box above and read the number under it.",
               },
             },
             {
               id: "vocabulary-size",
               title: "The size of the vocabulary",
               text: [
-                "The number of entries in the vocabulary is called V. Your tokeniser and your newest run are shown here.",
+                "The number of entries in the vocabulary is called V. Type an ID into the box to see which piece of your tokeniser's vocabulary it names.",
               ],
               terms: [["V", "Vocabulary"]],
-              widget: { kind: "lab-facts" },
+              widget: { kind: "vocab", start: 97 },
               exercise: {
-                kind: "choose",
-                prompt: "Every ID your tokeniser can give is a whole number from 0 up to…",
-                options: [
-                  { text: "V − 1", right: true, why: "Right. Counting from 0, V entries are numbered 0 to V − 1: 0 to 299 for a vocabulary of 300." },
-                  { text: "V", right: false, why: "Nearly. Counting starts at 0, so the last of V entries is V − 1." },
-                  { text: "There is no limit", right: false, why: "No. The vocabulary is fixed once the tokeniser is made; there is no ID beyond its last entry." },
-                ],
-                hint: "IDs start at 0.",
+                kind: "fill",
+                prompt: "What is the largest ID your tokeniser has? Try IDs in the box until one is refused.",
+                answer: { kind: "computed", compute: { kind: "largest-id" }, tolerance: 0 },
+                why: "IDs start at 0, so V entries are numbered 0 to V − 1, and there is no ID beyond the last entry: the vocabulary is fixed once the tokeniser is made.",
+                hint: "IDs start at 0. Try your vocabulary size V, then one less.",
               },
             },
             {
               id: "label-not-meaning",
               title: "An ID is a label",
               text: [
-                "An ID is like a cloakroom ticket: it tells you which coat, nothing about the coat.",
+                "An ID is like a cloakroom ticket: it tells you which coat, nothing about the coat. Look up 260 and then 290 in your own tokeniser.",
               ],
+              widget: { kind: "vocab", start: 260 },
               exercise: {
                 kind: "choose",
                 prompt: "Your tokeniser gave one piece the ID 290 and another the ID 260. What does that tell you?",
@@ -224,34 +224,41 @@ export const writesCourse = {
                   { text: "The piece with ID 290 is more important", right: false, why: "No. IDs are labels, not scores. A bigger ID is not worth more." },
                   { text: "The two pieces mean similar things, because their IDs are close", right: false, why: "No. An ID carries no meaning at all, so close numbers say nothing about the pieces; any meaning a model uses has to be learned in its weights." },
                 ],
-                hint: "Recall how byte-pair IDs are numbered from 256.",
+                hint: "Read what the box says each of the two IDs was made from, and when.",
+              },
+            },
+            {
+              id: "train-short",
+              facts: ["training_lesson_steps"],
+              title: "Train a tiny model",
+              text: [
+                "The rows of learned numbers live inside a model, so to see them you need one. The short training experiment trains a Tiny GPT on your dataset for 24 updates, on this computer's CPU.",
+              ],
+              terms: [["Tiny GPT", "Tiny GPT"], ["CPU", "CPU"], ["updates", "Training steps"]],
+              exercise: {
+                kind: "doit",
+                task: "Open the short training experiment, check that it chose your dataset and tokeniser, and press Start short training run. Come back when the run has finished.",
+                check: { name: "run_finished", params: { min_steps: 24 } },
+                go: { href: "/train/lesson", label: "Open the short training experiment" },
+                hint: "If another run is training, yours waits in the queue and starts after it.",
+                afterwards: "Your model has had 24 updates: each one compared its guesses with the real next tokens and nudged its weights.",
               },
             },
             {
               id: "embedding",
               title: "From an ID to numbers the model can use",
               text: [
-                "Inside the model, each ID picks one row of a learned table. That row, a list of numbers, is the token's embedding.",
-                "Training adjusts these rows, so tokens used in similar ways can end up with similar rows.",
+                "Inside the model, each ID picks one row of a learned table. That row, a list of numbers, is the token's embedding. Here is a row of your own model's table.",
+                "Training adjusts these rows, so tokens used in similar ways can end up with similar rows. Your model has had few updates, so its nearest rows may look unrelated.",
               ],
               terms: [["embedding", "Embedding"], ["list of numbers", "Vector"]],
-              widget: {
-                kind: "flow",
-                label: "From a token to the model's layers",
-                steps: [
-                  { visual: "pieces", label: "Token ID", detail: "A number from the tokeniser", why: "It says which row to read." },
-                  { visual: "lookup", label: "Embedding table", detail: "One row of numbers per ID", why: "Training adjusts the rows." },
-                  { visual: "layers", label: "Layers", detail: "Calculate with the row", why: "They combine it with the tokens around it." },
-                ],
-              },
+              widget: { kind: "embedding", text: " water" },
               exercise: {
-                kind: "choose",
-                prompt: "Is a token's embedding the same thing as its ID?",
-                options: [
-                  { text: "No: the ID chooses a row; the embedding is that row of learned numbers", right: true, why: "Right. The ID is one whole number; the embedding is a list of numbers, as long as the model's width." },
-                  { text: "Yes: they are two names for one number", right: false, why: "No. The ID is a single label from the tokeniser. The embedding is a whole row of numbers inside the model, changed by training." },
-                ],
-                hint: "One is a single whole number; the other is a list.",
+                kind: "fill",
+                prompt: "Every row has the same length, the model's width. How many numbers are in each row of your model's table?",
+                answer: { kind: "computed", compute: { kind: "embedding-width" }, tolerance: 0 },
+                why: "The ID is one whole number that only chooses the row; the embedding is the whole row, one learned number for each unit of the model's width.",
+                hint: "Count the cells, or read the line above them. Try another word: its row has the same length.",
               },
             },
             {
@@ -277,9 +284,8 @@ export const writesCourse = {
         {
           id: "next-token",
           title: "Guessing the next token",
-          summary: "Train a tiny model, then compare your guess with its chances.",
-          minutes: 7,
-          makes: "a short training run",
+          summary: "Compare your guess with your own model's chances, and see where the chances come from.",
+          minutes: 5,
           learningPath: "inference-and-generation",
           steps: [
             {
@@ -308,23 +314,6 @@ export const writesCourse = {
                   { text: "One for every word it has ever read", right: false, why: "No. The model's choices are the tokens in its vocabulary, nothing else." },
                 ],
                 hint: "What is the list of everything the model can write?",
-              },
-            },
-            {
-              id: "train-short",
-              facts: ["training_lesson_steps"],
-              title: "Train a tiny model",
-              text: [
-                "To ask your own model, you need one. The short training experiment trains a Tiny GPT on your dataset for 24 updates, on this computer's CPU.",
-              ],
-              terms: [["Tiny GPT", "Tiny GPT"], ["CPU", "CPU"], ["updates", "Training steps"]],
-              exercise: {
-                kind: "doit",
-                task: "Open the short training experiment, check that it chose your dataset and tokeniser, and press Start short training run. Come back when the run has finished.",
-                check: { name: "run_finished", params: { min_steps: 24 } },
-                go: { href: "/train/lesson", label: "Open the short training experiment" },
-                hint: "If another run is training, yours waits in the queue and starts after it.",
-                afterwards: "Your model has had 24 updates: each one compared its guesses with the real next tokens and nudged its weights.",
               },
             },
             {
@@ -516,24 +505,10 @@ export const writesCourse = {
               title: "A fixed window",
               text: [
                 "A model can read only so many tokens at once: its context length. The Tiny preset and the short training run both use 64.",
-              ],
-              terms: [["context length", "Context length"]],
-              widget: { kind: "lab-facts" },
-              exercise: {
-                kind: "fill",
-                prompt: "What is the context length of your newest run, in tokens?",
-                answer: { kind: "computed", compute: { kind: "context-length" }, tolerance: 0 },
-                why: "It is fixed when a run is made, by its Context length setting, and cannot change after training.",
-                hint: "Read it from the box above.",
-              },
-            },
-            {
-              id: "predict-cut",
-              title: "A prompt longer than the window",
-              text: [
                 "This prompt is the first three sentences of the sample's first paragraph.",
                 "“" + SAMPLE_OPENING + "”",
               ],
+              terms: [["context length", "Context length"]],
               exercise: {
                 kind: "predict",
                 prompt: "How many of its tokens will your model read?",
@@ -543,18 +518,35 @@ export const writesCourse = {
               },
             },
             {
+              id: "drop-the-start",
+              title: "Outside the window",
+              text: [
+                "Here is the same text, cut into your model's tokens. Drag the slider to drop tokens from its start, and watch which tokens your model still reads and how its chances for the next token change.",
+              ],
+              widget: { kind: "window", text: SAMPLE_OPENING },
+              exercise: {
+                kind: "fill",
+                prompt: "How many tokens can you drop from the start before your model's chances change?",
+                answer: { kind: "computed", compute: { kind: "out-of-window", text: SAMPLE_OPENING }, tolerance: 0 },
+                why: "The tokens before the window are never read, so dropping them changes nothing: that is the text's tokens minus the context length. Drop one more and a token the model read is gone, so its chances change.",
+                hint: "Drop tokens until the line above the bars says the chances are different, then go back one.",
+              },
+            },
+            {
               id: "which-end",
               title: "Which end is kept",
-              text: ["When a prompt is too long, something has to go."],
+              text: ["When a prompt is too long, something has to go. The lab can run your model on just the first tokens of this text, or on just the last ones, and compare both with the whole text."],
               terms: [["cut", "Truncation"]],
               exercise: {
-                kind: "choose",
-                prompt: "When a prompt is longer than the context, what does the lab do?",
+                kind: "predict",
+                prompt: "Which gives the same chances as the whole text: only its first tokens, or only its last, as many as your model's window holds?",
+                reveal: { kind: "window-ends", prompt: SAMPLE_OPENING },
                 options: [
-                  { text: "Keeps the last tokens and drops the start", right: true, why: "Right. The lab cuts a long prompt to its last tokens (server/modellab/inspect/service.py, resolve_prompt), so the model still sees what it is continuing." },
-                  { text: "Keeps the first tokens and drops the end", right: false, why: "That would throw away the very text the model is meant to continue." },
-                  { text: "Refuses the prompt", right: false, why: "No. The prompt is cut to fit, and the lab carries on." },
+                  { text: "Only its last tokens", right: true, why: "The lab cuts a long prompt to its last tokens (server/modellab/inspect/service.py, resolve_prompt), so the model still sees what it is continuing." },
+                  { text: "Only its first tokens", right: false, why: "Keeping the start would throw away the very text the model is meant to continue, so the lab keeps the end instead (server/modellab/inspect/service.py, resolve_prompt)." },
+                  { text: "Neither: the whole text gives other chances", right: false, why: "The model cannot read more than its window, so the whole text and its last window-full of tokens are the same prompt to it." },
                 ],
+                afterwards: "Both cut prompts and the whole text went through your model just now. The next token follows the end of the text, so the end is what the lab keeps.",
                 hint: "The next token follows the end of the text.",
               },
             },

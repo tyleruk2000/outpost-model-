@@ -203,6 +203,26 @@ export const learnsCourse = {
               },
             },
             {
+              id: "one-step",
+              title: "One real update, part by part",
+              text: [
+                "Press the button to have the lab take your run's next update on a copy in memory, as training would, and step through its parts: the batch, the loss, the gradients and one weight moving. Your run does not change.",
+              ],
+              widget: { kind: "one-update" },
+              exercise: {
+                kind: "predict",
+                prompt: "Once the weights have moved, will the loss on the same batch be lower or higher than before?",
+                reveal: { kind: "update-after" },
+                options: [
+                  { text: "Lower", right: true, why: "Expected: every weight moved a small step in the direction its gradient says lowers this batch's loss. A step can overshoot, so it is not certain; the numbers say what happened this time." },
+                  { text: "Higher", right: false, why: "An update moves each weight against its gradient, which is the way that lowers this batch's loss, so higher would mean the step overshot. It can happen, but it is not what the update aims for." },
+                  { text: "The same", right: false, why: "Every weight with a gradient moved, so the loss on the batch moves too; it stays exactly the same only if nothing changed." },
+                ],
+                afterwards: "That was one update of thousands of numbers. Your run repeated it once per update, each time on a new batch.",
+                hint: "The update moves each weight the way its gradient says lowers this batch's loss.",
+              },
+            },
+            {
               id: "order",
               title: "The parts of one update",
               text: ["Every update of your run did the same things, in the same order."],
@@ -255,27 +275,18 @@ export const learnsCourse = {
               title: "How big a step",
               text: [
                 "The learning rate sets how far each update moves. A new run warms it up from 0 over its warm-up updates, then lets it fall along a curve to 0.1 of its peak by the last update.",
+                "Here is the learning rate your own run used at every update, as it recorded it.",
               ],
               terms: [["learning rate", "Learning rate"]],
               facts: ["lr_final_fraction"],
+              widget: { kind: "schedule", peak: false },
               exercise: {
-                kind: "choose",
-                prompt: "Why start the learning rate at 0 and let it climb?",
-                options: [
-                  { text: "Early gradients from random weights are large and inconsistent, so big steps then could throw the model off", right: true, why: "Right. That is the reason the lab's schedule gives (server/modellab/training/schedule.py, lr_at): AdamW has not yet seen enough gradients to scale its steps well." },
-                  { text: "To save memory at the start", right: false, why: "No. The learning rate changes the size of each step, not how much memory a step uses." },
-                  { text: "Because the first batches are less important", right: false, why: "No. Every batch is used the same way; only the step size changes." },
-                ],
-                hint: "Think about how wild the first guesses of a random model are.",
+                kind: "fill",
+                prompt: "At which update was your run's learning rate highest?",
+                answer: { kind: "computed", compute: { kind: "lr-peak-step" }, tolerance: 0 },
+                why: "The warm-up climbs to the full rate at the last warm-up update, and the curve falls after it. Early gradients from random weights are large and inconsistent, so the schedule starts with small steps (server/modellab/training/schedule.py, lr_at).",
+                hint: "Focus the chart and move along it with the arrow keys, or start from the warm-up setting written under it.",
               },
-            },
-            {
-              id: "one-step",
-              title: "See one real update",
-              text: [
-                "One step replays a real update of your run, stopped between its parts: the batch, the loss, every gradient, one weight's update written out, and the loss after. It works on a private copy, so your run does not change.",
-              ],
-              widget: { kind: "run-link", view: "one-step", label: "Open One step on your run" },
             },
             {
               id: "not-training",
@@ -360,7 +371,8 @@ export const learnsCourse = {
             {
               id: "slowing",
               title: "Smaller steps near the end",
-              text: ["After its warm-up, the learning rate falls along half a cosine curve to the end of training."],
+              text: ["After its warm-up, the learning rate falls along half a cosine curve to the end of training. Here is your run's."],
+              widget: { kind: "schedule", peak: true },
               exercise: {
                 kind: "choose",
                 prompt: "Why let the learning rate fall towards the end?",
@@ -435,17 +447,17 @@ export const learnsCourse = {
             {
               id: "overfitting",
               title: "When the lines part",
-              text: ["Imagine a run whose two lines move apart as it trains."],
+              text: [
+                "Here is a recorded run that trained for 1,500 updates on the built-in sample, far longer than the short run. Move the marker along its evaluations and watch the two losses.",
+              ],
               terms: [["overfitting", "Overfitting"]],
+              widget: { kind: "overfit" },
               exercise: {
-                kind: "choose",
-                prompt: "Training loss keeps falling while validation loss rises. What can that suggest?",
-                options: [
-                  { text: "Overfitting: the model fits its practice text without doing better on new text", right: true, why: "Right, it can suggest overfitting. One noisy measurement cannot establish the cause; look at the trend over several evaluations." },
-                  { text: "The validation text is broken", right: false, why: "Not usually. The same held-back windows are measured every time, so a rise comes from the weights." },
-                  { text: "Training has finished learning", right: false, why: "The training loss is still falling, so it is still fitting its practice text, only not in a way that carries over." },
-                ],
-                hint: "Which text is the model getting better at?",
+                kind: "fill",
+                prompt: "At which update was this run's validation loss lowest? After it, the training loss keeps falling while the validation loss rises: overfitting.",
+                answer: { kind: "computed", compute: { kind: "recorded-lowest-val" }, tolerance: 0 },
+                why: "After that evaluation the model keeps fitting its practice text without doing better on held-back text. One noisy evaluation cannot establish that; it is the trend over the later evaluations that shows it.",
+                hint: "Move the marker until the validation number is at its smallest. The gap grows after it.",
               },
             },
             {

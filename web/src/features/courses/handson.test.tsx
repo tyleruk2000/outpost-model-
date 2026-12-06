@@ -1,0 +1,213 @@
+/**
+ * The hands-on steps: each live widget on the person's own tokeniser, model and run (or
+ * the recorded overfitting run), the computed answer each step asks for, and the
+ * predictions revealed by running the person's model.
+ */
+import { QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { appRoutes } from "../../app/routes";
+import { expectEveryControlExplained } from "../../test/explained";
+import { fakeEventSource, fakeFetch, type Routes } from "../../test/fakes";
+import { testQueryClient } from "../../test/render";
+import { EVERY_STEP_FAKES, FAKE_RUN } from "./everyStepFakes";
+import { windowPlaces } from "./widgets/Window";
+import { shade } from "./widgets/Embedding";
+import { schedulePoints } from "./widgets/Schedule";
+
+const WRITES = "/courses/how-a-language-model-writes";
+const LEARNS = "/courses/how-a-model-learns";
+const posts: { lesson: string; step: string; result: string }[] = [];
+
+function lab(extra: Routes = {}) {
+  posts.length = 0;
+  const progress = (course: string) => ({ course, steps: {}, last: null, updated_at: null });
+  fakeFetch({
+    ...EVERY_STEP_FAKES,
+    "POST /api/courses/how-a-language-model-writes/steps": init => { posts.push(JSON.parse(String(init!.body))); return { body: progress("how-a-language-model-writes") }; },
+    "POST /api/courses/how-a-model-learns/steps": init => { posts.push(JSON.parse(String(init!.body))); return { body: progress("how-a-model-learns") }; },
+    ...extra,
+  });
+}
+
+function open(path: string) {
+  const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
+  render(<QueryClientProvider client={testQueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
+  return router;
+}
+
+async function answer(text: string) {
+  const user = userEvent.setup();
+  const box = screen.getByRole("textbox", { name: "Your answer" });
+  await user.clear(box);
+  await user.type(box, `${text}{Enter}`);
+}
+
+beforeEach(() => { fakeEventSource(); localStorage.clear(); });
+afterEach(cleanup);
+
+describe("the context window, on the learner's own text and model", () => {
+  // 100 tokens of text and a window of 64: the first 36 are never read.
+  const tokens = Array.from({ length: 100 }, (_, index) => ({ id: 100 + index, text: `t${index} ` }));
+  const read: number[][] = [];
+  const odds = (top: number) => ({ raw: [{ id: top, text: ` w${top}`, logit: 2, prob: 0.3 }, { id: 32, text: " ", logit: 1, prob: 0.1 }], adjusted: [] });
+  const routes: Routes = {
+    [`POST /api/runs/${FAKE_RUN.id}/encode`]: { body: { tokens, unknown: [] } },
+    "POST /api/inspect": init => {
+      const ids: number[] = JSON.parse(String(init!.body)).ids;
+      read.push(ids);
+      const kept = ids.slice(-64);
+      return { body: { tokens: kept.map(id => ({ id, text: `t${id - 100} ` })), arch: { vocab_size: 300, block_size: 64 }, truncated: ids.length > 64, unknown: [], position: kept.length - 1,
+        odds: odds(kept[0]! === 136 ? 7 : kept[0]!) } };
+    },
+  };
+
+  it("marks each token dropped, outside the window or read", () => {
+    expect(windowPlaces(5, 1, 3)).toEqual(["dropped", "outside", "read", "read", "read"]);
+    expect(windowPlaces(5, 3, 3)).toEqual(["dropped", "dropped", "dropped", "read", "read"]);
+  });
+
+  it("drops tokens from the start with a slider: the chances stay the same until a token the model read is gone", async () => {
+    lab(routes);
+    open(`${WRITES}/context-window?step=2`);
+    const slider = await screen.findByRole("slider", { name: "Tokens dropped from the start" });
+    expect(screen.getByText(/Dropped/).textContent).toContain("Dropped 0, outside the window 36, read 64.");
+    expect(await screen.findByText("The same chances as with nothing dropped: every token it reads is still there.")).toBeVisible();
+    fireEvent.change(slider, { target: { value: "36" } });
+    await waitFor(() => expect(screen.getByText(/Dropped/).textContent).toContain("Dropped 36, outside the window 0, read 64."));
+    await waitFor(() => expect(read.some(ids => ids.length === 64 && ids[0] === 136)).toBe(true));
+    expect(await screen.findByText("The same chances as with nothing dropped: every token it reads is still there.")).toBeVisible();
+    fireEvent.change(slider, { target: { value: "37" } });
+    expect(await screen.findByText("Different from the chances with nothing dropped: a token it read is gone.")).toBeVisible();
+    expect(screen.getByRole("list", { name: /five likeliest next tokens with 37 dropped/ })).toBeVisible();
+    expectEveryControlExplained();
+    // The answer is the text's tokens less the context: 36.
+    await answer("37");
+    expect(await screen.findByRole("group", { name: /^Not quite/ })).toBeVisible();
+    await answer("36");
+    expect(await screen.findByRole("group", { name: "Right: 36" })).toBeVisible();
+  });
+
+  it("runs the first and the last window-full of tokens and shows which gives the whole text's chances", async () => {
+    const user = userEvent.setup();
+    lab(routes);
+    open(`${WRITES}/context-window?step=3`);
+    await user.click(await screen.findByRole("button", { name: "Only its first tokens" }));
+    await user.click(screen.getByRole("button", { name: "Run it and compare" }));
+    const reveal = await screen.findByRole("group", { name: "Your model reads the last tokens" });
+    expect(reveal).toHaveTextContent("You predicted “Only its first tokens”.");
+    expect(reveal).toHaveTextContent("The text is 100 tokens; your model's window is 64.");
+    expect(reveal).toHaveTextContent("Only its last 64 tokens: the same chances as the whole text.");
+    expect(reveal).toHaveTextContent("Only its first 64 tokens: different: its top token is “ w100”, 30.0%.");
+    expect(reveal).toHaveTextContent("Keeping the start would throw away");
+    expect(read.some(ids => ids.length === 64 && ids[0] === 100)).toBe(true);
+    await waitFor(() => expect(posts.map(post => post.result)).toEqual(["seen", "done"]));
+  });
+});
+
+describe("IDs and rows, in the learner's own tokeniser and model", () => {
+  it("looks up an ID: a byte, a learned join, and an ID past the end", async () => {
+    const user = userEvent.setup();
+    lab();
+    open(`${WRITES}/tokens-to-numbers?step=4`);
+    const box = await screen.findByRole("textbox", { name: "Token ID to look up" });
+    const answer = () => box.closest("figure")!.querySelector(".course-vocab__answer")!;
+    await waitFor(() => expect(answer()).toHaveTextContent("ID 260 is “j260”, join number 5 that fitting learned: “t” + “h”, side by side 46 times in the text when it was chosen."));
+    await user.clear(box);
+    await user.type(box, "97");
+    expect(answer()).toHaveTextContent("ID 97 is “a”, a single byte.");
+    await user.clear(box);
+    await user.type(box, "300");
+    expect(answer()).toHaveTextContent("Your tokeniser has no ID 300: its IDs run from 0 to 299.");
+    expectEveryControlExplained();
+  });
+
+  it("asks for the largest ID, worked out from the learner's vocabulary", async () => {
+    lab();
+    open(`${WRITES}/tokens-to-numbers?step=3`);
+    await screen.findByRole("textbox", { name: "Token ID to look up" });
+    await answer("300");
+    expect(await screen.findByRole("group", { name: /^Not quite/ })).toBeVisible();
+    await answer("299");
+    expect(await screen.findByRole("group", { name: "Right: 299" })).toBeVisible();
+  });
+
+  it("draws a token's row as coloured numbers, with its nearest rows, and asks for the model's width", async () => {
+    lab();
+    open(`${WRITES}/tokens-to-numbers?step=6`);
+    const row = await screen.findByRole("list", { name: /^The 64 numbers of row/ });
+    const cells = within(row).getAllByRole("listitem");
+    expect(cells).toHaveLength(64);
+    expect(cells[0]).toHaveTextContent("−0.80");
+    expect(cells[0]).toHaveAttribute("data-shade", "-4");
+    expect(await screen.findByText("“ wet”")).toBeVisible();
+    expect(shade(0.1, 0.8)).toBe(1);
+    expect(shade(-0.8, 0.8)).toBe(-4);
+    await answer("64");
+    expect(await screen.findByRole("group", { name: "Right: 64" })).toBeVisible();
+    expectEveryControlExplained();
+  });
+});
+
+describe("one training step and the schedule, on the learner's own run", () => {
+  it("takes one real update only when asked, steps through its parts, then reveals the batch's loss afterwards", async () => {
+    const user = userEvent.setup();
+    let taken = 0;
+    lab({ [`POST /api/runs/${FAKE_RUN.id}/one-step`]: init => { taken += 1; expect(JSON.parse(String(init!.body))).toEqual({ step: 500, seed: null, steps: 1, weight: "largest" }); return EVERY_STEP_FAKES[`POST /api/runs/${FAKE_RUN.id}/one-step`] as { body: unknown }; } });
+    open(`${LEARNS}/one-training-step?step=2`);
+    const take = await screen.findByRole("button", { name: "Take one real update" });
+    expect(taken).toBe(0);
+    expectEveryControlExplained();
+    await user.click(take);
+    expect(await screen.findByText((_, element) => element?.className === "course-update__where" && element.textContent === "Part 1 of 4: The batch")).toBeVisible();
+    expect(screen.getByRole("list", { name: /first window: each input token/ })).toHaveTextContent("“K”");
+    await user.click(screen.getByRole("button", { name: "Next part" }));
+    expect(screen.getByText(/Loss on the whole batch/)).toHaveTextContent("2.31");
+    await user.click(screen.getByRole("button", { name: "Next part" }));
+    expect(screen.getByRole("list", { name: "Gradient size of each tensor, largest first" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Next part" }));
+    expect(screen.getByText("lm_head.weight[3, 7]")).toBeVisible();
+    expect(screen.queryByText(/2\.28/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Lower" }));
+    await user.click(screen.getByRole("button", { name: "Run it and compare" }));
+    const reveal = await screen.findByRole("group", { name: "The loss went lower" });
+    expect(reveal).toHaveTextContent("before the update 2.3, after it 2.28: lower by 0.02.");
+    expect(taken).toBe(1);
+  });
+
+  it("finds the update where the recorded learning rate peaked", async () => {
+    const points = schedulePoints([{ step: 1, lr: 1 }, { step: 2, lr: 3 }, { step: 3, lr: 3 }, { step: 4, lr: 0.3 }]);
+    expect(points.peak).toEqual({ step: 2, lr: 3 });
+    expect(points.share).toBeCloseTo(0.1, 12);
+    lab();
+    open(`${LEARNS}/one-training-step?step=6`);
+    expect(await screen.findByText(/its warm-up setting is/)).toBeVisible();
+    expect(screen.queryByText(/Its peak/)).toBeNull();
+    await answer("5");
+    expect(await screen.findByRole("group", { name: /^Not quite/ })).toBeVisible();
+    await answer("4");
+    expect(await screen.findByRole("group", { name: "Right: 4" })).toBeVisible();
+    cleanup();
+    lab();
+    open(`${LEARNS}/descent-on-your-run?step=4`);
+    expect(await screen.findByText(/Its peak/)).toHaveTextContent("Its peak, 0.003, was at update 4; at its last update, 5, it was 0.0003, 0.1 of the peak.");
+  });
+});
+
+describe("overfitting, on a recorded run", () => {
+  it("reads both losses at each evaluation, says where they came from, and asks where validation was lowest", async () => {
+    lab();
+    open(`${LEARNS}/held-back-text?step=3`);
+    const slider = await screen.findByRole("slider", { name: "Evaluation to read" });
+    const reading = () => document.querySelector(".course-overfit__reading")!;
+    expect(reading()).toHaveTextContent("At update 50: training 2.571, validation 2.605, gap 0.034.");
+    fireEvent.change(slider, { target: { value: "14" } });
+    expect(reading()).toHaveTextContent("At update 750: training 1.314, validation 1.792, gap 0.478.");
+    expect(screen.getByText(/Recorded on 29 November 2026 by the lab's overfitting experiment/)).toBeVisible();
+    expectEveryControlExplained();
+    await answer("750");
+    expect(await screen.findByRole("group", { name: "Right: 750" })).toBeVisible();
+  });
+});
