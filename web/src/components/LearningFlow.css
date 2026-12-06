@@ -1,19 +1,18 @@
 .learning-flow { display: grid; gap: var(--space-3); margin: 0; }
-.learning-flow figcaption { color: var(--section-accent); font-weight: var(--weight-medium); }
+.learning-flow figcaption { color: var(--ink-1); font-weight: var(--weight-bold); }
 .learning-flow ol { display: flex; flex-wrap: wrap; gap: var(--space-3); padding: 0; list-style: none; }
 .learning-flow li {
   position: relative; flex: 1 1 8rem; min-inline-size: 0;
   display: flex; flex-direction: column; gap: var(--space-2);
   padding: var(--space-3);
-  border: var(--line-width) solid var(--line-1);
-  border-block-start: var(--focus-width) solid var(--section-accent);
+  border: var(--line-width) solid var(--section-line);
   border-radius: var(--radius-md);
-  background: var(--section-wash);
+  background: var(--section-surface);
   overflow-wrap: anywhere;
 }
 .learning-flow li > span:not(.learning-flow__arrow) { font-size: var(--text-sm); }
-.learning-flow li > strong,
-.learning-flow__number { color: var(--section-accent); }
+.learning-flow li > strong { color: var(--ink-1); }
+.learning-flow__number { color: var(--ink-2); }
 .learning-flow__arrow { position: absolute; inset-inline-end: var(--space-2); inset-block-start: var(--space-2); color: var(--section-accent); }
 @media (max-width: 480px) {
   .learning-flow ol { flex-direction: column; }

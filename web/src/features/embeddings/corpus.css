@@ -52,12 +52,6 @@
   border-radius: var(--radius-lg);
   justify-self: start;
 }
-.corpus-view-switch > .button[aria-pressed="true"] {
-  border-color: var(--section-accent);
-  color: var(--accent-ink);
-  background: var(--section-wash);
-  font-weight: var(--weight-bold);
-}
 .corpus label { display: grid; gap: var(--space-2); min-inline-size: 0; }
 .corpus :is(input:not([type="checkbox"]), select) {
   inline-size: 100%;

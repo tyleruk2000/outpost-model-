@@ -90,12 +90,6 @@
   gap: var(--space-2);
 }
 
-.embeddings-controls > .button[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-wash);
-  color: var(--accent-ink);
-}
-
 .embeddings-step-list {
   margin: 0;
   padding: 0;
