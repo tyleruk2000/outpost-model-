@@ -1905,6 +1905,66 @@ streaming uses this format. See [serving and operations](real-world/serving.md).
 The ability to work out what a system is doing from its logs, metrics and
 traces. See [serving and operations](real-world/serving.md).
 
+### Continuous batching (batched serving)
+
+Running many requests through a model together as they arrive, instead of one at a
+time, so a large processor stays busy. vLLM lists "continuous batching of incoming
+requests" among its features. The lab does not do it: its `generate`
+(`server/modellab/model/sampling.py`) continues one prompt per call. Source: the vLLM
+README (<https://github.com/vllm-project/vllm>), read on 6 December 2026. See
+[engineering patterns](engineering-patterns.md).
+
+### Data versioning
+
+Recording exactly which version of the data produced a result, so a later correction
+cannot rewrite it. Each new lab run records its dataset's fingerprint and its
+tokeniser file's SHA-256 (`server/modellab/datasets/provenance.py`); the lab does not
+keep older versions of a dataset readable. Delta Lake can: its quick start shows
+reading an earlier version of a table, which it calls time travel. Source: Delta Lake
+quick start (<https://docs.delta.io/quick-start/>), read on 6 December 2026. See
+[keep two versions of the same training source](delta-lake.md).
+
+### Experiment tracking
+
+Keeping each training run's settings and results in one place so runs can be compared
+later. MLflow Tracking describes itself as an API and interface "for logging
+parameters, code versions, metrics, and output files". The lab keeps each run's
+settings and metrics for its own screens and has no tracking server; MLflow runs only
+in an optional exercise outside the app. Source: MLflow Tracking
+(<https://mlflow.org/docs/latest/ml/tracking/>), read on 6 December 2026. See
+[MLflow tracking](mlflow-tracking.md).
+
+### Guardrails
+
+Checks around a model call that screen what goes in or what comes out, and stop a
+request or reply that breaks a rule. Anthropic gives the example of one model instance
+handling the request while another screens it for inappropriate content. Nothing in the
+lab screens what a model is sent or writes. Source: Anthropic, "Building effective
+agents" (<https://www.anthropic.com/research/building-effective-agents>), read on
+6 December 2026. See [engineering patterns](engineering-patterns.md).
+
+### Prompt caching (prefix caching, automatic prefix caching)
+
+A server keeping the work it did on the start of one prompt, so a later prompt that
+starts with exactly the same text can reuse it. vLLM's automatic prefix caching "caches
+the KV cache of existing queries"; Anthropic's API pricing page says prompt caching
+reuses previously processed parts of a prompt and charges cache reads at a fraction of
+the input price. The lab's own generation starts a new key-value cache for every
+reply; Thinking on and off shows the count Ollama reports as
+`prompt_eval_cached_count`. Sources: vLLM, Automatic Prefix Caching
+(<https://docs.vllm.ai/en/latest/features/automatic_prefix_caching.html>); Anthropic,
+Pricing (<https://platform.claude.com/docs/en/about-claude/pricing>), both read on
+6 December 2026. See [engineering patterns](engineering-patterns.md).
+
+### Token pricing (cost per token)
+
+Charging for a hosted model by the number of tokens sent and written. Anthropic's API
+lists a price per million input tokens and a different price per million output tokens.
+Everything in the lab runs on this computer, so it shows no money figure; it counts
+tokens and time only. Source: Anthropic, Pricing
+(<https://platform.claude.com/docs/en/about-claude/pricing>), read on 6 December 2026.
+See [engineering patterns](engineering-patterns.md).
+
 ### Oracle context
 
 Hand-supplied evidence known to support an answer, used to test the

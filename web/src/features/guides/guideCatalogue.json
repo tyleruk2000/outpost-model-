@@ -48,6 +48,7 @@
     "title": "Screens and experiments",
     "paths": [
       "docs/the-stack.md",
+      "docs/engineering-patterns.md",
       "docs/downloads-and-tasks.md",
       "docs/chat-and-generation.md",
       "docs/chat-by-hand.md",

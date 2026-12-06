@@ -1,0 +1,280 @@
+# Engineering patterns across the lab
+
+Most AI systems are built from the same handful of ideas: test on data the model has
+not seen, look things up before answering, keep work you will need again, measure how
+long a person waits. People who build these systems call them by short names, such as
+*RAG* or *KV cache*. An **engineering pattern** here means one of those recurring ideas.
+
+Open **Map** in the running lab and choose **Patterns** (`/map?view=patterns`) to see
+every pattern below in one table. Each one is marked honestly:
+
+- **Runs here**: a screen in the lab does it, and you can watch it and read its numbers.
+- **Explained only**: a guide describes it, but no screen in the lab does it.
+- **Not in the lab yet**: nothing in the lab does or shows it yet.
+
+The gaps are shown on purpose. Hiding them would make the lab look more complete than
+it is.
+
+## What the Patterns tab shows
+
+```mermaid
+flowchart LR
+  accTitle: How a pattern row leads to its evidence
+  accDescr: Choose a pattern in the table. Its card shows the idea in plain words, the steps, the trade-off and what to watch for. The card links to the screen where it runs and reads the latest saved measurement from that screen's own records.
+  T[Table of patterns] --> C[Card: idea, steps, trade-off]
+  C --> S[Screen where it runs]
+  C --> L[Latest saved measurement]
+```
+
+Choosing a row opens its card: the plain idea, the problem it solves, the steps drawn as
+a short flow, what it costs, what to watch for, the guide section that explains it, and
+how the lab's small version differs from larger systems. A sentence about practice
+outside the lab appears only with the source it came from.
+
+For a pattern that runs here, the card also shows **Your latest saved measurement**. It
+reads the record the pattern's own screen saved, through the same read-only route that
+screen uses (`web/src/features/map/patternEvidence.ts`): for example the newest GPT
+run's latest training and validation losses from `GET /api/runs`. It never starts
+training or generation and never connects out. When nothing is saved it says so and
+names the screen where you would make one. Some measurements are never saved, because
+their screen calculates them while you watch (Chat's generation speed, Explore's cache
+race); the card says so.
+
+The Map measures nothing itself. Every number comes from the linked screen's code.
+
+## The patterns
+
+### Held-back evaluation
+
+**Runs here.** Keep some text away from training, then test the model on it, to see how it does on writing it has never seen.
+
+- Real-world name: Validation split.
+- Where: Runs (`/runs`).
+- Measures: Training loss and validation loss at each evaluation. The validation loss is the average over a fixed set of random batches from the held-back split, drawn with the same seed every time.
+- In the lab: The lab holds back one part of a single dataset and keeps no separate final test split.
+
+### Baseline
+
+**Runs here.** Before trusting a clever model, measure a simple one on the same test, so you know what “better” means.
+
+- Real-world name: Baseline.
+- Where: N-gram lab (`/ngram`).
+- Measures: Held-back mean loss of a counting model (an n-gram) beside a saved GPT, on the same validation tokens.
+- In the lab: The baseline is a counting model fitted on the same dataset, split and tokeniser as the GPT.
+
+### Evaluation set and model comparison
+
+**Runs here.** Ask several models the same fixed questions and read their answers side by side.
+
+- Real-world name: Evaluation set.
+- Where: Compare models (`/recorder?view=compare`).
+- Needs: Ollama with models installed, and Outpost turns recorded first (the recorder needs Docker).
+- Measures: For each reply: time to the first byte and total time on the lab’s clock, request and reply sizes, and a grade.
+- In the lab: A case set holds recorded Outpost requests replayed byte for byte to models on this computer, one model at a time.
+
+### Retrieval before generation
+
+**Runs here.** Look up passages that might hold the answer, then give them to the model with the question.
+
+- Real-world name: Retrieval-augmented generation.
+- Where: Knowledge-base lab (`/knowledge`).
+- Measures: Each passage’s rank and score for your question, which passages went into the model’s input, and the answer.
+- In the lab: Search runs over a saved snapshot of one dataset on this computer, by word matching or a small encoder.
+
+### Reranking
+
+**Runs here.** Take the first search’s shortlist and put it in a better order with a second, closer check.
+
+- Real-world name: Reranking.
+- Where: Try RAG patterns (`/knowledge/practice`).
+- Measures: Each passage’s rank before and after, and the reranking’s elapsed time in milliseconds.
+- In the lab: The lab’s reranker counts adjacent word pairs shared by the question and a passage; it is a rule, not a model.
+
+### Key-value cache
+
+**Runs here.** While writing a reply, keep the work already done for earlier words, so each new word only needs its own.
+
+- Real-world name: Key-value cache.
+- Where: Step through in Explore (`/explore?panel=step`).
+- Needs: A run that has saved a checkpoint.
+- Measures: The same prompt, seed and length generated with and without the cache, timed step by step, with how many positions were reused.
+- In the lab: The lab’s generation starts a new, empty cache for every reply (`generate` in `model/sampling.py`).
+
+### Prompt caching
+
+**Runs here.** When many requests start with the same text, a server can keep its work on that start and reuse it.
+
+- Real-world name: Prompt caching.
+- Where: Thinking on and off (`/knowledge/thinking`).
+- Needs: Ollama with a model installed.
+- Measures: The number Ollama reports as prompt tokens read from its cache (`prompt_eval_cached_count`), saved with each run.
+- In the lab: Ollama does the caching; the lab reads its report. The lab’s own models keep nothing between requests.
+
+### Training in batches
+
+**Runs here.** Train on several pieces of text at once instead of one at a time, so each update is steadier and the computer stays busy.
+
+- Real-world name: Batch.
+- Where: Train (`/train`), Runs (`/runs`).
+- Measures: Tokens per second for every step: the tokens in the batch divided by the step’s time.
+- In the lab: One model on one device; nothing is split across several machines.
+
+### Batched serving
+
+**Not in the lab yet.** A busy server runs many people’s requests through the model together instead of one by one.
+
+- Real-world name: Continuous batching.
+- In the lab: The lab’s `generate` continues one prompt per call; nothing groups requests from different people.
+
+### Quantisation
+
+**Runs here.** Store a model’s numbers with fewer digits so it takes less space, and check how much the answers change.
+
+- Real-world name: Dynamic quantisation.
+- Where: Inspect an encoder (`/embeddings/inspect`).
+- Needs: The MiniLM model files, imported by hand, and a trained MiniLM run. Only this encoder is quantised; the lab’s GPTs are not.
+- Measures: The trained encoder against its exported 32-bit and 8-bit copies on the same inputs, with their file sizes.
+- In the lab: One small encoder is exported with ONNX Runtime’s dynamic 8-bit quantisation.
+
+### Adapters (LoRA)
+
+**Runs here.** Teach a big model a new habit by training a few small extra pieces beside it, leaving the model itself unchanged.
+
+- Real-world name: LoRA.
+- Where: Fine-tune a chat model (`/train/chat-tuning`).
+- Needs: The Qwen3-0.6B model files, downloaded from that screen when you ask.
+- Measures: Saved step evidence (each update’s weights, gradients and target probability before and after) and replies before and after tuning on fixed cases.
+- In the lab: A rank-8 adapter on two attention matrices in each of Qwen3-0.6B’s 28 layers, trained on a few authored examples.
+
+### Prompt templates
+
+**Runs here.** A chat model is sent one long text; a template lays out the instructions, earlier messages and the question in the exact shape the model was trained on.
+
+- Real-world name: Chat template.
+- Where: Thinking on and off (`/knowledge/thinking`), Knowledge-base lab input (`/knowledge`).
+- Needs: Ollama with a model installed, for its template. The Knowledge-base lab’s input view works with the lab’s own GPT.
+- Measures: Records the template text with the lines that switch thinking marked, and the exact assembled input for each answer.
+- In the lab: The lab reads one installed model’s template from Ollama; it does not let you edit it.
+
+### Context budget
+
+**Runs here.** A model reads only a limited number of tokens at once, so you decide what fits: instructions, passages, the question and room for the reply.
+
+- Real-world name: Context window.
+- Where: Knowledge-base lab (`/knowledge`), What Outpost put in a model’s context (`/recorder?view=captures`).
+- Measures: Which passages went in and which were left out with the reason “Context budget”, counted in the model’s own tokens.
+- In the lab: With “Keep input through output” chosen, the lab’s own GPT leaves out each passage that would not fit beside the question and the reply budget, counted in that model’s tokens.
+
+### Streaming
+
+**Runs here.** Send each word of the reply as soon as it is written, so the person starts reading before the model has finished.
+
+- Real-world name: Streaming.
+- Where: Chat (`/chat`).
+- Needs: A run that has saved a checkpoint.
+- Measures: Each token arrives as its own server-sent event; Generation speed shows when they came.
+- In the lab: One reply streams to one browser on this computer.
+
+### Latency budget
+
+**Runs here.** Decide how long a person should wait, then measure the wait for the first word and for the whole reply.
+
+- Real-world name: Time to first token.
+- Where: Chat, Generation speed (`/chat`), Thinking on and off (`/knowledge/thinking`).
+- Measures: Chat: time to the first token and tokens per second for every reply. Thinking on and off: time to the first answer piece and the whole reply, saved with each run.
+- In the lab: Single measurements on this computer, one request at a time.
+
+### Thinking before answering
+
+**Runs here.** Some models write out working before their answer; you can switch it on or off and compare.
+
+- Real-world name: Thinking model.
+- Where: Thinking on and off (`/knowledge/thinking`).
+- Needs: Ollama with a thinking model installed.
+- Measures: For each run: the verdict on the answer, tokens Ollama reports writing, and the times on the lab’s clock.
+- In the lab: One small model (Qwen3 0.6B was used when the screen was built) answering fixed questions on this computer.
+
+### Tracing
+
+**Runs here.** Record every request a system sends and every reply it gets, with times, so you can see what really happened.
+
+- Real-world name: Trace.
+- Where: Outpost recorder (`/recorder?view=captures`).
+- Needs: Docker and the recorder’s Ollama set-up.
+- Measures: Each exchange between Outpost and Ollama: the request and reply bodies, the time to the first byte and the elapsed time.
+- In the lab: One app, one model service and one person’s session, all on this computer.
+
+### Checkpoints and carrying on
+
+**Runs here.** Save the model now and then while it trains, so a stopped run can carry on and earlier versions can be opened.
+
+- Real-world name: Checkpoint.
+- Where: Runs (`/runs`).
+- Measures: Records which steps have a full checkpoint and which a snapshot; Continue from step N carries a run on from a full checkpoint.
+- In the lab: Checkpoints are files in the lab’s data folder on this computer.
+
+### Repeatable experiments
+
+**Runs here.** Change one thing at a time and fix the random choices, so a difference in results comes from your change.
+
+- Real-world name: Seed.
+- Where: Guided experiments in Train (`/train`).
+- Measures: Two runs started together, a baseline and a variant with one setting changed, compared on the same loss charts.
+- In the lab: The recorded results in the guide used seeds 0, 1 and 2 on the built-in sample; an experiment you start trains one baseline and one variant.
+
+### Knowing which data made a result
+
+**Runs here.** Record exactly which text and tokeniser a model was trained on, so a later change to the data cannot rewrite history.
+
+- Real-world name: Data versioning.
+- Where: Runs (`/runs`), Datasets (`/datasets`).
+- Measures: Records, with every new run, the dataset’s fingerprint (a hash of its split texts, cleaning and split rule) and the tokeniser file’s SHA-256.
+- In the lab: The lab records hashes; it does not keep older versions of a dataset readable. The Delta Lake exercise outside the app does.
+
+### A standard model API
+
+**Runs here.** Put the model behind a widely copied request format, so other programs can use it without special code.
+
+- Real-world name: OpenAI-compatible API.
+- Where: Chat API in Settings (`/settings`).
+- Needs: A run that has saved a checkpoint, and the API switched on in Settings.
+- Measures: Records the model names it offers and replies to a test request; the reply’s token counts come back in `usage`.
+- In the lab: One saved lab model per name, answering one request at a time through Chat’s own generation code.
+
+### Experiment tracking
+
+**Explained only.** Keep every training run’s settings and results in one searchable place, so you can compare them later.
+
+- Real-world name: Experiment tracking.
+- In the lab: The exercise copies two runs’ settings and final losses into MLflow on this computer.
+
+### Tool use
+
+**Explained only.** Let a model ask a program to do something, such as look something up, then use the result in its reply.
+
+- Real-world name: Tool call.
+- In the lab: The lab’s own models cannot call tools. The recorder can show tool calls carried in Outpost’s messages, but the lab runs no tool loop.
+
+### Guardrails
+
+**Not in the lab yet.** Check what goes into a model and what comes out, and stop anything that breaks a rule.
+
+- Real-world name: Guardrails.
+- In the lab: None in the lab; it belongs in the planned agents lab.
+
+### Cost budget
+
+**Not in the lab yet.** Hosted models charge for every token sent and written, so you count tokens to know what a feature will cost.
+
+- Real-world name: Token pricing.
+- In the lab: Everything runs on this computer, so there is no bill per request to show.
+
+## Read it
+
+- The inventory: `web/src/features/map/patterns.ts`. A test
+  (`web/src/features/map/patterns.test.ts`) checks that every screen and guide link
+  opens, every named file exists, every real-world name has a glossary entry, no
+  pattern is marked **Runs here** without a screen and a measurement, and this guide
+  carries every pattern's name and plain line.
+- The saved measurements: `web/src/features/map/patternEvidence.ts`.
+- The wider manual these patterns come from: [Real-world AI systems](real-world/README.md).
