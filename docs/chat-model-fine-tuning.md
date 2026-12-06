@@ -12,16 +12,21 @@ inference file is not a substitute for the original training bundle.
 
 ## What works today, and what does not
 
-Checked on 6 December 2026 by reading the code named in each row.
+Checked on 6 December 2026 by reading the code named in each item.
 
-| Piece | State | How to use it |
-| --- | --- | --- |
-| This lesson: 12 updates on the four authored rows, saved steps, held-back replies | Works once the Qwen3-0.6B training bundle is verified | Below |
-| Checking and saving [your own chat examples](own-qwen-examples.md) | Works on every computer | **Train → Fine-tune → Own chat examples for Qwen** |
-| Preparing your own examples with Qwen's real tokeniser | Off by default | Only in a separate practice lab started with `MODELLAB_QWEN_PREPARATION=1` ([how](own-qwen-examples.md#turn-preparation-on)) |
-| Training on your own examples, and comparing held-back replies before and after | Not built | See below |
-| Merging a saved adapter into a full copy of the model | A command-line step, not in the app | [Export for Ollama](export-for-ollama.md#step-one-a-merged-copy-of-the-tuned-chat-model) |
-| Converting to GGUF and chatting with the result in Ollama | Not built; tools missing | [Export for Ollama](export-for-ollama.md#what-the-rest-of-the-export-needs) |
+- **This lesson** (12 updates on the four authored rows, saved steps, held-back
+  replies): works once the Qwen3-0.6B training bundle is verified. See below.
+- **Checking and saving [your own chat examples](own-qwen-examples.md):** works on
+  every computer, on **Train → Fine-tune → Own chat examples for Qwen**.
+- **Preparing your own examples with Qwen's real tokeniser:** off by default. It runs
+  only in a separate practice lab started with `MODELLAB_QWEN_PREPARATION=1`
+  ([how](own-qwen-examples.md#turn-preparation-on)).
+- **Training on your own examples, and comparing held-back replies before and
+  after:** not built. The next section says why.
+- **Merging a saved adapter into a full copy of the model:** a command-line step, not
+  in the app ([Export for Ollama](export-for-ollama.md#step-one-a-merged-copy-of-the-tuned-chat-model)).
+- **Converting to GGUF and chatting with the result in Ollama:** not built; the tools
+  are missing ([what is needed](export-for-ollama.md#what-the-rest-of-the-export-needs)).
 
 ### Why your own examples cannot be trained yet
 

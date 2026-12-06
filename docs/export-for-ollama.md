@@ -126,17 +126,18 @@ may change only where the top two were already within 0.002 of each other.
 bundle and step 12 of an earlier lesson run, using the six held-back prompts
 (338 positions, 51,354,368 logits):
 
-| Comparison | Largest difference | Average difference | Top token changed |
-| --- | --- | --- | --- |
-| Merged copy against the unmerged adapter | 0.000186 | 0.0000126 | 0 of 338 positions |
-| Saved base copy against the original base | 0 | 0 | 0 |
-| Tuned against base (the update itself, not a check) | 7.51 | 0.367 | 45 of 338 positions |
+- **Merged copy against the unmerged adapter:** largest difference 0.000186, average
+  0.0000126; the top token changed at 0 of 338 positions.
+- **Saved base copy against the original base:** largest and average difference 0;
+  no top token changed.
+- **Tuned against base** (the update itself, not a check): largest difference 7.51,
+  average 0.367; the top token changed at 45 of 338 positions.
 
 So merging passed its limits: the merged copy behaves like the adapter it came
-from, up to rounding. The last row shows the training did change the model: the
+from, up to rounding. The last item shows the training did change the model: the
 most likely next token differs at 45 positions. One weight shows the arithmetic:
 layer 0's query matrix, row 1351, column 9, was 0.021484375; B × A there is
-−0.000254835; the merged value is 0.021484375 + 2 × (−0.000254835) = 0.020974705.
+−0.000254835; the merged weight is 0.021484375 + 2 × (−0.000254835) = 0.020974705.
 The model folder's file hashes were the same before and after. The run took about
 23 seconds and up to 5.3 GB of memory; each copy is 2,384,234,968 bytes, about
 twice the original's 1.5 GB, because FP32 uses four bytes a number where the
@@ -163,11 +164,19 @@ random model instead (`examples/standard_tools/tests/test_chat_export_merge.py`)
 Nothing below is installed on this Mac (checked 6 December 2026). Each needs your
 approval before anything is downloaded:
 
-| Tool | For | Version | Licence | Download size |
-| --- | --- | --- | --- | --- |
-| llama.cpp's `convert_hf_to_gguf.py` and its `conversion` package ([source](https://github.com/ggml-org/llama.cpp)) | Step 2: writing the GGUF files | To be pinned to one release | MIT | Not measured |
-| `gguf` Python package ([PyPI](https://pypi.org/project/gguf/0.19.0/)) | Step 2: the converter writes with it; also an independent reader of the files | 0.19.0 (used in the earlier experiment) | MIT | 118,475-byte wheel, plus numpy, PyYAML, requests and tqdm |
-| `llama-cpp-python` ([PyPI](https://pypi.org/project/llama-cpp-python/0.3.38/)) | Step 2: the reference program that reads token IDs and logits from a GGUF file | 0.3.38 (used in the earlier experiment) | MIT | 79,441,646-byte source archive, built here with a C++ compiler and CMake |
+- **llama.cpp's `convert_hf_to_gguf.py`** and its `conversion` package, for step 2:
+  it writes the GGUF files. Source: [github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp).
+  Licence MIT. Version: to be pinned to one release. Download size not measured.
+- **The `gguf` Python package**, version 0.19.0 as in the earlier experiment, for step 2:
+  the converter writes with it, and it can read the files back independently.
+  Licence MIT. A 118,475-byte wheel, plus numpy, PyYAML, requests and tqdm
+  ([PyPI](https://pypi.org/project/gguf/0.19.0/)).
+- **`llama-cpp-python`**, version 0.3.38 as in the earlier experiment, for step 2: the
+  reference program that reads token IDs and logits from a GGUF file. Licence MIT. A
+  79,441,646-byte source archive, built here with a C++ compiler and CMake
+  ([PyPI](https://pypi.org/project/llama-cpp-python/0.3.38/)).
+
+Sizes and licences were read from those pages on 6 December 2026.
 
 Whether that converter supports Qwen3 was not checked: the script looks up each
 model type in its `conversion` package, which was not read. Ollama 0.40.16 is
