@@ -238,6 +238,8 @@ def create_app(
         if host is not None:
             # Finish an interrupted snapshot removal; a full checkpoint's waits for the person (D4).
             retention_retire.settle_at_startup(host)
+            # Then remove an empty staging folder a killed removal left before its record.
+            retention_retire.remove_abandoned_stages(host)
         return _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, network, host, acceptance)
 
 

@@ -89,6 +89,51 @@ def interpreter_executables(python):
     return found
 
 
+def _memory_refused(base):
+    class Refused(base):
+        """Too little free memory to open or continue a run: nothing new was started."""
+        def __init__(self,text,*,needed,available):
+            super().__init__(text)
+            self.gpt2_reason={'cause':'memory_not_started','needed_bytes':int(needed),'available_bytes':int(available)}
+    return Refused
+
+
+def _memory_stopped(base):
+    class Stopped(base):
+        """Free memory fell below the running limit while a run was working."""
+        def __init__(self,*,limit,available,text='parent memory pressure'):
+            super().__init__(text)
+            self.gpt2_reason={'cause':'memory_stopped','limit_bytes':int(limit),'available_bytes':int(available)}
+    return Stopped
+
+
+# Commands and the watchdog have always raised RuntimeError for memory, and the
+# constructor ValueError; each keeps its type.
+MemoryRefused=_memory_refused(RuntimeError);MemoryRefused.__name__=MemoryRefused.__qualname__='MemoryRefused'
+MemoryStopped=_memory_stopped(RuntimeError);MemoryStopped.__name__=MemoryStopped.__qualname__='MemoryStopped'
+LaunchMemoryRefused=_memory_refused(ValueError);LaunchMemoryRefused.__name__=LaunchMemoryRefused.__qualname__='LaunchMemoryRefused'
+LaunchMemoryStopped=_memory_stopped(ValueError);LaunchMemoryStopped.__name__=LaunchMemoryStopped.__qualname__='LaunchMemoryStopped'
+
+
+class StorageStopped(ValueError):
+    """A disk or job-size limit was reached; measure is disk_free, job_bytes or temporary_bytes."""
+    def __init__(self,text,*,measure,limit,observed):
+        super().__init__(text)
+        self.gpt2_reason={'cause':'storage','measure':measure,'limit_bytes':int(limit),'observed_bytes':int(observed)}
+
+
+class DeadlineStopped(TimeoutError):
+    """The attempt's time budget, or one step's own limit (scope names the step), ran out."""
+    def __init__(self,text,*,scope,seconds):
+        super().__init__(text)
+        self.gpt2_reason={'cause':'deadline','scope':scope,'seconds':int(seconds)}
+
+
+def require_free(path,minimum,text,*,extra=0):
+    free=shutil.disk_usage(path).free
+    if free<minimum+extra:raise StorageStopped(text,measure='disk_free',limit=minimum+extra,observed=free)
+
+
 SLOT_BUSY_MESSAGE=('Another local model job, or a process left running by an earlier one, still holds the '
                    'model slot, so this job could not start. Wait for it to finish, or restart the lab, then try again.')
 SLOT_BUSY_HINT=('If the slot is still held after a restart, a process left by an earlier job holds it; '
@@ -262,7 +307,7 @@ def stamp(value):return (value.st_dev,value.st_ino,value.st_size,value.st_mtime_
 
 def copy_receipt(receipt,destination,check_stop,*,weights=True):
     if not weights:raise ValueError('Partial product bundles are unsupported')
-    if shutil.disk_usage(destination.parent).free<MIN_WRITE_FREE:raise ValueError('write disk safety bound')
+    require_free(destination.parent,MIN_WRITE_FREE,'write disk safety bound')
     receipt.copy_to(destination,check_stop)
     return sum(record.bytes for record in receipt.records)
 
@@ -272,10 +317,22 @@ MIN_WRITE_FREE=POLICY['minimum_disk_free_bytes']-POLICY['job_bytes']
 
 class ProductWorker:
     """One serial trusted job; queue owner must hold its shared training slot."""
-    def __init__(self,receipt,*,job_parent,lease,check_stop,operation=None,inputs=None,session_budget=None,attempt_storage=None):
+    def __init__(self,receipt,*,job_parent,lease,check_stop,operation=None,inputs=None,session_budget=None,attempt_storage=None,
+                 within_running_attempt=False):
         if lease is None:raise ValueError('shared scheduler lease required')
         lease.assert_active()
         self.lease=lease
+        if type(within_running_attempt) is not bool:raise ValueError('running attempt flag must be a bool')
+        if within_running_attempt and (operation is None or operation.get('mode')!='train'):
+            raise ValueError('Only a training segment can belong to a running attempt')
+        # Memory (owner's decision, 6 December 2026). Opening or continuing a run
+        # needs minimum_parent_available_bytes_before_open (8 GiB) free: checked
+        # here, before the child is launched, and again before the inspect and
+        # open/restore commands of the attempt's first segment. While the
+        # attempt runs, every later segment of it, and every update and save,
+        # is held only to parent_available_stop_below_bytes (4 GiB), checked
+        # before each command and by the watchdog every sample interval.
+        self._admission_floor=POLICY['parent_available_stop_below_bytes' if within_running_attempt else 'minimum_parent_available_bytes_before_open']
         self.operation=validate_operation(operation) if operation is not None else None
         if self.operation is not None:
             if not isinstance(session_budget,SessionBudget):raise ValueError('An unchanged parent session budget is required')
@@ -303,11 +360,14 @@ class ProductWorker:
         if self.hardware!=expected['hardware']:raise ValueError('GPT2 guard hardware unavailable')
         self.source_revision=checked_sources();self.python=OPTIONAL_PYTHON
         if not self.python.is_file():raise ValueError('fixed optional interpreter unavailable')
-        if psutil.virtual_memory().available<POLICY['minimum_parent_available_bytes_before_open']:raise ValueError('insufficient available memory')
+        free_memory=psutil.virtual_memory().available
+        if free_memory<self._admission_floor:
+            if within_running_attempt:raise LaunchMemoryStopped(limit=self._admission_floor,available=free_memory,text='insufficient available memory')
+            raise LaunchMemoryRefused('insufficient available memory',needed=self._admission_floor,available=free_memory)
         # The job manager creates this operation directory through held descriptors.
         # Refuse a missing parent instead of creating through unchecked ancestors.
         parent=Path(job_parent)
-        if shutil.disk_usage(parent).free<POLICY['minimum_disk_free_bytes']:raise ValueError('insufficient volume space')
+        require_free(parent,POLICY['minimum_disk_free_bytes'],'insufficient volume space')
         state=getattr(self,'_constructor_custody',None)
         self._job_anchor=JobDirectory(parent,constructor_state=state)
         self.job=self._job_anchor.path
@@ -320,8 +380,9 @@ class ProductWorker:
             self.input_bytes=copy_receipt(receipt,self.job/'model',self.check_stop)
             if self.operation is not None:
                 expected_extra=sum(record['length'] for record in self.operation['files'].values())
-                if self.input_bytes+expected_extra>POLICY['job_bytes']:raise ValueError('Input job bound')
-                if shutil.disk_usage(self.job).free<MIN_WRITE_FREE+expected_extra:raise ValueError('Input disk bound')
+                if self.input_bytes+expected_extra>POLICY['job_bytes']:
+                    raise StorageStopped('Input job bound',measure='job_bytes',limit=POLICY['job_bytes'],observed=self.input_bytes+expected_extra)
+                require_free(self.job,MIN_WRITE_FREE,'Input disk bound',extra=expected_extra)
                 self.input_bytes+=stage_operation(self._job_anchor,self.operation,self._operation_inputs,self.check_stop)
             reads=[self.job,*(ROOT/name for name in SOURCE_FILES),ROOT/'runtime/gpt2_product/source-hashes.json',
                    self.python.parent.parent.resolve(),self.python.resolve().parent.parent]
@@ -341,7 +402,7 @@ class ProductWorker:
             # Inline (-p), not by path (-f): nothing is read from disk between
             # building the profile and sandbox-exec applying it. profile.sb is
             # the record whose digest the launch manifest names.
-            self.process=subprocess.Popen(['/usr/bin/sandbox-exec','-p',self.profile,str(self.python),'-I',str(ROOT/'examples/standard_tools/gpt2_product/worker.py'),str(self.job)],cwd=self.job,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True,bufsize=0,pass_fds=(self.lock_fd,))
+            self.process=subprocess.Popen(['/usr/bin/sandbox-exec','-p',self.profile,str(self.python),'-I','-B',str(ROOT/'examples/standard_tools/gpt2_product/worker.py'),str(self.job)],cwd=self.job,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True,bufsize=0,pass_fds=(self.lock_fd,))
             self.creation_time=psutil.Process(self.process.pid).create_time();self._start_watchdog()
             self.probe=self.command('probe',{})
         except BaseException:self.abort();raise
@@ -411,7 +472,17 @@ class ProductWorker:
         budget=getattr(self,'session_budget',None)
         if budget is not None:budget.check()
         for owned in getattr(self,'_operation_inputs',{}).values():owned.recheck()
-        if time.monotonic()>=self.stage_deadline:raise TimeoutError('native stage deadline')
+        if time.monotonic()>=self.stage_deadline:raise self._deadline_error('native stage deadline')
+
+    def _deadline_error(self,text):
+        """Name what ran out: the attempt's whole budget, or the current step's limit."""
+        budget=getattr(self,'session_budget',None)
+        if time.monotonic()>=self._session_deadline():
+            seconds=(budget.deadline_monotonic-budget.started_monotonic) if budget is not None else contract.STAGE_LIMITS['training_seconds']
+            return DeadlineStopped('native lifetime deadline',scope='attempt',seconds=seconds)
+        command=getattr(self,'_active_command',None)
+        stage={'inspect':'verify','preflight':'open'}.get(command,command) or 'verify'
+        return DeadlineStopped(text,scope=stage,seconds=POLICY['stages'][stage])
 
     def _check_health(self):
         self.check_stop()
@@ -419,10 +490,11 @@ class ProductWorker:
         with self._state_lock:
             deadline=self._active_deadline
         if now>=self._session_deadline():
-            raise TimeoutError('native lifetime deadline')
-        if deadline is not None and now>=deadline:raise TimeoutError('native stage deadline')
-        if psutil.virtual_memory().available<contract.RESOURCE_POLICY['parent_available_stop_below_bytes']:
-            raise RuntimeError('parent memory pressure')
+            raise self._deadline_error('native lifetime deadline')
+        if deadline is not None and now>=deadline:raise self._deadline_error('native stage deadline')
+        free_memory=psutil.virtual_memory().available
+        if free_memory<contract.RESOURCE_POLICY['parent_available_stop_below_bytes']:
+            raise MemoryStopped(limit=contract.RESOURCE_POLICY['parent_available_stop_below_bytes'],available=free_memory)
         # All poll/wait/signal operations share this lock: PID ownership cannot
         # be invalidated by another waiter between the checks and killpg.
         with self._lifecycle_lock:
@@ -479,8 +551,10 @@ class ProductWorker:
                     total+=node.st_size
                     if name.startswith('.') or 'cache' in p.relative_to(self.job).parts:temporary+=node.st_size
         self._job_peak=max(self._job_peak,total);self._temporary_peak=max(self._temporary_peak,temporary)
-        if total>POLICY['job_bytes'] or temporary>POLICY['temporary_bytes']:raise ValueError('job write budget')
-        if shutil.disk_usage(self.job).free<MIN_WRITE_FREE:raise ValueError('disk pressure')
+        if total>POLICY['job_bytes']:raise StorageStopped('job write budget',measure='job_bytes',limit=POLICY['job_bytes'],observed=total)
+        if temporary>POLICY['temporary_bytes']:
+            raise StorageStopped('job write budget',measure='temporary_bytes',limit=POLICY['temporary_bytes'],observed=temporary)
+        require_free(self.job,MIN_WRITE_FREE,'disk pressure')
         if stamp((self.job/'output').lstat())[:2]!=self.output_identity:raise ValueError('output directory replaced')
         try:
             cpu=psutil.Process(self.process.pid).cpu_times();self._child_cpu_peak=max(self._child_cpu_peak,cpu.user+cpu.system)
@@ -537,14 +611,20 @@ class ProductWorker:
             with self._state_lock:
                 self.stage_deadline=deadline
                 self._active_deadline=deadline
+                self._active_command=command
                 self._closing=command=='close'
             self.sequence+=1
             self._start_watchdog()
             try:
                 self._check_health()
                 if command in ('inspect','preflight','prepare','open','restore','compare'):self.receipt.recheck(self.check_stop)
-                if command in ('inspect','preflight','prepare','open','restore','update','save','compare') and psutil.virtual_memory().available<contract.RESOURCE_POLICY['minimum_parent_available_bytes_before_open']:
-                    raise RuntimeError('insufficient parent available memory before model open')
+                # update and save are held only to the running limit, which
+                # _check_health has just applied; see __init__ for the rule.
+                if command in ('inspect','preflight','prepare','open','restore','compare'):
+                    floor=getattr(self,'_admission_floor',contract.RESOURCE_POLICY['minimum_parent_available_bytes_before_open'])
+                    free_memory=psutil.virtual_memory().available
+                    if free_memory<floor:
+                        raise MemoryRefused('insufficient parent available memory before model open',needed=floor,available=free_memory)
                 frame=encode(command,payload,self.sequence)
                 if len(frame)>8192:raise ValueError('request bound')
                 with self._io_lock:

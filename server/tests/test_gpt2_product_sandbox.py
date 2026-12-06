@@ -127,8 +127,11 @@ def test_launch_carries_the_exact_pinned_profile_inline(tmp_path, monkeypatch):
     class Refused(Exception):
         pass
 
+    kwargs_cwd = []
+
     def popen(argv, **kwargs):
         job = Path(kwargs['cwd'])
+        kwargs_cwd.append(job)
         launched.append((list(argv), (job / 'profile.sb').read_bytes()))
         raise Refused()
     monkeypatch.setattr(module.subprocess, 'Popen', popen)
@@ -149,7 +152,10 @@ def test_launch_carries_the_exact_pinned_profile_inline(tmp_path, monkeypatch):
     launch = json.loads(next(parent.glob('gpt2-worker-*/launch.json')).read_bytes())
     import hashlib
     assert launch['profile_revision'] == hashlib.sha256(argv[2].encode()).hexdigest()
-    assert argv[3:5] == [sys.executable, '-I']
+    # -I: isolated (no environment, user site or script directory); -B: the
+    # child never tries to write bytecode, which the sandbox refuses anyway.
+    assert argv[3:6] == [sys.executable, '-I', '-B']
+    assert argv[6:] == [str(module.ROOT / 'examples/standard_tools/gpt2_product/worker.py'), str(Path(kwargs_cwd[0]))]
 
 
 # 4. Grandchildren -------------------------------------------------------------

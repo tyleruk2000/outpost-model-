@@ -16,13 +16,84 @@ def unavailable(message='Local GPT-2 training requires checked product admission
     return LabError('gpt2_unavailable',message,'Use the dedicated local GPT-2 flow.',status=409)
 
 
+def _gib(value,*,exact=False):
+    """Bytes as GiB: a limit exactly, a measurement rounded down to one decimal place."""
+    whole,rest=divmod(value,1024**3)
+    if not rest:return f'{whole} GiB'
+    tenths=(value*10)//1024**3
+    return f'{value/1024**3:.1f} GiB' if exact else f'{tenths//10}.{tenths%10} GiB'
+
+
+_STAGES={'verify':'check of the model files','probe':'sandbox check','prepare':'preparation','open':'opening of the model',
+         'restore':'restore of the saved state','update':'update','compare':'comparison','save':'save','close':'closing step'}
+
+
+def _reason_text(reason,saved_step,started):
+    """The public sentence for a bounded supervisor reason, or None if anything is unexpected."""
+    def count(name):
+        value=reason.get(name)
+        if type(value) is not int or value<0:raise ValueError(name)
+        return value
+    kept=(f'Saved states up to step {saved_step} are kept.' if type(saved_step) is int and saved_step>=0
+          else 'No state has been saved yet.')
+    cause=reason.get('cause');begun='Stopped' if started else 'Not started'
+    if cause=='memory_not_started' and set(reason)=={'cause','needed_bytes','available_bytes'}:
+        return ('gpt2_memory_not_started',
+                f'Not started: this needs {_gib(count("needed_bytes"))} of free memory and {_gib(count("available_bytes"))} is free now.',
+                f'{kept} Close other apps, then Continue.')
+    if cause=='memory_stopped' and set(reason)=={'cause','limit_bytes','available_bytes'}:
+        count('available_bytes')
+        return ('gpt2_memory_stopped',f'Stopped: free memory fell below {_gib(count("limit_bytes"))}. {kept}',
+                'Close other apps, then Continue.')
+    if cause=='storage' and set(reason)=={'cause','measure','limit_bytes','observed_bytes'}:
+        limit,observed=_gib(count('limit_bytes')),_gib(count('observed_bytes'))
+        measure=reason['measure']
+        if measure=='disk_free':
+            text=(f'Stopped: free disk space fell below {limit} ({observed} free).' if started
+                  else f'Not started: this needs {limit} of free disk space and {observed} is free now.')
+            return 'gpt2_storage_stopped',text,f'{kept} Free some space, then Continue.'
+        files={'temporary_bytes':'working files','job_bytes':'files'}.get(measure)
+        if files is None:return None
+        return ('gpt2_storage_stopped',f'{begun}: this attempt’s {files} would take {observed}, over their {limit} limit.',
+                f'{kept} Continue starts a new attempt with its own working files.')
+    if cause=='deadline' and set(reason)=={'cause','scope','seconds'}:
+        seconds=count('seconds');scope=reason['scope']
+        if scope=='attempt':
+            length=f'{seconds//60}-minute' if seconds and not seconds%60 else f'{seconds}-second'
+            return ('gpt2_deadline',f'{begun}: this attempt reached its {length} time limit. {kept}',
+                    'Continue starts a new attempt with a new time limit.')
+        if scope not in _STAGES:return None
+        step='one update' if scope=='update' else 'the '+_STAGES[scope]
+        return ('gpt2_deadline',f'{begun}: {step} took longer than its {seconds}-second limit. {kept}',
+                'A busy computer can slow a step. Close other apps, then Continue.')
+    return None
+
+
 def failure_info(error=None):
     """Bound public failure details; private child diagnostics stay in server logs.
-    A held model slot (the supervisor's ModelSlotBusy) says so, with its fixed text."""
+    A held model slot (the supervisor's ModelSlotBusy) says so, with its fixed text.
+    Memory, storage and time limits say which limit, with its numbers, from the
+    supervisor's bounded `gpt2_reason` and the attempt's `gpt2_progress` (the last
+    committed step and whether this attempt had completed a segment). Anything
+    unexpected in either falls back to the general message."""
     if getattr(error,'code',None)=='model_slot_busy':
         return dict(code='model_slot_busy',message=error.message,hint=error.hint)
+    reason=getattr(error,'gpt2_reason',None);progress=getattr(error,'gpt2_progress',None)
+    if isinstance(reason,dict):
+        if not isinstance(progress,dict):progress={}
+        try:found=_reason_text(reason,progress.get('saved_step'),progress.get('started') is True)
+        except (ValueError,TypeError,KeyError):found=None
+        if found is not None:
+            code,message,hint=found
+            return dict(code=code,message=message,hint=hint)
     return dict(code='gpt2_training_failed',message='The checked GPT-2 attempt could not finish.',
                 hint='Keep the last committed state. Check current source permission, approval and available space before a new Continue attempt.')
+
+
+def _note_progress(error,saved_step,started):
+    """Record, on the way out, what this attempt had committed (for failure_info)."""
+    try:error.gpt2_progress={'saved_step':saved_step,'started':started}
+    except (AttributeError,TypeError):pass
 
 
 @dataclass(frozen=True)
@@ -79,6 +150,9 @@ class Gpt2Training:
         self.resume_step=self.step=resume_step
         self.identity=recorded_inputs(run.config).identity
         self._stack=ExitStack();self._worker=None;self._closed=False;self.budget=None
+        # Set once a segment of this attempt has finished: later segments are
+        # "while running" and need only the running memory limit (supervision).
+        self._admitted=False
         lease.execution=self  # Retain all descriptors even if initial restore fails.
         self._preparing_stop=check_stop
         self.operation_id=service.operation_for(run.id)
@@ -154,6 +228,14 @@ class Gpt2Training:
             os.replace(name,'run.json',src_dir_fd=folder.fd,dst_dir_fd=folder.fd);os.fsync(folder.fd)
 
     def _segment(self, *, validate_only=False):
+        try:result=self._segment_body(validate_only=validate_only)
+        except BaseException as error:
+            _note_progress(error,self.step,getattr(self,'_admitted',False))
+            raise
+        self._admitted=True
+        return result
+
+    def _segment_body(self, *, validate_only=False):
         import shutil
         import math
         import re
@@ -167,8 +249,11 @@ class Gpt2Training:
         segment_step = (0 if self.step is None else self.step + 1)
         segment_id = str(uuid5(UUID(self.operation_id), f'validate-{self.step}' if validate_only else f'save-{segment_step}'))
         reserve=checkpoint_budget(self.shape,self.identity['goal'])
-        if shutil.disk_usage(self.operation_path).free < 6*1024**3+reserve['temporary_bytes']:
-            raise unavailable('There is not enough free space for the checked segment.')
+        free=shutil.disk_usage(self.operation_path).free
+        if free < 6*1024**3+reserve['temporary_bytes']:
+            error=unavailable('There is not enough free space for the checked segment.')
+            error.gpt2_reason={'cause':'storage','measure':'disk_free','limit_bytes':6*1024**3+reserve['temporary_bytes'],'observed_bytes':free}
+            raise error
         with ExitStack() as readers:
             preparation=self.runtime.InputFile.capture(self.preparation_path,limit=128*1024*1024)
             inputs={'preparation':preparation};files={'preparation':preparation.record('preparation.json')}
@@ -189,7 +274,8 @@ class Gpt2Training:
             worker=None;update=None
             try:
                 worker=construct_owned(self.runtime.ProductWorker,self.asset_receipt,runtime_authority=self.runtime,job_parent=self.operation_path,
-                    lease=self.lease,check_stop=self.pause_health,operation=operation,inputs=inputs,session_budget=self.budget,attempt_storage=self.attempt_storage)
+                    lease=self.lease,check_stop=self.pause_health,operation=operation,inputs=inputs,session_budget=self.budget,attempt_storage=self.attempt_storage,
+                    within_running_attempt=getattr(self,'_admitted',False))
                 self._worker=worker
                 worker.command('inspect',{})
                 opened=worker.command('open' if self.step is None else 'restore',{})

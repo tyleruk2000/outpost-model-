@@ -83,7 +83,8 @@ def structural_runtime(admitted_service,monkeypatch):
             if time.monotonic()>self.deadline_monotonic:raise TimeoutError('Session expired')
         def as_dict(self):return vars(self).copy()
     class Native:
-        def __init__(self,receipt,*,job_parent,lease,check_stop,operation,inputs,session_budget,attempt_storage=None):
+        def __init__(self,receipt,*,job_parent,lease,check_stop,operation,inputs,session_budget,attempt_storage=None,within_running_attempt=False):
+            assert type(within_running_attempt) is bool and (operation['mode']=='train' or not within_running_attempt)
             if operation['mode']=='train':
                 assert attempt_storage.lease is lease
                 attempt_storage.check()

@@ -320,3 +320,154 @@ def test_owned_job_close_waits_for_inflight_receipt_write(tmp_path, monkeypatch)
         if closer.ident is not None: closer.join(3)
         job.close()
     assert not errors and not writer.is_alive() and not closer.is_alive()
+
+
+# Memory, storage and deadline: what is checked when, and the reason the app states.
+GIB=1024**3
+
+
+def recording_worker(tmp_path):
+    worker=idle_worker(tmp_path);writes=[];original=worker.process.stdin
+    class RecordingInput:
+        @property
+        def closed(self):return original.closed
+        def write(self,raw):
+            writes.append(raw);return original.write(raw)
+        def close(self):original.close()
+    worker.process.stdin=RecordingInput()
+    return worker,writes
+
+
+def available(monkeypatch,module,gib):
+    from types import SimpleNamespace
+    monkeypatch.setattr(module.psutil,'virtual_memory',lambda:SimpleNamespace(available=int(gib*GIB)))
+
+
+@pytest.mark.parametrize('command',['open','restore'])
+def test_opening_a_run_below_the_open_floor_is_not_started_and_says_so(tmp_path,monkeypatch,command):
+    from gpt2_product import supervision as module
+    worker,writes=recording_worker(tmp_path)
+    available(monkeypatch,module,6)
+    try:
+        with pytest.raises(RuntimeError) as caught:worker.command(command,{})
+        assert writes==[]
+        assert caught.value.gpt2_reason=={'cause':'memory_not_started','needed_bytes':8*GIB,'available_bytes':6*GIB}
+        assert worker.process.poll() is not None
+    finally:worker.abort()
+
+
+@pytest.mark.parametrize('command',['update','save'])
+def test_update_and_save_with_six_gib_free_proceed(tmp_path,monkeypatch,command):
+    from gpt2_product import supervision as module
+    worker,writes=recording_worker(tmp_path)
+    available(monkeypatch,module,6)
+    payload={'name':'step-1.safetensors'} if command=='save' else {}
+    try:
+        assert worker.command(command,payload)=={}
+        assert len(writes)==1 and json.loads(writes[0])['command']==command
+        worker.close()
+        assert worker.process.returncode==0 and worker.stop_reason is None
+    finally:worker.abort()
+
+
+@pytest.mark.parametrize('command',['update','save'])
+def test_update_or_save_below_the_running_limit_stops_and_says_memory(tmp_path,monkeypatch,command):
+    from gpt2_product import supervision as module
+    worker,writes=recording_worker(tmp_path)
+    available(monkeypatch,module,3.5)
+    payload={'name':'step-1.safetensors'} if command=='save' else {}
+    try:
+        with pytest.raises(RuntimeError) as caught:worker.command(command,payload)
+        assert writes==[]
+        assert caught.value.gpt2_reason=={'cause':'memory_stopped','limit_bytes':4*GIB,'available_bytes':int(3.5*GIB)}
+        assert worker.closed and worker.process.poll() is not None
+        receipt=json.loads((worker.job/'supervisor.json').read_text())
+        assert receipt['stop_reason']=='MemoryStopped' and receipt['child_exit_confirmed']
+    finally:worker.abort()
+
+
+def test_later_segments_of_a_running_attempt_restore_at_the_running_limit(tmp_path,monkeypatch):
+    from gpt2_product import supervision as module
+    worker,writes=recording_worker(tmp_path)
+    worker._admission_floor=module.POLICY['parent_available_stop_below_bytes']
+    available(monkeypatch,module,6)
+    try:
+        assert worker.command('restore',{})=={}
+        available(monkeypatch,module,3)
+        with pytest.raises(RuntimeError) as caught:worker.command('update',{})
+        assert caught.value.gpt2_reason['cause']=='memory_stopped'
+    finally:worker.abort()
+
+
+def test_running_attempt_floor_is_only_for_training(tmp_path):
+    from types import SimpleNamespace
+    from gpt2_product.supervision import ProductWorker
+    with pytest.raises(ValueError,match='running attempt'):
+        ProductWorker(SimpleNamespace(),job_parent=tmp_path,lease=SimpleNamespace(assert_active=lambda:None),
+                      check_stop=lambda:None,within_running_attempt=True)
+
+
+def test_watchdog_memory_stop_carries_the_running_limit(tmp_path,monkeypatch):
+    import time
+    from gpt2_product import supervision as module
+    worker=idle_worker(tmp_path)
+    try:
+        assert worker.command('probe',{})=={}
+        available(monkeypatch,module,2)
+        deadline=time.monotonic()+2
+        while not worker.closed and time.monotonic()<deadline:time.sleep(.01)
+        assert worker._failure.gpt2_reason=={'cause':'memory_stopped','limit_bytes':4*GIB,'available_bytes':2*GIB}
+    finally:worker.abort()
+
+
+def test_attempt_deadline_carries_its_length(tmp_path,monkeypatch):
+    import time
+    from gpt2_product import supervision as module
+    worker=idle_worker(tmp_path)
+    monkeypatch.setitem(module.contract.STAGE_LIMITS,'training_seconds',.05)
+    try:
+        worker._start_watchdog()
+        deadline=time.monotonic()+2
+        while not worker.closed and time.monotonic()<deadline:time.sleep(.01)
+        assert isinstance(worker._failure,TimeoutError)
+        assert worker._failure.gpt2_reason=={'cause':'deadline','scope':'attempt','seconds':0}
+    finally:worker.abort()
+
+
+def test_stage_deadline_names_the_step_and_its_limit(tmp_path,monkeypatch):
+    from gpt2_product import supervision as module
+    worker=idle_worker(tmp_path)
+    monkeypatch.setitem(module.POLICY['stages'],'update',0)
+    try:
+        with pytest.raises(TimeoutError) as caught:worker.command('update',{})
+        assert caught.value.gpt2_reason=={'cause':'deadline','scope':'update','seconds':0}
+    finally:worker.abort()
+
+
+def test_session_budget_deadline_carries_its_length():
+    from gpt2_product.execution import SessionBudget
+    budget=SessionBudget('a'*32,10.,910.)
+    with pytest.raises(TimeoutError) as caught:budget.check(now=911.)
+    assert caught.value.gpt2_reason=={'cause':'deadline','scope':'attempt','seconds':900}
+
+
+def test_job_storage_limit_stop_carries_the_numbers(tmp_path,monkeypatch):
+    from gpt2_product import supervision as module
+    worker=idle_worker(tmp_path)
+    (worker.job/'output'/'.partial').write_bytes(b'x'*100)
+    monkeypatch.setitem(module.POLICY,'temporary_bytes',10)
+    try:
+        with pytest.raises(ValueError) as caught:worker._check_disk()
+        assert caught.value.gpt2_reason=={'cause':'storage','measure':'temporary_bytes','limit_bytes':10,'observed_bytes':100}
+    finally:worker.abort()
+
+
+def test_disk_pressure_stop_carries_the_numbers(tmp_path,monkeypatch):
+    from types import SimpleNamespace
+    from gpt2_product import supervision as module
+    worker=idle_worker(tmp_path)
+    monkeypatch.setattr(module.shutil,'disk_usage',lambda path:SimpleNamespace(free=GIB))
+    try:
+        with pytest.raises(ValueError) as caught:worker._check_disk()
+        assert caught.value.gpt2_reason=={'cause':'storage','measure':'disk_free','limit_bytes':module.MIN_WRITE_FREE,'observed_bytes':GIB}
+    finally:worker.abort()
