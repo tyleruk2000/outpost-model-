@@ -570,14 +570,32 @@ class NativeSupervisor:
                 self.failure = type(error).__name__
 
     def _exited(self):
-        """Whether our child has exited, without collecting it (WNOWAIT)."""
+        """Whether our child has exited, without collecting it (WNOWAIT).
+
+        A child collected by anyone else is unknown: its PID and group ID can
+        be reused, so fail closed rather than treat it as exited and settle.
+        """
         if self.reaped or self.process.returncode is not None:
             return True
         try:
             result = os.waitid(os.P_PID, self.process.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
         except ChildProcessError:
-            return True
+            raise RuntimeError('owned child collected elsewhere') from None
         return result is not None
+
+    def _record_seen(self):
+        """At teardown, under the lifecycle lock: record every descendant again.
+        A grandchild that left the group with setsid() between two watchdog
+        samples is still the child's own child while the child lives."""
+        try:
+            children = psutil.Process(self.process.pid).children(recursive=True)
+        except psutil.NoSuchProcess:
+            return
+        for descendant in children:
+            try:
+                self.descendants.add((descendant.pid, descendant.create_time()))
+            except psutil.NoSuchProcess:
+                pass
 
     def _kill(self):
         """SIGKILL our own uncollected child's process group and every
@@ -592,6 +610,15 @@ class NativeSupervisor:
             process = self.process
             if process is None or self.reaped or process.returncode is not None:
                 return
+            # Before any signal, establish that the PID is still our uncollected
+            # child (live, or a zombie only we can collect). One collected by
+            # another waiter has a reusable number: send nothing, fail closed.
+            try:
+                os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+            except ChildProcessError:
+                self._fail(RuntimeError('owned child collected elsewhere'))
+                return
+            self._record_seen()
             try:
                 if self.creation_time is not None and psutil.Process(process.pid).create_time() != self.creation_time:
                     return
@@ -683,6 +710,7 @@ class NativeSupervisor:
                         self._kill()
                     deadline = time.monotonic() + REAP_SECONDS
                     while not self._exited():
+                        self._record_seen()
                         if time.monotonic() >= deadline:
                             self._kill()
                             return False

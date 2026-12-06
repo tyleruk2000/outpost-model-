@@ -46,6 +46,9 @@ class ProductRefusal(ValueError):
 def refusal_reason(error):
     if isinstance(error, ProductRefusal):
         return error.reason
+    if getattr(error, 'code', None) == 'model_slot_busy':
+        # The supervisor's ModelSlotBusy: fixed text from the checked supervisor.
+        return c.Reason(code='model_slot_busy', message=f'{error.message} {error.hint}')
     code = 'access_required' if isinstance(error, PermissionError) else 'work_refused'
     return c.Reason(code=code, message=_REFUSAL_MESSAGES[code])
 

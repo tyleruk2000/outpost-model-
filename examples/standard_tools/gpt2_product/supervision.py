@@ -89,6 +89,23 @@ def interpreter_executables(python):
     return found
 
 
+SLOT_BUSY_MESSAGE=('Another local model job, or a process left running by an earlier one, still holds the '
+                   'model slot, so this job could not start. Wait for it to finish, or restart the lab, then try again.')
+SLOT_BUSY_HINT=('If the slot is still held after a restart, a process left by an earlier job holds it; '
+                'restarting the lab does not end that process, and restarting the computer does.')
+
+
+class ModelSlotBusy(RuntimeError):
+    """The shared native model slot (an inherited flock) is held: by another
+    native job, or by a process an earlier one left running with the lock."""
+    code='model_slot_busy'
+    message=SLOT_BUSY_MESSAGE
+    hint=SLOT_BUSY_HINT
+
+    def __init__(self):
+        super().__init__(self.message)
+
+
 REAP_SECONDS=2.
 MAX_DESCENDANTS=256
 
@@ -106,12 +123,14 @@ def child_exited(process):
     return result is not None
 
 
-def wait_exited(process,seconds=REAP_SECONDS):
+def wait_exited(process,seconds=REAP_SECONDS,refresh=lambda:None):
+    """Wait for our child's exit without collecting it; call refresh on each pass."""
     deadline=time.monotonic()+seconds
-    while not child_exited(process):
+    while True:
+        refresh()
+        if child_exited(process):return True
         if time.monotonic()>=deadline:return False
         time.sleep(.02)
-    return True
 
 
 def kill_descendants(descendants):
@@ -132,6 +151,10 @@ def signal_owned_group(process,creation_time,descendants=()):
     reach the rest of its group. A collected child is never signalled.
     """
     if process.returncode is not None:return 'already_collected'
+    # Before any signal, establish that the PID is still our uncollected child
+    # (live, or a zombie only we can collect). One collected by another waiter
+    # raises here, so its reusable number is never signalled (fail closed).
+    child_exited(process)
     try:
         if creation_time is not None and psutil.Process(process.pid).create_time()!=creation_time:return 'ownership_unverified'
     except psutil.NoSuchProcess:pass
@@ -158,11 +181,15 @@ def group_alive(leader,descendants=()):
 
 
 def reap_owned_group(process,creation_time,descendants,seconds=REAP_SECONDS):
-    """After an uncollected exit: signal the group and descendants until none is alive."""
+    """After an uncollected exit: signal the group and descendants until none is alive.
+
+    descendants is a set of (pid, creation time) or a callable that records and
+    returns them again on each pass."""
     deadline=time.monotonic()+seconds
     while True:
-        signal_owned_group(process,creation_time,descendants)
-        if not group_alive(process.pid,descendants):return True
+        current=descendants() if callable(descendants) else descendants
+        signal_owned_group(process,creation_time,current)
+        if not group_alive(process.pid,current):return True
         if time.monotonic()>=deadline:return False
         time.sleep(.02)
 
@@ -332,7 +359,8 @@ class ProductWorker:
             node=os.fstat(fd)
             if not stat.S_ISREG(node.st_mode) or node.st_nlink!=1 or node.st_uid!=os.getuid():
                 raise ValueError('native ownership lock is not a private regular file')
-            fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:raise ModelSlotBusy() from None
             self.lock_fd=fd
         except BaseException:
             os.close(fd);raise
@@ -416,6 +444,16 @@ class ProductWorker:
             self.samples.append({'seconds':now-self.started,'rss_bytes':rss})
             if len(self.samples)>15000:del self.samples[0]
         self._check_disk()
+
+    def _descendants_now(self):
+        """At teardown, under the lifecycle lock: record descendants again and
+        return them. The child must still be ours and uncollected (or this
+        raises), and the watchdog's descendant limit does not stop teardown."""
+        child_exited(self.process)
+        try:self._record_descendants()
+        except RuntimeError as error:
+            if str(error)!='native descendant limit':raise
+        return frozenset(self._descendants)
 
     def _record_descendants(self):
         try:children=psutil.Process(self.process.pid).children(recursive=True)
@@ -557,9 +595,13 @@ class ProductWorker:
         with self._lifecycle_lock:
             if self.closed:return
             if self.process is not None and self.process.returncode is None:
-                descendants=frozenset(self._descendants)
-                if force:self.signal_outcome=signal_owned_group(self.process,self.creation_time,descendants)
-                if not wait_exited(self.process):
+                # Record descendants again just before signalling and on each
+                # pass of the waits: a grandchild that left the group with
+                # setsid() between two watchdog samples is still the worker's
+                # child while the worker lives.
+                descendants=self._descendants_now
+                if force:self.signal_outcome=signal_owned_group(self.process,self.creation_time,descendants())
+                if not wait_exited(self.process,refresh=descendants):
                     self.write_receipt()
                     raise RuntimeError('owned child exit unconfirmed')
                 # The child has exited but is not collected, so its group is

@@ -232,7 +232,6 @@ def _recording(monkeypatch):
     return seen
 
 
-@pytest.mark.serial
 @needs_optional_runtime
 def test_evaluator_launch_carries_the_profile_inline(injected_lifecycle, tmp_path, monkeypatch):  # noqa: F811
     from modellab.tuning import chat_evaluation as e
@@ -244,7 +243,6 @@ def test_evaluator_launch_carries_the_profile_inline(injected_lifecycle, tmp_pat
     assert argv[:2] == ['/usr/bin/sandbox-exec', '-p'] and argv[2].encode() == recorded
 
 
-@pytest.mark.serial
 @needs_measured_mac
 @needs_optional_runtime
 def test_device_probe_launch_carries_the_profile_inline(injected_lifecycle, tmp_path, monkeypatch):  # noqa: F811
@@ -312,3 +310,141 @@ def test_replies_are_read_when_pipe_descriptors_exceed_fd_setsize(tmp_path, name
                 stream.close()
     finally:
         resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
+
+
+# A child collected by someone else ---------------------------------------------
+
+def _collected_elsewhere():
+    """A harmless child in its own session, collected behind its Popen's back."""
+    child = subprocess.Popen([sys.executable, '-c', 'pass'], start_new_session=True)
+    created = psutil.Process(child.pid).create_time()
+    os.waitpid(child.pid, 0)
+    assert child.returncode is None
+    return child, created
+
+
+@pytest.mark.parametrize('name', ('gpt2_product', *PILOTS))
+def test_a_child_collected_elsewhere_is_never_signalled(name, monkeypatch):
+    """Once another waiter has collected the child its process ID (and group
+    ID) can be reused, so no signal may go to that number: teardown takes the
+    unknown path, fail closed, before sending anything."""
+    from test_gpt2_product_sandbox import supervisor
+    module = supervisor() if name == 'gpt2_product' else pilot(name)
+    child, created = _collected_elsewhere()
+    sent = []
+    monkeypatch.setattr(module.os, 'killpg', lambda *a: sent.append(('killpg', *a)))
+    monkeypatch.setattr(module, 'kill_descendants', lambda *a: sent.append(('descendants', *a)))
+    with pytest.raises(RuntimeError, match='collected elsewhere'):
+        module.signal_owned_group(child, created, ((1, 0.),))
+    with pytest.raises(RuntimeError, match='collected elsewhere'):
+        module.reap_owned_group(child, created, ((1, 0.),), seconds=.1)
+    assert sent == []
+
+
+def test_qwen_supervisor_never_signals_a_child_collected_elsewhere(monkeypatch):
+    import threading
+    sys.path.insert(0, str(ROOT / 'examples/standard_tools'))
+    try:
+        from qwen_examples import supervision
+    finally:
+        sys.path.pop(0)
+    child, created = _collected_elsewhere()
+    native = object.__new__(supervision.NativeSupervisor)
+    native.process, native.creation_time, native.reaped = child, created, False
+    native.descendants, native.failure = {(1, 0.)}, None
+    native._state, native._lifecycle = threading.RLock(), threading.RLock()
+    sent = []
+    monkeypatch.setattr(supervision.os, 'killpg', lambda *a: sent.append(a))
+    monkeypatch.setattr(native, '_kill_descendants', lambda: sent.append('descendants'))
+    native._kill()
+    assert sent == [] and native.failure == 'RuntimeError'
+    with pytest.raises(RuntimeError, match='collected elsewhere'):
+        native._exited()
+
+
+# Descendants recorded again at teardown ------------------------------------------
+
+@pytest.mark.parametrize('name', ('gpt2_product', *PILOTS))
+def test_setsid_grandchild_made_between_samples_is_killed_while_the_worker_lives(tmp_path, name):
+    """A grandchild that calls setsid() leaves the group, but stays the worker's
+    child until the worker exits. Teardown records descendants again just
+    before it signals and on each pass of its wait, so one that no watchdog
+    sample saw is still found while the worker is alive. What can still escape:
+    one created and detached after the last record, or one already re-parented
+    because the worker exited first (test_setsid_grandchild_never_sampled_survives_the_job)."""
+    import threading
+    from test_gpt2_product_sandbox import idle_worker as product_worker, supervisor
+    if name == 'gpt2_product':
+        w = product_worker(supervisor(), tmp_path, 'setsid', watchdog=False)
+    else:
+        w = idle_worker(pilot(name), tmp_path, 'setsid')
+    # Stand in for "between two samples": nothing records descendants until teardown.
+    real, caller, teardown = w._record_descendants, threading.current_thread(), []
+    w._record_descendants = lambda: real() if teardown and threading.current_thread() is caller else None
+    pid = w.command('probe', {})['grandchild']
+    created = psutil.Process(pid).create_time()
+    try:
+        deadline = time.monotonic() + 3
+        while os.getpgid(pid) == w.process.pid and time.monotonic() < deadline:
+            time.sleep(.02)
+        assert os.getpgid(pid) == pid and not w._descendants
+        assert w.process.poll() is None  # the worker is still alive at teardown
+        teardown.append(True)
+        w.abort()
+        assert (pid, created) in w._descendants
+        assert wait_dead(pid, created)
+    finally:
+        w.abort()
+        if alive(pid, created):
+            os.kill(pid, 9)
+
+
+# The model slot held by someone else ----------------------------------------------
+
+@pytest.mark.parametrize('name', ('gpt2_product', *PILOTS))
+def test_a_held_model_slot_is_refused_with_a_clear_message(tmp_path, name, monkeypatch):
+    """A native lock still held (by another native job, or by a grandchild an
+    earlier job left behind) was a bare BlockingIOError. It now says what holds
+    the slot and what the person can do, and leaves no descriptor behind."""
+    import fcntl
+    from test_gpt2_product_sandbox import supervisor
+    module = supervisor() if name == 'gpt2_product' else pilot(name)
+    monkeypatch.setattr(module.tempfile, 'gettempdir', lambda: str(tmp_path))
+    holder = os.open(tmp_path / f'modellab-chat-native-{os.getuid()}.lock', os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        before = len(os.listdir('/dev/fd'))
+        w = object.__new__(module.ProductWorker if name == 'gpt2_product' else module.NativeWorker)
+        w.lock_fd = None
+        with pytest.raises(module.ModelSlotBusy) as caught:
+            w._acquire_model_slot()
+        assert w.lock_fd is None and len(os.listdir('/dev/fd')) == before
+        error = caught.value
+        assert error.code == 'model_slot_busy'
+        assert str(error) == error.message
+        assert 'Another local model job, or a process left running by an earlier one' in error.message
+        assert 'Wait for it to finish, or restart the lab' in error.message and 'restarting the computer' in error.hint
+    finally:
+        os.close(holder)
+
+
+def test_a_held_model_slot_reaches_a_chat_run_as_its_message_and_hint(tmp_path, monkeypatch):
+    from modellab.errors import LabError
+    from modellab.training.worker import error_info
+    module = pilot('chat')
+    error = module.ModelSlotBusy()
+    assert isinstance(error, LabError) and error.status == 409
+    assert error_info(error) == {'code': 'model_slot_busy', 'message': error.message, 'hint': error.hint}
+
+
+def test_a_held_model_slot_reaches_a_gpt2_job_and_run(monkeypatch):
+    from modellab.fine_tuning.gpt2_assets import refusal_reason
+    from modellab.fine_tuning.gpt2_training import failure_info
+    from test_gpt2_product_sandbox import supervisor
+    error = supervisor().ModelSlotBusy()
+    reason = refusal_reason(error)
+    assert reason.code == 'model_slot_busy'
+    assert reason.message == f'{error.message} {error.hint}'
+    assert failure_info(error) == {'code': 'model_slot_busy', 'message': error.message, 'hint': error.hint}
+    assert failure_info(RuntimeError('other'))['code'] == 'gpt2_training_failed'
+    assert failure_info()['code'] == 'gpt2_training_failed'

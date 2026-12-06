@@ -92,7 +92,7 @@ def test_model_slot_stays_owned_until_child_reaped(tmp_path,monkeypatch):
     try:
         first._release_model_slot()
         second=object.__new__(p.NativeWorker);second.lock_fd=None
-        with pytest.raises(BlockingIOError):second._acquire_model_slot()
+        with pytest.raises(p.ModelSlotBusy):second._acquire_model_slot()  # a held slot says so
         child.terminate();child.wait(timeout=2)
         second._acquire_model_slot();second._release_model_slot()
     finally:
