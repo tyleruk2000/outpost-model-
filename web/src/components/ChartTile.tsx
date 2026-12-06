@@ -9,7 +9,7 @@
  * heading inside its chart) opens it and moves focus there before the browser paints.
  */
 
-import { type ReactNode, useId, useLayoutEffect, useState } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { formatValue, type Point } from "./chart";
 import "./ChartTile.css";
@@ -47,6 +47,22 @@ export function ChartTile({ id, title, value, summary, picture, anchors = [], ex
     setSeen(location.hash);
     if (named && !open) setOpen(true);
   }
+  // A link on this page to an address it already shows (closed since, say) changes no
+  // address, so nothing above sees it: catch the click itself and open the tile.
+  const names = [id, ...anchors].join(" ");
+  const hash = useRef(location.hash);
+  hash.current = location.hash;
+  useEffect(() => {
+    const wanted = new Set(names.split(" ").map((name) => `#${name}`));
+    const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest("a[href^='#']") : null;
+      const href = link?.getAttribute("href");
+      if (href && wanted.has(href) && href === hash.current) setOpen(true);
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [names]);
   const bodyId = useId();
   const toggleId = `${id}-toggle`;
   // Focus the place the link named once the tile is open, before paint, so the keyboard carries on from there.

@@ -64,4 +64,21 @@ describe("ChartTile", () => {
     tile("/#learning-rate");
     expect(screen.getByRole("button", { name: /^Learning rate/ })).toHaveAttribute("aria-expanded", "true");
   });
+
+  it("opens again from a link to the address already shown, after it was closed", async () => {
+    renderWithApp(<>
+      <a href="#learning-rate-detail">See the full chart</a>
+      <ChartTiles label="Everything else this run recorded">
+        <ChartTile id="learning-rate" title="Learning rate" value="0.0003" summary="The multiplier." anchors={["learning-rate-detail"]}>
+          <h2 id="learning-rate-detail" tabIndex={-1}>The full chart</h2>
+        </ChartTile>
+      </ChartTiles>
+    </>, { path: "/#learning-rate-detail" });
+    const toggle = screen.getByRole("button", { name: /^Learning rate/ });
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(screen.getByRole("link", { name: "See the full chart" }));
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("heading", { name: "The full chart" })).toHaveFocus();
+  });
 });
