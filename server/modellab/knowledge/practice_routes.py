@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from hashlib import sha256
 import json
+import re
 from pathlib import Path
 from time import monotonic
 from uuid import uuid4
@@ -121,6 +122,38 @@ def practice_saved(identifier: EvidenceId, request: Request):
     return _read(request.app.state.knowledge.data_dir, identifier)
 
 
+_ATTEMPT = re.compile(r"[0-9a-f]{32}")
+
+
+def saved_attempts(data) -> list[dict]:
+    """Every saved practice attempt, newest first: its id, kind, question, time and size.
+    A file that cannot be verified is still listed (as damaged), so it can be deleted."""
+    found = []
+    try:
+        with _store(data) as folder:
+            names = [name for name in folder.names() if name.endswith(".json") and _ATTEMPT.fullmatch(name[:-5])]
+            sizes = {name: folder.size(name) for name in names}
+    except FileNotFoundError:
+        return []
+    for name in names:
+        identifier = name[:-5]
+        row = {"id": identifier, "kind": None, "case_id": None, "question": None, "created_at": None,
+               "bytes": sizes[name], "damaged": False}
+        try:
+            record = _read(data, identifier)
+            case = record["evidence"]["search"]["case"]
+            row.update(kind=record["kind"], case_id=case["id"], question=case["question"], created_at=record["created_at"])
+        except (LabError, KeyError, TypeError):
+            row["damaged"] = True
+        found.append(row)
+    return sorted(found, key=lambda row: (row["created_at"] or "", row["id"]), reverse=True)
+
+
+def practice_list(request: Request):
+    """List the saved practice attempts without opening a model."""
+    return saved_attempts(request.app.state.knowledge.data_dir)
+
+
 def practice_search(body: PracticeCase, request: Request):
     """Run and save exact ranks for one chosen authored question."""
     service = request.app.state.knowledge
@@ -163,7 +196,7 @@ def practice_answer(body: PracticeAnswer, request: Request):
 def add_practice_routes(router: APIRouter):
     """Register the fixed lesson ahead of the general evidence routes."""
     for leaf, handler, method in (
-        ("", practice_cases, "GET"), ("/example", practice_example, "GET"),
+        ("", practice_cases, "GET"), ("/example", practice_example, "GET"), ("/saved", practice_list, "GET"),
         ("/saved/{identifier}", practice_saved, "GET"), ("/search", practice_search, "POST"),
         ("/preview", practice_preview, "POST"), ("/answer", practice_answer, "POST"),
     ):
