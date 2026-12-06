@@ -1365,8 +1365,9 @@ Source: Qwen Team, "Qwen3 Technical Report", 2025, section 4.3
 
 The text a thinking model writes before its answer, returned by Ollama as
 `message.thinking`, apart from the answer in `message.content`. It is output generated
-like the answer, not a record of the model's internal calculation, and it can give a
-reason that was not the real one. Sources: Ollama documentation, Thinking
+like the answer, not a record of the model's internal calculation. Studies of
+written-out reasoning found it can misstate the real reason for an answer (Turpin and
+others, 2023, on chain-of-thought prompting). Sources: Ollama documentation, Thinking
 (https://docs.ollama.com/capabilities/thinking); Turpin et al., "Language Models Don't
 Always Say What They Think", 2023 (https://arxiv.org/abs/2305.04388).
 

@@ -42,7 +42,7 @@ you ask for them with `uv run pytest -m slow`. One test makes a real local Ollam
 generate (the thinking lesson's `qwen3:0.6b` check in `server/tests/test_thinking_runs.py`);
 it is skipped, contacting nothing, unless you set `MODELLAB_TEST_REAL_OLLAMA=1`. With the
 variable set it asks the Ollama at `http://127.0.0.1:11434` whether `qwen3:0.6b` is
-installed, skips with the reason if not, and otherwise runs both questions:
+installed, skips with the reason if not, and otherwise asks one question with thinking on and off:
 `MODELLAB_TEST_REAL_OLLAMA=1 uv run pytest tests/test_thinking_runs.py -k real -n 0`.
 Other tests that need something only some machines have skip with the reason
 (`server/tests/prerequisites.py`). pytest itself sets no time limit; on

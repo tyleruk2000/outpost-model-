@@ -10,7 +10,7 @@ const question = { id: "multiply", kind: "arithmetic", text: "What is 17 multipl
   expected: "408", check: { type: "last_number", rule: "Right when the last number in the answer is 408." },
   why: "Synthetic fixture question." };
 const overview = (runs: unknown[]) => ({ questions: [question], settings: { max_new_tokens: 2048, num_ctx: 4096, seed: 1 }, runs,
-  active: null, marks: { is_think_set: "Set when think was sent.", think_value: "The value of think.", think_switch: "Added when on.",
+  runs_total: runs.length, active: null, marks: { is_think_set: "Set when think was sent.", think_value: "The value of think.", think_switch: "Added when on.",
     no_think: "Added when off.", think_tag: "Opens thinking.", think_end: "Closes thinking.", earlier_thinking: "Earlier thinking." } });
 const connection = { version: "fixture", endpoint: "http://127.0.0.1:11434", local_only_attested: true, listing_truncated: false,
   models: [{ model: "fixture:thinking", digest, architecture: "qwen3", capabilities: ["completion", "thinking"], context_length: 40960,
@@ -76,7 +76,7 @@ async function fake(page: Page, baseURL: string, { ollamaDown = false } = {}) {
 
 for (const theme of ["Light", "Dark"] as const) {
   for (const width of [390, 1280]) {
-    test(`thinking on and off with a fake Ollama at ${width}px in ${theme.toLowerCase()}`, async ({ page, baseURL }) => {
+    test(`thinking on and off against a fake /api/thinking at ${width}px in ${theme.toLowerCase()}`, async ({ page, baseURL }) => {
       const errors: string[] = [];
       page.on("pageerror", error => errors.push(error.message));
       const posts = await fake(page, baseURL!);
@@ -110,7 +110,7 @@ for (const theme of ["Light", "Dark"] as const) {
   }
 }
 
-test("says so on screen when Ollama is not running", async ({ page, baseURL }) => {
+test("says so on screen when the fake /api/thinking reports Ollama not running", async ({ page, baseURL }) => {
   await fake(page, baseURL!, { ollamaDown: true });
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto("/knowledge/thinking");

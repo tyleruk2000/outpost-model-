@@ -26,10 +26,12 @@ chat template. Source: Qwen Team, "Qwen3 Technical Report", 2025, abstract and s
 
 The thinking section is **output**. The model writes it with the same weights and the
 same next-token calculation as the answer. It is not a record of the calculation inside
-the model, and it can give a reason that was not the real one: Turpin and others found
-that chain-of-thought explanations "can systematically misrepresent the true reason for
-a model's prediction". Source: Turpin et al., "Language Models Don't Always Say What They
-Think", 2023 (https://arxiv.org/abs/2305.04388). The lab shows what the model wrote and
+the model. Studies of written-out reasoning found it can misstate the real reason for an
+answer: Turpin and others, studying chain-of-thought explanations from prompted models
+given inputs with an added bias, found such explanations "can systematically
+misrepresent the true reason for a model's prediction". They studied prompted models,
+not models trained to think. Source: Turpin et al., "Language Models Don't Always Say
+What They Think", 2023 (https://arxiv.org/abs/2305.04388). The lab shows what the model wrote and
 whether its answer was right; it cannot show why.
 
 ```mermaid
@@ -66,11 +68,21 @@ the model was trained to answer straight away after one. The Qwen3 report descri
 `/think` and `/no_think` flags and says replies trained without thinking keep an empty
 thinking block (section 4.3).
 
-Ollama does not return the text it built. The lab writes it out for this one template
-(`server/modellab/thinking/template.py`, `render_prompt`). On 6 December 2026, with Ollama
-0.40.16, that written-out text sent to `/api/generate` in raw mode gave the same
-`prompt_eval_count` as the chat request, with thinking on and with it off. An equal
-count is evidence for the rendering, not proof of every character.
+Ollama does not return the text it built. The lab writes it out from its copy of this one
+template (`server/modellab/thinking/template.py`, `render_prompt`). On 6 December 2026,
+with Ollama 0.40.16, that written-out text sent to `/api/generate` in raw mode gave the
+same `prompt_eval_count` as the chat request, with thinking on and with it off. An equal
+count supports the rendering but does not prove every character: the same text with an
+extra blank line before `<|im_start|>assistant` also gave the same count.
+
+A stronger check you can make yourself, without changing how Ollama runs: send the
+lab's text to `/api/generate` with `"raw": true` and the same `options` (including
+`seed`) as the chat request, then compare the reply word for word with the chat reply.
+Measured on this machine on 6 December 2026 (Ollama 0.40.16, `qwen3:0.6b`, 40 output
+tokens, the pens question): the lab's text gave the same reply as the chat request with
+thinking on and with it off, and the text with the extra blank line gave a different
+reply both ways. Matching replies are stronger evidence than matching counts,
+but still not proof: two slightly different prompts could give the same reply.
 
 ## What is measured, and where it comes from
 
@@ -81,8 +93,23 @@ count is evidence for the rendering, not proof of every character.
 | Output tokens | Ollama's `eval_count`: one count for thinking and answer together |
 | Thinking and answer pieces | The lab counts the streamed lines carrying each kind of text |
 | Time to first piece, to first answer piece, total | The lab's clock from sending the chat request |
+| Prompt tokens read from cache | Ollama's `prompt_eval_cached_count`, part of `prompt_eval_count`; seen in Ollama 0.40.16 and shown as not reported when absent |
 | Durations for loading, reading the prompt and generating | Ollama's `load_duration`, `prompt_eval_duration`, `eval_duration`, `total_duration`, in nanoseconds |
-| Right or wrong | The question's written rule applied to the answer text only |
+| Right, wrong, could not check or cut off | The question's rule applied to the answer text only (`server/modellab/thinking/checks.py`); the screen shows the rule as the code writes it |
+
+The lab's clock starts when it sends the chat request, so its times include any time
+Ollama spent loading the model and reading the prompt. The screen shows Ollama's
+`load_duration` and flags a run where loading was a quarter or more of the lab's time
+as one that "included loading the model". Ollama can also reuse a prompt it read
+before: on this machine, the same short prompt sent twice gave a
+`prompt_eval_cached_count` of 3 the first time and 18 of 19 the second. So "reading the
+prompt" times are not comparable between a first and a later run.
+
+The check reads only the answer. It prefers a marked final answer (`\boxed{…}`, a line
+starting "Answer:", or bold text), compares numbers by value, and does not read number
+words. When its rule cannot pick one answer, the verdict is "could not check" with the
+reason, and a reply that Ollama stopped at the output limit is shown as cut off rather
+than checked. The answer text is always shown beside the verdict.
 
 Ollama documents `eval_count` as the "number of tokens in the response" and all
 durations in nanoseconds. Source: Ollama API reference
@@ -128,7 +155,7 @@ are evaluated on thousands of tasks, not five questions. Applications choose whe
 show the thinking, and can limit it: the Qwen3 report describes a thinking budget that
 stops the thinking at a set length and asks the model to answer from what it has
 (section 4.3). The lab uses only on and off, with a fixed limit of 2,048 output tokens
-for the whole reply; a run that reaches it is marked as cut off.
+for the whole reply; a run that reaches it is marked as cut off and not checked.
 
 ## Common misunderstandings
 
@@ -138,5 +165,6 @@ for the whole reply; a run that reaches it is marked as cut off.
   way. Off changes the prompt so the reply starts after an empty thinking section.
 - **"Thinking is free."** Every thinking token is generated like an answer token: it
   costs output tokens, time and room in the context window.
-- **"Thinking always helps."** For a fact recalled in one step it only adds tokens and
-  time; on some questions a small model thinks at length and is still wrong.
+- **"Thinking always helps."** For a fact recalled in one step it is not expected to help,
+  and it adds tokens and time; on some questions a small model thinks at length and is
+  still wrong.
