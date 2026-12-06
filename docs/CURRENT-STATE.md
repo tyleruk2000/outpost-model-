@@ -128,8 +128,10 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   checks pasted or uploaded examples line by line, shows their chat-template text and
   saves them, privately by default. Preparing them with the real tokeniser works only in
   a separate practice lab the owner makes and switches on
-  (`MODELLAB_QWEN_PREPARATION=1`); everywhere else the page lists the reasons. Training
-  on them is not built ([own chat examples for Qwen](own-qwen-examples.md)).
+  (`MODELLAB_QWEN_PREPARATION=1`); everywhere else the page lists the reasons. In that
+  lab a short training on a completed preparation also runs (12 updates of the chat
+  lesson's recipe, measured at 42.6 seconds on this Mac); comparing held-back replies
+  and exporting such a run are not built ([own chat examples for Qwen](own-qwen-examples.md)).
 - **A tuned chat model, exported to Ollama.** Three steps for one saved step of a chat
   lesson run, all writing into `<data>/chat-export/<run>/step-<n>/`. Merge and convert are
   Terminal commands, not buttons, until locked-file changes add an export role (the

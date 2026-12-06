@@ -141,6 +141,57 @@ environment is missing, the code changed since the practice lab was made, or the
 copy is not verified yet. `MODELLAB_QWEN_PREPARATION` must be `0` or `1`; any other
 value stops the lab from starting.
 
+## Training a small adapter on your examples
+
+Once a preparation is completed, **Start short training** (step 5 on the page) trains
+a new adapter on its training rows (`server/modellab/fine_tuning/qwen_training.py`).
+It uses the chat lesson's recipe unchanged (`runtime/chat_tuning/policy.json`): a
+[LoRA](glossary.md#lora-low-rank-adaptation) adapter of rank 8, alpha 16, no
+dropout, on the query and value matrices of all 28 layers (1,146,880 trainable
+numbers), 32-bit floats on the CPU, the base model frozen;
+[AdamW](glossary.md#adamw) at learning rate 0.0002 with weight decay 0.01 and no
+learning-rate schedule, the gradient norm clipped to 1.0, seed 0, batch size 1. It makes
+12 updates, one row each, cycling through the training rows in file order, and
+saves the adapter (with the optimiser's state from update 1 on) after updates 0, 1,
+4, 8 and 12. Each update's [loss](glossary.md#loss) is the mean over the answer
+tokens and the end marker only.
+
+The training runs as one more process inside the same sandbox as preparation. It
+gets the receipt of its rows, the prepared rows, an identity record and a copy of the
+verified weights, and may write only its fixed output names. The lab hashes its own
+copy of the weights (`model.safetensors`) before and after; the process checks that
+the frozen base weights are unchanged when it closes. Every update's loss appears on
+the page as it arrives. **Stop training** ends the run after the update under way,
+keeps the saves already made and records the run as stopped. When the run is saved,
+the page reads each save again from its bytes alone: the file's header, the run
+identity it names and its tensor list. That check does not run the model.
+
+The same switch and practice lab turn training on as preparation (below); there is
+no second switch.
+
+Measured on this lab's development Mac (Apple M2 Max, 32 GiB, macOS 15.6.1, CPU) on
+6 December 2026 with `server/tests/test_qwen_examples_train_real.py`
+(`MODELLAB_TEST_QWEN_TRAIN=1`), which prepares five authored rows (two training
+rows) and trains through the page's own routes, twice:
+
+- From Start to a saved run: 507.9 seconds on the first run, when the lab checked
+  the whole operation (current permission and inputs) after every block it hashed of
+  the 1.5 GB weights file (64 KiB or 1 MiB); 42.6 seconds once those checks ran every
+  64 MiB. Each update took 0.52 to 0.69 seconds.
+- Loss at updates 1 to 12: 0.3966, 0.1914, 0.0334, 0.0260, 0.0053, 0.0037, 0.0013,
+  0.0017, 0.0003, 0.0011, 0.0001, 0.0008. Near zero means the adapter now gives the
+  two training answers a very high probability, token by token; with two rows this
+  shows the training runs, not that replies to other questions changed.
+- Gradient norm before clipping at update 1: 6.906 (clipped to 1.0).
+- Saves: 4,620,152 bytes at update 0 (adapter only); about 13.8 MB at the others
+  (adapter and optimiser state).
+- The weights file's SHA-256 equalled the recorded one before and after both runs,
+  and both runs gave the same adapter digest.
+
+Not built yet for your own examples: comparing the base and the trained adapter's
+replies on your held-back rows, continuing a stopped run, deleting one run (Delete
+lab data removes them all), and exporting the adapter for Ollama.
+
 ### What the sandbox does not stop
 
 `sandbox-exec` is marked deprecated in its own manual page on macOS 15.6.1. The
@@ -161,5 +212,6 @@ the real-tokeniser test compares against), and −100 is the default value PyTor
 cross-entropy loss ignores. What is the lab's own choice, and small on purpose: one
 fixed model (Qwen3-0.6B), single-turn rows with one or two passages, at most 128
 positions per row and 12 training rows, CPU only, two sandboxed processes per
-preparation, and every row checked and shown. How large pipelines elsewhere tokenise
+preparation and one per training run, 12 updates whatever the number of rows, and
+every row checked and shown. How large pipelines elsewhere tokenise
 and batch their data was not measured here.

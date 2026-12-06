@@ -28,6 +28,19 @@ export type PreparationStatus = {
   maximum_preview_rows: number;
 };
 export type PreparationInfo = { operation_id: string; state: PreparationState; job_state: string | null; preparation_revision: string | null; failure?: { code: string; message: string } | null };
+export type TrainingUpdate = { step: number; loss: number; gradient_norm_before_clip: number; target_tokens: number; seconds: number };
+export type SavedStep = { sha256: string; bytes: number };
+export type Reopened = { ok: boolean; step?: number; adapter_tensors?: number; adapter_elements?: number; optimiser_tensors?: number; bytes?: number; sha256?: string };
+export type TrainingRun = {
+  preparation_id: string; stopped: boolean; updates: (TrainingUpdate & { row_id: string; input_tokens: number; sha256: string })[];
+  saves: Record<string, SavedStep>; base: { file: string; expected_sha256: string; before_sha256: string; after_sha256: string };
+  frozen_parameters_digest: string; adapter_digest: string; planned_updates: number; train_rows: number;
+};
+export type TrainingInfo = {
+  operation_id: string; state: PreparationState; job_state: string | null; progress: TrainingUpdate[]; stop_requested: boolean;
+  failure?: { code: string; message: string } | null; run: TrainingRun | null; reopened: Record<string, Reopened> | null;
+};
+export type TrainingStatus = { switch: boolean; available: boolean; reasons: Reason[]; runs: { operation_id: string; state: string; preparation_revision: string | null }[] };
 export type PreparedToken = { id: number; label: number; piece: string; bytes: string };
 export type PreparedRow = TemplateRow & { reason: string | null; assistant_start?: number; assistant_end?: number; tokens?: PreparedToken[] };
 export type PreparedPage = {
@@ -123,6 +136,11 @@ export const qwenExamplesApi = {
     call<{ operation_id: string; state: string }>(`${root}/preparation`, json(body, signal)),
   preparation: (operationId: string, signal?: AbortSignal) => call<PreparationInfo>(`${root}/preparation/${encodeURIComponent(operationId)}`, { signal }),
   stop: (operationId: string, signal?: AbortSignal) => call<PreparationInfo>(`${root}/preparation/${encodeURIComponent(operationId)}/stop`, json({}, signal)),
+  trainingStatus: (signal?: AbortSignal) => call<TrainingStatus>(`${root}/training`, { signal }),
+  train: (body: { preparation_id: string; examples_id: string; examples_revision: string; confirm_private: boolean; operation_id: string }, signal?: AbortSignal) =>
+    call<{ operation_id: string; state: string }>(`${root}/training`, json(body, signal)),
+  training: (operationId: string, signal?: AbortSignal) => call<TrainingInfo>(`${root}/training/${encodeURIComponent(operationId)}`, { signal }),
+  stopTraining: (operationId: string, signal?: AbortSignal) => call<TrainingInfo>(`${root}/training/${encodeURIComponent(operationId)}/stop`, json({}, signal)),
   rows: (operationId: string, body: { examples_id: string; expected_revision: string; confirm_private: boolean; operation_id: string; offset?: number }, signal?: AbortSignal) =>
     call<PreparedPage>(`${root}/preparation/${encodeURIComponent(operationId)}/rows`, json(body, signal)),
 };
