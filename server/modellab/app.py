@@ -46,7 +46,7 @@ from modellab.knowledge.ollama import OllamaProvider
 from modellab.knowledge.recovery import recover_attempts
 from modellab.knowledge.generation_types import Comparison
 from modellab.knowledge.retrieval_types import SearchReceipt
-from modellab.tuning import chat_assets_routes, chat_run_routes, chat_services
+from modellab.tuning import chat_assets_routes, chat_export_routes, chat_run_routes, chat_services
 from modellab.tuning.chat_services import close_assets as _close_chat_assets
 from modellab.tiny.routes import router as tiny_router
 from modellab.errors import LabError, install_error_handler
@@ -450,6 +450,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(native_fine_tuning_router)
     app.include_router(chat_assets_routes.router)
     app.include_router(chat_run_routes.router)
+    app.include_router(chat_export_routes.router)
     app.include_router(inspect_routes.router)
     app.include_router(model_state_routes.router)
     app.include_router(model_target_routes.router)
