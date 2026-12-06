@@ -236,18 +236,18 @@ export const ngramControls = {
   "ngram.draw.top_k": {
     kind: "setting",
     label: "Top-k",
-    short: "Keeps only the k tokens with the highest counts after this history and draws among them. Blank or 0 keeps every token.",
+    short: "Keeps the tokens counted at least as often as the k-th likeliest after this history and draws among them. Tokens tied with the k-th are all kept, so more than k can remain. Blank or 0 keeps every token.",
     up: "More tokens stay in the draw, including ones that only smoothing gave a chance. At V or more nothing is removed.",
-    down: "The draw stays among the most often seen continuations. 1 always takes the most counted token.",
+    down: "The draw stays among the most often seen continuations. 1 keeps the most counted token and any tied with it.",
     defaultValue: "Blank: every token is kept",
     defaultWhy: NO_REASON,
-    range: "Blank or a whole number from 0 to 8,192, the largest vocabulary an N-gram model may have (server/modellab/generation_limits.py NGRAM_LIMITS). Any number from V up keeps every token, as the line under the field says. Another value stays in the field with a message, and Continue text stays unavailable. Ties in count keep the lower IDs, so in a history never seen, where every count is 0, top-k keeps the k lowest IDs.",
+    range: "Blank or a whole number from 0 to 8,192, the largest vocabulary an N-gram model may have (server/modellab/generation_limits.py NGRAM_LIMITS). Any number from V up keeps every token, as the line under the field says. Another value stays in the field with a message, and Continue text stays unavailable. Tokens with the same count as the k-th are kept together, never split by their ID numbers, so in a history never seen, where every count is 0, top-k keeps every token.",
     term: "Top-k",
     measured: {
-      recorded: `A core run with an 8,192-entry constructed vocabulary took 0.383 s for 4,096 draws with every token kept and 0.893 s with top-k 40, excluding HTTP and rendering. Measured ${MACHINE}.`,
+      recorded: `A core run with an 8,192-entry constructed vocabulary took 0.383 s for 4,096 draws with every token kept and 0.893 s with top-k 40, excluding HTTP and rendering. Measured ${MACHINE}, before 6 Dec 2026, when top-k sorted every count; it now finds the k-th count with torch.topk and keeps ties, which has not been timed.`,
       where: `${GUIDE}: "Generating"`,
     },
-    source: "server/modellab/ngram/core.py continuation (stable argsort of counts)",
+    source: "server/modellab/ngram/core.py continuation (torch.topk of the counts; ties with the k-th kept)",
   },
   "ngram.draw.new_tokens": {
     kind: "setting",
