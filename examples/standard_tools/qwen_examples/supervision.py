@@ -367,7 +367,8 @@ class NativeSupervisor:
             interpreter_sha256=interpreter[str(resolved)], startup_sha256=hashlib.sha256(startup).hexdigest(),
             argv_revision=digest(self.argv), environment_revision=digest(self.env),
             deadline_ns=time.time_ns() + int(remaining * 1e9), request_bytes=MAX_REQUEST, reply_bytes=MAX_FRAME,
-            inherited=inherited)
+            inherited=inherited, reads_weights=not policy['tokeniser_only'],
+            weights_verified=execution.weights_verified)
         plan = LaunchDescription.from_record(self.plan_record)
         self.plan_revision = plan.revision
         raw_plan = canonical(self.plan_record)
@@ -386,7 +387,7 @@ class NativeSupervisor:
         owner.check()
         self.clock.check()
         # Durable intent before action: the marker names this exact plan/profile.
-        child.mark_launch_attempted(self.plan_revision, self.profile_revision)
+        child.mark_launch_attempted(self.plan_revision, self.profile_revision, self.plan_record['weights_verified'])
         with self._lifecycle:
             self.launch_state = 'attempted'
             # From here a raising Popen may have forked: unknown, fail closed.
@@ -752,7 +753,9 @@ class NativeSupervisor:
         child = self.child
         if not (child.launch_attempted and child.launch_durable and child.launch_record is not None
                 and child.launch_record['plan_revision'] == self.plan_revision
-                and child.launch_record['profile_revision'] == self.profile_revision):
+                and child.launch_record['profile_revision'] == self.profile_revision
+                and child.launch_record['weights_verified'] is self.plan_record['weights_verified']):
+
             raise RuntimeError('native_launch_unknown')
         try:
             self._release_lock()

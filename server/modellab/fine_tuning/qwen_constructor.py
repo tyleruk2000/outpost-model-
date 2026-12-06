@@ -165,12 +165,19 @@ def _role(records,children,op,cl,role,ordinal,summary):
     popen_called=terminal['outcome']=='child_exited'
     _require(type(terminal['return_code']) is int if popen_called else terminal['return_code'] is None)
     launch=records[f'{role}-launch.json']
-    _exact(launch,('version','owner_id','claim_sha256','binding_sha256','role','launch_attempted','plan_revision','profile_revision'))
+    _exact(launch,('version','owner_id','claim_sha256','binding_sha256','role','launch_attempted','plan_revision','profile_revision',
+                   'weights_verified'))
     _require(type(launch['version']) is int and launch['version']==1 and launch['owner_id']==cl['owner_id']
              and launch['claim_sha256']==digest(cl) and launch['binding_sha256']==digest(binding)
              and launch['role']==role and launch['launch_attempted'] is True
              and plan is not None and launch['plan_revision']==digest(plan)
              and launch['profile_revision']==plan['profile_revision'])
+    # The marker and the plan agree on whether the weights were verified, and a
+    # plan whose job reads the weights was never launched without that check.
+    _require(type(launch['weights_verified']) is bool and type(plan.get('weights_verified')) is bool
+             and type(plan.get('reads_weights')) is bool and launch['weights_verified'] is plan['weights_verified']
+             and (plan['weights_verified'] or not plan['reads_weights']))
+
     _supervisor(observed['supervisor'],op,role,popen_called)
     _require(terminal['supervisor_sha256']==digest(observed['supervisor'])
              and terminal['return_code']==observed['supervisor']['return_code']

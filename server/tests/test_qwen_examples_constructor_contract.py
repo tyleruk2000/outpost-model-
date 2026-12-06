@@ -58,7 +58,7 @@ def launch_plan(op,binding,role):
     plan=dict(version=1,protocol='qwen-examples-v1',role=role,device='cpu',
         operation_revision=digest(op),binding_revision=digest(binding),**execution(op),profile_revision=D,
         acceptance_session='a'*32,interpreter_sha256=D,startup_sha256=D,argv_revision=D,environment_revision=D,
-        deadline_ns=123456789,request_bytes=8192,reply_bytes=262144,
+        deadline_ns=123456789,request_bytes=8192,reply_bytes=262144,reads_weights=False,weights_verified=False,
         inherited=[dict(role=name,fd=i,device=1,inode=i+1,mode=mode)
             for i,(name,mode) in enumerate([('startup',0o100400),('job',0o40700),('input',0o40700),
               ('output',0o40700),('model',0o40700),('native_lock',0o100600)],3)])
@@ -73,7 +73,8 @@ def complete_one(op,cl,role,ordinal):
     child=dict(name='qwen-worker-'+child_id,device=1,inode=100+ordinal)
     binding=dict(version=1,owner_id=OWNER,claim_sha256=digest(cl),intent_sha256=digest(intent),role=role,child=child)
     plan=launch_plan(op,binding,role)
-    launch=dict(version=1,owner_id=OWNER,claim_sha256=digest(cl),binding_sha256=digest(binding),role=role,launch_attempted=True,plan_revision=digest(plan),profile_revision=D)
+    launch=dict(version=1,owner_id=OWNER,claim_sha256=digest(cl),binding_sha256=digest(binding),role=role,launch_attempted=True,plan_revision=digest(plan),profile_revision=D,weights_verified=False)
+
     supervisor=dict(version=1,kind='qwen_examples_prepare',role=role,operation_revision=digest(op),execution=execution(op),
                     launch_attempted=True,popen_called=True,child_exit_confirmed=True,return_code=0,profile_revision=D,plan_revision=digest(plan),commands_completed=True,output_sha256=D)
     ended=dict(version=1,owner_id=OWNER,claim_sha256=digest(cl),intent_sha256=digest(intent),binding_sha256=digest(binding),
@@ -230,4 +231,38 @@ def test_exited_child_receipt_must_say_popen_was_called():
     m=api();op,records,children=complete()
     children['qwen-worker-'+'1'*32]['supervisor']['popen_called']=False
     _resign(records,children)
+    with pytest.raises(ValueError):m.validate_ledger(op,records,children)
+
+
+def _rebind_plan(records,children,**changes):
+    """Change the first role's plan and re-point every record at its new digest,
+    so only the weights fields can make the ledger refuse."""
+    name='qwen-worker-'+'1'*32
+    plan=children[name]['plan'];plan.update(changes)
+    records['prepare-train-launch.json']['plan_revision']=digest(plan)
+    children[name]['supervisor']['plan_revision']=digest(plan)
+    _resign(records,children)
+
+
+@pytest.mark.parametrize('plan,marker,accepted',[
+    (dict(reads_weights=False,weights_verified=False),False,True),
+    (dict(reads_weights=False,weights_verified=True),True,True),
+    (dict(reads_weights=True,weights_verified=True),True,True),
+    (dict(reads_weights=True,weights_verified=False),False,False),
+    (dict(reads_weights=False,weights_verified=True),False,False),
+    (dict(reads_weights=False,weights_verified=False),True,False),
+    (dict(reads_weights=None,weights_verified=False),False,False)])
+def test_marker_and_plan_must_agree_on_verified_weights(plan,marker,accepted):
+    m=api();op,records,children=complete()
+    records['prepare-train-launch.json']['weights_verified']=marker
+    _rebind_plan(records,children,**plan)
+    if accepted:
+        assert m.validate_ledger(op,records,children)['outcome']=='completed'
+    else:
+        with pytest.raises(ValueError):m.validate_ledger(op,records,children)
+
+
+def test_marker_without_weights_field_is_refused():
+    m=api();op,records,children=complete()
+    records['prepare-train-launch.json'].pop('weights_verified')
     with pytest.raises(ValueError):m.validate_ledger(op,records,children)

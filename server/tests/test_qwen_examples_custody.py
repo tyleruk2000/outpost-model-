@@ -127,7 +127,7 @@ def test_launch_marker_without_returned_process_never_proves_teardown(service,mo
                 return original_fsync(fd)
             with monkeypatch.context() as patch:
                 patch.setattr(os,'fsync',sync)
-                child.mark_launch_attempted('a'*64,'b'*64)
+                child.mark_launch_attempted('a'*64,'b'*64,False)
             assert events==['file','directory']
             assert (root/'prepare-train-launch.json').is_file()
             with pytest.raises(RuntimeError):child.finish_without_launch()
@@ -176,7 +176,7 @@ def test_failed_binding_publication_cannot_reach_launch_or_terminal(service,monk
                 patch.setattr(LedgerFiles,'write',fail)
                 with pytest.raises(OSError):owner.begin_child('prepare-train')
             child=owner.children[0]
-            with pytest.raises((ValueError,RuntimeError)):child.mark_launch_attempted('a'*64,'b'*64)
+            with pytest.raises((ValueError,RuntimeError)):child.mark_launch_attempted('a'*64,'b'*64,False)
             with pytest.raises(RuntimeError):child.finish_without_launch()
             assert not child.settled()
     if owner is not None:

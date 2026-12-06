@@ -55,7 +55,7 @@ def test_launch_marker_prevents_no_launch_settlement_even_after_constructor_fail
             composite=m.create_owner(binding,registry,clock);child=composite.begin_child('prepare-train')
             with pytest.raises(ValueError):p.open_preparation(child,None,None)
             native=child.native_owners[0];assert native.settled_without_launch()
-            child.mark_launch_attempted('a'*64,'b'*64)
+            child.mark_launch_attempted('a'*64,'b'*64,False)
             assert not native.settled_without_launch()
             with pytest.raises(RuntimeError):child.finish_without_launch()
 
