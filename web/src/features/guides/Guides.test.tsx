@@ -65,6 +65,24 @@ it("opens known source and focuses the selected line", async () => {
   expect(summary.closest("details")).not.toHaveAttribute("open");
 });
 
+it("focuses the selected line in the same commit that shows it, before the browser paints", async () => {
+  // A MutationObserver callback runs as a microtask straight after React's commit, before
+  // the browser paints and before any later task. Focus set in a passive effect would
+  // land in a later task, after paint, and race whatever runs in between.
+  let focusedWhenShown: Element | null | undefined;
+  const observer = new MutationObserver(() => {
+    if (focusedWhenShown === undefined && document.getElementById("L8")) focusedWhenShown = document.activeElement;
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  try {
+    open("/guides/source/server/modellab/model/gpt.py#L8-L12");
+    await screen.findByRole("heading", { name: "gpt.py", level: 1 });
+  } finally {
+    observer.disconnect();
+  }
+  expect(focusedWhenShown).toBe(document.getElementById("L8"));
+});
+
 it("explains an unknown source path and links back to Guides", () => {
   open("/guides/source/server/modellab/config.py");
   expect(screen.getByText("Source unavailable")).toBeVisible();

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Link, useLocation } from "react-router";
 import type { GuideEntry } from "./catalogue";
 import { GuideMarkdown } from "./GuideMarkdown";
@@ -9,7 +9,10 @@ import { decode } from "./links";
 export function useReaderFocus(hash: string | undefined, page: string) {
   const reader = useRef<HTMLDivElement>(null);
   const { key } = useLocation();
-  useEffect(() => {
+  // A layout effect runs in the same commit that shows the page, before the browser
+  // paints, so the reader never sees the top of the page with focus on the body first,
+  // and nothing (a key press, a test's check) can run between the two.
+  useLayoutEffect(() => {
     const container = reader.current;
     const anchor = [...(container?.querySelectorAll<HTMLElement>("[id]") ?? [])]
       .find(element => element.id === hash);

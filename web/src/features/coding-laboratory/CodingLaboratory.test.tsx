@@ -1,19 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import example from "../../../../examples/coding-laboratory/tiny_model.py?raw";
 import { expectEveryControlExplained } from "../../test/explained";
 import { CodingLaboratory } from "./CodingLaboratory";
 
-// jsdom has no layout engine. CodeMirror measures text using the browser Range API.
-beforeAll(() => {
-  Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: () => [] });
-  Object.defineProperty(Range.prototype, "getBoundingClientRect", { configurable: true, value: () => new DOMRect() });
-});
-afterAll(() => {
-  Reflect.deleteProperty(Range.prototype, "getClientRects");
-  Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
-});
+// CodeMirror's Range geometry stubs are in src/test/setup.ts.
 
 const weightPreview = { shape: [4, 4], dtype: "torch.float32", values: Array(16).fill(0) };
 
