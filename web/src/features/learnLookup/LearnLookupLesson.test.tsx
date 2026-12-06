@@ -94,12 +94,17 @@ it("runs, shows the stage and saves; Stop is offered while it runs", async () =>
     [`${base}/runs/${record.id}`]: { body: record },
   });
   renderWithApp(<LearnLookupLesson />);
-  fireEvent.click(await screen.findByRole("button", { name: "Run the comparison" }));
+  const run = await screen.findByRole("button", { name: "Run the comparison" });
+  run.focus();
+  fireEvent.click(run);
   expect(await screen.findByText(/step 2 of 9: Training the base model on practice text \(3 of 3,000 updates\)/)).toBeVisible();
   // How long it has run so far, from the job's start, so the person can judge the wait.
   expect(screen.getByText(/^9\d s so far\./)).toBeVisible();
-  expect(screen.getByRole("button", { name: "Stop the comparison" })).toBeVisible();
+  // The pressed button is now disabled, so focus moves to Stop rather than falling to the page body.
+  expect(screen.getByRole("button", { name: "Stop the comparison" })).toHaveFocus();
   expect(await screen.findByText("Finished and saved", {}, { timeout: 3000 })).toBeVisible();
+  // Stop is gone with the run: focus moves to the outcome.
+  expect(screen.getByText("Finished and saved").closest("p")).toHaveFocus();
   expect(await screen.findByRole("table", { name: "Answers against snapshot 1" })).toBeVisible();
   const posts = calls.mock.calls.filter(([, init]) => init?.method === "POST");
   expect(posts).toHaveLength(1);

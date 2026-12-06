@@ -58,7 +58,9 @@ function Lesson({ overview }: { overview: Overview }) {
   const client = useQueryClient();
   const [jobId, setJob] = useState(overview.active?.id ?? "");
   const [chosen, setChosen] = useState("");
-  const start = useMutation({ mutationFn: (seed: number) => startRun(seed), onSuccess: job => { setJob(job.id); client.setQueryData(["learnLookup", "job", job.id], job); } });
+  // A run started here takes focus to its Stop button: the pressed button is disabled while it runs.
+  const [startedHere, setStartedHere] = useState("");
+  const start = useMutation({ mutationFn: (seed: number) => startRun(seed), onSuccess: job => { setJob(job.id); setStartedHere(job.id); client.setQueryData(["learnLookup", "job", job.id], job); } });
   const job = useQuery({
     queryKey: ["learnLookup", "job", jobId], queryFn: () => readJob(jobId), enabled: !!jobId,
     refetchInterval: query => query.state.data && !["running", "stopping"].includes(query.state.data.state) ? false : 500,
@@ -118,7 +120,8 @@ function Lesson({ overview }: { overview: Overview }) {
         the answers depend on chance.</p>
       {start.isError && <ErrorState error={start.error} />}
       {job.isError && <ErrorState error={job.error} retry={() => void job.refetch()} />}
-      {job.data && <LiveJob job={job.data} overview={overview} lastMs={latest?.wall_ms} onStop={() => stop.mutate(job.data!.id)} stopping={stop.isPending} />}
+      {job.data && <LiveJob job={job.data} overview={overview} lastMs={latest?.wall_ms} onStop={() => stop.mutate(job.data!.id)} stopping={stop.isPending}
+        claimFocus={startedHere === job.data.id} />}
       {stop.isError && <ErrorState error={stop.error} />}
     </section>
 
@@ -271,13 +274,29 @@ function RunExplanation({ overview, lastMs }: { overview: Overview; lastMs?: num
   </>;
 }
 
-function LiveJob({ job, overview, lastMs, onStop, stopping }: { job: Job; overview: Overview; lastMs?: number; onStop: () => void; stopping: boolean }) {
+function LiveJob({ job, overview, lastMs, onStop, stopping, claimFocus }: {
+  job: Job; overview: Overview; lastMs?: number; onStop: () => void; stopping: boolean; claimFocus: boolean;
+}) {
   const running = job.state === "running" || job.state === "stopping";
+  const stopButton = useRef<HTMLButtonElement>(null);
+  const outcome = useRef<HTMLParagraphElement>(null);
+  const wasRunning = useRef(running);
+  // Before paint: Stop takes focus when this page started the run; when the run ends and
+  // Stop is gone, the outcome line takes it, so focus never falls to the page body.
+  useLayoutEffect(() => {
+    if (claimFocus && running) stopButton.current?.focus();
+  }, [claimFocus, job.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const ended = wasRunning.current && !running;
+    wasRunning.current = running;
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (ended && (claimFocus || lost)) outcome.current?.focus();
+  }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
   const index = overview.stages.indexOf(job.stage);
   // The job is read again every half second while it runs, so this stays current.
   const elapsed = Date.now() - Date.parse(job.started_at);
   return <div className="ll-live" role="status" aria-live="polite">
-    <p><strong>{job.state === "running" ? "Running" : job.state === "stopping" ? "Stopping" : job.state === "complete" ? "Finished and saved"
+    <p ref={outcome} tabIndex={-1}><strong>{job.state === "running" ? "Running" : job.state === "stopping" ? "Stopping" : job.state === "complete" ? "Finished and saved"
       : job.state === "stopped" ? "Stopped: nothing was saved" : "Failed"}</strong>
       {running && <> · step {countNumber(index)} of {overview.stages.length}: {STAGE_TITLES[job.stage] ?? job.stage}
         {job.total ? ` (${formatCount(job.done ?? 0)} of ${formatCount(job.total)} updates)` : ""}</>}</p>
@@ -286,7 +305,8 @@ function LiveJob({ job, overview, lastMs, onStop, stopping }: { job: Job; overvi
       {lastMs != null ? ` Your last comparison took ${ms(lastMs)} in all; training the base is most of it.` : " Training the base is most of the time."}</p>}
     {job.error && <ErrorState error={new ApiError({ status: 0, code: job.error.code, message: job.error.message, hint: job.error.hint })} />}
     {running && <Explained action="learnLookup.run.stop">
-      {control => <button {...control} type="button" className="button" disabled={stopping || job.state === "stopping"} onClick={onStop}>Stop the comparison</button>}
+      {control => <button {...control} ref={stopButton} type="button" className="button" aria-disabled={stopping || job.state === "stopping" || undefined}
+        onClick={() => { if (!stopping && job.state !== "stopping") onStop(); }}>Stop the comparison</button>}
     </Explained>}
   </div>;
 }
