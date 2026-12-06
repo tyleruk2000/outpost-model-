@@ -138,6 +138,17 @@ export function exactText(text: string): string {
   return JSON.stringify(text).replace(UNSEEN, (char) => `\\u${(char.codePointAt(0) ?? 0).toString(16).padStart(4, "0")}`);
 }
 
+const SPOKEN: Record<string, string> = { " ": "a space", "\n": "a new line", "\t": "a tab", "�": "no text: the unknown token or part of a character" };
+
+/**
+ * `exactText`, followed by a name in words when the token is one a newcomer cannot
+ * read from the quotes alone: `" " (a space)`, `"\n" (a new line)`. For sentences.
+ */
+export function spokenText(text: string): string {
+  const name = SPOKEN[text];
+  return name ? `${exactText(text)} (${name})` : exactText(text);
+}
+
 /** `text` with its whitespace made visible, as a token box shows it. */
 export function visibleText(text: string): string {
   return segments(text)

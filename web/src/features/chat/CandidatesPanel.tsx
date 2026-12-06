@@ -9,7 +9,7 @@ import { VisualReading } from "../../components/VisualReading";
 import { Explained } from "../../components/ControlHelp";
 import { BarList } from "../../components/BarList";
 import { formatCount, formatProbability } from "../../components/format";
-import { exactText, visibleText } from "../../components/TokenStrip";
+import { spokenText, visibleText } from "../../components/TokenStrip";
 import { rankOf, replyCount, type TokenRef, type Turn } from "./conversation";
 
 export interface CandidatesPanelProps {
@@ -42,7 +42,7 @@ export function CandidatesPanel({ turns, selection, onOpen }: CandidatesPanelPro
     body = (
       <>
         <h3 className="chat-side__subtitle">
-          Token {formatCount(step.index + 1)} of reply {formatCount(replyNumber)}: <code>{exactText(step.token.text)}</code>
+          Token {formatCount(step.index + 1)} of reply {formatCount(replyNumber)}: <code>{spokenText(step.token.text)}</code>
         </h3>
         <p className="chat-side__text">
           {step.sampling_evidence?.forced ? "This was a forced token: the choice was supplied explicitly, rather than drawn from these chances." : rank === null || prob === null

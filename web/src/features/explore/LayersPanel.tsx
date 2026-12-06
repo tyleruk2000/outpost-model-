@@ -10,7 +10,7 @@ import { BarList } from "../../components/BarList";
 import { ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
 import { formatRatio } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
-import { exactText, visibleText } from "../../components/TokenStrip";
+import { exactText, spokenText, visibleText } from "../../components/TokenStrip";
 import { formatCount } from "../../components/format";
 import { answerForms, stageLabel } from "./lens";
 import { formatPercent } from "./odds";
@@ -27,7 +27,7 @@ export function AnswerSentence({ chosen, answer: traced }: { chosen: Token | und
   const last = stages.length - 1;
   return (
     <>
-      The model's answer after {chosen ? <code>{exactText(chosen.text)}</code> : "the chosen token"} is <code>{exactText(answer.text)}</code> ({formatPercent(finalProb)}).{" "}
+      The model's answer after {chosen ? <code>{exactText(chosen.text)}</code> : "the chosen token"} is <code>{spokenText(answer.text)}</code>, at {formatPercent(finalProb)}.{" "}
       {forms === null
         ? null
         : forms === 0

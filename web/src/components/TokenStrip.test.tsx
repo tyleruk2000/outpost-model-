@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { TokenStrip, visibleText } from "./TokenStrip";
+import { spokenText, TokenStrip, visibleText } from "./TokenStrip";
 
 const tokens = [
   { id: 5, text: "Hi" },
@@ -239,5 +239,14 @@ describe("TokenStrip", () => {
     fireEvent.pointerEnter(boxes[3] as HTMLElement);
     expect(boxes[0]).not.toHaveAttribute("data-tip", "end");
     expect(boxes[3]).toHaveAttribute("data-tip", "end");
+  });
+});
+
+describe("spokenText", () => {
+  it("names in words a token a newcomer cannot read from its quotes, and leaves others as exactText", () => {
+    expect(spokenText(" ")).toBe('" " (a space)');
+    expect(spokenText("\n")).toBe('"\\n" (a new line)');
+    expect(spokenText("�")).toBe('"�" (no text: the unknown token or part of a character)');
+    expect(spokenText(" the")).toBe('" the"');
   });
 });

@@ -49,6 +49,22 @@ function summary(reply: Reply): string {
 }
 
 /**
+ * A reply can hold a token with no text of its own, drawn as "�": the unknown token
+ * (ID 0 of a character or word tokeniser, `tokenisers/char.py`, `word.py`) or a
+ * byte-pair token holding part of a character (`tokenisers/bpe.py` `token_text`).
+ */
+export function NoTextNote({ reply }: { reply: Reply }) {
+  const ids = [...new Set(reply.steps.filter((step) => step.token.text.includes("\uFFFD")).map((step) => step.token.id))];
+  if (ids.length === 0) return null;
+  return (
+    <p className="field__help">
+      � marks a token with no text of its own (ID {ids.join(", ")}): the tokeniser's unknown token, which is ID 0 for a character or word
+      tokeniser, or a byte-pair token holding only part of a character. The model gave it some probability and it was chosen.
+    </p>
+  );
+}
+
+/**
  * What a screen reader hears: the last reply, once, when it has ended; nothing while
  * it is being written, so it is never read out token by token.
  */
@@ -123,6 +139,7 @@ export function Transcript({ turns, plain, selection, onSelect, onRetry, onExpla
                     qualifier={`${replies}, token by token`}
                   />
                 )}
+                <NoTextNote reply={reply} />
                 {reply.status === "failed" && !historical ? <ErrorState error={reply.error} /> : null}
                 {!historical && (reply.measureRequested || reply.measurement) &&
                   <InferenceMeasurements value={reply.measurement} running={reply.status === "streaming"} />}

@@ -10,7 +10,7 @@ import { CalculationSteps } from "./CalculationSteps";
 import { RecordedDraw } from "./RecordedDraw";
 import { TraceValue } from "../explore/TraceValue";
 import { guideHref } from "../guides/guideSlugs";
-import { exactText } from "../../components/TokenStrip";
+import { exactText, spokenText } from "../../components/TokenStrip";
 import { decisionWindow, replyText, type Reply } from "./conversation";
 import type { ChatDestination } from "./chatHandoff";
 import { OriginalReplyText } from "./OriginalReplyText";
@@ -90,7 +90,7 @@ export function ReplyWalkthrough({ reply, message, index, replyNumber, runId, ch
     <p>Training adjusted this model’s weights. Here it reads with those saved weights and chooses one more piece of text.</p>
     <div className="reply-path__navigation">
       <button type="button" className="button button--small" data-no-explain="selection" disabled={index === 0} onClick={() => onChoose(index - 1)}>Previous token</button>
-      <strong aria-live="polite">Reply {replyNumber} · token {index + 1} of {reply.steps.length} · <code>{exactText(step.token.text)}</code></strong>
+      <strong aria-live="polite">Reply {replyNumber} · token {index + 1} of {reply.steps.length} · <code>{spokenText(step.token.text)}</code></strong>
       <button type="button" className="button button--small" data-no-explain="selection" disabled={index + 1 >= reply.steps.length} onClick={() => onChoose(index + 1)}>Next token</button>
     </div>
     <div className="reply-path__navigation">
@@ -115,7 +115,7 @@ export function ReplyWalkthrough({ reply, message, index, replyNumber, runId, ch
       <li><h3>Score the next piece</h3><p>Several pieces could come next. The layers give each one a score so their chances can be compared.</p>
         {draw && Number.isFinite(draw.logit) && Number.isFinite(draw.base_prob) && <p>For <code>{exactText(step.token.text)}</code> the score was {draw.logit.toPrecision(4)}. Its probability before the settings was {formatProbability(draw.base_prob)}.</p>}
         {record && <p>Temperature {record.temperature} · {record.top_k ? `keep the top ${record.top_k}` : "keep all candidates"}.</p>}</li>
-      <li><h3>Choose and append</h3><p>Choosing one piece turns the possible endings into the next part of this reply. Added <code>{exactText(step.token.text)}</code>, id {step.token.id}. If the reply continues, the next step reads it too.</p>
+      <li><h3>Choose and append</h3><p>Choosing one piece turns the possible endings into the next part of this reply. Added <code>{spokenText(step.token.text)}</code>, id {step.token.id}. If the reply continues, the next step reads it too.</p>
         {draw && Number.isFinite(draw.prob) && <p>{draw.forced ? "This step used a forced token." : `Its chance after the settings was ${formatProbability(draw.prob)}.`}</p>}
         {index === reply.steps.length - 1 && <p>{end}</p>}</li>
     </ol>

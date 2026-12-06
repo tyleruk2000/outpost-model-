@@ -1,5 +1,6 @@
 import type { GenStep } from "../../api/types";
 import { formatProbability } from "../../components/format";
+import { spokenText } from "../../components/TokenStrip";
 
 function Probability({ label, value }: { label: string; value: number }) {
   return <div className="reply-path__probability">
@@ -17,7 +18,7 @@ export function RecordedDraw({ step, showChances = true, explainOrder = true }: 
   const end = validPoint ? Math.max(1, draw.upper) : 1;
   const percent = (value: number) => `${100 * value / end}%`;
   return <div className="reply-path__charts">
-    {showChances && <figure><figcaption>Chance of token {step.token.id}</figcaption>
+    {showChances && <figure><figcaption>Chance of {spokenText(step.token.text)} (ID {step.token.id})</figcaption>
       {Number.isFinite(draw.base_prob) && <Probability label="Before settings" value={draw.base_prob} />}
       {Number.isFinite(draw.prob) && <Probability label="After settings" value={draw.prob} />}
     </figure>}
@@ -28,7 +29,7 @@ export function RecordedDraw({ step, showChances = true, explainOrder = true }: 
         <i style={{ left: percent(draw.point) }} />
       </div>
       <div className="reply-path__ends"><span>0</span><span>{end}</span></div>
-      <p>Point <strong>{draw.point.toPrecision(4)}</strong> landed on token <strong>{draw.sampled_id}</strong>.
+      <p>Point <strong>{draw.point.toPrecision(4)}</strong> landed on the token with ID <strong>{draw.sampled_id}</strong>.
         {draw.forced && <> A forced choice then replaced it with id {step.token.id}.</>}</p>
       <details><summary>Exact point and interval</summary>
         <p><code>{draw.lower} ≤ {draw.point} &lt; {draw.upper}</code></p>
