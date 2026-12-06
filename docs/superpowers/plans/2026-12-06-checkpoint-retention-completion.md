@@ -227,7 +227,8 @@ what was done (6 December 2026, not yet independently reviewed):
   `retention_retirement_pending` while an intent names the run. `training/worker.py` was not changed. Test: both
   deletes are refused and change nothing; after settling, the run deletes.
 - **`claim` used up a token sent for another run.** It now compares the run first and removes the token only on a
-  match. Test in `test_retention_apply.py`.
+  match. Test in `test_retention_apply.py`; `test_retention_confirmation.py`, which had pinned the old behaviour
+  (a wrong-run attempt used the token up), now checks that it does not and that the token still works only once.
 - **Start-up order.** `access.check_data_directory` now runs in `create_app` before the start-up settlement, inside
   the same `constructing` block; it was the only caller, so this is a pure reordering.
 

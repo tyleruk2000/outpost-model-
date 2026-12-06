@@ -87,7 +87,7 @@ def test_capacity_and_expiry_do_not_grant_old_tokens(managed_root, monkeypatch):
         assert replacement not in tokens
 
 
-def test_busy_and_wrong_run_attempts_each_consume_their_own_token(managed_root):
+def test_a_busy_attempt_consumes_its_token_and_a_wrong_run_attempt_does_not(managed_root):
     from modellab import retention_admission
     from modellab.training import retention_confirmation
 
@@ -103,10 +103,15 @@ def test_busy_and_wrong_run_attempts_each_consume_their_own_token(managed_root):
         with pytest.raises(LabError):
             with retention_confirmation.claim(managed_root, "f" * 12, wrong):
                 pytest.fail("Confirmation targeted a different run")
-        for token in (busy, wrong):
-            with pytest.raises(LabError, match="changed or expired"):
-                with retention_confirmation.claim(managed_root, run_id, token):
-                    pytest.fail("A failed confirmation attempt was replayable")
+        with pytest.raises(LabError, match="changed or expired"):
+            with retention_confirmation.claim(managed_root, run_id, busy):
+                pytest.fail("A failed confirmation attempt was replayable")
+        # A token sent for another run is refused without being used up (review of steps 2 to 6).
+        with retention_confirmation.claim(managed_root, run_id, wrong) as actual:
+            assert actual.policy == POLICY
+        with pytest.raises(LabError, match="changed or expired"):
+            with retention_confirmation.claim(managed_root, run_id, wrong):
+                pytest.fail("A token was used twice")
         with retention_confirmation.claim(managed_root, run_id, untouched) as actual:
             assert actual.policy == POLICY and actual.removals
         assert tree(managed_root) == before
