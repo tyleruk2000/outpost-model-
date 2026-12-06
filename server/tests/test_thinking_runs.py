@@ -164,7 +164,7 @@ def test_storage_and_the_data_reset_name_saved_thinking_runs(lab, monkeypatch):
     run_id = run(lab)["run_id"]
     size = (lab.data_dir / "knowledge_bases" / "thinking" / f"{run_id}.json").stat().st_size
     # Counted once: under Other saved records (the thinking-run catalogue), not again in
-    # the knowledge-base evidence row of Stored items (CURRENT-STATE, 7 Dec 2026).
+    # the knowledge-base evidence row of Stored items (CURRENT-STATE, 6 Dec 2026).
     items = [item for item in lab.client.get("/api/storage").json()["items"] if item["id"] == "knowledge_bases"]
     assert items == []
     rows = lab.client.get("/api/deletions/thinking-run").json()

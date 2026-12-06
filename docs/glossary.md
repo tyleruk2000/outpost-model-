@@ -348,10 +348,14 @@ A running application with its packaged files and dependencies in an isolated en
 
 ### Context engineering
 
-For large models, deciding what goes into the model's context window, in what order,
-and what to leave out (instructions, tool descriptions and results, documents looked
-up, earlier turns) is often called context engineering. A description of practice
-elsewhere; the lab does none of it. See [context](concepts/context.md).
+Deciding what goes into a model's context window, in what order, and what to leave out
+(instructions, tool descriptions and results, documents looked up, earlier turns).
+Anthropic calls it "the set of strategies for curating and maintaining the optimal set
+of tokens". The lab shows one small form of it: the Browser agent's **Pages sent on each
+call** setting can replace every page but the newest with a short note. Chat does none of
+it: it cuts the oldest tokens. See [context](concepts/context.md). Source: Anthropic,
+[Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents),
+29 September 2025, read 6 December 2026.
 
 ### Context length (`block_size`, context, context window)
 
@@ -2901,7 +2905,7 @@ The average loss of a model on text it never trained on: here, the validation sp
 
 ### Weight averaging (averaged model, model merge)
 
-Making a new model by averaging every number of two models of the same shape: (W1 + W2) / 2. It is only expected to work for descendants of the same base, whose weights in the same place do the same job. Whether the average beats either parent is measured, not assumed. See [the model tree](concepts/model-tree.md#merge).
+Making a new model by averaging every number of two models of the same shape: (W1 + W2) / 2. In the lab it is done only for two fine-tunes of the same base; whether averages of unrelated models work is not measured here. Whether the average beats either parent is measured, not assumed. See [the model tree](concepts/model-tree.md#merge).
 
 ### Merged adapter (folded adapter)
 

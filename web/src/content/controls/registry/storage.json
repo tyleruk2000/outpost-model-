@@ -137,7 +137,7 @@
    "does": "Permanently deletes the run: its folder, metrics and saved steps, including those in the archive or on a named location. Refused while it trains or waits in the queue. Datasets, tokenisers and temporary uploads are deleted through the shared preview instead, which lists what goes first.",
    "undo": "It cannot be undone.",
    "connectsOut": false,
-   "source": "server/modellab/training/routes.py delete_run; server/modellab/training/worker.py TrainingWorker.delete"
+   "source": "web/src/features/storage/StorageItemRow.tsx StoredItem; server/modellab/training/routes.py delete_run; server/modellab/training/worker.py TrainingWorker.delete"
   },
   "storage.retention.limit": {
    "kind": "setting",

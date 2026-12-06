@@ -18,8 +18,15 @@ small random numbers and training can move them. Their updates serve the next-to
 prediction task. Nearby rows can reveal learned relationships, but similar wording
 or meaning does not guarantee nearby rows.
 
-Attention, the next stage, treats its input as a set: on its own it cannot tell
-*dog bites man* from *man bites dog*. So the **position embedding** is a second table,
+Attention, the next stage, has no idea of position by itself: it weighs earlier tokens
+by what they are, not where they are. From the letters alone it cannot tell *spot* from
+*post* when it chooses what follows the *t*, because the same letters come before it in
+both. The lab's model is causally masked, though: each position sees only the tokens
+before it, so a token's place changes what it can see, and that gives some indirect
+hints of order. The *No position embeddings* experiment measures how far a model gets
+on those hints alone: on the built-in sample, validation loss 2.26 without a position
+table against 1.89 with one, still below the 3.0 that knowing only how common each
+letter is would score (`docs/experiments.md`). So the **position embedding** is a second table,
 with one learned row for each position from 0 to `block_size - 1`. The token at
 position 4 gets row 4, whatever the token is. The model works out for itself how to
 mark where a token is; there is no formula. Because there is no row for position

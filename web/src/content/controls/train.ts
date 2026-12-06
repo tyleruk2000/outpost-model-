@@ -198,7 +198,7 @@ export const trainControls = {
     range: "From 0 to 0.5. Others are marked as you type and refused by the server.",
     term: "Dropout",
     measured: { recorded: "At 1,500 steps, dropout 0.2 ended with validation loss 1.80 against 2.23 without it. Both reached about 1.80 at their lowest.", where: where("Overfitting a tiny dataset") },
-    source: "server/modellab/model/gpt.py nn.Dropout in CausalSelfAttention, Block and GPT",
+    source: "server/modellab/model/gpt.py nn.Dropout (in CausalSelfAttention, Block and GPT), CausalSelfAttention, Block, GPT",
   },
   "train.gpt.batch_size": {
     kind: "setting",
@@ -292,7 +292,7 @@ export const trainControls = {
     range: "Whole numbers from 0 to 2,147,483,647 (2³¹ − 1). Larger numbers are refused.",
     term: "Seed",
     measured: { recorded: "Across seeds 0, 1 and 2, Tiny runs ended with validation loss between 1.89 and 1.90. The calibration notes say losses repeat by seed on a CPU with the same PyTorch and thread count.", where: where("How the numbers were made") },
-    source: "server/modellab/training/loop.py prepare_gpt_state, train_gpt (torch.manual_seed); evaluation uses seed + 1",
+    source: "server/modellab/training/loop.py prepare_gpt_state, train_gpt, evaluate (torch.manual_seed; evaluation uses seed + EVAL_SEED_OFFSET)",
   },
   "train.gpt.sampling": {
     kind: "setting",

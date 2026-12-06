@@ -74,7 +74,7 @@ export const chatControls = {
     does: "Answers the question asked when a point is opened elsewhere while a reply is still being written: stops that reply where it is, marks it incomplete, and opens the point.",
     undo: HANDOFF_UNDO,
     connectsOut: false,
-    source: "web/src/features/chat/ChatView.tsx ChatView (openDecision) and useOpenChatReceipt.ts",
+    source: "web/src/features/chat/ChatView.tsx ChatView (openDecision); web/src/features/chat/useOpenChatReceipt.ts useOpenChatReceipt",
   },
   "chat.view.inspect": {
     kind: "setting",

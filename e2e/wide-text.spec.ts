@@ -475,6 +475,12 @@ test("keeps the shared deletion question, Storage's other saved records and the 
   const corpus = await gradingCorpus(request);
   const attempt = await request.post("/api/knowledge/practice/search", { data: { case_id: "follow-up" } });
   expect(attempt.ok(), await attempt.text()).toBeTruthy();
+  // Other specs share this lab and can save attempts on the same question, with the same name:
+  // find this test's own row by its id, in the order Storage lists the catalogue.
+  const mine = (await attempt.json() as { id: string }).id;
+  const attempts = await (await request.get("/api/deletions/practice-attempt")).json() as { id: string; name: string }[];
+  const attemptName = attempts.find(row => row.id === mine)!.name;
+  const sameName = attempts.filter(row => row.name === attemptName).findIndex(row => row.id === mine);
   const uploaded = await request.post("/api/uploads", { multipart: { file: { name: "A rather long harbour note waiting here.txt", mimeType: "text/plain", buffer: Buffer.from("Grey gulls.\n") } } });
   expect(uploaded.ok(), await uploaded.text()).toBeTruthy();
   await widenText(page);
@@ -490,11 +496,14 @@ test("keeps the shared deletion question, Storage's other saved records and the 
   await expect(page.getByRole("region", { name: /^Delete embedding corpus/ })).toBeFocused();
   await check("deletion question for an embedding corpus");
   await page.keyboard.press("Escape");
-  await records.getByRole("button", { name: /^Delete: Practice search for/ }).first().press("Enter");
+  await records.getByRole("button", { name: `Delete: ${attemptName}`, exact: true }).nth(sameName).press("Enter");
   const question = page.getByRole("region", { name: /^Delete practice search for/ });
   await expect(question).toBeFocused();
+  // The question lists exactly this test's attempt before anything is deleted.
+  await expect(question.getByText(`knowledge_bases/practice/${mine}.json`, { exact: true })).toBeVisible();
   await question.getByRole("button", { name: "Delete what is listed", exact: true }).press("Enter");
   await expect(records.getByText(/^Deleted practice search for/)).toBeFocused();
+  expect((await request.get(`/api/deletions/practice-attempt/${mine}`)).status()).toBe(404);
   await check("Storage after a deletion");
   await page.goto("/datasets");
   await page.getByRole("button", { name: "Import ZIP", exact: true }).press("Enter");

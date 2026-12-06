@@ -1,6 +1,6 @@
 # Current state of the lab
 
-Where Model lab stands on 7 December 2026: what works, what has been measured, what
+Where Model lab stands on 6 December 2026: what works, what has been measured, what
 needs files or programs the lab does not ship with, and what is left. The
 [README](../README.md) describes each screen; the [learning path](learning-path.md)
 orders the ideas.
@@ -38,7 +38,8 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   same sums written three ways (answer only, worked steps, and dots of the same length as
   a control) with the same token budget, and checks each on 200 held-back problems. The
   recorded result (4,000 updates, seeds 0 to 2, 8 threads) is 200 of 200 for worked
-  steps, 146, 196 and 189 for answer only, and 6, 0 and 7 for dots; a run in the lab
+  steps, 146, 196 and 194 for answer only, and 3, 4 and 4 for dots (recorded again after the
+  first update's learning rate of 0 was fixed); a run in the lab
   uses its own thread count, which changes the numbers, and the screen says so
   ([thinking models](concepts/thinking-models.md)). The header's "No run training" does
   not count this exercise's training.
@@ -221,11 +222,14 @@ the code and its tests, not seen.
   snapshots, recorder sessions and knowledge evidence. Delete lab data and retention
   keep their own protocols on purpose. Qwen example sets and preparations and the GPT-2
   and Qwen model copies cannot be deleted one at a time (they need locked files).
+  `TrainingWorker.delete_tokeniser` in `server/modellab/training/worker.py` (with its
+  `tokeniser_in_use` refusal) is called by nothing since the direct tokeniser route went; the
+  file is locked, so it stays until that file's next acceptance.
   Downloads, including Hub ones, are removed from Downloads.
 - **Private corpora.** The passage list of a private embedding corpus still shows each
   passage's first 200 characters without the agreement; the grading view and a whole
   passage need it. Whether the list should need it too is the owner's decision.
-- **Long pages.** Fixed 7 December: the Microscope folds playback and the save's file
+- **Long pages.** Fixed 6 December: the Microscope folds playback and the save's file
   details behind one button when opened from the menu, and explains Learn, Explore and
   Inspect beside their buttons; Explore's odds bars start at about 816 px at 1440 x 900;
   on a phone the run page's loss chart starts at about 778 px of 844; at 1440 x 900 the

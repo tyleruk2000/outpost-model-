@@ -67,7 +67,7 @@ export const modelTreeControls = {
     kind: "action",
     label: "Grow the tree",
     does: `Reads the fine-tune's first and last saves and its data, trains the adapter, makes the merges and quantised copies, measures each, and saves them as new files in a new folder. ${ONE_JOB}`,
-    undo: "The run and its data are not changed. The new tree stays until the lab's data is reset; nothing on the screen removes it.",
+    undo: "The run and its data are not changed. Delete this tree, below the saved tree or on Storage (Model trees), removes the tree after a preview; the fine-tune it grew from stays.",
     connectsOut: false,
     source: "server/modellab/model_tree/build.py grow; server/modellab/model_tree/routes.py grow",
   },

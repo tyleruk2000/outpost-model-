@@ -82,7 +82,7 @@ export const codingLaboratoryControls = {
     term: null,
     noTermReason: "Opening a file has no special name.",
     notMeasured: "A choice of file, not an amount.",
-    source: "web/src/features/coding-laboratory/CodingLaboratory.tsx CodingLaboratory (the file input) and edit",
+    source: "web/src/features/coding-laboratory/CodingLaboratory.tsx CodingLaboratory (the file input), edit",
   },
   "coding-laboratory.editor.breakpoint_line": {
     kind: "setting",

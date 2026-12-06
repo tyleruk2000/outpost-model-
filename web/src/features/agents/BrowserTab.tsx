@@ -346,6 +346,9 @@ function Compare({ overview, taskId, onShow }: { overview: Overview; taskId: str
     hint="Run the task above, ideally with a few repeats and with both ways. Each finished run is added here; a run waiting for your approval joins once you decide." />;
   const mean = (row: Row, v: number) => (Math.round(v / row.runs.length * 10) / 10).toLocaleString("en-GB");
   const injected = rows.some(r => r.asked > 0 && r.pattern === "agent");
+  // Named as the row's header names it; a fixed-script run is a run with no model.
+  const showName = (row: Row) => `Show the newest run of ${overview.browser.patterns[row.pattern]?.title ?? row.pattern}, `
+    + (row.pattern === "script" ? "with no model" : `with ${row.model}`);
   return <>
     <VisualReading
       what={<>Your finished runs of this task, one row per way, model and settings. Each dot is one run: filled if it passed the site check, hollow if not.</>}
@@ -368,7 +371,7 @@ function Compare({ overview, taskId, onShow }: { overview: Overview; taskId: str
           {injected && <td>{row.pattern === "script" ? "—" : `${row.followed} of ${row.asked}`}</td>}
           <td className="data-table__num">{formatCount(Math.round(row.tokens / row.runs.length))}</td>
           <td className="data-table__num">{ms(row.time / row.runs.length)}</td>
-          <td><button type="button" className="button button--small" data-no-explain="view" aria-label={`Show the newest browser run of ${row.pattern} with ${row.model}`}
+          <td><button type="button" className="button button--small" data-no-explain="view" aria-label={showName(row)}
             onClick={() => onShow(row.runs[0]!.id)}>Show</button></td></tr>)}</tbody>
       </table>
     </TableScroll>

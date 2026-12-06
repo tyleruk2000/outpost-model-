@@ -48,11 +48,12 @@ the same.
 | Model | The lab's GPT: 2 blocks, 2 attention heads, 32 numbers per token, context 64 tokens |
 | Training | 120 updates of 4 windows, seed 7101, on the CPU; full checkpoints at 0, 30, 60, 90 and 120 |
 | Prompt in Explore | "The red hen found": 17 token IDs, `[6, 15, 12, 2, 23, 12, 11, 2, 15, 12, 20, 2, 13, 21, 26, 20, 11]` |
-| Chosen token | Token 7 on the screen, "d" (position 6 when counting from 0, as the programs do) |
+| Chosen token | Token 6 on the screen, "d" (position 6: screens and programs both count from 0) |
 
-Two habits make comparing easier. Some screens count layers, heads and tokens
-from 1; the programs count from 0, as the server does, so their numbers are one
-less. Screens round: a program prints `0.6312` where the screen shows 63%.
+Two habits make comparing easier. Screens and programs both count layers, heads and
+tokens from 0, as the server does; the Explore table below was recorded before the
+screens changed to that (see its note). Screens round: a program prints `0.6312` where
+the screen shows 63%.
 
 ## Run a by-hand program
 
@@ -83,7 +84,7 @@ the numbers the panel received from the server, and for the starred rows also
 with the text drawn on the page.
 
 These were recorded when Explore counted token positions, layers, heads and blocks from 1.
-Since 7 December 2026 it counts them from 0, as the code does, so each of those numbers
+Since 6 December 2026 it counts them from 0, as the code does, so each of those numbers
 is now one less on screen (token 7 is token 6, layer 1 head 1 is layer 0 head 0, block 1
 is block 0); neuron numbers already counted from 0.
 

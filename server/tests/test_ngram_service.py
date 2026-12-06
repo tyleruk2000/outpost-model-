@@ -356,8 +356,8 @@ def test_unsafe_artifact_files_are_never_followed(lab, tmp_path):
     sentinel = tmp_path / "outside.json"
     path.rename(sentinel)
     original = sentinel.read_bytes()
-    # A symbolic link and a FIFO are refused by the preview; a hard link is a plain file
-    # there, so it is removed, which removes only that name. What a link points to is never touched.
+    # The shared deletion refuses a symbolic link and a FIFO, and removes a hard link's own name
+    # (the file it shares stays); what any of them points to is never touched.
     for link, status in ((lambda: path.symlink_to(sentinel), 409), (lambda: os.link(sentinel, path), 200),
                          (lambda: os.mkfifo(path), 409)):
         link()

@@ -1221,7 +1221,7 @@
    "kind": "action",
    "label": "Find passages",
    "does": "Ranks the fixed practice notes for this question with word search and the local MiniLM, combines the two rankings, reorders the top five and saves all the ranks as a practice attempt.",
-   "undo": "The lab has no button to delete practice attempts; each is a JSON file in the lab's data folder.",
+   "undo": "The attempt is saved. Delete it under Saved attempts on this computer, or on Storage (Knowledge practice attempts), after a preview.",
    "connectsOut": false,
    "source": "server/modellab/knowledge/practice_routes.py practice_search; server/modellab/knowledge/practice_lesson.py"
   },
@@ -1237,7 +1237,7 @@
    "kind": "action",
    "label": "Compare local answers",
    "does": "Sends the reviewed requests one at a time to the qwen3:0.6b model in Ollama on the lab computer and saves the replies with the ranks as a practice attempt. It refuses if the model or Ollama version differs from the reviewed one.",
-   "undo": "The lab has no button to delete practice attempts; each is a JSON file in the lab's data folder.",
+   "undo": "The attempt is saved. Delete it under Saved attempts on this computer, or on Storage (Knowledge practice attempts), after a preview.",
    "connectsOut": false,
    "source": "server/modellab/knowledge/practice_routes.py practice_answer; server/modellab/knowledge/practice_answers.py"
   },

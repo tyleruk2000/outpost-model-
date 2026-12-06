@@ -48,7 +48,7 @@ and the drift test refuses an empty one:
 | `range` | The allowed values and what happens at each limit, or what is refused and how. Take it from the validators, and check what the code does *at* each limit, not only beyond it: warm-up equal to the number of steps reaches the peak only at the last step and never decays, while one more step of warm-up never reaches the peak (`server/modellab/training/schedule.py lr_at`). |
 | `term` | The real-world name, if it has one outside this lab. It must be a heading's main name, a name in its brackets, or the whole heading, in `docs/glossary.md` (or your `glossary-additions/<feature>.md`). A name the lab made up ("Preset", "Model kind") is not a real-world name: use `term: null` with a `noTermReason`. |
 | `measured` or `notMeasured` | `{ recorded, where }` for a measurement written down in the repository: every decimal number in `recorded` must appear in the document `where` names, and each section quoted in `where` must be a heading there. Say which machine and conditions, and "not this computer" for numbers measured elsewhere. If an experiment changed two settings at once, say so wherever it is cited. `{ live }` when the screen passes the number at render time. `{ server: [...], where }` when the server's field text holds it; it is shown as "The server says", not "Measured", because that text also holds expectations. Otherwise `notMeasured: "why"`. |
-| `source` | The server or web file and symbol where the value takes effect. Every path must exist. |
+| `source` | The server or web file and symbol where the value takes effect: `path name, Class.method; path name`. Every path must exist, and every name after a path must occur in that file (`sources.test.ts`); put any remark in brackets. |
 | `technical` | Optional extra detail. It must not contradict `short`. |
 
 A button that acts (`kind: "action"`) needs `label`, `does` (the visible line), `undo`
@@ -140,6 +140,9 @@ range, the default's definition and its comment for `defaultWhy`, and
 - No description from the setting's name. Read what the code does with the value.
 - No claim about industry practice, and no outside name, without a source you can cite
   (the glossary entry gives it).
+- No "cannot be deleted" or "no button removes it" without checking
+  `server/modellab/deletion_kinds.py` and the screen; `web/src/content/permanence.test.ts`
+  fails until the sentence is listed in `permanence-allowlist.json` with why it holds.
 - No hover-only text, no help inside a label, button or link, no colours or sizes
   outside `app/tokens.css`. British spelling, sentence case, plain words.
 

@@ -156,39 +156,44 @@ all three texts in both orders, and each model is asked 200 of them, writing the
 likely character each time; code reads the number after `so` and checks it, and for the
 steps model also checks every written step against the real column addition. The code is
 `server/modellab/thinking/steps.py`: the model, batches, training step and schedule are
-the same functions a Train run uses.
+the same functions a Train run uses, and update *n* uses the learning rate a Train run uses
+for its update *n*. (Until 6 December 2026 each update here used the rate of the update
+before it, so the first update had a rate of 0; that was fixed and the result below was
+recorded again.)
 
 **What happened on the lab's Mac.** Recorded on 6 December 2026 on an Apple Silicon Mac
 (macOS 15.6.1, Python 3.15.2, PyTorch 2.15.0), on the CPU with PyTorch's default of 8
 threads there, by `scripts/record_steps_training.py`: 4,000 updates per model, seeds 0, 1
-and 2. A second agent ran seed 0's three models again the same day with 8 threads and got
+and 2. Seed 0's three models were trained again the same day with 8 threads and gave
 exactly the same checks. The result
 is saved in `server/modellab/thinking/steps_recorded.json`, and the exercise shows it
 beside your own runs.
 
 | Form | Right of 200, seeds 0, 1, 2 | Problems read in training | Right at 2,000 updates |
 |---|---|---|---|
-| Answer only | 146, 196 and 189 | 602,162 | 45, 184 and 147 |
-| Worked steps, then answer | 200, 200 and 200 | 276,214 | 200, 200 and 200 |
-| Dots, then answer | 6, 0 and 7 | 276,214 | 6, 4 and 2 |
+| Answer only | 146, 196 and 194 | 602,162 | 15, 156 and 175 |
+| Worked steps, then answer | 200, 200 and 200 | 276,214 | 199, 40 and 176 |
+| Dots, then answer | 3, 4 and 4 | 276,214 | 1, 5 and 2 |
 
-- The steps model got every held-back sum right by 2,000 updates in all three seeds, and
-  every step it wrote was right too: it learned the working, not only how it looks.
+- The steps model got every held-back sum right by 2,500 updates in all three seeds and
+  stayed there to the end, and every step it wrote was right too: it learned the working,
+  not only how it looks. Before that the seeds differed widely: 199, 40 and 176 right at
+  2,000 updates.
 - The answer-only model learned the sums later and less evenly: 73% to 98% right at the
-  end, and seed 0 fell from 168 right at 3,500 updates to 146 at 4,000. It read more than
-  twice as many problems in the same budget.
-- The dots did not help: at most 7 of 200 right in any seed. So the steps helped by what
-  they say, not by making each line longer. Why the dots did so much worse than the
-  answer-only text was not measured.
-- Each model took 93 to 216 seconds to train; the spread comes from other work running on
-  the Mac at the same time, so the times are not a benchmark.
+  end, and seed 0 had only 15 right at 2,000 updates. It read more than twice as many
+  problems in the same budget.
+- The dots did not help: at most 4 of 200 right at the end in any seed, and at most 8 at
+  any check. So the steps helped by what they say, not by making each line longer. Why
+  the dots did so much worse than the answer-only text was not measured.
+- Each model took 66 to 81 seconds to train, on the lab's clock, with other work running
+  on the Mac at the same time, so the times are not a benchmark.
 
 A run of your own may differ: another machine, another PyTorch version, another number of
 CPU threads or fewer updates can give other numbers, and with 1,000 updates the answer-only
 model may get almost none right. The thread count matters even on the same computer: it
 changes the order in which numbers are added, and the tiny rounding differences grow during
-training. Seed 0's steps model with 1,000 updates got 169 of 200 right with one thread and
-174 with eight, on the same Mac. The lab itself uses half the computer's processors unless
+training. Seed 0's steps model with 1,000 updates got 12 of 200 right with one thread and
+138 with eight, on the same Mac. The lab itself uses half the computer's processors unless
 `MODELLAB_THREADS` says otherwise, so a run in the lab is not expected to repeat the recorded
 numbers exactly. The exercise shows your own result as measured, with its thread count.
 

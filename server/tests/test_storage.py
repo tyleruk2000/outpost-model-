@@ -521,7 +521,8 @@ def test_datasets_tokenisers_ngram_models_and_uploads_are_deleted_only_through_t
     for path, kept in records.items():
         # No DELETE route: the catch-all for unknown API paths answers (app.add_web_app).
         response = lab.client.delete(path)
-        assert (response.status_code, response.json()["error"]["code"]) == (404, "not_found"), path
+        assert (response.status_code, response.json()["error"]["code"]) == (404, "not_found"), (path, response.text)
+        assert response.json()["error"]["message"] == f"There is nothing at DELETE {path}."
         assert kept.exists(), path
     assert lab.client.get(f"/api/tokenisers/{tokeniser['id']}").status_code == 200
     assert lab.client.get(f"/api/datasets/{dataset['id']}").status_code == 200

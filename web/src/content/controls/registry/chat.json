@@ -59,7 +59,7 @@
    "does": "Answers the question asked when a point is opened elsewhere while a reply is still being written: stops that reply where it is, marks it incomplete, and opens the point.",
    "undo": "Back returns to the frozen conversation for up to 15 minutes, unless the tab is closed or you go to an unrelated page first. The reply that was being written stays stopped where it was.",
    "connectsOut": false,
-   "source": "web/src/features/chat/ChatView.tsx ChatView (openDecision) and useOpenChatReceipt.ts"
+   "source": "web/src/features/chat/ChatView.tsx ChatView (openDecision); web/src/features/chat/useOpenChatReceipt.ts useOpenChatReceipt"
   },
   "chat.view.inspect": {
    "kind": "setting",

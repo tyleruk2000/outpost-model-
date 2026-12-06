@@ -81,9 +81,9 @@ export const tokenisersControls = {
     label: "Make tokeniser",
     does: "Sends the dataset, type and size to the lab's server, which reads the training split and fits the tokeniser, then saves it under the lab's data folder.",
     technical: "Whole-word, and Character on a training split of up to 50,000,000 characters, finish within the request; Byte-pair, and Character on a larger split, keep fitting in the background until the list marks them ready or failed.",
-    undo: "Delete it on the Storage page. The lab refuses while it is still training or while a run uses it. Making another does not change it.",
+    undo: "Delete it on the Storage page after a preview. The lab refuses while it is still training or while a run uses it. Making another does not change it.",
     connectsOut: false,
-    source: "web/src/features/tokenisers/queries.ts createTokeniser; server/modellab/tokenisers/routes.py; " + STORE + "; server/modellab/storage_routes.py delete_tokeniser",
+    source: "web/src/features/tokenisers/queries.ts createTokeniser; server/modellab/tokenisers/routes.py; " + STORE + "; server/modellab/deletion_kinds.py _tokeniser_listing, _tokeniser_working; server/modellab/deletion.py confirm",
   },
   "tokenisers.new.cancel": {
     kind: "action",

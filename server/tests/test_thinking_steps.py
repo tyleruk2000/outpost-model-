@@ -78,6 +78,27 @@ def test_the_settings_are_the_train_forms_tiny_defaults():
     assert used["batch_size"] == 32
 
 
+def test_each_update_uses_the_rate_a_train_run_uses_for_the_same_update(monkeypatch):
+    """Update n uses lr_at(n), as `training/loop.py train_gpt` does, so the first update is not at rate 0."""
+    from modellab.training.schedule import lr_at
+    monkeypatch.setattr(steps, "CHECKED", 4)
+    monkeypatch.setattr(steps, "CHECKS", 1)
+    rates = []
+    real = steps.training_step
+
+    def recording(model, optimiser, inputs, targets, lr, clip):
+        rates.append(lr)
+        return real(model, optimiser, inputs, targets, lr, clip)
+
+    monkeypatch.setattr(steps, "training_step", recording)
+    steps.train_arm("direct", 0, 6)
+    settings = steps.train_settings()
+    expected = [lr_at(step, base_lr=settings["learning_rate"], warmup_steps=settings["warmup_steps"], total_steps=6)
+                for step in range(1, 7)]
+    assert rates == expected
+    assert rates[0] > 0
+
+
 def test_a_stop_ends_training():
     class Stop(Exception):
         pass

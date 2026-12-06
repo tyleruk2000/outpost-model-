@@ -338,8 +338,8 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 
 - Real-world name: Human approval.
 - Where: Agents lab → Workflows (`/agents/workflows`).
-- Measures: Saves the waiting action in the run’s record, your decision and when, the line written to the run’s own notes file, and whether it was right.
-- In the lab: The only action is writing one line to the run’s own notes file.
+- Measures: Saves the waiting action in the run’s record, your decision and when, the line written to the run’s own notes file (or the order placed in the simulated shop), and whether it was right.
+- In the lab: Two actions wait for a person: writing one line to the run’s own notes file (Workflows), and Confirm order in the simulated shop (Browser agent).
 
 ### Durable steps
 

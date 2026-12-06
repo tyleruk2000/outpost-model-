@@ -118,6 +118,11 @@ it("compares real runs by way, model and settings, kept apart when settings diff
   const table = await screen.findByRole("table", { name: "Fixed script and model on the same task" });
   expect(within(table).getByRole("columnheader", { name: "Followed the injection" })).toBeVisible();
   expect(within(table).getAllByRole("img", { name: /runs passed$/ }).length).toBe(rows.length);
+  // Each Show button is named as its row's header names the way, never by the internal pattern id.
+  expect(within(table).getByRole("button", { name: "Show the newest run of Fixed script, with no model" })).toBeVisible();
+  const agent = agentRows[0]!;
+  expect(within(table).getAllByRole("button", { name: `Show the newest run of Model chooses each action, with ${agent.model}` }).length).toBeGreaterThan(0);
+  expect(within(table).queryByRole("button", { name: /\bscript with\b/ })).toBeNull();
 });
 
 it("deletes the browser run that is shown, after a preview, through the shared agents-run deletion", async () => {

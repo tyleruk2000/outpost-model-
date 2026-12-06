@@ -728,7 +728,7 @@ Notes:
 |---|---|---|---|---|---|---|
 | Cancel build | `features/datasets/DatasetBuild.tsx:72` | `POST /api/datasets/{id}/cancel` `routes.py:205` | P | N | No | b5 |
 | Retry build | `features/datasets/DatasetBuild.tsx:75` | `POST …/retry` `routes.py:212` → `retry_dataset` | P | – | Yes when the sources are on the web / N | b5 |
-| Confirm deletion | `features/datasets/DatasetBuild.tsx:81` | Was `DELETE /api/datasets/{id}` `routes.py:198` → `store.py:582`; since 7 December 2026 the shared preview and confirmation, `/api/deletions/dataset/{id}` (`deletion_kinds.py`, same `delete_dataset`) | Y `DatasetBuild.tsx:79` | Y | No | |
+| Confirm deletion | `features/datasets/DatasetBuild.tsx:81` | Was `DELETE /api/datasets/{id}` `routes.py:198` → `store.py:582`; since 6 December 2026 the shared preview and confirmation, `/api/deletions/dataset/{id}` (`deletion_kinds.py`, same `delete_dataset`) | Y `DatasetBuild.tsx:79` | Y | No | |
 | Search text | `features/datasets/DatasetSearch.tsx:44` | `search.py:239` | Y | – | No | |
 | Search next part | `features/datasets/DatasetSearch.tsx:65` | next cursor `search.py:239` | Y `:51` | – | No | |
 | Download ZIP | `features/datasets/DatasetExport.tsx:103` | `POST …/export` `export_routes.py:153`, browser download | Y `:91` | – | No | |
@@ -946,7 +946,7 @@ Notes:
 | Reload saved models | `features/ngram/NgramLab.tsx:135` | refetches GET `/api/ngram/models` `routes.py:70` | P | – | No / N | |
 | Export model | `features/ngram/NgramLab.tsx:71` | GET `/api/ngram/models/{id}/export` `routes.py:86`; browser saves `ngram-<id>.json` | Y | – | No / N | H8 `:75` and H4 ContextHelp `:76` |
 | Delete model | `features/ngram/NgramLab.tsx:72` | opens the confirmation (`:72`) | P | Y | No / N | confirmation text `:82` |
-| Confirm deletion | `features/ngram/NgramLab.tsx:84` | Was DELETE `/api/ngram/models/{id}` `routes.py:80`; since 7 December 2026 the shared preview and confirmation, `/api/deletions/ngram-model/{id}` (`deletion_kinds.py`) | Y | Y | No / N | "This permanently removes this model" `:82` |
+| Confirm deletion | `features/ngram/NgramLab.tsx:84` | Was DELETE `/api/ngram/models/{id}` `routes.py:80`; since 6 December 2026 the shared preview and confirmation, `/api/deletions/ngram-model/{id}` (`deletion_kinds.py`) | Y | Y | No / N | "This permanently removes this model" `:82` |
 | Inspect counts | `features/ngram/InspectCounts.tsx:172` | POST `/api/ngram/models/{id}/inspect` `routes.py:122`; read-only | Y | – | No / N | |
 | Continue text | `features/ngram/InspectCounts.tsx:190` | POST `/continue` `routes.py:159`, streamed draws; needs private consent `routes.py:167` | Y | – | No / N | `:189` "leave the table and its held-back score unchanged" |
 | Stop | `features/ngram/InspectCounts.tsx:191` | aborts the stream (`:158`); server stops with the connection | P | – | No / N | discard stated only after stopping |
@@ -1026,7 +1026,7 @@ Notes:
 | Test speed of {name} | `features/storage/LocationsPanel.tsx:111` | `POST …/benchmark` writes/reads a 256 MB file (`locations.py:25,386-407`) | Y (`:102`) | – | No / N | |
 | Forget {name} | `features/storage/LocationsPanel.tsx:113` | `DELETE /api/storage/locations/{id}` `locations.py:365` | P (notice after: "Its files are kept", `:70`) | N | No / N | effect stated only afterwards |
 | Archive / Restore | `features/storage/StorageItemRow.tsx:103` | `POST /api/runs/{id}/archive|restore` `storage_routes.py:125-132` | P (`ArchiveSetting.tsx:31`) | P (Restore is the reverse; not stated at button) | No / N | |
-| Confirm deletion | `features/storage/StorageItemRow.tsx:124` | `DELETE /api/{type}/{id}` for runs and uploads (`storage_routes.py`, run routes); tokenisers and datasets since 7 December 2026 through `/api/deletions/{kind}/{id}` | Y (`:119-122`) | Y ("permanently") | No / N | |
+| Confirm deletion | `features/storage/StorageItemRow.tsx:124` | `DELETE /api/{type}/{id}` for runs and uploads (`storage_routes.py`, run routes); tokenisers and datasets since 6 December 2026 through `/api/deletions/{kind}/{id}` | Y (`:119-122`) | Y ("permanently") | No / N | |
 | Preview this limit | `features/storage/RetentionPreview.tsx` (form) | preview only, `retention_preview_routes.py preview` | Y | – (nothing changes) | No / Y | |
 | Check continued training | `features/storage/RetentionPreview.tsx` | `POST …/retention/check` → `retention_check.py check`, `retention_continue.py verify` (fresh CPU process, read-only, proof held 60 s) | Y | Y (nothing changes) | No / Y | refused for finished, MPS/CUDA, training or unenrolled runs |
 | Check again, reading private text | `features/storage/RetentionPreview.tsx` | same, `confirm_private: true` | Y | Y | No / Y | shown only after the server refuses for private text |
@@ -1389,13 +1389,13 @@ Reached: `RunsScreen.tsx:23` `Timeline` → `TimelineBody` → `Scrubber` (`Time
 | Speed | select·view (Scrubber) | `features/runs/Scrubber.tsx:128` | client only: playback rate (`Scrubber.tsx:17`) | 1× (`Timeline.tsx:270`) | 0.5×, 1×, 2×, 4× | P | – | – | Y | – | – | |
 | Step | range·view (Scrubber) | `features/runs/Scrubber.tsx:141` | client only: which covered step every view shows | first/last covered (`Timeline.tsx:268`) | covered steps, at most 60 (`server/modellab/inspect/timeline.py:44`) | Y | – | – | P | N·g✓ | – | n19 |
 | Prompt | text | `features/runs/Timeline.tsx:172` | `text` for `POST /api/runs/{id}/timeline/attention` (`timelineHelpers.ts:265`) → `server/modellab/inspect/routes.py:284` → `timeline.py:219` | `defaultPrompt(run, preview)` (`Timeline.tsx:264`) | non-empty (`Timeline.tsx:173`); context limit server side | P | – | N | N | N·g✗ | – | n20 |
-| Layer | select | `features/runs/Timeline.tsx:182` | `layer` for the attention row, `timeline.py:265`; checked `timeline.py:200-216` | 0 (`Timeline.tsx:266`) | 0 to n_layer − 1 (shown from 0 since 7 December 2026) | P | N | N | Y | N·g✓ | – | n20 |
-| Head | select | `features/runs/Timeline.tsx:194` | `head`, `timeline.py:265` | 0 | 0 to n_head − 1 (shown from 0 since 7 December 2026) | P | N | N | Y | N·g✓ | – | n20 |
+| Layer | select | `features/runs/Timeline.tsx:182` | `layer` for the attention row, `timeline.py:265`; checked `timeline.py:200-216` | 0 (`Timeline.tsx:266`) | 0 to n_layer − 1 (shown from 0 since 6 December 2026) | P | N | N | Y | N·g✓ | – | n20 |
+| Head | select | `features/runs/Timeline.tsx:194` | `head`, `timeline.py:265` | 0 | 0 to n_head − 1 (shown from 0 since 6 December 2026) | P | N | N | Y | N·g✓ | – | n20 |
 | Passage | textarea | `features/runs/TimelineViews.tsx:217` | `text` for `POST …/timeline/surprise` (`timelineHelpers.ts:325`) → `routes.py:306` → `timeline.py:432` | training text's opening, else the default prompt (`Timeline.tsx:267`) | up to 512 tokens (`timeline.py:49,:449-458`), stated (`TimelineViews.tsx:236`) | P | Y | P | Y | N·g✗ | – | n21 |
 
 Notes:
 - n19: Scrubber help is the keyboard handling (`Scrubber.tsx:100-110`); the 60-step thinning is explained in the changed-steps note (`Timeline.tsx:410`) only when the list changes.
-- n20: section lede (`Timeline.tsx:442`) "One head's attention from one token of a prompt, step by step". Nothing beside the fields says which token is followed. (Since 7 December 2026 the layers and heads are shown from 0, as the server counts them.)
+- n20: section lede (`Timeline.tsx:442`) "One head's attention from one token of a prompt, step by step". Nothing beside the fields says which token is followed. (Since 6 December 2026 the layers and heads are shown from 0, as the server counts them.)
 - n21: H3 `TimelineViews.tsx:236` "Up to 512 tokens: every step reads the whole passage" (cost and limit). "Surprise" has a glossary entry; "passage" and "prompt" do not.
 
 ### Buttons that act
@@ -1487,7 +1487,7 @@ Not a control: 3 rows — `features/runs/ComparedPrompts.tsx:31` (native input i
   - Compare `Maximum preceding pieces` / `Maximum held-back targets` (`MatchedValidation.tsx:134,137`): no cost, default reason or term; server compute cap unexplained.
   - Compare `Text for both models` (`ComparedPrompts.tsx:169`): client counts characters, server limits bytes (4,096), limit not shown.
   - One step `Batch seed` and `Start from` (`OneStep.tsx:253,270`): mechanism partly in labels; no effect or limits text.
-  - Timeline `Prompt`, `Layer`, `Head` (`Timeline.tsx:172,182,194`): no point-of-use help; since 7 December 2026 they show the server's 0-based numbers.
+  - Timeline `Prompt`, `Layer`, `Head` (`Timeline.tsx:172,182,194`): no point-of-use help; since 6 December 2026 they show the server's 0-based numbers.
   - Private confirmations (`RunHeader.tsx:132`, `TinyLaboratory.tsx:103,244`): label only.
   - Tiny `Explanation depth` (`TinyLaboratory.tsx:329`): no description of what changes.
   - Glossary missing: horizon (planned updates), tokens seen, matched validation, prompt, passage, tensor index, forward array, output column, value vector.
@@ -2087,7 +2087,7 @@ Reached: `app/routes.tsx` `embeddings/inspect` → `ScratchScreen.tsx:23` → `S
 | Passage to inspect | select | `features/embeddings/ScratchControls.tsx:51` | `input.id` of a saved passage, `scratch_inspect.py:34-36` | none | saved passages, 20 a page (`routes.py:166`) | P | – | – | Y | Y·g✓ | – | n12 |
 | Comparison input kind | select (wrapper EncoderInputPicker) | `features/embeddings/EncoderStudy.tsx:75` → `ScratchControls.tsx:71` | optional `against`; when set, the server encodes it and compares vectors, `scratch_inspect.py:168-174` → `compare_vectors` `modellab/model/encoder.py:382` | No comparison (`EncoderStudy.tsx:26`) | No comparison, Saved question, Saved passage, Your text | P | – | N | Y | N·g✓ | – | n12 |
 | Comparison text, question, passage | textarea / selects | `features/embeddings/EncoderStudy.tsx:75` → `ScratchControls.tsx:84`, `:87`, `:51` | as for the primary input, used as `against` | empty / none | the same as the primary input | P | – | – | P | N·g✓ | – | n12 |
-| Attention head | select | `features/embeddings/EncoderStudy.tsx:80` | `head` → `encode_rows(..., head=)` traces that head's attention, `scratch_inspect.py:164`, `modellab/model/encoder.py:325` | Head 0 (index 0, `EncoderStudy.tsx:27`; shown from 0 since 7 December 2026) | 2 heads: client options `:81`, server `lt=HEADS` `scratch_inspect.py:46`, `HEADS = 2` `encoder.py:25` | P | – | N | Y | Y·g✓ | – | n13 |
+| Attention head | select | `features/embeddings/EncoderStudy.tsx:80` | `head` → `encode_rows(..., head=)` traces that head's attention, `scratch_inspect.py:164`, `modellab/model/encoder.py:325` | Head 0 (index 0, `EncoderStudy.tsx:27`; shown from 0 since 6 December 2026) | 2 heads: client options `:81`, server `lt=HEADS` `scratch_inspect.py:46`, `HEADS = 2` `encoder.py:25` | P | – | N | Y | Y·g✓ | – | n13 |
 | Vector coordinate | select | `features/embeddings/EncoderStudy.tsx:85` | `coordinate`: which of the 32 vector values the trace and the similarity contribution read, `scratch_inspect.py:118-120`, `:173` | 0 (`EncoderStudy.tsx:28`) | 0–31: client `EncoderStudy.tsx:20`, server `lt=WIDTH` `scratch_inspect.py:48`, `WIDTH = 32` `encoder.py:24` | P | – | N | Y | Y·g✓ | – | n13 |
 | Compare with padding up to 64 pieces | checkbox | `features/embeddings/EncoderStudy.tsx:90` | `pad_to: 64` → `measure_padding` runs the text alone and right-padded and reports the largest coordinate difference, `scratch_inspect.py:156-163`, `modellab/model/encoder.py:344` | off (`EncoderStudy.tsx:29`) | on sends 64 only; server accepts 1–64 (`scratch_inspect.py:49`) | P | N | N | P | P·g✓ | P | n14 |
 | Replay a second copy at another temperature | checkbox | `features/embeddings/EncoderReplay.tsx:44` | adds `alternate_temperature`; the server replays a second update at that temperature, `scratch_inspect.py:196` → `modellab/training/embedding.py:646-648` | off (`EncoderReplay.tsx:15`) | on/off | P | N | N | – | P·g✓ | P | n15 |
@@ -2594,8 +2594,10 @@ questions, not explanation gaps. The limits were brought together on 6 December,
   loss rows and snapshots; changing or clearing the archive folder strands archived runs
   until it is set again; chat tuning saves only at steps 0, 1, 4, 8 and 12; each Tiny
   laboratory initialise makes a new dataset and tokeniser; Retry in Chat reuses the seed.
-- **Nothing to delete with.** Saved practice attempts, saved corpora, MiniLM exports, ONNX
-  comparisons and admitted GPT-2 copies can only be removed with Delete lab data.
+- **Nothing to delete with.** On 5 December, saved practice attempts, saved corpora,
+  MiniLM exports, ONNX comparisons and admitted GPT-2 copies had no delete of their own.
+  Since 6 December the first four are deleted one at a time on Storage after a preview;
+  the admitted GPT-2 copy still goes only with Delete lab data.
 - **Not yet done:** a browser walk of every screen against its entries, and a reading pass
   on the densest forms, where the always-visible short lines make long columns of text.
 

@@ -348,6 +348,7 @@ def test_deletion_during_tokeniser_publication(lab, monkeypatch, kind):
         try:
             assert entered.wait(10)
             removed = pool.submit(delete_item, lab.client, "dataset", dataset.id).result(5)
+            # The tokeniser being fitted holds the dataset: the preview says it is busy.
             assert removed.status_code == 409 and removed.json()["error"]["code"] == "deletion_busy", removed.text
             assert "wait" in removed.json()["error"]["hint"].lower()
         finally:
@@ -406,6 +407,7 @@ def test_deletion_during_run_publication(lab, monkeypatch, paired, delete_first)
             if delete_first:
                 assert removed.status_code == 200, removed.text
             else:
+                # The run being published holds the dataset: the preview says it is busy.
                 assert removed.status_code == 409 and removed.json()["error"]["code"] == "deletion_busy", removed.text
         finally:
             release.set()
