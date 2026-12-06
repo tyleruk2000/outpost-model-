@@ -1,0 +1,81 @@
+.learn-lookup, .learn-lookup :where(.kb-panel, .ll-paths, .ll-detail, .ll-notes) { min-inline-size: 0; }
+
+.ll-paths {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.ll-notes { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.ll-note {
+  display: grid;
+  grid-template-columns: minmax(8rem, max-content) 1fr;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+}
+.ll-note[data-changed] { background: var(--status-warn-wash); border-color: var(--status-warn); }
+.ll-note__name { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--ink-2); overflow-wrap: anywhere; }
+.ll-note__text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ll-note__change { grid-column: 1 / -1; color: var(--status-warn-ink); font-size: var(--text-sm); }
+@media (max-width: 40rem) { .ll-note { grid-template-columns: 1fr; } }
+
+.ll-steps { display: grid; gap: var(--space-2); margin: 0; padding-inline-start: var(--space-5); }
+
+.ll-recipe { display: grid; gap: var(--space-2); margin: 0; }
+.ll-recipe > div { display: grid; grid-template-columns: minmax(8rem, 12rem) 1fr; gap: var(--space-3); }
+.ll-recipe dt { color: var(--ink-2); font-size: var(--text-sm); }
+.ll-recipe dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 40rem) { .ll-recipe > div { grid-template-columns: 1fr; gap: 0; } }
+
+.ll-live { display: grid; gap: var(--space-2); }
+.ll-live progress { inline-size: 100%; }
+
+.ll-matrix th[scope="row"] { min-inline-size: 12rem; font-weight: var(--weight-regular); }
+.ll-kind, .ll-expected { display: block; font-size: var(--text-xs); color: var(--ink-2); }
+.ll-cell {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 var(--space-2);
+  inline-size: 100%;
+  min-inline-size: 7rem;
+  padding: var(--space-1) var(--space-2);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+  color: var(--ink-1);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ll-cell[aria-pressed="true"] { border-color: var(--section-accent); background: var(--surface-selected); font-weight: var(--weight-bold); }
+.ll-cell__mark { grid-row: span 2; font-size: var(--text-lg); }
+.ll-cell__word { font-size: var(--text-xs); color: var(--ink-2); }
+.ll-cell__text { font-family: var(--font-mono); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.ll-cell[data-verdict="right"] .ll-cell__mark, .ll-verdict[data-verdict="right"] { color: var(--status-ok-ink); }
+.ll-cell[data-verdict="wrong"] .ll-cell__mark, .ll-verdict[data-verdict="wrong"] { color: var(--status-danger-ink); }
+.ll-cell[data-verdict="unchecked"] .ll-cell__mark, .ll-verdict[data-verdict="unchecked"] { color: var(--status-warn-ink); }
+
+.ll-keeping { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: var(--space-3); margin: var(--space-3) 0; }
+.ll-keeping > div { padding: var(--space-3); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-sm); background: var(--surface-raised); }
+.ll-keeping dt { font-size: var(--text-sm); color: var(--ink-2); }
+.ll-keeping dd { margin: 0; overflow-wrap: anywhere; }
+
+.ll-detail { display: grid; gap: var(--space-3); padding: var(--space-4); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-md); }
+.ll-detail h3, .ll-detail h4 { margin: 0; }
+.ll-detail tr[data-chosen] { background: var(--surface-raised); font-weight: var(--weight-bold); }
+.ll-text {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--code-surface);
+  color: var(--ink-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ll-output { background: var(--status-info-wash); color: var(--ink-1); outline: var(--line-width) dashed var(--status-info); }
