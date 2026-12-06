@@ -58,6 +58,8 @@ FAILURES = {
     'insufficient_parent_memory': 'Less than 8 GiB of memory was free just before the tokeniser would have started, '
                                   'so the lab did not start it (runtime/qwen_examples/policy.json). Close other '
                                   'programs and prepare again.',
+    'training_busy': 'Another job held the shared training slot when the preparation tried to take it, so it did '
+                     'not start. Preparation does not wait for the slot. Prepare again when that job has finished.',
     'unexplained': 'The preparation stopped with an error the lab does not describe, because its message could '
                    'repeat text from your examples. Nothing was shown as prepared.',
 }

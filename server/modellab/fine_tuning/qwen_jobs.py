@@ -67,6 +67,10 @@ def failure_code(error):
     The lab's own refusals are raised with snake_case codes; any other message is
     dropped, because it could repeat text from the person's examples.
     """
+    from modellab.errors import LabError
+    if isinstance(error, LabError):
+        # The lab's own refusals with a fixed code (``training_busy``); never the person's text.
+        return error.code if re.fullmatch('[a-z][a-z0-9_]{2,63}', error.code) else 'unexplained'
     message = str(error)
     return message if re.fullmatch('[a-z][a-z0-9_]{2,63}', message) else 'unexplained'
 
@@ -299,10 +303,11 @@ class PreparationJobs:
             context = self.worker.auxiliary_job(operation_id=job.operation_id, kind='prepare',
                                                 check_stop=job.check_stop)
             lease = context.__enter__()
-        except BaseException:
+        except BaseException as error:
             # The lease never yielded (guard refusal, busy slot, cancellation):
             # no owner can exist and the queued records remain a permitted state.
             job.state = job.outcome = 'stopped' if job.cancelled.is_set() else 'failed'
+            job.failure_code = failure_code(error)
             return
         job.state = 'running'
         try:

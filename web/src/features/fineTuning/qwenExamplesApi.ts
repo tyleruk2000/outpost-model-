@@ -55,7 +55,7 @@ export const REFUSALS: Record<string, string> = {
   missing_field: 'A required field is missing.',
   unknown_field: 'This field is not part of the format.',
   invalid_name: 'Use lower-case letters, digits and hyphens, starting with a letter (at most 48).',
-  invalid_choice: 'The split must be train, validation or final.',
+  invalid_choice: 'This value is not one of the allowed ones: a split is train, validation or final, and a passage marker is 1 or 2.',
   duplicate_marker: 'Two passages use the same marker.',
   invalid_field: 'This field has the wrong type.',
   duplicate_id: 'Another line already uses this id.',

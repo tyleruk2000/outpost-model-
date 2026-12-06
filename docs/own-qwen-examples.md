@@ -113,7 +113,10 @@ current permission again and rebuilds the record against the saved examples.
 
 Measured on this lab's development Mac (Apple silicon, macOS 15.6.1) on 6 December
 2026: `server/tests/test_qwen_examples_prepare_real.py`, which starts the app, saves
-six rows and prepares them through the page's own routes, took 8.8 seconds in all.
+six rows and prepares them through the page's own routes, took 8.8 seconds in all on one run
+and 15.4 seconds on a second run the same day (with 12 GiB of memory free); the time varies from run to run.
+A preparation does not wait for the shared training slot: if another job holds it, the
+preparation fails at once with the reason `training_busy`.
 
 ### Turn preparation on
 

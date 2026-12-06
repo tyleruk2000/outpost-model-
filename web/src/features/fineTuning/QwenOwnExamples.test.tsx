@@ -152,3 +152,14 @@ it('shows bytes that are part of a longer character as hex', () => {
   expect(tokenText('e4b8')).toBe('⟨e4 b8⟩');
   expect(tokenText(hex('a b\n'))).toBe('a·b\\n');
 });
+
+it('shows saved rows as template text, focuses them and says when only the first rows are shown', async () => {
+  const many = { ...info, total: 20 };
+  setup({ [`${root}/examples`]: { body: [many] }, [`POST ${root}/examples/${many.examples_id}/template`]: { body: { info: many, offset: 0, rows: [template], next_offset: 1 } } });
+  const u = userEvent.setup();
+  await u.selectOptions(await screen.findByLabelText('Saved examples'), many.examples_id);
+  if (many.effective_private) await u.click(screen.getByLabelText('Allow private files for this reading'));
+  await u.click(screen.getByRole('button', { name: 'Show saved rows' }));
+  expect(await screen.findByRole('heading', { name: 'Template text of the first 1 of 20 saved rows' })).toHaveFocus();
+  expect(screen.getByLabelText('Template text for tea-steep (train)')).toHaveTextContent('Two.<|im_end|>');
+});

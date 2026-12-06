@@ -38,7 +38,7 @@ const OMISSIONS: Record<string, string> = {
   row_byte_limit: 'The prepared row was larger than its limit.',
 };
 const PREPARATION_STATES: Record<string, string> = {
-  queued: 'Waiting for the training slot.', running: 'Running the tokeniser in two sandboxed processes.',
+  queued: 'Queued: about to take the shared training slot. If another job holds it, the preparation fails and says so.', running: 'Running the tokeniser in two sandboxed processes.',
   retained: 'Finished, but the lab could not yet confirm every process and file was closed. It keeps everything and tries again.',
   failed: 'Failed. Nothing was published as prepared.', stopped: 'Stopped. Nothing was published as prepared.',
   unconfirmed: 'A prepared record exists but no confirmed completed ending names it, so it is not shown as prepared.',
@@ -127,7 +127,7 @@ export function QwenOwnExamples({ navigation }: { navigation?: ReactNode } = {})
   const [selectedId, setSelectedId] = useState(''), [rows, setRows] = useState<TemplateRow[]>(), [readError, setReadError] = useState<unknown>();
   const [job, setJob] = useState<PreparationInfo>(), [prepareError, setPrepareError] = useState<unknown>();
   const [prepared, setPrepared] = useState<PreparedPage>(), [preparedRow, setPreparedRow] = useState(0);
-  const checkHeading = useRef<HTMLHeadingElement>(null), preparedHeading = useRef<HTMLHeadingElement>(null);
+  const checkHeading = useRef<HTMLHeadingElement>(null), preparedHeading = useRef<HTMLHeadingElement>(null), rowsHeading = useRef<HTMLHeadingElement>(null);
   const active = useRef(false);
   const textId = useId();
   const selected = saved.data?.find(e => e.examples_id === selectedId);
@@ -135,6 +135,7 @@ export function QwenOwnExamples({ navigation }: { navigation?: ReactNode } = {})
 
   useLayoutEffect(() => { if (checked) checkHeading.current?.focus(); }, [checked]);
   useLayoutEffect(() => { if (prepared) preparedHeading.current?.focus(); }, [prepared]);
+  useLayoutEffect(() => { if (rows) rowsHeading.current?.focus(); }, [rows]);
 
   const help = {
     example: useExplained('fineTuning.qwen.worked_example', 'action'), check: useExplained('fineTuning.qwen.check', 'action'),
@@ -287,7 +288,7 @@ export function QwenOwnExamples({ navigation }: { navigation?: ReactNode } = {})
             <ControlHelp {...help.show.help} />
             {busy === 'show' && <Loading label="Reading saved rows" />}
             {readError !== undefined && <ErrorState error={readError} />}
-            {rows && <div className="qwen-stack">{rows.map(r => <TemplateText key={r.id} row={r} label={`Template text for ${r.id} (${r.split})`} />)}</div>}
+            {rows && <div className="qwen-stack"><h3 ref={rowsHeading} tabIndex={-1}>{rows.length < selected.total ? `Template text of the first ${rows.length} of ${selected.total} saved rows` : rows.length === 1 ? 'Template text of 1 saved row' : `Template text of ${rows.length} saved rows`}</h3>{rows.map(r => <TemplateText key={r.id} row={r} label={`Template text for ${r.id} (${r.split})`} />)}</div>}
           </>}
         </>}
       </section>

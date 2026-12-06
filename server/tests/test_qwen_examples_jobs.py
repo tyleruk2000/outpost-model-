@@ -351,3 +351,20 @@ def test_a_failed_body_keeps_only_its_code_never_its_message(examples):
             assert job.status()['state'] == 'failed' and job.status()['failure_code'] == code
         finally:
             service.close()
+
+
+def test_a_busy_training_slot_fails_with_its_code(examples, monkeypatch):
+    # Taking the shared slot refuses at once when another job holds it; the
+    # page must be able to say so (the LabError's code, never a message).
+    from modellab.errors import LabError
+
+    def busy(**kwargs):
+        raise LabError('training_busy', 'The shared training slot is busy or closing.')
+    monkeypatch.setattr(examples.worker, 'auxiliary_job', busy)
+    service = jobs(examples)
+    try:
+        job = submit(service, examples)
+        assert job.done.wait(30)
+        assert job.status()['state'] == 'failed' and job.status()['failure_code'] == 'training_busy'
+    finally:
+        service.close()
