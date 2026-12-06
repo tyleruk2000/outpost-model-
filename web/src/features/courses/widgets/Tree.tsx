@@ -9,6 +9,11 @@ import { BarList } from "../../../components/BarList";
 import { ErrorState, Loading } from "../../../components/StateViews";
 import { treeQuery, treesQuery } from "../../modelTree/api";
 
+/** Short names that fit beside a bar at 390 px; the Model tree screen has the full ones. */
+const SHORT: Record<string, string> = {
+  base: "Before: base", fine_tune: "After: fine-tune", adapter: "Adapter", merged: "Adapter merged", average: "Average", int8: "8-bit copy", int4: "4-bit copy",
+};
+
 export function Tree() {
   const trees = useQuery(treesQuery);
   const newest = trees.data?.[0];
@@ -23,7 +28,7 @@ export function Tree() {
   const tuned = nodes.find(node => node.id === "fine_tune");
   return <figure className="course-widget">
     <BarList label="Held-back loss of each model in your tree" format={value => value.toFixed(3)}
-      items={nodes.map(node => ({ key: node.id, label: node.label, value: node.held_back_loss }))} />
+      items={nodes.map(node => ({ key: node.id, label: SHORT[node.id] ?? node.label, value: node.held_back_loss }))} />
     <figcaption>Each model's loss on the same held-back text of your fine-tune's dataset; lower means it gave the real next tokens more chance.
       {base && tuned ? ` Before (the base, the fine-tune's step 0): ${base.held_back_loss.toFixed(3)}. After (the full fine-tune): ${tuned.held_back_loss.toFixed(3)}.` : ""}
       {" "}<Link to="/model-tree">Open the whole tree</Link></figcaption>

@@ -5,18 +5,28 @@
 import { useQuery } from "@tanstack/react-query";
 import type { Compute } from "../../content/courses/types";
 import { contextLength, encode, TOKENISER_TYPES, type CourseLab } from "./labData";
+import { lossAnswer, trainingRun } from "./runLosses";
+import { agentElement } from "./assistantReveals";
+
+/** Computations read from the newest run rather than the tokeniser. */
+const RUN_KINDS = new Set<Compute["kind"]>(["context-length", "val-below-ln-v", "val-train-gap", "chance-from-val"]);
 
 export type Need = "tokeniser" | "run";
 
-export function needOf(compute: Compute): Need {
-  return compute.kind === "context-length" ? "run" : "tokeniser";
+/** What of the person's own lab a computation reads; null for one read from the lab's own authored material. */
+export function needOf(compute: Compute): Need | null {
+  if (compute.kind === "agent-element") return null;
+  return RUN_KINDS.has(compute.kind) ? "run" : "tokeniser";
 }
 
 export async function computeAnswer(compute: Compute, lab: CourseLab, signal?: AbortSignal): Promise<{ value: number; source: string }> {
   const { tokeniser, run } = lab;
+  if (compute.kind === "agent-element") return agentElement(compute.page, compute.text, signal);
   if (needOf(compute) === "run") {
     if (!run) throw new Error("missing run");
-    return { value: contextLength(run), source: `your newest run (${run.step.toLocaleString("en-GB")} updates)` };
+    const source = `your newest run (${run.step.toLocaleString("en-GB")} updates)`;
+    if (compute.kind === "context-length") return { value: contextLength(run), source };
+    return lossAnswer(compute, lab, trainingRun(lab)!, signal);
   }
   if (!tokeniser) throw new Error("missing tokeniser");
   const source = `your ${TOKENISER_TYPES[tokeniser.type] ?? tokeniser.type} tokeniser with a vocabulary of ${tokeniser.vocab_size.toLocaleString("en-GB")}`;
@@ -36,15 +46,15 @@ export async function computeAnswer(compute: Compute, lab: CourseLab, signal?: A
 /** The computed answer, read once the lab's lists have loaded. */
 export function useComputed(compute: Compute | undefined, lab: CourseLab | undefined) {
   const need = compute ? needOf(compute) : undefined;
-  const has = !!lab && !!need && !!lab[need];
+  const has = !!lab && need !== undefined && (need === null || !!lab[need]);
   const query = useQuery({
-    queryKey: ["courses", "computed", compute, lab?.tokeniser?.id, lab?.run?.id] as const,
+    queryKey: ["courses", "computed", compute, lab?.tokeniser?.id, lab?.run?.id, lab?.run?.step] as const,
     queryFn: ({ signal }) => computeAnswer(compute!, lab!, signal),
     enabled: !!compute && has,
     staleTime: Infinity,
     retry: false,
   });
-  return { query, missing: !!compute && !!lab && !has ? need : undefined };
+  return { query, missing: !!compute && !!lab && !has && need ? need : undefined };
 }
 
 /** A typed answer as a number: "0.0033", "1/300", "1,024" and "5.7" are all read. */

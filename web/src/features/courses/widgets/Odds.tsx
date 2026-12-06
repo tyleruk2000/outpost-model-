@@ -51,6 +51,6 @@ export function OddsWidget({ run, prompt, temperatures }: { run: RunInfo; prompt
     </div>}
     {result.isPending ? <Loading label="Asking your model" /> : result.isError ? <ErrorState error={result.error} retry={() => void result.refetch()} />
       : <OddsBars candidates={chancesAt(result.data, temperature)} label={`Next-token chances at temperature ${temperature}`} />}
-    {result.data && <p className="course-widget__note">The bars show 10 of {result.data.arch.vocab_size.toLocaleString("en-GB")} chances; all of them add up to 1.</p>}
+    {result.data && <p className="course-widget__note">The bars show 10 of {result.data.arch.vocab_size.toLocaleString("en-GB")} chances; all of them add up to 1. A full-width bar would be a chance of 1.</p>}
   </figure>;
 }

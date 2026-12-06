@@ -53,9 +53,11 @@ const visibleLines = (text: string) => text.split("\n").map((line, index, all) =
 
 export function assistantRevealView(data: AssistantRevealData, guess: string): { title: string; body: ReactNode } {
   if (data.kind === "chat-script") {
+    const guessed = Number(guess.trim());
     return {
-      title: "Here is the exact script your model reads",
+      title: guessed === data.total ? "Exactly right" : `The script is ${data.total.toLocaleString("en-GB")} tokens`,
       body: <>
+        <p>You predicted {guess.trim()}. This is the exact script your model reads:</p>
         <pre className="course-pre">{visibleLines(data.prompt)}</pre>
         <p>It is {data.total.toLocaleString("en-GB")} tokens; your model reads at most {data.window.toLocaleString("en-GB")}{data.dropped > 0 ? `, so the first ${data.dropped.toLocaleString("en-GB")} are out of its sight` : ", so it reads all of it"}. ↵ marks a new line.</p>
       </>,
@@ -70,7 +72,8 @@ export function assistantRevealView(data: AssistantRevealData, guess: string): {
       <p>{guessed ? `You chose “${guessed.term}”, found in ${guessed.document_frequency} of ${data.search.candidate_count} passages.` : `“${guess.trim()}” is not one of the words the search used.`}
         {top ? ` “${top.term}” is in only ${top.document_frequency} of them, so a match on it counts most.` : ""}</p>
       <BarList label="How much each word of your question counts (its IDF)" format={value => value.toFixed(2)}
-        items={terms.map(term => ({ key: term.term, label: `“${term.term}”, in ${term.document_frequency} passages`, value: term.idf }))} />
+        items={terms.map(term => ({ key: term.term, label: `“${term.term}” · ${term.document_frequency}`, value: term.idf }))} />
+      <p className="course-feedback__source">Each word is followed by how many of the {data.search.candidate_count} passages hold it; the bar is its weight.</p>
     </>,
   };
 }

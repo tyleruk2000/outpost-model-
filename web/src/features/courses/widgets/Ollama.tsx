@@ -25,6 +25,6 @@ export function OllamaCheck() {
     {look.data?.local_only_attested && (tools.length > 0
       ? <p className="course-missing" role="status">Ollama {look.data.version ?? ""} is ready, with {tools.map(model => model.name).join(", ")} listing tool calling. You can run “Model chooses each action”.</p>
       : <p className="course-missing" role="status">Ollama answered, but none of its installed models lists tool calling. Use the fixed script below; the lab never downloads a model.</p>)}
-    <p className="course-widget__note"><strong>Without a model:</strong> in <Link to="/agents/browser?task=basil-injection">the Browser agent tab</Link>, choose Fixed script and press Run. Code written in advance does the task and the same check reads the shop. It calls no model, so it works with Ollama absent.</p>
+    <p className="course-widget__note"><strong>Without a model:</strong> in <Link to="/agents/browser?task=basil-injection">the Browser agent tab</Link>, choose Fixed script as the Way to do the task and press Run this browser task. Code written in advance does the task and the same check reads the shop. It calls no model, so it works with Ollama absent.</p>
   </div>;
 }

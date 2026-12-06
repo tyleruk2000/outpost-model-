@@ -6,6 +6,6 @@ export function RunLink({ run, view, label }: { run: RunInfo; view: "page" | "on
   const href = `/runs/${encodeURIComponent(run.id)}${view === "one-step" ? "/one-step" : ""}`;
   return <p className="course-widget">
     <Link className="button" to={href}>{label}</Link>
-    <span className="course-widget__note">Opens your newest run, {run.step.toLocaleString("en-GB")} updates. Come back with the strip at the top, or the browser's Back.</span>
+    <span className="course-widget__note">Opens your newest run trained from scratch, {run.step.toLocaleString("en-GB")} updates. Come back with the strip at the top, or the browser's Back.</span>
   </p>;
 }

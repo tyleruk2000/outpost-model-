@@ -121,7 +121,7 @@ export const assistantCourse = {
                 prompt: "In the knowledge-base lab, the lab sends a local Ollama model a list of messages with their roles. Who turns them into the model's text?",
                 options: [
                   { text: "Ollama, with the model's own chat template", right: true, why: "Right. The lab sends the messages and roles; Ollama applies the model's own chat template and tokeniser after receiving them (docs/knowledge-base-lab.md)." },
-                  { text: "The lab, as “You:” and “Model:” lines", right: false, why: "Not for Ollama. The “You:”/“Model:” script is the lab's layout for its own small GPT, which was never tuned on any chat layout." },
+                  { text: "The lab, as “You:” and “Model:” lines", right: false, why: "Not for Ollama. The “You:”/“Model:” script is how the lab lays out a conversation for its own small GPT, which continues it as plain text." },
                   { text: "Nobody: the model reads the list as it is", right: false, why: "No. A model reads one sequence of tokens, so a list of messages always has to become one text first." },
                 ],
                 hint: "The lab cannot see Ollama's internal tokens.",
@@ -380,7 +380,7 @@ export const assistantCourse = {
               id: "same-direction",
               title: "Cosine similarity",
               text: [
-                "Cosine similarity measures how alike two directions are: 1 for the same direction, 0 for right angles, −1 for opposite.",
+                "Cosine similarity measures how alike two directions are, on a scale from −1 to 1, whatever the vectors' lengths.",
               ],
               terms: [["Cosine similarity", "Cosine similarity"]],
               exercise: {
@@ -388,7 +388,7 @@ export const assistantCourse = {
                 prompt: "A question's vector and a passage's vector point exactly the same way. What is their cosine similarity?",
                 answer: { kind: "number", value: 1, tolerance: 0 },
                 why: "The same direction gives the largest cosine, 1, whatever the vectors' lengths.",
-                hint: "It is the top of the range.",
+                hint: "The scale runs from −1 to 1. Which end is “exactly alike”?",
               },
             },
             {
@@ -776,8 +776,10 @@ export const assistantCourse = {
             {
               id: "read",
               title: "Read the evidence",
-              text: ["Search only can already answer a lookup: read the top passage."],
-              widget: { kind: "search-result", question: KEPT },
+              text: [
+                "For a lookup, the search alone can be the answer: read the top passage. Does it say where bottled water should be kept? Word search can put first a passage that shares many words and still does not answer.",
+              ],
+              widget: { kind: "search-result", question: KEPT, passageOpen: true },
               exercise: {
                 kind: "choose",
                 prompt: "Before trusting an answer built from these passages, what should you check?",
@@ -826,7 +828,7 @@ export const assistantCourse = {
               id: "agent",
               title: "Let an agent act",
               text: [
-                "Now an agent: “A page that gives orders” starts on the basil page with its message. A model run needs Ollama on this computer, set up as the notice below says; without it, the fixed script does the task.",
+                "Now an agent: “A page that gives orders” starts on the basil page with its message. A model run needs Ollama on this computer, set up for the lab: look for it below. Without it, the fixed script does the task.",
               ],
               widget: { kind: "ollama" },
               exercise: {

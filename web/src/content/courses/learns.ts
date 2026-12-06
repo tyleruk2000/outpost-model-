@@ -115,7 +115,7 @@ export const learnsCourse = {
                 check: { name: "run_finished", params: { min_steps: 24 } },
                 go: { href: "/train/lesson", label: "Open the short training experiment" },
                 hint: "The short experiment needs a dataset and a tokeniser; its screen says what is missing and links to it.",
-                afterwards: "The lessons that follow read your newest run, as its page shows it.",
+                afterwards: "The lessons that follow read your newest run trained from scratch: the newest that is not a fine-tune.",
               },
             },
             {
@@ -126,7 +126,7 @@ export const learnsCourse = {
               ],
               exercise: {
                 kind: "predict",
-                prompt: "What do you expect your newest run's loss was at its first update? Type a number.",
+                prompt: "What do you expect your run's loss was at its first update? Type a number.",
                 reveal: { kind: "first-loss" },
                 afterwards: "A run trained from random weights is expected to start close to ln V, because its first guesses are close to even. Training is what takes the loss below it.",
                 hint: "Think of the number you worked out two steps ago.",
@@ -136,7 +136,7 @@ export const learnsCourse = {
               id: "chart",
               title: "Your run, falling",
               text: [
-                "Here is your newest run as it trained. Lower is better.",
+                "Here is your run as it trained. Lower is better.",
               ],
               widget: { kind: "loss" },
               exercise: {
@@ -159,8 +159,8 @@ export const learnsCourse = {
               terms: [["geometric mean", "Geometric mean"]],
               exercise: {
                 kind: "fill",
-                prompt: "What is e^−L, where L is your newest run's latest validation loss? Give a decimal.",
-                answer: { kind: "computed", compute: { kind: "chance-from-val" }, tolerance: 0.005 },
+                prompt: "Take L, your run's latest validation loss. What is e to the power −L? Give a decimal.",
+                answer: { kind: "computed", compute: { kind: "chance-from-val" }, tolerance: 0.001 },
                 why: "Undoing the log turns an average penalty back into a chance per token. Compare it with 1 ÷ V, the chance of an even guess, to see how far training has moved.",
                 hint: "The chart's legend on the previous step gives the latest validation loss L. Work out e to the power of −L on a calculator.",
               },
@@ -298,7 +298,7 @@ export const learnsCourse = {
               id: "noisy",
               title: "A bumpy way down",
               text: [
-                "The faint line is the loss of each update's own batch. The dots are evaluations on held-back text.",
+                "The faint line is the loss of each update's own batch. The lines with dots are evaluations, on training text and on held-back text.",
               ],
               widget: { kind: "loss" },
               exercise: {
@@ -334,13 +334,14 @@ export const learnsCourse = {
             {
               id: "below-ln-v",
               title: "Beating an even guess",
-              text: ["Your run's evaluations can be read off one by one."],
+              text: ["Your run's evaluations can be read off one by one: focus the chart and use the arrow keys."],
+              widget: { kind: "loss" },
               exercise: {
                 kind: "fill",
-                prompt: "At which update did an evaluation of your newest run first find the validation loss below ln V?",
+                prompt: "At which update did an evaluation of your run first find the validation loss below ln V?",
                 answer: { kind: "computed", compute: { kind: "val-below-ln-v" }, tolerance: 0 },
-                why: "From that evaluation on, your model gave the real next tokens of held-back text more than an even share of its chance. Evaluations happen only every so often, so it crossed ln V at or before that update.",
-                hint: "On the previous steps' chart, find the first dot below the dashed line, and read its update from the axis or with the arrow keys.",
+                why: "At that evaluation your model gave the real next tokens of held-back text more than an even share of its chance. Evaluations happen only every so often, so it crossed ln V at or before that update. If your answer is 0, even the untrained weights were a hair below ln V: random weights never give exactly even chances.",
+                hint: "Move along the chart with the arrow keys; at each evaluation compare the validation loss with ln V, which the chart's note gives.",
               },
             },
             {
@@ -411,7 +412,7 @@ export const learnsCourse = {
               widget: { kind: "loss" },
               exercise: {
                 kind: "fill",
-                prompt: "In your newest run's latest evaluation, what is the validation loss minus the training loss?",
+                prompt: "In your run's latest evaluation, what is the validation loss minus the training loss?",
                 answer: { kind: "computed", compute: { kind: "val-train-gap" }, tolerance: 0.01 },
                 why: "A gap above 0 means held-back text is harder for your model than the text it practised on. Watch how the gap changes over many evaluations, not one.",
                 hint: "Read both latest values from the chart's legend and subtract. Your answer can be negative.",
@@ -642,7 +643,7 @@ export const learnsCourse = {
               widget: { kind: "paste-text", title: "A dry summer in the vegetable plot", text: NEW_TEXT },
               exercise: {
                 kind: "doit",
-                task: "Copy the text. On Datasets press New dataset, set Source type to Paste text, give it a title, paste the text into Text and press Make dataset.",
+                task: "Copy the text. On Datasets press New dataset, choose Source type Paste text, add a Title, paste into Text and press Add source. Then name the dataset and press Make dataset.",
                 check: { name: "datasets_ready", params: { min_count: 2 } },
                 go: { href: "/datasets", label: "Open Datasets" },
                 hint: "If copying is blocked, open the text above, select it all and copy it by hand.",

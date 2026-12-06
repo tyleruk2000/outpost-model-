@@ -117,7 +117,21 @@ FACT_SOURCES = {
     "bpe_first_join_id": _byte_ids,
     "tiny_context": _tiny_context,
     "bpe_default_vocab_size": _default_vocab_size,
+    # How a model learns.
+    "training_lesson_batch_size": lambda: _training_lesson_setting("batch_size"),
+    "eval_batches": lambda: __import__("modellab.training.lesson", fromlist=["EVAL_BATCHES"]).EVAL_BATCHES,
+    "lr_final_fraction": lambda: __import__("modellab.training.schedule", fromlist=["FINAL_FRACTION"]).FINAL_FRACTION,
+    "validation_fraction": lambda: __import__("modellab.datasets.store", fromlist=["VALIDATION_FRACTION"]).VALIDATION_FRACTION,
 }
+
+
+def _training_lesson_setting(name: str):
+    import inspect
+
+    from modellab.training import routes
+
+    source = inspect.getsource(routes.start_training_lesson)
+    return int(source.split(f'"{name}": ')[1].split(",")[0])
 
 
 def test_progress_starts_empty_and_records_right_wrong_and_review(lab):

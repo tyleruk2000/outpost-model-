@@ -566,3 +566,52 @@
   padding-inline-start: var(--space-5);
   list-style: disc;
 }
+
+/* "How a model learns": authored text to paste into a new dataset. */
+.course-paste {
+  max-block-size: calc(var(--space-8) * 5);
+  overflow: auto;
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  font-family: var(--font-sans);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Quoted text the lab holds (an agent's instructions, a passage) and exact model input. */
+.course-quote {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  overflow-wrap: anywhere;
+}
+
+.course-pre {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.course-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.course-details > summary {
+  cursor: pointer;
+  min-block-size: var(--target-min);
+  display: flex;
+  align-items: center;
+}

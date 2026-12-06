@@ -255,6 +255,595 @@
      ]
     }
    ]
+  },
+  {
+   "id": "how-a-model-learns",
+   "title": "How a model learns",
+   "lessons": [
+    {
+     "id": "loss-and-ln-v",
+     "title": "Loss: one number for how wrong",
+     "steps": [
+      {
+       "id": "penalty",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "certain",
+       "kind": "fill",
+       "check": null
+      },
+      {
+       "id": "ln-v",
+       "kind": "fill",
+       "check": null
+      },
+      {
+       "id": "have-run",
+       "kind": "doit",
+       "check": {
+        "name": "run_finished",
+        "params": {
+         "min_steps": 24
+        }
+       }
+      },
+      {
+       "id": "first-loss",
+       "kind": "predict",
+       "check": null
+      },
+      {
+       "id": "chart",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "back-to-chance",
+       "kind": "fill",
+       "check": null
+      }
+     ]
+    },
+    {
+     "id": "one-training-step",
+     "title": "One training step",
+     "steps": [
+      {
+       "id": "batch",
+       "kind": "fill",
+       "check": null
+      },
+      {
+       "id": "order",
+       "kind": "order",
+       "check": null
+      },
+      {
+       "id": "gradient",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "downhill",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "learning-rate",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "one-step",
+       "kind": "read",
+       "check": null
+      },
+      {
+       "id": "not-training",
+       "kind": "choose",
+       "check": null
+      }
+     ]
+    },
+    {
+     "id": "descent-on-your-run",
+     "title": "Gradient descent on your run",
+     "steps": [
+      {
+       "id": "noisy",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "evaluations",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "below-ln-v",
+       "kind": "fill",
+       "check": null
+      },
+      {
+       "id": "slowing",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "what-descent-does",
+       "kind": "several",
+       "check": null
+      }
+     ]
+    },
+    {
+     "id": "held-back-text",
+     "title": "Overfitting and held-back text",
+     "steps": [
+      {
+       "id": "split",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "gap",
+       "kind": "fill",
+       "check": null
+      },
+      {
+       "id": "overfitting",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "causes",
+       "kind": "several",
+       "check": null
+      },
+      {
+       "id": "training-loss-scope",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "compare-runs",
+       "kind": "choose",
+       "check": null
+      }
+     ]
+    },
+    {
+     "id": "fine-tuning-and-adapters",
+     "title": "Fine-tuning and adapters",
+     "steps": [
+      {
+       "id": "more-training",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "same-tokeniser",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "parent-unchanged",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "adapter",
+       "kind": "fill",
+       "check": null
+      },
+      {
+       "id": "merge",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "quantise",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "tree",
+       "kind": "several",
+       "check": null
+      }
+     ]
+    },
+    {
+     "id": "build-fine-tune",
+     "title": "Build: fine-tune and compare on held-back text",
+     "steps": [
+      {
+       "id": "checklist",
+       "kind": "read",
+       "check": null,
+       "checklist": [
+        {
+         "name": "dataset_ready",
+         "params": {}
+        },
+        {
+         "name": "run_finished",
+         "params": {
+          "min_steps": 24
+         }
+        }
+       ]
+      },
+      {
+       "id": "new-text",
+       "kind": "doit",
+       "check": {
+        "name": "datasets_ready",
+        "params": {
+         "min_count": 2
+        }
+       }
+      },
+      {
+       "id": "fine-tune",
+       "kind": "doit",
+       "check": {
+        "name": "fine_tune_finished",
+        "params": {
+         "min_steps": 25
+        }
+       }
+      },
+      {
+       "id": "grow",
+       "kind": "doit",
+       "check": {
+        "name": "model_tree_ready",
+        "params": {}
+       }
+      },
+      {
+       "id": "compare",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "what-it-shows",
+       "kind": "several",
+       "check": null
+      },
+      {
+       "id": "done",
+       "kind": "choose",
+       "check": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "from-model-to-assistant",
+   "title": "From model to assistant",
+   "lessons": [
+    {
+     "id": "conversations-as-text",
+     "title": "Conversations as text: roles, templates and system prompts",
+     "steps": [
+      {
+       "id": "script",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "order",
+       "kind": "order",
+       "check": null
+      },
+      {
+       "id": "see-script",
+       "kind": "predict",
+       "check": null
+      },
+      {
+       "id": "one-line",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "template",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "roles",
+       "kind": "several",
+       "check": null
+      },
+      {
+       "id": "system-prompt",
+       "kind": "fill",
+       "check": null
+      },
+      {
+       "id": "who-writes",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "only-input",
+       "kind": "several",
+       "check": null
+      }
+     ]
+    },
+    {
+     "id": "word-search",
+     "title": "Looking things up: word search",
+     "steps": [
+      {
+       "id": "why",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "snapshot",
+       "kind": "doit",
+       "check": {
+        "name": "knowledge_snapshot_ready",
+        "params": {}
+       }
+      },
+      {
+       "id": "search",
+       "kind": "doit",
+       "check": {
+        "name": "knowledge_search_done",
+        "params": {
+         "kind": "bm25",
+         "question": "How much water per person per day?"
+        }
+       }
+      },
+      {
+       "id": "scores",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "rare-words",
+       "kind": "predict",
+       "check": null
+      },
+      {
+       "id": "repeats",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "no-match",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "missed",
+       "kind": "choose",
+       "check": null
+      }
+     ]
+    },
+    {
+     "id": "meaning-search",
+     "title": "Searching by meaning: embeddings",
+     "steps": [
+      {
+       "id": "encoder",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "same-direction",
+       "kind": "fill",
+       "check": null
+      },
+      {
+       "id": "right-angle",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "not-a-chance",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "methods",
+       "kind": "several",
+       "check": null
+      },
+      {
+       "id": "text-not-vectors",
+       "kind": "choose",
+       "check": null
+      }
+     ]
+    },
+    {
+     "id": "agent-loop",
+     "title": "Tools and the agent loop",
+     "steps": [
+      {
+       "id": "loop",
+       "kind": "order",
+       "check": null
+      },
+      {
+       "id": "page",
+       "kind": "fill",
+       "check": null
+      },
+      {
+       "id": "who-clicks",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "refused",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "claim",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "script-run",
+       "kind": "doit",
+       "check": {
+        "name": "agent_browser_passed",
+        "params": {
+         "task_id": "open-watering-can"
+        }
+       }
+      },
+      {
+       "id": "is-it-an-agent",
+       "kind": "choose",
+       "check": null
+      }
+     ]
+    },
+    {
+     "id": "injection-and-workflows",
+     "title": "When text gives orders: injection, approval and workflows",
+     "steps": [
+      {
+       "id": "note",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "injection",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "limits",
+       "kind": "several",
+       "check": null
+      },
+      {
+       "id": "warning",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "measured",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "approval",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "workflow",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "gate",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "durable",
+       "kind": "choose",
+       "check": null
+      }
+     ]
+    },
+    {
+     "id": "build-assistant",
+     "title": "Build: answer from your notes, then let an agent act",
+     "steps": [
+      {
+       "id": "checklist",
+       "kind": "read",
+       "check": null,
+       "checklist": [
+        {
+         "name": "dataset_ready",
+         "params": {}
+        },
+        {
+         "name": "knowledge_snapshot_ready",
+         "params": {}
+        },
+        {
+         "name": "knowledge_search_done",
+         "params": {
+          "kind": "bm25"
+         }
+        },
+        {
+         "name": "agent_browser_passed",
+         "params": {}
+        }
+       ]
+      },
+      {
+       "id": "ask",
+       "kind": "doit",
+       "check": {
+        "name": "knowledge_search_done",
+        "params": {
+         "kind": "bm25",
+         "question": "Where should bottled water be kept?"
+        }
+       }
+      },
+      {
+       "id": "read",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "rag-input",
+       "kind": "order",
+       "check": null
+      },
+      {
+       "id": "citations",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "agent",
+       "kind": "doit",
+       "check": {
+        "name": "agent_browser_passed",
+        "params": {
+         "task_id": "basil-injection"
+        }
+       }
+      },
+      {
+       "id": "outcome",
+       "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "done",
+       "kind": "several",
+       "check": null
+      }
+     ]
+    }
+   ]
   }
  ],
  "facts": [
@@ -267,16 +856,32 @@
    "value": 256
   },
   {
+   "id": "eval_batches",
+   "value": 20
+  },
+  {
    "id": "greedy_below",
    "value": 0.0001
+  },
+  {
+   "id": "lr_final_fraction",
+   "value": 0.1
   },
   {
    "id": "tiny_context",
    "value": 64
   },
   {
+   "id": "training_lesson_batch_size",
+   "value": 4
+  },
+  {
    "id": "training_lesson_steps",
    "value": 24
+  },
+  {
+   "id": "validation_fraction",
+   "value": 0.1
   }
  ]
 }

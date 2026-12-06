@@ -22,7 +22,8 @@ export interface Option {
  * Numbers an authored answer relies on, named for the code constant they come from;
  * `server/tests/test_courses.py` compares each with the code.
  */
-export type FactId = "training_lesson_steps" | "greedy_below" | "candidate_count" | "bpe_first_join_id" | "tiny_context" | "bpe_default_vocab_size";
+export type FactId = "training_lesson_steps" | "greedy_below" | "candidate_count" | "bpe_first_join_id" | "tiny_context" | "bpe_default_vocab_size"
+  | "training_lesson_batch_size" | "eval_batches" | "lr_final_fraction" | "validation_fraction";
 
 /** What the lab works out at run time for a computed answer or a reveal. */
 export type Compute =
@@ -35,7 +36,15 @@ export type Compute =
   /** 1 / V for the person's tokeniser. */
   | { kind: "uniform" }
   /** The context length of the person's newest run. */
-  | { kind: "context-length" };
+  | { kind: "context-length" }
+  /** The first evaluation step of the newest run whose validation loss is below ln V. */
+  | { kind: "val-below-ln-v" }
+  /** The newest run's latest validation loss minus its latest training loss. */
+  | { kind: "val-train-gap" }
+  /** e to the minus the newest run's latest validation loss: the loss turned back into a chance. */
+  | { kind: "chance-from-val" }
+  /** The number the Agents lab's browser gives the element with this text on this page of its shop (`GET /api/agents`). */
+  | { kind: "agent-element"; page: string; text: string };
 
 export type Answer =
   | { kind: "number"; value: number; tolerance: number; unit?: string; fact?: FactId }
@@ -57,7 +66,13 @@ export type Reveal =
   /** How many tokens the person's tokeniser makes of `text`; the person types a number. */
   | { kind: "token-count"; text: string }
   /** The prompt cut to the newest run's context: how many tokens are kept. */
-  | { kind: "context-cut"; prompt: string };
+  | { kind: "context-cut"; prompt: string }
+  /** The newest run's first training loss, set beside ln V; the person types a number. */
+  | { kind: "first-loss" }
+  /** The exact script the lab's chat gives the newest run for these messages (the first event of `POST /api/chat`). */
+  | { kind: "chat-script"; messages: readonly { role: "you" | "model"; text: string }[] }
+  /** The words of a saved BM25 search for `question`, with how much each counts (its IDF); the person types a word. */
+  | { kind: "rarest-term"; question: string };
 
 export type Exercise =
   | { kind: "choose"; prompt: string; options: readonly Option[]; hint: string }
@@ -85,7 +100,25 @@ export type Widget =
   /** The newest run continues the person's phrase. */
   | { kind: "continue"; starter: string; temperatures: readonly number[] }
   /** The build's checklist: each check run against the lab now. */
-  | { kind: "checklist"; items: readonly { label: string; check: CheckRef; go: { href: string; label: string } }[] };
+  | { kind: "checklist"; items: readonly { label: string; check: CheckRef; go: { href: string; label: string } }[] }
+  /** The newest run's losses: training loss per update, validation loss per evaluation, and ln V. */
+  | { kind: "loss" }
+  /** A link to one of the newest run's own screens. */
+  | { kind: "run-link"; view: "page" | "one-step"; label: string }
+  /** Authored text to paste into a new dataset, with a button that copies it. */
+  | { kind: "paste-text"; title: string; text: string }
+  /** The newest model tree's models and their held-back losses. */
+  | { kind: "tree" }
+  /** The Agents lab browser agent's own instructions: its system prompt, or the warning about page text. */
+  | { kind: "agent-instructions"; show: "system" | "warning" }
+  /** One page of the Agents lab's shop as the browser agent's model reads it. */
+  | { kind: "agent-page"; page: string }
+  /** The person's saved BM25 search for `question`: its passages, scores and the top passage's text. */
+  | { kind: "search-result"; question: string; passageOpen?: boolean }
+  /** The newest run of a browser-agent task, and its outcome checked on the shop. */
+  | { kind: "agent-run"; task: string }
+  /** Look for Ollama on this computer: what a model run needs, or the fixed script instead. */
+  | { kind: "ollama" };
 
 export interface Step {
   id: string;

@@ -24,3 +24,20 @@ export function firstBelow(losses: RunLosses, lnV: number) {
 
 /** Whether the run started from another model's weights (a fine-tune), not from random ones. */
 export const isFineTune = (run: RunInfo) => run.config.native_fine_tuning != null;
+
+/** The run the training lessons read: the newest trained from scratch, else the newest. */
+export const trainingRun = (lab: CourseLab) => lab.scratchRun ?? lab.run;
+
+/** The computed answers read from a run's losses, with where each came from. */
+export async function lossAnswer(compute: { kind: string }, lab: CourseLab, run: RunInfo, signal?: AbortSignal): Promise<{ value: number; source: string }> {
+  const source = `your newest run trained from scratch (${run.step.toLocaleString("en-GB")} updates)`;
+  const losses = await runLosses(run, signal);
+  const last = losses.evals.at(-1);
+  if (!last) throw new Error("Your run has no evaluation yet: wait for its first loss check.");
+  if (compute.kind === "val-train-gap") return { value: last.val_loss - last.train_loss, source: `${source}, its evaluation at update ${last.step.toLocaleString("en-GB")}` };
+  if (compute.kind === "chance-from-val") return { value: Math.exp(-last.val_loss), source: `${source}, its validation loss ${last.val_loss.toFixed(3)} at update ${last.step.toLocaleString("en-GB")}` };
+  const lnV = Math.log(await runVocab(lab, run, signal));
+  const found = firstBelow(losses, lnV);
+  if (!found) throw new Error(`No evaluation of your run has a validation loss below ln V (${lnV.toFixed(3)}) yet.`);
+  return { value: found.step, source: `${source}: ln V is ${lnV.toFixed(3)}, and its evaluations were at updates ${losses.evals.map(row => row.step.toLocaleString("en-GB")).join(", ")}` };
+}

@@ -9,16 +9,18 @@ import { useQuery } from "@tanstack/react-query";
 import type { Option, Reveal } from "../../../content/courses/types";
 import { Explained } from "../../../components/ControlHelp";
 import { ErrorState, Loading } from "../../../components/StateViews";
-import { TokenStrip } from "../../../components/TokenStrip";
 import { formatAnswer, parseNumber } from "../compute";
 import { allTokens, contextLength, encode, readPrompt, type CourseLab } from "../labData";
 import { chancesAt, OddsBars, oddsQuery, percent, savedAt, shownToken } from "../widgets/Odds";
+import { Pieces } from "../widgets/Pieces";
 import { moveBetween } from "./Choice";
+import { firstLossData, firstLossView } from "./learnsReveals";
+import { assistantRevealData, assistantRevealView } from "../assistantReveals";
 import { Missing } from "./Fill";
 import { Feedback, Hint, type ExerciseContext } from "./shared";
 
-const needOf = (reveal: Reveal) => reveal.kind === "token-count" ? "tokeniser" as const : "run" as const;
-const typed = (reveal: Reveal) => reveal.kind === "next-token" ? "text" as const : "number" as const;
+const needOf = (reveal: Reveal) => reveal.kind === "token-count" ? "tokeniser" as const : reveal.kind === "rarest-term" ? null : "run" as const;
+const typed = (reveal: Reveal) => reveal.kind === "next-token" || reveal.kind === "rarest-term" ? "text" as const : "number" as const;
 
 export function Predict({ reveal, options, lab, makeHref, context }: {
   reveal: Reveal; options?: readonly Option[]; lab: CourseLab | undefined;
@@ -29,7 +31,7 @@ export function Predict({ reveal, options, lab, makeHref, context }: {
   const [committed, setCommitted] = useState<{ guess: string; picked: number | null; attempt: number } | null>(null);
   const attempts = useRef(0);
   const need = needOf(reveal);
-  if (lab && !lab[need]) return <div className="course-exercise"><p className="course-exercise__prompt">{context.gloss("prompt")}</p><Missing need={need} makeHref={makeHref[need]} /></div>;
+  if (lab && need && !lab[need]) return <div className="course-exercise"><p className="course-exercise__prompt">{context.gloss("prompt")}</p><Missing need={need} makeHref={makeHref[need]} /></div>;
   const ready = options ? picked !== null : typed(reveal) === "number" ? parseNumber(guess) !== null : guess !== "";
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -73,6 +75,10 @@ function Revealed({ reveal, lab, committed, options, context }: {
         case "temperature": return { kind: reveal.kind, at1: await queryOdds(lab, reveal.prompt, 1, signal), atT: await queryOdds(lab, reveal.prompt, reveal.temperature, signal) };
         case "token-count": return { kind: reveal.kind, encoded: await encode(lab.tokeniser!, reveal.text, signal) };
         case "context-cut": return { kind: reveal.kind, read: await readPrompt(lab.run!, reveal.prompt, signal), all: await allTokens(lab.run!, reveal.prompt, signal) };
+        case "first-loss": return firstLossData(lab, signal);
+        case "chat-script":
+        case "rarest-term": return assistantRevealData(reveal, lab, signal);
+        default: throw new Error(`This lab cannot run the reveal “${(reveal as Reveal).kind}” yet.`);
       }
     },
     staleTime: Infinity,
@@ -112,6 +118,7 @@ function Revealed({ reveal, lab, committed, options, context }: {
     body = <>
       <p>Your model's top token is {shownToken(top1.text)}: {percent(top1.prob)} at temperature 1, {topT ? percent(topT.prob) : "?"} at temperature {reveal.temperature}.</p>
       {committed.picked !== null && <p>{context.gloss(`option.${committed.picked}.why`)}</p>}
+      {option && !option.right && options && <p>The prediction that matches is “{options.find(entry => entry.right)!.text}”: {context.gloss(`option.${options.findIndex(entry => entry.right)}.why`)}</p>}
       <OddsBars candidates={chancesAt(data.atT, reveal.temperature)} count={5} label={`Five likeliest at temperature ${reveal.temperature}`} />
       <p className="course-feedback__source">{savedAt(lab.run!)}</p>
     </>;
@@ -121,7 +128,7 @@ function Revealed({ reveal, lab, committed, options, context }: {
     title = guessed === count ? "Exactly right" : `Your tokeniser made ${count} tokens`;
     body = <>
       <p>You predicted {committed.guess.trim()}; it made {count}.</p>
-      <TokenStrip tokens={data.encoded.tokens} label="The tokens your tokeniser made" />
+      <Pieces tokens={data.encoded.tokens} label={`The ${count} tokens your tokeniser made, each with its ID`} />
     </>;
   } else if (data.kind === "context-cut") {
     const total = data.all.tokens.length;
@@ -132,6 +139,10 @@ function Revealed({ reveal, lab, committed, options, context }: {
       <p>You predicted {committed.guess.trim()}. The prompt is {formatAnswer(total)} tokens with your run's tokeniser; your model's context is {formatAnswer(contextLength(lab.run!))}, so it reads {data.read.truncated ? `only the last ${formatAnswer(kept)}` : `all ${formatAnswer(kept)}`}.</p>
       {data.read.truncated && <p>It starts reading at {shownToken(data.read.tokens.slice(0, 6).map(token => token.text).join(""))}…</p>}
     </>;
+  } else if (data.kind === "chat-script" || data.kind === "rarest-term") {
+    ({ title, body } = assistantRevealView(data, committed.guess));
+  } else if (data.kind === "first-loss") {
+    ({ title, body } = firstLossView(data, committed.guess, lab));
   }
   return <Feedback verdict="info" title={title} attempt={committed.attempt} recordError={context.recordError} retryRecord={context.retryRecord} next={context.next}>
     {body}

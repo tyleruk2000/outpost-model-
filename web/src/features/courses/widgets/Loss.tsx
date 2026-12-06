@@ -25,13 +25,14 @@ export function Loss({ lab, run }: { lab: CourseLab; run: RunInfo }) {
   const { losses, vocab } = result.data;
   const lnV = Math.log(vocab);
   const series = [
-    { name: "Training loss (each update's batch)", points: losses.steps.map(row => ({ x: row.step, y: row.loss })), faint: true },
-    { name: "Validation loss (held-back text)", points: losses.evals.map(row => ({ x: row.step, y: row.val_loss })), dots: true },
+    { name: "Each update's own batch", points: losses.steps.map(row => ({ x: row.step, y: row.loss })), faint: true },
+    { name: "Training loss, at evaluations", points: losses.evals.map(row => ({ x: row.step, y: row.train_loss })), dots: true, dash: "4 3" },
+    { name: "Validation loss (held-back text), at evaluations", points: losses.evals.map(row => ({ x: row.step, y: row.val_loss })), dots: true },
   ];
   return <figure className="course-widget">
     <LineChart series={series} xLabel="Update" yLabel="Loss" height={200} references={[{ y: lnV, label: "ln V" }]} />
-    <figcaption>Your newest run, {run.step.toLocaleString("en-GB")} of {run.total_steps.toLocaleString("en-GB")} updates.
-      The faint line is the loss of each update's own batch; the dots are the evaluations on held-back text, every {String(run.config.eval_interval ?? "few")} updates.
+    <figcaption>Your newest run trained from scratch, {run.step.toLocaleString("en-GB")} of {run.total_steps.toLocaleString("en-GB")} updates.
+      The faint line is the loss of each update's own batch. The dots are evaluations, every {String(run.config.eval_interval ?? "few")} updates: the same windows of the training text (dashed) and of the held-back text, measured without changing any weight.
       The dashed line is ln V = {lnV.toFixed(3)}, for a vocabulary of {vocab.toLocaleString("en-GB")}.
       {isFineTune(run) ? " This run is a fine-tune: it started from trained weights, so it starts below ln V." : ""}</figcaption>
   </figure>;

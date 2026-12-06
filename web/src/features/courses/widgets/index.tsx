@@ -1,4 +1,9 @@
 /** Draws a step's widget, or says what the person's lab needs first. */
+import { AgentInstructions } from "./AgentInstructions";
+import { AgentPage } from "./AgentPage";
+import { AgentRun } from "./AgentRun";
+import { OllamaCheck } from "./Ollama";
+import { SearchResult } from "./SearchResult";
 import type { Widget } from "../../../content/courses/types";
 import { ErrorState, Loading } from "../../../components/StateViews";
 import { Missing } from "../exercises/Fill";
@@ -10,6 +15,11 @@ import { Encode } from "./Encode";
 import { Flow } from "./Flow";
 import { LabFacts } from "./LabFacts";
 import { OddsWidget } from "./Odds";
+import { Loss } from "./Loss";
+import { trainingRun } from "../runLosses";
+import { PasteText } from "./PasteText";
+import { RunLink } from "./RunLink";
+import { Tree } from "./Tree";
 
 export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: {
   widget: Widget; lab: CourseLab | undefined; labState: { pending: boolean; error: unknown; retry: () => void };
@@ -20,6 +30,13 @@ export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: 
     case "flow": return <Flow label={widget.label} steps={widget.steps} />;
     case "characters": return <Characters text={widget.text} />;
     case "checklist": return <Checklist {...where} items={widget.items} />;
+    case "paste-text": return <PasteText title={widget.title} text={widget.text} />;
+    case "tree": return <Tree />;
+    case "agent-instructions": return <AgentInstructions show={widget.show} />;
+    case "agent-page": return <AgentPage page={widget.page} />;
+    case "search-result": return <SearchResult question={widget.question} passageOpen={widget.passageOpen === true} />;
+    case "agent-run": return <AgentRun task={widget.task} />;
+    case "ollama": return <OllamaCheck />;
     default: break;
   }
   if (labState.error) return <ErrorState error={labState.error} retry={labState.retry} />;
@@ -29,5 +46,7 @@ export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: 
     case "encode": return lab.tokeniser ? <Encode tokeniser={lab.tokeniser} text={widget.text} /> : <Missing need="tokeniser" makeHref={makeHref.tokeniser} />;
     case "odds": return lab.run ? <OddsWidget run={lab.run} prompt={widget.prompt} {...(widget.temperatures ? { temperatures: widget.temperatures } : {})} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "continue": return lab.run ? <Continue run={lab.run} starter={widget.starter} temperatures={widget.temperatures} onRan={onRan} /> : <Missing need="run" makeHref={makeHref.run} />;
+    case "loss": return trainingRun(lab) ? <Loss lab={lab} run={trainingRun(lab)!} /> : <Missing need="run" makeHref={makeHref.run} />;
+    case "run-link": return trainingRun(lab) ? <RunLink run={trainingRun(lab)!} view={widget.view} label={widget.label} /> : <Missing need="run" makeHref={makeHref.run} />;
   }
 }

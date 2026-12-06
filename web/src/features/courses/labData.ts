@@ -13,13 +13,16 @@ import { tokenisersQuery } from "../tokenisers/queries";
 export interface CourseLab {
   run: RunInfo | undefined;
   tokeniser: TokeniserInfo | undefined;
+  /** The newest GPT run with a saved step that started from random weights (not a fine-tune), for the lessons about training. */
+  scratchRun?: RunInfo | undefined;
 }
 
 export function pickLab(runs: readonly RunInfo[], tokenisers: readonly TokeniserInfo[]): CourseLab {
   const run = newest(runs.filter(item => item.kind === "gpt" && (item.steps_available ?? item.checkpoints).length > 0));
   const ready = tokenisers.filter(item => item.status === "ready");
   const own = run ? ready.find(item => item.id === run.config.tokeniser_id) : undefined;
-  return { run, tokeniser: own ?? newest(ready) };
+  const scratchRun = newest(runs.filter(item => item.kind === "gpt" && item.config.native_fine_tuning == null && (item.steps_available ?? item.checkpoints).length > 0));
+  return { run, tokeniser: own ?? newest(ready), scratchRun };
 }
 
 export function useCourseLab() {

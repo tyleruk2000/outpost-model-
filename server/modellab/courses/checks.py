@@ -57,3 +57,5 @@ def register(name: str, params: type[BaseModel] = NoParams):
 
 # The courses' own checks, each registering on import.
 from . import checks_writes  # noqa: E402,F401
+from . import checks_learns  # noqa: E402,F401
+from . import checks_assistant  # noqa: E402,F401

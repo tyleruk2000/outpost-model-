@@ -11,7 +11,7 @@ import { GlossedText } from "../../components/GlossedText";
 import { Page } from "../../components/Page";
 import { COMMON } from "../../content/courses/strings";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { courseById } from "../../content/courses";
+import { COURSES, courseById } from "../../content/courses";
 import { lessonsOf, type Course, type Lesson } from "../../content/courses/types";
 import { followJourney } from "../start/journey";
 import { progressQuery, stepKey, type CourseProgress } from "./api";
@@ -22,10 +22,11 @@ import "./courses.css";
 
 /** The steps that make the person's tokeniser and model in this course, for "go to the step that makes one". */
 export function makerHrefs(course: Course): Record<"tokeniser" | "run", string | undefined> {
+  // This course's own step first; a course that makes none points to the earlier course's.
   const find = (name: string) => {
-    for (const { lesson } of lessonsOf(course)) {
+    for (const each of [course, ...COURSES.filter(other => other.id !== course.id)]) for (const { lesson } of lessonsOf(each)) {
       const index = lesson.steps.findIndex(step => step.exercise?.kind === "doit" && step.exercise.check.name === name);
-      if (index >= 0) return lessonHref(course, lesson, index);
+      if (index >= 0) return lessonHref(each, lesson, index);
     }
     return undefined;
   };

@@ -699,6 +699,15 @@ For each weight, how much the loss would change if that weight changed a little:
 way and how strongly to move it. `loss.backward()` computes every one. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
+### Gradient descent
+
+Training by many small updates, each moving every weight a little against its
+gradient, so that the loss on the batch tends to fall. In its plain form each weight
+moves by the learning rate times its gradient; the lab's optimiser, AdamW, also uses
+running averages of earlier gradients and weight decay
+(`server/modellab/training/loop.py`, `training_step`). See
+[loss and gradients](concepts/loss-and-gradients.md).
+
 ### Gradient clipping (`grad_clip`, clipping)
 
 *(setting)* The largest the combined size of all the gradients may be; a bigger set is

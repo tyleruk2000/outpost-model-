@@ -19,4 +19,12 @@ export const FACTS: Record<FactId, { value: number; written: string }> = {
   tiny_context: { value: 64, written: "64" },
   /** `server/modellab/tokenisers/bpe.py` `DEFAULT_VOCAB_SIZE`. */
   bpe_default_vocab_size: { value: 1024, written: "1,024" },
+  /** `server/modellab/training/routes.py` `start_training_lesson`: "batch_size": 4. */
+  training_lesson_batch_size: { value: 4, written: "4" },
+  /** `server/modellab/training/lesson.py` `EVAL_BATCHES`: batches each evaluation averages. */
+  eval_batches: { value: 20, written: "20" },
+  /** `server/modellab/training/schedule.py` `FINAL_FRACTION`: the learning rate ends at this share of its peak. */
+  lr_final_fraction: { value: 0.1, written: "0.1" },
+  /** `server/modellab/datasets/store.py` `VALIDATION_FRACTION`: the share of a dataset held back. */
+  validation_fraction: { value: 0.1, written: "0.1" },
 };
