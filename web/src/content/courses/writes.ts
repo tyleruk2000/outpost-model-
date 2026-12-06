@@ -525,7 +525,7 @@ export const writesCourse = {
               id: "predict-cut",
               title: "A prompt longer than the window",
               text: [
-                "This prompt is the first three sentences of the sample.",
+                "This prompt is the first three sentences of the sample's first paragraph.",
                 "“" + SAMPLE_OPENING + "”",
               ],
               exercise: {
@@ -625,7 +625,7 @@ export const writesCourse = {
               terms: [["run", "Run"]],
               exercise: {
                 kind: "doit",
-                task: "Open Train's “A run of your own”, keep Text generator (GPT) and the Tiny preset, choose your dataset and tokeniser, leave Training steps at 500 and press Start training. Come back when the run has finished.",
+                task: "Open Train's “A run of your own”, where your newest dataset and tokeniser are chosen. Press Tiny, leave the rest (500 training steps) and press Start training. Come back when it has finished.",
                 check: { name: "run_finished", params: { min_steps: 500 } },
                 go: { href: "/train", label: "Open A run of your own" },
                 hint: "The run's page shows each update as it happens. Training runs on even if you leave the page.",
@@ -670,7 +670,7 @@ export const writesCourse = {
               exercise: {
                 kind: "try",
                 prompt: "Continue your phrase at both temperatures.",
-                afterwards: "At 0 the lab takes the top token every time, so the same phrase gives the same text each time. At 1.5 the chances are spread out, so unlikely pieces turn up more often.",
+                afterwards: "At 0 the lab takes the top token every time, so the same phrase gives the same text each time. At 1.5 the chances are spread out, so unlikely pieces turn up more often. A � is a single byte it picked that is not a whole character on its own.",
               },
             },
             {

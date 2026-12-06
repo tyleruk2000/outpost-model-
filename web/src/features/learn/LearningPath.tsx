@@ -8,6 +8,8 @@ import { TokeniserLesson } from "./TokeniserLesson";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
 import { Page } from "../../components/Page";
+import { COURSES } from "../../content/courses";
+import { lessonsOf } from "../../content/courses/types";
 import "./learning.css";
 
 const lessons = guide.split(/^## /m).slice(1).map(section => {
@@ -124,6 +126,9 @@ export function LearningPath() {
     previousLesson.current = lesson.id;
   }, [lesson.id]);
   const destination = destinations[lesson.id];
+  // The course lessons that teach this lesson's ideas, step by step with exercises.
+  const courseLessons = COURSES.flatMap(course => lessonsOf(course).filter(entry => entry.lesson.learningPath === lesson.id)
+    .map(entry => ({ course, lesson: entry.lesson })));
   const steps = (flows[lesson.id] ?? []).map(([visual, label, detail, why]) => ({ visual, label, detail, why }));
   const paragraphEnd = lesson.body.indexOf("\n\n");
   const definition = paragraphEnd < 0 ? lesson.body : lesson.body.slice(0, paragraphEnd);
@@ -131,7 +136,7 @@ export function LearningPath() {
   return <Page title="Learning path" lede="Start with no assumed knowledge. Follow a small model from examples to predictions, then connect those ideas to real applications.">
     <section className="section" aria-label="Choose your starting point">
       <h2>First time here?</h2>
-      <p>The start screen takes you from nothing to a small model of your own in six steps: a dataset from the built-in sample, a tokeniser, a short training run, its results, a look inside and a chat. Each lesson below explains one idea from those steps.</p>
+      <p>The start screen's guided course takes you from nothing to a small model of your own in six short lessons, one idea per step with an exercise on most: a dataset from the built-in sample, a tokeniser, a short training run, its chances for the next token, and a longer run that continues your phrase. Each lesson below explains the same ideas at your own pace.</p>
       <Link className="button button--primary" to="/start">Start here</Link>
       <p>Rather begin with no dataset at all? <Link to="/tiny-laboratory">Tiny laboratory</Link> initialises a real small model on built-in text and captures one update for you to follow.</p>
       <p>Already have a saved model? Open its verified training example below.</p>
@@ -149,6 +154,9 @@ export function LearningPath() {
       <LearningFlow label="The idea in pictures" steps={steps} />
       {definition && <div className="learning-lesson__text"><GuideMarkdown text={definition} sourcePath="docs/learning-path.md" /></div>}
       {lesson.id === "text-and-tokenisation" && <TokeniserLesson />}
+      {courseLessons.length > 0 && <p className="learning-lesson__course">Step by step, with an exercise on each step:{" "}
+        {courseLessons.map((entry, at) => <span key={`${entry.course.id}/${entry.lesson.id}`}>{at > 0 ? " · " : ""}
+          <Link to={`/courses/${entry.course.id}/${entry.lesson.id}`}>{entry.lesson.title}</Link> ({entry.course.title})</span>)}</p>}
       {destination && <Link className="button" to={destination.href}>{destination.label}</Link>}
       {lesson.id === "build-a-real-document-assistant" && <Link className="button" to="/embeddings">Prepare a corpus for document search</Link>}
       {lesson.id === "build-a-real-document-assistant" && <Link className="button" to="/recorder?view=compare">See what a real assistant sends a model, and compare models</Link>}

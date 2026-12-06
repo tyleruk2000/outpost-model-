@@ -10,7 +10,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const corpus: CatalogueRow = { id: "pair_" + "a".repeat(64), name: "Embedding corpus “Relay notes”", bytes: 52_000, used_by: ["run 0123456789ab"], draft: true };
 const report: CatalogueRow = { id: "older-development-reports", name: "2 older development reports (replaced by a later rerun)", bytes: 9_000, used_by: [] };
-const empty = { "/api/deletions/practice-attempt": { body: [] }, "/api/deletions/thinking-run": { body: [] }, "/api/deletions/thinking-steps-run": { body: [] }, "/api/deletions/learn-lookup-run": { body: [] }, "/api/deletions/embedding-corpus": { body: [] }, "/api/deletions/minilm-file": { body: [] }, "/api/deletions/model-tree": { body: [] }, "/api/deletions/notes-snapshot": { body: [] } };
+const empty = { "/api/deletions/practice-attempt": { body: [] }, "/api/deletions/thinking-run": { body: [] }, "/api/deletions/thinking-steps-run": { body: [] }, "/api/deletions/learn-lookup-run": { body: [] }, "/api/deletions/course-progress": { body: [] }, "/api/deletions/embedding-corpus": { body: [] }, "/api/deletions/minilm-file": { body: [] }, "/api/deletions/model-tree": { body: [] }, "/api/deletions/notes-snapshot": { body: [] } };
 
 it("shows each group with what it takes and what still uses it", async () => {
   fakeFetch({ ...empty, "/api/deletions/embedding-corpus": { body: [corpus] }, "/api/deletions/minilm-file": { body: [report] } });
@@ -69,4 +69,19 @@ it("lists notes snapshots, and one a dataset was made from cannot be deleted", a
   expect(await screen.findByText(`notes/c0ffee000000/blobs/${"b".repeat(64)}`)).toBeVisible();
   expect(screen.getByRole("button", { name: "Delete what is listed" })).toBeDisabled();
   expectEveryControlExplained();
+});
+
+it("lists course progress, deletes one course's after its preview, and says what stays", async () => {
+  const progress: CatalogueRow = { id: "how-a-language-model-writes", name: "Course progress: How a language model writes", bytes: 1_200, used_by: [] };
+  let rows = [progress];
+  fakeFetch({ ...empty, "/api/deletions/course-progress": () => ({ body: rows }),
+    [`/api/deletions/course-progress/${progress.id}`]: { body: { items: [{ id: progress.id, name: progress.name, path: `courses/${progress.id}.json`, files: 1, bytes: 1_200, used_by: [] }],
+      files: 1, bytes: 1_200, used_by: [], working: null, token: "1.p" } },
+    [`POST /api/deletions/course-progress/${progress.id}`]: () => { rows = []; return { body: { files: 1, bytes: 1_200, deleted: [] } }; } });
+  renderWithApp(<SavedRecords />);
+  const group = within(await screen.findByRole("region", { name: "Course progress" }));
+  expect(group.getByText(/what the lessons made in the lab \(datasets, tokenisers, runs\) stays/)).toBeVisible();
+  await userEvent.click(await group.findByRole("button", { name: `Delete: ${progress.name}` }));
+  await userEvent.click(within(await screen.findByRole("region", { name: "Delete course progress: How a language model writes?" })).getByRole("button", { name: "Delete what is listed" }));
+  expect(await screen.findByText("Deleted course progress: How a language model writes (1.2 kB).")).toBeVisible();
 });
