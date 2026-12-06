@@ -227,7 +227,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
   const captureAvailable = !!lesson && lesson.stage >= 6 && lesson.stage <= 16 && !captureUnavailable;
   return <Page title="Follow one example" lede="Keep the same real training example in view: where its numbers came from, what each operation does, and what learning changes.">
     {!lesson && <>
-      <p className="follow-intro">You will take one short passage the model practised on and follow it through 18 stages: text becomes token IDs, the IDs become numbers, the model scores every possible next piece, the chance it gave the right answer becomes a loss, and one training update changes the weights of a temporary copy. Every number shown is read from your saved model or calculated from its outputs.</p>
+      <p className="follow-intro">You will take one short passage the model practised on and follow it through 18 stages: text becomes token IDs, each ID becomes a list of numbers (a vector), the model scores every possible next piece, the chance it gave the right answer becomes a loss, and one training update changes the weights of a temporary copy. Every number shown is read from your saved model and its training data, or calculated from them.</p>
       <p>Pick a saved model. The lab checks its exact saved file and training inputs. This temporary lesson lasts 15 minutes; reload ends it without deleting your saved models.</p>
       {runs.isPending ? <Loading label="Loading saved models" /> : runs.isError ? <ErrorState error={runs.error} />
         : !runs.data?.some(value => value.kind === "gpt" && savedSteps(value).length) ? <Empty title="No saved model yet" hint="Initialise a tiny model to see its numbers before any training."
