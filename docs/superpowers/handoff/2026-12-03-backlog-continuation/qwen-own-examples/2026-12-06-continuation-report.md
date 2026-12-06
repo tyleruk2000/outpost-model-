@@ -160,15 +160,19 @@ fixed test-first; the reviewer's two probes became regression tests.
 | `682d1e4` | S4: the Qwen profile refuses exec and signals, and is passed inline |
 
 **M1.** Every fallible check (authority re-hash, deadline, pinned profile and
-plan) now runs before the durable marker, and the marker write runs no check
-after its rename. The supervisor sets `popen_called` under its lifecycle lock
+plan) now runs before the durable marker. The marker write itself still
+syncs the folder, rechecks the ledger folder's identity and reads the record
+back after its rename (`qwen_ledger_io.LedgerFiles.write`), so a failure in
+those steps leaves a durable marker whose outcome stays unknown. The M1
+availability problem is therefore narrowed, not gone. The supervisor sets `popen_called` under its lifecycle lock
 immediately before `Popen`. If the constructor fails with `popen_called` false
 and the marker durable, `finish()` releases the lock, checks and removes the
 sentinel and writes `supervisor.json` (`launch_attempted: true`,
 `popen_called: false`, `child_exit_confirmed: false`, `return_code: null`); the
 role terminal is `marked_without_popen`, accepted only with `<role>-launch.json`
 present. Every supervisor receipt now carries `popen_called`. A `Popen` that
-raises stays unknown, as does a marker whose own write failed. This matches the
+raises stays unknown, as does a marker whose own write failed, including a
+failure in the sync, recheck or read-back after its rename. This matches the
 GPT-2 product, whose in-memory marker sits directly before `Popen`
 (`registered_without_launch` there means no marker; a raising `Popen` there is
 also unsettled). With nothing between the marker and `Popen`, an expired
@@ -310,3 +314,47 @@ acceptance must be re-run for it.
   framework app binary is not in the runtime inventory.
 - Scrubbing `cache/` races any escaped descendant still writing there; a
   failure leaves the operation settled in place for the next sweep.
+
+## Fix-check follow-ups, 6 December 2026 (unreviewed)
+
+A fix check of `4a23986..ea1d7d1` found no must-fix. Its should-fix items:
+
+- **A, profile quoting.** `json.dumps` wrote non-ASCII as `\uXXXX`, which the
+  profile language does not decode, so a rule for `.../café` matched nothing.
+  The Qwen profile now writes paths as UTF-8 and refuses NUL, control
+  characters and undecodable bytes before anything launches. A real
+  `sandbox-exec -p` test uses a path with a non-ASCII character, a double
+  quote, a backslash, a space and parentheses. The GPT-2 product, GPT-2 tuning
+  and chat (`tuning/chat_process.py`) profile builders have the same weakness;
+  each is pinned by a source lock, so none was changed.
+- **B, one process per folder.** The sweep never archives a queued operation;
+  only its own job may. `PreparationJobs` holds an exclusive non-blocking
+  `flock` on `data/qwen-prepare-work.lock` for its lifetime, taken before
+  reconciliation. A second holder is refused with a clear error and reconciles
+  or sweeps nothing. A retained job keeps the lock. A dead queued operation
+  now stays in `qwen-prepare-work`: the guard accepts it, and it counts
+  against the walk budget until it is reconciled by hand.
+- **C, reset wording.** The reset preview says the archive holds token IDs
+  made from your private examples, and counts archived preparations.
+- `CheckedExecution.weights_verified` records the mode. Before the marker the
+  supervisor refuses a job whose pinned policy reads weights with an
+  unverified execution, and any execution with no recorded mode. The launch
+  plan record gains no field, because its schema is in `qwen_launch.py`, which
+  the GPT-2 source lock pins.
+
+## Residual risk
+
+The sandbox still allows the following. None of these was tested.
+
+- `process-fork`: a grandchild can call `setsid()`, close the inherited lock
+  and outlive the job if it does so between two watchdog samples (125 ms). It
+  cannot exec or signal other processes and can write only `output/` and
+  `cache/`.
+- Mach lookups, so a child can reach launchd and other services over XPC
+  directly (only exec of the `launchctl` binary is refused).
+- Reading files outside the protected roots (`/Users`, `/Volumes`,
+  `/private/var/root`, `/private/var/folders`, `/private/tmp`), for example
+  system files under `/etc`, `/Library` and `/System`.
+- Code that is not hash-pinned: the `.venv` site-packages (including `.pyc`
+  files and `.pth` files, which run at interpreter start) and the standard
+  library. A same-user process that changes them changes what the child runs.
