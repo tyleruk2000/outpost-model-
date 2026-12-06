@@ -47,6 +47,7 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
   const limitsQuery = useLimits();
   const limits = limitsQuery.data;
   const bounds = limits?.generation.knowledge;
+  const greedyBelow = limits?.generation.gpt.greedy_below ?? null;
   const check = (text: string, ...args: Parameters<typeof checkNumber> extends [string, ...infer Rest] ? Rest : never) => {
     const result = checkNumber(text, ...args);
     return result.ok ? null : result.problem;
@@ -191,9 +192,10 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
                 value={settings.seed} onChange={event => set("seed", event.target.value)} /></label>
                 <FieldProblem id={ids.seed} problem={problems?.seed ?? null} /></>}
             </Explained>
-            {/* model/sampling.py adjust: below GREEDY_BELOW (0.0001) the draw is an argmax and never reads the generator. */}
-            {provider === "native" && settings.temperature.trim() !== "" && Number(settings.temperature) < 0.0001 &&
-              <p className="section__note">At temperature 0 (or anything below 0.0001) the lab GPT always takes the likeliest token, so the seed changes nothing. Raise the temperature to see different seeds give different answers.</p>}
+            {/* model/sampling.py adjust: below GREEDY_BELOW the draw is an argmax and never reads the generator;
+                GET /api/limits reports that threshold as generation.gpt.greedy_below. */}
+            {provider === "native" && greedyBelow != null && settings.temperature.trim() !== "" && Number(settings.temperature) < greedyBelow &&
+              <p className="section__note">At temperature 0 (or anything below {greedyBelow}) the lab GPT always takes the likeliest token, so the seed changes nothing. Raise the temperature to see different seeds give different answers.</p>}
           </fieldset>
         </details>
         {needsConsent && (provider === "ollama" ? <Explained id="knowledge.input.consent_ollama">
