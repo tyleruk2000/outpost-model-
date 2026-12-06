@@ -140,20 +140,20 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 **Runs here.** Store a model’s numbers with fewer digits so it takes less space, and check how much the answers change.
 
 - Real-world name: Dynamic quantisation.
-- Where: Inspect an encoder (`/embeddings/inspect`).
-- Needs: The MiniLM model files, imported by hand, and a trained MiniLM run. Only this encoder is quantised; the lab’s GPTs are not.
-- Measures: The trained encoder against its exported 32-bit and 8-bit copies on the same inputs, with their file sizes.
-- In the lab: One small encoder is exported with ONNX Runtime’s dynamic 8-bit quantisation.
+- Where: Inspect an encoder (`/embeddings/inspect`), Model tree (`/model-tree`).
+- Needs: Inspect an encoder needs the MiniLM model files, imported by hand, and a trained MiniLM run. The Model tree needs only a finished fine-tune of a lab GPT.
+- Measures: The trained encoder against its exported 32-bit and 8-bit copies on the same inputs, with their file sizes; on the Model tree, a fine-tuned GPT’s 8-bit and 4-bit copies with their file sizes, held-back loss and one row’s rounding error.
+- In the lab: One small encoder is exported with ONNX Runtime’s dynamic 8-bit quantisation; the Model tree’s quantiser is a teaching one written in NumPy that stores the numbers small but computes at 32 bits.
 
 ### Adapters (LoRA)
 
 **Runs here.** Teach a big model a new habit by training a few small extra pieces beside it, leaving the model itself unchanged.
 
 - Real-world name: LoRA.
-- Where: Fine-tune a chat model (`/train/chat-tuning`).
-- Needs: The Qwen3-0.6B model files, downloaded from that screen when you ask.
-- Measures: Saved step evidence (each update’s weights, gradients and target probability before and after) and replies before and after tuning on fixed cases.
-- In the lab: A rank-8 adapter on two attention matrices in each of Qwen3-0.6B’s 28 layers, trained on a few authored examples.
+- Where: Fine-tune a chat model (`/train/chat-tuning`), Model tree (`/model-tree`).
+- Needs: Fine-tune a chat model needs the Qwen3-0.6B model files, downloaded from that screen when you ask. The Model tree needs only a finished fine-tune of a lab GPT.
+- Measures: Saved step evidence (each update’s weights, gradients and target probability before and after) and replies before and after tuning on fixed cases; on the Model tree, the adapter’s numbers learned, file size, held-back loss, one layer’s change with its rank, and the merged model checked against the unmerged one.
+- In the lab: A rank-8 adapter on two attention matrices in each of Qwen3-0.6B’s 28 layers, trained on a few authored examples; on the Model tree, a hand-written adapter of rank 1 to 8 on a lab GPT of tens of thousands of weights.
 
 ### Prompt templates
 

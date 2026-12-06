@@ -2862,3 +2862,47 @@ Predicting a number as a bias plus one weight times each feature: a straight lin
 ### Least squares (ordinary least squares, OLS)
 
 Choosing a linear regression's bias and weights to make the sum of squared misses as small as possible; they solve the normal equations XᵀX w = Xᵀy. See [classic models](concepts/classic-models.md#linear-regression-on-run-timings). Source: [scikit-learn user guide, linear models](https://scikit-learn.org/stable/modules/linear_model.html).
+
+### Model tree (base model relation)
+
+The family of models made from one base model, sorted by how each was made: fine-tunes, adapters, merges and quantisations. A Hugging Face Hub model page draws it from the `base_model` field of each model card and infers the relation (`"adapter", "merge", "quantized", "finetune"`), which can also be set with `base_model_relation`. The lab's Model tree screen makes one of each from a GPT you trained. See [the model tree](concepts/model-tree.md). Source: [Hugging Face Hub documentation, model cards, "Specifying a base model"](https://huggingface.co/docs/hub/model-cards), read 6 December 2026.
+
+### Held-back loss
+
+The average loss of a model on text it never trained on: here, the validation split of the fine-tune's dataset, on the same windows the run's own evaluations use. Lower is better. It can compare models only when they are measured on the same text with the same tokeniser. See [the model tree](concepts/model-tree.md).
+
+### Weight averaging (averaged model, model merge)
+
+Making a new model by averaging every number of two models of the same shape: (W1 + W2) / 2. It is only expected to work for descendants of the same base, whose weights in the same place do the same job. Whether the average beats either parent is measured, not assumed. See [the model tree](concepts/model-tree.md#merge).
+
+### Merged adapter (folded adapter)
+
+A base model with an adapter added into its weights for good, W = W0 + B A, so it runs as an ordinary model with no adapter file. Hu et al. (2021) note that this adds no extra work at inference. See [the model tree](concepts/model-tree.md#merge). Source: Hu et al., [LoRA: Low-Rank Adaptation of Large Language Models](https://arxiv.org/abs/2106.09685), section 4.1, read 6 December 2026.
+
+### Affine quantisation (scale, zero point, 8-bit, 4-bit)
+
+Storing numbers as small whole numbers q plus a scale and a zero point, so each comes back as (q − zero point) × scale. With 8 bits there are 256 levels, with 4 bits 16. The lab's teaching quantiser keeps one scale and zero point per row of each matrix. See [the model tree](concepts/model-tree.md#quantisation).
+
+### Matrix rank (low rank, rank of an adapter)
+
+The number of independent directions a matrix has: how many rows (or columns) are not just mixtures of the others. A LoRA adapter's change B A, with B having r columns, has rank at most r. See [the model tree](concepts/model-tree.md#adapter-lora).
+
+### Singular values
+
+The amounts a matrix stretches along each of its independent directions, largest first; the number that are not zero is its rank. The lab works them out with `torch.linalg.svdvals` for one layer's change. See [the model tree](concepts/model-tree.md#adapter-lora).
+
+### Llama.cpp (llama-quantize)
+
+A program that runs language models stored as GGUF files, with a tool, `llama-quantize`, that converts a GGUF model to a quantised type such as Q8_0 or Q4_K_M. Ollama runs GGUF files. Source: [llama.cpp, tools/quantize/README.md](https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md), read 6 December 2026. See [which tool runs which model](which-tool-runs-which-model.md).
+
+### Bitsandbytes
+
+A PyTorch library for running and training large language models in 8 or 4 bits: "LLM.int8() or 8-bit quantization" and "QLoRA or 4-bit quantization". Source: [bitsandbytes documentation](https://huggingface.co/docs/bitsandbytes/main/en/index), read 6 December 2026. See [which tool runs which model](which-tool-runs-which-model.md).
+
+### ONNX Runtime
+
+"A cross-platform machine-learning model accelerator" that runs models stored as ONNX graphs, exported from PyTorch and other frameworks. The lab's MiniLM example exports to ONNX and runs it there. Source: [ONNX Runtime documentation](https://onnxruntime.ai/docs/), read 6 December 2026. See [which tool runs which model](which-tool-runs-which-model.md).
+
+### Transformers (Hugging Face library)
+
+A Python library that loads many published models, their configuration and tokenisers from safetensors files and runs them on PyTorch. The lab's own GPT does not use it; the standard-tools examples do. See [which tool runs which model](which-tool-runs-which-model.md) and [standard tools](standard-tools.md). Source: [Transformers documentation](https://huggingface.co/docs/transformers/index), read 6 December 2026.

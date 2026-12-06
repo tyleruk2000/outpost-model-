@@ -80,6 +80,39 @@ export const entries: Record<TrainingTopic, ExplainEntry> = {
     ].join("\n\n"),
     excerpt: "classic_linear",
   },
+  model_tree_adapter: {
+    title: "An adapter: a frozen weight plus B times A",
+    body: [
+      "For each adapted layer the base weight W0, a matrix with O rows and I columns, is frozen: the optimiser is never given it. Two new matrices are learned instead: A with R rows and I columns, and B with O rows and R columns, where R is the rank you chose. The layer's output becomes W0 x + B (A x).",
+      "A starts as small random numbers and B as zeros, so B A is zero and the adapted model starts exactly equal to the base. The scale alpha ÷ R is 1 here, because alpha is set to the rank, as in the LoRA paper (Hu et al., 2021).",
+      "Only the adapter's numbers are saved. To run the adapted model you need the base file and the adapter file together.",
+    ].join("\n\n"),
+    excerpt: "lora_layer",
+  },
+  model_tree_merge: {
+    title: "Folding the adapter in: W = W0 + B A",
+    body: [
+      "B A is worked out once for each adapted layer, a full O × I matrix, and added to that layer's weight. The result has the same shape as before, so it loads into an ordinary GPT and runs without any adapter.",
+      "The merged model and the base-plus-adapter model add the same numbers in a different order, so their scores can differ by rounding only. The lab checks that on the held-back windows against a tolerance fixed before measuring.",
+    ].join("\n\n"),
+    excerpt: "lora_merge",
+  },
+  model_tree_average: {
+    title: "Averaging two fine-tunes of one base",
+    body: [
+      "Every number of the new model is the mean of the same number in two models: (W1 + W2) ÷ 2. The two here are the full fine-tune and the merged adapter model.",
+      "Both started from the same base weights, so a weight in one place does the same job in both. Two models trained from different random starts need not line up like this, and their average may not work at all. Whether the average is better than either parent is measured, not assumed.",
+    ].join("\n\n"),
+    excerpt: "weight_average",
+  },
+  model_tree_quantise: {
+    title: "Affine quantisation, one row at a time",
+    body: [
+      "For each row of a matrix: find its lowest and highest value (stretched so the range includes 0), split that range into 2^bits − 1 equal steps, and store each weight as the number of its nearest step. Keep the step size (the scale) and the step that stands for 0 (the zero point).",
+      "To use the weights, each stored number q comes back as (q − zero point) × scale. The difference from the original is the rounding error: at most half a step, because each weight goes to its nearest level. 4 bits have 16 times fewer levels than 8 bits, so each step is 17 times wider (255 steps against 15).",
+    ].join("\n\n"),
+    excerpt: "quantise_affine",
+  },
   training_loop: {
     title: "One training step, repeated",
     body: [

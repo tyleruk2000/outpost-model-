@@ -46,6 +46,7 @@
       "docs/concepts/what-runs-this-in-real-work.md",
       "docs/concepts/context-and-comparison.md",
       "docs/concepts/classic-models.md",
+      "docs/concepts/model-tree.md",
       "docs/concepts/gpu-infrastructure.md",
       "docs/concepts/one-training-format.md"
     ]
@@ -76,6 +77,7 @@
       "docs/changed-note-experiment.md",
       "docs/pretrained-encoders.md",
       "docs/experiments.md",
+      "docs/which-tool-runs-which-model.md",
       "docs/export-for-ollama.md"
     ]
   },

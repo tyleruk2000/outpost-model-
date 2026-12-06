@@ -29,6 +29,7 @@ const START = ["network_access", "lab_overview", "application_stack", "engineeri
 const TRAINING = [
   "ngram_fit", "ngram_probability", "ngram_score",
   "classic_table", "classic_logistic", "classic_tree", "classic_boosting", "classic_compare", "classic_kmeans", "classic_linear",
+  "model_tree_adapter", "model_tree_merge", "model_tree_average", "model_tree_quantise",
   "training_loop",
   "loss",
   "learning_rate",
