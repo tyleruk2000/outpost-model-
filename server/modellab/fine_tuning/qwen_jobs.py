@@ -1,0 +1,298 @@
+"""Own-Qwen preparation job service (Patch A); not registered with the app.
+
+Admission order, each step durable or owned before the next:
+
+1. Hold a distinct non-heavy examples reader and derive the strict request.
+2. Issue the scheduler's pending ticket, then keep a strong job entry.
+3. Publish operation.json and queued.json together, then start the job thread
+   through the retention host so the host owns the thread until it returns.
+4. On the thread: take the heavy prepare lease (the shared prior-job guard
+   runs first), bind the operation, close the admission, then register the
+   composite owner and run the supplied body inside it.
+5. Settle: a composite must reach its durable terminal and confirmed closure;
+   a failure before any composite publishes the scheduler's sealed witness.
+   If cleanup cannot be confirmed the thread stays in a bounded-wait loop and
+   keeps the lease, ticket, reader and host work; nothing is released early.
+
+The body (the preparation coordinator) is supplied by the caller. This module
+launches nothing itself and grants no permission beyond the reader it holds.
+"""
+from contextlib import ExitStack
+import re
+import threading
+from uuid import UUID, uuid4
+
+from modellab import retention_host
+from . import qwen_admission as admission
+from . import qwen_constructor as contracts
+from .qwen_custody import CleanupUnconfirmed, OwnerRegistry, PreparationClock, create_owner
+
+IDENTITY = ('asset_revision', 'source_revision', 'runtime_revision', 'guard_revision')
+STATES = frozenset(('queued', 'running', 'completed', 'failed', 'stopped', 'retained'))
+MAX_JOBS = 64
+
+
+def _require(condition):
+    if not condition:
+        raise ValueError('invalid_qwen_preparation_job')
+
+
+class PreparationJob:
+    """One admitted operation. Status fields carry identities only, never text."""
+    def __init__(self, service, operation_id):
+        self.service = service
+        self.operation_id = operation_id
+        self.job_id = 'job_' + uuid4().hex
+        self.reader_operation_id = str(uuid4())
+        self.cancelled = threading.Event()
+        self.done = threading.Event()
+        self.state = 'queued'
+        self.outcome = None
+        self.preparation_revision = None
+        self.stack = ExitStack()
+        self.ticket = None
+        self.operation = None
+        self.thread = None
+        self.composite = None
+        self.admission = None
+        self.binding = None
+        self.retained = False
+
+    def check_stop(self):
+        if self.cancelled.is_set():
+            raise InterruptedError('Preparation stopped')
+
+    def cancel(self):
+        self.cancelled.set()
+
+    def status(self):
+        return dict(operation_id=self.operation_id, job_id=self.job_id, state=self.state,
+                    outcome=self.outcome, preparation_revision=self.preparation_revision)
+
+
+class PreparationJobs:
+    """Explicit own-Qwen preparation jobs on the shared TrainingWorker.
+
+    ``identity`` holds the checked execution revisions frozen by the caller's
+    acceptance (asset, source, runtime, guard). ``body(job, composite)`` runs on
+    the admitted thread inside the registered composite and returns
+    ``(outcome, preparation_revision)``; any exception records failed (or
+    stopped after cancellation).
+    """
+    def __init__(self, worker, examples, *, identity, body, host=None, retry_seconds=1.0):
+        from modellab.training.worker import TrainingWorker
+        from .qwen_data import ExamplesService
+        _require(type(worker) is TrainingWorker and type(examples) is ExamplesService and examples.worker is worker)
+        _require(type(identity) is dict and set(identity) == set(IDENTITY)
+                 and all(type(v) is str and re.fullmatch('[0-9a-f]{64}', v) for v in identity.values()))
+        _require(callable(body))
+        self.worker = worker
+        self.examples = examples
+        self.identity = dict(identity)
+        self.body = body
+        self.host = host
+        self.retry_seconds = retry_seconds
+        self.registry = OwnerRegistry()
+        self.jobs = {}
+        self._lock = threading.Lock()
+        self._closing = False
+
+    def submit(self, *, examples_id, examples_revision, confirm_private, operation_id):
+        """Admit one preparation; returns its job once the thread has started."""
+        _require(type(operation_id) is str and str(UUID(operation_id)) == operation_id)
+        _require(type(confirm_private) is bool)
+        job = PreparationJob(self, operation_id)
+        with self._lock:
+            _require(not self._closing and operation_id not in self.jobs and len(self.jobs) < MAX_JOBS)
+            # Strong entry before any persistence or dispatch.
+            self.jobs[operation_id] = job
+        ticket = None
+        try:
+            owned = job.stack.enter_context(self.examples.read(
+                examples_id, examples_revision, confirm_private=confirm_private,
+                operation_id=job.reader_operation_id, check_stop=job.check_stop))
+            info = owned.info
+            request = dict(version=1, kind=contracts.KIND, operation_id=operation_id,
+                           reader_operation_id=job.reader_operation_id, job_id=job.job_id,
+                           examples_id=info.examples_id, examples_revision=info.revision,
+                           permission_revision=info.permission_revision,
+                           effective_private=info.effective_private, **self.identity,
+                           expected_roles=list(contracts.ROLES),
+                           inputs=contracts.input_bindings(owned, operation_id))
+            revision = contracts.request_revision(request)
+            ticket = self.worker.pending_job_custody(operation_id=operation_id, kind='prepare',
+                                                     job_id=job.job_id, request_digest=revision)
+            job.ticket = ticket
+            job.operation = contracts.validate_operation(
+                {**request, 'request_revision': revision, 'generation': ticket.generation})
+            admission.publish_operation(self.worker.data_dir, job.operation)
+            job.thread = threading.Thread(target=self._run, args=(job, owned), daemon=True,
+                                          name='qwen-examples-prepare-' + operation_id[:8])
+            retention_host.start_thread(job.thread, host=self.host)
+            return job
+        except BaseException:
+            if job.thread is None or job.thread.ident is None:
+                self._abandon_before_dispatch(job, ticket)
+            raise
+
+    def _abandon_before_dispatch(self, job, ticket):
+        # Nothing ran: no lease was ever attached, so the sealed ticket can retire.
+        # A published queued operation stays; it is a permitted no-owner state.
+        try:
+            if ticket is not None:
+                ticket.seal_no_native()
+                ticket.finish()
+        finally:
+            try:
+                job.stack.close()
+            finally:
+                job.state = 'failed'
+                job.outcome = 'failed'
+                job.done.set()
+
+    def _run(self, job, owned):
+        try:
+            self._admitted(job, owned)
+        finally:
+            try:
+                if job.ticket is not None and not job.retained:
+                    job.ticket.seal_no_native()
+                    job.ticket.finish()
+            finally:
+                try:
+                    if not job.retained:
+                        job.stack.close()
+                finally:
+                    job.done.set()
+
+    def _admitted(self, job, owned):
+        try:
+            context = self.worker.auxiliary_job(operation_id=job.operation_id, kind='prepare',
+                                                check_stop=job.check_stop)
+            lease = context.__enter__()
+        except BaseException:
+            # The lease never yielded (guard refusal, busy slot, cancellation):
+            # no owner can exist and the queued records remain a permitted state.
+            job.state = job.outcome = 'stopped' if job.cancelled.is_set() else 'failed'
+            return
+        job.state = 'running'
+        try:
+            self._with_lease(job, owned, lease)
+        except BaseException:
+            if job.state == 'running':
+                job.state = job.outcome = 'stopped' if job.cancelled.is_set() else 'failed'
+        if job.retained or not lease._confirmed:
+            # Keep the lease, ticket, reader and host work: never leave.
+            job.retained = True
+            self._retain(job)
+        context.__exit__(None, None, None)
+
+    def _with_lease(self, job, owned, lease):
+        clock = PreparationClock()
+        try:
+            job.binding = contracts.OperationBinding(lease, owned, job.operation)
+            job.admission = admission.close_admission(job.binding)
+        except BaseException:
+            self._settle_without_composite(job, lease)
+            raise
+        try:
+            job.composite = create_owner(job.binding, self.registry, clock)
+        except CleanupUnconfirmed:
+            job.retained = True
+            raise
+        except BaseException:
+            composite = self.registry.get(job.operation_id)
+            if composite is None:
+                self._settle_without_composite(job, lease)
+                raise
+            # create_owner settled its own registration-failure record.
+            job.composite = composite
+            self._finish(job, 'failed', None)
+            raise
+        try:
+            outcome, revision = self.body(job, job.composite)
+            _require(outcome in ('completed', 'failed', 'stopped'))
+        except BaseException:
+            outcome, revision = 'failed', None
+        if job.cancelled.is_set() and outcome == 'failed':
+            outcome = 'stopped'
+        self._finish(job, outcome, revision)
+
+    def _settle_without_composite(self, job, lease):
+        """Failure before any composite: the sealed ticket proves no owner."""
+        try:
+            if job.admission is not None:
+                admission.retire_admission(job.admission)
+            witness = job.ticket.seal_no_native()
+            _require(witness is not None)
+            if job.binding is not None:
+                # Queued-only needs nothing; a closed admission gets the receipt.
+                admission.publish_no_composite(job.binding, witness)
+            lease.confirm_teardown()
+        except BaseException:
+            job.retained = True
+            raise
+        job.state = job.outcome = 'stopped' if job.cancelled.is_set() else 'failed'
+
+    def _finish(self, job, outcome, revision):
+        composite = job.composite
+        if outcome == 'completed' and revision is None:
+            outcome = 'failed'
+        while True:
+            try:
+                composite.finish(outcome, revision if outcome == 'completed' else None)
+                break
+            except CleanupUnconfirmed:
+                if composite.cleanup_failed:
+                    job.retained = True
+                    raise
+                # A child may still be settling: keep everything and try again.
+                job.state = 'retained'
+                threading.Event().wait(self.retry_seconds)
+            except BaseException:
+                if outcome == 'completed' and not composite.cleanup_failed:
+                    # The completed join was refused before any terminal write.
+                    outcome = 'stopped' if job.cancelled.is_set() else 'failed'
+                    continue
+                job.retained = True
+                raise
+        try:
+            if job.admission is not None:
+                admission.retire_admission(job.admission)
+            self.registry.retire(composite)
+            job.binding.lease.confirm_teardown()
+        except BaseException:
+            job.retained = True
+            raise
+        job.state = job.outcome = outcome
+        job.preparation_revision = revision if outcome == 'completed' else None
+
+    def _retain(self, job):
+        """Unconfirmed cleanup: never return and never release what is held."""
+        job.state = 'retained'
+        pause = threading.Event()
+        while True:
+            pause.wait(self.retry_seconds)
+
+    def get(self, operation_id):
+        with self._lock:
+            job = self.jobs.get(operation_id)
+        _require(job is not None)
+        return job.status()
+
+    def cancel(self, operation_id):
+        with self._lock:
+            job = self.jobs.get(operation_id)
+        _require(job is not None)
+        job.cancel()
+
+    def close(self, timeout=5.0):
+        """Stop admitting, cancel every job and wait; retained jobs are reported."""
+        with self._lock:
+            self._closing = True
+            jobs = list(self.jobs.values())
+        for job in jobs:
+            job.cancel()
+        for job in jobs:
+            if not job.done.wait(timeout):
+                raise RuntimeError('Own-Qwen preparation custody remains retained')
