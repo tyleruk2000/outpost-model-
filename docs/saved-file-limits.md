@@ -1,0 +1,176 @@
+# Saved-file limits
+
+A training run writes the model to disk at chosen steps so you can look inside it
+later or carry training on. Those files add up. A **saved-file limit** lets you
+remove the older ones you no longer need, but only the files you preview and then
+confirm, every time. Nothing is ever removed on its own: not after a save, not at a
+schedule, not when the disk fills.
+
+Open [Storage](http://127.0.0.1:8321/storage), find a run and choose
+**Preview saved files**. The panel is called **Saved files and their limit**.
+
+## Two kinds of saved file
+
+| Kind | What it holds | What it is for |
+| --- | --- | --- |
+| Full checkpoint | The weights, the optimiser's two running averages for every weight, and where the random batches had got to (`training/loop.py` `save_checkpoint`) | Carrying training on exactly, and looking inside the model |
+| Snapshot | The weights alone (`training/loop.py` `save_snapshot`) | Looking inside the model at that step; not enough to carry on |
+
+The code's own comment says a full checkpoint is about three times the weights,
+because AdamW keeps two running averages for every weight. Measured on this Mac on
+6 December 2026, in a disposable data folder, for a run of 2 layers 32 wide with a
+context of 64 characters: each later full checkpoint was 382,877 bytes and each
+snapshot 126,735 bytes, about 3.0 times. The step 0 checkpoint was 137,993 bytes,
+smaller because before the first update the optimiser has no running averages yet.
+
+## How the limit decides
+
+```mermaid
+flowchart TD
+  accTitle: How a limit chooses files
+  A[Every saved file, measured now] --> B{Must it be kept?}
+  B -- yes --> C[Kept: counted first]
+  B -- no --> D{Does it fit in what the limit leaves? Newest first}
+  D -- yes --> E[Kept]
+  D -- no --> F[Marked for removal]
+  F --> G[You review and confirm]
+  G --> H[Removed one at a time, each checked again]
+```
+
+The diagram, in words: every file is measured. Files that must be kept are counted
+first. Then the other files are taken newest first; each is kept while it still fits
+in what the limit leaves, and the rest are marked for removal. The planner is
+`plan_retention` in `server/modellab/training/checkpoint_retention.py`.
+
+A file is always kept when it is:
+
+- the newest save, or the newest full checkpoint (training continues from it);
+- a full checkpoint, until **Check continued training** has proved the newest one;
+- the starting save, while **Keep the starting save** is on;
+- the final checkpoint of a finished run, while **Keep the final full checkpoint** is on;
+- open in the lab right now, or protected by a browser tab (**Protect these saved steps**);
+- a file the lab has no record of writing, a file it cannot measure, or a file in storage that is being moved, archived or disconnected.
+
+If the files that must be kept are already larger than the limit, the panel says by
+how many bytes, and keeps them.
+
+## A worked example, measured on this Mac
+
+The run above was stopped at step 71. It held a full checkpoint at steps 0, 20, 40,
+60 and 71 and a snapshot at 10, 30, 50 and 70: 2,176,441 bytes in 9 files. With a
+limit of 1,000,000 bytes and both keep choices on:
+
+1. Without a check, every full checkpoint is kept (1,669,501 bytes, already over the
+   limit), so only snapshots could go.
+2. **Check continued training** proved that the step 71 checkpoint continues
+   training exactly. Now only step 71 (newest) and step 0 (starting save) had to be
+   kept: 520,870 bytes, leaving 479,130.
+3. Newest first: snapshot 70 fits (126,735), checkpoint 60 does not (382,877),
+   snapshot 50 fits, checkpoint 40 does not, snapshot 30 fits, checkpoint 20 does
+   not, and snapshot 10 no longer fits.
+4. **Review removal** held that list; the question read "Remove 4 files, 1,275,366
+   bytes?". **Confirm and apply** removed exactly those four. 901,075 bytes remained,
+   as the preview said.
+
+## Use it
+
+1. **Preview saved files**: a picture of every saved file in step order (a bar as
+   tall as its size; an empty dashed outline for a file that would be removed), the
+   kept bytes against the limit, and a table with the reason each file is kept.
+2. Type a **Proposed limit in bytes** and choose **Preview this limit**. Nothing is
+   removed or recorded.
+3. To let older full checkpoints go, choose **Check continued training**. It starts a
+   fresh process on the CPU that loads the newest full checkpoint and its training
+   inputs and checks that the next update would come out exactly as the run's would
+   have. The lab holds a passed check for 60 seconds. Preview again to see what it allows.
+4. **Review removal** asks for a fresh preview and holds exactly its list for 60
+   seconds. The question names every file and the total. If the list differs from
+   your last preview, it says so.
+5. **Confirm and apply** records the limit in the run's `checkpoint-retention.json`
+   and removes the named files one at a time. Before each one the lab looks again; if
+   the file, the limit, the run or anything protecting it changed, it stops there and
+   keeps the rest. The result lists each removed file with its length measured just
+   before removal. A removed file cannot be brought back.
+6. **Turn the limit off** records Keep all, after the same confirmation. Nothing is removed.
+
+## What it never does
+
+These are the owner's decisions of 6 December 2026:
+
+- **Button only.** Every removal follows a fresh preview and your confirmation. A
+  save never starts one, and a save made after your preview makes the held list out
+  of date, so applying it is refused.
+- **Finished runs keep every full checkpoint.** Only their snapshots can go.
+- **A run that trained on MPS or CUDA keeps every full checkpoint**, because the check
+  runs on the CPU only and could not prove the same result. The lab judges this from
+  the run's own hardware records, not from today's machine.
+- **Interrupted removals.** If the lab stops part-way through removing a snapshot, it
+  finishes that one removal when it next starts. A full checkpoint's interrupted
+  removal waits, with its file kept, until you choose **Check continued training** and
+  then **Finish the interrupted removal**. If a file had only been moved aside, it is
+  put back and nothing is removed.
+- Strict lessons, Tiny laboratory runs, other kinds of model, archived runs and runs
+  whose storage is moving cannot have a limit.
+
+## Switch it on
+
+Removing files works only in a data folder the owner has **enrolled**. Enrolment is a
+one-time record at the top of the data folder (the file `.retention-enrolment` and the
+folder `.retention-admission/`, made by `enrol` in `server/modellab/retention_admission.py`).
+It lets this lab, and only this lab, remove files you confirm, and it turns on the
+lab's protection of saved files that are being read. Nothing in the lab or the browser
+can create it, and there is no way to undo it from the browser. Without it, the panel
+still previews and says that removing is switched off.
+
+Only the owner does this, by hand, with the lab stopped, from the repository folder:
+
+```sh
+cd server && uv run python -c "from pathlib import Path; from modellab.retention_admission import enrol; enrol(Path('../data').resolve())"
+```
+
+Then start the lab again. Read this guide first, and keep a backup of anything you
+cannot train again.
+
+## Practice on a disposable data folder
+
+To watch file sizes change without touching your own data, start a practice lab on a
+temporary folder (see the [Terminal training lesson](run-a-training-lesson.md#1-terminal-1-prepare-and-start-the-practice-lab)),
+train and stop a run, stop the lab, enrol that temporary folder with the command above
+(with its path in place of `../data`), and start it again. Before and after applying a
+limit, list the sizes:
+
+```sh
+ls -ln "$PRACTICE/runs/<run id>/checkpoints" "$PRACTICE/runs/<run id>/snapshots"
+```
+
+In the worked example the lists went from 9 files to 5: checkpoints 0 (137,993 bytes)
+and 71 (382,877), and snapshots 30, 50 and 70 (126,735 each).
+
+## How this compares with standard tools
+
+Hugging Face's `Trainer` has `save_total_limit`: "Maximum number of checkpoints to
+keep. Deletes older checkpoints in `output_dir`. When `load_best_model_at_end=True`,
+the best checkpoint is always retained plus the most recent ones." It deletes
+older checkpoints itself, with no question asked, and counts checkpoints, not bytes. Source: Hugging Face
+Transformers documentation, Trainer, TrainingArguments
+(https://huggingface.co/docs/transformers/main_classes/trainer).
+
+The lab's version is deliberately slower and stricter: it counts measured bytes,
+removes only after you confirm the exact list, checks each file again just before
+removing it, and proves continuation before an older full checkpoint can go. That
+suits a teaching lab where the files are small and the point is to see each one. A
+large training job with checkpoints of many gigabytes would not stop for a person at
+every save.
+
+## What this Mac cannot prove
+
+- The removal steps were tested on this Mac's APFS disk. Linux filesystems and their
+  access-control lists have not been tested here.
+- No real MPS or CUDA run was checked; the refusal is tested with recorded devices.
+- Unplugging a real external drive mid-removal was not tried; tests detach a temporary location.
+- Power loss: tests kill a child process with SIGKILL at each step of a removal, which
+  does not prove that data written with `fsync` survives a power cut.
+- A full disk is tested by injecting the error, never by filling a real drive.
+
+See also [Storage and training time](storage-and-timing.md) and the
+[glossary](glossary.md#checkpoint-retention-policy-retention-policy-save_total_limit-saved-file-limit).

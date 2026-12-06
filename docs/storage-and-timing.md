@@ -55,7 +55,9 @@ lists protected files, any proposed removal and the amount by which protected
 files exceed the limit. It keeps every full checkpoint while continuation
 remains unverified. Where the saved configuration matches the available
 tokeniser bytes, estimated save lengths appear separately from measured lengths.
-A preview leaves all files and the recorded policy in place.
+A preview leaves all files and the recorded policy in place. To record a limit and
+remove the files it names, after a confirmation that lists each one, see
+[Saved-file limits](saved-file-limits.md).
 
 In the Model microscope, an active managed lab can **Protect these saved steps**
 after verifying the selected steps. The protection is temporary, includes the
