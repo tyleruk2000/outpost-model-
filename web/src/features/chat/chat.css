@@ -551,3 +551,47 @@
 .chat-process li { flex: 1 1 10rem; padding: var(--space-3); background: var(--surface-panel); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-sm); }
 
 .chat-main--plain { grid-template-columns: minmax(0, 1fr); }
+
+/* The next step, towards retrieval ------------------------------------------------ */
+
+.chat-next {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+}
+
+.chat-next__flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.chat-next__flow li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.chat-next__step {
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}
+
+.chat-next__arrow {
+  color: var(--ink-3);
+}
+
+.chat-next p {
+  max-inline-size: 70ch;
+}

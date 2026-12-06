@@ -375,6 +375,10 @@ describe("Chat", () => {
     expect(side).not.toContainElement(document.activeElement as HTMLElement);
     await userEvent.click(screen.getByText("How replies work", { exact: true }));
     expect(screen.getByRole("region", { name: "What you are talking to" })).toBeVisible();
+    // The way on: retrieval, in the Knowledge-base lab, with this run as the answer model.
+    const next = screen.getByRole("region", { name: "Next step: let the model read your documents" });
+    expect(within(next).getByRole("link", { name: "Open the Knowledge-base lab" })).toHaveAttribute("href", "/knowledge");
+    expect(next).toHaveTextContent(NEW.slice(0, 6));
   });
 
   it("says once, not under every button, that opening a reply elsewhere keeps a frozen copy for Back", async () => {

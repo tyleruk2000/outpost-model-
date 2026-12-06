@@ -15,6 +15,7 @@ import { datasetQuery } from "../datasets/queries";
 import { CheckpointPicker } from "../explore/CheckpointPicker";
 import { writeParams } from "../explore/state";
 import { ReplyWalkthrough } from "./ReplyWalkthrough";
+import { RetrievalNextStep } from "./RetrievalNextStep";
 import { clearChatHandoff, type ChatDestination } from "./chatHandoff";
 import { CandidatesPanel } from "./CandidatesPanel";
 import { Explained } from "../../components/ControlHelp";
@@ -227,6 +228,7 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
         <summary>How replies work</summary>
         <ContinuationNotice datasetName={dataset.data?.name ?? null} />
       </details>
+      <RetrievalNextStep runId={run.id} kind={run.kind} />
     </div>
   );
 }
