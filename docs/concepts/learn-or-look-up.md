@@ -176,9 +176,10 @@ What the runs show:
 Costs, from the six-thread run with seed 5, taken while two one-thread comparisons and
 other agents' work were running (load average about 9 to 12): 511 s in all. The base
 took 3,000 updates in 497 s (its loss fell from 4.28 to 0.11); A, C and the retrained
-copy took 150 updates each in 3.9 s, 3.6 s and 3.3 s. With five six-thread comparisons
-running at once the same work took about 13.5 minutes each, and the one-thread runs about
-17 minutes. Every model has 834,816 weights (3.4 MB as 32-bit numbers). D's inputs were
+copy took 150 updates each in 3.9 s, 3.6 s and 3.3 s. A repeat of seed 0 with six threads, with
+less else running, took 374 s in all (the base 358 s) and gave exactly the same weights
+and answers as the first. With five six-thread comparisons running at once the same work
+took about 13.5 minutes each, and the one-thread runs about 17 minutes. Every model has 834,816 weights (3.4 MB as 32-bit numbers). D's inputs were
 140 to 151 tokens against 85 to 97 for the question alone, because the note goes into
 every input. Each answer took between 5 and 25 ms, and searching the new snapshot
 0.2 ms. The base's training is most of the time; with 1,500 updates (about half) it did
