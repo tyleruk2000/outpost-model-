@@ -16,6 +16,7 @@ from modellab.outpost_chat.store import total_bytes as outpost_chat_bytes
 from modellab.staged_delete import finish_delete, recover_deletes, stage_delete
 from modellab.storage import archive_status
 from modellab.thinking.runs import disk_bytes as thinking_bytes
+from modellab.learn_lookup.runs import disk_bytes as learn_lookup_bytes
 from modellab.tokenisers.store import get_tokeniser
 
 router = APIRouter()
@@ -121,8 +122,10 @@ def _inventory(state) -> list[dict]:
     knowledge_bytes = state.knowledge.store.disk_bytes()
     thinking = thinking_bytes(state.data_dir)
     knowledge_bytes = None if knowledge_bytes is None or thinking is None else knowledge_bytes + thinking
+    comparisons = learn_lookup_bytes(state.data_dir)
+    knowledge_bytes = None if knowledge_bytes is None or comparisons is None else knowledge_bytes + comparisons
     if knowledge_bytes != 0:
-        items.append({"type": "knowledge", "id": "knowledge_bases", "name": "Knowledge-base evidence and thinking runs",
+        items.append({"type": "knowledge", "id": "knowledge_bases", "name": "Knowledge-base evidence, thinking runs and learn-or-look-up comparisons",
                       "bytes": knowledge_bytes, "archived": False})
     try:
         outpost_bytes = outpost_chat_bytes(state.data_dir)
