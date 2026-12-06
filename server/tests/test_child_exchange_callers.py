@@ -1,0 +1,223 @@
+"""Pin what each caller of the bounded child exchange shows: its error codes, framing and environment.
+
+Each test swaps the real worker for a small harmless Python child, so only the exchange is exercised.
+"""
+
+import os
+import subprocess
+import sys
+import time
+
+import pytest
+
+from modellab.errors import LabError
+
+ECHO = "import sys; sys.stdout.buffer.write(sys.stdin.buffer.read())"
+FAIL = "import sys; sys.stdin.buffer.read(); sys.exit(3)"
+HANG = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(30)"
+
+
+def flood(size):
+    return f"import sys; sys.stdin.buffer.read(); sys.stdout.buffer.write(b'x' * {size})"
+
+
+@pytest.fixture
+def substitute(monkeypatch):
+    """Replace the worker command with a chosen script while keeping every other launch option."""
+    spawn = subprocess.Popen
+    launched = []
+
+    def install(script):
+        def fake(program, **options):
+            child = spawn([sys.executable, "-I", "-c", script], **options)
+            launched.append((program, options, child))
+            return child
+        monkeypatch.setattr(subprocess, "Popen", fake)
+        return launched
+
+    return install
+
+
+def refuse(monkeypatch):
+    def broken(*_args, **_options):
+        raise OSError("no such program")
+    monkeypatch.setattr(subprocess, "Popen", broken)
+
+
+def assert_reaped(launched):
+    for _program, _options, child in launched:
+        assert child.returncode is not None
+        assert child.stdout.closed and (child.stdin is None or child.stdin.closed)
+
+
+THREADS = {"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}
+
+
+# The model debugger
+
+def debugger(check_stop=lambda: None, timeout=5.0):
+    from modellab.inspect.model_debugger_process import _exchange
+    return _exchange(b'{"packet":1}', b"archive", check_stop, timeout)
+
+
+def test_debugger_sends_framed_packet_and_archive(substitute):
+    from modellab.inspect.model_debugger_protocol import LENGTHS
+    launched = substitute(ECHO)
+    assert debugger() == LENGTHS.pack(12, 7) + b'{"packet":1}' + b"archive"
+    program, options, _child = launched[0]
+    assert program == [sys.executable, "-B", "-P", "-m", "modellab.inspect.model_debugger_worker"]
+    assert options["start_new_session"] and options["close_fds"] and options["stderr"] == subprocess.DEVNULL
+    assert options["env"]["PYTHONPATH"] == os.path.dirname(os.path.dirname(__import__("modellab").__file__))
+    assert THREADS.items() <= options["env"].items()
+    assert_reaped(launched)
+
+
+@pytest.mark.parametrize("script,code", [
+    (FAIL, "debugger_failed"), (flood(1024 * 1024 + 1), "debugger_budget"),
+])
+def test_debugger_failures(substitute, script, code):
+    launched = substitute(script)
+    with pytest.raises(LabError) as caught:
+        debugger()
+    assert caught.value.code == code
+    assert_reaped(launched)
+
+
+def test_debugger_deadline(substitute):
+    launched = substitute(HANG)
+    start = time.monotonic()
+    with pytest.raises(LabError) as caught:
+        debugger(timeout=0.5)
+    assert caught.value.code == "debugger_timeout" and time.monotonic() - start < 3
+    assert_reaped(launched)
+
+
+def test_debugger_start_failure(monkeypatch):
+    refuse(monkeypatch)
+    with pytest.raises(LabError) as caught:
+        debugger()
+    assert caught.value.code == "debugger_failed"
+
+
+# The continuation proof in retention
+
+def retention(**options):
+    from modellab.training import retention_continue
+    return retention_continue._exchange(b"{}", b"zip", lambda: None, options.pop("timeout", 5.0),
+                                        worker=retention_continue._WORKER,
+                                        max_output=retention_continue.MAX_RESPONSE_BYTES, **options)
+
+
+def test_retention_uses_the_same_framing_and_its_own_worker(substitute):
+    from modellab.inspect.model_debugger_protocol import LENGTHS
+    launched = substitute(ECHO)
+    assert retention() == LENGTHS.pack(2, 3) + b"{}zip"
+    assert launched[0][0][-1] == "modellab.training.retention_continue_worker"
+    assert THREADS.items() <= launched[0][1]["env"].items()
+    assert_reaped(launched)
+
+
+@pytest.mark.parametrize("script,code", [(FAIL, "debugger_failed"), (flood(4097), "debugger_budget")])
+def test_retention_failures_keep_the_debugger_codes(substitute, script, code):
+    launched = substitute(script)
+    with pytest.raises(LabError) as caught:
+        retention()
+    assert caught.value.code == code
+    assert_reaped(launched)
+
+
+def test_retention_deadline(substitute):
+    launched = substitute(HANG)
+    with pytest.raises(LabError) as caught:
+        retention(timeout=0.5)
+    assert caught.value.code == "debugger_timeout"
+    assert_reaped(launched)
+
+
+# The projections worker
+
+def projections(timeout=5.0, check_stop=lambda: None):
+    from modellab.inspect.model_projections_math import EmbeddingTable
+    from modellab.inspect.model_projections_process import project_in_child
+    import numpy as np
+    data = np.asarray([[3, 4], [-3, -4], [0, 0]], dtype="<f4")
+    return project_in_child((EmbeddingTable(3, 2, data.tobytes()),), reference_index=0,
+                            timeout=timeout, check_stop=check_stop)
+
+
+@pytest.mark.parametrize("script,code", [
+    (FAIL, "projection_worker_failed"), (flood(2 * 1024**2 + 1), "projection_budget"),
+    (ECHO, "projection_worker_failed"),
+    ('import sys; sys.stdin.buffer.read(); print(\'{"error": "projection_calculation"}\')', "projection_calculation"),
+])
+def test_projection_failures(substitute, script, code):
+    launched = substitute(script)
+    with pytest.raises(LabError) as caught:
+        projections()
+    assert caught.value.code == code
+    program, options, _child = launched[0]
+    assert program == [sys.executable, "-B", "-P", "-m", "modellab.inspect.model_projections_worker"]
+    assert {**THREADS, "VECLIB_MAXIMUM_THREADS": "1"}.items() <= options["env"].items()
+    assert "PYTHONPATH" in options["env"]
+    assert_reaped(launched)
+
+
+def test_projection_deadline(substitute):
+    launched = substitute(HANG)
+    start = time.monotonic()
+    with pytest.raises(LabError) as caught:
+        projections(timeout=0.5)
+    assert caught.value.code == "projection_timeout" and time.monotonic() - start < 3
+    assert_reaped(launched)
+
+
+def test_projection_start_failure(monkeypatch):
+    refuse(monkeypatch)
+    with pytest.raises(LabError) as caught:
+        projections()
+    assert caught.value.code == "projection_worker_failed"
+
+
+# The MiniLM search worker
+
+def minilm(script, request=b'{"question":"q"}', timeout=5.0):
+    from modellab.knowledge.minilm_process import _exchange
+    return _exchange([sys.executable, "-I", "-c", script], request, lambda: None, timeout=timeout)
+
+
+def test_minilm_round_trip_and_environment(monkeypatch):
+    spawn, seen = subprocess.Popen, []
+
+    def watched(program, **options):
+        seen.append(options)
+        return spawn(program, **options)
+
+    monkeypatch.setattr(subprocess, "Popen", watched)
+    assert minilm(ECHO) == b'{"question":"q"}'
+    env = seen[0]["env"]
+    assert {**THREADS, "VECLIB_MAXIMUM_THREADS": "1", "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
+            "TOKENIZERS_PARALLELISM": "false"}.items() <= env.items()
+    assert "PYTHONPATH" not in env
+    assert seen[0]["start_new_session"] and seen[0]["stderr"] == subprocess.DEVNULL
+
+
+@pytest.mark.parametrize("script,code", [
+    (FAIL, "knowledge_minilm_worker"), (flood(32 * 1024**2 + 1), "knowledge_minilm_budget"),
+])
+def test_minilm_failures(script, code):
+    with pytest.raises(LabError) as caught:
+        minilm(script)
+    assert caught.value.code == code
+
+
+def test_minilm_deadline():
+    with pytest.raises(LabError) as caught:
+        minilm(HANG, timeout=0.5)
+    assert caught.value.code == "knowledge_minilm_timeout"
+
+
+def test_minilm_missing_runtime(tmp_path):
+    from modellab.knowledge.minilm_process import _exchange
+    with pytest.raises(LabError) as caught:
+        _exchange([str(tmp_path / "missing-python")], b"{}", lambda: None, timeout=5)
+    assert caught.value.code == "knowledge_minilm_runtime"
