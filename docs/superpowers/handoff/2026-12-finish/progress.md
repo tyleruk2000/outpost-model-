@@ -78,3 +78,28 @@ history; they record the file hashes the earlier reviews accepted.
 | Teaching-coverage gaps and Guides reachability (first section 3 design) | Built, reviewed and corrected (bda666c to e8140fc, then 64faa7d to 56bdd51): reply speed in Chat, learning-rate schedule preview, loss against ln V, feed-forward drawing to scale, optional per-layer gradient norms with a committed timing script, every reader Markdown file in Guides with a test. |
 | Browser walk (lab-12e item 9) | Done on a disposable copy: 119 states at 1440 and 390 px, both themes; results and the not-reached list are in `docs/settings-inventory.md`. Layout fixes bbe5442 to 5f3c567. |
 | Dataset build reports | A real product bug found by a gate failure: a long-running server could discard a build child's final measurement after a system clock step. Fixed in a6ea040 with tests. Not reviewed by a second agent. |
+| lab-w7c | Cause found for the intermittent Guides web test that turned GitHub red on c6a0e20: focus was set in a later task and could lose a race with the test; now set before paint (8dcf9be). The `saved-reply-states` e2e failure has not recurred and stays on the ticket. |
+
+## Owner decisions, 6 December 2026
+
+Asked once, answered by the owner in the session.
+
+| Decision | Answer |
+| --- | --- |
+| Section 3 build order | Thinking models; Outpost chat through the lab; data sources and one format; engineering patterns tab; agents lab; models that are not neural networks; notes against retrieval; Hub models and the model tree; browser agent last. |
+| A second local Ollama model | Yes; the agent chooses one small model with a permissive licence and records its licence and size here before pulling. |
+| Hosted API (for example Claude) in any lab feature | No. Everything stays local. |
+| Gated Hub models | A read token typed for one download, held in memory only; licence and access terms shown first. |
+| NAS timing lesson | The lab writes only inside a lab-owned folder on the NAS location the owner picks. |
+| Base model for notes against retrieval | The float Qwen3-0.6B bundle, for both arms. |
+| Models that are not neural networks | Written by hand in NumPy, with scikit-learn beside them in `examples/` to check agreement. |
+| When retention may run | Only from a button, with preview and confirmation every time. Never automatically. |
+| Retention on finished runs | Snapshots only; full checkpoints are kept. |
+| A removal interrupted by a crash | Snapshot removals are completed at start-up; a full-checkpoint removal waits for a button. |
+| Retention for runs that need MPS or CUDA | Their full checkpoints are kept; snapshots only. |
+| Enabling retention on the owner's real data folder | The owner does it by hand; no agent does. |
+| Archive of a private run | States what it copies; no extra confirmation. |
+| One-second delay on refusals from a locked address | Keep. |
+| HTTPS proxy in front of the lab (for example Tailscale Serve) | Not used; stays refused. |
+| Sign-out and copied cookies | Keep the cookie derived from the token; replacing the token file revokes. |
+| GPT-2 fine-tuning (lab-036.9) | Re-run acceptance on disposable data and have it reviewed, then stop. The owner issues the approval receipt and activates. |
