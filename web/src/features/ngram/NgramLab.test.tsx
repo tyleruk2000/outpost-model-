@@ -477,3 +477,15 @@ it("says at once that a smoothing amount of 0 or less is refused, and keeps Fit 
   await userEvent.type(box, "0.5");
   expect(box).not.toHaveAttribute("aria-invalid");
 });
+it("works through an unseen two-token history with this model's numbers and says it does not back off", async () => {
+  const unseen = { ...inspection, history_ids: [97, 98], tokens: [{ id: 97, text: "a" }, { id: 98, text: "b" }], row_total: 0,
+    candidate_id: 32, candidate_text: " ", candidate_count: 0, numerator: 1, denominator: 257, probability: 1 / 257,
+    candidates: [{ id: 0, text: "\u0000", count: 0, probability: 1 / 257 }] };
+  mount({ ["POST " + path + "/inspect"]: { body: unseen } });
+  await userEvent.type(await screen.findByLabelText("Prompt"), "ab");
+  await userEvent.click(button("Inspect counts"));
+  const note = await screen.findByText(/The history 97, 98 never occurred in the training text/);
+  expect(note).toHaveTextContent("so its row is empty and every one of the 257 tokens gets (0 + 1) ÷ (0 + 1 × 257) = 1/257 ≈ 0.389%.");
+  expect(note).toHaveTextContent("It does not fall back to the row for the last token alone, 98, even if that row has counts. Using a shorter history like that is called backoff; this lab does not do it.");
+  expect(screen.getByRole("link", { name: "backoff" })).toHaveAttribute("href", expect.stringContaining("backoff"));
+});

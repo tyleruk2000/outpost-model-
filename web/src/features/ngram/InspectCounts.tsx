@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { Link } from "react-router";
+import { guideHref } from "../guides/guideSlugs";
 import { useLimits } from "../../api/limits";
 import { EXACT_IN_A_BROWSER, FieldProblem, describedBy } from "../../components/GenerationSettings";
 import { checkNumber, formatLimit } from "../../components/limits";
@@ -42,6 +44,12 @@ function CountResult({ result, model }: { result: Inspection; model: Model }) {
     <TokenStrip tokens={visible} label="Submitted tokens" shades={visible.map((_, i) =>
       i >= retained ? { step: 6, note: "Used as history" } : { step: null, note: "Outside the history" })} />
     <p>History used, in order: <strong>{history}</strong>. Each box above shows a token and its ID. ␣ marks a space and ↵ a new line.</p>
+    {model.order === 3 && result.history_ids.length === 2 && result.row_total === 0 && <p>
+      The history {history} never occurred in the training text, so its row is empty and every one of the {result.vocab_size} tokens
+      gets (0 + {result.alpha}) ÷ (0 + {result.alpha} × {result.vocab_size}) = 1/{result.vocab_size} ≈ {percentage(1 / result.vocab_size)}.
+      {" "}It does not fall back to the row for the last token alone, {result.history_ids[1]}, even if that row has counts.
+      {" "}Using a shorter history like that is called <Link to={guideHref("docs/glossary.md", "backoff")}>backoff</Link>; this lab does not do it.
+    </p>}
     <h3>Most likely next tokens</h3>
     <p>Choose a bar to see how its count becomes a chance. Every bar uses the same history and row total.</p>
     <BarList label="Fitted next-token probabilities" max={1} format={percentage} selected={selected} onSelect={setPicked} noExplain="selection" items={result.candidates.map((item, index) => ({
