@@ -8,7 +8,6 @@ filesystem changes is outside the lab's threat model.
 import hashlib
 import os
 import secrets
-import shutil
 import stat
 import threading
 import time
@@ -18,6 +17,7 @@ from typing import Literal
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict
 
+from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
 from modellab.hosts import refuse
 from modellab.settings import read_settings
@@ -290,12 +290,12 @@ def reset(body: ResetRequest, request: Request):
                 # Releases the preparation folder lock; reopened below on the empty folder.
                 if getattr(state, "qwen_preparation", None) is not None:
                     state.qwen_preparation.close()
-                for entry in entries:
-                    path = root / entry["path"]
-                    if path.is_symlink() or not path.is_dir():
-                        path.unlink()
-                    else:
-                        shutil.rmtree(path)  # never follows nested symbolic links
+                # Through safefs, by descriptor, as every file operation under downloads/
+                # must be: a link in an entry's place is removed as a link, and no link
+                # inside one is followed (`Folder.remove_folder`).
+                with Folder.at(root) as holder:
+                    for entry in entries:
+                        holder.remove_folder(entry["path"])
                 retention_browser.clear(state.data_dir)
             state.ngram.reset()
             state.classic.reset()

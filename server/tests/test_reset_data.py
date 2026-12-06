@@ -159,19 +159,19 @@ def test_reset_refuses_request_in_flight(lab):
 
 
 def test_reset_blocks_new_requests_until_complete(lab, monkeypatch):
+    import shutil
     import threading
-    from modellab import reset_data
     lab.client.post('/api/datasets', json={'name': 'Sample'})
     plan = preview(lab)
     entered, finish = threading.Event(), threading.Event()
-    original = reset_data.shutil.rmtree
+    original = shutil.rmtree
 
     def held(path, *args, **kwargs):
         entered.set()
         assert finish.wait(5)
         return original(path, *args, **kwargs)
 
-    monkeypatch.setattr(reset_data.shutil, 'rmtree', held)
+    monkeypatch.setattr(shutil, 'rmtree', held)
     answers = []
     thread = threading.Thread(target=lambda: answers.append(reset(lab, plan)))
     thread.start()
@@ -185,12 +185,13 @@ def test_reset_blocks_new_requests_until_complete(lab, monkeypatch):
 
 
 def test_partial_reset_failure_blocks_stale_services_until_restart(lab, monkeypatch):
-    from modellab import reset_data
     lab.client.post('/api/datasets', json={'name': 'Sample'})
     plan = preview(lab)
     def fail(*args, **kwargs):
         raise OSError('disk failure')
-    monkeypatch.setattr(reset_data.shutil, 'rmtree', fail)
+    import shutil
+    # The removal goes through safefs, which removes a folder with shutil.rmtree by descriptor.
+    monkeypatch.setattr(shutil, 'rmtree', fail)
     result = reset(lab, plan)
     assert result.status_code == 503
     assert result.json()['error']['code'] == 'reset_failed'
@@ -274,3 +275,31 @@ def test_reset_preview_names_what_the_qwen_archive_holds_and_counts_it(lab):
     (root / "32345678-1234-4234-8234-123456789abc").write_text("not a folder")
     entries = {entry["path"]: entry for entry in lab.client.get("/api/settings/reset-preview").json()["entries"]}
     assert entries["qwen-prepare-archive"]["count"] == 2
+
+
+def test_reset_removes_downloads_through_safefs_following_no_link(lab, monkeypatch, tmp_path):
+    """Every file operation under <data>/downloads goes through downloads/safefs.py, the
+    reset's removal of it included (security review 5, P2-4)."""
+    from modellab.downloads.safefs import Folder
+
+    outside = tmp_path / 'elsewhere'
+    outside.mkdir()
+    (outside / 'model.bin').write_text('not the lab\'s')
+    downloads = lab.data_dir / 'downloads'
+    downloads.mkdir(exist_ok=True)
+    (downloads / 'files').mkdir(exist_ok=True)
+    (downloads / 'files' / 'partial.part').write_text('partial')
+    (downloads / 'files' / 'linked').symlink_to(outside, target_is_directory=True)
+    removed = []
+    original = Folder.remove_folder
+
+    def recording(folder, name):
+        removed.append(name)
+        return original(folder, name)
+
+    monkeypatch.setattr(Folder, 'remove_folder', recording)
+    result = reset(lab)
+    assert result.status_code == 200, result.text
+    assert 'downloads' in removed
+    assert not downloads.exists() or not (downloads / 'files' / 'partial.part').exists()
+    assert (outside / 'model.bin').read_text() == "not the lab's"
