@@ -64,6 +64,8 @@ TITLES: dict[str, str] = {
     "evaluate": "Measuring the validation loss",
     "hardware_sample": "One reading of what the machine is doing",
     "timeline_align": "Turning a map frame to match the reference",
+    "thinking_template": "Finding the lines of a chat template that switch thinking",
+    "thinking_run": "Timing a reply and keeping each streamed piece",
 }
 
 REQUIRED: list[str] = list(TITLES)

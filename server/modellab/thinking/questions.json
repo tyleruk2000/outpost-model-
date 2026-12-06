@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "questions": [
+    {
+      "id": "capital",
+      "kind": "lookup",
+      "text": "What is the capital of France? Reply with the city name only.",
+      "expected": "Paris",
+      "check": {"type": "word", "word": "Paris", "rule": "Right when the answer contains the word Paris (any capitals), as a whole word."},
+      "why": "A fact recalled in one step. Thinking has nothing to work out, so it can only add tokens and time."
+    },
+    {
+      "id": "multiply",
+      "kind": "arithmetic",
+      "text": "What is 17 multiplied by 24? Reply with the number only.",
+      "expected": "408",
+      "check": {"type": "last_number", "number": 408, "rule": "Right when the last number in the answer is 408. Commas inside a number are ignored; the words zero to twenty count as numbers."},
+      "why": "Two-digit multiplication. Writing the partial products down gives the model text it can read back before it answers."
+    },
+    {
+      "id": "pens",
+      "kind": "arithmetic",
+      "text": "Pens are sold in packs of 3 for £2. How many pounds do 12 pens cost? Reply with the number only.",
+      "expected": "8",
+      "check": {"type": "last_number", "number": 8, "rule": "Right when the last number in the answer is 8. Commas inside a number are ignored; the words zero to twenty count as numbers."},
+      "why": "Two steps: how many packs, then their price. A model answering at once has to do both inside one token."
+    },
+    {
+      "id": "shortest",
+      "kind": "logic",
+      "text": "Anna is taller than Ben. Ben is taller than Cara. Who is the shortest? Reply with the name only.",
+      "expected": "Cara",
+      "check": {"type": "names", "names": ["Anna", "Ben", "Cara"], "name": "Cara", "rule": "Right when the answer names Cara and neither Anna nor Ben (any capitals, whole words)."},
+      "why": "A short chain of comparisons. The answer is the end of the chain, not a name that appears near the question mark."
+    },
+    {
+      "id": "letters",
+      "kind": "counting",
+      "text": "How many times does the letter r appear in the word strawberry? Reply with the number only.",
+      "expected": "3",
+      "check": {"type": "last_number", "number": 3, "rule": "Right when the last number in the answer is 3. Commas inside a number are ignored; the words zero to twenty count as numbers."},
+      "why": "The model reads tokens, not letters, so it cannot see the r's directly. Spelling the word out in the thinking can help or can go wrong."
+    }
+  ]
+}

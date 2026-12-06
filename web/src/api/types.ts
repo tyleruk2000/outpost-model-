@@ -1652,7 +1652,9 @@ export type ExcerptName =
   | "lr_schedule"
   | "evaluate"
   | "timeline_align"
-  | "hardware_sample";
+  | "hardware_sample"
+  | "thinking_template"
+  | "thinking_run";
 
 /** `POST /api/inspect/trace` body: `inspect/routes.py` `TraceRequest`. */
 export interface TraceRequest {

@@ -32,6 +32,8 @@ from modellab.embeddings import export_routes as onnx_routes
 from modellab.embeddings.optional import active_session_count, start_local_sessions, stop_local_sessions
 from modellab.embeddings import scratch_routes
 from modellab.knowledge import routes as knowledge_routes
+from modellab.thinking import routes as thinking_routes
+from modellab.thinking.runs import ThinkingRuns
 from modellab.knowledge.service import KnowledgeService
 from modellab.knowledge.ollama import OllamaProvider
 from modellab.knowledge.recovery import recover_attempts
@@ -325,6 +327,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.knowledge.store.register("comparisons", Comparison)
     recover_attempts(app.state.knowledge.store)
     app.state.knowledge_ollama = OllamaProvider()
+    app.state.thinking_runs = ThinkingRuns(data_dir, app.state.knowledge)
     app.state.debugger_jobs = make_capture_jobs(data_dir)
     app.state.projection_jobs = make_projection_jobs(data_dir)
     app.state.prompt_work = PromptWork(data_dir)
@@ -391,6 +394,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(onnx_routes.router)
     app.include_router(scratch_routes.router)
     app.include_router(knowledge_routes.router)
+    app.include_router(thinking_routes.router)
     app.include_router(tiny_router)
     app.include_router(events.router)
     app.include_router(datasets_routes.router)

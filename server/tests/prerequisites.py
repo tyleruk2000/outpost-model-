@@ -37,3 +37,23 @@ needs_measured_mac = pytest.mark.skipif(
     (platform.system(), platform.machine(), platform.mac_ver()[0]) != MEASURED_MAC,
     reason="needs the measured Mac the device probe accepts (macOS 15.6.1 on Apple silicon)",
 )
+
+
+def _local_ollama_model(model: str) -> str | None:
+    """Why the local Ollama cannot serve `model`, or None when it can. Loopback only."""
+    import json
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=2) as reply:
+            names = {entry.get("name") for entry in json.load(reply).get("models", [])}
+    except (OSError, ValueError):
+        return "needs a running local Ollama at http://127.0.0.1:11434 (start it with: ollama serve)"
+    if model not in names:
+        return f"needs the local Ollama model {model} (installed: {', '.join(sorted(map(str, names))) or 'none'})"
+    return None
+
+
+# The model the thinking lesson was checked with (`modellab/thinking/template.py`).
+_OLLAMA_REASON = _local_ollama_model("qwen3:0.6b")
+needs_local_ollama_qwen3 = pytest.mark.skipif(_OLLAMA_REASON is not None, reason=_OLLAMA_REASON or "")
