@@ -491,11 +491,11 @@ function SurpriseResultView({ result, vocabSize, blockSize, chosen, onChoose, pa
   const mean = result.mean_loss;
 
   const series = [
-    { name: firstName, points: tokens.flatMap((token, index) => (token.loss === null ? [] : [{ x: index + 1, y: token.loss }])) },
+    { name: firstName, points: tokens.flatMap((token, index) => (token.loss === null ? [] : [{ x: index, y: token.loss }])) },
   ];
   if (second && secondName) {
     const name = secondName === firstName ? `${secondName} (comparison)` : secondName;
-    series.push({ name, points: second.flatMap((token, index) => (token.loss === null ? [] : [{ x: index + 1, y: token.loss }])) });
+    series.push({ name, points: second.flatMap((token, index) => (token.loss === null ? [] : [{ x: index, y: token.loss }])) });
   }
   // Short labels, written beside the plot where the data cannot hide them; the facts above give them in full.
   const references = [{ y: result.uniform_loss, label: `uniform ${formatNats(result.uniform_loss)}` }];
@@ -605,7 +605,7 @@ function SurpriseResultView({ result, vocabSize, blockSize, chosen, onChoose, pa
             Previous tokens
           </button>
           <span className="num">
-            Tokens {formatCount(start + 1)}–{formatCount(end)} of {formatCount(n)}
+            Tokens {formatCount(start)}–{formatCount(end - 1)} of 0–{formatCount(n - 1)}
           </span>
           <button type="button" className="button button--small" data-no-explain="paging" onClick={() => onPage(shownPage + 1)} disabled={shownPage === pages - 1}>
             Next tokens
@@ -644,7 +644,7 @@ function SurpriseResultView({ result, vocabSize, blockSize, chosen, onChoose, pa
               key: index,
               label: (
                 <>
-                  <code>{spokenText(tokens[index]?.token.text ?? "")}</code> <span className="surprise__at">token {formatCount(index + 1)}</span>
+                  <code>{spokenText(tokens[index]?.token.text ?? "")}</code> <span className="surprise__at">token {formatCount(index)}</span>
                 </>
               ),
               value: tokens[index]?.loss ?? null,
@@ -677,7 +677,7 @@ function Chosen({ index, token, other, otherName, direction }: ChosenProps) {
   if (token.loss === null || token.prob === null) {
     return (
       <p className="surprise__chosen" aria-live="polite">
-        Token {formatCount(index + 1)}, <code>{name}</code>, is the first: {NOTHING_BEFORE}.
+        Token {formatCount(index)}, <code>{name}</code>, is the first: {NOTHING_BEFORE}.
       </p>
     );
   }
@@ -686,7 +686,7 @@ function Chosen({ index, token, other, otherName, direction }: ChosenProps) {
   return (
     <div className="surprise__chosen" aria-live="polite">
       <p>
-        Token {formatCount(index + 1)}, <code>{name}</code>: the model gave it <span className="num">{formatChance(token.prob)}</span>, a surprise of{" "}
+        Token {formatCount(index)}, <code>{name}</code>: the model gave it <span className="num">{formatChance(token.prob)}</span>, a surprise of{" "}
         <span className="num">{formatNats(token.loss)}</span> nats ({formatNats(token.loss / LN2)} bits).{" "}
         {right ? (
           <>It was the model's top guess.</>
@@ -736,7 +736,7 @@ export function SurpriseByHand({ token, index }: { token: SurpriseToken; index?:
   }
   return (
     <>
-      For example, the most surprising, token {formatCount(index + 1)} <code>{spokenText(token.token.text)}</code>: the model gave it{" "}
+      For example, the most surprising, token {formatCount(index)} <code>{spokenText(token.token.text)}</code>: the model gave it{" "}
       <span className="num">{formatChance(token.prob)}</span>, and minus the natural log of that is {sum}.
     </>
   );

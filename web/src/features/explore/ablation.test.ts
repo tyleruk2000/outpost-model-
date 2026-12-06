@@ -68,10 +68,10 @@ describe("fitOff and toRequest", () => {
 });
 
 describe("naming", () => {
-  it("names parts counting from 1, and counts what the server applied", () => {
-    expect(partName({ kind: "head", layer: 0, head: 1 })).toBe("Layer 1, head 2");
-    expect(partName({ kind: "block", layer: 2 })).toBe("Block 3");
-    expect(partName({ kind: "attn_bias", layer: 0, head: null })).toBe("Layer 1 attention bias");
+  it("names parts counting from 0, and counts what the server applied", () => {
+    expect(partName({ kind: "head", layer: 0, head: 1 })).toBe("Layer 0, head 1");
+    expect(partName({ kind: "block", layer: 2 })).toBe("Block 2");
+    expect(partName({ kind: "attn_bias", layer: 0, head: null })).toBe("Layer 0 attention bias");
     expect(
       countApplied([
         { kind: "head", layer: 0, head: 0 },
@@ -97,7 +97,7 @@ describe("readOff and resolveOff", () => {
     expect(readOff("h0.0,x1,h0")).toEqual({ parts: [{ kind: "head", layer: 0, head: 0 }], unreadable: ["x1", "h0"] });
     const resolved = resolveOff("h0.0,x1,h0.5", "zero", arch, true);
     expect(resolved.ablation).toEqual({ components: [{ kind: "head", layer: 0, head: 0 }], mode: "zero" });
-    expect(resolved.notes).toEqual(["This model has no Layer 1, head 6: it is left out.", 'The address names "x1", which is not a part: left out.']);
+    expect(resolved.notes).toEqual(["This model has no Layer 0, head 5: it is left out.", 'The address names "x1", which is not a part: left out.']);
   });
 
   it("sends nothing for a model that cannot switch parts off", () => {

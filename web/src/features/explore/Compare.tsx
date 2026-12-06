@@ -125,7 +125,7 @@ function Side({ side, run, inputs, result, position, onSelectPosition, updating,
       </p>
       <TokenStrip tokens={result.tokens} selected={position} onSelect={onSelectPosition} explain="explore.compare.token" sharedHelp={tokenHelp}
         label="Tokens of the prompt" qualifier={`in ${name}`} />
-      <p className="explore-panel__text">Chosen: token {position + 1}{chosen ? <>, <code>{exactText(chosen.text)}</code></> : null}</p>
+      <p className="explore-panel__text">Chosen: token {position}{chosen ? <>, <code>{exactText(chosen.text)}</code></> : null}</p>
       <h4 className="compare-side__heading">Attention from the chosen token</h4>
       {attention}
       {reproduce && rows.data?.attention_row ? <ReproduceThis label={`Reproduce ${side}'s attention grid in Python`} name="attention_grid" request={request} /> : null}

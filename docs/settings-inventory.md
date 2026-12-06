@@ -1389,7 +1389,7 @@ Reached: `RunsScreen.tsx:23` `Timeline` → `TimelineBody` → `Scrubber` (`Time
 | Speed | select·view (Scrubber) | `features/runs/Scrubber.tsx:128` | client only: playback rate (`Scrubber.tsx:17`) | 1× (`Timeline.tsx:270`) | 0.5×, 1×, 2×, 4× | P | – | – | Y | – | – | |
 | Step | range·view (Scrubber) | `features/runs/Scrubber.tsx:141` | client only: which covered step every view shows | first/last covered (`Timeline.tsx:268`) | covered steps, at most 60 (`server/modellab/inspect/timeline.py:44`) | Y | – | – | P | N·g✓ | – | n19 |
 | Prompt | text | `features/runs/Timeline.tsx:172` | `text` for `POST /api/runs/{id}/timeline/attention` (`timelineHelpers.ts:265`) → `server/modellab/inspect/routes.py:284` → `timeline.py:219` | `defaultPrompt(run, preview)` (`Timeline.tsx:264`) | non-empty (`Timeline.tsx:173`); context limit server side | P | – | N | N | N·g✗ | – | n20 |
-| Layer | select | `features/runs/Timeline.tsx:182` | `layer` for the attention row, `timeline.py:265`; checked `timeline.py:200-216` | 1 (index 0, `Timeline.tsx:266`) | 1 to n_layer (shown 1-based) | P | N | N | Y | N·g✓ | – | n20 |
+| Layer | select | `features/runs/Timeline.tsx:182` | `layer` for the attention row, `timeline.py:265`; checked `timeline.py:200-216` | 0 (`Timeline.tsx:266`) | 0 to n_layer − 1 (shown from 0 since 7 December 2026) | P | N | N | Y | N·g✓ | – | n20 |
 | Head | select | `features/runs/Timeline.tsx:194` | `head`, `timeline.py:265` | 1 (index 0) | 1 to n_head | P | N | N | Y | N·g✓ | – | n20 |
 | Passage | textarea | `features/runs/TimelineViews.tsx:217` | `text` for `POST …/timeline/surprise` (`timelineHelpers.ts:325`) → `routes.py:306` → `timeline.py:432` | training text's opening, else the default prompt (`Timeline.tsx:267`) | up to 512 tokens (`timeline.py:49,:449-458`), stated (`TimelineViews.tsx:236`) | P | Y | P | Y | N·g✗ | – | n21 |
 
@@ -1487,7 +1487,7 @@ Not a control: 3 rows — `features/runs/ComparedPrompts.tsx:31` (native input i
   - Compare `Maximum preceding pieces` / `Maximum held-back targets` (`MatchedValidation.tsx:134,137`): no cost, default reason or term; server compute cap unexplained.
   - Compare `Text for both models` (`ComparedPrompts.tsx:169`): client counts characters, server limits bytes (4,096), limit not shown.
   - One step `Batch seed` and `Start from` (`OneStep.tsx:253,270`): mechanism partly in labels; no effect or limits text.
-  - Timeline `Prompt`, `Layer`, `Head` (`Timeline.tsx:172,182,194`): no point-of-use help; 1-based display vs 0-based server not stated.
+  - Timeline `Prompt`, `Layer`, `Head` (`Timeline.tsx:172,182,194`): no point-of-use help; since 7 December 2026 they show the server's 0-based numbers.
   - Private confirmations (`RunHeader.tsx:132`, `TinyLaboratory.tsx:103,244`): label only.
   - Tiny `Explanation depth` (`TinyLaboratory.tsx:329`): no description of what changes.
   - Glossary missing: horizon (planned updates), tokens seen, matched validation, prompt, passage, tensor index, forward array, output column, value vector.

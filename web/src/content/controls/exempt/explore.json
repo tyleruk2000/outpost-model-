@@ -10,7 +10,7 @@
  "web/src/features/explore/Neurons.tsx :: NeuronPicker :: button :: Previous neuron": { "count": 1, "reason": "navigation", "why": "Opens the neuron numbered one lower, from the same index." },
  "web/src/features/explore/Neurons.tsx :: NeuronPicker :: button :: Next neuron": { "count": 1, "reason": "navigation", "why": "Opens the neuron numbered one higher, from the same index." },
  "web/src/features/explore/Neurons.tsx :: NeuronPicker :: button :: Neuron {one.neuron}": { "count": 1, "reason": "selection", "why": "Opens that neuron from the list of the most active at the chosen token." },
- "web/src/features/explore/Neurons.tsx :: NeuronDetail :: button :: See block {layer + 1} 's MLP in the walkthrough": { "count": 1, "reason": "navigation", "why": "Moves to the walkthrough at that block's MLP step." },
+ "web/src/features/explore/Neurons.tsx :: NeuronDetail :: button :: See block {layer} 's MLP in the walkthrough": { "count": 1, "reason": "navigation", "why": "Moves to the walkthrough at that block's MLP step." },
  "web/src/features/explore/Pipeline.tsx :: Pipeline :: button :: {content}": { "count": 1, "reason": "navigation", "why": "Shows that stage's panel in place of the one shown; nothing is sent or saved." },
  "web/src/features/explore/Pipeline.tsx :: ChosenToken :: button :: Choose the previous prompt token": { "count": 1, "reason": "selection", "why": "Chooses the token before as the one the panels read at. Nothing is saved." },
  "web/src/features/explore/Pipeline.tsx :: ChosenToken :: button :: Choose the next prompt token": { "count": 1, "reason": "selection", "why": "Chooses the token after as the one the panels read at. Nothing is saved." },

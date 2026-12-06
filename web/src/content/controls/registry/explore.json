@@ -334,12 +334,12 @@
   "explore.neurons.layer": {
    "kind": "setting",
    "label": "Layer",
-   "short": "Chooses which block's MLP neurons are listed and opened, counting from 1 here.",
+   "short": "Chooses which block's MLP neurons are listed and opened. Layers count from 0, as the saved weights name them (blocks.0).",
    "up": "A later block's MLP.",
    "down": "An earlier block's MLP.",
-   "defaultValue": "Layer 1, or the one in the page's address",
+   "defaultValue": "Layer 0, or the one in the page's address",
    "defaultWhy": "The code records no reason for this default.",
-   "range": "1 to the model's number of layers. Changing it clears the chosen neuron.",
+   "range": "0 to one less than the model's number of layers. Changing it clears the chosen neuron.",
    "term": "Layers",
    "notMeasured": "A choice of layer, not an amount.",
    "source": "web/src/features/explore/Neurons.tsx NeuronPicker"
@@ -413,9 +413,9 @@
    "short": "Chooses which attention head's numbers the walkthrough's attention steps show; the server traces the chosen token through the model with that head.",
    "up": "Another head; numbers do not rank heads.",
    "down": "Another head.",
-   "defaultValue": "Head 1",
+   "defaultValue": "Head 0",
    "defaultWhy": "The code records no reason for this default.",
-   "range": "1 to the model's number of heads. A head already seen is not asked for again.",
+   "range": "0 to one less than the model's number of heads. A head already seen is not asked for again.",
    "term": "Attention heads",
    "notMeasured": "A choice of head, not an amount.",
    "source": "web/src/features/explore/Walkthrough.tsx (traceQuery)"

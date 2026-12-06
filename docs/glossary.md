@@ -2925,3 +2925,12 @@ signalling other processes and writing outside the job's own folders. Its manual
 page marks `sandbox-exec` as deprecated. See
 [own chat examples for Qwen](own-qwen-examples.md#what-the-sandbox-does-not-stop).
 Source: the `sandbox-exec(1)` manual page on macOS 15.6.1 (read 6 December 2026).
+
+### Counting from 0 (zero-based numbering)
+
+Numbering the parts of a model the way the code stores them: the first layer, head,
+neuron or token position is number 0, so a model with 2 layers has layers 0 and 1. The
+lab's model keeps its blocks in a list whose first entry the saved weights name
+`blocks.0` (`server/modellab/model/gpt.py`), and its inspect requests take the same
+numbers. A count of things in order (step 3 of 10, lesson 2, reply 1) still starts at 1.
+See DESIGN.md, "Numbering the parts of a model".

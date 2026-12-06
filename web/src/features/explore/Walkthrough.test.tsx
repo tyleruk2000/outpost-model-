@@ -180,19 +180,19 @@ describe("Walkthrough", () => {
     fakeFetch(routes(traces));
     renderWalkthrough();
     await screen.findByTestId("walk-current");
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Jump to" }), "Block 2");
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Jump to" }), "Block 1");
     expect(current()).toHaveAttribute("data-step", "ln1");
     expect(current()).toHaveAttribute("data-layer", "1");
     await userEvent.click(screen.getByRole("button", { name: "Next step" }));
     expect(current()).toHaveAttribute("data-step", "qkv");
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Head" }), "Head 2");
-    await waitFor(() => expect(within(current()).getByText("Note for qkv in block 2, head 2.")).toBeInTheDocument());
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Head" }), "Head 1");
+    await waitFor(() => expect(within(current()).getByText("Note for qkv in block 1, head 1.")).toBeInTheDocument());
     expect(traces.map((request) => request.head)).toEqual([0, 1]);
     // The same step, for the new head.
     expect(current()).toHaveAttribute("data-step", "qkv");
     // Back to the first head: already asked, so not asked again.
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Head" }), "Head 1");
-    await waitFor(() => expect(within(current()).getByText("Note for qkv in block 2, head 1.")).toBeInTheDocument());
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Head" }), "Head 0");
+    await waitFor(() => expect(within(current()).getByText("Note for qkv in block 1, head 0.")).toBeInTheDocument());
     expect(traces).toHaveLength(2);
   });
 
@@ -270,7 +270,7 @@ describe("Walkthrough", () => {
     await screen.findByTestId("walk-current");
     const code = await screen.findByRole("region", { name: /embeddings\.py/ });
     expect(within(code).getByText("398", { selector: ".source-listing__gutter > span" }).closest("[aria-current]")).toHaveAttribute("aria-current", "true");
-    await userEvent.click(screen.getByRole("button", { name: /Block 1 · attention.*Scores/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Block 0 · attention.*Scores/ }));
     const attention = await screen.findByRole("region", { name: /attention\.py/ });
     expect(within(attention).getByText("171", { selector: ".source-listing__gutter > span" }).closest("[aria-current]")).toHaveAttribute("aria-current", "true");
     expect(within(attention).getByText("172", { selector: ".source-listing__gutter > span" }).closest(".code-excerpt__row")).not.toHaveAttribute("aria-current");
@@ -306,7 +306,7 @@ describe("Walkthrough", () => {
     await screen.findByTestId("walk-current");
     const list = screen.getByRole("navigation", { name: "Steps" });
     expect(within(list).queryByText(/MLP/)).not.toBeInTheDocument();
-    expect(within(list).getByText("Block 2 · attention")).toBeInTheDocument();
+    expect(within(list).getByText("Block 1 · attention")).toBeInTheDocument();
     expect(screen.getByText("No MLP: each block is attention alone.")).toBeInTheDocument();
   });
 
@@ -347,8 +347,8 @@ describe("Walkthrough", () => {
       expect(zoomed).not.toBe(fitted);
       await userEvent.click(screen.getByRole("button", { name: "Play again" }));
       expect(zoomOf(container)).toBe(zoomed);
-      await userEvent.click(screen.getByRole("button", { name: /^Block 2, head 2/ }));
-      await waitFor(() => expect(within(current()).getByText("Note for softmax in block 2, head 2.")).toBeInTheDocument());
+      await userEvent.click(screen.getByRole("button", { name: /^Block 1, head 1/ }));
+      await waitFor(() => expect(within(current()).getByText("Note for softmax in block 1, head 1.")).toBeInTheDocument());
       expect(zoomOf(container)).toBe(zoomed);
       await userEvent.click(screen.getByRole("button", { name: "Fit overview" }));
       expect(zoomOf(container)).toBe(fitted);
@@ -387,11 +387,11 @@ describe("Walkthrough", () => {
       fakeFetch(routes(traces));
       renderWalkthrough();
       await screen.findByTestId("walk-current");
-      const head = await screen.findByRole("button", { name: /^Block 2, head 2/ });
+      const head = await screen.findByRole("button", { name: /^Block 1, head 1/ });
       await userEvent.click(head);
       await waitFor(() => expect(current()).toHaveAttribute("data-step", "softmax"));
       expect(current()).toHaveAttribute("data-layer", "1");
-      await waitFor(() => expect(within(current()).getByText("Note for softmax in block 2, head 2.")).toBeInTheDocument());
+      await waitFor(() => expect(within(current()).getByText("Note for softmax in block 1, head 1.")).toBeInTheDocument());
       expect(traces.map((request) => request.head)).toEqual([0, 1]);
       await userEvent.click(screen.getByRole("button", { name: /^Output: "a"/ }));
       expect(current()).toHaveAttribute("data-step", "softmax_out");
@@ -402,7 +402,7 @@ describe("Walkthrough", () => {
       fakeFetch(routes([]));
       renderWalkthrough({}, (position) => chosen.push(position));
       await screen.findByTestId("walk-current");
-      await userEvent.click(screen.getByRole("button", { name: /^Token 2 "b"/ }));
+      await userEvent.click(screen.getByRole("button", { name: /^Token 1 "b"/ }));
       expect(chosen).toEqual([1]);
     });
 
@@ -410,11 +410,11 @@ describe("Walkthrough", () => {
       fakeFetch(routes([]));
       renderWalkthrough();
       await screen.findByTestId("walk-current");
-      const head = await screen.findByRole("button", { name: /^Block 1, head 1/ });
+      const head = await screen.findByRole("button", { name: /^Block 0, head 0/ });
       act(() => head.focus());
-      expect(screen.getByTestId("flow-readout")).toHaveTextContent('Block 1, head 1: from "d", 70% to "a"');
+      expect(screen.getByTestId("flow-readout")).toHaveTextContent('Block 0, head 0: from "d", 70% to "a"');
       await userEvent.keyboard("{ArrowDown}");
-      expect(screen.getByRole("button", { name: /^Block 1, head 2/ })).toHaveFocus();
+      expect(screen.getByRole("button", { name: /^Block 0, head 1/ })).toHaveFocus();
       // The flow view's arrows are its own: the step below did not move.
       expect(current()).toHaveAttribute("data-step", "tok_emb");
     });
@@ -426,7 +426,7 @@ describe("Walkthrough", () => {
       const list = await screen.findByRole("list", { name: "The forward pass, stage by stage" });
       const items = within(list).getAllByRole("listitem");
       expect(items[0]).toHaveTextContent(/^Tokens: 4/);
-      expect(items.some((item) => /Block 2: attention/.test(item.textContent ?? ""))).toBe(true);
+      expect(items.some((item) => /Block 1: attention/.test(item.textContent ?? ""))).toBe(true);
       expect(items[items.length - 1]).toHaveTextContent(/"a" 60%/);
     });
 

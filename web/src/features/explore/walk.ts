@@ -67,9 +67,9 @@ function groupTitle(stage: Stage, layer: number | null): string {
     case "embeddings":
       return "Embeddings";
     case "attention":
-      return `Block ${(layer ?? 0) + 1} · attention`;
+      return `Block ${layer ?? 0} · attention`;
     case "mlp":
-      return `Block ${(layer ?? 0) + 1} · MLP`;
+      return `Block ${layer ?? 0} · MLP`;
     case "output":
       return "Output";
   }

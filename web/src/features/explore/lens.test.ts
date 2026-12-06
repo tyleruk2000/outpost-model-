@@ -4,7 +4,7 @@ import { answerForms, stageLabel } from "./lens";
 describe("stageLabel", () => {
   it("names the stage after the embeddings and after each block", () => {
     expect(stageLabel(0)).toBe("after embeddings");
-    expect(stageLabel(2)).toBe("after block 2");
+    expect(stageLabel(2)).toBe("after block 1"); // blocks count from 0 (DESIGN.md)
   });
 });
 

@@ -86,7 +86,7 @@ export const AttentionView = memo(function AttentionView({ snippetRunId, meta, f
   const chosen = tokens[position];
   const looks = at
     ? strongest(at.frame.row, 3)
-        .map((index) => `${index === position ? "itself" : exactText(tokens[index]?.text ?? "")} (token ${index + 1}) ${formatProbability(at.frame.row[index] ?? 0)}`)
+        .map((index) => `${index === position ? "itself" : exactText(tokens[index]?.text ?? "")} (token ${index}) ${formatProbability(at.frame.row[index] ?? 0)}`)
         .join(", ")
     : "";
 
@@ -97,7 +97,7 @@ export const AttentionView = memo(function AttentionView({ snippetRunId, meta, f
       <HeatLegend domain={SHARE} curve="sqrt" format={formatProbability} caption="of the token's attention" />
       {at ? (
         <p className="timeline__figures" aria-live="polite">
-          Step <span className="num">{formatCount(step)}</span>: token {position + 1} <code>{exactText(chosen?.text ?? "")}</code> looks most at {looks || "nothing"}. Entropy{" "}
+          Step <span className="num">{formatCount(step)}</span>: token {position} <code>{exactText(chosen?.text ?? "")}</code> looks most at {looks || "nothing"}. Entropy{" "}
           <span className="num">{formatNats(at.frame.entropy)}</span> nats (one token alone is 0; spread evenly over all {upTo} is{" "}
           <span className="num">{formatNats(uniform)}</span>).
         </p>
@@ -121,7 +121,7 @@ export const AttentionView = memo(function AttentionView({ snippetRunId, meta, f
             domain={SHARE}
             curve="sqrt"
             selected={selected}
-            label={`Attention from token ${position + 1} at every step read`}
+            label={`Attention from token ${position} at every step read`}
             onSelect={(cell) => {
               const row = frames[cell.row];
               if (row) onStep(row.step);

@@ -107,13 +107,13 @@ export function toRequest(parts: SwitchedOff[], mode: AblationMode): AblationReq
 export function partName(part: SwitchedOff | AppliedComponent): string {
   switch (part.kind) {
     case "head":
-      return `Layer ${part.layer + 1}, head ${(part.head ?? 0) + 1}`;
+      return `Layer ${part.layer}, head ${part.head ?? 0}`;
     case "mlp":
-      return `Layer ${part.layer + 1} MLP`;
+      return `Layer ${part.layer} MLP`;
     case "attn_bias":
-      return `Layer ${part.layer + 1} attention bias`;
+      return `Layer ${part.layer} attention bias`;
     case "block":
-      return `Block ${part.layer + 1}`;
+      return `Block ${part.layer}`;
   }
 }
 

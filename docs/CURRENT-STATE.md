@@ -185,9 +185,10 @@ the code and its tests, not seen.
 - **From the beginner review**, proposed and not yet done: a collapsible menu at 390 px;
   names instead of hex ids in run and tokeniser pickers; defining nats and perplexity
   where they first appear; plain decimals for learning rates; glossary links for the Tiny
-  form's terms; the Evaluate table at 390 px. Numbering: layers, heads and neurons count
-  from 0 (DESIGN.md) in Chat, Follow and the encoder study, but Explore's Neurons and
-  Switch off, the run page's Timeline and Follow's token positions still count from 1.
+  form's terms; the Evaluate table at 390 px. Numbering: layers, heads, neurons and token
+  positions count from 0 (DESIGN.md) in Chat, Follow, the encoder study, Explore and the
+  Timeline; Follow's and Tiny's token positions and the Microscope's architecture map and
+  debugger still show some numbers from 1.
 - **Not seen in a browser by anyone this week:** loading states (too quick to catch),
   the access page in network mode, anything needing Ollama, Docker, MiniLM, Qwen or
   GPT-2 files, and a download in progress.

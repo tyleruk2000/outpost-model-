@@ -45,7 +45,7 @@ export function causalMaskOf(run: RunInfo): boolean | undefined {
 }
 
 function headName({ layer, head }: Head): string {
-  return `Layer ${layer + 1}, head ${head + 1}`;
+  return `Layer ${layer}, head ${head}`;
 }
 
 function largest(weights: number[], upTo: number): number {
@@ -75,7 +75,7 @@ function describeLooks(weights: number[], tokens: Token[], from: number): string
   const top = strongest(weights, 3);
   if (top.length === 0) return "";
   return top
-    .map((index) => `${index === from ? "itself" : exactText(tokens[index]?.text ?? "")} (token ${index + 1}) ${formatPercent(weights[index] ?? 0)}`)
+    .map((index) => `${index === from ? "itself" : exactText(tokens[index]?.text ?? "")} (token ${index}) ${formatPercent(weights[index] ?? 0)}`)
     .join(", ");
 }
 
@@ -113,12 +113,12 @@ export const HeadGrid = memo(function HeadGrid({ pattern, tokens, position, caus
       <span />
       {Array.from({ length: heads }, (_, head) => (
         <span key={head} className="attn-grid__heading">
-          head {head + 1}
+          head {head}
         </span>
       ))}
       {pattern.map((row, layer) => [
         <span key={`l${layer}`} className="attn-grid__heading attn-grid__heading--layer">
-          layer {layer + 1}
+          layer {layer}
         </span>,
         ...row.map((weights, head) => {
           const which = { layer, head };
@@ -239,7 +239,7 @@ export function AttentionPanel({ inputs, position, result, onSelectPosition, run
     const from = hoverToken !== null && fullMap ? hoverToken : position;
     const weights = from === position ? (pattern[shown.layer]?.[shown.head] ?? []) : (fullMap?.[from] ?? []);
     const overlayDomain = domainFor(mode, weights, causalMask ? from : tokens.length - 1);
-    const looker = `${from === position ? "the chosen token" : `token ${from + 1}`} ${exactText(tokens[from]?.text ?? "")}`;
+    const looker = `${from === position ? "the chosen token" : `token ${from}`} ${exactText(tokens[from]?.text ?? "")}`;
     const looks = `looks most at ${describeLooks(weights, tokens, from)}`;
 
     content = (
@@ -251,7 +251,7 @@ export function AttentionPanel({ inputs, position, result, onSelectPosition, run
           {/* Always two lines high, whatever the head and its tokens: a longer sentence
               is cut short on screen, and kept whole for screen readers and in the tooltip. */}
           <p className="explore-panel__text attn-over__looks" aria-live="polite" title={`${headName(shown)}: ${looker} ${looks}.`}>
-            <strong>{headName(shown)}</strong>: {from === position ? "the chosen token" : `token ${from + 1}`} <code>{exactText(tokens[from]?.text ?? "")}</code> looks most at{" "}
+            <strong>{headName(shown)}</strong>: {from === position ? "the chosen token" : `token ${from}`} <code>{exactText(tokens[from]?.text ?? "")}</code> looks most at{" "}
             {describeLooks(weights, tokens, from)}.
           </p>
           <PatternOverTokens tokens={tokens} weights={weights} from={from} causalMask={causalMask} domain={overlayDomain} onHoverToken={setHoverToken} />

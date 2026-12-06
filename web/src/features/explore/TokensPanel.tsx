@@ -37,7 +37,7 @@ export function TokensPanel({ inputs, result, position, tokeniserId }: StageProp
           <div>
             <dt>Chosen</dt>
             <dd>
-              token <span className="num">{position + 1}</span>, id <span className="num">{chosen.id}</span>, <code>{exactText(chosen.text)}</code>
+              token <span className="num">{position}</span>, id <span className="num">{chosen.id}</span>, <code>{exactText(chosen.text)}</code>
             </dd>
           </div>
         ) : null}

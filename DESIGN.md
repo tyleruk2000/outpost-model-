@@ -165,10 +165,23 @@ and as interpretability tools write it (TransformerLens: `blocks.0.attn.hook_pat
 "Head 5 in Layer 5"; https://transformerlensorg.github.io/TransformerLens/generated/demos/Main_Demo.html,
 read 6 December 2026). Token positions in the Microscope are also from 0. A count of
 things in order, not a stored part (lesson 2 of 16, rule 1, question 1 of 4, reply 3),
-stays from 1. Decided 6 December 2026 (lab-06k). Not yet applied: Explore (Neurons,
-Switch off), the run page's Timeline, and Follow's token positions, which still count
-from 1. The reorganisation of the run page, Explore and the Microscope (6 December 2026)
-moved those parts without renumbering them, so this is still to do.
+stays from 1. Decided 6 December 2026 (lab-06k).
+
+The reason is the code, not a convention: the model keeps its blocks in a PyTorch
+`nn.ModuleList` (`server/modellab/model/gpt.py`, `self.blocks`), so the saved weights
+name the first block `blocks.0`, the forward pass enumerates `layer` from 0, and the
+inspect routes take 0-based layer, head and position indexes (`Field(ge=0)` in
+`server/modellab/inspect/model_prompt_types.py` and `model_debugger_frames.py`). Showing
+the same index the file and the server use means a number read on screen can be found
+in the saved weights and in a request without converting it.
+
+Applied 7 December 2026 to Explore (Attention, Layers, Neurons, Switch off, Which parts
+made the answer, Walkthrough and its flow view, Surprise, Compare, the chosen token) and
+the run page's Timeline: layers, heads and blocks from 0, and token positions from 0. A
+range of positions is written as one (`Token 2 of 0–2`, `Tokens 0–999 of 0–1,499`).
+Steps of generation, pages, lessons and replies still count from 1. Not yet applied:
+Follow's and the Tiny laboratory's token positions, the Microscope's architecture map
+(`Inspect Layer 1`) and debugger, which still show some numbers from 1.
 
 ### Long pages: one thing first, the rest one action away
 A page that grows past a few screens is reorganised, not shortened: the first screen
