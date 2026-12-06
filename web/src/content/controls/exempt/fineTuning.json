@@ -18,5 +18,10 @@
   "count": 1,
   "reason": "view",
   "why": "Reads the run list again to find the GPT-2 child. It changes and starts nothing."
+ },
+ "web/src/features/fineTuning/FineTuning.tsx :: FineTuning :: button :: Own chat examples for Qwen": {
+  "count": 1,
+  "reason": "navigation",
+  "why": "Shows the own Qwen examples page by adding origin=qwen to the address. It saves, reads and starts nothing."
  }
 }

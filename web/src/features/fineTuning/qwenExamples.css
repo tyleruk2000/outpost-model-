@@ -1,0 +1,23 @@
+.qwen-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; }
+.qwen-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.qwen-examples textarea { font-family: var(--font-mono); }
+.qwen-template { margin: 0; display: grid; gap: var(--space-2); min-width: 0; }
+.qwen-template pre { margin: 0; padding: var(--space-3); white-space: pre-wrap; overflow-wrap: anywhere; background: var(--code-surface); border: 1px solid var(--line-1); font-family: var(--font-mono); }
+.qwen-template figcaption { color: var(--ink-2); font-size: var(--text-sm); }
+.qwen-piece--wrapper, .qwen-piece--end_marker { color: var(--ink-3); }
+.qwen-piece--system, .qwen-piece--passage, .qwen-piece--question { color: var(--diagram-input); background: var(--diagram-input-wash); }
+.qwen-piece--reference { color: var(--diagram-output); background: var(--diagram-output-wash); font-weight: var(--weight-bold); }
+.qwen-piece--end_marker.qwen-piece--answer { color: var(--diagram-output); background: var(--diagram-output-wash); }
+.qwen-bar, .qwen-strip { width: 100%; height: var(--space-4); display: block; }
+.qwen-bar--train, .qwen-strip--trained { fill: var(--diagram-output); }
+.qwen-bar--validation { fill: var(--diagram-input); }
+.qwen-bar--final { fill: var(--diagram-operation); }
+.qwen-strip--ignored { fill: var(--line-2); }
+.qwen-splits { margin: 0; padding-inline-start: var(--space-5); }
+.qwen-splits li { overflow-wrap: anywhere; }
+.qwen-table { overflow: auto; max-width: 100%; max-height: 28rem; }
+.qwen-table table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.qwen-table th, .qwen-table td { padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--line-1); text-align: start; }
+.qwen-table code { white-space: pre; }
+.qwen-row--trained td { background: var(--diagram-output-wash); }
+.qwen-examples h3:focus { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
