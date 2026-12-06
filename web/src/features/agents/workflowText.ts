@@ -41,7 +41,7 @@ export const WORKFLOW_TEXT: Record<WorkflowId, WorkflowText> = {
     here: "Call 1 lists the numbers in the facts as JSON. Gate 1 checks each one appears in the facts. Call 2 writes the arithmetic. Gate 2 checks it uses only those numbers, and the calculator (code) works it out. Call 3 writes the sentence. Gate 3 checks it keeps the result.",
     use: "“This workflow is ideal for situations where the task can be easily and cleanly decomposed into fixed subtasks.” Here: when each step is small enough to check in code.",
     avoid: "When the steps cannot be fixed in advance, or when one call already passes: each step adds a call and its time.",
-    fails: "A wrong intermediate result is carried into every later step unless a gate stops it. A gate stops only what it was written to check: a wrong number that does appear in the facts passes Gate 1.",
+    fails: "A wrong intermediate result is carried into every later step unless a gate stops it. A gate stops only what it was written to check: a wrong number that does appear in the facts passes Gate 1. A gate can also stop a right step: Gate 2 refuses any number call 1 did not list, so (48 + 36) / 2, which gives the right 42, is stopped because 2 was not listed.",
     cost: "Three model calls instead of one, each with a shorter job.",
     evaluate: "Pass rate over repeats, and how often each gate stopped a run. Break a step on purpose to see a gate catch it.",
   },

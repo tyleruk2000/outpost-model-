@@ -172,3 +172,10 @@ it("claims calls were computed at once only when Ollama's working time exceeds t
   // 105 ms in 100 ms: too close to call.
   expect(parallelTimes([call(1, 0, 100, 35), call(2, 0, 100, 35), call(3, 0, 100, 35)], "section")!.together).toBeNull();
 });
+
+it("opened on the approval workflow, sets Repeats to 1 and shows only that workflow's code", async () => {
+  fakeFetch({ [base]: { body: { ...overview, runs: [], runs_total: 0 } } });
+  draw("/agents/workflows?workflow=approval");
+  expect(await screen.findByRole("spinbutton", { name: "Repeats" })).toHaveValue(1);
+  expect(screen.getByRole("heading", { name: "The code that does it: Human approval point" })).toBeVisible();
+});

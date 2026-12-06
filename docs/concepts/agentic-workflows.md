@@ -99,7 +99,9 @@ flowchart TD
 - **Avoid it** when the steps are not known in advance, or when one call already passes.
 - **How it fails.** A wrong intermediate result is carried into every later step unless a
   gate stops it, and a gate stops only what it was written to check: in the lab, a wrong
-  expression made only of numbers from the facts passes Gate 2. **Break a step on purpose**
+  expression made only of numbers from the facts passes Gate 2. A gate can also stop a right
+  step: Gate 2 refuses any number call 1 did not list, so `(48 + 36) / 2`, which gives the
+  right 42, is stopped because 2 was not listed. **Break a step on purpose**
   swaps in a wrong list of numbers so you can watch Gate 1 stop it.
 - **Cost.** Three calls instead of one.
 - **Evaluate it** by its pass rate over repeats, and by which gate stopped each failed run.

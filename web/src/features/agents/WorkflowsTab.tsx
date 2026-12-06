@@ -214,10 +214,10 @@ function WorkflowRun({ record, overview, onInspect, callN }: { record: RunRecord
     <section className="ag-step ag-step--end" aria-labelledby="ag-wf-end">
       <h4 id="ag-wf-end">{record.state === "waiting" ? "Waiting" : record.ended ? endWord[record.ended] : record.state}</h4>
       {record.ended_detail && record.ended !== "answer" && <p className="ag-step__body">{record.ended_detail}</p>}
-      {record.answer != null && <p className="ag-step__body"><strong>Final answer:</strong> {record.answer || "(empty)"}</p>}
+      {record.answer != null && <p className="ag-step__body"><strong>{record.state === "waiting" ? "The line waiting for your decision:" : "Final answer:"}</strong> {record.answer || "(empty)"}</p>}
       {record.check && <p className={`ag-verdict ag-verdict--${record.check.passed ? "ok" : "danger"}`}>{record.check.passed ? "Passed the check" : "Failed the check"}</p>}
       {record.check && <p className="ag-note">{record.check.rule}{record.check.reasons?.length ? ` ${record.check.reasons.join(" ")}` : ""}</p>}
-      {record.totals && <p className="ag-note">{formatCount(record.totals.model_calls)} model calls, {formatCount(record.totals.prompt_tokens)} tokens read
+      {record.totals && <p className="ag-note">{formatCount(record.totals.model_calls)} model call{record.totals.model_calls === 1 ? "" : "s"}, {formatCount(record.totals.prompt_tokens)} tokens read
         and {formatCount(record.totals.output_tokens)} written (Ollama’s counts, added up), {ms(record.totals.wall_ms)} on the lab’s clock{record.pattern === "approval" ? ", not counting the wait for you" : ""}.</p>}
       {record.error && <p className="note">{record.error.message}</p>}
     </section>
@@ -298,7 +298,8 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
   const [pattern, setPattern] = useState<WorkflowId>(WORKFLOW_ORDER.includes(params.get("workflow") as WorkflowId) ? params.get("workflow") as WorkflowId : "chain");
   const tasksFor = (w: WorkflowId) => overview.workflow_tasks.filter(t => t.workflows.includes(w));
   const [taskId, setTask] = useState(params.get("task") ?? tasksFor(pattern)[0]?.id ?? "");
-  const [settings, setSettings] = useState<RunSettings>({ repeats: 3, num_ctx: 4096, budget: 6, overflow: "refuse" });
+  // An approval run waits for a person, so it runs once at a time (the server refuses more).
+  const [settings, setSettings] = useState<RunSettings>({ repeats: pattern === "approval" ? 1 : 3, num_ctx: 4096, budget: 6, overflow: "refuse" });
   const [votes, setVotes] = useState(overview.limits.vote_choices[0] ?? 3);
   const [rounds, setRounds] = useState(3);
   const [fault, setFault] = useState(false);
@@ -466,12 +467,14 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
     </section>
 
     <section className="ag-panel" aria-labelledby="ag-wf-code">
-      <h2 id="ag-wf-code">The code that does it</h2>
-      <CodeExcerpt name="workflows_chain" />
-      <CodeExcerpt name="workflows_route" />
-      <CodeExcerpt name="workflows_parallel" />
-      <CodeExcerpt name="workflows_evaluator" />
-      <CodeExcerpt name="workflows_approval" />
+      <h2 id="ag-wf-code">The code that does it: {overview.workflows[pattern].title}</h2>
+      {pattern === "chain" && <CodeExcerpt name="workflows_chain" />}
+      {pattern === "routing" && <CodeExcerpt name="workflows_route" />}
+      {(pattern === "sections" || pattern === "votes") && <CodeExcerpt name="workflows_parallel" />}
+      {pattern === "evaluator" && <CodeExcerpt name="workflows_evaluator" />}
+      {pattern === "approval" && <CodeExcerpt name="workflows_approval" />}
+      {pattern === "single" && <p className="ag-note">One call is the function <code>single</code> in <code>server/modellab/agents/workflows.py</code>:
+        the code reads the facts, then one call answers. Choose another workflow to read its code here.</p>}
     </section>
   </>;
 }
