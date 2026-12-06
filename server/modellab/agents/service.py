@@ -46,6 +46,30 @@ def summary(record: dict) -> dict:
     return out
 
 
+def label_parts(parts: list[dict], messages: list) -> None:
+    """Name the parts as an agent's request uses them, not as Outpost's chat does.
+
+    The shared splitter calls the last user message "the person's message". In an agent
+    run the task is the first user message; a later user message is a ReAct observation
+    (a tool result sent as text), and an assistant message is the model's own earlier reply.
+    Only names and kinds change; the counts stay with each part."""
+    users = [i for i, m in enumerate(messages) if isinstance(m, dict) and m.get("role") == "user"]
+    first = users[0] if users else None
+    for part in parts:
+        i = part.get("message")
+        if i is None or not 0 <= i < len(messages) or part["kind"] in ("tool_call", "tool_result", "system", "thinking"):
+            continue
+        role = messages[i].get("role") if isinstance(messages[i], dict) else None
+        if role == "user" and i == first:
+            part.update(kind="question", label="The task")
+        elif role == "user":
+            text = part["text"]
+            part.update(kind="tool_result" if text.startswith("Observation:") else "history",
+                        label=f"{'Observation' if text.startswith('Observation:') else 'Later user message'} (message {i + 1})")
+        elif role == "assistant":
+            part.update(kind="history", label=f"The model's earlier reply (message {i + 1})")
+
+
 class AgentsLab:
     """The agents lab's background work and saved evidence."""
 
@@ -96,6 +120,7 @@ class AgentsLab:
         raw = store.load_call(self.data_dir, run_id, number, "request")
         body = json.loads(raw)
         view = describe(body, "", self.model_root, call.get("usage"), record["model"].get("digest"))
+        label_parts(view["parts"], body.get("messages") or [])
         reported = (call.get("usage") or {}).get("prompt_eval_count")
         counted = view.get("lab_outside_tools")
         # Ollama reports fewer tokens than the request holds when it cut the start off.

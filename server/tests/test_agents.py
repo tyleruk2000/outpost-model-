@@ -272,6 +272,18 @@ def test_react_runs_text_actions_and_records_parse_errors(agents):
     assert fake.chats[1]["messages"][-1]["content"].startswith("Observation: ")
 
 
+def test_react_context_names_the_task_and_the_observations(agents):
+    lab, fake = agents
+    replies = iter(['Thought: read it\nAction: read_file\nAction Input: {"name": "seed-order.txt"}',
+                    "Thought: sure\nFinal Answer: 39 pounds"])
+    fake.script = lambda body: reply(next(replies))
+    _, [record] = start(lab, task_id="seed-cost", pattern="react")
+    view = lab.client.get(f"/api/agents/runs/{record['id']}/calls/2/context").json()
+    assert [(p["kind"], p["label"]) for p in view["parts"]] == [
+        ("system", "System prompt"), ("question", "The task"), ("history", "The model's earlier reply (message 3)"),
+        ("tool_result", "Observation (message 4)")]
+
+
 def test_plan_then_execute_and_an_invalid_plan(agents):
     lab, fake = agents
 
