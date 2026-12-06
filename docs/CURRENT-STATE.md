@@ -9,14 +9,24 @@ orders the ideas.
 
 After `scripts/start.sh`, on the CPU, with the built-in sample text:
 
-- **Make a model.** Datasets, Tokenisers (character, whole-word, byte-pair), Train
+- **Make a model.** Datasets (files and ZIPs, including CSV, JSON lines, JSON and
+  Parquet tables read by one chosen column; numbered snapshots of a Notion export, with
+  what changed between two; **One format for every source**, a lesson that lines up
+  the first saved row of each source under the same six columns), Tokenisers (character, whole-word, byte-pair), Train
   (Tiny, Small and Medium GPT presets, guided experiments, a short training lesson,
   fine-tuning a saved lab GPT), Runs (live loss, samples, comparison, one step,
   timeline).
 - **Look inside it.** Explore, the Model microscope, Chat, Follow one example, the
-  Learning path, the Tiny laboratory and the N-gram lab.
+  Learning path, the Tiny laboratory, the N-gram lab and **Classic models** (logistic
+  regression, decision trees, gradient boosting, k-means and least squares in NumPy on a
+  table built from a saved count model's text, beside that count model).
 - **Search.** Embeddings (a scratch encoder trained from nothing) and the Knowledge-base
   lab with word search, the scratch encoder and the lab's own GPT as the answer model.
+- **Agents.** The Agents lab opens saved runs and their evidence without anything
+  extra; new runs need Ollama (below).
+- **Map patterns.** The Map's **Engineering patterns** tab lists the common patterns
+  these systems are built from, marks each as running here, explained only or not in
+  the lab yet, and shows your latest saved measurement where there is one.
 - **Read.** Guides holds every reader document in the repository, including the
   exercises and their hints, and a test fails when one is missing.
 - **Every control explains itself.** Each setting and each button that acts shows a
@@ -86,20 +96,22 @@ the code and its tests, not seen.
 
 ## What is left
 
-- **Checkpoint retention.** The code is in the tree with its tests. The Storage page
-  offers only a read-only preview. The check, propose, apply and settle routes refuse a
-  data folder that has not been enrolled by hand, and no agent enrols the owner's. The
-  remaining steps, including the buttons, are in the retention completion plan
-  (`docs/superpowers/plans/2026-12-06-checkpoint-retention-completion.md`).
+- **Saved-file limits (checkpoint retention).** Storage has the **Saved files and
+  their limit** panel: any data folder can preview a run's saved files and what a limit
+  would remove. Removing them is off unless the owner enrols the data folder by hand
+  ([saved-file limits](saved-file-limits.md)); no agent enrols the owner's.
 - **Your own Qwen chat examples.** The modules are in the tree, tested and not
   connected: the app registers none of their routes.
 - **Local GPT-2 fine-tuning.** Its source identity changed this week, so its acceptance
   must be re-run on disposable data and reviewed; the owner then activates it.
 - **The container image** (`lab-9bu`) and sandbox file writes (`lab-hk`).
-- **The next projects**, in the owner's order: thinking models (the first screen is
-  built), Outpost chat through the lab, more data sources, an engineering patterns tab,
-  the agents lab, models that are not neural networks, notes against retrieval, Hub
-  models, and a browser agent.
+- **The next projects**, in the owner's order: Outpost chat through the lab, notes
+  against retrieval, Hub models, and a browser agent. Built and merged on 6 December:
+  more data sources (Parquet and JSON tables, Notion export snapshots, the One format
+  lesson), the Engineering patterns tab, the Agents lab and Classic models. Still
+  missing from data sources: a count of the bytes actually read from the drive (macOS
+  gives no per-process disk counters; see [storage and timing](storage-and-timing.md)),
+  and any live link to a notes service (an export is a snapshot, not a sync).
 - **From the beginner review**, proposed and not yet done: a collapsible menu at 390 px;
   names instead of hex ids in run and tokeniser pickers; one way of numbering positions
   (Follow and Targets count from 1, the prompt inspector from 0); defining nats and

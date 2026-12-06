@@ -1078,9 +1078,10 @@ and portable dataset export.
 
 | Screen | What you can do there |
 | --- | --- |
-| [Datasets](http://127.0.0.1:8321/datasets) | Add text, browse the saved training and validation text, inspect its source and open the pipeline. |
+| [Datasets](http://127.0.0.1:8321/datasets) | Add text (files, ZIPs, CSV, JSON and Parquet tables, a Notion export kept as numbered snapshots), browse the saved training and validation text, inspect its source and open the pipeline. **One format for every source** lines up the first saved row of each source under the same columns. |
 | [Tokenisers](http://127.0.0.1:8321/tokenisers) | Fit a character, whole-word or byte-pair vocabulary, try your own text and view a page of the dataset as tokens. |
 | [N-gram lab](http://127.0.0.1:8321/ngram) | Count which tokens follow a short history, generate from a saved table and compare it with a GPT on the same held-back targets. [Worked lesson](docs/concepts/ngram-baseline.md) |
+| [Classic models](http://127.0.0.1:8321/classic) | Fit logistic regression, decision trees, gradient boosting, k-means and least squares in NumPy on one question about your text, and compare them with the count model. [Classic models](docs/concepts/classic-models.md) |
 | [Train](http://127.0.0.1:8321/train) | Choose a preset or change settings, see the learning-rate schedule they give before Start, then start one run or a paired experiment. |
 | [Runs](http://127.0.0.1:8321/runs) | Read live measurements and samples, compare the loss with ln V, compare runs and follow one training step. With **Record gradients by layer** on (it is off by default), a run also draws each layer's gradient size at every step. |
 | [Explore](http://127.0.0.1:8321/explore) | Follow one checkpoint's calculation, turn scores into chances by hand, switch a component off, score surprise, inspect neurons and step through generation. |
@@ -1088,12 +1089,13 @@ and portable dataset export.
 | [Chat](http://127.0.0.1:8321/chat) | Send a message, inspect an actual token decision, read the reply's generation speed and follow its retained input through a saved model. |
 | [Embeddings](http://127.0.0.1:8321/embeddings) | Prepare a searchable corpus, train a scratch encoder, inspect real attention and pooling, replay an update, and compare saved passage rankings. [Corpus lesson](docs/embedding-lab.md) · [Encoder lesson](docs/embedding-training.md) |
 | [Knowledge-base lab](http://127.0.0.1:8321/knowledge) | Inspect word or vector search, compare answers with and without passages, and reopen the exact saved evidence. [Falcon exercise](docs/knowledge-base-lab.md). **Thinking on and off** asks an installed local Ollama model one fixed question with thinking on and then off, and saves both runs; it needs Ollama. [Thinking models](docs/concepts/thinking-models.md) |
+| [Agents lab](http://127.0.0.1:8321/agents) | Run a fixed workflow, a tool-use loop, ReAct and plan-then-execute with an installed local Ollama model, read each run step by step and the context of every call; a second tab splits a task between a planner, workers and a judge. [Agents](docs/concepts/agents.md) |
 | [Outpost recorder](http://127.0.0.1:8321/recorder) | Ask a separate offline Outpost a question, inspect the messages sent to local Ollama and compare the reply with Outpost’s citations. [Setup and experiments](docs/outpost-recorder.md) |
 | [Learning path](http://127.0.0.1:8321/learn) and [Guides](http://127.0.0.1:8321/guides) | Learn from saved checkpoints and read these documents in the app, including the exercises and their hints. |
 | [Tiny laboratory](http://127.0.0.1:8321/tiny-laboratory) and [Coding laboratory](http://127.0.0.1:8321/coding-laboratory) | Make a one-layer model and capture single updates; read and, with the separate runner enabled, step through a small PyTorch program. [Tiny guide](docs/tiny-laboratory.md) · [Coding guide](docs/coding-laboratory.md) |
 | [Downloads and tasks](http://127.0.0.1:8321/downloads) | Track transfers, pause or retry them and see background work. |
-| [Storage](http://127.0.0.1:8321/storage) | Choose file locations, test speed and archive or restore saved weights. |
-| [Map](http://127.0.0.1:8321/map) and [Resources](http://127.0.0.1:8321/resources) | See how an application fits together, distinguish text generation from embedding search, and find exercises and further reading. [Model jobs](docs/screenshots/map-model-jobs-light.png). |
+| [Storage](http://127.0.0.1:8321/storage) | Choose file locations, test speed and archive or restore saved weights. **Saved files and their limit** previews which saved files a limit would remove; removing them is off unless the owner enrols the data folder. [Saved-file limits](docs/saved-file-limits.md) |
+| [Map](http://127.0.0.1:8321/map) and [Resources](http://127.0.0.1:8321/resources) | See how an application fits together, distinguish text generation from embedding search, see which engineering patterns run here (**Engineering patterns** tab), and find exercises and further reading. [Model jobs](docs/screenshots/map-model-jobs-light.png). |
 | [Settings](http://127.0.0.1:8321/settings) | Enable the local chat API, see the Outpost connection steps, preview a data reset or, in network mode, sign this browser out. |
 
 Every setting and every button that acts shows a short line saying what it does,
