@@ -66,3 +66,21 @@ def model_tree_ready(state, params, since=None) -> dict:
         return {"passed": True, "says": f"Found a model tree grown from fine-tune {tree['fine_tune_run']}, with an adapter of rank {tree['rank']}.",
                 "found": {"kind": "model-tree", "id": tree["id"], "private": tree["private"]}}
     return {"passed": False, "says": "The lab holds no model tree yet."}
+
+
+class RunsParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    min_count: int = Field(ge=1, le=20)
+
+
+@register("scratch_runs_finished", RunsParams)
+def scratch_runs_finished(state, params: RunsParams) -> dict:
+    """At least `min_count` finished GPT runs trained from scratch, each with a saved step:
+    the runs course 2 compares (`web/src/features/courses/labData.ts` `pickLab`, `scratchRuns`)."""
+    runs = [run for run in state.worker.store.list(read_only=True)  # newest first
+            if run.kind == "gpt" and NATIVE_MARKER not in run.config and run.status == "finished" and run.steps_available]
+    if len(runs) >= params.min_count:
+        return {"passed": True, "says": f"Found {len(runs):,} finished runs trained from scratch; the newest has {runs[0].step:,} updates.",
+                "found": {"kind": "run", "id": runs[0].id, "step": runs[0].step}}
+    held = "no finished run" if not runs else "one finished run" if len(runs) == 1 else f"{len(runs):,} finished runs"
+    return {"passed": False, "says": f"The lab holds {held} trained from scratch; this step asks for {params.min_count:,}."}

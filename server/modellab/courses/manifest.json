@@ -266,16 +266,6 @@
      "title": "Loss: one number for how wrong",
      "steps": [
       {
-       "id": "penalty",
-       "kind": "choose",
-       "check": null
-      },
-      {
-       "id": "certain",
-       "kind": "fill",
-       "check": null
-      },
-      {
        "id": "have-run",
        "kind": "doit",
        "check": {
@@ -284,6 +274,21 @@
          "min_steps": 24
         }
        }
+      },
+      {
+       "id": "your-penalty",
+       "kind": "try",
+       "check": null
+      },
+      {
+       "id": "certain",
+       "kind": "fill",
+       "check": null
+      },
+      {
+       "id": "batch-mean",
+       "kind": "predict",
+       "check": null
       },
       {
        "id": "ln-v",
@@ -333,7 +338,7 @@
       },
       {
        "id": "downhill",
-       "kind": "choose",
+       "kind": "predict",
        "check": null
       },
       {
@@ -384,8 +389,8 @@
      "title": "Overfitting and held-back text",
      "steps": [
       {
-       "id": "split",
-       "kind": "choose",
+       "id": "split-counts",
+       "kind": "predict",
        "check": null
       },
       {
@@ -399,17 +404,27 @@
        "check": null
       },
       {
+       "id": "second-run",
+       "kind": "doit",
+       "check": {
+        "name": "scratch_runs_finished",
+        "params": {
+         "min_count": 2
+        }
+       }
+      },
+      {
+       "id": "two-runs",
+       "kind": "predict",
+       "check": null
+      },
+      {
        "id": "causes",
        "kind": "several",
        "check": null
       },
       {
        "id": "training-loss-scope",
-       "kind": "choose",
-       "check": null
-      },
-      {
-       "id": "compare-runs",
        "kind": "choose",
        "check": null
       }
@@ -420,8 +435,8 @@
      "title": "Fine-tuning and adapters",
      "steps": [
       {
-       "id": "more-training",
-       "kind": "choose",
+       "id": "what-changes",
+       "kind": "predict",
        "check": null
       },
       {
@@ -440,18 +455,18 @@
        "check": null
       },
       {
-       "id": "merge",
-       "kind": "choose",
+       "id": "merge-loss",
+       "kind": "predict",
        "check": null
       },
       {
-       "id": "quantise",
-       "kind": "choose",
+       "id": "quantise-size",
+       "kind": "predict",
        "check": null
       },
       {
-       "id": "tree",
-       "kind": "several",
+       "id": "lowest",
+       "kind": "predict",
        "check": null
       }
      ]
@@ -551,8 +566,8 @@
        "check": null
       },
       {
-       "id": "one-line",
-       "kind": "choose",
+       "id": "your-script",
+       "kind": "predict",
        "check": null
       },
       {
@@ -621,18 +636,28 @@
        "check": null
       },
       {
+       "id": "idf",
+       "kind": "fill",
+       "check": null
+      },
+      {
+       "id": "your-words",
+       "kind": "try",
+       "check": null
+      },
+      {
        "id": "repeats",
-       "kind": "choose",
+       "kind": "fill",
        "check": null
       },
       {
        "id": "no-match",
-       "kind": "choose",
+       "kind": "predict",
        "check": null
       },
       {
        "id": "missed",
-       "kind": "choose",
+       "kind": "predict",
        "check": null
       }
      ]
@@ -659,6 +684,19 @@
       {
        "id": "not-a-chance",
        "kind": "choose",
+       "check": null
+      },
+      {
+       "id": "make-encoder",
+       "kind": "doit",
+       "check": {
+        "name": "encoder_ready",
+        "params": {}
+       }
+      },
+      {
+       "id": "side-by-side",
+       "kind": "try",
        "check": null
       },
       {
@@ -694,7 +732,7 @@
       },
       {
        "id": "refused",
-       "kind": "choose",
+       "kind": "try",
        "check": null
       },
       {
@@ -711,6 +749,11 @@
          "task_id": "open-watering-can"
         }
        }
+      },
+      {
+       "id": "steps",
+       "kind": "try",
+       "check": null
       },
       {
        "id": "is-it-an-agent",
@@ -735,7 +778,7 @@
       },
       {
        "id": "limits",
-       "kind": "several",
+       "kind": "try",
        "check": null
       },
       {
@@ -750,8 +793,13 @@
       },
       {
        "id": "approval",
-       "kind": "choose",
-       "check": null
+       "kind": "doit",
+       "check": {
+        "name": "agent_browser_passed",
+        "params": {
+         "task_id": "order-tomato"
+        }
+       }
       },
       {
        "id": "workflow",
@@ -852,6 +900,10 @@
   }
  ],
  "facts": [
+  {
+   "id": "bm25_k1",
+   "value": 1.2
+  },
   {
    "id": "bpe_default_vocab_size",
    "value": 1024

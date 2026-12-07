@@ -69,7 +69,8 @@ def knowledge_search_done(state, params: SearchParams) -> dict:
             continue
         if same_question(question, params.question):
             return {"passed": True, "says": f"Found your {asked} for “{question}”.", "found": {"kind": "search", "id": item["id"]}}
-    count = f"one saved {asked}" if len(method) == 1 else f"{len(method):,} saved searches by {asked}"
+    many = f"{len(method):,} saved searches" + (f" by {asked}" if params.kind else "")
+    count = f"one saved {asked}" if len(method) == 1 else many
     return {"passed": False, "says": f"No saved {asked} for “{params.question}” yet; you have {count}, for other questions."}
 
 
@@ -98,3 +99,17 @@ def agent_browser_passed(state, params: BrowserParams, since=None) -> dict:
         runs = "one run" if len(browser) == 1 else f"{len(browser):,} runs"
         return {"passed": False, "says": f"You have {runs} {what}, but the shop's state passed none of them."}
     return {"passed": False, "says": f"The agents lab holds no run {what} yet."}
+
+
+@register("encoder_ready")
+def encoder_ready(state, params) -> dict:
+    """The newest finished encoder trained from scratch (Train, Embedding model from scratch)
+    with a saved step: the one course 3's search by meaning reads, at its last saved step."""
+    runs = [run for run in state.worker.store.list(read_only=True)  # newest first
+            if run.kind == "embedding" and run.status == "finished" and run.steps_available]
+    if not runs:
+        return {"passed": False, "says": "The lab holds no finished encoder trained from scratch yet."}
+    run, last = runs[0], max(runs[0].steps_available)
+    updates = f"{run.step:,} update" + ("" if run.step == 1 else "s")
+    return {"passed": True, "says": f"Found a scratch encoder trained {updates}, saved at update {last:,}.",
+            "found": {"kind": "run", "id": run.id, "step": last}}

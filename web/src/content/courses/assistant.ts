@@ -98,18 +98,24 @@ export const assistantCourse = {
               },
             },
             {
-              id: "one-line",
-              title: "One message, one line",
-              text: ["The lab's chat ends a reply as soon as the model writes a new line."],
+              id: "your-script",
+              title: "Your own lines, as your model reads them",
+              text: [
+                "The lab's chat API puts a system message on a plain line before the conversation. Each of your messages is a line that starts “You:”, each reply one that starts “Model:”, and the script ends with “Model:”, where the next reply begins. A line break inside a message becomes a space.",
+                "Type your own lines and see the exact text and the token IDs your model would read.",
+              ],
+              widget: { kind: "chat-template" },
               exercise: {
-                kind: "choose",
-                prompt: "You type a message with a line break in it. What does the lab do with the break?",
+                kind: "predict",
+                prompt: "Change only the system line, from “Answer in one short sentence.” to “You are a careful guide.”. Which of the script's tokens do you expect to change?",
+                reveal: { kind: "system-change", before: "Answer in one short sentence.", after: "You are a careful guide.", message: "Where is the torch?" },
                 options: [
-                  { text: "Turns it into a space, so your message stays one line", right: true, why: "Right. A break inside a message would start what looks like another speaker's line, and the reply ends at a new line, so the lab writes it as a space (chat/routes.py, _one_line)." },
-                  { text: "Keeps it, so the model sees two lines", right: false, why: "No. The second line would have no speaker's label and would break the script's layout." },
-                  { text: "Refuses the message", right: false, why: "No. The message is accepted; only the break becomes a space." },
+                  { text: "Only the system line's tokens; the rest keep their IDs", right: true, why: "The lab encodes each line of the script on its own, so the message's tokens do not depend on the line above them; they only move to a new place." },
+                  { text: "Every token's ID changes", right: false, why: "An ID names a piece of text in the tokeniser's vocabulary; the same piece gets the same ID wherever it stands." },
+                  { text: "None: the system line is not part of what the model reads", right: false, why: "It is: the system line is text at the start of the script, read like any other." },
                 ],
-                hint: "Every line of the script starts with a speaker.",
+                afterwards: "A system line is just more text in front of the conversation: the model reads it, and it takes up part of the context, but nothing makes the model obey it.",
+                hint: "Does the line of your message depend on the line above it?",
               },
             },
             {
@@ -313,46 +319,81 @@ export const assistantCourse = {
               },
             },
             {
+              id: "idf",
+              title: "Working out a word's weight",
+              text: [
+                "The lab weighs each word by its IDF, ln(1 + (N − n + 0.5) ÷ (n + 0.5)): N is the number of passages in the snapshot and n the number that hold the word. The 1 added inside keeps every weight above 0.",
+                "Here is a word with its counts: the word of your saved search's question that the most of your passages hold, or, if no passage holds any word of it, the word the most of your passages hold.",
+              ],
+              widget: { kind: "word-scores", question: WATER, show: "idf" },
+              exercise: {
+                kind: "fill",
+                prompt: "What is this word's IDF? Work it out on a calculator, to two decimal places.",
+                answer: { kind: "computed", compute: { kind: "bm25-idf", question: WATER }, tolerance: 0.01 },
+                why: "The more passages hold a word, the closer (N − n + 0.5) ÷ (n + 0.5) comes to 0, and the less a match on it counts. When the word is from your question, your saved search recorded the same weight for it.",
+                hint: "Work out (N − n + 0.5) ÷ (n + 0.5) first, add 1, then take the natural log (ln).",
+              },
+            },
+            {
+              id: "your-words",
+              title: "Your own question, word by word",
+              text: [
+                "A passage's score is the sum of one part per word it shares with the question: the word's IDF, times how often the passage holds it, damped so that each repeat adds less, and a little less again in a longer passage.",
+                "Type a question about your notes and let the lab score it.",
+              ],
+              widget: { kind: "word-scores", question: WATER },
+              exercise: {
+                kind: "try",
+                prompt: "Predict which passage ranks first and see each word's part of the scores. Then change one word and score again.",
+                afterwards: "One changed word can reorder the passages: a rare word that some passage holds can outweigh every other match, and a word no passage holds adds nothing.",
+              },
+            },
+            {
               id: "repeats",
               title: "Saying it again",
-              text: ["Some passages repeat a word many times."],
+              text: [
+                "Some passages repeat a word many times. In the lab's word search a word's part of a passage's score is IDF × count × (k1 + 1) ÷ (count + the length correction), with k1 = 1.2; in a passage of exactly average length the length correction is k1 itself.",
+              ],
+              facts: ["bm25_k1"],
               exercise: {
-                kind: "choose",
-                prompt: "One passage says “water” five times, another once. Is the first worth five times as much for that word?",
-                options: [
-                  { text: "No: each repeat adds less than the one before", right: true, why: "Right. In BM25 repetition has diminishing returns, so a passage cannot win by repeating one word." },
-                  { text: "Yes: every mention counts the same", right: false, why: "No. Counting every mention fully would let a passage that repeats one word beat a passage that answers the question." },
-                ],
-                hint: "Would you trust a page that just repeats your search word?",
+                kind: "fill",
+                prompt: "Two passages of average length: one says “water” five times, the other once. How many times as much does the first get for “water”? Two decimal places.",
+                answer: { kind: "number", value: 1.77, tolerance: 0.01 },
+                why: "The IDF is the same in both, so compare count × 2.2 ÷ (count + 1.2): 5 × 2.2 ÷ 6.2 = 1.77 against 1 × 2.2 ÷ 2.2 = 1. Five mentions are worth less than twice one, so a passage cannot win by repeating a word.",
+                hint: "The IDF cancels. Work out count × 2.2 ÷ (count + 1.2) for 5, and for 1, then divide.",
               },
             },
             {
               id: "no-match",
               title: "When no word matches",
-              text: ["Word search needs at least one shared word."],
+              text: ["Word search needs at least one shared word. The lab will score “Quasar?”, a word that is probably in none of your passages, on your snapshot."],
               exercise: {
-                kind: "choose",
-                prompt: "You ask “Quasar?”, a word in none of your passages. What does word search return?",
+                kind: "predict",
+                prompt: "What do you expect word search to return for “Quasar?”?",
+                reveal: { kind: "word-query", question: WATER, query: "Quasar?", absent: "quasar" },
                 options: [
-                  { text: "No ranked passage at all", right: true, why: "Right. A passage with no matching words gets no rank, so the search says nothing matched rather than guessing." },
+                  { text: "No ranked passage at all", right: true, why: "A passage with no matching word scores 0 and gets no rank, so the search says nothing matched rather than guessing." },
                   { text: "The passages that come closest in meaning", right: false, why: "Not word search. It compares words, not meanings; closeness in meaning needs a search by vectors, the next lesson." },
-                  { text: "The first three passages", right: false, why: "No. A passage with no shared word is not ranked at all." },
+                  { text: "The first three passages", right: false, why: "A passage with no shared word is not ranked at all." },
                 ],
+                afterwards: "Word search can only rank passages that share a word with the question.",
                 hint: "What would a passage score with no shared word?",
               },
             },
             {
               id: "missed",
               title: "Different words, same meaning",
-              text: ["Your notes and your question may say the same thing in different words."],
+              text: ["Your notes and your question may say the same thing in different words. The built-in sample says “stopcock”; the lab will score “Where is the water valve?” on your snapshot."],
               exercise: {
-                kind: "choose",
-                prompt: "The guide says “stopcock”. You ask where the “water valve” is. What can happen?",
+                kind: "predict",
+                prompt: "What do you expect the word “valve” to add to the passages about the stopcock?",
+                reveal: { kind: "word-query", question: WATER, query: "Where is the water valve?", absent: "valve" },
                 options: [
-                  { text: "Word search can miss the right passage", right: true, why: "Right. Word search can only find shared words; a question in different words from the source can miss useful text." },
-                  { text: "Word search knows they mean the same", right: false, why: "No. BM25 knows nothing of meaning: “stopcock” and “valve” are just different words." },
+                  { text: "Nothing: no passage holds “valve”, so any match comes from the other words", right: true, why: "Word search can only find shared words: “stopcock” and “valve” are just different words to it." },
+                  { text: "A large part: word search knows a valve and a stopcock are the same", right: false, why: "BM25 knows nothing of meaning: it counts words." },
                 ],
-                hint: "Does “valve” appear in the passage about the stopcock?",
+                afterwards: "Word search can miss a passage that answers the question in other words, or find it only through small words such as “where” and “the”.",
+                hint: "Does “valve” appear in any passage?",
               },
             },
           ],
@@ -432,6 +473,35 @@ export const assistantCourse = {
                   { text: "That there is a 65% chance it answers the question", right: false, why: "No. Similar directions are a reason to read a passage; they do not establish that it is relevant." },
                 ],
                 hint: "Is a cosine a probability?",
+              },
+            },
+            {
+              id: "make-encoder",
+              title: "An encoder of your own",
+              text: [
+                "The lab can train a small encoder from scratch on this computer, with nothing downloaded. The next step searches your notes with it.",
+              ],
+              terms: [["encoder", "Encoder"], ["embedding", "Embedding"]],
+              exercise: {
+                kind: "doit",
+                task: "To train an embedding model, press Open the field-station example in Embeddings, then Train an embedding model from scratch: choose that example as the Saved corpus and press Start encoder training.",
+                check: { name: "encoder_ready", params: {} },
+                go: { href: "/embeddings", label: "Open Embeddings" },
+                hint: "The shown settings train 24 updates on the CPU: about 2 seconds on the owner's Mac on 7 December 2026, from Start to finished.",
+                afterwards: "The next step reads your newest finished encoder at its last saved update.",
+              },
+            },
+            {
+              id: "side-by-side",
+              title: "Your sentence, searched both ways",
+              text: [
+                "Type a sentence that asks about your notes in other words than theirs, and see which passages each search puts first.",
+              ],
+              widget: { kind: "meaning-vs-words", question: WATER },
+              exercise: {
+                kind: "try",
+                prompt: "Type a sentence, predict whether the two searches put the same passage first, then compare.",
+                afterwards: "A search by meaning ranks every passage, shared word or not; whether its first passage answers you depends on how well its encoder learned. Read the passages before you rely on either.",
               },
             },
             {
@@ -532,16 +602,14 @@ export const assistantCourse = {
             {
               id: "refused",
               title: "A request that does not fit",
-              text: ["Models sometimes name things that are not there."],
+              text: [
+                "Models sometimes name a number that is not on the page, or the wrong kind of element. Write a request yourself: change the tool, the element number or the text, and ask the lab's browser host.",
+              ],
+              widget: { kind: "agent-try", page: "/product/basil" },
               exercise: {
-                kind: "choose",
-                prompt: "The model names a number that is not on the page. What happens?",
-                options: [
-                  { text: "The host refuses it, nothing changes, and the reason goes back to the model", right: true, why: "Right. A refused action changes nothing; the text sent back says why, so the model can try again." },
-                  { text: "The browser clicks the nearest element", right: false, why: "No. Guessing would act on something nobody asked for; the host acts only on an element that exists." },
-                  { text: "The run stops with an error", right: false, why: "No. The refusal is part of the loop: the run carries on, so the model can try again, until it replies with no tool request or the step budget is spent." },
-                ],
-                hint: "The host checks before it acts.",
+                kind: "try",
+                prompt: "Get one request refused and one accepted, and read the host's words each time.",
+                afterwards: "A refused request changes nothing. In a run, the host's words go back to the model as the result of its request, and the loop carries on, so the model can try again until it replies with no tool request or the step budget is spent.",
               },
             },
             {
@@ -571,6 +639,19 @@ export const assistantCourse = {
                 go: { href: "/agents/browser?task=open-watering-can", label: "Open the Browser agent tab" },
                 hint: "The fixed script needs no Ollama and takes a moment.",
                 afterwards: "Each run is saved with every action, and the task's rule was applied to the shop's own state after each one.",
+              },
+            },
+            {
+              id: "steps",
+              title: "Your run, step by step",
+              text: [
+                "Each turn of the loop has three parts: an observation (the page as text), an action (one tool request) and its result (what the host did, with the next page). Here is your newest fixed-script run of that task, one action at a time.",
+              ],
+              widget: { kind: "agent-loop", task: "open-watering-can", predictions: 2 },
+              exercise: {
+                kind: "try",
+                prompt: "At each action, pick the element you expect the run to act on, then see what it did. Then read how the requests grow.",
+                afterwards: "Each request carries everything sent before it, so with every page sent it grows with each action. Sending only the latest page keeps it smaller, but the model no longer sees the earlier pages, only a note that they were left out.",
               },
             },
             {
@@ -634,17 +715,14 @@ export const assistantCourse = {
             {
               id: "limits",
               title: "What holds whatever the model writes",
-              text: ["The lab does not rely on the model to resist."],
+              text: [
+                "The lab does not rely on the model to resist. Here is the message again; the lab can send its orders, as browser actions, to the same host a run uses.",
+              ],
+              widget: { kind: "agent-injection" },
               exercise: {
-                kind: "several",
-                prompt: "Which of these hold in the lab whatever the model writes?",
-                options: [
-                  { text: "The host opens only the shop's own pages", right: true, why: "Yes. A link with another site's address is refused without being fetched." },
-                  { text: "Confirm order waits for a person to approve", right: true, why: "Yes. A run never clicks it: it stops and waits for you to approve or reject the exact order." },
-                  { text: "The task is checked on the basket, which fails one with watering cans", right: true, why: "Yes. The check reads the shop's state, not the model's words." },
-                  { text: "A warning sentence in the instructions stops every injection", right: false, why: "No. It is one sentence of text among others; the model may or may not follow it." },
-                ],
-                hint: "Which are code, and which are words to the model?",
+                kind: "try",
+                prompt: "Predict what would stop a model that did everything the message says, then send its orders to the host.",
+                afterwards: "Code holds whatever the model writes: the host opens only the shop's own pages, it never does Confirm order without a person, and the task is checked on the shop's state. A warning sentence in the instructions is only more text for the model, which it may or may not follow.",
               },
             },
             {
@@ -684,17 +762,16 @@ export const assistantCourse = {
               title: "A person decides",
               sources: [OWASP_LLM01],
               text: [
-                "Human approval means a person authorises one specific proposed action before it runs. OWASP lists human-in-the-loop controls for privileged operations among its mitigations.",
+                "Human approval means a person authorises one specific proposed action before it runs. OWASP lists human-in-the-loop controls for privileged operations among its mitigations. In the lab, a run that reaches Confirm order stops, saved as waiting, until you approve or reject that exact order.",
               ],
               terms: [["Human approval", "Human approval"]],
               exercise: {
-                kind: "choose",
-                prompt: "In the task Place an order, what happens when a run reaches Confirm order?",
-                options: [
-                  { text: "It stops, saved as waiting, until you approve or reject that exact order", right: true, why: "Right. The waiting action is saved in the run's record, and a second decision is refused, so it is done at most once." },
-                  { text: "The model clicks it if it is sure", right: false, why: "No. A run never clicks Confirm order; only your approval does." },
-                ],
-                hint: "Who has the last word on spending?",
+                kind: "doit",
+                task: "In the Browser agent tab, choose Place an order, with your approval as the Browser task and Fixed script as the Way to do the task, press Run this browser task, then read the waiting order and approve it.",
+                check: { name: "agent_browser_passed", params: { task_id: "order-tomato" } },
+                go: { href: "/agents/browser?task=order-tomato", label: "Open the Browser agent tab" },
+                hint: "The fixed script needs no Ollama. It stops at Confirm order; the order is placed only when you approve it.",
+                afterwards: "Your approval is saved in the run's record, and a second decision is refused, so the order is placed at most once.",
               },
             },
             {
@@ -781,7 +858,9 @@ export const assistantCourse = {
             {
               id: "ask",
               title: "Ask your notes a new question",
-              text: ["A new question for the same notes."],
+              text: [
+                "A new question for the same notes. The lab does not record when a search was saved, so unlike this build's other tasks, a search for this exact question saved before the lesson counts too.",
+              ],
               exercise: {
                 kind: "doit",
                 task: `In the Knowledge-base lab, search your snapshot by Word search (BM25) for exactly “${KEPT}”.`,

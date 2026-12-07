@@ -109,6 +109,20 @@ it("reads a document's headings from its heading lines as a full parse would", (
     glossary,
   ];
   for (const text of cases) expect(outlineHeadings(text), text.slice(0, 80)).toEqual(guideHeadings(text));
+  // Structure that only a full parse reads right: a fence or HTML block opened on a list or
+  // quote line, a link definition inside a list or quote, and an empty heading ended by "\r\n".
+  const containers = [
+    "- ```\n  # a comment\n  ```\n\n## Section",
+    "> ~~~\n> # a comment\n> ~~~\n\n## Section",
+    "1. <div>\n\n   # Inside HTML\n\n   </div>\n\n## Section",
+    "# [Defined]\n\n- [defined]: https://example.org\n",
+    "# [Quoted]\n\n> [quoted]: https://example.org\n",
+    "# Title\r\n\r\n#\r\nText\r\n",
+  ];
+  for (const text of containers) {
+    expect(headingLinesSuffice(text), text).toBe(false);
+    expect(outlineHeadings(text), text).toEqual(guideHeadings(text));
+  }
   // The glossary, which every screen's glossary links read, takes the quick reading.
   expect(headingLinesSuffice(glossary)).toBe(true);
   expect(headingLinesSuffice(cases[0] ?? "")).toBe(true);

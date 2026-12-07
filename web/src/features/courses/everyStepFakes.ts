@@ -6,6 +6,7 @@
 import { COURSES } from "../../content/courses";
 import { lessonsOf } from "../../content/courses/types";
 import type { Routes } from "../../test/fakes";
+import recordedTree from "../modelTree/treeFixture.json";
 
 const AT = "2026-12-06T10:00:00+00:00";
 export const FAKE_TOKENISER = { id: "bbbbbbbbbbbb", dataset_id: "aaaaaaaaaaaa", status: "ready", type: "bpe", vocab_size: 300, created_at: AT, error: null };
@@ -50,6 +51,9 @@ export const EVERY_STEP_FAKES: Routes = {
   "/api/runs": { body: [FAKE_RUN] },
   "/api/tokenisers": { body: [FAKE_TOKENISER] },
   "/api/datasets": { body: [] },
+  // The run's dataset and the opening of its held-back text.
+  "/api/datasets/aaaaaaaaaaaa": { body: { id: "aaaaaaaaaaaa", name: "Built-in sample", files: [{ path: "sample.txt", chars: 19779 }], skipped: [], sources: [{}], train_chars: 17802, val_chars: 1977, created_at: AT, preview: "", source_dir: null } },
+  "/api/datasets/aaaaaaaaaaaa/sample?split=val&chars=160": { body: { dataset_id: "aaaaaaaaaaaa", split: "val", text: "aves power and stops the news", truncated: true } },
   [`POST /api/tokenisers/${FAKE_TOKENISER.id}/encode`]: { body: { tokens: [{ id: 97, text: "a" }], unknown: [] } },
   "POST /api/inspect": { body: inspect },
   [`POST /api/runs/${FAKE_RUN.id}/encode`]: { body: { tokens: [{ id: 75, text: "K" }], unknown: [] } },
@@ -66,10 +70,8 @@ export const EVERY_STEP_FAKES: Routes = {
     evals: [{ step: 250, train_loss: 2.5, val_loss: 2.7, sample: "" }, { step: 500, train_loss: 2.1, val_loss: 2.4, sample: "" }],
   } },
   "/api/model-tree/trees": { body: [{ id: "0123456789abcdef0123456789abcdef", made_at: "2026-12-06T10:00:00+00:00", fine_tune_run: "dddddddddddd", private: false, dataset: "A dry summer", rank: 4 }] },
-  "/api/model-tree/trees/0123456789abcdef0123456789abcdef": { body: { nodes: [
-    { id: "base", kind: "base", parents: [], label: "Base", how: "", learned: 0, changed: 0, parameters: 1, file_bytes: 1, held_back_loss: 3.1, files: [] },
-    { id: "fine_tune", kind: "fine_tune", parents: ["base"], label: "Full fine-tune", how: "", learned: 1, changed: 1, parameters: 1, file_bytes: 1, held_back_loss: 2.6, files: [] },
-  ] } },
+  // The recorded tree, as the person's own: every number a tree step reads.
+  "/api/model-tree/trees/0123456789abcdef0123456789abcdef": { body: { ...recordedTree, id: "0123456789abcdef0123456789abcdef", made_at: AT, dataset: "A dry summer" } },
   // From model to assistant: the agents lab's overview, and one saved word search of one snapshot.
   "/api/agents": { body: FAKE_AGENTS },
   "/api/agents/runs/r1": { body: agentRecord("The script ran its 2 steps.", { basil: 1 }) },
@@ -77,7 +79,7 @@ export const EVERY_STEP_FAKES: Routes = {
   "/api/knowledge?limit=50": { body: { snapshots: { items: [], next: null }, comparisons: { items: [], next: null }, limits: {},
     searches: { items: [{ id: "e".repeat(32), retrieval_kind: "bm25", snapshot_id: "f".repeat(32), candidate_count: 2, selected_count: 1 }], next: null } } },
   [`/api/knowledge/searches/${"e".repeat(32)}`]: { body: FAKE_SEARCH },
-  [`/api/knowledge/snapshots/${"f".repeat(32)}`]: { body: { id: "f".repeat(32), chunks: [{ id: "c1", text: "About four litres per person per day." }] } },
+  [`/api/knowledge/snapshots/${"f".repeat(32)}`]: { body: { id: "f".repeat(32), private: false, dataset: { name: "Built-in sample" }, chunks: [{ id: "c1", text: "About four litres per person per day." }, { id: "c2", text: "Keep it cool." }] } },
 };
 
 // Every do-it and checklist line answers "not yet", as a lab that has not done it would.

@@ -318,6 +318,23 @@ step ids. A do-it step is recorded as done only when its named check in
 /api/courses/{course}/{lesson}/{step}/check` runs it without recording anything). Storage
 lists each course's record under Other saved records and deletes it with the shared
 preview-then-confirm deletion (`course-progress`); Delete lab data removes the folder.
+`POST /api/courses/chat-script` lays a system line and one message (each at most 200
+characters) out as the lab's chat lays them out for a run (`chat.routes.script_with_system`,
+the same function the chat API uses for a system message), with that run's tokeniser: the
+exact text, every token's ID and which tokens are which line. It only tokenises: no model
+is loaded or run and nothing is saved.
+`POST /api/courses/word-scores` scores a question (at most 200 characters) against a saved
+knowledge-base snapshot with the knowledge-base lab's own `rank_bm25`, word by word, and
+`POST /api/courses/meaning-scores` ranks it with a scratch encoder's saved step
+(`rank_dense`, holding the one encoder-inspection slot) beside BM25; both refuse a private
+snapshot or encoder unless `confirm_private` is a real `true`, and save nothing.
+`POST /api/courses/agent-loop` reads a saved browser-agent run step by step and rebuilds the
+messages the agent loop sends after each action with `browser_runs._messages_to_send`,
+measuring them with every page and with only the latest page; it reads the record only.
+`POST /api/courses/agent-try` sends at most 12 actions through `agents.browser.Browser.act`
+on a fresh copy of the shop that lives only in the request, stops at Confirm order (never
+approved there) and applies a task's check to the state it leaves; nothing is saved and no
+model is called.
 
 ### Embedding corpus preparation
 

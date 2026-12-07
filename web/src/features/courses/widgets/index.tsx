@@ -26,6 +26,17 @@ import { EmbeddingWidget } from "./Embedding";
 import { OneUpdateWidget } from "./OneUpdate";
 import { Schedule } from "./Schedule";
 import { Overfit } from "./Overfit";
+import { FirstBatchWidget } from "./FirstBatch";
+import { WeightGradientWidget } from "./WeightGradient";
+import { DatasetSize } from "./DatasetSplit";
+import { TwoRuns } from "./TwoRuns";
+import { TreeWidget } from "./LessonTree";
+import { ChatTemplateWidget } from "./ChatTemplate";
+import { WordScoresWidget } from "./WordScores";
+import { MeaningVsWords } from "./MeaningVsWords";
+import { AgentLoop } from "./AgentLoop";
+import { AgentTryWidget } from "./AgentTry";
+import { AgentInjection } from "./AgentInjection";
 
 export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: {
   widget: Widget; lab: CourseLab | undefined; labState: { pending: boolean; error: unknown; retry: () => void };
@@ -44,6 +55,12 @@ export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: 
     case "agent-run": return <AgentRun task={widget.task} />;
     case "ollama": return <OllamaCheck />;
     case "overfit": return <Overfit />;
+    case "lesson-tree": return <TreeWidget show={widget.show} />;
+    case "meaning-vs-words": return <MeaningVsWords question={widget.question} onRan={onRan} />;
+    case "agent-loop": return <AgentLoop task={widget.task} predictions={widget.predictions} onRan={onRan} />;
+    case "agent-try": return <AgentTryWidget page={widget.page} onRan={onRan} />;
+    case "agent-injection": return <AgentInjection onRan={onRan} />;
+    case "word-scores": return <WordScoresWidget question={widget.question} showIdf={widget.show === "idf"} onRan={onRan} />;
     default: break;
   }
   if (labState.error) return <ErrorState error={labState.error} retry={labState.retry} />;
@@ -59,6 +76,11 @@ export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: 
     case "vocab": return lab.tokeniser ? <VocabWidget tokeniser={lab.tokeniser} start={widget.start} notRuns={lab.tokeniserIsRuns === false} /> : <Missing need="tokeniser" makeHref={makeHref.tokeniser} lab={lab} />;
     case "embedding": return lab.run ? <EmbeddingWidget run={lab.run} text={widget.text} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "one-update": return trainingRun(lab) ? <OneUpdateWidget run={trainingRun(lab)!} onRan={onRan} /> : <Missing need="run" makeHref={makeHref.run} />;
+    case "first-batch": return trainingRun(lab) ? <FirstBatchWidget run={trainingRun(lab)!} show={widget.show} onRan={onRan} /> : <Missing need="run" makeHref={makeHref.run} />;
+    case "update-weight": return trainingRun(lab) ? <WeightGradientWidget run={trainingRun(lab)!} /> : <Missing need="run" makeHref={makeHref.run} />;
+    case "dataset-size": return trainingRun(lab) ? <DatasetSize run={trainingRun(lab)!} /> : <Missing need="run" makeHref={makeHref.run} />;
+    case "two-runs": return <TwoRuns runs={lab.scratchRuns} show={widget.show} />;
+    case "chat-template": return lab.run ? <ChatTemplateWidget run={lab.run} onRan={onRan} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "schedule": return trainingRun(lab) ? <Schedule run={trainingRun(lab)!} peak={widget.peak} /> : <Missing need="run" makeHref={makeHref.run} />;
   }
 }

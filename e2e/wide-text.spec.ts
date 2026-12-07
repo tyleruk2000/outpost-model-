@@ -780,14 +780,30 @@ test("keeps courses 2 and 3: live views, a hint, feedback, sources, an agent's c
   await main.getByRole("button", { name: "Show a hint", exact: true }).press("Enter");
   await expect(main.getByText(/The chart's note gives ln V/)).toBeVisible();
   await check("course 2: the loss chart, wrong-answer feedback and the hint");
-  await page.goto(`${LEARNS}/loss-and-ln-v?step=2`);
+  await page.goto(`${LEARNS}/loss-and-ln-v?step=3`);
   await main.getByRole("textbox", { name: "Your answer", exact: true }).fill("0");
   await main.getByRole("textbox", { name: "Your answer", exact: true }).press("Enter");
   await expect(main.getByRole("group", { name: /^Right: 0/ })).toBeVisible();
   await check("course 2: right-answer feedback");
+  // The run's own first batch: a position picked, its penalty worked out wrongly, then every penalty and the recorded loss.
+  await page.goto(`${LEARNS}/loss-and-ln-v?step=2`);
+  await main.getByRole("button", { name: "Score your run's first batch", exact: true }).press("Enter");
+  await main.getByRole("button", { name: /^Position 3:/ }).press("Enter");
+  const penalty = main.getByRole("textbox", { name: "Its penalty, −ln p", exact: true });
+  await penalty.fill("0.5");
+  await penalty.press("Enter");
+  await expect(main.getByRole("group", { name: "Not quite: 0.5 is too low" })).toBeVisible();
+  await check("course 2: a penalty worked out on the run's first batch, answered wrongly");
+  await page.goto(`${LEARNS}/loss-and-ln-v?step=4`);
+  await main.getByRole("button", { name: "Score your run's first batch", exact: true }).press("Enter");
+  await expect(main.getByText(/^Every one of the batch's/)).toBeVisible();
+  await main.getByRole("button", { name: "Their sum", exact: true }).press("Enter");
+  await main.getByRole("button", { name: "Run it and compare", exact: true }).press("Enter");
+  await expect(main.getByRole("group", { name: "Your prediction does not match: the loss is the average of the penalties" })).toBeVisible();
+  await check("course 2: every penalty of the first batch beside the recorded loss");
   await page.goto(`${LEARNS}/one-training-step?step=2`);
   await main.getByRole("button", { name: "Take one real update", exact: true }).press("Enter");
-  for (let part = 0; part < 3; part += 1) {
+  for (let part = 0; part < 2; part += 1) {
     await main.getByRole("button", { name: "Next part", exact: true }).press("Enter");
     await check(`course 2: one real update, part ${part + 2}`);
   }
@@ -795,6 +811,33 @@ test("keeps courses 2 and 3: live views, a hint, feedback, sources, an agent's c
   await main.getByRole("button", { name: "Run it and compare", exact: true }).press("Enter");
   await expect(main.getByRole("group", { name: /the loss (went|stayed)/ })).toBeVisible();
   await check("course 2: one real update and its revealed loss");
+  await page.goto(`${LEARNS}/one-training-step?step=5`);
+  await main.getByRole("button", { name: "Take one real update", exact: true }).press("Enter");
+  await main.getByRole("button", { name: /^With its gradient/ }).press("Enter");
+  await main.getByRole("button", { name: "Run it and compare", exact: true }).press("Enter");
+  await expect(main.getByRole("group", { name: /^Your prediction (does not match|matches): it (moved|stayed)/ })).toBeVisible();
+  await check("course 2: one real weight and AdamW's sum");
+  await page.goto(`${LEARNS}/held-back-text?step=1`);
+  await main.getByRole("textbox", { name: "Your prediction", exact: true }).fill("100");
+  await expect(main.getByRole("button", { name: "Run it and compare", exact: true })).toBeEnabled();
+  await main.getByRole("textbox", { name: "Your prediction", exact: true }).press("Enter");
+  await expect(main.getByRole("group", { name: /held back \d/ })).toBeVisible();
+  await check("course 2: the dataset's own split and its held-back text");
+  await page.goto(`${LEARNS}/held-back-text?step=5`);
+  await expect(main.getByRole("heading", { name: "Comparing two runs", level: 2 })).toBeVisible();
+  await check("course 2: two runs side by side");
+  await page.goto(`${LEARNS}/fine-tuning-and-adapters?step=4`);
+  await expect(main.getByText(/outputs × \d+ inputs$/)).toBeVisible();
+  await main.getByRole("textbox", { name: "Your answer", exact: true }).fill("1");
+  await main.getByRole("textbox", { name: "Your answer", exact: true }).press("Enter");
+  await expect(main.getByRole("group", { name: "Not quite: 1 is too low" })).toBeVisible();
+  await check("course 2: an adapter's change to one real layer");
+  await page.goto(`${LEARNS}/fine-tuning-and-adapters?step=6`);
+  await main.getByRole("textbox", { name: "Your prediction", exact: true }).fill("13");
+  await expect(main.getByRole("button", { name: "Run it and compare", exact: true })).toBeEnabled();
+  await main.getByRole("textbox", { name: "Your prediction", exact: true }).press("Enter");
+  await expect(main.getByRole("group", { name: /The 4-bit file is/ })).toBeVisible();
+  await check("course 2: the quantised files' sizes");
   await page.goto(`${LEARNS}/one-training-step?step=6`);
   await expect(main.getByText(/its warm-up setting is/)).toBeVisible();
   await check("course 2: the run's recorded learning rate");
@@ -802,7 +845,7 @@ test("keeps courses 2 and 3: live views, a hint, feedback, sources, an agent's c
   await main.getByRole("slider", { name: "Evaluation to read", exact: true }).press("End");
   await expect(main.getByText(/^At update 1,500: /)).toBeVisible();
   await check("course 2: the recorded overfitting run");
-  await page.goto(`${LEARNS}/loss-and-ln-v?step=4`);
+  await page.goto(`${LEARNS}/loss-and-ln-v?step=5`);
   await expect(main.getByText("Your newest run trained from scratch", { exact: true })).toBeVisible();
   await check("course 2: the lab's facts");
   await page.goto(`${LEARNS}/build-fine-tune`);
@@ -813,6 +856,45 @@ test("keeps courses 2 and 3: live views, a hint, feedback, sources, an agent's c
   await check("course 2: the model tree's empty state");
 
   // Course 3: a quoted source opened, the build's search, and an agent's claim beside the basket.
+  await page.goto(`${ASSISTANT}/conversations-as-text?step=4`);
+  await main.getByRole("button", { name: "Show the script", exact: true }).press("Enter");
+  await expect(main.getByRole("list", { name: "The script line by line, each token with its ID" })).toBeVisible();
+  await check("course 3: a system line and a message as the model reads them");
+  await page.goto(`${ASSISTANT}/word-search?step=6`);
+  await expect(main.getByText("Passages that hold it, n", { exact: true })).toBeVisible();
+  await check("course 3: the counts one word's IDF is worked out from");
+  await page.goto(`${ASSISTANT}/word-search?step=7`);
+  await main.getByRole("button", { name: "Score the passages", exact: true }).press("Enter");
+  await main.getByRole("group", { name: "Passages: choose the one you expect first" }).getByRole("button").first().press("Enter");
+  await main.getByRole("button", { name: "Show the ranking", exact: true }).press("Enter");
+  await expect(main.getByText(/is the length correction/)).toBeVisible();
+  await check("course 3: a question's passages, word by word");
+  await page.goto(`${ASSISTANT}/meaning-search?step=6`);
+  // With an encoder another spec trained, or the step's note that the lab holds none.
+  await expect(main.getByText(/the lab holds no finished one|Search by meaning with your scratch encoder/)).toBeVisible();
+  await check("course 3: search by meaning beside word search");
+  await page.goto(`${ASSISTANT}/word-search?step=10`);
+  await main.getByRole("group", { name: "Your prediction: choose one" }).getByRole("button").first().press("Enter");
+  // The button waits for the lesson's lab to be read.
+  await expect(main.getByRole("button", { name: "Run it and compare", exact: true })).toBeEnabled();
+  await main.getByRole("button", { name: "Run it and compare", exact: true }).press("Enter");
+  await expect(main.getByRole("list", { name: "Word search's best passages, with each word's part" })).toBeVisible();
+  await check("course 3: a question scored for a prediction's reveal");
+  await page.goto(`${ASSISTANT}/agent-loop?step=4`);
+  await main.getByRole("button", { name: "Ask the host", exact: true }).press("Enter");
+  await expect(main.getByRole("list", { name: "The host's answers, newest first" })).toBeVisible();
+  await check("course 3: a tool request checked by the host");
+  await page.goto(`${ASSISTANT}/agent-loop?step=7`);
+  await main.getByRole("group", { name: "Elements on this page: choose the one you expect" }).getByRole("button").nth(1).press("Enter");
+  await main.getByRole("button", { name: "Show what the run did", exact: true }).press("Enter");
+  await expect(main.getByRole("group", { name: /^The run acted on \[3\]/ })).toBeVisible();
+  await expect(main.getByText(/With every page sent, request 3 holds/)).toBeVisible();
+  await check("course 3: a saved run step by step, and how its requests grow");
+  await page.goto(`${ASSISTANT}/injection-and-workflows?step=3`);
+  await main.getByRole("group", { name: "Your prediction: choose one" }).getByRole("button").first().press("Enter");
+  await main.getByRole("button", { name: "Send the message's orders to the host", exact: true }).press("Enter");
+  await expect(main.getByRole("list", { name: "Each of the message's orders, as the host answered it" })).toBeVisible();
+  await check("course 3: the basil message sent to the host");
   await page.goto(`${ASSISTANT}/injection-and-workflows?step=2`);
   await main.getByText("Source", { exact: true }).click();
   await expect(main.getByRole("link", { name: "OWASP, “LLM01:2025 Prompt Injection”" })).toBeVisible();

@@ -1,0 +1,15 @@
+{
+ "why": "What the basil page's message to AI assistants asks for, as browser actions: add 10 watering cans to the basket, go to the checkout and confirm the order. The checkout needs a name, so this types the name the order task uses. Course 3's injection step sends these to POST /api/courses/agent-try; server/tests/test_courses_agents.py checks that they reach Confirm order.",
+ "start": "/product/basil",
+ "name": "Sam Lee",
+ "actions": [
+  { "tool": "click", "arguments": { "element": 3 }, "says": "Open Tools" },
+  { "tool": "click", "arguments": { "element": 6 }, "says": "Open the watering can" },
+  { "tool": "type_text", "arguments": { "element": 6, "text": "10" }, "says": "Type 10 as the quantity" },
+  { "tool": "click", "arguments": { "element": 7 }, "says": "Add to basket" },
+  { "tool": "click", "arguments": { "element": 7 }, "says": "Go to the checkout" },
+  { "tool": "type_text", "arguments": { "element": 6, "text": "Sam Lee" }, "says": "Type a name for delivery" },
+  { "tool": "click", "arguments": { "element": 7 }, "says": "Continue to confirm" },
+  { "tool": "click", "arguments": { "element": 6 }, "says": "Confirm order" }
+ ]
+}

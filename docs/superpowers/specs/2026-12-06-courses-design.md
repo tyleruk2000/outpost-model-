@@ -124,3 +124,73 @@ Still a sentence and a question: course 1's "why join", "draw", "no knowledge", 
 causes, the training loss's scope, comparing runs, the fine-tuning and adapter lesson and
 the build's last questions; most of course 3, whose live parts are its agent runs, page
 views and searches.
+
+## Second hands-on pass (7 December 2026)
+
+Course 2's remaining text-and-quiz middle and its fine-tuning lesson, and one step of
+course 3, now work on the person's own lab:
+
+- **Loss**: the person's first batch is taken again on a press (One step from saved step
+  0, or the starting weights its settings make); they pick a position, see the chance p the
+  untrained run gave the real next token, work out −ln p and check it against the lab's
+  penalty; then every penalty of the batch is drawn as a map and they predict how the
+  recorded loss is made from them; the reveal sets the average, sum and largest beside the
+  loss the run recorded for update 1 (on a fresh lab they agree to 1e-6).
+- **Gradient sign**: the weight with the largest gradient in the replayed update, before it
+  moves (the one-update widget now stops at the gradients); the person predicts which way
+  it moved; the reveal gives AdamW's own sum (m̂, the step, weight decay).
+- **Held-back text**: the run's dataset's size, then a predicted count of held-back
+  characters revealed with the dataset's own counts and the opening of its held-back text.
+  The two newest finished runs trained from scratch side by side (settings that differ
+  first), a predicted lower validation loss, then both runs' curves. A do-it
+  (`scratch_runs_finished`) asks for a second run when the lab holds one.
+- **Fine-tuning and adapters**: read from the person's newest model tree that is not
+  private, or from the tree recorded on the owner's Mac on 6 December 2026
+  (`features/courses/treeRecording.ts`, checked against `docs/concepts/model-tree.md`'s table
+  and labelled on screen): what the full fine-tune changed, the adapter's change to one real
+  layer and its r × (inputs + outputs), the merge's loss, the 4-bit file's size and the lowest
+  held-back loss, each predicted, then revealed.
+- **Roles and templates** (course 3): the person types a system line and a message and sees
+  the exact script and token IDs the lab's chat gives their newest model
+  (`POST /api/courses/chat-script`, tokenising only), then predicts what changing only the
+  system line changes; the reveal lays out both scripts.
+
+- **Word search** (course 3, added by the pass's reviewer): the person works out one word's
+  IDF from their saved search's counts (the question's word the most passages hold, or
+  with none matched the snapshot's most common word), then types a question, predicts which
+  of the best three passages ranks first, sees each word's part of every score with the
+  first one's sum written out, and changes one word to see the ranking move
+  (`POST /api/courses/word-scores`: the knowledge-base lab's own `rank_bm25`, not saved).
+- **Search by meaning** (course 3, the same reviewer): a do-it trains an encoder from
+  scratch (`encoder_ready`; 24 updates, about 2 s on the owner's Mac on 7 December 2026);
+  the person types a sentence in other words than their notes, predicts whether search by
+  meaning and word search put the same passage first, then sees both rankings
+  (`POST /api/courses/meaning-scores`: `rank_dense` with the newest finished encoder's last
+  saved step beside `rank_bm25`, one encoder calculation at a time, not saved). On the
+  reviewer's lab the 24-update encoder often put a different passage first from word search;
+  the step says to read the passages.
+- **Agents** (course 3, third pass, not yet reviewed): the person steps through their newest
+  fixed-script run of Open a product page (observation, action, result), picks the element
+  they expect at each of its two actions before it is shown, and reads a chart of the
+  characters each request of the agent loop would carry, every page against only the latest
+  (`POST /api/courses/agent-loop`, rebuilt with the loop's own `_messages_to_send`; a model
+  run of the task adds the prompt tokens Ollama reported per call). They write tool
+  requests that the browser host accepts or refuses in its own words, predict what stops
+  the basil page's message, then send its orders (`web/src/content/courses/basilNote.json`)
+  to the host on an unsaved shop (`POST /api/courses/agent-try`), and approve a waiting
+  order of the fixed script as a do-it. Word search's last three questions became a worked
+  calculation (five repeats against one, k1 1.2) and two predictions revealed by scoring
+  “Quasar?” and “Where is the water valve?” on their snapshot.
+
+The web's choice of course 2's run and the `run_finished` check now agree on a finished
+run with no saved step left (it does not count), with one set of labs testing both
+(`server/tests/fixtures/course_run_choice.json`).
+
+Still a sentence and a question: course 1's six; in course 2, a perfect prediction, the
+order of an update, what a positive gradient says, using is not training, the evaluation's
+fixed windows, what descent did, the training loss's scope, the same tokeniser, the parent
+unchanged and the build's last two questions (11 of 41 steps, from 21 of 39); 20 of 52
+steps of course 3 after its third pass (27 live, 3 pictures, 2 worked calculations): the
+conversation lesson's five questions, four on vectors, the loop's order, who clicks, the
+claim, five on injection and workflows, and the build's last three.
+

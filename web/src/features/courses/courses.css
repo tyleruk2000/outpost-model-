@@ -976,3 +976,212 @@
 .course-update__big {
   font-size: var(--text-lg);
 }
+
+/* Your run's first batch: the first window's tokens to pick from, and the sum worked out under them. */
+.course-batch__pick,
+.course-batch__every,
+.course-batch__sum {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.course-batch__pick p,
+.course-batch__every p,
+.course-batch__sum p {
+  margin: 0;
+}
+
+.course-batch__tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.course-batch__token {
+  min-inline-size: var(--target-min);
+  min-block-size: var(--target-min);
+  padding: var(--space-1) var(--space-2);
+  border: var(--line-width) solid var(--line-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+  color: var(--ink-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre;
+  cursor: pointer;
+}
+
+.course-batch__token[aria-pressed="true"] {
+  border-color: var(--section-accent);
+  background: var(--surface-selected);
+  color: var(--accent-ink);
+  font-weight: var(--weight-bold);
+}
+
+/* A dataset's split: one bar cut into training text and held-back text, with a key. */
+.course-split {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.course-split__bar {
+  display: flex;
+  block-size: var(--space-4);
+  overflow: hidden;
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-sm);
+}
+
+.course-split__train,
+.course-split__key--train {
+  background: var(--series-1);
+}
+
+.course-split__val,
+.course-split__key--val {
+  background: var(--series-2);
+}
+
+.course-split__key {
+  display: inline-block;
+  inline-size: 0.75em;
+  block-size: 0.75em;
+  border-radius: var(--radius-sm);
+  vertical-align: baseline;
+}
+
+.course-split__start {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Two runs side by side: their settings, the ones that differ first. */
+.course-runs__names,
+.course-runs__last {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.course-runs__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.course-runs__table th,
+.course-runs__table td {
+  padding: var(--space-1) var(--space-2);
+  border-block-end: var(--line-width) solid var(--line-2);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.course-runs__table tr[data-differs] th,
+.course-runs__table tr[data-differs] td {
+  background: var(--surface-selected);
+  font-weight: var(--weight-bold);
+}
+
+.course-runs__differs {
+  color: var(--ink-2);
+  font-weight: var(--weight-regular);
+}
+
+/* A chat script laid out line by line, each token with its ID under it. */
+.course-script__form,
+.course-script__result {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.course-script__result p {
+  margin: 0;
+}
+
+.course-script__text {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.course-script {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-script__line {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-2);
+  border-inline-start: var(--space-1) solid var(--line-2);
+}
+
+.course-script__line[data-kind="system"] {
+  border-inline-start-color: var(--series-3);
+}
+
+.course-script__line[data-kind="you"] {
+  border-inline-start-color: var(--series-1);
+}
+
+.course-script__line[data-kind="cue"] {
+  border-inline-start-color: var(--series-2);
+}
+
+.course-script__name {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.course-script__tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.course-script__token {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 var(--space-1);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+}
+
+/* Word search word by word, and search by meaning beside it (WordScores.tsx, MeaningVsWords.tsx). */
+.course-words__form {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-end: var(--space-3);
+}
+
+.course-words__passage {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-3);
+}
+
+.course-words__passage p {
+  margin: 0;
+}
+
+.course-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-4);
+}
+
+.course-compare p {
+  margin: 0;
+}

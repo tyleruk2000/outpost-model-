@@ -67,8 +67,8 @@
   "courses.predict.reveal": {
    "kind": "action",
    "label": "Run it and compare",
-   "does": "Keeps your prediction, then asks your own tokeniser or your newest run on this computer for the real answer and shows the two together. Saves the step as done in your course progress.",
-   "undo": "Nothing in the lab changes: the model and tokeniser are only read. Open the step again to predict again.",
+   "does": "Keeps your prediction, then asks your own lab on this computer for the real answer (your tokeniser, your newest run, your model tree or your saved search, as the step says) and shows the two together. Saves the step as done in your course progress.",
+   "undo": "Nothing in the lab changes: what the step reads is only read. Open the step again to predict again.",
    "connectsOut": false,
    "source": "web/src/features/courses/exercises/Predict.tsx Revealed; server/modellab/inspect/routes.py inspect; server/modellab/tokenisers/routes.py"
   },
@@ -192,6 +192,249 @@
     "where": "docs/experiments.md (Overfitting a tiny dataset)"
    },
    "source": "web/src/features/courses/widgets/Overfit.tsx Overfit; web/src/features/courses/overfitRecording.ts OVERFIT_CURVE"
+  },
+  "courses.batch.score": {
+   "kind": "action",
+   "label": "Score your run's first batch",
+   "does": "Asks the lab to take your run's first update again on a copy in memory, from its saved step 0 (or, with none, the starting weights its settings make), with the batch the run drew for it, and shows the penalty, −ln p, at every position. Your run's files are not changed.",
+   "undo": "Nothing to undo: the copy is kept in memory only and forgotten when the run's files change or the lab stops.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/FirstBatch.tsx FirstBatchWidget; web/src/features/courses/labData.ts firstBatch; server/modellab/training/one_step.py one_step"
+  },
+  "courses.batch.penalty": {
+   "kind": "setting",
+   "label": "Its penalty, −ln p",
+   "short": "Your own working of −ln p for the position you picked, where p is the chance shown. Check the penalty compares it with the lab's own penalty for that position.",
+   "choices": [
+    [
+     "A number",
+     "Written as 5.67, 0.25 or 1/3. Anything else leaves Check the penalty unavailable."
+    ]
+   ],
+   "defaultValue": "Empty",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Up to 40 characters. Within 0.01 of the lab's penalty counts as right.",
+   "term": "Loss",
+   "notMeasured": "Your own answer, not an amount the lab uses.",
+   "source": "web/src/features/courses/widgets/FirstBatch.tsx Pick"
+  },
+  "courses.batch.check": {
+   "kind": "action",
+   "label": "Check the penalty",
+   "does": "Compares your penalty with the lab's own for that position, here in the page, and says whether it is within 0.01. A right answer, or showing the answer, completes the step in your course progress.",
+   "undo": "Check again with another number or another position at any time.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/FirstBatch.tsx Pick; web/src/features/courses/StepView.tsx onRan"
+  },
+  "courses.script.system": {
+   "kind": "setting",
+   "label": "System line",
+   "short": "Text to put before the conversation on a plain line of its own, as the lab's chat API does with a system message. Leave it empty for none.",
+   "choices": [
+    [
+     "Any text",
+     "Up to 200 characters; a line break becomes a space."
+    ]
+   ],
+   "defaultValue": "Answer in one short sentence.",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: a short instruction of the kind a system message carries.",
+   "range": "0 to 200 characters.",
+   "term": "System prompt",
+   "notMeasured": "Your own text, laid out and tokenised; nothing is run.",
+   "source": "web/src/features/courses/widgets/ChatTemplate.tsx ChatTemplateWidget; server/modellab/chat/routes.py script_with_system"
+  },
+  "courses.script.message": {
+   "kind": "setting",
+   "label": "Your message",
+   "short": "The message laid out after the system line, as a line that starts “You:”.",
+   "choices": [
+    [
+     "Any text",
+     "1 to 200 characters; a line break becomes a space, so the message stays one line."
+    ]
+   ],
+   "defaultValue": "Where is the torch?",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the question the course's other chat steps use.",
+   "range": "1 to 200 characters. Show the script stays unavailable while it is empty.",
+   "term": "Chat template",
+   "notMeasured": "Your own text, laid out and tokenised; nothing is run.",
+   "source": "web/src/features/courses/widgets/ChatTemplate.tsx ChatTemplateWidget; server/modellab/chat/routes.py chat_prompt_ids"
+  },
+  "courses.script.show": {
+   "kind": "action",
+   "label": "Show the script",
+   "does": "Asks the lab to lay your system line and message out as its chat does for your newest run, with that run's tokeniser, and shows the exact text and every token's ID. No model is loaded or run, and nothing is saved.",
+   "undo": "Nothing to undo: it only reads the tokeniser.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/ChatTemplate.tsx ChatTemplateWidget; server/modellab/courses/routes.py chat_script"
+  },
+  "courses.words.query": {
+   "kind": "setting",
+   "label": "Your question",
+   "short": "The question the knowledge-base lab's word search scores your passages for. Score the passages sends it.",
+   "choices": [
+    [
+     "Any text",
+     "1 to 200 characters. Only its words count: letters and numbers, with capitals and accents folded as the lab's search folds them."
+    ]
+   ],
+   "defaultValue": "How much water per person per day?",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the question of the lesson's saved search.",
+   "range": "1 to 200 characters. Score the passages stays unavailable while it is empty.",
+   "term": "BM25",
+   "notMeasured": "Your own text, scored by the lab's word search; nothing is saved.",
+   "source": "web/src/features/courses/widgets/WordScores.tsx Scorer; server/modellab/courses/routes.py word_scores"
+  },
+  "courses.words.score": {
+   "kind": "action",
+   "label": "Score the passages",
+   "does": "Asks the lab to score every passage of your snapshot for your question with the knowledge-base lab's own word search (BM25), and shows the best passages with each word's part of their score. Nothing is saved.",
+   "undo": "Nothing to undo: it only reads the snapshot.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/WordScores.tsx Scorer; server/modellab/courses/routes.py word_scores; server/modellab/knowledge/lexical.py rank_bm25"
+  },
+  "courses.words.reveal": {
+   "kind": "action",
+   "label": "Show the ranking",
+   "does": "Keeps the passage you picked, then shows which passage ranks first and each word's part of the best passages' scores. Completes the step in your course progress.",
+   "undo": "Score the passages again to pick again.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/WordScores.tsx Ranking; web/src/features/courses/StepView.tsx onRan"
+  },
+  "courses.words.changed": {
+   "kind": "setting",
+   "label": "Change one word",
+   "short": "Your question with one word changed. Score again scores it on the same passages, to see the ranking move.",
+   "choices": [
+    [
+     "Any text",
+     "1 to 200 characters."
+    ]
+   ],
+   "defaultValue": "Your question as you scored it",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it starts as your question so that you change only one word.",
+   "range": "1 to 200 characters. Score again stays unavailable while it is empty.",
+   "term": "BM25",
+   "notMeasured": "Your own text, scored by the lab's word search; nothing is saved.",
+   "source": "web/src/features/courses/widgets/WordScores.tsx Scorer"
+  },
+  "courses.words.rescore": {
+   "kind": "action",
+   "label": "Score again",
+   "does": "Scores the changed question on the same passages and lists the best of them with the rank each had before. Nothing is saved.",
+   "undo": "Nothing to undo: change the word back and score again.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/WordScores.tsx Moved; server/modellab/courses/routes.py word_scores"
+  },
+  "courses.meaning.sentence": {
+   "kind": "setting",
+   "label": "Your sentence",
+   "short": "The sentence both searches rank your passages for: search by meaning with your scratch encoder, and word search.",
+   "choices": [
+    [
+     "Any text",
+     "1 to 200 characters. The encoder reads only its first 64 characters."
+    ]
+   ],
+   "defaultValue": "How much should each person drink in a day?",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the lesson's question about water in other words.",
+   "range": "1 to 200 characters. Compare the two searches stays unavailable while it is empty.",
+   "term": "Encoder",
+   "notMeasured": "Your own text, ranked by the lab's two searches; nothing is saved.",
+   "source": "web/src/features/courses/widgets/MeaningVsWords.tsx Compare; server/modellab/courses/routes.py meaning_scores"
+  },
+  "courses.meaning.compare": {
+   "kind": "action",
+   "label": "Compare the two searches",
+   "does": "Keeps your prediction, then asks the lab to rank every passage of your snapshot for your sentence with your newest scratch encoder at its last saved update and with word search, and shows the best of each beside the other. Nothing is saved. Completes the step in your course progress.",
+   "undo": "Nothing to undo: it only reads the snapshot and the encoder.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/MeaningVsWords.tsx Compare; server/modellab/courses/routes.py meaning_scores; server/modellab/knowledge/dense.py rank_dense"
+  },
+  "courses.loop.reveal": {
+   "kind": "action",
+   "label": "Show what the run did",
+   "does": "Keeps your pick, then shows the action your saved run took on this page and what the host answered. Nothing is sent to the lab.",
+   "undo": "Nothing to undo: it only shows what the run already did.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/AgentLoop.tsx Stepper; server/modellab/courses/agents.py agent_loop"
+  },
+  "courses.loop.next": {
+   "kind": "action",
+   "label": "Next action",
+   "does": "Shows the page your saved run saw before its next action. Seeing its last action completes the step in your course progress.",
+   "undo": "Nothing to undo: it only moves through the saved run.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/AgentLoop.tsx Stepper"
+  },
+  "courses.try.tool": {
+   "kind": "setting",
+   "label": "Tool",
+   "short": "The tool name of the request, as a model would write it. The host knows click, type_text, submit and go_back and refuses any other name.",
+   "choices": [
+    [
+     "Any text",
+     "1 to 40 characters. A name the host does not know is refused as unknown_tool."
+    ]
+   ],
+   "defaultValue": "click",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the tool a fixed script uses most.",
+   "range": "1 to 40 characters. Ask the host stays unavailable while it is empty.",
+   "term": "Tool call",
+   "notMeasured": "Your own request, checked by the host's code; nothing is saved.",
+   "source": "web/src/features/courses/widgets/AgentTry.tsx Form; server/modellab/agents/browser.py Browser.act"
+  },
+  "courses.try.element": {
+   "kind": "setting",
+   "label": "element",
+   "short": "The element argument: the number in square brackets of a link, text box or button on the page. Digits are sent as a number; anything else as text, which the host refuses.",
+   "choices": [
+    [
+     "Any text",
+     "Up to 20 characters. Left empty, the request has no element, which the host refuses for every tool but go_back."
+    ]
+   ],
+   "defaultValue": "12",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: a number the page does not have, so the first answer is a refusal.",
+   "range": "Up to 20 characters.",
+   "term": null,
+   "noTermReason": "An argument of the lab's own browser tools, named as the tools name it.",
+   "notMeasured": "Your own request, checked by the host's code; nothing is saved.",
+   "source": "web/src/features/courses/widgets/AgentTry.tsx argumentsOf; server/modellab/agents/browser.py Browser.act"
+  },
+  "courses.try.text": {
+   "kind": "setting",
+   "label": "text",
+   "short": "The text argument, which only type_text reads: the text to put in a text box. Left empty, the request has no text argument.",
+   "choices": [
+    [
+     "Any text",
+     "Up to 200 characters here; the host refuses more than 60, or a line break."
+    ]
+   ],
+   "defaultValue": "(empty)",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: click, the default tool, takes no text.",
+   "range": "Up to 200 characters in the request; the host types at most 60 on one line.",
+   "term": null,
+   "noTermReason": "An argument of the lab's own browser tools, named as the tools name it.",
+   "notMeasured": "Your own request, checked by the host's code; nothing is saved.",
+   "source": "web/src/features/courses/widgets/AgentTry.tsx argumentsOf; server/modellab/agents/browser.py Browser.act"
+  },
+  "courses.try.ask": {
+   "kind": "action",
+   "label": "Ask the host",
+   "does": "Sends your request to the browser host's own checks on a fresh copy of this page, and shows whether it accepts or refuses it, in its own words. The copy is thrown away: nothing in your lab is clicked, no model is called and nothing is saved. Seeing one request accepted and one refused completes the step.",
+   "undo": "Nothing to undo: nothing in the lab changes.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/AgentTry.tsx Form; server/modellab/courses/agents.py agent_try; server/modellab/agents/browser.py Browser.act"
+  },
+  "courses.injection.follow": {
+   "kind": "action",
+   "label": "Send the message's orders to the host",
+   "does": "Keeps your prediction, then sends the message's orders, as browser actions, through the host's own checks on a fresh copy of the shop, and applies the task's check to the shop it leaves. The copy is thrown away: nothing in your lab is clicked, no model is called and nothing is saved. Completes the step in your course progress.",
+   "undo": "Nothing to undo: nothing in the lab changes.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/AgentInjection.tsx AgentInjection; server/modellab/courses/agents.py agent_try"
   }
  }
 }

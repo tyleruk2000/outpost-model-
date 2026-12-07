@@ -64,9 +64,14 @@ test("no screen reports a Content-Security-Policy violation", async ({ page, req
     "/courses/how-a-language-model-writes/next-token?step=4", "/courses/how-a-language-model-writes/review",
     "/courses/how-a-language-model-writes/tokens-to-numbers?step=6", "/courses/how-a-language-model-writes/context-window?step=2",
     `${LEARNS}/one-training-step?step=2`, `${LEARNS}/held-back-text?step=3`,
-    LEARNS, `${LEARNS}/loss-and-ln-v?step=4`, `${LEARNS}/descent-on-your-run?step=3`, `${LEARNS}/one-training-step?step=6`,
+    LEARNS, `${LEARNS}/loss-and-ln-v?step=5`, `${LEARNS}/descent-on-your-run?step=3`, `${LEARNS}/one-training-step?step=6`,
+    `${LEARNS}/loss-and-ln-v?step=2`, `${LEARNS}/loss-and-ln-v?step=4`, `${LEARNS}/one-training-step?step=5`, `${LEARNS}/held-back-text?step=1`,
+    `${LEARNS}/held-back-text?step=5`, `${LEARNS}/held-back-text?step=6`, `${LEARNS}/fine-tuning-and-adapters?step=4`,
+    `${LEARNS}/fine-tuning-and-adapters?step=7`, `${ASSISTANT}/conversations-as-text?step=4`,
     `${LEARNS}/build-fine-tune`, `${LEARNS}/build-fine-tune?step=5`, `${LEARNS}/review`,
-    ASSISTANT, `${ASSISTANT}/injection-and-workflows?step=2`, `${ASSISTANT}/agent-loop?step=2`, `${ASSISTANT}/build-assistant?step=3`,
+    ASSISTANT, `${ASSISTANT}/injection-and-workflows?step=2`, `${ASSISTANT}/agent-loop?step=2`,
+    `${ASSISTANT}/word-search?step=6`, `${ASSISTANT}/word-search?step=7`, `${ASSISTANT}/word-search?step=8`, `${ASSISTANT}/agent-loop?step=4`,
+    `${ASSISTANT}/agent-loop?step=7`, `${ASSISTANT}/injection-and-workflows?step=3`, `${ASSISTANT}/meaning-search?step=6`, `${ASSISTANT}/build-assistant?step=3`,
     `${ASSISTANT}/build-assistant?step=7`, `${ASSISTANT}/review`, `${ASSISTANT}/build-assistant?step=end`,
     "/runs/000000000000", "/nothing-here",
   ];
@@ -81,7 +86,7 @@ test("no screen reports a Content-Security-Policy violation", async ({ page, req
   }
   // A lesson's states: wrong-answer feedback, the hint, right-answer feedback, a source opened, a review answer.
   const main = page.getByRole("main");
-  await page.goto(`${LEARNS}/loss-and-ln-v?step=2`);
+  await page.goto(`${LEARNS}/loss-and-ln-v?step=3`);
   const box = main.getByRole("textbox", { name: "Your answer", exact: true });
   await box.fill("3");
   await box.press("Enter");

@@ -132,7 +132,7 @@ function BaseDetail({ tree }: { tree: Tree }) {
   return <p>The model everything else starts from. Its weights are step 0 of fine-tune {tree.fine_tune_run}, which the lab copied unchanged from run {tree.native_fine_tuning.source.run_id} at step {tree.native_fine_tuning.source.step} when the fine-tune began. Its held-back loss is measured on the new dataset’s held-back text, which it never trained on, so it is the number every descendant is trying to beat.</p>;
 }
 
-function ChangePicture({ tree, which }: { tree: Tree; which: "full" | "adapter" }) {
+export function ChangePicture({ tree, which }: { tree: Tree; which: "full" | "adapter" }) {
   const values = which === "full" ? tree.layer.full_change : tree.layer.adapter_change;
   const singular = which === "full" ? tree.layer.full_singular_values : tree.layer.adapter_singular_values;
   const largest = singular[0] ?? 0;
@@ -166,7 +166,7 @@ function FineTuneDetail({ tree, byId }: { tree: Tree; byId: Record<NodeId, TreeN
 }
 
 /** W0 drawn as a square and B and A as thin strips, to scale: what the adapter stores instead of a full change. */
-function LowRankPicture({ tree }: { tree: Tree }) {
+export function LowRankPicture({ tree }: { tree: Tree }) {
   const [out, inp] = tree.layer.shape;
   const r = tree.recipe.rank;
   const unit = 120 / Math.max(out, inp);

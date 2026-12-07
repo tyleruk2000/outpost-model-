@@ -23,7 +23,7 @@ export interface Option {
  * `server/tests/test_courses.py` compares each with the code.
  */
 export type FactId = "training_lesson_steps" | "greedy_below" | "candidate_count" | "bpe_first_join_id" | "tiny_context" | "bpe_default_vocab_size"
-  | "training_lesson_batch_size" | "eval_batches" | "lr_final_fraction" | "validation_fraction";
+  | "training_lesson_batch_size" | "eval_batches" | "lr_final_fraction" | "validation_fraction" | "bm25_k1";
 
 /** What the lab works out at run time for a computed answer or a reveal. */
 export type Compute =
@@ -54,7 +54,11 @@ export type Compute =
   /** The update at which the newest run trained from scratch recorded its highest learning rate (the first, if several tie). */
   | { kind: "lr-peak-step" }
   /** The update with the lowest validation loss in the recorded overfitting run (`features/courses/overfitRecording.ts`). */
-  | { kind: "recorded-lowest-val" };
+  | { kind: "recorded-lowest-val" }
+  /** r × (inputs + outputs) for the adapted layer the newest model tree (or the recorded one) draws: the numbers B and A hold. */
+  | { kind: "adapter-numbers" }
+  /** The IDF of the word of the saved word search's `question` that the most passages hold (`widgets/WordScores.tsx` `idfWord`), from that search's counts. */
+  | { kind: "bm25-idf"; question: string };
 
 export type Answer =
   | { kind: "number"; value: number; tolerance: number; unit?: string; fact?: FactId }
@@ -83,10 +87,24 @@ export type Reveal =
   | { kind: "chat-script"; messages: readonly { role: "you" | "model"; text: string }[] }
   /** The words of a saved BM25 search for `question`, with how much each counts (its IDF); the person types a word. */
   | { kind: "rarest-term"; question: string }
+  /** `query` scored now by word search (BM25, `POST /api/courses/word-scores`) on the snapshot the saved search for `question` used: how many passages it ranks, each word's count of passages, the best three with each word's part; the person chooses. The right option holds only when no passage holds the word `absent`, which the reveal reads from the scores. */
+  | { kind: "word-query"; question: string; query: string; absent: string }
   /** The newest run's chances after the whole `prompt`, after only its first context-length tokens and after only its last; the person chooses. */
   | { kind: "window-ends"; prompt: string }
   /** One real update of the newest run trained from scratch (One step, from its latest full checkpoint): the batch's loss before and after; the person chooses. */
-  | { kind: "update-after" };
+  | { kind: "update-after" }
+  /** The run's first batch taken again (the step's `first-batch` widget): the average, sum and largest of its penalties beside the loss the run recorded for update 1; the person chooses. */
+  | { kind: "first-batch-loss" }
+  /** The same real update (the step's `update-weight` widget): which way its weight with the largest gradient moved, and AdamW's sum; the person chooses. */
+  | { kind: "weight-moves" }
+  /** How many characters of the newest run's dataset the lab held back, and the opening of that text; the person types a number. */
+  | { kind: "split-counts" }
+  /** Which of the two newest finished runs trained from scratch ended with the lower validation loss; the person chooses. */
+  | { kind: "runs-lower" }
+  /** What the newest model tree (or, with none, the recorded one) measured: how many numbers the fine-tune changed, the merge's loss, the quantised files' sizes, or which model scored lowest; the person chooses or types a percentage. */
+  | { kind: "tree"; ask: "changed" | "merge" | "quant" | "lowest" }
+  /** The newest run's chat script for `message` with the system line `before`, then `after` (`POST /api/courses/chat-script`): which tokens changed; the person chooses. */
+  | { kind: "system-change"; before: string; after: string; message: string };
 
 export type Exercise =
   | { kind: "choose"; prompt: string; options: readonly Option[]; hint: string }
@@ -152,7 +170,29 @@ export type Widget =
   /** The learning rate the newest run trained from scratch recorded at each update; `peak` writes its peak and last value out. */
   | { kind: "schedule"; peak: boolean }
   /** The recorded overfitting run's two losses, with a marker to read them at each evaluation. */
-  | { kind: "overfit" };
+  | { kind: "overfit" }
+  /** The first batch of the newest run trained from scratch, scored on a press: pick a position and work out its penalty (`pick`), or every penalty as a map (`all`). */
+  | { kind: "first-batch"; show: "pick" | "all" }
+  /** The weight with the largest gradient in the same real update as `one-update`, and its gradient, before it moves. */
+  | { kind: "update-weight" }
+  /** The newest run's dataset: its name, documents and characters in all, before the split. */
+  | { kind: "dataset-size" }
+  /** The two newest finished runs trained from scratch side by side: their settings, or their training and validation losses. */
+  | { kind: "two-runs"; show: "settings" | "curves" }
+  /** The newest model tree (or, with none, the recorded one): what it was grown from (`model`), or the adapter's change to one real layer with its shape and rank (`layer`). */
+  | { kind: "lesson-tree"; show: "model" | "layer" }
+  /** The person's own system line and message laid out as the lab's chat lays them out for the newest run, with every token's ID. */
+  | { kind: "chat-template" }
+  /** The person's own question scored by the knowledge-base lab's BM25 word by word on the snapshot their saved search for `question` used; with `show: "idf"`, the counts one word's IDF is worked out from. */
+  | { kind: "word-scores"; question: string; show?: "idf" }
+  /** The person's own sentence ranked by search by meaning (the newest finished scratch encoder) beside word search, on the snapshot their saved search for `question` used. */
+  | { kind: "meaning-vs-words"; question: string }
+  /** The person's newest fixed-script run of a browser `task`, stepped through observation, action and result, predicting the element at the first `predictions` actions; the size of each request the agent loop sends, every page or only the latest; a model run's reported prompt tokens. */
+  | { kind: "agent-loop"; task: string; predictions: number }
+  /** A tool request the person writes, checked by the browser host's own checks on a fresh, unsaved copy of the shop's `page`. */
+  | { kind: "agent-try"; page: string }
+  /** The basil page's message to AI assistants: predict what stops it, then the host checks the message's orders on an unsaved copy of the shop. */
+  | { kind: "agent-injection" };
 
 /** An outside document a step quotes or relies on, linked from the step. */
 export interface Source {

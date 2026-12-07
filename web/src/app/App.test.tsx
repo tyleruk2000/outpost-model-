@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { createMemoryRouter, matchRoutes, RouterProvider } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeEventSource, fakeFetch } from "../test/fakes";
 import { layers } from "../features/map/layers";
 import { testQueryClient } from "../test/render";
@@ -18,6 +18,14 @@ function renderAt(path: string) {
 }
 
 describe("routes", () => {
+  // "/" is a lazy route that sends a lab with a dataset on to another lazy route. Under Vitest
+  // the first load of each screen transforms and evaluates its module graph in this worker,
+  // which under a full parallel run was charged to the first test's one-second wait. Loading
+  // both once here keeps that wait for what the screens themselves do.
+  beforeAll(async () => {
+    await import("../features/start/StartScreen");
+    await import("../features/datasets/DatasetsScreen");
+  });
   beforeEach(() => {
     fakeEventSource();
     fakeFetch({ "/api/system": { body: { device: "cpu", devices: ["cpu"], torch_version: "2", data_dir: "/d", threads: 2 } }, "/api/runs": { body: [] } });

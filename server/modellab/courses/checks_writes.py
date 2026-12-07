@@ -61,17 +61,20 @@ class RunParams(BaseModel):
 
 @register("run_finished", RunParams, fresh=True)
 def run_finished(state, params: RunParams, since=None) -> dict:
-    """The newest finished GPT run trained from scratch, with at least `min_steps` updates.
+    """The newest finished GPT run trained from scratch that has a saved step, with at least
+    `min_steps` updates.
 
     Only the newest counts: the lessons' live views read the newest run, so an older
     long run must not pass "train for longer" while a newer short one is what they use.
-    A fine-tune (Train, Fine-tune a saved model) is not a run trained from scratch.
+    A fine-tune (Train, Fine-tune a saved model) is not a run trained from scratch, and a
+    run whose saved steps were all deleted has nothing for those views to read, so neither
+    counts: the same choice as the web's (`web/src/features/courses/labData.ts` `pickLab`).
     With `since` (a build's do-it), only a run started since then counts.
     """
     every = [run for run in state.worker.store.list(read_only=True)  # newest first
              if run.kind == "gpt" and NATIVE_MARKER not in run.config]
     runs = every if since is None else [run for run in every if made_since(run.created_at, since)]
-    finished = [run for run in runs if run.status == "finished"]
+    finished = [run for run in runs if run.status == "finished" and run.steps_available]
     if since is not None and not runs and any(run.status == "finished" for run in every):
         return {"passed": False, "says": f"Your finished runs were all started before this lesson. {fresh_says(since)}"}
     if finished and finished[0].step >= params.min_steps:
@@ -83,4 +86,6 @@ def run_finished(state, params: RunParams, since=None) -> dict:
     training = [run for run in runs if run.status in ("running", "queued", "paused")]
     if training:
         return {"passed": False, "says": f"A run is still {training[0].status}, at update {training[0].step:,}. Check again when it has finished."}
+    if any(run.status == "finished" for run in runs):
+        return {"passed": False, "says": "Your finished runs have no saved step left to read: their saved steps were deleted. Train a new run."}
     return {"passed": False, "says": "The lab holds no finished run yet."}

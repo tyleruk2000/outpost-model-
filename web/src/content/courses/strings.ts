@@ -31,7 +31,16 @@ export function stepStrings(step: Step): StepString[] {
 /** Every first-use word with its glossary entry, for course text shown outside a step (lesson summaries). */
 export const COMMON: Terms = FIRST_USE_TERMS.flatMap(({ term, words }) => words.map(word => [word, term] as const));
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const wholeWord = (word: string) => new RegExp(`(?<![\\p{L}\\p{N}_-])${escape(word)}(?![\\p{L}\\p{N}_-])`, "iu");
+const patterns = new Map<string, RegExp>();
+/** Whether `text` uses `word` as a whole word, any case. Each word's pattern is made once, and only for
+ * text that holds its letters at all: making the 55 first-use words' Unicode patterns for every string
+ * of a step was most of the first lesson screen's drawing time (74 of 154 ms under the tests). */
+const usesWord = (word: string, text: string) => {
+  if (!text.toLowerCase().includes(word.toLowerCase())) return false;
+  let pattern = patterns.get(word);
+  if (!pattern) patterns.set(word, pattern = new RegExp(`(?<![\\p{L}\\p{N}_-])${escape(word)}(?![\\p{L}\\p{N}_-])`, "iu"));
+  return pattern.test(text);
+};
 
 /**
  * Which terms each of the step's strings links: each glossary entry once per step, in
@@ -44,7 +53,7 @@ export function termsByString(step: Step): Map<string, Terms> {
   for (const { key, text } of strings) {
     const here: (readonly [string, string])[] = [];
     for (const [word, term] of [...(step.terms ?? []), ...COMMON]) {
-      if (linked.has(term.toLowerCase()) || !wholeWord(word).test(text)) continue;
+      if (linked.has(term.toLowerCase()) || !usesWord(word, text)) continue;
       linked.add(term.toLowerCase());
       here.push([word, term]);
     }

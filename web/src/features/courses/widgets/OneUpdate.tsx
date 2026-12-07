@@ -3,9 +3,10 @@
  * run's update again in memory from the full checkpoint before it (`replayFrom`, `POST
  * /api/runs/{id}/one-step`, the loop's own `get_batch`, `compute_gradients` and
  * `update_weights`; nothing is written to the run), and the widget steps through what it
- * reports: the batch, the forward pass and its loss, the gradients, one weight's update
- * (the weight with the largest gradient). The loss on the same batch afterwards is the
- * step's prediction to reveal (`exercises/handsonReveals.tsx`).
+ * reports: the batch, the forward pass and its loss, the gradients. The loss on the same
+ * batch afterwards is the step's prediction to reveal (`exercises/handsonReveals.tsx`);
+ * where the weight with the largest gradient went is a later step's
+ * (`WeightGradient.tsx`, `weightMovesView`).
  */
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -18,7 +19,7 @@ import { replayFrom, oneUpdate } from "../labData";
 import { shownToken } from "./Odds";
 
 /** The parts drawn; the loss on the batch afterwards is left to the step's prediction to reveal. */
-export const PARTS = ["The batch", "Forward pass and loss", "Backward pass: gradients", "One weight's update"] as const;
+export const PARTS = ["The batch", "Forward pass and loss", "Backward pass: gradients"] as const;
 /** How many positions of the first window the batch and loss parts show. */
 const POSITIONS = 8;
 /** How many tensors' gradients are drawn, largest first. */
@@ -69,7 +70,6 @@ export function OneUpdateWidget({ run, onRan }: { run: RunInfo; onRan: () => voi
 function Part({ result, part, replayed }: { result: OneStepResult; part: number; replayed: boolean }) {
   const window = result.batch[0];
   const penalties = result.forward.per_position[0] ?? [];
-  const update = result.update;
   switch (part) {
     case 0: return <div className="course-update__part">
       <p>{result.batch_size} windows of {window?.inputs.length ?? 0} tokens of your training text: {replayed ? "the batch your run drew for this update" : "the batch your run would have drawn next"}. In the first, each token is above the one that really came next:</p>
@@ -89,7 +89,7 @@ function Part({ result, part, replayed }: { result: OneStepResult; part: number;
       </ol>
       <p className="course-update__big">Loss on the whole batch, the average of every penalty: <span className="num">{figure(result.forward.loss)}</span></p>
     </div>;
-    case 2: {
+    default: {
       const largest = [...result.backward.layers].filter(layer => layer.grad_norm !== null).sort((a, b) => b.grad_norm! - a.grad_norm!).slice(0, TENSORS);
       return <div className="course-update__part">
         <p>Working back from the loss gave every weight a gradient. The {largest.length} tensors of weights with the largest gradients, by size:</p>
@@ -100,16 +100,5 @@ function Part({ result, part, replayed }: { result: OneStepResult; part: number;
           : "This run does not clip it."}</p>
       </div>;
     }
-    default: return <div className="course-update__part">
-      <p>The weight with the largest gradient, <span className="course-token">{update.parameter}[{update.index.join(", ")}]</span>:</p>
-      <dl className="course-facts">
-        <div><dt>Before</dt><dd className="num">{figure(update.value, 6)}</dd></div>
-        <div><dt>Its gradient</dt><dd className="num">{figure(update.grad, 4)}</dd></div>
-        <div><dt>Learning rate</dt><dd className="num">{figure(update.lr, 4)}</dd></div>
-        <div><dt>After</dt><dd className="num">{figure(update.new_value, 6)}</dd></div>
-        <div><dt>Moved by</dt><dd className="num">{figure(update.new_value - update.value, 4)}</dd></div>
-      </dl>
-      <p className="course-widget__note">AdamW moves a weight against the running average of its gradients, divided by their running size, times the learning rate, so its step is usually near the learning rate or below it, whatever the gradient's size{update.decayed ? "; weight decay also shrinks the weight a little" : ""}. One step writes out the sum.</p>
-    </div>;
   }
 }

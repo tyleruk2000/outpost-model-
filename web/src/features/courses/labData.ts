@@ -34,6 +34,8 @@ export interface CourseLab {
   scratchRun?: RunInfo | undefined;
   /** True when `run` is `scratchRun` because the lesson reads runs trained from scratch. */
   scratch?: boolean;
+  /** Every finished GPT run trained from scratch with a saved step, newest first: the runs course 2 compares (the `scratch_runs_finished` check counts the same). */
+  scratchRuns?: RunInfo[];
   /** The tokeniser the lesson names, when the lab holds ready tokenisers but none of that type and size (`tokeniser` is then undefined). */
   tokeniserWanted?: { type: string; vocab_size: number };
 }
@@ -59,8 +61,11 @@ export function pickLab(runs: readonly RunInfo[], tokenisers: readonly Tokeniser
   const own = run ? ready.find(item => item.id === run.config.tokeniser_id) : undefined;
   const fits = prefer ? ready.filter(item => item.type === prefer.type && item.vocab_size === prefer.vocab_size) : [];
   const tokeniser = prefer ? fits.find(item => item.id === made) ?? newest(fits) : own ?? newest(ready);
+  // Newest first, as the server lists them: by time, then by id.
+  const scratchRuns = fromScratch.filter(item => item.status === "finished")
+    .sort((a, b) => a.created_at === b.created_at ? (a.id < b.id ? 1 : -1) : a.created_at < b.created_at ? 1 : -1);
   return {
-    run, tokeniser, tokeniserIsRuns: !run || !tokeniser || tokeniser.id === run.config.tokeniser_id, scratchRun, scratch: wish?.run === "scratch",
+    run, tokeniser, tokeniserIsRuns: !run || !tokeniser || tokeniser.id === run.config.tokeniser_id, scratchRun, scratch: wish?.run === "scratch", scratchRuns,
     ...(prefer && !tokeniser && ready.length > 0 ? { tokeniserWanted: { type: prefer.type, vocab_size: prefer.vocab_size } } : {}),
   };
 }
@@ -149,4 +154,13 @@ export function replayFrom(run: RunInfo): number | null {
 export function oneUpdate(run: RunInfo, signal?: AbortSignal) {
   return api.post<OneStepResult>(`/api/runs/${encodeURIComponent(run.id)}/one-step`,
     { step: replayFrom(run), seed: null, steps: 1, weight: "largest" }, { signal });
+}
+
+/** Where the run's first update is taken again from: its saved step 0, or (with none) the starting weights its settings make (null). */
+export const firstBatchFrom = (run: RunInfo): 0 | null => run.checkpoints.includes(0) ? 0 : null;
+
+/** The run's first update, taken again in memory: its batch and every position's penalty before any training. Nothing is written to the run. */
+export function firstBatch(run: RunInfo, signal?: AbortSignal) {
+  return api.post<OneStepResult>(`/api/runs/${encodeURIComponent(run.id)}/one-step`,
+    { step: firstBatchFrom(run), seed: null, steps: 1, weight: "largest" }, { signal });
 }
