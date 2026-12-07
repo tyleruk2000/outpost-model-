@@ -550,6 +550,7 @@ from modellab.tuning.chat_lesson_contract import ASSET_REVISION  # noqa: E402
 
 OWN_PREPARATION = "11111111-1111-4111-8111-111111111111"
 OWN_RUN = "22222222-2222-4222-8222-222222222222"
+OWN_EVALUATION = "33333333-3333-4333-8333-333333333333"
 
 
 def test_storage_accounts_for_every_byte_in_the_data_folder_once(lab, tmp_path):
@@ -585,7 +586,11 @@ def test_storage_accounts_for_every_byte_in_the_data_folder_once(lab, tmp_path):
                         (("qwen-prepare-archive", OWN_PREPARATION, "operation.json"), 190),
                         (("qwen-training-runs", OWN_RUN, "preparation.json"), 200),
                         (("qwen-train-archive", OWN_RUN, "qwen-worker-x", "output", "step-12.safetensors"), 210),
-                        (("qwen-export", OWN_RUN, "step-12", "gguf", "merged-f16.gguf"), 220)):
+                        (("qwen-export", OWN_RUN, "step-12", "gguf", "merged-f16.gguf"), 220),
+                        # A held-back comparison and an export step's job folder.
+                        (("qwen-evaluations", OWN_EVALUATION, "preparation.json"), 230),
+                        (("qwen-evaluate-archive", OWN_EVALUATION, "operation.json"), 240),
+                        (("chat-export-jobs", "export-" + "c" * 32, "supervisor.json"), 250)):
         path = lab.data_dir.joinpath(*place)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"x" * size)
@@ -610,13 +615,16 @@ def test_storage_accounts_for_every_byte_in_the_data_folder_once(lab, tmp_path):
     # Each model copy, preparation and own-example training run is listed once more only
     # as a deletable row: its whole size, job folder included, and never under two rows.
     rows = {kind: [(row["id"], row["bytes"]) for row in lab.client.get(f"/api/deletions/{kind}").json()]
-            for kind in ("gpt2-copy", "gpt2-preparation", "qwen-copy", "qwen-preparation", "qwen-training-run")}
+            for kind in ("gpt2-copy", "gpt2-preparation", "qwen-copy", "qwen-preparation", "qwen-training-run",
+                         "qwen-evaluation")}
     assert rows == {"gpt2-copy": [("asset_" + "a" * 32, 150)], "gpt2-preparation": [("b" * 32, 160)],
                     "qwen-copy": [(ASSET_REVISION, 170)], "qwen-preparation": [(OWN_PREPARATION, 370)],
-                    "qwen-training-run": [(OWN_RUN, 410)]}
+                    "qwen-training-run": [(OWN_RUN, 410)], "qwen-evaluation": [(OWN_EVALUATION, 470)]}
     # An own-examples run's export is its own deletable row, like a chat lesson export.
     exports = lab.client.get("/api/deletions/qwen-export").json()
     assert [(row["id"], row["bytes"]) for row in exports] == [(f"{OWN_RUN}-step-12", 220)]
     assert sum(size for listed in rows.values() for _, size in listed) == sum(
         row["bytes"] for row in rest if row["id"] in {"gpt2-assets", "gpt2-preparations", "chat-tuning-assets", "qwen-preparations",
-                                                       "qwen-prepare-archive", "qwen-training-runs", "qwen-train-archive"})
+                                                       "qwen-prepare-archive", "qwen-training-runs", "qwen-train-archive",
+                                                       "qwen-evaluations", "qwen-evaluate-archive"})
+    assert "chat-export-jobs" in {row["id"] for row in rest}
