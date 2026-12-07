@@ -56,7 +56,7 @@ export function OneUpdateWidget({ run, onRan }: { run: RunInfo; onRan: () => voi
         <button type="button" className="button button--small" data-no-explain="view" disabled={part === PARTS.length - 1} onClick={() => setPart(part + 1)}>Next part</button>
       </div>
       <ol className="course-update__marks" aria-hidden="true">{PARTS.map((name, index) => <li key={name} data-state={index === part ? "current" : index < part ? "done" : "todo"} />)}</ol>
-      <Part result={result.data} part={part} />
+      <Part result={result.data} part={part} replayed={from < run.step} />
     </>}
     <figcaption>{from < run.step
       ? `Your run's update ${from + 1}, taken again now on a copy in memory from its checkpoint at update ${from}, with the batch the run drew for it; your run is not changed.`
@@ -65,13 +65,14 @@ export function OneUpdateWidget({ run, onRan }: { run: RunInfo; onRan: () => voi
   </figure>;
 }
 
-function Part({ result, part }: { result: OneStepResult; part: number }) {
+/** `replayed`: the update is one the run really took, so its batch is the one the run drew for it. */
+function Part({ result, part, replayed }: { result: OneStepResult; part: number; replayed: boolean }) {
   const window = result.batch[0];
   const penalties = result.forward.per_position[0] ?? [];
   const update = result.update;
   switch (part) {
     case 0: return <div className="course-update__part">
-      <p>{result.batch_size} windows of {window?.inputs.length ?? 0} tokens of your training text: the batch your run would have drawn next. In the first, each token is above the one that really came next:</p>
+      <p>{result.batch_size} windows of {window?.inputs.length ?? 0} tokens of your training text: {replayed ? "the batch your run drew for this update" : "the batch your run would have drawn next"}. In the first, each token is above the one that really came next:</p>
       <ol className="course-update__pairs" aria-label="The first window: each input token and the real next token">
         {window?.inputs.slice(0, POSITIONS).map((token, index) => <li key={index}>
           <span className="course-token">{shownToken(token.text)}</span><span aria-hidden="true">↓</span><span className="visually-hidden"> then </span>
@@ -108,7 +109,7 @@ function Part({ result, part }: { result: OneStepResult; part: number }) {
         <div><dt>After</dt><dd className="num">{figure(update.new_value, 6)}</dd></div>
         <div><dt>Moved by</dt><dd className="num">{figure(update.new_value - update.value, 4)}</dd></div>
       </dl>
-      <p className="course-widget__note">AdamW moves a weight by a step of about the learning rate, whatever the gradient's size, against the running average of its gradients{update.decayed ? "; weight decay also shrinks it a little" : ""}. One step writes out the sum.</p>
+      <p className="course-widget__note">AdamW moves a weight against the running average of its gradients, divided by their running size, times the learning rate, so its step is usually near the learning rate or below it, whatever the gradient's size{update.decayed ? "; weight decay also shrinks the weight a little" : ""}. One step writes out the sum.</p>
     </div>;
   }
 }

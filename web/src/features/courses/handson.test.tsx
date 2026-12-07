@@ -187,12 +187,16 @@ describe("one training step and the schedule, on the learner's own run", () => {
     await user.click(take);
     expect(await screen.findByText((_, element) => element?.className === "course-update__where" && element.textContent === "Part 1 of 4: The batch")).toBeVisible();
     expect(screen.getByRole("list", { name: /first window: each input token/ })).toHaveTextContent("“K”");
+    // The run's own update (from the checkpoint before its last), so its own batch: not one it "would have drawn".
+    expect(screen.getByText(/windows of .* tokens of your training text/)).toHaveTextContent("the batch your run drew for this update");
     await user.click(screen.getByRole("button", { name: "Next part" }));
     expect(screen.getByText(/Loss on the whole batch/)).toHaveTextContent("2.31");
     await user.click(screen.getByRole("button", { name: "Next part" }));
     expect(screen.getByRole("list", { name: "Gradient size of each tensor, largest first" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Next part" }));
     expect(screen.getByText("lm_head.weight[3, 7]")).toBeVisible();
+    // AdamW's step is lr × m̂ / (√v̂ + ε): not lr × gradient, and usually no bigger than about lr.
+    expect(screen.getByText(/^AdamW moves/)).toHaveTextContent("so its step is usually near the learning rate or below it, whatever the gradient's size");
     expect(screen.queryByText(/2\.28/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Lower" }));
     await user.click(screen.getByRole("button", { name: "Run it and compare" }));

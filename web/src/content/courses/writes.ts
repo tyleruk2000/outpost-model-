@@ -529,7 +529,7 @@ export const writesCourse = {
                 kind: "fill",
                 prompt: "How many tokens can you drop from the start before your model's chances change?",
                 answer: { kind: "computed", compute: { kind: "out-of-window", text: SAMPLE_OPENING }, tolerance: 0 },
-                why: "The tokens before the window are never read, so dropping them changes nothing: that is the text's tokens minus the context length. Drop one more and a token the model read is gone, so its chances change.",
+                why: "The tokens before the window are never read, so dropping them changes nothing: that is the text's tokens minus the context length, or 0 when the whole text fits in the window. Drop one more and a token the model read is gone, so its chances change.",
                 hint: "Drop tokens until the line above the bars says the chances are different, then go back one.",
               },
             },
