@@ -64,8 +64,8 @@ export const coursesControls = {
   "courses.predict.reveal": {
     kind: "action",
     label: "Run it and compare",
-    does: "Keeps your prediction, then asks your own tokeniser or your newest run on this computer for the real answer and shows the two together. Saves the step as done in your course progress.",
-    undo: "Nothing in the lab changes: the model and tokeniser are only read. Open the step again to predict again.",
+    does: "Keeps your prediction, then asks your own lab on this computer for the real answer (your tokeniser, your newest run, your model tree or your saved search, as the step says) and shows the two together. Saves the step as done in your course progress.",
+    undo: "Nothing in the lab changes: what the step reads is only read. Open the step again to predict again.",
     connectsOut: false,
     source: "web/src/features/courses/exercises/Predict.tsx Revealed; server/modellab/inspect/routes.py inspect; server/modellab/tokenisers/routes.py",
   },

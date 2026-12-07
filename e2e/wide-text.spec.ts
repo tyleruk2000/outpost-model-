@@ -875,6 +875,8 @@ test("keeps courses 2 and 3: live views, a hint, feedback, sources, an agent's c
   await check("course 3: search by meaning beside word search");
   await page.goto(`${ASSISTANT}/word-search?step=10`);
   await main.getByRole("group", { name: "Your prediction: choose one" }).getByRole("button").first().press("Enter");
+  // The button waits for the lesson's lab to be read.
+  await expect(main.getByRole("button", { name: "Run it and compare", exact: true })).toBeEnabled();
   await main.getByRole("button", { name: "Run it and compare", exact: true }).press("Enter");
   await expect(main.getByRole("list", { name: "Word search's best passages, with each word's part" })).toBeVisible();
   await check("course 3: a question scored for a prediction's reveal");
