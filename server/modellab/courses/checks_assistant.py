@@ -69,7 +69,8 @@ def knowledge_search_done(state, params: SearchParams) -> dict:
             continue
         if same_question(question, params.question):
             return {"passed": True, "says": f"Found your {asked} for “{question}”.", "found": {"kind": "search", "id": item["id"]}}
-    count = f"one saved {asked}" if len(method) == 1 else f"{len(method):,} saved searches by {asked}"
+    many = f"{len(method):,} saved searches" + (f" by {asked}" if params.kind else "")
+    count = f"one saved {asked}" if len(method) == 1 else many
     return {"passed": False, "says": f"No saved {asked} for “{params.question}” yet; you have {count}, for other questions."}
 
 

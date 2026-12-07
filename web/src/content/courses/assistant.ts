@@ -781,7 +781,9 @@ export const assistantCourse = {
             {
               id: "ask",
               title: "Ask your notes a new question",
-              text: ["A new question for the same notes."],
+              text: [
+                "A new question for the same notes. The lab does not record when a search was saved, so unlike this build's other tasks, a search for this exact question saved before the lesson counts too.",
+              ],
               exercise: {
                 kind: "doit",
                 task: `In the Knowledge-base lab, search your snapshot by Word search (BM25) for exactly “${KEPT}”.`,

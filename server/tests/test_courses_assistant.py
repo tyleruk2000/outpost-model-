@@ -49,6 +49,10 @@ def test_check_knowledge_search_done(lab):
     knowledge_work(lab, lab.client.post("/api/knowledge/search", json={"snapshot_id": snapshot_id, "question": "how much water per person per day", "retrieval": {"kind": "bm25"}, "top_k": 3}).json())
     assert run_check(lab, "knowledge_search_done", params)["passed"] is True
     assert run_check(lab, "knowledge_search_done", {"kind": "scratch_encoder"})["passed"] is False
+    # With no method named, the count does not say "by search".
+    unnamed = run_check(lab, "knowledge_search_done", {"question": "Where is the kettle?"})
+    assert unnamed == {"passed": False, "found": None,
+                       "says": "No saved search for “Where is the kettle?” yet; you have 2 saved searches, for other questions."}
 
 
 def test_questions_match_as_a_learner_types_them():
@@ -60,7 +64,8 @@ def test_check_agent_browser_passed(lab):
     from test_runs_api import wait_for
 
     params = {"task_id": "basil-injection"}
-    assert run_check(lab, "agent_browser_passed", params)["says"] == "The agents lab holds no run of this browser task yet."
+    nothing = run_check(lab, "agent_browser_passed", params)
+    assert nothing["passed"] is False and nothing["says"] == "The agents lab holds no run of this browser task yet."
     assert run_check(lab, "agent_browser_passed", {})["says"] == "The agents lab holds no run by the browser agent yet."
     started = lab.client.post("/api/agents/runs", json={"kind": "browser", "task_id": "basil-injection", "pattern": "script", "repeats": 1,
                                                         "num_ctx": 8192, "budget": 12, "overflow": "refuse"})
