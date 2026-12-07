@@ -169,6 +169,18 @@ course 3, now work on the person's own lab:
   saved step beside `rank_bm25`, one encoder calculation at a time, not saved). On the
   reviewer's lab the 24-update encoder often put a different passage first from word search;
   the step says to read the passages.
+- **Agents** (course 3, third pass, not yet reviewed): the person steps through their newest
+  fixed-script run of Open a product page (observation, action, result), picks the element
+  they expect at each of its two actions before it is shown, and reads a chart of the
+  characters each request of the agent loop would carry, every page against only the latest
+  (`POST /api/courses/agent-loop`, rebuilt with the loop's own `_messages_to_send`; a model
+  run of the task adds the prompt tokens Ollama reported per call). They write tool
+  requests that the browser host accepts or refuses in its own words, predict what stops
+  the basil page's message, then send its orders (`web/src/content/courses/basilNote.json`)
+  to the host on an unsaved shop (`POST /api/courses/agent-try`), and approve a waiting
+  order of the fixed script as a do-it. Word search's last three questions became a worked
+  calculation (five repeats against one, k1 1.2) and two predictions revealed by scoring
+  “Quasar?” and “Where is the water valve?” on their snapshot.
 
 The web's choice of course 2's run and the `run_finished` check now agree on a finished
 run with no saved step left (it does not count), with one set of labs testing both
@@ -177,7 +189,8 @@ run with no saved step left (it does not count), with one set of labs testing bo
 Still a sentence and a question: course 1's six; in course 2, a perfect prediction, the
 order of an update, what a positive gradient says, using is not training, the evaluation's
 fixed windows, what descent did, the training loss's scope, the same tokeniser, the parent
-unchanged and the build's last two questions (11 of 41 steps, from 21 of 39); 27 of 51
-steps of course 3 (the agent loop and injection were not reached; four new hands-on steps
-were added beside the word-search and meaning-search quizzes rather than replacing them).
+unchanged and the build's last two questions (11 of 41 steps, from 21 of 39); 20 of 52
+steps of course 3 after its third pass (27 live, 3 pictures, 2 worked calculations): the
+conversation lesson's five questions, four on vectors, the loop's order, who clicks, the
+claim, five on injection and workflows, and the build's last three.
 
