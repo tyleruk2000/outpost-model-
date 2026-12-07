@@ -155,6 +155,21 @@ course 3, now work on the person's own lab:
   (`POST /api/courses/chat-script`, tokenising only), then predicts what changing only the
   system line changes; the reveal lays out both scripts.
 
+- **Word search** (course 3, added by the pass's reviewer): the person works out one word's
+  IDF from their saved search's counts (the question's word the most passages hold, or
+  with none matched the snapshot's most common word), then types a question, predicts which
+  of the best three passages ranks first, sees each word's part of every score with the
+  first one's sum written out, and changes one word to see the ranking move
+  (`POST /api/courses/word-scores`: the knowledge-base lab's own `rank_bm25`, not saved).
+- **Search by meaning** (course 3, the same reviewer): a do-it trains an encoder from
+  scratch (`encoder_ready`; 24 updates, about 2 s on the owner's Mac on 7 December 2026);
+  the person types a sentence in other words than their notes, predicts whether search by
+  meaning and word search put the same passage first, then sees both rankings
+  (`POST /api/courses/meaning-scores`: `rank_dense` with the newest finished encoder's last
+  saved step beside `rank_bm25`, one encoder calculation at a time, not saved). On the
+  reviewer's lab the 24-update encoder often put a different passage first from word search;
+  the step says to read the passages.
+
 The web's choice of course 2's run and the `run_finished` check now agree on a finished
 run with no saved step left (it does not count), with one set of labs testing both
 (`server/tests/fixtures/course_run_choice.json`).
@@ -162,7 +177,7 @@ run with no saved step left (it does not count), with one set of labs testing bo
 Still a sentence and a question: course 1's six; in course 2, a perfect prediction, the
 order of an update, what a positive gradient says, using is not training, the evaluation's
 fixed windows, what descent did, the training loss's scope, the same tokeniser, the parent
-unchanged and the build's last two questions (11 of 41 steps, from 21 of 39); 27 of 47
-steps of course 3 (BM25 scoring per word, embeddings, the agent loop and injection were not
-reached in this pass).
+unchanged and the build's last two questions (11 of 41 steps, from 21 of 39); 27 of 51
+steps of course 3 (the agent loop and injection were not reached; four new hands-on steps
+were added beside the word-search and meaning-search quizzes rather than replacing them).
 
