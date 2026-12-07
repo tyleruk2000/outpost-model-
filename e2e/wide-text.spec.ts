@@ -860,6 +860,19 @@ test("keeps courses 2 and 3: live views, a hint, feedback, sources, an agent's c
   await main.getByRole("button", { name: "Show the script", exact: true }).press("Enter");
   await expect(main.getByRole("list", { name: "The script line by line, each token with its ID" })).toBeVisible();
   await check("course 3: a system line and a message as the model reads them");
+  await page.goto(`${ASSISTANT}/word-search?step=6`);
+  await expect(main.getByText("Passages that hold it, n", { exact: true })).toBeVisible();
+  await check("course 3: the counts one word's IDF is worked out from");
+  await page.goto(`${ASSISTANT}/word-search?step=7`);
+  await main.getByRole("button", { name: "Score the passages", exact: true }).press("Enter");
+  await main.getByRole("group", { name: "Passages: choose the one you expect first" }).getByRole("button").first().press("Enter");
+  await main.getByRole("button", { name: "Show the ranking", exact: true }).press("Enter");
+  await expect(main.getByText(/is the length correction/)).toBeVisible();
+  await check("course 3: a question's passages, word by word");
+  await page.goto(`${ASSISTANT}/meaning-search?step=6`);
+  // With an encoder another spec trained, or the step's note that the lab holds none.
+  await expect(main.getByText(/the lab holds no finished one|Search by meaning with your scratch encoder/)).toBeVisible();
+  await check("course 3: search by meaning beside word search");
   await page.goto(`${ASSISTANT}/injection-and-workflows?step=2`);
   await main.getByText("Source", { exact: true }).click();
   await expect(main.getByRole("link", { name: "OWASP, “LLM01:2025 Prompt Injection”" })).toBeVisible();

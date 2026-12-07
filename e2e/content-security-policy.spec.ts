@@ -69,7 +69,8 @@ test("no screen reports a Content-Security-Policy violation", async ({ page, req
     `${LEARNS}/held-back-text?step=5`, `${LEARNS}/held-back-text?step=6`, `${LEARNS}/fine-tuning-and-adapters?step=4`,
     `${LEARNS}/fine-tuning-and-adapters?step=7`, `${ASSISTANT}/conversations-as-text?step=4`,
     `${LEARNS}/build-fine-tune`, `${LEARNS}/build-fine-tune?step=5`, `${LEARNS}/review`,
-    ASSISTANT, `${ASSISTANT}/injection-and-workflows?step=2`, `${ASSISTANT}/agent-loop?step=2`, `${ASSISTANT}/build-assistant?step=3`,
+    ASSISTANT, `${ASSISTANT}/injection-and-workflows?step=2`, `${ASSISTANT}/agent-loop?step=2`,
+    `${ASSISTANT}/word-search?step=6`, `${ASSISTANT}/word-search?step=7`, `${ASSISTANT}/meaning-search?step=6`, `${ASSISTANT}/build-assistant?step=3`,
     `${ASSISTANT}/build-assistant?step=7`, `${ASSISTANT}/review`, `${ASSISTANT}/build-assistant?step=end`,
     "/runs/000000000000", "/nothing-here",
   ];
