@@ -603,3 +603,50 @@
     padding-block-start: var(--space-2);
   }
 }
+
+/*
+ * A lesson on a phone: one step should fit the first screen, so the header keeps to one
+ * row: the lab's name and the theme switch, whose line is one "?" away. The computer and
+ * the device, shown on every other screen, are left out here; a run that is training (or
+ * a lost connection) still shows, on a row of its own. The Menu button and the skip link
+ * are unchanged.
+ */
+@media (max-width: 48rem) {
+  .shell[data-compact-header="true"] .shell__header {
+    padding-block: var(--space-2);
+    row-gap: var(--space-2);
+  }
+
+  .shell[data-compact-header="true"] .shell__status .header-item,
+  .shell[data-compact-header="true"] .shell__status .meter {
+    display: none;
+  }
+
+  .shell[data-compact-header="true"] .shell__status:not(:has(.active-run, .live-notice__text)) {
+    display: none;
+  }
+
+  .shell[data-compact-header="true"] .theme-control {
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  .shell[data-compact-header="true"] .theme-control .control-help {
+    display: flex;
+    align-items: center;
+  }
+
+  .shell[data-compact-header="true"] .theme-control .control-help__short {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .shell[data-compact-header="true"] .shell__main {
+    padding-block-start: var(--space-3);
+  }
+}

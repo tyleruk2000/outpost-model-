@@ -270,6 +270,13 @@
   white-space: pre;
 }
 
+/* The bars are drawn against the largest chance shown; this line says so under them. */
+.course-odds__scale {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
 .course-odds__temperatures {
   display: flex;
   flex-wrap: wrap;
@@ -746,4 +753,226 @@
 .course-sources__read {
   color: var(--ink-2);
   font-size: var(--text-sm);
+}
+
+/* A lesson's own header on a phone: the title and the course line, small, so the step
+   below it starts in the first screen (the app's header is one row here: Layout.css). */
+@media (max-width: 48rem) {
+  .shell[data-compact-header="true"] .page__header {
+    padding: var(--space-2) var(--space-3);
+    margin-block-end: var(--space-3);
+  }
+
+  .shell[data-compact-header="true"] .page__title {
+    font-size: var(--text-lg);
+  }
+
+  .shell[data-compact-header="true"] .page__lede {
+    margin-block-start: var(--space-1);
+    font-size: var(--text-sm);
+  }
+
+  .course-lesson .course-step {
+    gap: var(--space-3);
+  }
+}
+
+/* The context window: a slider over the text's tokens, each marked dropped, outside the
+   window or read (by border style and weight as well as colour), and the chances after it. */
+.course-window__slider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.course-window__slider input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  min-block-size: var(--target-min);
+}
+
+.course-window__slider output {
+  min-inline-size: 3ch;
+  text-align: end;
+}
+
+.course-window__counts,
+.course-window__verdict,
+.course-overfit__reading,
+.course-vocab__answer,
+.course-embedding__title,
+.course-embedding__near-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.course-window__verdict,
+.course-overfit__reading {
+  font-weight: var(--weight-medium);
+}
+
+.course-window__strip,
+.course-window__legend {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.course-window__token {
+  white-space: pre-wrap;
+  padding: 0 var(--space-1);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-sm);
+}
+
+.course-window__token[data-place="dropped"] {
+  color: var(--ink-3);
+  text-decoration: line-through;
+  border-style: dotted;
+}
+
+.course-window__token[data-place="outside"] {
+  color: var(--ink-2);
+  border-style: dashed;
+}
+
+.course-window__token[data-place="read"] {
+  border-color: var(--section-accent);
+  background: var(--surface-selected);
+  color: var(--ink-1);
+  font-weight: var(--weight-bold);
+}
+
+.course-vocab__input {
+  max-inline-size: 10ch;
+}
+
+.course-vocab__piece {
+  font-weight: var(--weight-bold);
+}
+
+/* A row of the embedding table: one cell per learned number, coloured on the shared
+   diverging scale (blue below 0, red above), each with its value written. */
+.course-embedding__pieces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.course-embedding__row {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-embedding__cell {
+  padding: var(--space-1) 0;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+  text-align: center;
+  background: var(--diverge-mid);
+  color: var(--diverge-ink-mid);
+}
+
+.course-embedding__cell[data-shade="-4"] { background: var(--diverge-neg-4); color: var(--diverge-ink-neg-4); }
+.course-embedding__cell[data-shade="-3"] { background: var(--diverge-neg-3); color: var(--diverge-ink-neg-3); }
+.course-embedding__cell[data-shade="-2"] { background: var(--diverge-neg-2); color: var(--diverge-ink-neg-2); }
+.course-embedding__cell[data-shade="-1"] { background: var(--diverge-neg-1); color: var(--diverge-ink-neg-1); }
+.course-embedding__cell[data-shade="1"] { background: var(--diverge-pos-1); color: var(--diverge-ink-pos-1); }
+.course-embedding__cell[data-shade="2"] { background: var(--diverge-pos-2); color: var(--diverge-ink-pos-2); }
+.course-embedding__cell[data-shade="3"] { background: var(--diverge-pos-3); color: var(--diverge-ink-pos-3); }
+.course-embedding__cell[data-shade="4"] { background: var(--diverge-pos-4); color: var(--diverge-ink-pos-4); }
+
+.course-embedding__near-list {
+  margin: var(--space-1) 0 0;
+  padding-inline-start: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.course-embedding__near-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* One update, part by part: a pager over the parts, with a mark for each. */
+.course-update__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.course-update__where {
+  flex: 1 1 100%;
+  order: -1;
+  font-weight: var(--weight-medium);
+}
+
+.course-update__marks {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-update__marks li {
+  flex: 1 1 0;
+  block-size: var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--line-2);
+}
+
+.course-update__marks li[data-state="done"] {
+  background: var(--status-ok);
+}
+
+.course-update__marks li[data-state="current"] {
+  background: var(--section-accent);
+}
+
+.course-update__part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.course-update__part p {
+  margin: 0;
+}
+
+.course-update__pairs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-update__pairs li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+  font-size: var(--text-sm);
+}
+
+.course-update__big {
+  font-size: var(--text-lg);
 }

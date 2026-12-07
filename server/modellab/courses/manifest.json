@@ -66,7 +66,7 @@
       },
       {
        "id": "vocabulary-size",
-       "kind": "choose",
+       "kind": "fill",
        "check": null
       },
       {
@@ -75,8 +75,18 @@
        "check": null
       },
       {
+       "id": "train-short",
+       "kind": "doit",
+       "check": {
+        "name": "run_finished",
+        "params": {
+         "min_steps": 24
+        }
+       }
+      },
+      {
        "id": "embedding",
-       "kind": "choose",
+       "kind": "fill",
        "check": null
       },
       {
@@ -94,16 +104,6 @@
        "id": "one-question",
        "kind": "choose",
        "check": null
-      },
-      {
-       "id": "train-short",
-       "kind": "doit",
-       "check": {
-        "name": "run_finished",
-        "params": {
-         "min_steps": 24
-        }
-       }
       },
       {
        "id": "guess",
@@ -169,17 +169,17 @@
      "steps": [
       {
        "id": "window",
-       "kind": "fill",
-       "check": null
-      },
-      {
-       "id": "predict-cut",
        "kind": "predict",
        "check": null
       },
       {
+       "id": "drop-the-start",
+       "kind": "fill",
+       "check": null
+      },
+      {
        "id": "which-end",
-       "kind": "choose",
+       "kind": "predict",
        "check": null
       },
       {
@@ -230,7 +230,8 @@
         "params": {
          "min_steps": 500
         }
-       }
+       },
+       "fresh": true
       },
       {
        "id": "continue",
@@ -316,6 +317,11 @@
        "check": null
       },
       {
+       "id": "one-step",
+       "kind": "predict",
+       "check": null
+      },
+      {
        "id": "order",
        "kind": "order",
        "check": null
@@ -332,12 +338,7 @@
       },
       {
        "id": "learning-rate",
-       "kind": "choose",
-       "check": null
-      },
-      {
-       "id": "one-step",
-       "kind": "read",
+       "kind": "fill",
        "check": null
       },
       {
@@ -394,7 +395,7 @@
       },
       {
        "id": "overfitting",
-       "kind": "choose",
+       "kind": "fill",
        "check": null
       },
       {
@@ -484,7 +485,8 @@
         "params": {
          "min_count": 2
         }
-       }
+       },
+       "fresh": true
       },
       {
        "id": "fine-tune",
@@ -494,7 +496,8 @@
         "params": {
          "min_steps": 25
         }
-       }
+       },
+       "fresh": true
       },
       {
        "id": "grow",
@@ -502,7 +505,8 @@
        "check": {
         "name": "model_tree_ready",
         "params": {}
-       }
+       },
+       "fresh": true
       },
       {
        "id": "compare",
@@ -829,7 +833,8 @@
         "params": {
          "task_id": "basil-injection"
         }
-       }
+       },
+       "fresh": true
       },
       {
        "id": "outcome",

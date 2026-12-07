@@ -12,7 +12,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import { runsQuery } from "../../api/queries";
-import type { EncodeResult, InspectResult, RunInfo, TokeniserInfo } from "../../api/types";
+import type { EncodeResult, InspectResult, Neighbour, OneStepResult, RunInfo, RunMetrics, TokeniserInfo } from "../../api/types";
 import type { Lesson } from "../../content/courses/types";
 import { newest } from "../../components/newest";
 import { tokenisersQuery } from "../tokenisers/queries";
@@ -70,9 +70,9 @@ export function encode(tokeniser: TokeniserInfo, text: string, signal?: AbortSig
   return api.post<EncodeResult>(`/api/tokenisers/${encodeURIComponent(tokeniser.id)}/encode`, { text }, { signal });
 }
 
-/** The run's next-token chances after `prompt`, at `temperature`, from its latest saved step. */
-export function odds(run: RunInfo, prompt: string, temperature = 1, signal?: AbortSignal) {
-  return api.post<InspectResult>("/api/inspect", { run_id: run.id, text: prompt, parts: ["odds"], temperature }, { signal });
+/** The run's next-token chances after `prompt`, at `temperature` (and keeping the `topK` likeliest, if given), from its latest saved step. */
+export function odds(run: RunInfo, prompt: string, temperature = 1, signal?: AbortSignal, topK: number | null = null) {
+  return api.post<InspectResult>("/api/inspect", { run_id: run.id, step: savedStep(run), text: prompt, parts: ["odds"], temperature, ...(topK === null ? {} : { top_k: topK }) }, { signal });
 }
 
 /** The prompt as the run reads it: the tokens kept (cut to its context) and whether it was cut. */
@@ -86,3 +86,48 @@ export function allTokens(run: RunInfo, text: string, signal?: AbortSignal) {
 }
 
 export const contextLength = (run: RunInfo) => Number(run.config.block_size);
+
+/**
+ * The run's latest saved step as the lab's list of runs last reported it (null: the
+ * server's latest). The widgets name it in every reading, so a run still training cannot
+ * save a newer step between two readings that are compared, and the caption's "as saved
+ * after update N" is the step every number came from.
+ */
+export const savedStep = (run: RunInfo): number | null => (run.steps_available ?? run.checkpoints).at(-1) ?? null;
+
+/** The run's next-token chances for a prompt given as token IDs (used as they are), from its latest saved step. */
+export function oddsOfIds(run: RunInfo, ids: readonly number[], signal?: AbortSignal) {
+  return api.post<InspectResult>("/api/inspect", { run_id: run.id, step: savedStep(run), ids, parts: ["odds"] }, { signal });
+}
+
+/** The rows of the run's embedding table for these token IDs, from its latest saved step (`embeddings.token`). */
+export function embeddingRows(run: RunInfo, ids: readonly number[], signal?: AbortSignal) {
+  return api.post<InspectResult>("/api/inspect", { run_id: run.id, step: savedStep(run), ids, parts: ["embeddings"] }, { signal });
+}
+
+/** The tokens whose embedding rows point most nearly the same way as `id`'s, at the run's latest saved step. */
+export function nearest(run: RunInfo, id: number, k: number, signal?: AbortSignal) {
+  return api.post<Neighbour[]>(`/api/runs/${encodeURIComponent(run.id)}/neighbours`, { token_id: id, k, step: savedStep(run) }, { signal });
+}
+
+/** Every update the run recorded: its loss and learning rate among them. */
+export function runMetrics(run: RunInfo, signal?: AbortSignal) {
+  return api.get<RunMetrics>(`/api/runs/${encodeURIComponent(run.id)}/metrics`, { signal });
+}
+
+/**
+ * The full checkpoint (one with the optimiser's state) to replay an update from: the
+ * latest before the run's own last update, so the update replayed is one the run really
+ * took (One step from checkpoint N takes the run's update N + 1); the latest when there
+ * is none before it; null when the run has none yet.
+ */
+export function replayFrom(run: RunInfo): number | null {
+  const before = run.checkpoints.filter(step => step < run.step);
+  return before.at(-1) ?? run.checkpoints.at(-1) ?? null;
+}
+
+/** One update of the run, taken in memory on the server from `replayFrom`'s checkpoint: nothing is written to the run. */
+export function oneUpdate(run: RunInfo, signal?: AbortSignal) {
+  return api.post<OneStepResult>(`/api/runs/${encodeURIComponent(run.id)}/one-step`,
+    { step: replayFrom(run), seed: null, steps: 1, weight: "largest" }, { signal });
+}
