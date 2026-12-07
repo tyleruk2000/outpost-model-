@@ -143,12 +143,18 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   a separate practice lab the owner makes and switches on
   (`MODELLAB_QWEN_PREPARATION=1`); everywhere else the page lists the reasons. In that
   lab a short training on a completed preparation also runs (12 updates of the chat
-  lesson's recipe, measured at 42.6 seconds on this Mac); comparing held-back replies
-  and exporting such a run are not built ([own chat examples for Qwen](own-qwen-examples.md)).
+  lesson's recipe, measured at 42.6 seconds on this Mac), then a comparison of the base
+  and the adapter on the held-back rows (two sandboxed processes, replies side by side,
+  no grading) and the same export as the chat lesson's on the run's last save. Run end to
+  end on this Mac on 7 December 2026 in a temporary practice lab: training 42.7 s,
+  comparison 45.5–59.9 s, merge, convert and the reference check about 80–100 s together,
+  all checks passed, Import not pressed ([own chat examples for Qwen](own-qwen-examples.md)).
+  A stopped run cannot be continued.
 - **A tuned chat model, exported to Ollama.** Three steps for one saved step of a chat
-  lesson run, all writing into `<data>/chat-export/<run>/step-<n>/`. Merge and convert are
-  Terminal commands, not buttons, until locked-file changes add an export role (the
-  guarded launch and the shared model slot): `examples/standard_tools/chat_export/merge.py`
+  lesson run, all writing into `<data>/chat-export/<run>/step-<n>/`. Merge, convert and the
+  reference check are buttons, each one guarded process holding the shared model slot
+  (`tuning/chat_export_jobs.py`, with progress and Stop), or the same Terminal commands:
+  `examples/standard_tools/chat_export/merge.py`
   merges the adapter into a full FP32 copy of Qwen3-0.6B and checks it against the
   unmerged adapter; `convert.py` turns the base and merged copies into F16 GGUF files with
   llama.cpp's converter from a pinned checkout (v1.1.1, git-ignored `tools/llama.cpp`,
@@ -254,22 +260,19 @@ the code and its tests, not seen.
   their limit** panel: any data folder can preview a run's saved files and what a limit
   would remove. Removing them is off unless the owner enrols the data folder by hand
   ([saved-file limits](saved-file-limits.md)); no agent enrols the owner's.
-- **Your own Qwen chat examples.** Checking, saving and preparing are connected;
-  training on them is not built. `/api/fine-tuning/qwen/setup` still reports preparation as
-  unavailable even when it is switched on (the field is in a locked file); the page reads
-  the true state from its own preparation status. The page writes the 80-character name
-  limit and the 1 MiB file limit itself rather than reading them from the server.
-  Training needs locked files changed (a `train` role in `qwen_launch.py` and
-  `qwen_constructor.py`, typed own-example inputs in `training/worker.py`, own runs
-  counted by `chat_ownership.py`'s prior-job check), then GPT-2 acceptance taken again;
-  the unlocked trainer in `examples/standard_tools/qwen_examples/` has no entry point.
-- **Exporting a tuned chat model to Ollama, what is left.** Merge and convert run only
-  as Terminal commands (an app button needs locked-file changes for an export role).
-  Import has not been run into the owner's own Ollama. No quantised file (Q4_K_M) is
+- **Your own Qwen chat examples.** Checking, saving, preparing, training, the held-back
+  comparison and the export are connected, behind the owner's switch in a practice lab.
+  A stopped run cannot be continued (the saves are fixed by the chat lesson's recipe).
+  The comparison answers at most 125 held-back rows and grades nothing. The page writes
+  the 80-character name limit and the 1 MiB file limit itself rather than reading them
+  from the server.
+- **Exporting a tuned chat model to Ollama, what is left.** Building the reference reader
+  (`reference.py --build`) is a Terminal command. Import has not been run into the
+  owner's own Ollama. No quantised file (Q4_K_M) is
   made. The converter's sandbox is macOS-only. Ollama's token IDs were compared by count
   only. A moved llama.cpp checkout keeps passing the toolchain check, but its reference
-  reader must be rebuilt (its build records the old folder); the checkout was moved into
-  `tools/llama.cpp` on 6 December and that reader has not been rebuilt since.
+  reader must be rebuilt (its build records the old folder); it was rebuilt in
+  `tools/llama.cpp` on 6 December and ran the reference check from the app on 7 December.
 - **Deletion, not done yet.** A confirmed removal cut short is finished at the next
   start, or by the next confirmation (`deletion.sweep`); a preview changes nothing. Now on the shared preview and confirmation: one agents lab
   run of any kind (kept while its batch goes, or while a durable copy names it), one

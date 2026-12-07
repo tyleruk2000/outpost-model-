@@ -1022,7 +1022,21 @@ base arm then a tuned arm, `qwen-evaluate-work`, ticket `compare`). A launch pla
 for training or evaluation must say it reads the weights, so it always needs the
 check that hashed every byte of them. The prior-job guard
 (`tuning/chat_ownership.py`) walks all three folders, and `chat-export-jobs`, where
-a job folder without a supervisor receipt confirming the child's exit refuses.
+a job folder without a supervisor receipt confirming the child's exit refuses. The
+evaluation's two arms (`qwen_examples/evaluate.py`) answer the held-back rows one
+`generate` command each; its records are in `qwen-evaluations`.
+
+The export's merge, convert and reference steps run from the app
+(`tuning/chat_export_jobs.py`) as one child each, under the export guard
+(`chat_export/guard.py`) with an inline profile: the heavy auxiliary lease (kind
+`export`, which runs the prior-job guard first), the export source lock, every
+fallible check, then `launch.json` and Popen with the shared native lock inherited.
+Teardown sees the child's exit with `waitid(WNOWAIT)`, kills its group and every
+descendant seen, collects it only when none is alive, checks the native lock is free
+and only then writes `supervisor.json` in `chat-export-jobs/export-<id>`. Convert and
+the reference check start their own children with `--nested`: those run inside the
+step's fence and process group, not under a second sandbox. A teardown that cannot be
+confirmed leaves no receipt and keeps the lease, so nothing else native starts.
 
 ## Helper children with one bounded exchange
 
