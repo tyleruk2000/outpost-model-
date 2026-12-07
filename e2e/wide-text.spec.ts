@@ -23,7 +23,7 @@ import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { overflow, widenText, WIDER } from "./widen-text";
 import { gradingApi, gradingCorpus } from "./grading-fixture";
 import { fineTune } from "./model-tree-fixture";
-import { ASSISTANT, CLAIM, courseRecords, LEARNS, withModelClaim } from "./courses-fixture";
+import { ASSISTANT, CLAIM, courseRecords, courseTokeniser, LEARNS, withModelClaim } from "./courses-fixture";
 
 async function train(request: APIRequestContext) {
   const text = Array.from({ length: 20 }, (_, index) => `Harbour note ${index}. Grey gulls circle the quay.`).join("\n");
@@ -624,8 +624,11 @@ test("keeps Learn or look up within 390 px when text is wider, before a run, whi
 });
 
 test("keeps the courses, a lesson's steps, feedback, live views, review and the lesson's end within 390 px when text is wider", async ({ page, request }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
+  // The course's own byte-pair tokeniser, its do-it done; then a newer character tokeniser
+  // and run, as a learner's Train tab makes: the lessons still read the course's tokeniser.
+  const tokeniser = await courseTokeniser(request);
   await train(request);
   await widenText(page);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -653,6 +656,7 @@ test("keeps the courses, a lesson's steps, feedback, live views, review and the 
   await check("an order exercise with the right order shown");
   await page.goto(`${course}/tokens-to-numbers?step=4`);
   await expect(main.getByText(/^ID 260 is /)).toBeVisible();
+  await expect(main.locator(".course-vocab").getByRole("link", { name: "Open it", exact: true })).toHaveAttribute("href", `/tokenisers/${tokeniser}`);
   await check("a step with the token ID lookup");
   await page.goto(`${course}/tokens-to-numbers?step=6`);
   await expect(main.getByRole("list", { name: /^The \d+ numbers of row \d+$/ })).toBeVisible();
