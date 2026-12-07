@@ -318,6 +318,11 @@ step ids. A do-it step is recorded as done only when its named check in
 /api/courses/{course}/{lesson}/{step}/check` runs it without recording anything). Storage
 lists each course's record under Other saved records and deletes it with the shared
 preview-then-confirm deletion (`course-progress`); Delete lab data removes the folder.
+`POST /api/courses/chat-script` lays a system line and one message (each at most 200
+characters) out as the lab's chat lays them out for a run (`chat.routes.script_with_system`,
+the same function the chat API uses for a system message), with that run's tokeniser: the
+exact text, every token's ID and which tokens are which line. It only tokenises: no model
+is loaded or run and nothing is saved.
 
 ### Embedding corpus preparation
 

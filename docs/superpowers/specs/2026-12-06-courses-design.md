@@ -124,3 +124,45 @@ Still a sentence and a question: course 1's "why join", "draw", "no knowledge", 
 causes, the training loss's scope, comparing runs, the fine-tuning and adapter lesson and
 the build's last questions; most of course 3, whose live parts are its agent runs, page
 views and searches.
+
+## Second hands-on pass (7 December 2026)
+
+Course 2's remaining text-and-quiz middle and its fine-tuning lesson, and one step of
+course 3, now work on the person's own lab:
+
+- **Loss**: the person's first batch is taken again on a press (One step from saved step
+  0, or the starting weights its settings make); they pick a position, see the chance p the
+  untrained run gave the real next token, work out −ln p and check it against the lab's
+  penalty; then every penalty of the batch is drawn as a map and they predict how the
+  recorded loss is made from them; the reveal sets the average, sum and largest beside the
+  loss the run recorded for update 1 (on a fresh lab they agree to 1e-6).
+- **Gradient sign**: the weight with the largest gradient in the replayed update, before it
+  moves (the one-update widget now stops at the gradients); the person predicts which way
+  it moved; the reveal gives AdamW's own sum (m̂, the step, weight decay).
+- **Held-back text**: the run's dataset's size, then a predicted count of held-back
+  characters revealed with the dataset's own counts and the opening of its held-back text.
+  The two newest finished runs trained from scratch side by side (settings that differ
+  first), a predicted lower validation loss, then both runs' curves. A do-it
+  (`scratch_runs_finished`) asks for a second run when the lab holds one.
+- **Fine-tuning and adapters**: read from the person's newest model tree that is not
+  private, or from the tree recorded on the owner's Mac on 6 December 2026
+  (`features/courses/treeRecording.ts`, checked against `docs/concepts/model-tree.md`'s table
+  and labelled on screen): what the full fine-tune changed, the adapter's change to one real
+  layer and its r × (inputs + outputs), the merge's loss, the 4-bit file's size and the lowest
+  held-back loss, each predicted, then revealed.
+- **Roles and templates** (course 3): the person types a system line and a message and sees
+  the exact script and token IDs the lab's chat gives their newest model
+  (`POST /api/courses/chat-script`, tokenising only), then predicts what changing only the
+  system line changes; the reveal lays out both scripts.
+
+The web's choice of course 2's run and the `run_finished` check now agree on a finished
+run with no saved step left (it does not count), with one set of labs testing both
+(`server/tests/fixtures/course_run_choice.json`).
+
+Still a sentence and a question: course 1's six; in course 2, a perfect prediction, the
+order of an update, what a positive gradient says, using is not training, the evaluation's
+fixed windows, what descent did, the training loss's scope, the same tokeniser, the parent
+unchanged and the build's last two questions (11 of 41 steps, from 21 of 39); 27 of 47
+steps of course 3 (BM25 scoring per word, embeddings, the agent loop and injection were not
+reached in this pass).
+
