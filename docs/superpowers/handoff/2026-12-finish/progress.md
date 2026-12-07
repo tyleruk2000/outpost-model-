@@ -35,28 +35,108 @@ folders are history; nothing new is added to them.
 
 ## Not reviewed by a second agent
 
-Collected from the rows below and checked against `git log`. A row's label is removed
-only where a later row records the review.
+The original seventeen rows have been reviewed by Codex on 7 December 2026;
+coverage, fixes and verification limits are recorded below. No item remains in this
+review queue; `lab-x4r` is closed. The owner decisions remain separate.
 
-| Work | Commits | Since |
+## Independent review of the finishing run, 7 December 2026 (lab-x4r)
+
+Reviewed the source at `848d494d` and the changes listed below. Three separate
+reviewers covered training/export, courses, and feature follow-ups; the coordinating
+reviewer checked shared design, Guides, dataset measurement, test infrastructure and
+the final tidy. The course/focus fixes were then checked by a reviewer who did not
+write them; the Outpost cancellation fix was checked by both the coordinator and that
+reviewer. The browser regression uses a controlled job response and starts no training.
+
+| Work | Commits | Review outcome |
 | --- | --- | --- |
-| Codex's queue-replacement proof result; browser gate logs (Codex's root agent only); source release acceptance (describes an older identity) | `2026-12-03-local-gpt2/product-fault-acceptance/queue-proof/`, `product-e2e-verification/`, `product-release-acceptance/` | 5 Dec |
-| Server suite speed | 6a094d8, aa5538c, ba34ecc | 5 Dec |
-| Dataset build reports after a clock step | a6ea040 | 5 Dec |
-| Outpost chat through the lab: the 13 review fixes were not re-reviewed (row "lab-5rj.5 review fixes"; the closing row records no re-review) | on `finish/outpost-chat`, merged e5dd997 to 4200791 | 6 Dec |
-| Design pass | b7195c4 to e1f3050 | 6 Dec |
-| lab-lsz.5: the durable-steps lesson, the real-work guide and the Airflow example had no check of their own | (in the lab-lsz.5 merge) | 6 Dec |
-| Phone-width guard; Guides page speed (no review recorded) | a6658769, c7f63e0a, 1101bf61; 6c0072d6, 172338cf | 6 Dec |
-| First-wave follow-ups the review named only in passing or not at all | dcb1ac38, 71e591d6, 08a9f26a, 1632a9a0, 86488a03, 21e497ff | 6 Dec |
-| finish/notes' later commits (no report found); the integrator's commits after the third wave | 76658733 to 4caa4a1f; 797ada37, 79a0944d, 62c31a39, 9c80acd5, 5b420127, cdf989c2, 2eab2e86 | 6 Dec |
-| The integrator's commits after the export merge | f511217d, 5001b793, e6ef8881, 621e3c32, b12dea18 | 6 Dec |
-| The courses reconciliation after the two reviews | 34ab178e to e1ab3e9e | 6 Dec |
-| Courses hands-on pass (finish/handson) | 538bdfd0 to 0aebc9a4 (12 commits), merged 35625b40 | 6 and 7 Dec |
-| Courses commits on `main` between merges (no review recorded) | bea009c4, bc1325a5 | 7 Dec |
-| Locked batch: the reviewers' own fixes, and the integrator's commits after the merge | 321b5dd9, b5a07c28, 943f3ad7, b22b00b1; 785540b7, 24ce63d5, 0cb33446, 9be939ae, a635f6a2; fa2efe99, 85458e55, 79a50254, 1a6bc528, df69e78a | 6 and 7 Dec |
-| The acceptance review's own runner fix | f736f0c3 | 7 Dec |
-| finish/handson2: fixes the three reviewers made themselves | da7a30d9, edc3aa57, 87f8af3d; 67317a64, d2460e44; 9981b7ec, 0bf230b0, 89836a4d, 71a00cc3, 339e5dc8 | 7 Dec |
-| This final tidy (documents, AGENTS.md, beads) | the commits after 6b26fb81 | 7 Dec |
+| Codex's queue-replacement proof result; browser gate logs (Codex's root agent only); source release acceptance (describes an older identity) | `2026-12-03-local-gpt2/product-fault-acceptance/queue-proof/`, `product-e2e-verification/`, `product-release-acceptance/` | Historical evidence checked; hashes and reported outcomes agree. Old acceptance does not activate current source. |
+| Server suite speed | 6a094d8, aa5538c, ba34ecc | Worker selection and exclusive serial lock reviewed; no defect found. |
+| Dataset build reports after a clock step | a6ea040 | Owned-child identity and clock-step regression reviewed; no defect found. |
+| Outpost chat through the lab: the 13 review fixes were not re-reviewed (row "lab-5rj.5 review fixes"; the closing row records no re-review) | on `finish/outpost-chat`, merged e5dd997 to 4200791 | Review fixes checked; adjacent final-stream cancellation defect found and fixed. |
+| Design pass | e1f3050 through b7195c4 | All ten design commits reviewed against current tokens and shared styles; no code defect found. |
+| lab-lsz.5: the durable-steps lesson, the real-work guide and the Airflow example had no check of their own | (in the lab-lsz.5 merge) | Journal, replay, keyed write, plain Python pipeline and DAG wrapper reviewed; Airflow itself not installed. |
+| Phone-width guard; Guides page speed (no review recorded) | a6658769, c7f63e0a, 1101bf61; 6c0072d6, 172338cf | Width guards, title parsing, lazy routes and source reader reviewed; no defect found. |
+| First-wave follow-ups the review named only in passing or not at all | dcb1ac38, 71e591d6, 08a9f26a, 1632a9a0, 86488a03, 21e497ff | All six named follow-ups inspected; no defect found. |
+| finish/notes' later commits (no report found); the integrator's commits after the third wave | 76658733 to 4caa4a1f; 797ada37, 79a0944d, 62c31a39, 9c80acd5, 5b420127, cdf989c2, 2eab2e86 | Notes and integrator changes reviewed; completion taking focus from another control found and fixed. |
+| The integrator's commits after the export merge | f511217d, 5001b793, e6ef8881, 621e3c32, b12dea18 | All five export follow-ups inspected; no defect found. |
+| The courses reconciliation after the two reviews | 34ab178e to e1ab3e9e | Progress, freshness, selection and computed answers reviewed; no defect found in this group. |
+| Courses hands-on pass (finish/handson) | 538bdfd0 to 0aebc9a4 (12 commits), merged 35625b40 | All twelve hands-on commits reviewed; AdamW explanation and lost focus after one-update replay corrected. |
+| Courses commits on `main` between merges (no review recorded) | bea009c4, bc1325a5 | Both commits reviewed; no defect found. |
+| Locked batch: the reviewers' own fixes, and the integrator's commits after the merge | 321b5dd9, b5a07c28, 943f3ad7, b22b00b1; 785540b7, 24ce63d5, 0cb33446, 9be939ae, a635f6a2; fa2efe99, 85458e55, 79a50254, 1a6bc528, df69e78a | All fourteen named locked-batch follow-ups reviewed; no confirmed defect, no locked file changed. |
+| The acceptance review's own runner fix | f736f0c3 | Runner checks reviewed; no defect found. No fresh acceptance run. |
+| finish/handson2: fixes the three reviewers made themselves | da7a30d9, edc3aa57, 87f8af3d; 67317a64, d2460e44; 9981b7ec, 0bf230b0, 89836a4d, 71a00cc3, 339e5dc8 | All ten named fixes reviewed; adjacent single-passage try-step completion defect fixed. |
+| The original final tidy (documents, AGENTS.md, beads) | 6b26fb81..848d494d | Final documentation/beads changes checked; current acceptance report hashes verified. |
+
+**Findings and fixes.** A comparison stopped during its final Outpost response was
+saved as complete: it now saves the partial reply/evidence and settles as stopped,
+with API regressions both with and without warm-up. A one-passage word-search try
+step had no route to completion: successful explicit scoring now completes it;
+multiple passages still need the prediction and reveal. The one-update lesson now
+explains AdamW's earlier gradients and weight decay and does not infer overshoot from
+a higher loss. Learn or look up now leaves focus on another control when a job ends,
+while restoring focus if the disappearing Stop button left it on the page body.
+One real update had the same focus-loss problem: its result now focuses the part
+label when focus was lost, so the next Tab reaches Next part instead of starting
+again at navigation. A separate reviewer confirmed this fix and its tests.
+Behaviour regressions were observed failing before the fixes and passing afterwards;
+the prose correction has no wording-only test.
+
+**Fix commits on `main`.** `e5adbb11` (Outpost final-stream cancellation),
+`8a1230d9` (course completion, AdamW explanation and one-update focus), and
+`19b581ad` (comparison completion focus). All were independently reviewed and
+verified before commit. This review does not push or deploy them.
+
+**GitHub gates checked separately.** The earlier run on `6b26fb81` was cancelled.
+The replacement on `848d494d`, [Gates run 47764226749](https://github.com/tyleruk2000/outpost-model-/actions/runs/47764226749),
+completed successfully: Server, Web and End to end. This is the pre-review source,
+not a claim that the fixes below have been pushed.
+
+**Local verification.** The final server gate (`server/.venv/bin/python -m pytest`) passed
+6,600 tests and skipped 37. The final web suite passed 2,810 tests. Its first typecheck
+found an unsupported `exact` option in the new Testing Library test; removing that
+option preserved the exact string-name match, the affected 26 tests passed again,
+and typecheck/build passed. The focused browser run passed all nine course and
+Learn-or-look-up tests, including the two new completion-focus paths and the real
+one-update replay. The full final browser gate passed 173 tests and skipped 10
+(183 total, 10.5 minutes), then shut down its disposable server. The documentation
+and Guides checks passed all 32 tests. The pre-fix server gate
+passed 6,598 and skipped 37. The acceptance-runner tests passed all 32 with local socket permission.
+The initial restricted training/export run passed 75 tests but could not run four
+child-process checks (`psutil`/macOS `sysctl` denied); its acceptance-runner check
+passed 31 with one localhost-bind denial. These are recorded as environment limits,
+not green runs; the permitted server and acceptance-runner runs supersede them.
+Targeted review runs included
+71 training/export web tests, 223 feature-follow-up server tests, 45 course server
+tests and 246 course web tests; these overlap the full suites and are not added to
+their totals. The Airflow plain Python tests passed 2 and skipped 1 because Airflow
+is absent. The final-stream regression module passed 33 tests. All seven source locks
+were unchanged; the current GPT-2 acceptance and review hashes match those recorded
+under the owner's decisions. Guides at 390 px/light and Train at 1440 px/dark
+were spot-checked in Chromium on the disposable test server: meaningful headings,
+no page overflow, no page errors; screenshots in `/tmp/lab-x4r-guides-phone.png` and
+`/tmp/lab-x4r-train-desktop.png` are local, uncommitted evidence, not a whole-app
+visual audit.
+
+**Limits.** Code review and automated checks do not repeat the historical training
+measurements, numerical acceptance, CPU/MPS eligibility, live Ollama import, Docker
+build, external-source quotation audit or live Airflow scheduling. Archived browser
+receipts match all six hashes; the queue proof matches all thirteen retained files,
+with its removed `fix.patch` accounted for by the earlier cleanup. Historical source
+acceptance names obsolete `3907d24a…`; reviewing it does not accept or activate today's
+source. Local browser setup initially lacked Playwright's pinned headless shell
+(revision 1243); verification uses already installed revision 1255 through a temporary
+configuration (`pnpm --dir e2e exec playwright test --config
+/tmp/lab-x4r-playwright.config.mts --trace off`), with the existing disposable-data
+and protected-port checks. One
+attempt overlapped the web build and lost the served index temporarily; it is not
+counted as a product regression or a passing run. A subsequent browser run passed
+75 tests, skipped 8 and stopped on the new focus test
+(`learn-lookup.spec.ts`, preserves another control's focus): its guide-link locator
+matched two legitimate links. It now selects the top link; this was a test-selector
+defect, not a failure of the focus fix. The first temporary configuration also needed
+an `.mts` extension to match the project's ES module imports. No owner data, protected lab port,
+source lock, model activation or Ollama store is changed by this review.
 
 ## Decisions waiting for the owner
 
