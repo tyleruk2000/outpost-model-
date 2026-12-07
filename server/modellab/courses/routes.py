@@ -59,7 +59,9 @@ def _check(request: Request, course_id: str, lesson_id: str, step_id: str, item:
     if item is None and step.get("fresh"):
         # A build's do-it counts only what was made in its lesson (`checks.FRESH_GRACE`).
         data_dir = request.app.state.data_dir
-        opened = progress.lesson_opened(data_dir, course_id, lesson_id) or datetime.now(UTC)
+        now = datetime.now(UTC)
+        # A lesson opened while the clock ran ahead must not refuse work made once it is put right.
+        opened = min(progress.lesson_opened(data_dir, course_id, lesson_id) or now, now)
         # Whole seconds: some items keep their time to the second only (a dataset's created_at).
         since = (opened - checks.FRESH_GRACE).replace(microsecond=0)
     return check.run(request.app.state, check.validate(ref["params"]), since)

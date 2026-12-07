@@ -43,9 +43,12 @@ def made_since(stamp: str | None, since: datetime | None) -> bool:
 
 
 def fresh_says(since: datetime) -> str:
-    """The sentence a fresh check adds when only older items were found: what counts."""
-    return (f"This step counts only what you make in this lesson: anything made after {since:%H:%M} UTC on "
-            f"{since.day} {since:%B %Y} (an hour before you first opened the lesson) counts.")
+    """The sentences a fresh check adds when only older items were found: what counts, and
+    what to do. The time is this computer's, the clock the person sees: the lab runs there."""
+    local = since.astimezone()
+    return (f"This step counts only what you make in this lesson: anything made after {local:%H:%M} on "
+            f"{local.day} {local:%B %Y} (this computer's time, an hour before you first opened the lesson) counts. "
+            "Do the task above again now, then check again.")
 
 
 @dataclass(frozen=True)

@@ -382,6 +382,23 @@ def test_a_fresh_doit_refuses_work_made_before_the_lesson_and_says_what_counts(l
     assert lab.client.post("/api/courses/how-a-model-learns/build-fine-tune/checklist/check?item=0").json()["passed"] is True
 
 
+def test_a_fresh_doit_is_not_trapped_by_a_lesson_opened_while_the_clock_was_ahead(lab):
+    # The lesson was first opened while the computer's clock ran two hours fast; once the
+    # clock is put right, work made now must still count.
+    from modellab.courses import progress
+
+    url = "/api/courses/how-a-model-learns/build-fine-tune/new-text/check"
+    post(lab, "how-a-model-learns", "build-fine-tune", "checklist", "done")
+    path = lab.data_dir / FOLDER / "how-a-model-learns.json"
+    saved = json.loads(path.read_text())
+    saved["lessons"]["build-fine-tune"]["opened"] = (datetime.now(UTC) + timedelta(hours=2)).isoformat(timespec="milliseconds")
+    path.write_text(json.dumps(saved))
+    assert progress.lesson_opened(lab.data_dir, "how-a-model-learns", "build-fine-tune") > datetime.now(UTC)
+    make_dataset(lab)
+    make_dataset(lab)
+    assert lab.client.post(url).json()["passed"] is True
+
+
 def test_check_run_finished_since_counts_only_runs_started_since():
     from types import SimpleNamespace
 
@@ -391,7 +408,11 @@ def test_check_run_finished_since_counts_only_runs_started_since():
     check = checks.CHECKS["run_finished"]
     since = datetime(2026, 12, 6, 9, 0, tzinfo=UTC)
     refused = check.run(state, check.validate({"min_steps": 500}), since)
-    assert refused["passed"] is False and "started before this lesson" in refused["says"] and "09:00 UTC on 6 December 2026" in refused["says"]
+    # The time is written as this computer's clock shows it (the lab runs on the person's own computer).
+    local = since.astimezone()
+    assert refused["passed"] is False and "started before this lesson" in refused["says"]
+    assert f"{local:%H:%M} on {local.day} {local:%B %Y} (this computer's time" in refused["says"], refused["says"]
+    assert "check again" in refused["says"], "the refusal says what to do"
     runs = [SimpleNamespace(id="b" * 12, kind="gpt", status="finished", step=500, config={}, created_at="2026-12-06T09:30:00+00:00"), old]
     assert check.run(state, check.validate({"min_steps": 500}), since)["found"]["id"] == "b" * 12
     assert check.run(state, check.validate({"min_steps": 500}))["passed"] is True
