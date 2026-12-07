@@ -107,3 +107,50 @@ it.each([
  expect(screen.getByRole('button',{name:'Read saved states'})).toBeVisible();
  vi.restoreAllMocks();
 });
+
+const pendingRun={...run,checkpoint_operation_pending:true};
+const OP='12345678-1234-4234-8234-123456789abc';
+const recoverable={run_id:run.id,state:'recoverable',step:2,operation_id:OP,message:'Saving step 2 was interrupted after its file and its record were written in full; both check. Finishing adds step 2 to the run’s saved states. It removes nothing.'};
+it('an interrupted save is previewed first, then finished only on an explicit second press',async()=>{
+ const fetch=fakeFetch({'/api/runs?read_only=true':{body:[pendingRun]},
+  'POST /api/fine-tuning/gpt2/runs/0123456789ab/publication':{body:recoverable},
+  'POST /api/fine-tuning/gpt2/runs/0123456789ab/publication/finish':{body:{run_id:run.id,state:'none',step:null,operation_id:null,message:'No save was interrupted. Every finished save is in the run’s saved states.'}}});
+ renderWithApp(<Gpt2SavedRun id={run.id}/>);
+ const check=await screen.findByRole('button',{name:'Check the interrupted save'});
+ expect(fetch.mock.calls.filter(([,i])=>i?.method==='POST')).toHaveLength(0);
+ expect(screen.queryByRole('button',{name:'Read saved states'})).toBeNull();
+ expectEveryControlExplained();fireEvent.click(check);
+ expect(await screen.findByText(recoverable.message)).toBeVisible();
+ expect(fetch.mock.calls.some(([u])=>String(u).endsWith('/publication/finish'))).toBe(false);
+ expectEveryControlExplained();fireEvent.click(screen.getByRole('button',{name:'Finish saving step 2'}));
+ expect(await screen.findByText('No save was interrupted. Every finished save is in the run’s saved states.')).toBeVisible();
+ const req=fetch.mock.calls.find(([u])=>String(u).endsWith('/publication/finish'))!;
+ expect(JSON.parse(String(req[1]?.body))).toEqual({expected_revision:'c'.repeat(64),confirm_private:false,operation_id:OP,step:2});
+});
+it('an incomplete interrupted save offers no finish button and says nothing is removed',async()=>{
+ fakeFetch({'/api/runs?read_only=true':{body:[pendingRun]},
+  'POST /api/fine-tuning/gpt2/runs/0123456789ab/publication':{body:{run_id:run.id,state:'incomplete',step:2,operation_id:OP,message:'Saving step 2 was interrupted before its record was complete, so the lab cannot finish it. It removes nothing; Continue stays unavailable for this run.'}}});
+ renderWithApp(<Gpt2SavedRun id={run.id}/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Check the interrupted save'}));
+ expect(await screen.findByText(/the lab cannot finish it/)).toBeVisible();
+ expect(screen.queryByRole('button',{name:/Finish saving/})).toBeNull();
+});
+it('a failed check shows the error and can be tried again',async()=>{
+ fakeFetch({'/api/runs?read_only=true':{body:[pendingRun]},
+  'POST /api/fine-tuning/gpt2/runs/0123456789ab/publication':{status:409,body:{error:{code:'gpt2_unavailable',message:'Lineage changed.',hint:'Use the dedicated local GPT-2 flow.'}}}});
+ renderWithApp(<Gpt2SavedRun id={run.id}/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Check the interrupted save'}));
+ expect(await screen.findByText(/Lineage changed/)).toBeVisible();
+ expect(screen.getByRole('button',{name:'Check the interrupted save'})).toBeEnabled();
+});
+it('a private run asks for acknowledgement before the check and again before finishing',async()=>{
+ const privateRun={...pendingRun,config:{gpt2_product:{identity:{lineage_revision:'c'.repeat(64)},effective_private:true}}};
+ const fetch=fakeFetch({'/api/runs?read_only=true':{body:[privateRun]},
+  'POST /api/fine-tuning/gpt2/runs/0123456789ab/publication':{body:recoverable}});
+ renderWithApp(<Gpt2SavedRun id={run.id}/>);
+ const check=await screen.findByRole('button',{name:'Check the interrupted save'});expect(check).toBeDisabled();
+ fireEvent.click(screen.getByLabelText('Allow private saved files for this check'));fireEvent.click(check);
+ const finish=await screen.findByRole('button',{name:'Finish saving step 2'});expect(finish).toBeDisabled();
+ fireEvent.click(screen.getByLabelText('Allow private saved files to finish this save'));expect(finish).toBeEnabled();
+ expect(JSON.parse(String(fetch.mock.calls.find(([u])=>String(u).endsWith('/publication'))![1]?.body))).toEqual({expected_revision:'c'.repeat(64),confirm_private:true});
+});

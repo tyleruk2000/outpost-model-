@@ -1,6 +1,7 @@
 import { Gpt2AcceptanceNotice } from './Gpt2FineTuningResult';
 import { type ChangeEvent, type ReactNode, useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ConfirmDeletion, serverDeletion } from '../../components/ConfirmDeletion';
 import { Link, useSearchParams } from 'react-router';
 import { ControlHelp, Explained, useExplained } from '../../components/ControlHelp';
 import { AskFirst } from '../../components/AskFirst';
@@ -33,7 +34,7 @@ export function Gpt2FineTuning({navigation}:{navigation?:ReactNode}={}){
  return <Page title="Fine-tune a local GPT-2 model" lede="Keep the original model. Train a separate adapter on your prose, then measure two saved states on the same held-back text.">{navigation}<div className="gpt2-fine-tuning"><Gpt2AcceptanceNotice mode={sources.data?.some(s=>s.activation_mode==='isolated_acceptance')?'isolated_acceptance':undefined}/>
  <MacOnly feature="GPT-2 fine-tuning" why="its worker runs under macOS’s sandbox-exec, which keeps it offline, and it is pinned to the Mac its numbers were measured on (Apple M2 Max, macOS 15.6.1, in runtime/gpt2_product/policy.json)."/>
  <ol className="gpt2-flow"><li>Scan and admit the original</li><li>Prepare your prose</li><li>Train a new adapter</li><li>Compare saved states</li></ol>
- <p>GPT-2 is an existing pretrained text model whose files may already be on this computer. <Link to={guideHref('docs/glossary.md','fine-tuning')}>Fine-tuning</Link> here keeps its weights <Link to={guideHref('docs/glossary.md','frozen-weights')}>frozen</Link> and trains only an adapter (<Link to={guideHref('docs/glossary.md','lora-low-rank-adaptation')}>LoRA</Link>): small extra matrices beside them. This recipe learns next pieces throughout prose. It is not answer-only chat training. Own Qwen chat examples are still pending. GGUF and Ollama files are not supported.</p>
+ <p>GPT-2 is an existing pretrained text model whose files may already be on this computer. <Link to={guideHref('docs/glossary.md','fine-tuning')}>Fine-tuning</Link> here keeps its weights <Link to={guideHref('docs/glossary.md','frozen-weights')}>frozen</Link> and trains only an adapter (<Link to={guideHref('docs/glossary.md','lora-low-rank-adaptation')}>LoRA</Link>): small extra matrices beside them. This recipe learns next pieces throughout prose. It is not answer-only chat training: that is the Own chat examples for Qwen tab, which runs only when the owner turns it on. GGUF and Ollama files are not supported.</p>
  <p>No model is downloaded here. <Link to="/guides/fine-tune-your-model">Read the local-model guide</Link>. Selecting a source or dataset does not scan, prepare or train.</p>
  {sources.isPending||datasets.isPending?<Loading label="Loading local sources and datasets"/>:sources.isError||datasets.isError?<ErrorState error={sources.error??datasets.error} retry={()=>{void sources.refetch();void datasets.refetch();}}/>:<>
  {!sources.data.length&&<Empty title="No configured local model sources" hint={<>To list a GPT-2 folder already on this computer, write a short JSON file naming it, then start the lab with <code>MODELLAB_GPT2_SOURCES_FILE</code> set to that file’s full path. This page cannot browse folders or download a model.</>} action={<Link to={guideHref('docs/fine-tune-your-model.md','configure-an-existing-local-source')}>How to list a GPT-2 folder</Link>}/>}
@@ -55,7 +56,7 @@ function Operations({source,dataset,onStarted,onHolding}:{source?:SourceInfo;dat
  const [scan,setScan]=useState<ScanReceipt>(),[asset,setAsset]=useState<AssetInfo>(),[prepared,setPrepared]=useState<PreparationInfo>();
  const [consent,setConsent]=useState<Partial<Record<Action,boolean>>>({});const [busy,setBusy]=useState(false),[job,setJob]=useState<JobInfo>(),[error,setError]=useState<unknown>(),[child,setChild]=useState<string>();
  const [steps,setSteps]=useState('3'),[rate,setRate]=useState('0.005'),[seed,setSeed]=useState('42');
- const childLink=useRef<HTMLAnchorElement|null>(null);
+ const childLink=useRef<HTMLAnchorElement|null>(null);const client=useQueryClient();
  // Tells the page what a refresh would clear, so it can ask before clearing it.
  useEffect(()=>{onHolding?.({results:[scan&&'scan',asset&&'admission',prepared&&'preparation'].filter((name):name is string=>!!name),waiting:busy});},[scan,asset,prepared,busy,onHolding]);
  // Once this part is gone (the lab locked, or a fresh visit), it holds nothing a refresh could clear.
@@ -133,6 +134,9 @@ function Operations({source,dataset,onStarted,onHolding}:{source?:SourceInfo;dat
  return <section className="gpt2-stack" aria-label="Explicit GPT-2 actions">
  {!source?<p role="status">Choose a configured model source first.</p>:<>
  {source.reasons.map((r,i)=><p role="status" key={`${r.code}-${i}`}>{r.message}</p>)}
+ {/* A copy made by earlier GPT-2 code (gpt2_assets.py `_older_copy`): its deletion, through the shared preview (deletion_model_kinds.py). */}
+ {source.asset_id&&source.reasons.some(r=>r.code==='older_copy')&&<ConfirmDeletion label="Delete this older copy" title="Delete this older GPT-2 copy?"
+  {...serverDeletion('gpt2-copy',source.asset_id)} onDeleted={()=>{void client.invalidateQueries({queryKey:['gpt2-sources']});}}/>}
  {source.status==='unavailable'&&<p role="status">This source is unavailable for training. Admission cannot bypass missing approval or an unsupported runtime.</p>}
  {step('scan',<input {...box('scan')} data-explain="fineTuning.gpt2.scan_private"/>,<button {...press('scan',false)} data-action="fineTuning.gpt2.scan">Scan local model</button>)}{scan&&<><p>Scanned {scan.files.length} files · {scan.bundle_bytes} bytes. A scan is an inventory, not proof the model can train.</p>{step('admit',<input {...box('admit')} data-explain="fineTuning.gpt2.admit_private"/>,<button {...press('admit',Date.parse(scan.expires_at)<=Date.now())} data-action="fineTuning.gpt2.admit">Admit this model</button>)}</>}
  {asset?<><h2>Admitted model evidence</h2><p>GPT-2 · {asset.parameter_count} parameters · {asset.weight_bytes} weight bytes · {asset.bundle_bytes} bundle bytes.</p><p>Original dictionary <code>{asset.tokeniser_revision}</code>. Model context {asset.context_limit}; this prose recipe uses at most 64 positions. CPU FP32 eligibility is separately checked; a size limit is not a memory measurement.</p>{asset.reasons.map((r,i)=><p role="status" key={`${r.code}-${i}`}>{r.message}</p>)}</>:source.asset_id&&<p>Model details are not loaded in this visit.</p>}
@@ -143,8 +147,8 @@ function Operations({source,dataset,onStarted,onHolding}:{source?:SourceInfo;dat
  <div className="explained"><label className="field"><span className="field__label">Learning rate</span><input {...number(rate,setRate,.000001,.01,'any')} data-explain="fineTuning.gpt2.learning_rate" aria-describedby={rateHelp.help.describedId}/></label><ControlHelp {...rateHelp.help}/></div>
  <div className="explained"><label className="field"><span className="field__label">Seed</span><input {...number(seed,setSeed,0,2147483647,1)} data-explain="fineTuning.gpt2.seed" aria-describedby={seedHelp.help.describedId}/></label><ControlHelp {...seedHelp.help}/></div>
  </div>
- {/* examples/standard_tools/gpt2_tuning/recipe.py (locked): AdamW(lr=learning_rate, weight_decay=.01) with no scheduler and no clip_grad_norm_; update draws torch.randint(len(train_windows), (4,)). */}
- <p>Every update uses the same learning rate: there is no warm-up and no decay. Nothing limits the size of the gradient before AdamW uses it (no gradient clipping). Each update draws 4 training windows at random, and the same window can be drawn twice. AdamW’s weight decay is 0.01.</p>
+ {/* examples/standard_tools/gpt2_tuning/recipe.py (locked): AdamW(lr=learning_rate, weight_decay=.01) with no scheduler; clip_grad_norm_(adapter, CLIP_NORM=1.0) before each step; update draws torch.randint(len(train_windows), (4,)). */}
+ <p>Before each AdamW update, the adapter’s gradients are scaled down together if their combined size (norm) is over 1.0: gradient clipping, at Train’s default limit. Every update uses the same learning rate: there is no warm-up and no decay. Train warms up because its weights start random; here the original weights are already trained and the adapter starts with no effect, and a run is only 1 to 40 updates. Each update draws 4 training windows at random, and the same window can be drawn twice. AdamW’s weight decay is 0.01.</p>
  <p>Save step 0 and every completed update, up to 41 states. The 900-second session limit includes reopening each saved state; it does not guarantee every dataset can finish 40 updates.</p>
  {step('start',<input {...box('start')} data-explain="fineTuning.gpt2.start_private"/>,<button {...press('start',!prepared.available||!valid)} data-action="fineTuning.gpt2.start">Start new GPT-2 run</button>)}</>}
  </>}

@@ -12,11 +12,14 @@ from uuid import uuid4
 from .gpt2_assets import HeldDirectory,stamp
 from .qwen_contracts import canonical
 from .qwen_constructor import validate_operation,MAX_RECORD_BYTES
+from .qwen_launch import ROLES
 from modellab.downloads.safefs import Folder
 
 
+# Every kind's role records; the constructor validator then requires exactly the
+# operation's own roles, so another kind's record name in a ledger refuses there.
 NAMES=frozenset(('operation.json','composite.json','composite-terminal.json','registration-failure.json',
-    *[f'{role}-{suffix}.json' for role in ('prepare-train','prepare-heldout') for suffix in ('intent','binding','launch','terminal')]))
+    *[f'{role}-{suffix}.json' for role in ROLES for suffix in ('intent','binding','launch','terminal')]))
 # Admission records written by the job service beside the constructor ledger.
 # They are validated separately (qwen_admission) and never passed to the pure
 # constructor validator.

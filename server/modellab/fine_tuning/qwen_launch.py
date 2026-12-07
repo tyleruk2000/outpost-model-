@@ -12,6 +12,11 @@ FIELDS=frozenset(('version','protocol','role','device','operation_revision','bin
  'interpreter_sha256','startup_sha256','argv_revision','environment_revision','deadline_ns',
  'request_bytes','reply_bytes','inherited','reads_weights','weights_verified'))
 FD_ROLES=('startup','job','input','output','model','native_lock')
+# Tokeniser-only preparation roles, then the roles that open the weights: one
+# training child, and the two held-back evaluation arms (base, then tuned).
+PREPARE_ROLES=('prepare-train','prepare-heldout')
+WEIGHT_ROLES=('train','evaluate-base','evaluate-tuned')
+ROLES=PREPARE_ROLES+WEIGHT_ROLES
 
 
 def require(ok):
@@ -26,7 +31,7 @@ class LaunchDescription:
     def from_record(cls,value):
         require(type(value) is dict and set(value)==FIELDS)
         require(type(value['version']) is int and value['version']==1 and value['protocol']==VERSION
-                and value['role'] in ('prepare-train','prepare-heldout') and value['device']=='cpu')
+                and value['role'] in ROLES and value['device']=='cpu')
         for key in FIELDS:
             if key.endswith(('_revision','_sha256')):
                 require(type(value[key]) is str and re.fullmatch('[0-9a-f]{64}',value[key]))
@@ -35,6 +40,8 @@ class LaunchDescription:
         # execution hashed every byte of them: a job that reads them needs both.
         require(type(value['reads_weights']) is bool and type(value['weights_verified']) is bool
                 and (value['weights_verified'] or not value['reads_weights']))
+        # A role that opens the model must say so, so it always needs the full check.
+        require(value['role'] not in WEIGHT_ROLES or value['reads_weights'])
         require(type(value['deadline_ns']) is int and 0<value['deadline_ns']<2**63)
         require(type(value['request_bytes']) is int and value['request_bytes']==MAX_REQUEST
                 and type(value['reply_bytes']) is int and value['reply_bytes']==MAX_FRAME)

@@ -114,11 +114,18 @@ def test_settlement_rechecks_live_generation_and_actual_terminal_receipt(tmp_pat
     process = SimpleNamespace(poll=lambda:0,pid=123)
     owner = SimpleNamespace(job=tmp_path,process=process,stop_reason=None,source_revision='b'*64,
                             profile_revision='e'*64,creation_time=1.,operation={'training':identity},
-                            session_budget=SimpleNamespace(as_dict=lambda:budget),lock_fd=None)
+                            session_budget=SimpleNamespace(as_dict=lambda:budget),lock_fd=None,
+                            probe={'guard':{'outside_read_refused':True,'outside_write_refused':True,'network_refused':True}})
     lease.register_owner(owner, lambda: True)
     op = str(uuid4()); receipt = lease.settle_segment(owner,op,identity)
     evidence = receipt.require_clean('a'*12,op,'b'*64,'c'*64)
     assert evidence['lock_released'] and evidence['watchdog_joined'] and evidence['constructor_complete']
+    assert evidence['version'] == 2
+    assert evidence['guard'] == {'outside_read_refused':True,'outside_write_refused':True,'network_refused':True}
+    owner.probe = {'guard':{'outside_read_refused':True,'outside_write_refused':True,'network_refused':False}}
+    with pytest.raises(RuntimeError):
+        receipt.require_clean('a'*12,op,'b'*64,'c'*64)
+    owner.probe = {'guard':{'outside_read_refused':True,'outside_write_refused':True,'network_refused':True}}
     assert evidence['pid'] == 123 and evidence['process_created_at'] == 1.
     record['return_code'] = 7; path.write_text(json.dumps(record))
     with pytest.raises(RuntimeError):

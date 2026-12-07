@@ -102,3 +102,49 @@ it('says when Ollama is not installed instead of offering import', async()=>{
  expect(await screen.findByText(/Ollama is not installed on this computer/)).toBeVisible();
  expect(screen.queryByRole('button', {name:'Preview import'})).toBeNull();
 });
+
+const ready = {available:true, reason:null};
+const actions = {merge:ready, convert:{available:false, reason:'Merge first.'}, reference:{available:false, reason:'Convert first.'}};
+
+it('starts Merge from the page, shows its progress and stops it', async()=>{
+ const user = userEvent.setup();
+ const job = {id:'f'.repeat(32), action:'merge', state:'running', stage:'running', seconds:3.5, output_bytes:1048576, error:null, stop_requested:false};
+ const {writes} = show({[path]:{body:{...absent, actions, job:null}}, ['POST '+path+'/steps/merge']:{body:job},
+  ['POST /api/chat-tuning/export-jobs/'+job.id+'/stop']:{body:{...job, state:'stopping', stop_requested:true}}});
+ await user.click(await screen.findByRole('button', {name:'Merge'}));
+ expect(writes()).toEqual([path+'/steps/merge']);
+ expect(screen.getByText(/The app cannot run this step here now: Merge first\./)).toBeVisible();
+ expectEveryControlExplained();
+ await expectGlossaryAtFirstUseSoon(document.body);
+});
+
+it('shows a running step with its seconds and bytes and offers Stop', async()=>{
+ const user = userEvent.setup();
+ const job = {id:'f'.repeat(32), action:'merge', state:'running', stage:'running', seconds:3.5, output_bytes:1048576, error:null, stop_requested:false};
+ const {writes} = show({[path]:{body:{...absent, actions, job}},
+  ['POST /api/chat-tuning/export-jobs/'+job.id+'/stop']:{body:{...job, state:'stopping', stop_requested:true}}});
+ expect(await screen.findByText(/3\.5 s · 1,048,576 bytes written so far/)).toBeVisible();
+ expect(screen.queryByRole('button', {name:'Merge'})).toBeNull();
+ await user.click(screen.getByRole('button', {name:'Stop'}));
+ expect(writes()).toEqual(['/api/chat-tuning/export-jobs/'+job.id+'/stop']);
+ expectEveryControlExplained();
+});
+
+it('says why a step failed and that nothing it wrote was kept', async()=>{
+ const job = {id:'f'.repeat(32), action:'convert', state:'failed', stage:'running', seconds:9, output_bytes:0, stop_requested:false,
+  error:{code:'chat_export_child', message:'The step stopped: the child stopped with exit status 4', hint:'Nothing it wrote was kept.'}};
+ show({[path]:{body:{...real, convert:{state:'absent'}, reference:{state:'absent'}, verified:false, actions:{...actions, merge:{available:false, reason:'Done. Delete this export on Storage to merge again.'}, convert:ready}, job}}});
+ expect(await screen.findByText(/Failed · The step stopped: the child stopped with exit status 4/)).toBeVisible();
+ expect(screen.getByRole('button', {name:'Convert to GGUF'})).toBeEnabled();
+ expect(screen.queryByText(/Done\. Delete this export/)).toBeNull();
+});
+
+it('reads an own-examples save from its own address', async()=>{
+ const own = '12345678-1234-4234-8234-123456789abc';
+ const ownPath = `/api/fine-tuning/qwen/training/${own}/steps/12/export`;
+ fakeFetch({[ownPath]:{body:{...absent, actions, job:null}}});
+ renderWithApp(<ChatTuningExport runId={own} step={12} source='own'/>);
+ expect(await screen.findByRole('heading', {name:'Export save 12 to Ollama'})).toBeVisible();
+ expect(await screen.findByRole('button', {name:'Merge'})).toBeEnabled();
+ expect(screen.getByText(/Own-examples exports/)).toBeVisible();
+});

@@ -108,3 +108,44 @@ def test_final_metadata_check_does_not_block_stop(tmp_path):
         try:assert stopped.wait(.4),'Final metadata checks hold cancellation lock'
         finally:proceed.set();thread.join(3)
     finally:proceed.set();jobs.close()
+
+
+GIB=1024**3
+
+
+@pytest.mark.parametrize('reason,code,message',[
+    ({'cause':'memory_not_started','needed_bytes':8*GIB,'available_bytes':6*GIB},'gpt2_memory_not_started',
+     'Not started: this comparison needs 8 GiB of free memory and 6 GiB is free now. Close other apps, then use Compare saved states again.'),
+    ({'cause':'memory_stopped','limit_bytes':4*GIB,'available_bytes':3*GIB},'gpt2_memory_stopped',
+     'Stopped: free memory fell below 4 GiB. Close other apps, then use Compare saved states again.'),
+    ({'cause':'deadline','scope':'compare','seconds':120},'gpt2_deadline',
+     'Stopped: the comparison took longer than its 120-second limit. A busy computer can slow a step. Close other apps, then use Compare saved states again.'),
+    ({'cause':'deadline','scope':'attempt','seconds':900},'gpt2_deadline',
+     'Stopped: this comparison reached its 15-minute time limit. Close other apps, then use Compare saved states again.'),
+    ({'cause':'storage','measure':'disk_free','limit_bytes':4*GIB,'observed_bytes':3*GIB},'gpt2_storage_stopped',
+     'Stopped: free disk space fell below 4 GiB (3 GiB free). Free some space, then use Compare saved states again.'),
+])
+def test_failed_comparison_gives_the_specific_reason_not_the_general_refusal(tmp_path,reason,code,message):
+    """A bounded supervisor reason on the comparison's failure reaches the job's
+    public error; private detail in the exception text never does."""
+    assets,provider,jobs,request=setup(tmp_path)
+    def execute(request,**kwargs):
+        error=RuntimeError('private detail /Users/someone/model');error.gpt2_reason=reason;raise error
+    provider.execute=execute
+    try:
+        result=wait(jobs,jobs.submit('compare',request).job_id)
+        assert result.status=='failed' and result.error.code==code and result.error.message==message
+    finally:jobs.close()
+
+
+@pytest.mark.parametrize('reason',[None,{'cause':'deadline','scope':'compare','seconds':-1},
+                                   {'cause':'memory_stopped','limit_bytes':1},{'cause':'unknown'}])
+def test_failed_comparison_without_a_usable_reason_keeps_the_general_refusal(tmp_path,reason):
+    assets,provider,jobs,request=setup(tmp_path)
+    def execute(request,**kwargs):
+        error=RuntimeError('private detail');error.gpt2_reason=reason;raise error
+    provider.execute=execute
+    try:
+        result=wait(jobs,jobs.submit('compare',request).job_id)
+        assert result.status=='failed' and result.error.code=='work_refused'
+    finally:jobs.close()

@@ -16,7 +16,7 @@ import struct
 
 from .gpt2_assets import HeldDirectory, digest, read_metadata, stamp, strict_json
 
-RECIPE_JSON = '{"alpha":8,"amsgrad":false,"batch_size":4,"betas":[0.9,0.999],"bias":"none","block_size_max":64,"capturable":false,"cpu_threads":1,"device":"cpu","differentiable":false,"dtype":"float32","eps":1e-08,"fan_in_fan_out":true,"foreach":false,"fused":false,"learning_rate_default":0.005,"learning_rate_max":0.01,"learning_rate_min":1e-06,"lora_dropout":0.0,"maximize":false,"model_dropout":"preserve_checked_config","optimiser":"AdamW","rank":4,"seed_default":42,"seed_max":2147483647,"seed_min":0,"split_seed":42,"steps_max":1000,"steps_min":1,"target_modules":["c_attn"],"version":"gpt2-prose-cpu-v1","weight_decay":0.01}'
+RECIPE_JSON = '{"alpha":8,"amsgrad":false,"batch_size":4,"betas":[0.9,0.999],"bias":"none","block_size_max":64,"capturable":false,"cpu_threads":1,"device":"cpu","differentiable":false,"dtype":"float32","eps":1e-08,"fan_in_fan_out":true,"foreach":false,"fused":false,"gradient_clip_norm":1.0,"learning_rate_default":0.005,"learning_rate_max":0.01,"learning_rate_min":1e-06,"learning_rate_schedule":"constant","lora_dropout":0.0,"maximize":false,"model_dropout":"preserve_checked_config","optimiser":"AdamW","rank":4,"seed_default":42,"seed_max":2147483647,"seed_min":0,"split_seed":42,"steps_max":1000,"steps_min":1,"target_modules":["c_attn"],"version":"gpt2-prose-cpu-v2","weight_decay":0.01}'
 
 MAX_CHECKPOINT = 16 * 1024 * 1024
 MAX_HEADER = 1024 * 1024

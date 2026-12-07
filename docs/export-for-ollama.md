@@ -101,11 +101,40 @@ three steps. Each writes into one folder for the saved step,
 
 Open a finished lesson run, choose a saved step and scroll to **Export step n to
 Ollama**: the page draws the three steps with what each produced, its sizes and its
-checks, and the exact command for any step not done yet. Reading the page runs
-nothing. Steps 1 and 2 are commands you run in Terminal, not buttons: running them
-from the app needs changes to locked files (the guarded launch and the shared model
-slot), which were not made. Step 3 is the **Import into Ollama** button, and it
-changes nothing until you press it.
+checks. Reading the page runs nothing. Steps 1 and 2 are buttons: **Merge**,
+**Convert to GGUF** and **Run the reference check** each start one guarded process
+(below), show its seconds and bytes written while it runs, and have a **Stop**. Where
+the app cannot run a step (no examples environment, no `sandbox-exec`, the Qwen copy
+not verified, the converter missing or its reference reader not built) the page says
+why and shows the exact command to run in Terminal instead. Step 3 is the **Import into
+Ollama** button, and it changes nothing until you press it. An own-examples training
+run's save has the same export on its own page
+([Your own chat examples](own-qwen-examples.md)), in `qwen-export/<run>/step-<n>/`.
+
+### How a step runs from the app
+
+`server/modellab/tuning/chat_export_jobs.py` runs one step at a time. For each:
+
+- it holds the lab's shared model slot for the whole step, after checking that every
+  earlier native job recorded that its process ended;
+- it checks the export's source lock (`runtime/chat_export/source-hashes.json`), and
+  for Merge hashes the lab's Qwen copy against its manifest, before it writes the
+  job's launch record and starts the process;
+- the process is the same program as the Terminal command (`merge.py`, `convert.py`
+  or `reference.py`), run with the examples' Python under `sandbox-exec`
+  (`chat_export/guard.py`): no network, reads only its job folder and the named
+  folders, writes only to its job's `output` and `cache`, runs only the named
+  programs, signals only itself. Convert's and the reference check's own children run
+  inside that same fence and process group;
+- it inherits the lab's shared native lock, has a time and output limit, and Stop ends
+  it. At the end the guard sees the process's exit without collecting it
+  (`waitid` with `WNOWAIT`), kills its group and every descendant it saw, waits until
+  none is alive, collects it, checks the shared lock is free, and only then writes
+  `supervisor.json`. Until that record exists the lab starts no other native job;
+- on success the output moves into the export folder; nothing a failed or stopped
+  step wrote is kept. The job folder,
+  `<lab data folder>/chat-export-jobs/export-<id>/`, keeps its launch and ending
+  records. Merge hashes the Qwen copy again after.
 
 The page says **Verified for Ollama** only when the reference check of step 2 passed
 and the separate Ollama check below passed on the same files.
@@ -354,8 +383,8 @@ the model on the Mac's GPU (Metal):
 
 ### What was not done
 
-- **Running merge and convert from the app.** They are commands. Running them from
-  the app needs a guarded-launch role and the shared model slot, both in locked files.
+- **Building the reference reader from the app.** `reference.py --build` stays a
+  Terminal command: it configures and compiles llama.cpp with this computer's compiler.
 - **Quantised files** such as [Q4_K_M](glossary.md#q4_k_m-k-quant-quantisation-type).
   The plan keeps this export to F16; a quantised file would need its own checks.
 - **A real import into your own Ollama.** Only you start that, with the button.

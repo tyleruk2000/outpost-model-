@@ -4,7 +4,8 @@ from dataclasses import asdict
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from modellab.errors import LabError
-from .gpt2_contracts import StartRequest, SavedReadRequest, SavedStateInfo, NO_STORE_HEADERS
+from .gpt2_contracts import (StartRequest, SavedReadRequest, SavedStateInfo, NO_STORE_HEADERS, PublicationRequest,
+                             PublicationRecoveryRequest, PublicationState)
 from .gpt2_routes import NoStoreRoute
 
 
@@ -42,3 +43,15 @@ def start(request:Request,body:StartRequest):
 def saved(request:Request,run_id:str,body:SavedReadRequest):
     """Read exact committed states only after current explicit private consent."""
     return service(request).read_saved(run_id,body.expected_revision,body.confirm_private)
+
+
+@router.post('/runs/{run_id}/publication',response_model=PublicationState)
+def publication(request:Request,run_id:str,body:PublicationRequest):
+    """Read only: whether a save of this run was interrupted, and whether it can be finished."""
+    return service(request).publication_preview(run_id,body)
+
+
+@router.post('/runs/{run_id}/publication/finish',response_model=PublicationState)
+def finish_publication(request:Request,run_id:str,body:PublicationRecoveryRequest):
+    """Finish exactly the interrupted save the preview named; it removes nothing."""
+    return service(request).recover_publication(run_id,body)

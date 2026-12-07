@@ -379,3 +379,31 @@ def test_an_export_is_counted_once_and_deleted_only_through_the_shared_preview(l
     assert not base.exists() and lab.client.get('/api/deletions/chat-export').json() == []
     # The lab never touches the person's Ollama when it deletes an export.
     assert fake.calls() == [] and fake.models() == ['qwen3:0.6b']
+
+
+def test_an_own_examples_export_is_deleted_only_through_the_shared_preview_and_not_while_a_step_writes(lab, ollama):
+    from modellab.tuning import chat_export_jobs
+    fake = ollama(models=['qwen3:0.6b'])
+    run = '22222222-2222-4222-8222-222222222222'
+    base = lab.data_dir / 'qwen-export' / run / 'step-12'
+    (base / 'gguf').mkdir(parents=True)
+    (base / 'gguf' / 'merged-f16.gguf').write_bytes(b'g' * 64)
+    item_id = f'{run}-step-12'
+    assert lab.client.get('/api/deletions/qwen-export').json() == [
+        {'id': item_id, 'name': f'Export of own-examples run {run}, saved step 12', 'bytes': 64, 'used_by': []}]
+    assert lab.client.get(f'/api/deletions/chat-export/{item_id}').status_code == 404
+    preview = lab.client.get(f'/api/deletions/qwen-export/{item_id}').json()
+    assert [item['path'] for item in preview['items']] == [f'qwen-export/{run}/step-12']
+    key = ('qwen-export', run, 12)
+    chat_export_jobs._writing.add(key)
+    try:
+        assert lab.client.get(f'/api/deletions/qwen-export/{item_id}').json()['working'] == \
+            'An export step is writing into this export'
+        refused = lab.client.post(f'/api/deletions/qwen-export/{item_id}', json={'token': preview['token']})
+        assert (refused.status_code, refused.json()['error']['code']) == (409, 'deletion_busy')
+    finally:
+        chat_export_jobs._writing.discard(key)
+    preview = lab.client.get(f'/api/deletions/qwen-export/{item_id}').json()
+    done = lab.client.post(f'/api/deletions/qwen-export/{item_id}', json={'token': preview['token']})
+    assert done.status_code == 200 and done.json()['bytes'] == 64, done.json()
+    assert not base.exists() and fake.calls() == []

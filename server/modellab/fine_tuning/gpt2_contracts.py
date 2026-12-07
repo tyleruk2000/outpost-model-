@@ -264,6 +264,29 @@ class SavedReadRequest(Strict):
     confirm_private: bool = False
 
 
+class PublicationRequest(Strict):
+    """Read-only preview of an interrupted save, bound to the run's lineage."""
+    expected_revision: Digest
+    confirm_private: bool = False
+
+
+class PublicationRecoveryRequest(Strict):
+    """Finish exactly the interrupted save a preview found complete."""
+    expected_revision: Digest
+    confirm_private: bool = False
+    operation_id: OperationID
+    step: Annotated[int, Field(ge=0, le=40)]
+
+
+class PublicationState(Strict):
+    """What an interrupted save left: 'recoverable' can be finished; nothing else changes."""
+    run_id: CatalogueID
+    state: Literal['none', 'recoverable', 'incomplete', 'review', 'busy', 'running']
+    step: Annotated[int, Field(ge=0, le=40)] | None
+    operation_id: OperationID | None
+    message: Annotated[str, StringConstraints(min_length=1, max_length=512)]
+
+
 class SavedState(Strict):
     """A committed step and its full publication-receipt revision, not a byte hash."""
     step: Annotated[int, Field(ge=0, le=40)]
@@ -424,7 +447,8 @@ def approval_matches(raw: bytes | None, *, shape_class: str, policy_sha256: str,
 
 
 PUBLIC_MODELS = (SourceInfo, ScanRequest, ScanReceipt, AdmissionRequest, AssetInfo, PrepareRequest,
-                 PreparationInfo, StartRequest, ContinueRequest, SavedReadRequest, SavedState, SavedStateInfo, CompareRequest, ComparisonInfo, JobInfo, ApprovalReceipt)
+                 PreparationInfo, StartRequest, ContinueRequest, SavedReadRequest, SavedState, SavedStateInfo,
+                 PublicationRequest, PublicationRecoveryRequest, PublicationState, CompareRequest, ComparisonInfo, JobInfo, ApprovalReceipt)
 
 
 def contract_examples() -> dict:
@@ -444,6 +468,10 @@ def contract_examples() -> dict:
         'ContinueRequest': dict(expected_revision=digest, operation_id=operation),
         'SavedReadRequest': dict(expected_revision=digest),
         'SavedState': dict(step=0, revision=digest),
+        'PublicationRequest': dict(expected_revision=digest),
+        'PublicationRecoveryRequest': dict(expected_revision=digest, operation_id=operation, step=3),
+        'PublicationState': dict(run_id='0123456789ab', state='recoverable', step=3, operation_id=operation,
+                                 message='Saving step 3 was interrupted after its file and its record were written in full; both check. Finishing adds step 3 to the run’s saved states. It removes nothing.'),
         'SavedStateInfo': dict(run_id='0123456789ab', lineage_revision=digest, effective_private=False, states=[dict(step=0, revision=digest)]),
         'CompareRequest': dict(run_id='0123456789ab', zero_revision=digest, step=3, expected_revision=digest, prompt='', operation_id=operation),
         'ComparisonInfo': dict(run_id='0123456789ab', base_revision=digest, preparation_revision=digest, tokeniser_revision=digest, zero_revision=digest, step=3, revision=digest, policy_revision=digest, runtime_revision=digest, guard_revision=digest, source_revision=digest, prompt_ids=[1], heldout_target_count=5, zero_mean_loss=5.5, final_mean_loss=5.6, zero_next_tokens=[dict(id=1,piece='<|endoftext|>',probability=.1)], final_next_tokens=[dict(id=1,piece='<|endoftext|>',probability=.09)], timings=dict(zero_wall_seconds=.1,final_wall_seconds=.2,zero_cpu_seconds=None,final_cpu_seconds=None), resources=dict(scope='sampled_guarded_child',sample_interval_ms=125,zero_peak_sampled_rss_bytes=None,final_peak_sampled_rss_bytes=None), effective_private=False, overlap_caveat='unknown_base_training_overlap'),

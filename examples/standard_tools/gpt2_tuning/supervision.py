@@ -56,15 +56,38 @@ def profile_string(path):
     return json.dumps(text,ensure_ascii=False)
 
 
-def seatbelt_profile(read_roots,job):
+def seatbelt_profile(read_roots,job,*,executables=None):
+    """The pilot fence: no network; no reads under the protected roots except
+    the read roots; writes only to job/output, job/cache and /dev/null.
+
+    With ``executables`` (the launch always passes the interpreter's files,
+    ``interpreter_executables``): exec only of those files, and signals only to
+    the child itself, as for the GPT-2 product and own-Qwen children.
+    """
     quote=profile_string
     protected=' '.join(f'(subpath {quote(p)})' for p in
         ('/Users','/Volumes','/private/var/root','/private/var/folders','/private/tmp'))
     reads=' '.join(f'(subpath {quote(str(p))}) (literal {quote(str(p.parent))})' for p in read_roots)
-    return ('(version 1)\n(allow default)\n(deny network*)\n'
+    limits=''
+    if executables is not None:
+        runnable=' '.join(f'(literal {quote(str(p))})' for p in sorted(executables))
+        if not runnable:raise ValueError('Sandbox profile needs the interpreter it runs')
+        limits=(f'(deny process-exec)\n(allow process-exec {runnable})\n'
+                '(deny signal)\n(allow signal (target self))\n')
+    return ('(version 1)\n(allow default)\n(deny network*)\n'+limits+
         f'(deny file-read-data {protected})\n(allow file-read-data {reads})\n'
         '(deny file-write*)\n'+f'(allow file-write* (subpath {quote(str(job/"output"))}) '
         f'(subpath {quote(str(job/"cache"))}) (literal "/dev/null"))\n')
+
+
+def interpreter_executables(python):
+    """The venv link, the binary it resolves to, and a framework build's app
+    binary, which that binary re-executes (without it the child cannot start)."""
+    python=Path(python);resolved=python.resolve(strict=True)
+    found=[python,resolved]
+    app=resolved.parent.parent/'Resources/Python.app/Contents/MacOS/Python'
+    if app.is_file():found.append(app)
+    return found
 
 
 SLOT_BUSY_MESSAGE=('Another local model job, or a process left running by an earlier one, still holds the '
@@ -272,7 +295,7 @@ class NativeWorker:
                     out.write(data)
                 self.input_bytes+=len(data)
             reads=[self.job,ROOT/'examples/standard_tools/gpt2_tuning',ROOT/'examples/standard_tools/train.py',ROOT/'runtime/gpt2_tuning',self.python.parent.parent.resolve(),self.python.resolve().parent.parent]
-            self.profile=seatbelt_profile(reads,self.job);self.profile_revision=hashlib.sha256(self.profile.encode()).hexdigest()
+            self.profile=seatbelt_profile(reads,self.job,executables=interpreter_executables(self.python));self.profile_revision=hashlib.sha256(self.profile.encode()).hexdigest()
             # profile.sb is the record; the profile itself goes inline (-p), so
             # nothing is read from disk after it was built.
             (self.job/'profile.sb').write_text(self.profile)

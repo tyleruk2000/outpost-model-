@@ -2,7 +2,9 @@
 
 `courses/<course id>.json` holds which steps are done, which exercises were answered
 wrong and not yet answered right in review ("missed"), the step the person was on
-last, so any browser on the lab can continue where they left off, and when each lesson
+last, so any browser on the lab can continue where they left off, what each passed do-it's
+check found (`found`, its kind and ID, so later steps read the tokeniser or run the step
+passed on rather than whichever the lab made last), and when each lesson
 was first opened (`lessons`), so a build's do-it can ask for something made in it. Each change reads the
 file, changes it and writes it whole under a temporary name, then renames it into place
 (`Folder.write`), so a reader sees the old file or the new one, never half of one.
@@ -92,13 +94,14 @@ def _read_record(data_dir, course_id: str) -> dict:
     return record
 
 
-def record(data_dir, course_id: str, lesson_id: str, step_id: str, result: str, *, review: bool = False) -> dict:
+def record(data_dir, course_id: str, lesson_id: str, step_id: str, result: str, *, review: bool = False,
+           found: dict | None = None) -> dict:
     """Record one answer or visit and return the course's new progress.
 
     `right` completes an answered step and, in review, clears its mark; `wrong` marks it
     to review (a step already done stays done); `done` completes a step with nothing to
-    answer (the caller has checked a do-it with the server first); `seen` only moves the
-    place to continue from.
+    answer (the caller has checked a do-it with the server first, and passes what its
+    check `found`, kept as its kind and ID); `seen` only moves the place to continue from.
     """
     step = manifest.step(course_id, lesson_id, step_id)
     allowed = {"seen", *(("right", "wrong") if step["kind"] in manifest.ANSWERED else ("done",))}
@@ -118,6 +121,9 @@ def record(data_dir, course_id: str, lesson_id: str, step_id: str, result: str, 
             done = before["done"] or result in ("right", "done")
             missed = True if result == "wrong" else (False if review and result == "right" else before["missed"])
             steps[key] = {"done": done, "missed": missed, "at": now}
+            kept = {"kind": found.get("kind"), "id": found.get("id")} if isinstance(found, dict) else before.get("found")
+            if kept and all(isinstance(value, str) for value in kept.values()):
+                steps[key]["found"] = kept
         saved = {"version": VERSION, "course": course_id, "steps": steps, "lessons": lessons,
                  "last": {"lesson": lesson_id, "step": step_id, "at": now}, "updated_at": now}
         folder = _folder(data_dir, create=True)

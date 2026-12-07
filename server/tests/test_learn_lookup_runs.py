@@ -27,16 +27,20 @@ def test_opening_the_lesson_trains_nothing_and_lists_the_qwen_arms_as_unavailabl
     body = lab.client.get("/api/learn-lookup").json()
     assert body["runs"] == [] and body["active"] is None
     assert [item["id"] for item in body["questions"]] == [item["id"] for item in lesson.questions()]
-    assert body["qwen"] == {"bundle_present": False, "revision": ASSET_REVISION, "runnable": False}
+    gate = {key: body["qwen"][key] for key in ("bundle_present", "revision", "assets", "training_tools", "runnable")}
+    assert gate == {"bundle_present": False, "revision": ASSET_REVISION, "assets": "missing",
+                    "training_tools": "unavailable", "runnable": False}
+    assert body["qwen"]["runs"] == [] and body["qwen"]["runs_total"] == 0
     assert body["before"] == ["scratch", "base", "trained", "retrieval"]
 
 
-def test_qwen_bundle_is_seen_once_admitted_but_still_cannot_run(lab):
+def test_a_receipt_that_does_not_verify_is_seen_but_cannot_run(lab):
     folder = lab.data_dir / COLLECTION / ASSET_REVISION
     folder.mkdir(parents=True)
     (folder / "receipt.json").write_text("{}")
-    assert lab.client.get("/api/learn-lookup").json()["qwen"] == {
-        "bundle_present": True, "revision": ASSET_REVISION, "runnable": False}
+    qwen = lab.client.get("/api/learn-lookup").json()["qwen"]
+    assert {key: qwen[key] for key in ("bundle_present", "revision", "assets", "runnable")} == {
+        "bundle_present": True, "revision": ASSET_REVISION, "assets": "invalid", "runnable": False}
 
 
 def test_a_run_saves_every_arm_answer_with_its_check_and_lineage(lab):

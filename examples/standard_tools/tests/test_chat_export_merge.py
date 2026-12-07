@@ -196,3 +196,36 @@ def test_comparison_refuses_non_finite_numbers_and_mismatched_shapes():
         merge.compare_logits(_logits([[1.0, float('inf')]]), _logits([[1.0, 0.0]]))
     with pytest.raises(ValueError, match='shape'):
         merge.compare_logits(_logits([[1.0, 0.0]]), _logits([[1.0, 0.0, 0.0]]))
+
+
+def _own_example_save(tmp_path, base):
+    """A save written by the own-examples child's own code (qwen_examples/checkpoint.py)."""
+    from peft import LoraConfig, TaskType, get_peft_model
+    from qwen_examples.checkpoint import save_bytes
+    from qwen_examples.identity import REVISIONS
+    model = transformers.AutoModelForCausalLM.from_pretrained(base, dtype=torch.float32)
+    peft_model = get_peft_model(model, LoraConfig(task_type=TaskType.CAUSAL_LM, **ADAPTER))
+    named = {n: p for n, p in peft_model.named_parameters() if p.requires_grad}
+    generator = torch.Generator().manual_seed(2)
+    with torch.no_grad():
+        for n, p in named.items():
+            if 'lora_B' in n:
+                p.copy_(torch.randn(p.shape, generator=generator) * 0.1)
+    optimiser = torch.optim.AdamW(named.values())
+    identity = dict(version=1, kind='qwen_examples', device='cpu', optimiser_start='fresh', effective_private=True,
+                    **{key: f'{i:064x}' for i, key in enumerate(REVISIONS)})
+    raw, result = save_bytes(0, named, optimiser, identity)
+    path = tmp_path / 'step-0.safetensors'
+    path.write_bytes(raw)
+    return path, result['sha256'], {n: p.detach().clone() for n, p in named.items()}
+
+
+def test_an_own_examples_save_is_read_and_merged_like_a_lesson_step(tmp_path, base):
+    path, sha, named = _own_example_save(tmp_path, base)
+    tensors, manifest, found = merge.read_adapter(path, 2, expected_sha256=sha)
+    assert manifest['kind'] == 'qwen_examples' and manifest['step'] == 0 and found == sha
+    assert set(tensors) == set(named) and all(torch.equal(tensors[n], named[n]) for n in named)
+    receipt = merge.build_variants(base, path, tmp_path / 'out', PROMPTS, adapter_config=ADAPTER,
+                                   expected_adapter_sha256=sha)
+    assert receipt['merge_parity']['passed'] is True and receipt['step'] == 0
+    assert receipt['tuned_versus_base']['max_abs'] > 0

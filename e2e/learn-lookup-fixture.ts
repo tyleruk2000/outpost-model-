@@ -39,3 +39,19 @@ export async function runningComparison(page: Page) {
   });
   await page.route(`**/api/learn-lookup/jobs/${job.id}`, route => route.fulfill({ json: job }));
 }
+
+export const qwenRecord = JSON.parse(readFileSync(new URL("testQwenRecord.json", folder), "utf8"));
+
+/** Answer the overview as if the Qwen arms could run here, with one saved Qwen run. */
+export async function savedQwenRun(page: Page) {
+  const summary = { id: qwenRecord.id, created_at: qwenRecord.created_at, seed: qwenRecord.recipe.seed,
+    wall_ms: qwenRecord.timing.wall_ms, learning_ms: qwenRecord.learning.trained.wall_ms, base_unchanged: true,
+    right: counts(qwenRecord.before), right_after: counts(qwenRecord.after) };
+  await page.route("**/api/learn-lookup", async route => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ response, json: { ...body, qwen: { ...body.qwen, bundle_present: true, assets: "ready",
+      training_tools: "ready", runnable: true, runs: [summary], runs_total: 1 } } });
+  });
+  await page.route(`**/api/learn-lookup/runs/${qwenRecord.id}`, route => route.fulfill({ json: qwenRecord }));
+}

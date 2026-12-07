@@ -4,7 +4,7 @@
  * fixed-script run of the basil task, a model's saved run of it that claimed success
  * with an empty basket (recorded evidence from qwen3 on the owner's Mac, served beside
  * the real overview), and the third course's build answered to its end, with one answer
- * kept for review.
+ * kept for review; and the first course's own byte-pair tokeniser, its do-it done.
  */
 import { readFileSync } from "node:fs";
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
@@ -47,6 +47,23 @@ export async function courseRecords(request: APIRequestContext) {
   const answers: [string, string][] = [["checklist", "done"], ["ask", "done"], ["read", "right"], ["rag-input", "right"], ["citations", "wrong"],
     ["citations", "right"], ["agent", "done"], ["outcome", "right"], ["done", "right"]];
   for (const [step, result] of answers) await ok(request.post(`/api/courses/${course}/steps`, { data: { lesson: "build-assistant", step, result } }));
+}
+
+/**
+ * The first course's byte-pair tokeniser, made as its "Make a tokeniser" step asks (on the
+ * built-in sample, where fitting reaches 300 entries) and the step done, so the lessons
+ * read this one whatever else the shared lab holds. Returns its ID.
+ */
+export async function courseTokeniser(request: APIRequestContext): Promise<string> {
+  const dataset = await ok<{ id: string }>(request.post("/api/datasets", { data: { name: `Course tokeniser sample ${Date.now()}`, sources: [{ type: "sample" }] } }));
+  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status, { timeout: 60_000 }).toBe("ready");
+  const tokeniser = await ok<{ id: string }>(request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "bpe", vocab_size: 300 } }));
+  await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status, { timeout: 60_000 }).toBe("ready");
+  const course = "how-a-language-model-writes";
+  const saved = await ok<{ steps: Record<string, { found?: { id: string } }> }>(
+    request.post(`/api/courses/${course}/steps`, { data: { lesson: "text-to-tokens", step: "make-tokeniser", result: "done" } }));
+  expect(saved.steps["text-to-tokens/make-tokeniser"]?.found?.id).toBe(tokeniser.id);
+  return tokeniser.id;
 }
 
 /** Serves the model's saved claim beside the lab's real browser runs, as an older run of the basil task. */

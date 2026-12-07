@@ -16,14 +16,15 @@ import { exportZip } from "./notes-fixture";
 import { models, seedCaptures } from "./outpost-chat-fixture";
 import { digest, fake } from "./thinking-fixture";
 import { fakeSteps } from "./steps-fixture";
-import { runningComparison, savedComparison } from "./learn-lookup-fixture";
+import { runningComparison, savedComparison, savedQwenRun } from "./learn-lookup-fixture";
+import { ownQwenSteps, type OwnQwenStage } from "./own-qwen-fixture";
 import * as workflows from "./workflows-fixture";
 import * as browser from "./browser-fixture";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { overflow, widenText, WIDER } from "./widen-text";
 import { gradingApi, gradingCorpus } from "./grading-fixture";
 import { fineTune } from "./model-tree-fixture";
-import { ASSISTANT, CLAIM, courseRecords, LEARNS, withModelClaim } from "./courses-fixture";
+import { ASSISTANT, CLAIM, courseRecords, courseTokeniser, LEARNS, withModelClaim } from "./courses-fixture";
 
 async function train(request: APIRequestContext) {
   const text = Array.from({ length: 20 }, (_, index) => `Harbour note ${index}. Grey gulls circle the quay.`).join("\n");
@@ -556,6 +557,73 @@ test("keeps own Qwen chat examples, their refusals, template text and saved rows
   expect(wide).toEqual([]);
 });
 
+test("keeps own Qwen training, the held-back comparison and the export's steps within 390 px when text is wider", async ({ page, request }) => {
+  // Steps 4 to 6 and the export need the switch and Qwen's weights, so their answers are the
+  // fixture's (own-qwen-fixture.ts); the examples are saved through the real page. A real
+  // run of every state below was checked at 390 px on a practice lab on 7 December 2026.
+  assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
+  const stage: OwnQwenStage = { training: "running", comparison: "running", export: "running" };
+  await ownQwenSteps(page, stage);
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+  await page.goto("/train/fine-tune?origin=qwen");
+  await page.getByRole("button", { name: "Use the worked example", exact: true }).press("Enter");
+  await page.getByRole("button", { name: "Check examples", exact: true }).press("Enter");
+  await expect(page.getByRole("heading", { name: "All 3 rows can be saved", exact: true })).toBeFocused();
+  await page.getByLabel("I have reviewed every reference answer", { exact: true }).check();
+  await page.getByLabel("Allow private files for this save", { exact: true }).check();
+  await page.getByRole("button", { name: "Save examples", exact: true }).press("Enter");
+  await expect(page.getByText(/^Saved 3 rows/)).toBeVisible();
+  await page.getByLabel("Allow private files for this preparation", { exact: true }).check();
+  await page.getByRole("button", { name: "Prepare examples", exact: true }).press("Enter");
+  await page.getByLabel("Allow private files for this training", { exact: true }).check();
+  await page.getByRole("button", { name: "Start short training", exact: true }).press("Enter");
+  await expect(page.getByRole("table", { name: "Updates so far" })).toBeVisible();
+  await expect(page.getByText(/^Update 3 is done\./)).toBeVisible();
+  await check("own Qwen training, running");
+  stage.training = "completed";
+  await expect(page.getByRole("heading", { name: "Saved run: 12 of 12 updates", exact: true })).toBeFocused({ timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+  await check("own Qwen training saved, its export's merge running");
+  await page.getByLabel("Allow private files for this comparison", { exact: true }).check();
+  await page.getByRole("button", { name: "Compare on held-back rows", exact: true }).press("Enter");
+  await expect(page.getByText("1 rows answered by the base, 0 with the adapter.", { exact: true })).toBeVisible();
+  await check("own Qwen comparison, running");
+  stage.comparison = "completed";
+  stage.export = "completed";
+  await expect(page.getByRole("table", { name: "Replies side by side" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("Verified for Ollama.")).toBeVisible({ timeout: 10_000 });
+  await check("own Qwen comparison saved, with its export checked");
+  expect(wide).toEqual([]);
+});
+
+test("keeps a GPT-2 copy made by earlier GPT-2 code, and its deletion question, within 390 px when text is wider", async ({ page }) => {
+  // No local GPT-2 source is configured in this lab, so the source list is answered here, as
+  // the server lists a copy whose code identity is older (gpt2_assets.py `older_copy`).
+  const asset = "asset_" + "a".repeat(32);
+  const message = "This copy was made by other GPT-2 code than the lab has now, so it can no longer be opened. You can delete it here, then admit the model again.";
+  await page.route("**/api/fine-tuning/gpt2/sources", route => route.fulfill({ json: [{ activation_mode: "review_approved",
+    source_id: "a-local-gpt2-source-with-a-long-name", display_name: "A local GPT-2 model with a rather long display name", effective_private: false,
+    status: "unavailable", asset_id: asset, revision: "a".repeat(64), config_revision: "b".repeat(64), reasons: [{ code: "older_copy", message }],
+    policy_version: "gpt2-local-product-v1", runtime_status: "ready" }] }));
+  await page.route(`**/api/deletions/gpt2-copy/${asset}`, route => route.request().method() === "GET" ? route.fulfill({ json: {
+    kind: "gpt2-copy", id: asset, noun: "GPT-2 copy", files: 12, bytes: 498_000_000, used_by: [], working: null, blocked: false, token: "1.abc", expires_in: 600,
+    items: [{ kind: "GPT-2 copy", id: asset, name: "GPT-2 copy aaaaaaaaaaaa of source a-local-gpt2-source-with-a-long-name (made by earlier code)",
+      path: `gpt2-assets/${asset}`, files: 12, bytes: 498_000_000, used_by: [] }] } }) : route.abort());
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+  await page.goto("/train/fine-tune?origin=local");
+  await page.getByRole("combobox", { name: "Local model source", exact: true }).selectOption("a-local-gpt2-source-with-a-long-name");
+  await expect(page.getByText(message, { exact: true })).toBeVisible();
+  await check("GPT-2 copy made by earlier code");
+  await page.getByRole("button", { name: "Delete this older copy", exact: true }).press("Enter");
+  await expect(page.getByRole("region", { name: "Delete this older GPT-2 copy?" })).toBeVisible();
+  await check("GPT-2 older copy deletion question");
+  expect(wide).toEqual([]);
+});
+
 test("keeps the n-gram set-aside note and the not-available-here state within 390 px when text is wider", async ({ page, request }) => {
   assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
   const model = await countModel(request);
@@ -600,7 +668,7 @@ test("keeps the worked-steps exercise, its progress and a finished run within 39
   expect(wide).toEqual([]);
 });
 
-test("keeps Learn or look up within 390 px when text is wider, before a run, while one runs and with a saved comparison", async ({ page }) => {
+test("keeps Learn or look up within 390 px when text is wider, before a run, while one runs, with a saved comparison and a saved Qwen run", async ({ page }) => {
   await widenText(page);
   await page.setViewportSize({ width: 390, height: 844 });
   const { wide, check } = checker(page);
@@ -620,12 +688,21 @@ test("keeps Learn or look up within 390 px when text is wider, before a run, whi
   await page.getByText("Every setting the run uses").click();
   await page.getByText("Training loss of each model").click();
   await check("/knowledge/learn-or-look-up, a saved comparison with its details open");
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await savedQwenRun(page);
+  await page.goto("/knowledge/learn-or-look-up");
+  await expect(page.getByRole("table", { name: "Qwen answers against snapshot 2", exact: true })).toBeVisible();
+  await page.getByText("Every answer with its exact input", { exact: true }).click();
+  await check("/knowledge/learn-or-look-up, a saved Qwen run with its exact inputs open");
   expect(wide).toEqual([]);
 });
 
 test("keeps the courses, a lesson's steps, feedback, live views, review and the lesson's end within 390 px when text is wider", async ({ page, request }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
+  // The course's own byte-pair tokeniser, its do-it done; then a newer character tokeniser
+  // and run, as a learner's Train tab makes: the lessons still read the course's tokeniser.
+  const tokeniser = await courseTokeniser(request);
   await train(request);
   await widenText(page);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -653,6 +730,7 @@ test("keeps the courses, a lesson's steps, feedback, live views, review and the 
   await check("an order exercise with the right order shown");
   await page.goto(`${course}/tokens-to-numbers?step=4`);
   await expect(main.getByText(/^ID 260 is /)).toBeVisible();
+  await expect(main.locator(".course-vocab").getByRole("link", { name: "Open it", exact: true })).toHaveAttribute("href", `/tokenisers/${tokeniser}`);
   await check("a step with the token ID lookup");
   await page.goto(`${course}/tokens-to-numbers?step=6`);
   await expect(main.getByRole("list", { name: /^The \d+ numbers of row \d+$/ })).toBeVisible();

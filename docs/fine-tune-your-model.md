@@ -116,9 +116,20 @@ local GPT-2 command-line example.
 
 ## Use a supported local GPT-2 model
 
-The local GPT-2 product flow is undergoing final acceptance. Model execution remains
+Local GPT-2 fine-tuning has no valid acceptance at the moment. On 7 December 2026 an
+owner-approved batch of changes (recipe v2 with gradient clipping, the segment probe
+guard, tighter sandbox limits, finishing an interrupted save, deletion of older copies)
+changed the GPT-2 product's source identity from `442880c1…` to
+`672f2ad3948f6c3b457c5858decc25ffe0a64b274a381a22e73cd35172210346`. The acceptance and
+re-acceptance records in `docs/superpowers/handoff/2026-12-03-local-gpt2/` were made
+against the older identity, so they do not cover the code the lab has now; a new
+acceptance run against `672f2ad3…` and its independent review are needed before the
+owner can activate it. Model execution remains
 unavailable without an approval matching the installed execution code, runtime,
-policy and guard in the reviewed environment. An isolated acceptance lab is labelled separately and does
+policy and guard in the reviewed environment. A GPT-2 copy admitted by the older code
+is shown as made by other GPT-2 code and can no longer be opened; **Delete this older
+copy** on the fine-tune page (or its row on Storage, under Other saved records) removes
+it after the usual preview, and the model can then be admitted again. An isolated acceptance lab is labelled separately and does
 not grant approval to your usual lab.
 
 Choose **Supported local pretrained model** in Fine-tune. The original
@@ -153,7 +164,10 @@ rows show what the next-piece objective actually uses.
 This recipe uses CPU FP32, four windows per batch and rank-4 LoRA on the GPT-2
 attention projection named `c_attn`. The original weights stay frozen. Step zero
 has no adapter effect; the fresh AdamW optimiser has not updated anything yet.
-It is a prose-learning experiment, not labelled question-and-answer training.
+Before each update the adapter's gradients are scaled down together if their
+combined size (norm) is over 1.0, the same gradient clipping limit as Train's
+default. The learning rate is the same for every update, with no warm-up and no
+decay. It is a prose-learning experiment, not labelled question-and-answer training.
 
 Choose 1–40 updates, learning rate 0.000001–0.01 and seed 0–2147483647. Defaults
 are three updates, 0.005 and 42. The 900-second attempt includes reopening saved
@@ -161,6 +175,13 @@ states, and does not guarantee that 40 updates fit every dataset. Resource
 refusal or Stop can leave a smaller set of committed saves. Use **Read saved
 states** to see the last committed step, rather than treating transient progress
 as a saved checkpoint.
+
+If the lab stopped while a save was being written, the child shows **Check the
+interrupted save** instead of its saved states. The check only reads. When the
+save's file and its record were both written in full and still check, **Finish
+saving step N** adds that one step to the saved states; it is refused if anything
+changed since the check, and it removes nothing. A save whose record never
+completed cannot be finished, and the lab leaves it as it is.
 
 For a stopped, failed or interrupted child with a verified saved state below its
 original goal, **Continue towards N updates** restores its latest
@@ -239,7 +260,12 @@ removing or replacing these folders can make their saved evidence unavailable;
 it does not switch a child to a different model.
 
 Use the app's run and storage actions. Queued or active runs cannot be deleted
-or moved, and unresolved checkpoint publication blocks those actions too.
+or moved, and unresolved checkpoint publication blocks those actions too. One
+admitted copy or one preparation can be deleted on Storage, under Other saved
+records: the lab refuses while a GPT-2 job or any training run is using the model
+slot, and while a preparation or run made from it is kept. A copy made by an
+earlier version of the lab's GPT-2 code can no longer be opened; the fine-tune page
+says so and offers its deletion.
 Restore an archived child or reconnect its storage before trying to read its
 saved weights. Moving a child's checkpoints is not a self-contained model export:
 its exact base and recorded inputs are still required.
@@ -309,7 +335,9 @@ lab's account and is not writable by group or others.
 ### Turn local GPT-2 training on
 
 This is for the owner, once an acceptance run and its independent review have
-passed for one source identity. The steps follow the review of 6 December 2026.
+passed for one source identity. The steps follow the review of 6 December 2026. No
+acceptance has yet passed for the identity the lab has now (`672f2ad3…`); the reports
+from 6 December name `442880c1…` and cannot be used for a receipt.
 
 1. Unpack the accepted commit into a folder that survives a restart and has no
    symbolic link anywhere in its path (not `/tmp` or `/private/tmp`):

@@ -5,9 +5,10 @@ import { expectEveryControlExplained } from "../../test/explained";
 import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { renderWithApp } from "../../test/render";
 import { LearnLookupLesson } from "./LearnLookupLesson";
-import type { Overview, RunRecord } from "./api";
+import type { Overview, QwenRecord, RunRecord } from "./api";
 import overviewJson from "./testOverview.json";
 import recordJson from "./testRecord.json";
+import qwenRecordJson from "./testQwenRecord.json";
 
 const base = "/api/learn-lookup";
 const overview = overviewJson as unknown as Overview;
@@ -37,7 +38,9 @@ it("opens with nothing trained, the notes, the questions and an empty result", a
   const questions = screen.getByRole("table", { name: "The seven fixed questions" });
   expect(within(questions).getAllByRole("row")).toHaveLength(8);
   expect(screen.getByText("How long it takes has not been measured on this computer yet.", { exact: false })).toBeVisible();
-  expect(screen.getByText("Not present.")).toBeVisible();
+  expect(screen.getByText("The Qwen arms cannot run here yet.")).toBeVisible();
+  expect(screen.getByText("No Qwen run yet")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Run the Qwen arms" })).toBeNull();
   expect(calls.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
   expectEveryControlExplained();
   await expectGlossaryAtFirstUseSoon(document.body);
@@ -147,4 +150,65 @@ it("shows a saved record that cannot be read as an error", async () => {
     message: "This saved comparison could not be read or has changed since it was saved.", hint: "Run the comparison again." } } } });
   renderWithApp(<LearnLookupLesson />);
   expect(await screen.findByText("This saved comparison could not be read or has changed since it was saved.")).toBeVisible();
+});
+
+const qwenRecord = qwenRecordJson as unknown as QwenRecord;
+const qwenSummary = { id: qwenRecord.id, created_at: qwenRecord.created_at, seed: 0, wall_ms: qwenRecord.timing.wall_ms,
+  learning_ms: qwenRecord.learning.trained.wall_ms, base_unchanged: true, right: {}, right_after: {} };
+const qwenReady = { ...overview, qwen: { ...overview.qwen, bundle_present: true, assets: "ready" as const, training_tools: "ready" as const,
+  runnable: true, runs: [qwenSummary], runs_total: 1 } };
+
+it("states the Qwen adapter recipe and the steps the lab still needs, and runs nothing", async () => {
+  const calls = fakeFetch({ [base]: { body: overview } });
+  renderWithApp(<LearnLookupLesson />);
+  expect(await screen.findByRole("heading", { name: "The same comparison on Qwen3-0.6B" })).toBeVisible();
+  expect(screen.getByText(/LoRA rank 8, alpha 16, dropout 0, on q_proj and v_proj in every layer/)).toBeInTheDocument();
+  expect(screen.getByText(/60 updates; each reads all five notes once/)).toBeInTheDocument();
+  expect(screen.getAllByRole("link", { name: "chat model lesson" })[0]).toHaveAttribute("href", "/train/chat-tuning");
+  expect(calls.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+});
+
+it("shows a saved Qwen run: every arm's answers before and after the change, costs, the base fingerprint and exact inputs", async () => {
+  fakeFetch({ [base]: { body: qwenReady }, [`${base}/runs/${qwenRecord.id}`]: { body: qwenRecord } });
+  renderWithApp(<LearnLookupLesson />);
+  const before = await screen.findByRole("table", { name: "Qwen answers against snapshot 1" });
+  expect(within(before).getAllByRole("row")).toHaveLength(8);
+  const after = screen.getByRole("table", { name: "Qwen answers against snapshot 2" });
+  const servers = within(after).getByRole("row", { name: /How many servers does Falcon have\?/ });
+  for (const arm of ["qwen_trained", "qwen_retrieval", "qwen_retrained"] as const) {
+    const row = qwenRecord.after.find(item => item.arm === arm && item.question_id === "servers")!;
+    expect(servers).toHaveTextContent(`“${row.check.read}”`);
+  }
+  const costs = screen.getByRole("table", { name: "Cost of each Qwen arm, measured in this run" });
+  expect(within(costs).getByRole("row", { name: /C\. Qwen3-0\.6B with an adapter/ })).toHaveTextContent("60 updates");
+  expect(screen.getByText(new RegExp(`Base fingerprint \\(SHA-256 of its weights\\) ${qwenRecord.base.sha256_opened.slice(0, 12)}`))).toBeInTheDocument();
+  expect(document.body.textContent).toContain(qwenRecord.before[0]!.answer.rendered_input.split("\n")[0]!);
+  expect(screen.getByRole("table", { name: "Your Qwen runs side by side: right answers of 7" })).toBeVisible();
+  expectEveryControlExplained();
+  await expectGlossaryAtFirstUseSoon(document.body);
+});
+
+it("starts the Qwen arms with seed 0 and offers Stop while they run", async () => {
+  const job = { id: "q1", kind: "qwen", state: "running", stage: "learning", done: null, total: null, started_at: new Date().toISOString(),
+    run_id: null, error: null, seed: 0 };
+  const calls = fakeFetch({ [base]: { body: { ...qwenReady, qwen: { ...qwenReady.qwen, runs: [], runs_total: 0 } } },
+    [`POST ${base}/qwen-runs`]: { status: 202, body: job }, [`${base}/jobs/q1`]: { body: job },
+    [`DELETE ${base}/jobs/q1`]: { body: { ...job, state: "stopping" } } });
+  renderWithApp(<LearnLookupLesson />);
+  fireEvent.click(await screen.findByRole("button", { name: "Run the Qwen arms" }));
+  const stop = await screen.findByRole("button", { name: "Stop the Qwen arms" });
+  expect(screen.getByText(/Training an adapter on snapshot 1’s notes/)).toBeVisible();
+  const post = calls.mock.calls.find(([, init]) => init?.method === "POST")!;
+  expect(String(post[0])).toContain("/qwen-runs");
+  expect(JSON.parse(String(post[1]!.body))).toEqual({ seed: 0 });
+  fireEvent.click(stop);
+  await waitFor(() => expect(calls.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(true));
+});
+
+it("shows why the Qwen arms were refused", async () => {
+  fakeFetch({ [base]: { body: { ...qwenReady, qwen: { ...qwenReady.qwen, runs: [], runs_total: 0 } } },
+    [`POST ${base}/qwen-runs`]: { status: 409, body: { error: { code: "model_slot_busy", message: "Another local model job still holds the model slot.", hint: "Wait for it." } } } });
+  renderWithApp(<LearnLookupLesson />);
+  fireEvent.click(await screen.findByRole("button", { name: "Run the Qwen arms" }));
+  expect(await screen.findByText("Another local model job still holds the model slot.")).toBeVisible();
 });

@@ -40,6 +40,19 @@ BOUND = ('examples_revision', 'permission_revision', 'source_revision', 'guard_r
 STATES = ('completed', 'staged_without_terminal', 'absent')
 
 
+@dataclass(frozen=True)
+class Store:
+    """One staged-record store: its folder, staged kind and the ledger folders it joins."""
+    root: str
+    kind: str
+    ledgers: tuple
+
+
+PREPARATIONS = Store(ROOT_NAME, KIND, ('qwen-prepare-archive', 'qwen-prepare-work'))
+# Own-example training runs (qwen_training), joined with the training ledger.
+TRAINING = Store('qwen-training-runs', 'qwen_examples_training_staged', ('qwen-train-archive', 'qwen-train-work'))
+
+
 def _require(condition):
     if not condition:
         raise ValueError('invalid_qwen_preparation_store')
@@ -76,27 +89,27 @@ def _write_new(folder_fd, name, raw):
         os.close(fd)
 
 
-def _root(data_dir, *, create):
+def _root(data_dir, *, create, store=PREPARATIONS):
     data = HeldDirectory(data_dir)
     try:
         if create:
             try:
-                os.mkdir(ROOT_NAME, 0o700, dir_fd=data.fd)
+                os.mkdir(store.root, 0o700, dir_fd=data.fd)
                 os.fsync(data.fd)
             except FileExistsError:
                 pass
         try:
-            node = os.stat(ROOT_NAME, dir_fd=data.fd, follow_symlinks=False)
+            node = os.stat(store.root, dir_fd=data.fd, follow_symlinks=False)
         except FileNotFoundError:
             return None
         _require(stat.S_ISDIR(node.st_mode) and node.st_uid == os.getuid() and stat.S_IMODE(node.st_mode) == 0o700)
         data.recheck()
     finally:
         data.close()
-    return HeldDirectory(Path(data_dir) / ROOT_NAME)
+    return HeldDirectory(Path(data_dir) / store.root)
 
 
-def stage(data_dir, operation, record, check=lambda: None):
+def stage(data_dir, operation, record, check=lambda: None, store=PREPARATIONS):
     """Publish this operation's record, unavailable, by exclusive folder rename.
 
     Returns the record's revision for the composite terminal. Refuses a record
@@ -108,11 +121,11 @@ def stage(data_dir, operation, record, check=lambda: None):
     _check_record(operation, record)
     raw = canonical(record)
     _require(len(raw) <= MAX_COMBINED_BYTES)
-    staged = dict(version=1, kind=KIND, operation_id=operation['operation_id'],
+    staged = dict(version=1, kind=store.kind, operation_id=operation['operation_id'],
                   operation_revision=digest(operation), preparation_revision=record['revision'],
                   preparation_sha256=hashlib.sha256(raw).hexdigest(), preparation_bytes=len(raw))
     check()
-    root = _root(data_dir, create=True)
+    root = _root(data_dir, create=True, store=store)
     try:
         _require(operation['operation_id'] not in os.listdir(root.fd))
         temporary = '.staging-' + uuid4().hex
@@ -151,7 +164,7 @@ def _read_plain(folder_fd, name, limit):
         os.close(fd)
 
 
-def _read_staged(root, operation_id):
+def _read_staged(root, operation_id, store=PREPARATIONS):
     """The staged pair, checked against itself; None when nothing is staged."""
     from .qwen_ledger_io import decode
     try:
@@ -164,7 +177,7 @@ def _read_staged(root, operation_id):
         staged = decode(_read_plain(folder.fd, STAGED, MAX_STAGED_BYTES))
         _require(set(staged) == {'version', 'kind', 'operation_id', 'operation_revision', 'preparation_revision',
                                  'preparation_sha256', 'preparation_bytes'}
-                 and staged['version'] == 1 and staged['kind'] == KIND and staged['operation_id'] == operation_id
+                 and staged['version'] == 1 and staged['kind'] == store.kind and staged['operation_id'] == operation_id
                  and type(staged['preparation_bytes']) is int and 0 < staged['preparation_bytes'] <= MAX_COMBINED_BYTES)
         raw = _read_plain(folder.fd, RECORD, MAX_COMBINED_BYTES)
         _require(len(raw) == staged['preparation_bytes'] and hashlib.sha256(raw).hexdigest() == staged['preparation_sha256'])
@@ -175,10 +188,10 @@ def _read_staged(root, operation_id):
     return staged, record
 
 
-def _ledger_folder(data_dir, operation_id):
+def _ledger_folder(data_dir, operation_id, store=PREPARATIONS):
     """Where the operation's ledger is now: the archive, else the work folder."""
     found = []
-    for name in ('qwen-prepare-archive', 'qwen-prepare-work'):
+    for name in store.ledgers:
         path = Path(data_dir) / name / operation_id
         try:
             node = os.lstat(path)
@@ -207,7 +220,7 @@ class Joined:
     operation: dict | None = None
 
 
-def read_joined(data_dir, operation_id, check=lambda: None):
+def read_joined(data_dir, operation_id, check=lambda: None, store=PREPARATIONS):
     """Join a staged record with its operation's completed terminal.
 
     ``absent``: nothing staged. ``staged_without_terminal``: staged, but no
@@ -218,18 +231,18 @@ def read_joined(data_dir, operation_id, check=lambda: None):
     from .qwen_ledger_io import read_ledger
     _require(_uuid(operation_id))
     check()
-    root = _root(data_dir, create=False)
+    root = _root(data_dir, create=False, store=store)
     if root is None:
         return Joined(operation_id, 'absent')
     try:
-        found = _read_staged(root, operation_id)
+        found = _read_staged(root, operation_id, store)
     finally:
         root.close()
     if found is None:
         return Joined(operation_id, 'absent')
     staged, record = found
     unjoined = Joined(operation_id, 'staged_without_terminal', staged['preparation_revision'])
-    path = _ledger_folder(data_dir, operation_id)
+    path = _ledger_folder(data_dir, operation_id, store)
     if path is None:
         return unjoined
     try:
@@ -247,9 +260,9 @@ def read_joined(data_dir, operation_id, check=lambda: None):
     return Joined(operation_id, 'completed', staged['preparation_revision'], record, operation)
 
 
-def list_staged(data_dir, check=lambda: None):
-    """Every staged preparation with its join state; identities only, no row text."""
-    root = _root(data_dir, create=False)
+def list_staged(data_dir, check=lambda: None, store=PREPARATIONS):
+    """Every staged record with its join state; identities only, no row text."""
+    root = _root(data_dir, create=False, store=store)
     if root is None:
         return []
     try:
@@ -260,12 +273,16 @@ def list_staged(data_dir, check=lambda: None):
                 if re.fullmatch(r'\.staging-[0-9a-f]{32}', entry.name):
                     # A crash before the exclusive rename: never published.
                     continue
+                if re.fullmatch(r'\.deleting-confirmed-[0-9a-f]{32}', entry.name):
+                    # A confirmed deletion cut short (modellab/deletion.py); emptied
+                    # at start-up and before the next confirmation.
+                    continue
                 _require(_uuid(entry.name))
                 names.append(entry.name)
     finally:
         root.close()
     result = []
     for name in sorted(names):
-        joined = read_joined(data_dir, name, check)
+        joined = read_joined(data_dir, name, check, store)
         result.append(dict(operation_id=name, state=joined.state, preparation_revision=joined.preparation_revision))
     return result

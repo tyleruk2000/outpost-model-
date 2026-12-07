@@ -124,7 +124,7 @@ class ExamplesPage(Strict):
 
 class SetupInfo(Strict):
     import_available:bool
-    preparation_available:Literal[False]=False
+    preparation_available:bool=False
     training_available:Literal[False]=False
     comparison_available:Literal[False]=False
     maximum_upload_bytes:Literal[1048576]=1048576
@@ -134,10 +134,11 @@ class SetupInfo(Strict):
     @classmethod
     def exact_literals(cls,value):
         if isinstance(value,dict):
-            for key in ('preparation_available','training_available','comparison_available'):
+            for key in ('training_available','comparison_available'):
                 if key in value and value[key] is not False:raise ValueError('Capability unavailable')
             for key in ('maximum_upload_bytes','maximum_rows','maximum_training_rows'):
                 if key in value and type(value[key]) is not int:raise ValueError('Literal integer bound required')
+            if 'preparation_available' in value and type(value['preparation_available']) is not bool:raise ValueError('Boolean required')
         return value
 
 

@@ -222,9 +222,10 @@ export interface Lesson {
   /** What the lesson makes in the lab, if anything ("a dataset and a tokeniser"). */
   makes?: string;
   /**
-   * The tokeniser this lesson's live views and computed answers use when the lab holds
-   * one: the newest ready tokeniser of this type and size (the one its do-it step asks
-   * for), even when the newest run reads another. Without one, the usual pick.
+   * The tokeniser this lesson's live views and computed answers use: the one the course's
+   * do-it passed on while it is still ready, else the newest ready tokeniser of this type
+   * and size (the one its do-it step asks for), even when the newest run reads another.
+   * Without one, no other: the steps that read it say what the lesson needs.
    */
   tokeniser?: { type: "char" | "word" | "bpe"; vocab_size: number };
   /**

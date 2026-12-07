@@ -20,6 +20,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { guideHref } from "../guides/guideSlugs";
 import { overviewKey, overviewQuery, readJob, runQuery, startRun, stopJob,
   type ArmId, type Job, type Kind, type Overview, type Question, type Row, type RunRecord, type Summary, type Verdict } from "./api";
+import { QwenPanel } from "./QwenArms";
 import "./learnLookup.css";
 
 export const learnLookupGuide = guideHref("docs/concepts/learn-or-look-up.md");
@@ -56,7 +57,7 @@ export function LearnLookupLesson() {
 
 function Lesson({ overview }: { overview: Overview }) {
   const client = useQueryClient();
-  const [jobId, setJob] = useState(overview.active?.id ?? "");
+  const [jobId, setJob] = useState(overview.active?.kind !== "qwen" ? overview.active?.id ?? "" : "");
   const [chosen, setChosen] = useState("");
   // A run started here takes focus to its Stop button: the pressed button is disabled while it runs.
   const [startedHere, setStartedHere] = useState("");
@@ -559,25 +560,4 @@ function LossCharts({ record }: { record: RunRecord }) {
       { name: "Base retrained, snapshot 2", points: points(record.models.retrained.training?.losses), colour: 4, dash: "2 3" },
     ]} references={[{ y: Math.log(vocab), label: `ln ${vocab}` }]} />
   </details>;
-}
-
-function QwenPanel({ overview }: { overview: Overview }) {
-  const q = overview.qwen;
-  return <section className="kb-panel" aria-labelledby="ll-qwen">
-    <h2 id="ll-qwen">The same comparison on Qwen3-0.6B</h2>
-    <p>The fair version uses one real pretrained model, the float Qwen3-0.6B bundle, for B, C and D. Those arms are not built: this page
-      runs only the small models above, whether or not the bundle is in this lab.</p>
-    <dl className="ll-recipe">
-      <div><dt>Bundle in this lab</dt><dd>{q.bundle_present ? "Present (copied in by the chat-tuning lesson; its files are checked when that lesson uses them)." : "Not present."}</dd></div>
-      <div><dt>Can run here</dt><dd>No. Answering knowledge-base questions with Qwen in float, and continued pretraining of Qwen on notes, need code
-        in the chat-tuning lesson’s worker, whose files are pinned by reviewed evidence and change only after a review.</dd></div>
-    </dl>
-    <ol className="ll-steps">
-      <li>{q.bundle_present ? "Done: the bundle is in this lab." : <>Bring the bundle in on the <Link to="/train/chat-tuning">chat model lesson</Link>: start Model lab with
-        {" "}<code>MODELLAB_QWEN3_SOURCE</code> set to the folder holding it and press <em>Use a verified local copy</em>, or use that
-        page’s owner-approved <em>Download the training model</em>. <GlossaryTerm term="Revision">Revision</GlossaryTerm> <code>{short(q.revision)}</code>.</>}</li>
-      <li>Add the Qwen answer and continued-pretraining steps to the chat-tuning worker (listed for the next review of the pinned files).</li>
-      <li>Build the Qwen arms into this lesson on those steps, asking the same questions. Until then, the comparison runs only the small models above.</li>
-    </ol>
-  </section>;
 }

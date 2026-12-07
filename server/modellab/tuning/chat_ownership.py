@@ -272,10 +272,30 @@ def _gpt2_jobs(data, budget):
 
 
 def _qwen_prepare_jobs(data, data_dir, budget):
-    if not _present(data, 'qwen-prepare-work'):
+    from modellab.fine_tuning.qwen_admission import ROOTS, inspect_prepare_work
+    if not any(_present(data, name) for name in ROOTS):
         return
-    from modellab.fine_tuning.qwen_admission import inspect_prepare_work
+    # Preparation, own-examples training and held-back evaluation folders.
     inspect_prepare_work(data, data_dir, budget)
+
+
+_EXPORT_JOB = re.compile(r'export-[0-9a-f]{32}\Z')
+
+
+def _export_jobs(data, budget):
+    """Chat model export children (merge, convert, reference check).
+
+    The job folder is made before the child starts, so a folder with no
+    confirmed supervisor receipt may still hold a running child: refuse.
+    """
+    if not _present(data, 'chat-export-jobs'):
+        return
+    with _opened(data, 'chat-export-jobs', directory=True) as root:
+        for name in _entries(root, budget):
+            if not _EXPORT_JOB.fullmatch(name):
+                raise ValueError('Unexpected managed entry')
+            with _opened(root, name, directory=True) as job:
+                _receipt(job, budget)
 
 
 def assert_jobs_settled(data_dir):
@@ -293,6 +313,7 @@ def assert_jobs_settled(data_dir):
             _chat_jobs(data, budget)
             _gpt2_jobs(data, budget)
             _qwen_prepare_jobs(data, data_dir, budget)
+            _export_jobs(data, budget)
     except (OSError, ValueError, TypeError, RecursionError) as error:
         raise LabError(
             'chat_ownership_unresolved',

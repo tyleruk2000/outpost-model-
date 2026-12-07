@@ -1,12 +1,14 @@
 """Read a chat lesson step's export folder, and import its checked GGUF into Ollama on request.
 
-The export has three steps, run as commands today (docs/export-for-ollama.md):
+The export has three steps (docs/export-for-ollama.md). The first two run from the app
+as guarded children (tuning/chat_export_jobs.py) or as commands in Terminal:
 
 1. merge  (examples/standard_tools/chat_export/merge.py)     -> variants/  two FP32 copies
 2. convert (chat_export/convert.py, then chat_export/reference.py) -> gguf/  two F16 GGUF files
 3. import (this module, only when the person presses Import)   -> one model in their Ollama
 
-Every step writes into ``<data>/chat-export/<run>/step-<n>/``. Reading the status opens
+Every step writes into ``<data>/chat-export/<run>/step-<n>/`` for a chat lesson run, or
+``<data>/qwen-export/<run>/step-<n>/`` for an own-examples run (``root``). Reading the status opens
 no model, runs nothing and contacts nothing: it reads the receipts each step wrote and
 checks the files' sizes against them.
 
@@ -35,6 +37,10 @@ from modellab.errors import LabError
 from modellab.knowledge.ollama_transport import endpoint
 
 ROOT_NAME = 'chat-export'
+OWN_ROOT = 'qwen-export'
+# Each export root and the run IDs it holds: chat lesson runs, own-examples runs.
+ROOTS = {ROOT_NAME: re.compile(r'[0-9a-f]{6,64}'),
+         OWN_ROOT: re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')}
 STEPS = (0, 1, 4, 8, 12)
 OUTTYPE = 'f16'
 CREATE_SECONDS = 600
@@ -64,11 +70,12 @@ def _toolchain():
     return module
 
 
-def folder(data_dir, run_id, step) -> Path:
+def folder(data_dir, run_id, step, root=ROOT_NAME) -> Path:
     """The one export folder for a saved step."""
-    if not re.fullmatch(r'[0-9a-f]{6,64}', run_id) or step not in STEPS:
+    if (root not in ROOTS or type(run_id) is not str or not ROOTS[root].fullmatch(run_id)
+            or step not in STEPS):
         raise LabError('chat_export_step', 'That run or saved step has no export.', status=404)
-    return Path(data_dir) / ROOT_NAME / run_id / f'step-{step}'
+    return Path(data_dir) / root / run_id / f'step-{step}'
 
 
 def _json(path):
@@ -203,14 +210,14 @@ def no_import():
         _import_lock.release()
 
 
-def saved_exports(data_dir):
+def saved_exports(data_dir, root_name=ROOT_NAME):
     """Every export folder on disk, as (run id, step), whatever state its steps are in."""
-    root = Path(data_dir) / ROOT_NAME
+    root = Path(data_dir) / root_name
     found = []
     if not root.is_dir() or root.is_symlink():
         return found
     for run in sorted(root.iterdir()):
-        if not re.fullmatch(r'[0-9a-f]{6,64}', run.name) or run.is_symlink() or not run.is_dir():
+        if not ROOTS[root_name].fullmatch(run.name) or run.is_symlink() or not run.is_dir():
             continue
         for step in STEPS:
             place = run / f'step-{step}'
@@ -219,18 +226,22 @@ def saved_exports(data_dir):
     return found
 
 
-def model_name(run_id, step):
+def model_name(run_id, step, root=ROOT_NAME):
     """The fixed name the import would create."""
+    if root == OWN_ROOT:
+        return f'modellab-own-{run_id}-step{step}:{OUTTYPE}'
     return f'modellab-chat-{run_id}-step{step}:{OUTTYPE}'
 
 
-def commands(data_dir, run_id, step):
+def commands(data_dir, run_id, step, root=ROOT_NAME, adapter=None):
     """The exact commands for each step, with this step's folder filled in."""
-    base = folder(data_dir, run_id, step)
+    base = folder(data_dir, run_id, step, root)
     python = 'examples/standard_tools/.venv/bin/python -I'
+    if adapter is None:
+        adapter = Path(data_dir) / 'runs' / run_id / 'checkpoints' / f'step_{step}.pt'
     return {
         'merge': (f'{python} examples/standard_tools/chat_export/merge.py --base "$bundle" '
-                  f'--adapter "{Path(data_dir) / "runs" / run_id / "checkpoints" / f"step_{step}.pt"}" '
+                  f'--adapter "{adapter}" '
                   f'--out "{base / "variants"}" --inputs server/modellab/tuning/authored_chat_inputs.json '
                   '--policy runtime/chat_tuning/policy.json --cases alder-crates hazel-colour rowan-lamps '
                   'aspen-paraphrase spruce-absent larch-citation'),
@@ -246,9 +257,9 @@ def commands(data_dir, run_id, step):
     }
 
 
-def status(data_dir, run_id, step):
+def status(data_dir, run_id, step, root=ROOT_NAME, adapter=None):
     """Everything the export screen shows for one saved step. Reads receipts only."""
-    base = folder(data_dir, run_id, step)
+    base = folder(data_dir, run_id, step, root)
     merge = _merge(base)
     if merge.get('state') == 'ready' and merge['step'] != step:
         merge = {'state': 'invalid', 'reason': 'The merged copies were made from a different saved step.'}
@@ -259,19 +270,20 @@ def status(data_dir, run_id, step):
     return {'run_id': run_id, 'step': step, 'folder': str(base), 'tools': _tools(), 'merge': merge,
             'convert': convert, 'reference': reference, 'ollama_check': check,
             'verified': reference['state'] == 'ready' and check['state'] == 'ready',
-            'ollama': {'available': ollama_binary() is not None, 'name': model_name(run_id, step),
+            'ollama': {'available': ollama_binary() is not None, 'name': model_name(run_id, step, root),
                        'imported': imported},
-            'commands': commands(data_dir, run_id, step)}
+            'commands': commands(data_dir, run_id, step, root, adapter)}
 
 
-def modelfile(licence_text, run_id, step, toolchain, variant='merged'):
+def modelfile(licence_text, run_id, step, toolchain, variant='merged', root=ROOT_NAME):
     """The Modelfile text: the GGUF, the template, fixed parameters, the licence and a change notice.
 
     The Modelfile is written to the step's ``ollama/`` folder and names the GGUF by a
     path relative to itself, which Ollama's Modelfile reference allows, so a data
     folder whose path has spaces needs no quoting."""
     lines = [
-        (f'# Qwen3-0.6B (Apache-2.0) changed by Model lab: the LoRA adapter from run {run_id}, step {step},'
+        (f'# Qwen3-0.6B (Apache-2.0) changed by Model lab: the LoRA adapter from '
+         f'{"own-examples run" if root == OWN_ROOT else "run"} {run_id}, step {step},'
          if variant == 'merged' else '# Qwen3-0.6B (Apache-2.0), saved again by Model lab with no adapter (the base copy),'),
         (f'# merged into the weights, then converted to GGUF {OUTTYPE.upper()} with llama.cpp {toolchain["tag"]}'
          if variant == 'merged' else f'# converted to GGUF {OUTTYPE.upper()} with llama.cpp {toolchain["tag"]}')
@@ -318,36 +330,36 @@ def installed_names():
     return {row.split()[0] for row in rows if row.strip()}
 
 
-def _checked_file(data_dir, run_id, step):
-    current = status(data_dir, run_id, step)
+def _checked_file(data_dir, run_id, step, root=ROOT_NAME):
+    current = status(data_dir, run_id, step, root)
     if current['reference']['state'] != 'ready':
         raise LabError('chat_export_unchecked', 'This step has no checked GGUF file yet.',
                        'Run the merge, convert and reference steps first.', status=409)
-    base = folder(data_dir, run_id, step)
+    base = folder(data_dir, run_id, step, root)
     name = f'merged-{OUTTYPE}.gguf'
     return current, base / 'gguf' / name, current['convert']['files'][name]
 
 
-def preview(data_dir, run_id, step):
+def preview(data_dir, run_id, step, root=ROOT_NAME):
     """What Import would do, without doing it. Reads ``ollama list`` to find a name collision."""
-    current, gguf, info = _checked_file(data_dir, run_id, step)
-    name = model_name(run_id, step)
+    current, gguf, info = _checked_file(data_dir, run_id, step, root)
+    name = model_name(run_id, step, root)
     exists = name in installed_names()
     _, host = _ollama_env()
-    licence = Path(folder(data_dir, run_id, step)) / 'variants' / 'merged-fp32' / 'LICENSE'
+    licence = Path(folder(data_dir, run_id, step, root)) / 'variants' / 'merged-fp32' / 'LICENSE'
     text = licence.read_text(encoding='utf-8') if licence.is_file() else ''
     return {'name': name, 'exists': exists, 'host': host, 'gguf': str(gguf), 'bytes': info['bytes'],
             'sha256': info['sha256'], 'remove': f'ollama rm {name}',
-            'modelfile': modelfile(text, run_id, step, current['convert']['toolchain'])}
+            'modelfile': modelfile(text, run_id, step, current['convert']['toolchain'], root=root)}
 
 
-def run_import(data_dir, run_id, step, *, name, sha256, record=True):
+def run_import(data_dir, run_id, step, *, name, sha256, record=True, root=ROOT_NAME):
     """Add the checked GGUF to the person's Ollama under the previewed name. Never overwrites."""
     if not _import_lock.acquire(blocking=False):
         raise LabError('ollama_import_busy', 'Another import is still running.', 'Wait for it to finish.', status=409)
     _importing.set()
     try:
-        plan = preview(data_dir, run_id, step)
+        plan = preview(data_dir, run_id, step, root)
         if name != plan['name'] or sha256 != plan['sha256']:
             raise LabError('ollama_import_changed', 'The export changed since the preview.',
                            'Preview the import again.', status=409)
@@ -357,7 +369,7 @@ def run_import(data_dir, run_id, step, *, name, sha256, record=True):
         if _sha256(plan['gguf']) != sha256:
             raise LabError('chat_export_changed', 'The GGUF file no longer matches its receipt.',
                            'Run the convert step again.', status=409)
-        target = folder(data_dir, run_id, step) / 'ollama'
+        target = folder(data_dir, run_id, step, root) / 'ollama'
         target.mkdir(exist_ok=True)
         (target / 'Modelfile').write_text(plan['modelfile'], encoding='utf-8')
         started = time.monotonic()

@@ -1092,7 +1092,7 @@ and portable dataset export.
 | [Model microscope](http://127.0.0.1:8321/microscope) | Open one saved step of a run and choose a view from an index grouped by question: its stages, architecture (with each block's feed-forward layer drawn to scale), saved tensors, training data and targets, token frequencies, embedding maps, a prompt and the training debugger. |
 | [Chat](http://127.0.0.1:8321/chat) | Send a message, inspect an actual token decision, read the reply's generation speed and follow its retained input through a saved model. It asks before clearing the conversation. |
 | [Embeddings](http://127.0.0.1:8321/embeddings) | Prepare a searchable corpus, train a scratch encoder, inspect real attention and pooling, replay an update, and compare saved passage rankings. [Corpus lesson](docs/embedding-lab.md) · [Encoder lesson](docs/embedding-training.md) |
-| [Knowledge-base lab](http://127.0.0.1:8321/knowledge) | Inspect word or vector search, compare answers with and without passages, and reopen the exact saved evidence. [Falcon exercise](docs/knowledge-base-lab.md). **Thinking on and off** asks an installed local Ollama model one fixed question with thinking on and then off, and saves both runs; it needs Ollama. **Can a small model learn to show its working?** trains the lab's Tiny GPT on the CPU on sums written as answers only, as worked steps and as dots, and checks each on held-back sums; it needs nothing extra. [Thinking models](docs/concepts/thinking-models.md). **Learn or look up** asks the same seven questions about five short notes of a small GPT trained on the notes and of the same base given the best-matching note in its input, then changes one note and asks again; it trains on the CPU in several minutes and needs nothing extra. Its Qwen3-0.6B arms are not built. [Learn or look up](docs/concepts/learn-or-look-up.md) |
+| [Knowledge-base lab](http://127.0.0.1:8321/knowledge) | Inspect word or vector search, compare answers with and without passages, and reopen the exact saved evidence. [Falcon exercise](docs/knowledge-base-lab.md). **Thinking on and off** asks an installed local Ollama model one fixed question with thinking on and then off, and saves both runs; it needs Ollama. **Can a small model learn to show its working?** trains the lab's Tiny GPT on the CPU on sums written as answers only, as worked steps and as dots, and checks each on held-back sums; it needs nothing extra. [Thinking models](docs/concepts/thinking-models.md). **Learn or look up** asks the same seven questions about five short notes of a small GPT trained on the notes and of the same base given the best-matching note in its input, then changes one note and asks again; it trains on the CPU in several minutes and needs nothing extra. Its Qwen3-0.6B arms ask the same questions of the chat model lesson's verified Qwen copy alone, with the best note in its input, and with an adapter trained on the notes, in their own sandboxed process; they need that copy set up and the chat lesson's training tools ready (Train, Fine-tune a chat model, which runs on macOS only). [Learn or look up](docs/concepts/learn-or-look-up.md) |
 | [Agents lab](http://127.0.0.1:8321/agents) | Run a fixed workflow, a tool-use loop, ReAct and plan-then-execute with an installed local Ollama model, read each run step by step and the context of every call; a second tab splits a task between a planner, workers and a judge; a third, **Workflows**, runs prompt chaining, routing, parallel sections and votes, an evaluator loop and an approval point beside one call and the agents, and its **Durable steps** lesson interrupts a run and resumes it from a journal to show which calls were replayed and that the write happened once (a run left running when the lab stopped can be resumed too); a fourth, **Browser agent**, gives a model a goal on a small authored shop seen through a simulated browser (no network), shows each page as the model reads it and each action with the host's verdict, stops for approval before an order and checks the outcome on the shop's own state; a fixed script runs it without a model. Any saved run is deleted beside it after a preview. [Agents](docs/concepts/agents.md), [Agentic workflows](docs/concepts/agentic-workflows.md), [Designing an agentic workload](docs/concepts/designing-an-agentic-workload.md), [What runs this in real work](docs/concepts/what-runs-this-in-real-work.md), [Browser agents](docs/concepts/browser-agents.md), [the Airflow example](docs/airflow-pipeline.md) |
 | [Outpost recorder](http://127.0.0.1:8321/recorder) | Ask a separate offline Outpost a question, inspect the messages sent to local Ollama and compare the reply with Outpost’s citations. [Setup and experiments](docs/outpost-recorder.md) |
 | [Learning path](http://127.0.0.1:8321/learn) and [Guides](http://127.0.0.1:8321/guides) | Learn from saved checkpoints and read these documents in the app, including the exercises and their hints. |
@@ -1296,15 +1296,22 @@ See the [reference guide](docs/resources.md#visual-learning-library).
    judgement coverage. No live Outpost model is replaced.
 5. **Tuning lab.** Partly built. **Fine-tune a saved model** continues a lab GPT on
    new text. **Fine-tune a chat model** trains a LoRA adapter on Qwen3-0.6B with fixed
-   authored examples and needs the model files. Local GPT-2 fine-tuning waits for its
-   acceptance to be re-run and for the owner to activate it. The code for your own
-   Qwen chat examples is in the tree but nothing in the app uses it yet. Exporting a
-   tuned chat model to Ollama: merging the adapter into a full copy and converting it to
-   a GGUF file are Terminal commands (`examples/standard_tools/chat_export/`, with a
-   pinned llama.cpp checkout in the git-ignored `tools/llama.cpp`) until locked-file
-   changes add an export role; the lesson page shows each step's checks and has a
-   previewed **Import into Ollama** button, verified against a separate temporary Ollama
-   and with fakes, not yet against your own Ollama store.
+   authored examples and needs the model files. Local GPT-2 fine-tuning has no valid
+   acceptance: its source identity changed on 7 December 2026 to `672f2ad3…`, so the
+   acceptance records in `docs/superpowers/handoff/2026-12-03-local-gpt2/` describe older
+   code, and it stays off until a new acceptance run is done, independently reviewed and
+   activated by the owner. GPT-2 copies made by the older code can no longer be opened and
+   can be deleted from the fine-tune page or Storage. **Own chat examples for Qwen**
+   checks and saves your examples; preparing, a short training, a comparison on the
+   held-back rows and the export run only in a practice lab the owner switches on
+   (`MODELLAB_QWEN_PREPARATION=1`, off by default). Exporting a tuned chat model to
+   Ollama: Merge, Convert and the reference check are buttons on the lesson page, each
+   one guarded process, or the same Terminal commands
+   (`examples/standard_tools/chat_export/`, with a pinned llama.cpp checkout in the
+   git-ignored `tools/llama.cpp`); the previewed **Import into Ollama** button was
+   verified against a separate temporary Ollama and with fakes, not yet against your own
+   Ollama store. Saving on Stop in the chat lesson is not built: the save steps are fixed
+   by the lesson's measured recipe.
 6. **Knowledge-base lab.** Compare word, scratch-encoder and verified local
    MiniLM retrieval, plus native or local Ollama answers on manually imported documents. Hybrid search,
    reranking and adaptation comparisons remain future work.

@@ -10,6 +10,8 @@ export interface StepRecord {
   done: boolean;
   missed: boolean;
   at: string;
+  /** A passed do-it: what its check found (`CheckResult.found`), by kind and ID. */
+  found?: { kind: string; id: string };
 }
 
 /** `server/modellab/courses/progress.py` `read`. */
