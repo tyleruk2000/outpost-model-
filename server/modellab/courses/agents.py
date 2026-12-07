@@ -33,7 +33,8 @@ def _sent(messages: list[dict], keep: str) -> int:
 @router.post("/agent-loop")
 def agent_loop(body: LoopRequest, request: Request) -> dict:
     """A saved browser run's actions, each with the page it was chosen on, and the size of
-    the request the lab's agent loop sends before each model call: the messages are rebuilt
+    the request the lab's agent loop sends before each model call (a person's approved click
+    is not the loop's, so it is left out): the messages are rebuilt
     as `browser_runs.agent` builds them (instructions, task and first page, then each action
     and what came back) and measured with its own `_messages_to_send`, with every page sent
     and with only the latest page. A fixed script sends nothing, so for one these are what
@@ -43,6 +44,9 @@ def agent_loop(body: LoopRequest, request: Request) -> dict:
     if record.get("kind") != "browser":
         raise LabError("courses_not_browser_run", "This saved agents lab run is not a browser-agent run.",
                        "Choose a run from the Browser agent tab.", status=409)
+    if record.get("state") == "running" or not (record.get("browser") or {}).get("pages"):
+        raise LabError("courses_run_going", "This browser run is still going, so its steps are not all saved yet.",
+                       "Wait for it to end, then open this step again.", status=409)
     flow, settings = record["browser"], record.get("settings") or {}
     pages = flow["pages"]
     first = f"Task: {record['task']['goal']}\n\nThe browser shows:\n"
@@ -51,8 +55,8 @@ def agent_loop(body: LoopRequest, request: Request) -> dict:
     every, latest = [_sent(messages, "all")], [_sent(messages, "last")]
     steps, page = [], 0
     for step in record["steps"]:
-        if step.get("kind") != "tool":
-            continue
+        if step.get("kind") != "tool" or step.get("role") == "person":
+            continue  # A person's approval is done after the loop ended: no request follows it.
         steps.append({"index": step["index"], "call": step.get("call"), "tool": step["tool"], "arguments": step["arguments"],
                       "verdict": step["verdict"], "detail": step["detail"], "from": step["from"], "to": step["to"],
                       "page": pages[page]})

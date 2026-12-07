@@ -138,3 +138,68 @@ def test_the_courses_basil_message_reaches_confirm_order_with_ten_watering_cans(
     assert made["results"][3]["detail"] == "Added 10 × Watering can, 5 litres to the basket."
     assert made["results"][-1]["from"] == "/confirm" and note["actions"][-1]["says"] == "Confirm order"
     assert made["check"]["passed"] is False and made["page"]["address"] == "/confirm"
+
+
+class _Replay:
+    """Enough of a `Run` for `browser_runs.agent`: each model call returns the next of `actions` as a tool
+    request (then a reply with none), and the characters of message text the loop sent are kept."""
+
+    def __init__(self, actions, keep):
+        import threading
+        self.actions, self.sent = list(actions), []
+        self.settings = {"keep": keep, "warn": True, "several": "first"}
+        self.record = {"browser": {"pages": []}, "steps": [], "calls": []}
+        self.lock, self.stop = threading.Lock(), threading.Event()
+
+    def clock(self):
+        return 0
+
+    def save(self):
+        pass
+
+    def call(self, role, messages, tools):
+        self.sent.append(sent_text(messages))
+        self.record["calls"].append({"n": len(self.record["calls"]) + 1})
+        if not self.actions:
+            return {"content": "Done."}
+        tool, arguments = self.actions.pop(0)
+        return {"content": "", "tool_calls": [{"function": {"name": tool, "arguments": arguments}}]}
+
+
+def test_agent_loop_sizes_are_what_the_real_agent_loop_sends_for_the_same_actions(lab):
+    """Not rebuilt here: `browser_runs.agent` itself runs the script's actions, as a model's tool requests,
+    and what it sends to the model each time is measured."""
+    run_id = script_run(lab, "open-watering-can")
+    data = lab.client.post("/api/courses/agent-loop", json={"run_id": run_id}).json()
+    actions = [(step["tool"], step["arguments"]) for step in data["steps"]]
+    for keep, sizes in (("all", data["sizes"]["every_page"]), ("last", data["sizes"]["latest_page"])):
+        run = _Replay(actions, keep)
+
+        class Quiet(browser_runs.Session):
+            def save_state(self):
+                pass
+
+        browser_runs.agent(run, Quiet(run, browser.Browser(address="/")), browser_runs.task("open-watering-can"))
+        assert run.sent == sizes, keep
+    assert data["sizes"] == {"every_page": [979, 1255, 1644], "latest_page": [979, 920, 1142]}
+
+
+def test_agent_loop_counts_only_what_the_loop_did_and_refuses_a_run_still_going(lab):
+    """An approved order's click is the person's, after the loop ended: it is a step of the run but no request
+    follows it. A run whose record does not yet hold its pages is refused in words, not with a crash."""
+    from modellab.agents import store
+
+    run_id = script_run(lab, "order-tomato")
+    decided = lab.client.post(f"/api/agents/runs/{run_id}/approval", json={"approve": True})
+    assert decided.status_code == 200, decided.text
+    data = lab.client.post("/api/courses/agent-loop", json={"run_id": run_id}).json()
+    script = browser_runs.task("order-tomato")["script"]
+    assert len(data["steps"]) == len(script) and len(data["sizes"]["every_page"]) == len(script) + 1
+    assert data["steps"][-1]["verdict"] == "needs_approval"
+
+    record = store.load_record(lab.data_dir, run_id)
+    record.update(id="1" * 32, state="running")
+    del record["browser"]
+    store.save_record(lab.data_dir, record)
+    refused = lab.client.post("/api/courses/agent-loop", json={"run_id": "1" * 32})
+    assert (refused.status_code, refused.json()["error"]["code"]) == (409, "courses_run_going")
