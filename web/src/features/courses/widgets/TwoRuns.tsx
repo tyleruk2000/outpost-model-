@@ -14,10 +14,11 @@ import { tokenisersQuery } from "../../tokenisers/queries";
 import { TOKENISER_TYPES } from "../labData";
 import { runLosses } from "../runLosses";
 
-/** The settings set side by side, in the order a run's form gives them. */
+/** The settings set side by side, in the order a run's form gives them: every one that changes what training does or how its losses are measured (how often a run evaluates or saves does not). */
 const SETTINGS: readonly (readonly [key: string, label: string])[] = [
   ["steps", "Updates"], ["n_embd", "Width"], ["n_layer", "Layers"], ["n_head", "Heads"], ["block_size", "Context"], ["batch_size", "Batch"],
-  ["learning_rate", "Learning rate"], ["warmup_steps", "Warm-up"], ["dropout", "Dropout"], ["weight_decay", "Weight decay"], ["seed", "Seed"],
+  ["learning_rate", "Learning rate"], ["warmup_steps", "Warm-up"], ["dropout", "Dropout"], ["weight_decay", "Weight decay"],
+  ["grad_clip", "Gradient clipping"], ["sampling", "Batches drawn"], ["seed", "Seed"], ["eval_iters", "Evaluation batches"],
   ["dataset_id", "Dataset"], ["tokeniser_id", "Tokeniser"],
 ];
 

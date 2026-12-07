@@ -29,7 +29,8 @@ export async function computeAnswer(compute: Compute, lab: CourseLab, signal?: A
   if (compute.kind === "adapter-numbers") {
     const lesson = await readLessonTree(signal);
     const [outputs, inputs] = lesson.tree.layer.shape;
-    return { value: lesson.tree.recipe.rank * (outputs + inputs), source: `${lesson.tree.layer.name}, ${outputs} × ${inputs}, rank ${lesson.tree.recipe.rank}. ${treeSource(lesson)}` };
+    return { value: lesson.tree.recipe.rank * (outputs + inputs), // Fill ends the source with its own full stop.
+    source: `${lesson.tree.layer.name}, ${outputs} × ${inputs}, rank ${lesson.tree.recipe.rank}. ${treeSource(lesson).replace(/\.$/, "")}` };
   }
   if (needOf(compute) === "run") {
     if (!run) throw new Error("missing run");
