@@ -72,7 +72,7 @@ export function encode(tokeniser: TokeniserInfo, text: string, signal?: AbortSig
 
 /** The run's next-token chances after `prompt`, at `temperature` (and keeping the `topK` likeliest, if given), from its latest saved step. */
 export function odds(run: RunInfo, prompt: string, temperature = 1, signal?: AbortSignal, topK: number | null = null) {
-  return api.post<InspectResult>("/api/inspect", { run_id: run.id, text: prompt, parts: ["odds"], temperature, ...(topK === null ? {} : { top_k: topK }) }, { signal });
+  return api.post<InspectResult>("/api/inspect", { run_id: run.id, step: savedStep(run), text: prompt, parts: ["odds"], temperature, ...(topK === null ? {} : { top_k: topK }) }, { signal });
 }
 
 /** The prompt as the run reads it: the tokens kept (cut to its context) and whether it was cut. */
@@ -87,19 +87,27 @@ export function allTokens(run: RunInfo, text: string, signal?: AbortSignal) {
 
 export const contextLength = (run: RunInfo) => Number(run.config.block_size);
 
+/**
+ * The run's latest saved step as the lab's list of runs last reported it (null: the
+ * server's latest). The widgets name it in every reading, so a run still training cannot
+ * save a newer step between two readings that are compared, and the caption's "as saved
+ * after update N" is the step every number came from.
+ */
+export const savedStep = (run: RunInfo): number | null => (run.steps_available ?? run.checkpoints).at(-1) ?? null;
+
 /** The run's next-token chances for a prompt given as token IDs (used as they are), from its latest saved step. */
 export function oddsOfIds(run: RunInfo, ids: readonly number[], signal?: AbortSignal) {
-  return api.post<InspectResult>("/api/inspect", { run_id: run.id, ids, parts: ["odds"] }, { signal });
+  return api.post<InspectResult>("/api/inspect", { run_id: run.id, step: savedStep(run), ids, parts: ["odds"] }, { signal });
 }
 
 /** The rows of the run's embedding table for these token IDs, from its latest saved step (`embeddings.token`). */
 export function embeddingRows(run: RunInfo, ids: readonly number[], signal?: AbortSignal) {
-  return api.post<InspectResult>("/api/inspect", { run_id: run.id, ids, parts: ["embeddings"] }, { signal });
+  return api.post<InspectResult>("/api/inspect", { run_id: run.id, step: savedStep(run), ids, parts: ["embeddings"] }, { signal });
 }
 
 /** The tokens whose embedding rows point most nearly the same way as `id`'s, at the run's latest saved step. */
 export function nearest(run: RunInfo, id: number, k: number, signal?: AbortSignal) {
-  return api.post<Neighbour[]>(`/api/runs/${encodeURIComponent(run.id)}/neighbours`, { token_id: id, k }, { signal });
+  return api.post<Neighbour[]>(`/api/runs/${encodeURIComponent(run.id)}/neighbours`, { token_id: id, k, step: savedStep(run) }, { signal });
 }
 
 /** Every update the run recorded: its loss and learning rate among them. */

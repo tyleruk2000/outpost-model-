@@ -52,12 +52,14 @@ describe("the context window, on the learner's own text and model", () => {
   // 100 tokens of text and a window of 64: the first 36 are never read.
   const tokens = Array.from({ length: 100 }, (_, index) => ({ id: 100 + index, text: `t${index} ` }));
   const read: number[][] = [];
+  const steps: unknown[] = [];
   const odds = (top: number) => ({ raw: [{ id: top, text: ` w${top}`, logit: 2, prob: 0.3 }, { id: 32, text: " ", logit: 1, prob: 0.1 }], adjusted: [] });
   const routes: Routes = {
     [`POST /api/runs/${FAKE_RUN.id}/encode`]: { body: { tokens, unknown: [] } },
     "POST /api/inspect": init => {
       const ids: number[] = JSON.parse(String(init!.body)).ids;
       read.push(ids);
+      steps.push(JSON.parse(String(init!.body)).step);
       const kept = ids.slice(-64);
       return { body: { tokens: kept.map(id => ({ id, text: `t${id - 100} ` })), arch: { vocab_size: 300, block_size: 64 }, truncated: ids.length > 64, unknown: [], position: kept.length - 1,
         odds: odds(kept[0]! === 136 ? 7 : kept[0]!) } };
@@ -83,6 +85,9 @@ describe("the context window, on the learner's own text and model", () => {
     expect(await screen.findByText(/^Different from the chances with nothing dropped: a token it read is gone\./)).toHaveTextContent(
       "Its top token is now “ w137” at 30.0%; with nothing dropped it was “ w7” at 30.0%.");
     expect(screen.getByRole("list", { name: /five likeliest next tokens with 37 dropped/ })).toBeVisible();
+    // Every reading names the run's latest saved step, so a run still training cannot save a
+    // new step between two readings and make them differ for that reason alone.
+    expect(new Set(steps)).toEqual(new Set([500]));
     expectEveryControlExplained();
     // The answer is the text's tokens less the context: 36.
     await answer("37");
