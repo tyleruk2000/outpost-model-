@@ -266,9 +266,15 @@ def publication_work(tmp_path,monkeypatch,responses):
     journal.append('fault-run',binding);journal.append('corrupt-restored',{'original':{}})
     prefix={'0':{'revision':'a'},'1':{'revision':'b'}}
     calls=[];servers=[]
+    intents=tmp_path/'data/runs/r/gpt2/intents.json'
+    intents.write_text(json.dumps({'version':1,'current':'s','operations':[{'kind':'start','operation_id':'s','request_revision':'x'}]}))
     def attempt(method,path,body=None):
         calls.append((method,path,body));key=path.rsplit('/',1)[-1] if path.endswith(('publication','finish','continue')) else 'other'
         status,value=responses[key].pop(0) if isinstance(responses.get(key),list) else responses.get(key,(200,{}))
+        if key=='continue':
+            ledger=json.loads(intents.read_bytes());ledger['current']=body['operation_id']
+            ledger['operations'].append({'kind':'continue','operation_id':body['operation_id'],'request_revision':'y'})
+            intents.write_text(json.dumps(ledger))
         if key=='finish' and status==200:(folder/'index.json').write_bytes(original)
         return status,value
     original=(folder/'index.json').read_bytes()
@@ -286,7 +292,7 @@ def publication_work(tmp_path,monkeypatch,responses):
         server=SimpleNamespace(process=None),server_settled=True,
         run=lambda run_id:{'id':'r','status':'failed','config':{}},check_run=lambda run,binding:None,
         prefix=lambda run:prefix,close_server=lambda:servers.append('close'),open=lambda:servers.append('open'),
-        inventories=lambda run_id:{'intent':1,'work':{}})
+        inventories=lambda run_id:{'intent':(tmp_path/'data/runs/r/gpt2/intents.json').read_bytes(),'work':{}})
     return f,work,calls,folder,original
 
 
@@ -346,3 +352,15 @@ def test_upgrade_and_replay_commands_never_start_a_server_without_execute(monkey
     with pytest.raises(SystemExit):
         a.main(['upgrade','--installation',str(tmp_path),'--python','p','--development',str(tmp_path),'--older-copy',str(tmp_path)])
     with pytest.raises(SystemExit):a.main(['replay','--installation',str(tmp_path)])
+
+
+def test_a_refused_continue_may_add_only_its_own_intent_record():
+    f=faults()
+    before={'version':1,'current':'a','operations':[{'kind':'start','operation_id':'a','request_revision':'r'}]}
+    after={'version':1,'current':'b','operations':before['operations']+[{'kind':'continue','operation_id':'b','request_revision':'s'}]}
+    assert f.refused_continue_ledger(before,after,'b')=={'kind':'continue','operation_id':'b','request_revision':'s'}
+    for changed in ({**after,'current':'a'},{**after,'operations':after['operations'][1:]},
+                    {**after,'operations':before['operations']+[{'kind':'start','operation_id':'b','request_revision':'s'}]},
+                    {**after,'operations':before['operations']+[{'kind':'continue','operation_id':'c','request_revision':'s'}]}):
+        with pytest.raises(ValueError,match='intent'):f.refused_continue_ledger(before,after if changed is None else changed,'b')
+    with pytest.raises(ValueError,match='intent'):f.refused_continue_ledger(before,before,'b')

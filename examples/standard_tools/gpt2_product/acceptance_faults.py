@@ -881,11 +881,31 @@ class IndexRollback:
         finally:self._close()
 
 
+def refused_continue_ledger(before,after,operation_id):
+    """Continue records its request in the run's intent ledger before it asks the worker to
+    start (gpt2_training.continue_run: "Record before launch"), so a Continue the worker then
+    refuses leaves exactly one new record: its own, as a Continue, and the current one.
+    Anything else in the ledger must be unchanged."""
+    operations=after.get('operations',[])
+    if (set(after)!=set(before) or after.get('version')!=before.get('version') or operations[:-1]!=before.get('operations')
+            or len(operations)!=len(before.get('operations',[]))+1 or after.get('current')!=operation_id):
+        raise ValueError('The refused Continue changed the intent ledger beyond its own record')
+    record=operations[-1]
+    if record.get('kind')!='continue' or record.get('operation_id')!=operation_id:raise ValueError('The new intent record is not this Continue')
+    return record
+
+
 def _publication_continue_refused(work,binding,label):
+    """A Continue the product must refuse while a save is pending: 409, no new work folder,
+    and only its own intent record added."""
     request={'expected_revision':binding['lineage_revision'],'confirm_private':True,'operation_id':str(uuid.uuid4())}
+    ledger=work.data/'runs'/binding['run_id']/'gpt2/intents.json'
+    before=json.loads(ledger.read_bytes());work_files=work.inventories(binding['run_id'])['work']
     work.journal.append('publication-continue-intent',{'run_id':binding['run_id'],'request':request,'case':label})
     refusal=work.api.refused('POST','/api/runs/'+binding['run_id']+'/continue',request,status=409)
-    return {'request':request,'refusal':(refusal or {}).get('error')}
+    record=refused_continue_ledger(before,json.loads(ledger.read_bytes()),request['operation_id'])
+    if work.inventories(binding['run_id'])['work']!=work_files:raise ValueError('The refused Continue changed work files')
+    return {'request':request,'refusal':(refusal or {}).get('error'),'intent_record_added':record}
 
 
 def publication_case(work):
@@ -927,9 +947,9 @@ def publication_case(work):
                 work.open();inventory=work.inventories(run['id'])
                 preview=classified('incomplete')
                 refusal=work.api.refused('POST',path+'/finish',finish,status=409)
-                continued=_publication_continue_refused(work,binding,'incomplete')
                 saved=work.api.attempt('POST',base.PREFIX+'/runs/'+run['id']+'/saved',{'expected_revision':binding['lineage_revision'],'confirm_private':True})
-                if work.inventories(run['id'])!=inventory:raise ValueError('A refusal changed intent or work files')
+                if work.inventories(run['id'])!=inventory:raise ValueError('A preview, read or refused Finish changed intent or work files')
+                continued=_publication_continue_refused(work,binding,'incomplete')
                 observed['incomplete']={'preview':preview,'finish_refusal':(refusal or {}).get('error'),'continue':continued,
                                         'saved_read':{'status':saved[0],'body':saved[1]}}
             finally:work.close_server()
@@ -938,8 +958,8 @@ def publication_case(work):
         try:
             work.open();inventory=work.inventories(run['id'])
             preview=classified('recoverable')
+            if work.inventories(run['id'])!=inventory:raise ValueError('A preview changed intent or work files')
             continued=_publication_continue_refused(work,binding,'recoverable')
-            if work.inventories(run['id'])!=inventory:raise ValueError('A refusal changed intent or work files')
             work.journal.append('publication-finish-intent',finish)
             finished=work.api.call('POST',path+'/finish',finish)
             if finished.get('state')!='none':raise ValueError('Finishing the save left something pending')
