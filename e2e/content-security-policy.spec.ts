@@ -3,6 +3,8 @@ import { type AddressInfo } from "node:net";
 import { createServer } from "node:http";
 import { type APIRequestContext, type APIResponse, type Page, expect, test } from "@playwright/test";
 import { ASSISTANT, courseRecords, LEARNS, withModelClaim } from "./courses-fixture";
+import { savedQwenRun } from "./learn-lookup-fixture";
+import { ownQwenSteps } from "./own-qwen-fixture";
 
 // The lab sends a Content-Security-Policy and X-Frame-Options on every response
 // (server/modellab/hosts.py). Every screen must work under that policy unchanged, and no
@@ -151,6 +153,36 @@ test("the chat lesson's export section and its import preview report no violatio
   await page.waitForTimeout(300);
   expect(violations).toEqual([]);
   expect(writes).toEqual([exportPath + "/ollama-preview"]);
+});
+
+test("own Qwen training, its comparison and export, and a saved Qwen learn-or-look-up run report no violation", async ({ page }) => {
+  // These need the owner's switch or Qwen's weights, so their answers are the fixtures'
+  // (own-qwen-fixture.ts, learn-lookup-fixture.ts); the examples are saved through the real page.
+  await ownQwenSteps(page, { training: "completed", comparison: "completed", export: "completed" });
+  const violations = await watch(page);
+  await page.goto("/train/fine-tune?origin=qwen");
+  await page.getByRole("button", { name: "Use the worked example", exact: true }).click();
+  await page.getByRole("button", { name: "Check examples", exact: true }).click();
+  await page.getByLabel("I have reviewed every reference answer", { exact: true }).check();
+  await page.getByLabel("Allow private files for this save", { exact: true }).check();
+  await page.getByRole("button", { name: "Save examples", exact: true }).click();
+  await page.getByLabel("Allow private files for this preparation", { exact: true }).check();
+  await page.getByRole("button", { name: "Prepare examples", exact: true }).click();
+  await page.getByLabel("Allow private files for this training", { exact: true }).check();
+  await page.getByRole("button", { name: "Start short training", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Saved run: 12 of 12 updates", exact: true })).toBeVisible();
+  await page.getByLabel("Allow private files for this comparison", { exact: true }).check();
+  await page.getByRole("button", { name: "Compare on held-back rows", exact: true }).click();
+  await expect(page.getByRole("table", { name: "Replies side by side" })).toBeVisible();
+  await expect(page.getByText("Verified for Ollama.")).toBeVisible();
+  expect(violations, "own Qwen examples").toEqual([]);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  await savedQwenRun(page);
+  await page.goto("/knowledge/learn-or-look-up");
+  await expect(page.getByRole("table", { name: "Qwen answers against snapshot 2", exact: true })).toBeVisible();
+  await page.getByText("Every answer with its exact input", { exact: true }).click();
+  await page.waitForTimeout(300);
+  expect(violations, "a saved Qwen run").toEqual([]);
 });
 
 test("a page on another site cannot show the lab in a frame", async ({ page, baseURL }) => {
