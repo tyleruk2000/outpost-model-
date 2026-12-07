@@ -29,6 +29,8 @@ export interface CourseLab {
   scratchRun?: RunInfo | undefined;
   /** True when `run` is `scratchRun` because the lesson reads runs trained from scratch. */
   scratch?: boolean;
+  /** Every finished GPT run trained from scratch with a saved step, newest first: the runs course 2 compares (the `scratch_runs_finished` check counts the same). */
+  scratchRuns?: RunInfo[];
 }
 
 /** What a lesson asks of the lab: its own tokeniser, and which run it reads. */
@@ -45,7 +47,10 @@ export function pickLab(runs: readonly RunInfo[], tokenisers: readonly Tokeniser
   const own = run ? ready.find(item => item.id === run.config.tokeniser_id) : undefined;
   const lessons = prefer ? newest(ready.filter(item => item.type === prefer.type && item.vocab_size === prefer.vocab_size)) : undefined;
   const tokeniser = lessons ?? own ?? newest(ready);
-  return { run, tokeniser, tokeniserIsRuns: !run || !tokeniser || tokeniser.id === run.config.tokeniser_id, scratchRun, scratch: wish?.run === "scratch" };
+  // Newest first, as the server lists them: by time, then by id.
+  const scratchRuns = fromScratch.filter(item => item.status === "finished")
+    .sort((a, b) => a.created_at === b.created_at ? (a.id < b.id ? 1 : -1) : a.created_at < b.created_at ? 1 : -1);
+  return { run, tokeniser, tokeniserIsRuns: !run || !tokeniser || tokeniser.id === run.config.tokeniser_id, scratchRun, scratch: wish?.run === "scratch", scratchRuns };
 }
 
 export function useCourseLab(wish?: LabWish) {

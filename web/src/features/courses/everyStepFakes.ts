@@ -50,6 +50,9 @@ export const EVERY_STEP_FAKES: Routes = {
   "/api/runs": { body: [FAKE_RUN] },
   "/api/tokenisers": { body: [FAKE_TOKENISER] },
   "/api/datasets": { body: [] },
+  // The run's dataset and the opening of its held-back text.
+  "/api/datasets/aaaaaaaaaaaa": { body: { id: "aaaaaaaaaaaa", name: "Built-in sample", files: [{ path: "sample.txt", chars: 19779 }], skipped: [], sources: [{}], train_chars: 17802, val_chars: 1977, created_at: AT, preview: "", source_dir: null } },
+  "/api/datasets/aaaaaaaaaaaa/sample?split=val&chars=160": { body: { dataset_id: "aaaaaaaaaaaa", split: "val", text: "aves power and stops the news", truncated: true } },
   [`POST /api/tokenisers/${FAKE_TOKENISER.id}/encode`]: { body: { tokens: [{ id: 97, text: "a" }], unknown: [] } },
   "POST /api/inspect": { body: inspect },
   [`POST /api/runs/${FAKE_RUN.id}/encode`]: { body: { tokens: [{ id: 75, text: "K" }], unknown: [] } },

@@ -4,9 +4,12 @@
  * (`update-after`). Kept apart from `Predict.tsx`, which calls them.
  */
 import type { ReactNode } from "react";
-import type { InspectResult, OneStepResult, RunInfo } from "../../../api/types";
+import type { DatasetInfo, InspectResult, OneStepResult, RunInfo, RunLosses } from "../../../api/types";
 import type { Option } from "../../../content/courses/types";
-import { formatAnswer } from "../compute";
+import { formatAnswer, parseNumber } from "../compute";
+import { datasetQuery } from "../../datasets/queries";
+import { heldBackStart, runDataset, SplitBar } from "../widgets/DatasetSplit";
+import { differing, lossesOfQuery, pairOf, runName } from "../widgets/TwoRuns";
 import type { QueryClient } from "@tanstack/react-query";
 import { allTokens, contextLength, oddsOfIds, runMetrics, type CourseLab } from "../labData";
 import { firstBatchQuery, firstBatchSource } from "../widgets/FirstBatch";
@@ -137,6 +140,61 @@ export function weightMovesView(data: WeightMoves, picked: Option | undefined, w
       <p>Its gradient was {figure(update.grad, 4)}; the weight went from {figure(update.value, 6)} to {figure(update.new_value, 6)}, {went === "nowhere" ? "not moving at all" : `${went} by ${figure(Math.abs(moved), 4)}`}. This was update {formatAnswer(data.result.step)} of your run, taken on a copy in memory.</p>
       <p>AdamW does not move a weight by the learning rate times this gradient. It takes the learning rate × m̂ ÷ (√v̂ + ε) off it, where m̂ is a running average of this weight's gradients, here {figure(update.m_hat, 4)}{update.t <= 1 ? " (this weight's first update, so the average is this gradient after clipping)" : sameSign ? ", the same sign as this gradient" : ": earlier gradients outweighed this one, so its sign differs"}, and v̂ a running average of their squares: a step of {figure(Math.abs(update.step_size), 4)} {update.step_size > 0 ? "down" : "up"}.{update.decayed ? ` Weight decay also takes the learning rate × ${figure(update.weight_decay, 3)} × the weight, ${figure(decay, 4)}, off it.` : ""}</p>
       <p className="num">{figure(update.value, 6)}{update.decayed ? ` − (${figure(decay, 4)})` : ""} − ({figure(update.step_size, 4)}) = {figure(update.value - decay - update.step_size, 6)}</p>
+      <p>{why}</p>
+    </>,
+  };
+}
+
+export interface SplitCounts { kind: "split-counts"; dataset: DatasetInfo; start: string }
+
+export async function splitCountsData(lab: CourseLab, client: QueryClient, signal: AbortSignal): Promise<SplitCounts> {
+  const id = runDataset(trainingRun(lab)!);
+  const [dataset, start] = await Promise.all([client.fetchQuery(datasetQuery(id)), heldBackStart(id, 160, signal)]);
+  return { kind: "split-counts", dataset, start: start.text };
+}
+
+/** The dataset's own counts of training and held-back characters, beside the person's number. */
+export function splitCountsView(data: SplitCounts, guess: string): { title: string; body: ReactNode } {
+  const given = parseNumber(guess);
+  const held = data.dataset.val_chars;
+  const off = given === null ? null : Math.abs(given - held) / Math.max(1, held);
+  return {
+    title: off !== null && off <= 0.02 ? `Close: the lab held back ${formatAnswer(held)} characters` : `The lab held back ${formatAnswer(held)} characters`,
+    body: <>
+      <p>You predicted {guess.trim()}.</p>
+      <SplitBar dataset={data.dataset} />
+      <p>The held-back text begins: <span className="course-split__start">“{data.start.replace(/\s+/g, " ").trim()}…”</span></p>
+    </>,
+  };
+}
+
+export interface RunsLower { kind: "runs-lower"; a: RunInfo; b: RunInfo; lossA: RunLosses; lossB: RunLosses; differ: string[] }
+
+export async function runsLowerData(lab: CourseLab, client: QueryClient): Promise<RunsLower> {
+  const pair = pairOf(lab.scratchRuns);
+  if (!pair) throw new Error("This step needs two finished runs trained from scratch; the step before it says how to make another.");
+  const [a, b] = pair;
+  const [lossA, lossB] = await Promise.all([client.fetchQuery(lossesOfQuery(a)), client.fetchQuery(lossesOfQuery(b))]);
+  return { kind: "runs-lower", a, b, lossA, lossB, differ: differing(a, b) };
+}
+
+/** Which of the two runs ended with the lower validation loss, beside the person's prediction. */
+export function runsLowerView(data: RunsLower, picked: Option | undefined, why: ReactNode): { title: string; body: ReactNode } {
+  const lastA = data.lossA.evals.at(-1), lastB = data.lossB.evals.at(-1);
+  if (!lastA || !lastB) return { title: "One of the runs has no evaluation yet", body: <p>Both runs need at least one evaluation to compare.</p> };
+  const gap = lastA.val_loss - lastB.val_loss;
+  const outcome = Math.abs(gap) <= 0.01 ? "same" : gap < 0 ? "A" : "B";
+  const said = picked ? picked.text.startsWith("Run A") ? "A" : picked.text.startsWith("Run B") ? "B" : "same" : null;
+  const unlike = data.differ.includes("tokeniser_id") || data.differ.includes("dataset_id");
+  return {
+    title: `${said ? said === outcome ? "Your prediction matches: " : "Your prediction does not match: " : ""}${outcome === "same" ? "they end within 0.01 of each other" : `run ${outcome} ends lower`}`,
+    body: <>
+      {picked && <p>You predicted “{picked.text}”.</p>}
+      <ul className="course-feedback__list">
+        <li>{runName("A", data.a)}: validation loss {lastA.val_loss.toFixed(3)} at update {lastA.step.toLocaleString("en-GB")}</li>
+        <li>{runName("B", data.b)}: validation loss {lastB.val_loss.toFixed(3)} at update {lastB.step.toLocaleString("en-GB")}</li>
+      </ul>
+      {unlike && <p>These two runs {data.differ.includes("tokeniser_id") ? "used different tokenisers, so each predicts different pieces and ln V differs" : "trained and were measured on different text"}: the lower number is not, on its own, the better model. Compare runs that share a tokeniser and held-back text.</p>}
       <p>{why}</p>
     </>,
   };

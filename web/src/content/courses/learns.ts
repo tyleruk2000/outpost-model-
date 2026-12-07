@@ -432,22 +432,21 @@ export const learnsCourse = {
           run: "scratch",
           steps: [
             {
-              id: "split",
+              id: "split-counts",
               title: "Text the model never trains on",
               text: [
                 "When the lab makes a dataset, it holds back the last tenth (0.1) of each document's text as validation text. Training never updates on it.",
+                "Doing well on practised text could just mean remembering it; held-back text shows whether what the model learned carries over.",
               ],
               terms: [["validation", "Validation split"]],
               facts: ["validation_fraction"],
+              widget: { kind: "dataset-size" },
               exercise: {
-                kind: "choose",
-                prompt: "Why hold text back?",
-                options: [
-                  { text: "To check the model on text it has not trained on", right: true, why: "Right. Doing well on practised text could just mean remembering it. Held-back text shows whether what it learned carries over." },
-                  { text: "To keep training quick", right: false, why: "Only a little, and that is not the reason: the held-back text is there to be measured." },
-                  { text: "To save it for later training", right: false, why: "No. A run never trains on its validation text; it is only ever measured." },
-                ],
-                hint: "What would a model that learned its practice text by heart score on new text?",
+                kind: "predict",
+                prompt: "How many of your dataset's characters do you expect the lab held back? Type a number.",
+                reveal: { kind: "split-counts" },
+                afterwards: "Every evaluation of your run measured its validation loss on that held-back part, which it never trained on.",
+                hint: "A tenth of the characters in all, give or take where each document ends.",
               },
             },
             {
@@ -482,9 +481,46 @@ export const learnsCourse = {
               },
             },
             {
+              id: "second-run",
+              title: "A second run to compare",
+              text: [
+                "Comparing two runs shows what a setting does, as long as only that setting differs. The next steps set your two newest finished runs trained from scratch side by side.",
+              ],
+              exercise: {
+                kind: "doit",
+                task: "If your lab holds only one finished run trained from scratch, open A run of your own, choose the same dataset and tokeniser, change one setting (such as Training steps), start it, and check here when it has finished.",
+                check: { name: "scratch_runs_finished", params: { min_count: 2 } },
+                go: { href: "/train", label: "Open A run of your own" },
+                hint: "If you took the build of “How a language model writes”, your lab already holds two: the short run and your own.",
+                afterwards: "From here on, “your run” in this course is the newest of them.",
+              },
+            },
+            {
+              id: "two-runs",
+              title: "Comparing two runs",
+              text: ["Here are your two newest finished runs' settings, the ones that differ first."],
+              widget: { kind: "two-runs", show: "settings" },
+              exercise: {
+                kind: "predict",
+                prompt: "Which run do you expect ended with the lower validation loss?",
+                reveal: { kind: "runs-lower" },
+                options: [
+                  { text: "Run A, the newer one", right: true, why: "The validation loss is measured on each run's held-back text, which it never trained on, so it shows whether what the run learned carries over, not only how well it fits its practice text." },
+                  { text: "Run B, the older one", right: false, why: "More updates or a wider model can lower the validation loss, or lower only the training loss while the validation loss stalls or rises; only the measurement tells which happened." },
+                  { text: "They end within 0.01 of each other", right: false, why: "A setting can make little difference. One pair of runs, each from one seed, cannot show a difference smaller than the variation between seeds." },
+                ],
+                afterwards: "Loss is an average penalty per token, so it depends on what a token is: compare runs that share a tokeniser and held-back text, and change one setting at a time.",
+                hint: "Look at the settings that differ: which run had more updates or more room?",
+              },
+            },
+            {
               id: "causes",
               title: "Learning the text by heart",
-              text: ["On a small dataset, some choices make learning it by heart more likely."],
+              text: [
+                "Here are both runs' losses at every evaluation: dashed for training text, solid for held-back text.",
+                "On a small dataset, some choices make learning it by heart more likely: the training loss keeps falling while the validation loss stops following it.",
+              ],
+              widget: { kind: "two-runs", show: "curves" },
               exercise: {
                 kind: "several",
                 prompt: "Which of these can lead a model to learn a small dataset by heart?",
@@ -509,20 +545,6 @@ export const learnsCourse = {
                   { text: "text the model has never seen", right: false, why: "That is the validation loss. The training loss comes from the text it practises on." },
                 ],
                 hint: "Training loss, training text.",
-              },
-            },
-            {
-              id: "compare-runs",
-              title: "Comparing two runs",
-              text: ["Loss is a count of penalties per token, so it depends on what a token is."],
-              exercise: {
-                kind: "choose",
-                prompt: "Two runs used different tokenisers. Can you compare their raw losses directly?",
-                options: [
-                  { text: "Not automatically: different tokenisers make different prediction tasks", right: true, why: "Right. With other pieces, each prediction asks something different, and ln V itself differs. Compare runs that share a tokeniser and held-back text." },
-                  { text: "Yes: lower is always better", right: false, why: "Only for the same task. A character run and a byte-pair run predict different pieces, so their numbers are not like for like." },
-                ],
-                hint: "Would the even guess, ln V, be the same for both?",
               },
             },
           ],

@@ -318,3 +318,53 @@ describe("the loss, worked out on the learner's own first batch", () => {
     expect(reveal).toHaveTextContent("The loss your run recorded for update 1 as it trained: 5");
   });
 });
+
+describe("held-back text and two runs, from the learner's own lab", () => {
+  it("shows the dataset's size, then reveals the lab's own split and the opening of the held-back text", async () => {
+    const user = userEvent.setup();
+    lab();
+    open(`${LEARNS}/held-back-text?step=1`);
+    expect(await screen.findByText("19,779")).toBeVisible();
+    expect(screen.queryByText(/1,977/)).toBeNull();
+    const box = screen.getByRole("textbox", { name: "Your prediction" });
+    await user.type(box, "500{Enter}");
+    const reveal = await screen.findByRole("group", { name: "The lab held back 1,977 characters" });
+    expect(reveal).toHaveTextContent("Training text: 17,802 characters");
+    expect(reveal).toHaveTextContent("Held back for validation: 1,977 characters, 10.0% of 19,779");
+    expect(reveal).toHaveTextContent("The held-back text begins: “aves power and stops the news…”");
+  });
+
+  const older = { ...FAKE_RUN, id: "dddddddddddd", step: 24, total_steps: 24, created_at: "2026-12-06T09:00:00+00:00", config: { ...FAKE_RUN.config, steps: 24 } };
+  const losses = (val: number) => ({ body: { steps: [], tokens_per_step: 256, evals: [{ step: 0, train_loss: 5.7, val_loss: 5.7, sample: "" }, { step: 24, train_loss: val - 0.1, val_loss: val, sample: "" }] } });
+  const two: Routes = {
+    "/api/runs": { body: [FAKE_RUN, older] },
+    [`/api/runs/${FAKE_RUN.id}/losses`]: losses(2.4),
+    [`/api/runs/${older.id}/losses`]: losses(4.2),
+  };
+
+  it("sets the two newest finished runs' settings side by side, the one that differs first, and reveals which ended lower", async () => {
+    const user = userEvent.setup();
+    lab(two);
+    open(`${LEARNS}/held-back-text?step=5`);
+    const table = await screen.findByRole("table", { name: "The two runs' settings, the ones that differ first" });
+    const first = within(table).getAllByRole("row")[1]!;
+    expect(first).toHaveTextContent("Updates · differs50024");
+    expect(screen.getByText(/They differ in one setting: updates\./)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Run B, the older one" }));
+    await user.click(screen.getByRole("button", { name: "Run it and compare" }));
+    const reveal = await screen.findByRole("group", { name: "Your prediction does not match: run A ends lower" });
+    expect(reveal).toHaveTextContent("validation loss 2.400 at update 24");
+    expect(reveal).toHaveTextContent("validation loss 4.200 at update 24");
+    expect(reveal).not.toHaveTextContent("not like for like");
+  });
+
+  it("says what is missing when the lab holds one finished run, and draws both runs' curves when it holds two", async () => {
+    lab();
+    open(`${LEARNS}/held-back-text?step=5`);
+    expect(await screen.findByText(/the lab holds one\. The step before this one says how to make another\./)).toBeVisible();
+    cleanup();
+    lab(two);
+    open(`${LEARNS}/held-back-text?step=6`);
+    expect(await screen.findByText(/^A at update 24: training 2\.300, validation 2\.400, gap 0\.100\./)).toBeVisible();
+  });
+});

@@ -28,6 +28,8 @@ import { Schedule } from "./Schedule";
 import { Overfit } from "./Overfit";
 import { FirstBatchWidget } from "./FirstBatch";
 import { WeightGradientWidget } from "./WeightGradient";
+import { DatasetSize } from "./DatasetSplit";
+import { TwoRuns } from "./TwoRuns";
 
 export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: {
   widget: Widget; lab: CourseLab | undefined; labState: { pending: boolean; error: unknown; retry: () => void };
@@ -63,6 +65,8 @@ export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: 
     case "one-update": return trainingRun(lab) ? <OneUpdateWidget run={trainingRun(lab)!} onRan={onRan} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "first-batch": return trainingRun(lab) ? <FirstBatchWidget run={trainingRun(lab)!} show={widget.show} onRan={onRan} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "update-weight": return trainingRun(lab) ? <WeightGradientWidget run={trainingRun(lab)!} /> : <Missing need="run" makeHref={makeHref.run} />;
+    case "dataset-size": return trainingRun(lab) ? <DatasetSize run={trainingRun(lab)!} /> : <Missing need="run" makeHref={makeHref.run} />;
+    case "two-runs": return <TwoRuns runs={lab.scratchRuns} show={widget.show} />;
     case "schedule": return trainingRun(lab) ? <Schedule run={trainingRun(lab)!} peak={widget.peak} /> : <Missing need="run" makeHref={makeHref.run} />;
   }
 }

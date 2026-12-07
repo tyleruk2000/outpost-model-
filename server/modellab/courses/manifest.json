@@ -389,8 +389,8 @@
      "title": "Overfitting and held-back text",
      "steps": [
       {
-       "id": "split",
-       "kind": "choose",
+       "id": "split-counts",
+       "kind": "predict",
        "check": null
       },
       {
@@ -404,17 +404,27 @@
        "check": null
       },
       {
+       "id": "second-run",
+       "kind": "doit",
+       "check": {
+        "name": "scratch_runs_finished",
+        "params": {
+         "min_count": 2
+        }
+       }
+      },
+      {
+       "id": "two-runs",
+       "kind": "predict",
+       "check": null
+      },
+      {
        "id": "causes",
        "kind": "several",
        "check": null
       },
       {
        "id": "training-loss-scope",
-       "kind": "choose",
-       "check": null
-      },
-      {
-       "id": "compare-runs",
        "kind": "choose",
        "check": null
       }

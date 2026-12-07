@@ -8,7 +8,7 @@ from modellab.fine_tuning import NATIVE_MARKER
 from modellab.model_tree import build
 from modellab.training.runs import RunInfo
 
-TESTED_CHECKS = {"datasets_ready", "fine_tune_finished", "model_tree_ready"}
+TESTED_CHECKS = {"datasets_ready", "fine_tune_finished", "model_tree_ready", "scratch_runs_finished"}
 
 
 def run_check(lab, name, params=None):
@@ -40,6 +40,24 @@ def test_check_fine_tune_finished(lab, monkeypatch):
     done = run_check(lab, "fine_tune_finished", {"min_steps": 25})
     assert done["passed"] is True and done["found"]["id"] == "bbbbbbbbbbbb"
     assert run_check(lab, "fine_tune_finished", {"min_steps": 51})["passed"] is False
+
+
+def test_check_scratch_runs_finished(lab, monkeypatch):
+    # The two runs course 2 compares: finished, trained from scratch, each with a saved step.
+    old = RunInfo(id="aaaaaaaaaaaa", kind="gpt", config={}, status="finished", step=24, total_steps=24, error=None,
+                  created_at="2026-12-06T10:00:00+00:00", checkpoints=[0, 24], steps_available=[0, 24])
+    listed = [old]
+    monkeypatch.setattr(lab.app.state.worker.store, "list", lambda read_only=False: listed)
+    one = run_check(lab, "scratch_runs_finished", {"min_count": 2})
+    assert one == {"passed": False, "found": None, "says": "The lab holds one finished run trained from scratch; this step asks for 2."}
+    # A fine-tune, a run still training and a run with no saved step left do not count.
+    listed = [replace(old, id="bbbbbbbbbbbb", config={NATIVE_MARKER: {"version": 1}}), replace(old, id="cccccccccccc", status="running"),
+              replace(old, id="dddddddddddd", checkpoints=[], steps_available=[]), old]
+    assert run_check(lab, "scratch_runs_finished", {"min_count": 2})["passed"] is False
+    listed = [replace(old, id="eeeeeeeeeeee", step=200, total_steps=200), *listed]
+    two = run_check(lab, "scratch_runs_finished", {"min_count": 2})
+    assert two["passed"] is True and two["found"] == {"kind": "run", "id": "eeeeeeeeeeee", "step": 200}
+    assert two["says"] == "Found 2 finished runs trained from scratch; the newest has 200 updates."
 
 
 def test_check_model_tree_ready(lab):

@@ -90,7 +90,11 @@ export type Reveal =
   /** The run's first batch taken again (the step's `first-batch` widget): the average, sum and largest of its penalties beside the loss the run recorded for update 1; the person chooses. */
   | { kind: "first-batch-loss" }
   /** The same real update (the step's `update-weight` widget): which way its weight with the largest gradient moved, and AdamW's sum; the person chooses. */
-  | { kind: "weight-moves" };
+  | { kind: "weight-moves" }
+  /** How many characters of the newest run's dataset the lab held back, and the opening of that text; the person types a number. */
+  | { kind: "split-counts" }
+  /** Which of the two newest finished runs trained from scratch ended with the lower validation loss; the person chooses. */
+  | { kind: "runs-lower" };
 
 export type Exercise =
   | { kind: "choose"; prompt: string; options: readonly Option[]; hint: string }
@@ -160,7 +164,11 @@ export type Widget =
   /** The first batch of the newest run trained from scratch, scored on a press: pick a position and work out its penalty (`pick`), or every penalty as a map (`all`). */
   | { kind: "first-batch"; show: "pick" | "all" }
   /** The weight with the largest gradient in the same real update as `one-update`, and its gradient, before it moves. */
-  | { kind: "update-weight" };
+  | { kind: "update-weight" }
+  /** The newest run's dataset: its name, documents and characters in all, before the split. */
+  | { kind: "dataset-size" }
+  /** The two newest finished runs trained from scratch side by side: their settings, or their training and validation losses. */
+  | { kind: "two-runs"; show: "settings" | "curves" };
 
 /** An outside document a step quotes or relies on, linked from the step. */
 export interface Source {
