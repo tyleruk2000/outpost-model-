@@ -12,6 +12,28 @@ test("opening Learn or look up trains nothing and shows the notes and questions"
   expect(posts).toEqual([]);
 });
 
+for (const moveAway of [false, true]) {
+  test(`a comparison ending ${moveAway ? "preserves another control's focus" : "restores focus after Stop disappears"}`, async ({ page }) => {
+    let ended = false;
+    const job = { id: "f".repeat(32), state: "running", stage: "base", done: 3, total: 3000, seed: 0,
+      started_at: new Date().toISOString(), run_id: null, error: null };
+    // Control only the long-running job boundary; no training is started by this test.
+    await page.route("**/api/learn-lookup/runs", route => route.fulfill({ status: 202, json: job }));
+    await page.route(`**/api/learn-lookup/jobs/${job.id}`, route => route.fulfill({
+      json: ended ? { ...job, state: "stopped" } : job,
+    }));
+    await page.goto("/knowledge/learn-or-look-up");
+    await page.getByRole("button", { name: "Run the comparison", exact: true }).press("Enter");
+    await expect(page.getByRole("button", { name: "Stop the comparison", exact: true })).toBeFocused();
+    const other = page.getByRole("link", { name: "Learn or look up guide", exact: true }).first();
+    if (moveAway) await other.focus();
+    ended = true;
+    const outcome = page.getByText("Stopped: nothing was saved", { exact: true });
+    await expect(outcome).toBeVisible();
+    await expect(moveAway ? other : outcome.locator("..")).toBeFocused();
+  });
+}
+
 test("a saved comparison's answer opens by keyboard with its exact input in view and focused", async ({ page }) => {
   await savedComparison(page);
   await page.goto("/knowledge/learn-or-look-up");

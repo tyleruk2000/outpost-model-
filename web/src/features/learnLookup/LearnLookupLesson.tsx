@@ -282,8 +282,8 @@ function LiveJob({ job, overview, lastMs, onStop, stopping, claimFocus }: {
   const stopButton = useRef<HTMLButtonElement>(null);
   const outcome = useRef<HTMLParagraphElement>(null);
   const wasRunning = useRef(running);
-  // Before paint: Stop takes focus when this page started the run; when the run ends and
-  // Stop is gone, the outcome line takes it, so focus never falls to the page body.
+  // Before paint: Stop takes focus when this page started the run. When it disappears,
+  // restore lost focus to the outcome, but leave the learner's next control alone.
   useLayoutEffect(() => {
     if (claimFocus && running) stopButton.current?.focus();
   }, [claimFocus, job.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -291,7 +291,7 @@ function LiveJob({ job, overview, lastMs, onStop, stopping, claimFocus }: {
     const ended = wasRunning.current && !running;
     wasRunning.current = running;
     const lost = !document.activeElement || document.activeElement === document.body;
-    if (ended && (claimFocus || lost)) outcome.current?.focus();
+    if (ended && lost) outcome.current?.focus();
   }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
   const index = overview.stages.indexOf(job.stage);
   // The job is read again every half second while it runs, so this stays current.

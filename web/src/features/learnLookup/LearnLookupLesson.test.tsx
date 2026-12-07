@@ -114,6 +114,25 @@ it("runs, shows the stage and saves; Stop is offered while it runs", async () =>
   expect(JSON.parse(String(posts[0]![1]!.body))).toEqual({ seed: 0 });
 });
 
+it("keeps focus on another control when a locally started comparison finishes", async () => {
+  let complete = false;
+  const running = { id: "j1", state: "running", stage: "base", done: 3, total: 3000,
+    started_at: new Date().toISOString(), run_id: null, error: null };
+  fakeFetch({
+    [base]: { body: overview },
+    [`POST ${base}/runs`]: { status: 202, body: running },
+    [`${base}/jobs/j1`]: () => ({ body: complete ? { ...running, state: "complete" } : running }),
+  });
+  renderWithApp(<><button>Another action</button><LearnLookupLesson /></>);
+  fireEvent.click(await screen.findByRole("button", { name: "Run the comparison" }));
+  expect(await screen.findByRole("button", { name: "Stop the comparison" })).toHaveFocus();
+  const other = screen.getByRole("button", { name: "Another action" });
+  other.focus();
+  complete = true;
+  expect(await screen.findByText("Finished and saved", {}, { timeout: 3000 })).toBeVisible();
+  expect(other).toHaveFocus();
+});
+
 it("repeats with the next seed and lays every saved comparison side by side", async () => {
   const counts = (right: number) => ({ right, wrong: 7 - right, unchecked: 0 });
   const runs = [
