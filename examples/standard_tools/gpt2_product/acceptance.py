@@ -224,6 +224,141 @@ def reconstruct_first_update(zero,one):
         'empty_optimiser_zero':True,'adapter_changed':True}
 
 
+RECIPE_V2={'version':'gpt2-prose-cpu-v2','gradient_clip_norm':1.0,'learning_rate_schedule':'constant'}
+CLIP_TOLERANCE=1e-3
+GUARD={'outside_read_refused':True,'outside_write_refused':True,'network_refused':True}
+
+
+def saved_recipe(path):
+    """The recipe a saved state names: v2, clipping at 1.0 before each AdamW step, constant rate."""
+    header,_=checkpoint_parts(path)
+    recipe=json.loads(json.loads(header['__metadata__']['manifest'])['recipe'])
+    found={key:recipe.get(key) for key in RECIPE_V2}
+    if found!=RECIPE_V2:raise ValueError('Saved state is not recipe v2: '+json.dumps(found))
+    return found
+
+
+def _f32(header,body,name):
+    value=header[name];left,right=value['data_offsets']
+    if value['dtype']!='F32' or not 0<=left<=right<=len(body) or (right-left)%4:raise ValueError('F32 tensor format')
+    return struct.unpack(f'<{(right-left)//4}f',body[left:right])
+
+
+def clipped_gradient_norms(folder,last_step):
+    """The gradient each update gave AdamW, recovered from consecutive saved first moments:
+    g_t=(m_t-0.9*m_(t-1))/0.1 with m_0=0, and its L2 norm over every adapter tensor.
+
+    Recipe v2 clips before AdamW, so no update may exceed 1.0 (beyond float32 rounding of
+    the saved moments). These are norms after clipping; the norm before clipping is not
+    saved anywhere and comes only from `replay`."""
+    previous=None;result=[]
+    for step in range(1,last_step+1):
+        header,body=checkpoint_parts(Path(folder)/f'step_{step}'/f'step-{step}.safetensors')
+        names=sorted(key for key in header if key.startswith('optim/') and key.endswith('/exp_avg'))
+        if not names:raise ValueError('Saved update has no first moments')
+        current={name:_f32(header,body,name) for name in names}
+        if previous is not None and set(previous)!=set(current):raise ValueError('Moment names differ between steps')
+        total=0.
+        for name,moments in current.items():
+            before=previous[name] if previous is not None else (0.,)*len(moments)
+            if len(before)!=len(moments):raise ValueError('Moment shape differs between steps')
+            total+=math.fsum(((m-.9*p)/.1)**2 for m,p in zip(moments,before))
+        norm=math.sqrt(total)
+        if not math.isfinite(norm) or norm>RECIPE_V2['gradient_clip_norm']*(1+CLIP_TOLERANCE):
+            raise ValueError(f'Recovered gradient norm {norm} at update {step} is above the clip')
+        result.append({'step':step,'clipped_gradient_norm':norm})
+        previous=current
+    return result
+
+
+def segment_guards(run_folder):
+    """Every committed step's publication record holds segment evidence version 2, with the
+    child's own sandbox check (outside read, outside write and network all refused)."""
+    folder=Path(run_folder)/'gpt2/checkpoints'
+    index=json.loads((folder/'index.json').read_bytes());count=0
+    for record in index['committed']:
+        done=json.loads((folder/f'step_{record["step"]}'/'.complete.json').read_bytes())
+        exit=done['exit']
+        if exit.get('version')!=2 or exit.get('guard')!=GUARD:
+            raise ValueError(f'Step {record["step"]} has no confirmed sandbox check in segment evidence v2')
+        count+=1
+    if not count:raise ValueError('No committed step')
+    return {'committed':count,'version_2':count,'guard':GUARD}
+
+
+_EXEC=re.compile(r'\(deny process-exec\)\n\(allow process-exec ((?:\(literal "[^"]+"\) ?)+)\)\n')
+
+
+def profile_rules(data):
+    """Every GPT-2 child's recorded profile: exec only of the interpreter's own files,
+    signals only to itself, no network."""
+    found=set();count=0
+    for path in sorted((Path(data)/'gpt2-work').rglob('profile.sb')):
+        text=path.read_text();match=_EXEC.search(text)
+        if (match is None or '(deny signal)\n(allow signal (target self))\n' not in text or '(deny network*)\n' not in text):
+            raise ValueError('Sandbox profile lacks the exec, signal or network rule: '+str(path))
+        executables=tuple(sorted(re.findall(r'\(literal "([^"]+)"\)',match[1])))
+        if not executables or any(not re.fullmatch(r'[Pp]ython(?:3(?:\.\d+)?)?',Path(item).name) for item in executables):
+            raise ValueError('Sandbox profile allows exec of a file that is not the interpreter: '+str(path))
+        found.add(executables);count+=1
+    if not count:raise ValueError('No sandbox profile recorded')
+    return {'profiles':count,'executables':[list(item) for item in sorted(found)]}
+
+
+def update_losses(run_folder):
+    """The training loss of each update, in order, as the run recorded it."""
+    rows=[json.loads(line) for line in (Path(run_folder)/'metrics.jsonl').read_bytes().splitlines() if line.strip()]
+    losses=[{'step':row['step'],'loss':row['loss']} for row in rows if row.get('type')=='run.step']
+    if [row['step'] for row in losses]!=list(range(1,len(losses)+1)) or not all(math.isfinite(row['loss']) for row in losses):
+        raise ValueError('Recorded update losses are not one finite loss per update in order')
+    return losses
+
+
+def deletion_refused(api,kind,item_id,*,reason,code):
+    """Preview a deletion the product must block, then confirm with the preview's own
+    token and require the exact refusal. `reason` is 'used_by' or 'working'."""
+    path=f'/api/deletions/{kind}/{item_id}';preview=api.call('GET',path)
+    if preview.get('blocked') is not True:raise ValueError('Deletion preview is not blocked')
+    if reason=='used_by' and not preview.get('used_by'):raise ValueError('Blocked preview names no saved record using it')
+    if reason=='working' and not preview.get('working'):raise ValueError('Blocked preview names no working job')
+    refusal=api.refused('POST',path,{'token':preview['token']},status=409)
+    if (refusal or {}).get('error',{}).get('code')!=code:raise ValueError(f'Deletion refusal code differs from {code}')
+    return {'preview':{key:value for key,value in preview.items() if key!='token'},'refusal':refusal['error']}
+
+
+def deletion_succeeds(api,data,kind,item_id,place):
+    """Preview an unblocked deletion, confirm it, and require exactly that folder to be gone."""
+    path=f'/api/deletions/{kind}/{item_id}';preview=api.call('GET',path)
+    if preview.get('blocked') or preview.get('used_by') or preview.get('working'):raise ValueError('Deletion preview is blocked')
+    if [item.get('path') for item in preview.get('items',[])]!=['/'.join(place)]:raise ValueError('Deletion preview lists other places')
+    confirmed=api.call('POST',path,{'token':preview['token']})
+    if Path(data,*place).exists():raise ValueError('Deleted folder still exists')
+    return {'preview':{key:value for key,value in preview.items() if key!='token'},'confirmed':confirmed}
+
+
+def older_copy_reason(source,asset_id):
+    """The source must list the seeded copy and give the older_copy reason for it."""
+    if source.get('asset_id')!=asset_id:raise ValueError('Source does not list the seeded older copy')
+    reasons=[reason for reason in source.get('reasons',[]) if reason.get('code')=='older_copy']
+    if len(reasons)!=1:raise ValueError('Source gives no older_copy reason')
+    return reasons[0]
+
+
+def seed_older_copy(old,data,*,current_revision):
+    """Copy one GPT-2 copy made by other GPT-2 code into a stopped acceptance lab, exactly."""
+    old=Path(old);name=old.name
+    if not re.fullmatch('asset_[0-9a-f]{32}',name):raise ValueError('Older copy folder name differs')
+    receipt=json.loads((old/'receipt.json').read_bytes());made_by=receipt['execution']['worker_source_revision']
+    if made_by==current_revision:raise ValueError('The copy was made by the current code')
+    root=Path(data)/'gpt2-assets'
+    if (root/name).exists():raise ValueError('The copy is already present')
+    root.mkdir(mode=0o700,exist_ok=True)
+    before=inventory(old);shutil.copytree(old,root/name,symlinks=False)
+    for path in [root/name,*(root/name).rglob('*')]:path.chmod(0o700 if path.is_dir() else 0o600)
+    if inventory(root/name)!=before or inventory(old)!=before:raise ValueError('Seeded older copy differs')
+    return {'asset_id':name,'made_by':made_by,'source_id':receipt['info']['source_id'],'inventory':before}
+
+
 class API:
     """Loopback HTTP with a bounded raw transcript; never follows remote redirects."""
     def __init__(self,port,evidence,server=None):
@@ -234,6 +369,18 @@ class API:
         self.opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
 
     def call(self,method,path,body=None):
+        status,value=self.attempt(method,path,body)
+        if status!=200:raise ValueError(f'API refused {method} {path}: {status}')
+        return value
+
+    def refused(self,method,path,body=None,*,status):
+        """A request the product must refuse with exactly `status`; its reason is returned."""
+        actual,value=self.attempt(method,path,body)
+        if actual!=status:raise ValueError(f'Expected {status} from {method} {path}, got {actual}')
+        return value
+
+    def attempt(self,method,path,body=None):
+        """One recorded request: (status, parsed body). The transcript is kept whatever the status."""
         if not path.startswith('/api/') or '://' in path:raise ValueError('Local API path required')
         if self.server is not None:self.server.check_identity()
         request=urllib.request.Request(self.base+path,data=None if body is None else canonical(body),method=method,
@@ -248,9 +395,12 @@ class API:
             write(self.evidence/f'http-{self.sequence:06}.json',{'method':method,'path':path,'body':body,
                 'status':response.status,'headers':dict(response.headers),'response':raw.decode(),
                 'wall_seconds':time.monotonic()-started})
-            if response.status!=200:raise ValueError(f'API refused {method} {path}: {response.status}')
-            if path.startswith(PREFIX) and response.headers.get('Cache-Control')!='no-store':raise ValueError('Missing no-store')
-            return json.loads(raw)
+            if response.status==200 and path.startswith(PREFIX) and response.headers.get('Cache-Control')!='no-store':raise ValueError('Missing no-store')
+            try:value=json.loads(raw)
+            except ValueError:
+                if response.status==200:raise
+                value=None
+            return response.status,value
 
     def job(self,kind,body):
         body={**body,'operation_id':str(uuid.uuid4()),'confirm_private':True}
@@ -505,12 +655,43 @@ def scenario(api,server,prepared,source_id,goal):
     checkpoint_root=server.root/'data/runs'/uninterrupted['id']/'gpt2/checkpoints'
     adamw=reconstruct_first_update(checkpoint_root/'step_0/step-0.safetensors',checkpoint_root/'step_1/step-1.safetensors')
     result={'adamw_reconstruction':adamw,'uninterrupted':uninterrupted,'resumed':resumed,'comparison':comparison,'named_tensor_equality':equality}
+    runs=[('uninterrupted',uninterrupted,3),('resumed',resumed,3)]
     if goal==40:
         maximum=start_run(api,prepared,40);maximum=wait_run(api,maximum['id']);require_goal(maximum,40)
         states=saved(api,maximum)
         if len(states['states'])!=41:raise ValueError('Maximum run did not retain all 41 states')
         result.update(maximum=maximum,maximum_saved=states,maximum_comparison=compare(api,maximum))
+        runs.append(('maximum',maximum,40))
+    result['recipe_v2']=recipe_evidence(server.root/'data',runs)
     return result
+
+
+def recipe_evidence(data,runs):
+    """For each run: every saved state names recipe v2; the gradient norm after clipping
+    of every update (from saved moments); each update's recorded loss; segment evidence v2
+    with a confirmed sandbox check for every committed step."""
+    evidence={}
+    for label,run,goal in runs:
+        folder=Path(data)/'runs'/run['id']
+        recipes={saved_recipe(folder/'gpt2/checkpoints'/f'step_{step}'/f'step-{step}.safetensors')['version'] for step in range(goal+1)}
+        losses=update_losses(folder)
+        if len(losses)!=goal and label!='resumed':raise ValueError('A loss is missing for an update')
+        evidence[label]={'run_id':run['id'],'recipe':RECIPE_V2,'states_checked':goal+1,'recipe_versions':sorted(recipes),
+            'clipped_gradient_norms':clipped_gradient_norms(folder/'gpt2/checkpoints',goal),
+            'losses':losses,'segment_guards':segment_guards(folder)}
+    return evidence
+
+
+def authored_dataset(api,name='Authored GPT-2 acceptance',line='A different tale of bright boats and calm water. '):
+    """Authored independent documents, with Unicode, whitespace and literal EOS."""
+    dataset=api.call('POST','/api/datasets',{'name':name,'private':True,'sources':[
+        {'type':'text','title':f'Authored document {n}','text':f'Harbour note {n}. A quiet café holds blue lanterns.\n  Boats cross still water. <|endoftext|>\n'+(line*4)} for n in range(12)]})
+    dataset_deadline=time.monotonic()+120
+    while dataset['status']=='building':
+        if time.monotonic()>dataset_deadline:raise TimeoutError('Authored dataset build timeout')
+        time.sleep(.2);dataset=api.call('GET','/api/datasets/'+dataset['id'])
+    if dataset['status']!='ready':raise ValueError('Authored dataset unavailable')
+    return dataset
 
 
 def execute(args):
@@ -532,14 +713,7 @@ def execute(args):
     try:
         server.start()
         with Sampler(root,server) as sampler:
-            # Authored independent documents, with Unicode, whitespace and literal EOS.
-            dataset=api.call('POST','/api/datasets',{'name':'Authored GPT-2 acceptance','private':True,'sources':[
-                {'type':'text','title':f'Authored document {n}','text':f'Harbour note {n}. A quiet café holds blue lanterns.\n  Boats cross still water. <|endoftext|>\n'+('A different tale of bright boats and calm water. '*4)} for n in range(12)]})
-            dataset_deadline=time.monotonic()+120
-            while dataset['status']=='building':
-                if time.monotonic()>dataset_deadline:raise TimeoutError('Authored dataset build timeout')
-                time.sleep(.2);dataset=api.call('GET','/api/datasets/'+dataset['id'])
-            if dataset['status']!='ready':raise ValueError('Authored dataset unavailable')
+            dataset=authored_dataset(api)
             for source in api.call('GET',PREFIX+'/sources'):
                 scan=api.job('scan',{'source_id':source['source_id'],'expected_config_revision':source['config_revision']})
                 asset=api.job('admit',{'source_id':source['source_id'],'scan_id':scan['scan_id'],'expected_source_revision':scan['source_revision']})
@@ -565,11 +739,136 @@ def execute(args):
             current={key:inventory(value[0]) for key,value in originals.items()}
             write(root/'evidence'/'originals-after.json',current);write(root/'evidence'/'result.json',result)
             if after!=freeze or current!={key:value[1] for key,value in originals.items()}:raise ValueError('Frozen sources or original fixture changed')
+    result['profile_rules']=profile_rules(root/'data')
     result['api_scenarios_complete']=True
     result['browser_handoff']={'data_root':str(root/'data'),'sources_file':str(root/'sources.json'),'port':args.port,
         'activation_mode':'isolated_acceptance','note':'Server has exited. Restart exact frozen installation and marker; retain private consent. Independent browser review remains outstanding.'}
     write(root/'evidence'/'result.json',result)
     return 0
+
+
+def _source(api,source_id):
+    found=[item for item in api.call('GET',PREFIX+'/sources') if item['source_id']==source_id]
+    if len(found)!=1:raise ValueError('Configured source missing')
+    return found[0]
+
+
+def _run_slot_held(api,run_id):
+    run=api.call('GET','/api/runs/'+run_id)
+    if run['status'] in TERMINAL:raise ValueError('The run ended before the refusal was observed')
+    return run['status']
+
+
+def execute_upgrade(args):
+    """An older copy, then deletion, in a lab of its own (development model only).
+
+    A GPT-2 copy made by other GPT-2 code is placed in the stopped lab; the lab must list it
+    with the older_copy reason. It is deleted through the shared preview and confirmation,
+    and the model is admitted again, prepared twice and trained to 3. While that run holds
+    the model slot, deleting the unused preparation and the copy is refused as busy; once
+    it has finished, deleting the copy and the run's preparation is refused because saved
+    records name them, and deleting the unused preparation succeeds."""
+    installation=Path(args.installation).resolve();freeze=frozen_sources(installation)
+    root=new_workspace();write(root/'evidence'/'frozen-before.json',freeze)
+    source=Path(args.development).resolve();original=inventory(source)
+    shutil.copytree(source,root/'sources'/'development',symlinks=False)
+    if inventory(root/'sources'/'development')!=original:raise ValueError('Disposable source copy differs')
+    write(root/'sources.json',[dict(id='development',label='Authored development',path=str(root/'sources'/'development'),private=True,
+        licence='Locally authored acceptance fixture',provenance='Authored random fixture; not pretrained; no quality claim')])
+    (root/'sources.json').chmod(0o600)
+    write(root/'evidence'/'originals-before.json',{'development':original})
+    server=Server(installation,Path(args.python).absolute(),root,args.port);api=API(args.port,root/'evidence',server=server)
+    result={'activation_mode':'isolated_acceptance','scenario':'older copy and deletion','acceptance_complete':False,'workspace':str(root)}
+    print(str(root),flush=True);sampler=None
+    try:
+        server.start()  # the acceptance marker needs an empty data folder at the first start
+        with Sampler(root,server) as sampler:
+            server.close()
+            seeded=seed_older_copy(args.older_copy,root/'data',current_revision=freeze['source_revision'])
+            write(root/'evidence'/'older-copy-seeded.json',seeded);result['seeded']={k:v for k,v in seeded.items() if k!='inventory'}
+            server.start()
+            listed=_source(api,'development')
+            result['older_copy']={'source':listed,'reason':older_copy_reason(listed,seeded['asset_id']),
+                                  'catalogue':api.call('GET','/api/deletions/gpt2-copy')}
+            result['older_copy_deleted']=deletion_succeeds(api,root/'data','gpt2-copy',seeded['asset_id'],('gpt2-assets',seeded['asset_id']))
+            listed=_source(api,'development')
+            if listed.get('asset_id') is not None or listed.get('status')!='not_admitted' or listed.get('reasons'):
+                raise ValueError('The source still lists the deleted copy')
+            result['after_older_copy']=listed
+            dataset=authored_dataset(api);spare_dataset=authored_dataset(api,'Authored GPT-2 spare','Gulls circle the old pier at dawn. ')
+            scan=api.job('scan',{'source_id':'development','expected_config_revision':listed['config_revision']})
+            asset=api.job('admit',{'source_id':'development','scan_id':scan['scan_id'],'expected_source_revision':scan['source_revision']})
+            owned_base=inventory(root/'data/gpt2-assets'/asset['asset_id']/'base')
+            prepared=api.job('prepare',{'asset_id':asset['asset_id'],'asset_revision':asset['revision'],
+                'dataset_id':dataset['id'],'expected_dataset_revision':dataset['fingerprint']})
+            spare=api.job('prepare',{'asset_id':asset['asset_id'],'asset_revision':asset['revision'],
+                'dataset_id':spare_dataset['id'],'expected_dataset_revision':spare_dataset['fingerprint']})
+            run=start_run(api,prepared,3)
+            busy={'status_before':_run_slot_held(api,run['id'])}
+            busy['preparation']=deletion_refused(api,'gpt2-preparation',spare['preparation_id'],reason='working',code='deletion_busy')
+            busy['copy']=deletion_refused(api,'gpt2-copy',asset['asset_id'],reason='working',code='deletion_busy')
+            busy['status_after']=_run_slot_held(api,run['id']);result['refused_while_in_use']=busy
+            finished=wait_run(api,run['id']);require_goal(finished,3)
+            result['refused_while_named']={
+                'copy':deletion_refused(api,'gpt2-copy',asset['asset_id'],reason='used_by',code='deletion_in_use'),
+                'preparation':deletion_refused(api,'gpt2-preparation',prepared['preparation_id'],reason='used_by',code='deletion_in_use')}
+            result['spare_preparation_deleted']=deletion_succeeds(api,root/'data','gpt2-preparation',spare['preparation_id'],
+                                                                  ('gpt2-preparations',spare['preparation_id']))
+            if len(saved(api,finished)['states'])!=4:raise ValueError('The run lost a saved state')
+            result['run']=finished;result['recipe_v2']=recipe_evidence(root/'data',[('upgrade',finished,3)])
+            if inventory(root/'data/gpt2-assets'/asset['asset_id']/'base')!=owned_base:raise ValueError('Owned frozen base changed')
+            result['owned_base_before_after']=owned_base
+    except BaseException as error:
+        result['execution_error']={'type':type(error).__name__,'message':str(error)[:1024]};raise
+    finally:
+        try:server.close()
+        except BaseException as error:
+            result['custody_error']={'type':type(error).__name__,'message':str(error)[:1024]};raise
+        finally:
+            after=frozen_sources(installation);write(root/'evidence'/'frozen-after.json',after)
+            result['recorded_receipts']=collect_receipts(root/'data',root/'evidence')
+            current=inventory(source);write(root/'evidence'/'originals-after.json',{'development':current})
+            write(root/'evidence'/'result.json',result)
+            if after!=freeze or current!=original:raise ValueError('Frozen sources or original fixture changed')
+    result['profile_rules']=profile_rules(root/'data');result['upgrade_scenario_complete']=True
+    write(root/'evidence'/'result.json',result)
+    return 0
+
+
+def replay_updates(installation,workspace,run_id,output):
+    """Replay a run's updates outside the sandbox with the product's own recipe code, from
+    its saved step 0, saving each state and requiring it to equal the run's saved state at
+    that step tensor for tensor (moments, counters and RNG included) with the same metadata.
+    This gives what no saved record holds: each update's gradient norm before clipping.
+    It is the product's code run again, not an independent implementation."""
+    root=Path(workspace).resolve();run=root/'data/runs'/run_id;checkpoints=run/'gpt2/checkpoints'
+    identity=json.loads((run/'config.json').read_bytes())['config']['gpt2_product']['identity']
+    sys.path.insert(0,str(Path(installation).resolve()/'examples/standard_tools'))
+    from gpt2_product.supervision import POLICY
+    from gpt2_product.admission import inspect_product_base
+    from gpt2_product.training import Training
+    from gpt2_product.execution import strict_json
+    from gpt2_tuning.checkpoint import CheckpointReceipt
+    base_folder=root/'data/gpt2-assets'/identity['asset_id']/'base';before=inventory(base_folder)
+    started=time.monotonic();base=inspect_product_base(base_folder,policy=POLICY)
+    body=strict_json((run/'gpt2/preparation.json').read_bytes())
+    zero=checkpoints/'step_0/step-0.safetensors';record=digest_file(zero)
+    training=Training.restore(base,body,identity,CheckpointReceipt(zero,record['sha256'],record['length'],0),source_revision=identity['source_revision'])
+    output=Path(output);output.mkdir(mode=0o700);rows=[]
+    for step in range(1,identity['goal']+1):
+        update=training.update();written=training.save(output/f'step-{step}.safetensors')
+        expected=checkpoints/f'step_{step}'/f'step-{step}.safetensors'
+        if (named_tensors(written.path)!=named_tensors(expected)
+                or checkpoint_parts(written.path)[0]['__metadata__']!=checkpoint_parts(expected)[0]['__metadata__']):
+            raise ValueError(f'Replayed state {step} differs from the saved state')
+        rows.append({'step':step,'loss':update.loss,'gradient_norm_before_clip':update.math['gradient_norm'],
+                     'clipped':update.math['clipped'],'windows':list(update.windows),'targets':update.targets,
+                     'file_sha256_equal':written.sha256==digest_file(expected)['sha256']})
+    if inventory(base_folder)!=before:raise ValueError('Owned base changed during replay')
+    value={'run_id':run_id,'goal':identity['goal'],'updates':rows,'clip_norm':RECIPE_V2['gradient_clip_norm'],
+           'clipped_updates':sum(row['clipped'] for row in rows),'wall_seconds':time.monotonic()-started,
+           'scope':'Product recipe code replayed outside the sandbox from saved step 0; every state equal to the saved one'}
+    write(output/'replay.json',value);return value
 
 
 def main(argv=None):
@@ -578,14 +877,23 @@ def main(argv=None):
     run.add_argument('--execute',action='store_true');run.add_argument('--installation',required=True)
     run.add_argument('--python',required=True);run.add_argument('--standard',required=True);run.add_argument('--development',required=True)
     run.add_argument('--port',type=int,default=8397)
+    upgrade=sub.add_parser('upgrade')
+    upgrade.add_argument('--execute',action='store_true');upgrade.add_argument('--installation',required=True)
+    upgrade.add_argument('--python',required=True);upgrade.add_argument('--development',required=True)
+    upgrade.add_argument('--older-copy',required=True,help='An asset_<hex> folder made by other GPT-2 code (read only)')
+    upgrade.add_argument('--port',type=int,default=8397)
+    replay=sub.add_parser('replay')
+    for name in ('installation','workspace','run','output'):replay.add_argument('--'+name,required=True)
     args=parser.parse_args(argv)
     if args.command=='plan':
         print(json.dumps({'launches_models':False,'execution':'Explicit run --execute after root freezes and authorises native lane',
             'scenarios':['private source scan/admit/prepare','goal3 uninterrupted','goal3 Stop1, fresh server Continue','goal40/all41 standard','saved comparison/original copy absent'],
             'outstanding':REQUIRED_FOLLOWUP},indent=2));return 0
-    if not args.execute:parser.error('run requires explicit --execute after native lane authorisation')
+    if args.command=='replay':
+        print(json.dumps(replay_updates(args.installation,args.workspace,args.run,args.output),indent=1));return 0
+    if not args.execute:parser.error(args.command+' requires explicit --execute after native lane authorisation')
     if not 1024<=args.port<=65535:parser.error('Use a dedicated unprivileged loopback port')
-    return execute(args)
+    return execute(args) if args.command=='run' else execute_upgrade(args)
 
 
 if __name__=='__main__':raise SystemExit(main())
