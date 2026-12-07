@@ -10,12 +10,16 @@ import type { Answer } from "../../../content/courses/types";
 import { Explained } from "../../../components/ControlHelp";
 import { ErrorState, Loading } from "../../../components/StateViews";
 import { formatAnswer, parseNumber, useComputed } from "../compute";
-import type { CourseLab } from "../labData";
+import { TOKENISER_TYPES, type CourseLab } from "../labData";
 import { CheckButton, Feedback, Hint, type ExerciseContext } from "./shared";
 
-export function Missing({ need, makeHref }: { need: "tokeniser" | "run"; makeHref: string | undefined }) {
+/** `lab`: when the lesson names a tokeniser the lab lacks, the step says which (`CourseLab.tokeniserWanted`). */
+export function Missing({ need, makeHref, lab }: { need: "tokeniser" | "run"; makeHref: string | undefined; lab?: CourseLab | undefined }) {
+  const wanted = need === "tokeniser" ? lab?.tokeniserWanted : undefined;
   return <p className="course-missing">
-    This step uses your own {need === "run" ? "trained model" : "tokeniser"}, and the lab has none yet.{" "}
+    {wanted
+      ? `This lesson reads a ${TOKENISER_TYPES[wanted.type] ?? wanted.type} tokeniser with a vocabulary of ${wanted.vocab_size.toLocaleString("en-GB")}, the one its course has you make, and the lab holds no ready tokeniser of that kind and size. Another kind numbers its pieces differently, so this step does not use one.`
+      : `This step uses your own ${need === "run" ? "trained model" : "tokeniser"}, and the lab has none yet.`}{" "}
     {makeHref ? <Link to={makeHref}>Go to the step that makes one</Link> : null}
   </p>;
 }
@@ -51,7 +55,7 @@ export function Fill({ answer, lab, makeHref, context }: {
     context.record(right ? "right" : "wrong");
   };
 
-  if (computed.missing) return <div className="course-exercise"><p className="course-exercise__prompt">{context.gloss("prompt")}</p><Missing need={computed.missing} makeHref={makeHref[computed.missing]} /></div>;
+  if (computed.missing) return <div className="course-exercise"><p className="course-exercise__prompt">{context.gloss("prompt")}</p><Missing need={computed.missing} makeHref={makeHref[computed.missing]} lab={lab} /></div>;
   if (answer.kind === "computed" && computed.query.isError) return <div className="course-exercise"><p className="course-exercise__prompt">{context.gloss("prompt")}</p>
     <ErrorState error={computed.query.error} retry={() => void computed.query.refetch()} /></div>;
   const ready = !numeric || expected !== undefined;

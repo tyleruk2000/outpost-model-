@@ -50,13 +50,13 @@ export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: 
   if (!lab) return <Loading label="Reading your lab" />;
   switch (widget.kind) {
     case "lab-facts": return <LabFacts lab={lab} />;
-    case "encode": return lab.tokeniser ? <Encode tokeniser={lab.tokeniser} text={widget.text} /> : <Missing need="tokeniser" makeHref={makeHref.tokeniser} />;
+    case "encode": return lab.tokeniser ? <Encode tokeniser={lab.tokeniser} text={widget.text} /> : <Missing need="tokeniser" makeHref={makeHref.tokeniser} lab={lab} />;
     case "odds": return lab.run ? <OddsWidget run={lab.run} prompt={widget.prompt} {...(widget.temperatures ? { temperatures: widget.temperatures } : {})} {...(widget.topKs ? { topKs: widget.topKs } : {})} scores={widget.scores === true} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "continue": return lab.run ? <Continue run={lab.run} starter={widget.starter} temperatures={widget.temperatures} onRan={onRan} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "loss": return trainingRun(lab) ? <Loss lab={lab} run={trainingRun(lab)!} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "run-link": return trainingRun(lab) ? <RunLink run={trainingRun(lab)!} view={widget.view} label={widget.label} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "window": return lab.run ? <WindowWidget run={lab.run} text={widget.text} /> : <Missing need="run" makeHref={makeHref.run} />;
-    case "vocab": return lab.tokeniser ? <VocabWidget tokeniser={lab.tokeniser} start={widget.start} notRuns={lab.tokeniserIsRuns === false} /> : <Missing need="tokeniser" makeHref={makeHref.tokeniser} />;
+    case "vocab": return lab.tokeniser ? <VocabWidget tokeniser={lab.tokeniser} start={widget.start} notRuns={lab.tokeniserIsRuns === false} /> : <Missing need="tokeniser" makeHref={makeHref.tokeniser} lab={lab} />;
     case "embedding": return lab.run ? <EmbeddingWidget run={lab.run} text={widget.text} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "one-update": return trainingRun(lab) ? <OneUpdateWidget run={trainingRun(lab)!} onRan={onRan} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "schedule": return trainingRun(lab) ? <Schedule run={trainingRun(lab)!} peak={widget.peak} /> : <Missing need="run" makeHref={makeHref.run} />;

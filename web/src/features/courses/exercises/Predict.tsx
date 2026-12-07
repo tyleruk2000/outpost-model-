@@ -32,7 +32,7 @@ export function Predict({ reveal, options, lab, makeHref, context }: {
   const [committed, setCommitted] = useState<{ guess: string; picked: number | null; attempt: number } | null>(null);
   const attempts = useRef(0);
   const need = needOf(reveal);
-  if (lab && need && !lab[need]) return <div className="course-exercise"><p className="course-exercise__prompt">{context.gloss("prompt")}</p><Missing need={need} makeHref={makeHref[need]} /></div>;
+  if (lab && need && !lab[need]) return <div className="course-exercise"><p className="course-exercise__prompt">{context.gloss("prompt")}</p><Missing need={need} makeHref={makeHref[need]} lab={lab} /></div>;
   const ready = options ? picked !== null : typed(reveal) === "number" ? parseNumber(guess) !== null : guess !== "";
   const submit = (event: FormEvent) => {
     event.preventDefault();

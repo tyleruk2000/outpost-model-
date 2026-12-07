@@ -424,3 +424,22 @@ TESTED_CHECKS = {"dataset_ready", "tokeniser_ready", "run_finished"}
 def test_ln_v_is_the_natural_log_of_the_vocabulary():
     # The courses compute ln V in the browser with Math.log; the server's loss uses the same base.
     assert math.isclose(math.log(300), 5.703782474656201)
+
+
+def test_a_passed_doit_records_what_its_check_found_so_later_steps_read_that_one(lab):
+    # The lessons after "Make a tokeniser" read the tokeniser this step passed on, not
+    # whichever the lab made last (a character tokeniser from the Train tab, say).
+    from conftest import fit_bpe_tokeniser
+
+    course, lesson, step = _first("doit", check="tokeniser_ready")
+    dataset = make_dataset(lab)
+    fit_bpe_tokeniser(lab, dataset, 300)
+    found = lab.client.post(f"/api/courses/{course}/{lesson}/{step}/check").json()["found"]
+    saved = post(lab, course, lesson, step, "done").json()["steps"][f"{lesson}/{step}"]
+    assert saved["done"] is True and saved["found"] == {"kind": "tokeniser", "id": found["id"]}
+    # A visit later keeps it, and so does the progress the browser reads.
+    post(lab, course, lesson, step, "seen")
+    assert lab.client.get("/api/courses/progress").json()["courses"][course]["steps"][f"{lesson}/{step}"]["found"] == saved["found"]
+    # An answered step has nothing found.
+    course, lesson, step = _first("choose")
+    assert "found" not in post(lab, course, lesson, step, "right").json()["steps"][f"{lesson}/{step}"]

@@ -69,13 +69,15 @@ def _check(request: Request, course_id: str, lesson_id: str, step_id: str, item:
 
 @router.post("/{course_id}/steps")
 def record_step(course_id: str, body: StepResult, request: Request) -> dict:
-    """Record one step. A do-it step is marked done only if its check passes now."""
+    """Record one step. A do-it step is marked done only if its check passes now, with what the check found."""
     step = manifest.step(course_id, body.lesson, body.step)
+    found = None
     if step["kind"] == "doit" and body.result == "done":
         result = _check(request, course_id, body.lesson, body.step)
         if not result["passed"]:
             raise LabError("course_check_not_passed", result["says"], "Do the step in the lab, then check again.", status=409)
-    return progress.record(request.app.state.data_dir, course_id, body.lesson, body.step, body.result, review=body.review)
+        found = result.get("found")
+    return progress.record(request.app.state.data_dir, course_id, body.lesson, body.step, body.result, review=body.review, found=found)
 
 
 @router.post("/{course_id}/{lesson_id}/{step_id}/check")
