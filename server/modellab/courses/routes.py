@@ -10,6 +10,8 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from modellab.chat.routes import Message, check_conversation, script_with_system
+from modellab.knowledge.lexical import B, K1, rank_bm25
+from modellab.knowledge.source import private_confirmation
 from modellab.tokenisers.store import read_ready_tokeniser
 from modellab.training.runs import RunStore
 
@@ -119,3 +121,44 @@ def chat_script(body: ScriptRequest, request: Request) -> dict:
     prompt, ids, segments = script_with_system(tokeniser, tokeniser.vocab_size, messages, [body.system])
     return {"run_id": run.id, "prompt": prompt, "tokens": [{"id": id_, "text": tokeniser.token_text(id_)} for id_ in ids],
             "segments": segments, "unknown_id": tokeniser.unknown_id}
+
+
+TOP_PASSAGES = 5  # how many of the best passages a word search shows, word by word
+
+
+class WordScoresRequest(BaseModel):
+    """A question scored against one knowledge-base snapshot by its own word search."""
+
+    model_config = ConfigDict(extra="forbid")
+    snapshot_id: str = Field(pattern="^[0-9a-f]{32}$")
+    query: str = Field(min_length=1, max_length=200)
+    confirm_private: bool = False
+
+
+@router.post("/word-scores")
+def word_scores(body: WordScoresRequest, request: Request) -> dict:
+    """The knowledge-base lab's own BM25 (`knowledge.lexical.rank_bm25`, its k1, b and
+    word normalisation) for `query` against a saved snapshot, word by word: each word of
+    the query with how many passages hold it and its IDF, and the best `TOP_PASSAGES`
+    passages with each matching word's count and part of the score. It is the arithmetic
+    `POST /api/knowledge/search` saves, done in this request and not saved. A private
+    snapshot needs `confirm_private`, as a search of it does.
+    """
+    snapshot = request.app.state.knowledge.store.load("snapshots", body.snapshot_id)
+    if snapshot.private and not body.confirm_private:
+        raise private_confirmation()
+    terms, rows = rank_bm25(snapshot.lexical, snapshot.chunks, body.query, lambda: None, lambda *_: None)
+    chunks = {chunk.id: (place, chunk) for place, chunk in enumerate(snapshot.chunks, 1)}
+    ranked = [row for row in rows if row.rank is not None]
+    top = []
+    for row in ranked[:TOP_PASSAGES]:
+        place, chunk = chunks[row.chunk_id]
+        top.append({
+            "chunk_id": row.chunk_id, "rank": row.rank, "score": row.score, "position": place, "text": chunk.text,
+            "length": row.bm25.chunk_length, "length_correction": row.bm25.length_correction,
+            "words": [{"term": terms[index].term, "count": count, "score": score}
+                      for (index, count), score in zip(row.bm25.term_counts, row.bm25.term_scores, strict=True)],
+        })
+    return {"snapshot_id": snapshot.id, "dataset": snapshot.dataset.name, "private": snapshot.private, "k1": K1, "b": B,
+            "passages": snapshot.lexical.chunk_count, "average_length": snapshot.lexical.average_chunk_length,
+            "terms": [term.model_dump() for term in terms], "ranked": len(ranked), "top": top}

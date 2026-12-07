@@ -163,3 +163,59 @@ def test_chat_script_loads_no_model_and_saves_nothing(trained_run, trained_lab, 
         assert set(made.json()) == {"run_id", "prompt", "tokens", "segments", "unknown_id"}
     after = sorted((path.relative_to(trained_lab.data_dir), path.stat().st_mtime_ns) for path in trained_lab.data_dir.rglob("*") if path.is_file())
     assert after == before
+
+
+# ---------------------------------------------------------------- word search, word by word
+
+
+def test_word_scores_are_the_knowledge_labs_own_bm25_word_by_word(lab):
+    import math
+
+    from modellab.knowledge.lexical import B, K1, rank_bm25
+
+    snapshot_id = snapshot(lab)
+    url = "/api/courses/word-scores"
+    before = sorted((path.relative_to(lab.data_dir), path.stat().st_mtime_ns) for path in lab.data_dir.rglob("*") if path.is_file())
+    made = lab.client.post(url, json={"snapshot_id": snapshot_id, "query": QUESTION})
+    assert made.status_code == 200, made.text
+    data = made.json()
+    saved = lab.app.state.knowledge.store.load("snapshots", snapshot_id)
+    terms, rows = rank_bm25(saved.lexical, saved.chunks, QUESTION, lambda: None, lambda *_: None)
+    assert (data["k1"], data["b"]) == (K1, B)
+    assert data["passages"] == saved.lexical.chunk_count and data["average_length"] == saved.lexical.average_chunk_length
+    assert data["terms"] == [term.model_dump() for term in terms]
+    ranked = [row for row in rows if row.rank is not None]
+    assert data["ranked"] == len(ranked) and 1 <= len(data["top"]) <= 5
+    positions = {chunk.id: place for place, chunk in enumerate(saved.chunks, 1)}
+    texts = {chunk.id: chunk.text for chunk in saved.chunks}
+    for shown, row in zip(data["top"], ranked, strict=False):
+        assert (shown["chunk_id"], shown["rank"], shown["score"]) == (row.chunk_id, row.rank, row.score)
+        assert shown["position"] == positions[row.chunk_id] and shown["text"] == texts[row.chunk_id]
+        assert shown["length"] == row.bm25.chunk_length and shown["length_correction"] == row.bm25.length_correction
+        # Each word's part: its IDF × its count × (k1 + 1) ÷ (its count + the length correction), adding up to the score.
+        for word in shown["words"]:
+            term = data["terms"][[t["term"] for t in data["terms"]].index(word["term"])]
+            assert math.isclose(word["score"], term["idf"] * word["count"] * (K1 + 1) / (word["count"] + shown["length_correction"]))
+        assert math.isclose(math.fsum(word["score"] for word in shown["words"]), shown["score"])
+    # Nothing is saved, and a word in no passage leaves nothing ranked.
+    after = sorted((path.relative_to(lab.data_dir), path.stat().st_mtime_ns) for path in lab.data_dir.rglob("*") if path.is_file())
+    assert after == before
+    nothing = lab.client.post(url, json={"snapshot_id": snapshot_id, "query": "Quasar?"}).json()
+    assert (nothing["ranked"], nothing["top"]) == (0, [])
+    # Bounds, extra fields, a missing snapshot, another site.
+    assert lab.client.post(url, json={"snapshot_id": snapshot_id, "query": ""}).status_code == 422
+    assert lab.client.post(url, json={"snapshot_id": snapshot_id, "query": "x" * 201}).status_code == 422
+    assert lab.client.post(url, json={"snapshot_id": snapshot_id, "query": "water", "extra": 1}).status_code == 422
+    assert lab.client.post(url, json={"snapshot_id": "0" * 32, "query": "water"}).status_code == 404
+    refused = lab.client.post(url, json={"snapshot_id": snapshot_id, "query": "water"}, headers={"Sec-Fetch-Site": "cross-site"})
+    assert (refused.status_code, refused.json()["error"]["code"]) == (403, "cross_site_request")
+
+
+def test_word_scores_of_a_private_snapshot_need_confirming(lab, monkeypatch):
+    snapshot_id = snapshot(lab)
+    saved = lab.app.state.knowledge.store.load("snapshots", snapshot_id)
+    store = lab.app.state.knowledge.store
+    monkeypatch.setattr(store, "load", lambda collection, identifier: saved.model_copy(update={"private": True}))
+    refused = lab.client.post("/api/courses/word-scores", json={"snapshot_id": snapshot_id, "query": "water"})
+    assert (refused.status_code, refused.json()["error"]["code"]) == (403, "knowledge_private_confirmation")
+    assert lab.client.post("/api/courses/word-scores", json={"snapshot_id": snapshot_id, "query": "water", "confirm_private": True}).status_code == 200
