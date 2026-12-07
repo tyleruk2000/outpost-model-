@@ -132,6 +132,8 @@ def test_chat_script_lays_out_a_system_line_and_a_message_as_the_chat_does(train
     prompt, ids, segments = script_with_system(tokeniser, tokeniser.vocab_size, [Message(role="you", text="Where is the torch?")], ["Answer briefly."])
     assert [token["id"] for token in data["tokens"]] == ids and data["prompt"] == prompt and data["segments"] == segments
     assert [segment["kind"] for segment in segments] == ["system", "you", "cue"]
+    # The tokeniser's unknown token, if it has one, so the page can say what "\ufffd" is.
+    assert data["unknown_id"] == tokeniser.unknown_id
     # The conversation's ids are the same with or without the system line: only their places move.
     _, plain_ids, _ = chat_prompt_ids(tokeniser, tokeniser.vocab_size, [Message(role="you", text="Where is the torch?")])
     assert ids[segments[1]["start"]:] == plain_ids
@@ -143,3 +145,21 @@ def test_chat_script_lays_out_a_system_line_and_a_message_as_the_chat_does(train
     # Another site's page cannot use it, as with every API post.
     refused = trained_lab.client.post(url, json=body, headers={"Sec-Fetch-Site": "cross-site"})
     assert (refused.status_code, refused.json()["error"]["code"]) == (403, "cross_site_request")
+
+
+def test_chat_script_loads_no_model_and_saves_nothing(trained_run, trained_lab, monkeypatch):
+    import modellab.chat.routes as chat_routes
+    import modellab.kinds.registry as kinds_registry
+
+    def no_model(*args, **kwargs):
+        raise AssertionError("the chat script must not load a model")
+
+    monkeypatch.setattr(chat_routes, "load_adapter", no_model)
+    monkeypatch.setattr(kinds_registry, "load_adapter", no_model, raising=False)
+    before = sorted((path.relative_to(trained_lab.data_dir), path.stat().st_mtime_ns) for path in trained_lab.data_dir.rglob("*") if path.is_file())
+    for system in ("", "Answer briefly.", "Line one\nline two"):
+        made = trained_lab.client.post("/api/courses/chat-script", json={"run_id": trained_run["id"], "system": system, "message": "Where is the torch?"})
+        assert made.status_code == 200, made.text
+        assert set(made.json()) == {"run_id", "prompt", "tokens", "segments", "unknown_id"}
+    after = sorted((path.relative_to(trained_lab.data_dir), path.stat().st_mtime_ns) for path in trained_lab.data_dir.rglob("*") if path.is_file())
+    assert after == before

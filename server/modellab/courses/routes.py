@@ -100,8 +100,9 @@ class ScriptRequest(BaseModel):
 @router.post("/chat-script")
 def chat_script(body: ScriptRequest, request: Request) -> dict:
     """The exact script the lab's chat (and its chat API, for a system message) gives the
-    run for a system line and one message, with each token's id and text, and which
-    tokens are which line: `chat.routes.script_with_system`, with the run's own tokeniser.
+    run for a system line and one message, with each token's id and text, which tokens
+    are which line, and the tokeniser's unknown token's id (None for byte-pair, which has
+    none): `chat.routes.script_with_system`, with the run's own tokeniser.
     Only tokenises: no model is loaded or run, and nothing is saved.
     """
     data_dir = request.app.state.data_dir
@@ -117,4 +118,4 @@ def chat_script(body: ScriptRequest, request: Request) -> dict:
     check_conversation(messages)
     prompt, ids, segments = script_with_system(tokeniser, tokeniser.vocab_size, messages, [body.system])
     return {"run_id": run.id, "prompt": prompt, "tokens": [{"id": id_, "text": tokeniser.token_text(id_)} for id_ in ids],
-            "segments": segments}
+            "segments": segments, "unknown_id": tokeniser.unknown_id}

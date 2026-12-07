@@ -13,7 +13,7 @@ import { ErrorState } from "../../../components/StateViews";
 import { shownToken } from "./Odds";
 
 export interface ScriptSegment { kind: "system" | "you" | "model" | "cue"; turn: number; start: number; tokens: number }
-export interface ChatScript { run_id: string; prompt: string; tokens: { id: number; text: string }[]; segments: ScriptSegment[] }
+export interface ChatScript { run_id: string; prompt: string; tokens: { id: number; text: string }[]; segments: ScriptSegment[]; unknown_id: number | null }
 
 export function chatScript(run: RunInfo, system: string, message: string, signal?: AbortSignal) {
   return api.post<ChatScript>("/api/courses/chat-script", { run_id: run.id, system, message }, { signal });
@@ -64,7 +64,15 @@ export function ChatTemplateWidget({ run, onRan }: { run: RunInfo; onRan: () => 
       <p>The exact text, {script.data.tokens.length.toLocaleString("en-GB")} tokens in all:</p>
       <pre className="course-script__text">{script.data.prompt}</pre>
       <ScriptLines script={script.data} label="The script line by line, each token with its ID" />
+      <Unknown script={script.data} />
     </div>}
     <figcaption>Laid out by the lab's chat, as its chat API does with a system message, with the tokeniser of your newest run ({run.id}). Nothing is run and nothing is saved.</figcaption>
   </figure>;
+}
+
+/** The tokeniser's unknown token, shown "�" (character and word tokenisers; byte-pair has none), when the script holds it. */
+function Unknown({ script }: { script: ChatScript }) {
+  const unknown = script.tokens.filter(token => token.id === script.unknown_id);
+  if (unknown.length === 0) return null;
+  return <p className="course-widget__note">“�” is your tokeniser's unknown token, ID {script.unknown_id}: {unknown.length.toLocaleString("en-GB")} of the script's {unknown.length === 1 ? "tokens is" : "tokens are"} text it has no entry for, and your model reads {unknown.length === 1 ? "it" : "each of them"} as that one ID.</p>;
 }
