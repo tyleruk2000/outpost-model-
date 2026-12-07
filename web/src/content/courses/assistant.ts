@@ -370,7 +370,7 @@ export const assistantCourse = {
               exercise: {
                 kind: "predict",
                 prompt: "What do you expect word search to return for “Quasar?”?",
-                reveal: { kind: "word-query", question: WATER, query: "Quasar?" },
+                reveal: { kind: "word-query", question: WATER, query: "Quasar?", absent: "quasar" },
                 options: [
                   { text: "No ranked passage at all", right: true, why: "A passage with no matching word scores 0 and gets no rank, so the search says nothing matched rather than guessing." },
                   { text: "The passages that come closest in meaning", right: false, why: "Not word search. It compares words, not meanings; closeness in meaning needs a search by vectors, the next lesson." },
@@ -387,7 +387,7 @@ export const assistantCourse = {
               exercise: {
                 kind: "predict",
                 prompt: "What do you expect the word “valve” to add to the passages about the stopcock?",
-                reveal: { kind: "word-query", question: WATER, query: "Where is the water valve?" },
+                reveal: { kind: "word-query", question: WATER, query: "Where is the water valve?", absent: "valve" },
                 options: [
                   { text: "Nothing: no passage holds “valve”, so any match comes from the other words", right: true, why: "Word search can only find shared words: “stopcock” and “valve” are just different words to it." },
                   { text: "A large part: word search knows a valve and a stopcock are the same", right: false, why: "BM25 knows nothing of meaning: it counts words." },

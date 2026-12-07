@@ -25,7 +25,7 @@ export async function agentElement(page: string, text: string, signal?: AbortSig
 export type AssistantRevealData =
   | { kind: "chat-script"; prompt: string; total: number; window: number; dropped: number }
   | { kind: "rarest-term"; search: SearchReceipt }
-  | { kind: "word-query"; query: string; dataset: string; scores: WordScores };
+  | { kind: "word-query"; query: string; absent: string; dataset: string; scores: WordScores };
 
 export async function assistantRevealData(reveal: Reveal, lab: CourseLab, signal: AbortSignal): Promise<AssistantRevealData> {
   if (reveal.kind === "chat-script") {
@@ -51,7 +51,7 @@ export async function assistantRevealData(reveal: Reveal, lab: CourseLab, signal
     const found = await findSearch(reveal.question, signal);
     if (!found) throw new Error(`You have no saved word search for “${reveal.question}” yet. Go back to the step that makes it, then come back.`);
     if (found.snapshot.private) throw new Error("Your snapshot was made from private data, so this step does not score it. Search it in the Knowledge-base lab, where you confirm private data first.");
-    return { kind: "word-query", query: reveal.query, dataset: found.snapshot.dataset.name, scores: await wordScores(found.snapshot.id, reveal.query, signal) };
+    return { kind: "word-query", query: reveal.query, absent: reveal.absent, dataset: found.snapshot.dataset.name, scores: await wordScores(found.snapshot.id, reveal.query, signal) };
   }
   throw new Error("Not a reveal of this course.");
 }
@@ -92,9 +92,13 @@ export function assistantRevealView(data: Exclude<AssistantRevealData, { kind: "
 export function wordQueryView(data: Extract<AssistantRevealData, { kind: "word-query" }>, picked: Option | undefined, why: ReactNode): { title: string; body: ReactNode } {
   const { scores } = data;
   const three = (value: number) => value.toFixed(3);
+  // The right option says no passage holds `absent`: on a snapshot of the person's own text it may.
+  const held = scores.terms.find(term => term.term === data.absent)?.document_frequency ?? 0;
   return {
-    title: picked?.right ? "Your prediction matches" : "Your prediction does not match",
+    title: held > 0 ? `Your snapshot holds “${data.absent}”, in ${held.toLocaleString("en-GB")} passage${held === 1 ? "" : "s"}`
+      : picked?.right ? "Your prediction matches" : "Your prediction does not match",
     body: <>
+      {held > 0 && <p>The expected answer assumes no passage holds “{data.absent}”; yours does, so here it adds to their scores.</p>}
       {why && <p>{why}</p>}
       <p>Scored just now on your snapshot of “{data.dataset}” ({scores.passages.toLocaleString("en-GB")} passages): {scores.ranked === 0
         ? `no passage holds any word of “${data.query}”, so word search ranks nothing.`

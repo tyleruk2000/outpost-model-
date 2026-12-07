@@ -193,13 +193,24 @@ describe("word search, word by word", () => {
     const valve = { ...scores([passage("c1", 1, 1, [{ term: "where", count: 1, score: 0.3 }])]),
       terms: [{ term: "where", query_count: 1, document_frequency: 3, idf: 0.3 }, { term: "valve", query_count: 1, document_frequency: 0, idf: 2.2 }] };
     fakeFetch({ ...routes([]), "POST /api/courses/word-scores": (init?: RequestInit) => { sent.push(JSON.parse(String(init!.body)).query); return { body: valve }; } });
-    const data = await assistantRevealData({ kind: "word-query", question: "Where is the torch?", query: "Where is the valve?" }, {} as never, new AbortController().signal);
+    const data = await assistantRevealData({ kind: "word-query", question: "Where is the torch?", query: "Where is the valve?", absent: "valve" }, {} as never, new AbortController().signal);
     expect(sent).toEqual(["Where is the valve?"]);
     const { title, body } = wordQueryView(data as never, { text: "Nothing", right: true, why: "" }, "Word search counts words.");
     expect(title).toBe("Your prediction matches");
     draw(<>{body}</>);
     expect(screen.getByText(/“where” 3; “valve” 0\. A word no passage holds adds nothing to any score\./)).toBeVisible();
     expect(screen.getByRole("list", { name: "Word search's best passages, with each word's part" })).toHaveTextContent("Passage 1, score 0.300: “where” 0.300");
+  });
+
+  it("does not call the expected answer matched when the person's own snapshot holds the word", async () => {
+    const { wordQueryView } = await import("./assistantReveals");
+    const held = { ...scores([passage("c1", 1, 1, [{ term: "valve", count: 1, score: 1.1 }])]),
+      terms: [{ term: "where", query_count: 1, document_frequency: 3, idf: 0.3 }, { term: "valve", query_count: 1, document_frequency: 2, idf: 1.1 }] };
+    const data = { kind: "word-query" as const, query: "Where is the valve?", absent: "valve", dataset: "My notes", scores: held };
+    const { title, body } = wordQueryView(data, { text: "Nothing", right: true, why: "" }, "Word search counts words.");
+    expect(title).toBe("Your snapshot holds “valve”, in 2 passages");
+    draw(<>{body}</>);
+    expect(screen.getByText(/The expected answer assumes no passage holds “valve”; yours does, so here it adds to their scores\./)).toBeVisible();
   });
 
   it("says why it scores nothing for a private snapshot, and when no passage holds a word", async () => {

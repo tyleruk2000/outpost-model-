@@ -87,8 +87,8 @@ export type Reveal =
   | { kind: "chat-script"; messages: readonly { role: "you" | "model"; text: string }[] }
   /** The words of a saved BM25 search for `question`, with how much each counts (its IDF); the person types a word. */
   | { kind: "rarest-term"; question: string }
-  /** `query` scored now by word search (BM25, `POST /api/courses/word-scores`) on the snapshot the saved search for `question` used: how many passages it ranks, each word's count of passages, the best three with each word's part; the person chooses. */
-  | { kind: "word-query"; question: string; query: string }
+  /** `query` scored now by word search (BM25, `POST /api/courses/word-scores`) on the snapshot the saved search for `question` used: how many passages it ranks, each word's count of passages, the best three with each word's part; the person chooses. The right option holds only when no passage holds the word `absent`, which the reveal reads from the scores. */
+  | { kind: "word-query"; question: string; query: string; absent: string }
   /** The newest run's chances after the whole `prompt`, after only its first context-length tokens and after only its last; the person chooses. */
   | { kind: "window-ends"; prompt: string }
   /** One real update of the newest run trained from scratch (One step, from its latest full checkpoint): the batch's loss before and after; the person chooses. */
