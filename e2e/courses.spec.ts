@@ -161,14 +161,16 @@ test("the live views and a prediction read the learner's own model", async ({ pa
 
   const main = page.getByRole("main");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`/courses/${COURSE}/next-token?step=5`);
+  await page.goto(`/courses/${COURSE}/next-token?step=4`);
   await expect(main.getByText(/From your newest run, as saved after update 24\./)).toBeVisible();
   await expect(main.getByRole("list", { name: "Next-token chances at temperature 1" })).toBeVisible();
   await variants(page, "odds", info.outputPath.bind(info));
 
-  await page.goto(`/courses/${COURSE}/next-token?step=3`);
+  await page.goto(`/courses/${COURSE}/next-token?step=2`);
   const guess = main.getByRole("textbox", { name: "Your prediction", exact: true });
   await guess.fill("d");
+  // The button waits for the lab's runs and tokenisers to load; Enter before then does nothing.
+  await expect(main.getByRole("button", { name: "Run it and compare", exact: true })).toBeEnabled();
   await guess.press("Enter");
   const reveal = main.getByRole("group", { name: /^Your guess|^Your model's pieces/ });
   await expect(reveal).toBeFocused();

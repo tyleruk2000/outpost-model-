@@ -218,7 +218,7 @@ describe("a lesson step", () => {
   it("puts items in order by keyboard, keeping focus on the item moved", async () => {
     const user = userEvent.setup();
     const { posts } = lab();
-    open(`/courses/${COURSE}/tokens-to-numbers?step=6`);
+    open(`/courses/${COURSE}/tokens-to-numbers?step=7`);
     await screen.findByRole("heading", { name: "Put it together" });
     const items = ["Text", "Tokens", "Token IDs", "Embedding rows", "The model's layers"];
     let order = startingOrder(items);
@@ -271,19 +271,22 @@ describe("a lesson step", () => {
   it("says the newest run reads a different tokeniser from the one the lesson uses", async () => {
     const chars: TokeniserInfo = { ...tokeniser, id: "dddddddddddd", type: "char", vocab_size: 60, created_at: "2026-12-06T11:00:00+00:00" };
     const charRun = { ...run, id: "eeeeeeeeeeee", created_at: "2026-12-06T11:00:00+00:00", config: { tokeniser_id: chars.id, block_size: 64 } } as unknown as RunInfo;
-    lab({ "/api/runs": { body: [run, charRun] }, "/api/tokenisers": { body: [tokeniser, chars] } });
+    lab({ "/api/runs": { body: [run, charRun] }, "/api/tokenisers": { body: [tokeniser, chars] },
+      [`/api/tokenisers/${tokeniser.id}/vocab`]: { body: Array.from({ length: 300 }, (_, id) => ({ id, text: String.fromCharCode(id) })) },
+      [`/api/tokenisers/${tokeniser.id}/merges`]: { body: [] } });
     open(`/courses/${COURSE}/tokens-to-numbers?step=3`);
     const facts = await screen.findByRole("figure");
-    expect(facts).toHaveTextContent("byte-pair, vocabulary V = 300");
-    expect(facts).toHaveTextContent("This run reads a different tokeniser");
+    expect(await within(facts).findByText(/byte-pair tokeniser, with a vocabulary of 300/)).toBeVisible();
+    expect(facts).toHaveTextContent("Your newest run reads a different tokeniser, so its IDs name other pieces.");
   });
 
   it("says what a computed step needs when the lab has no tokeniser, with a link to the step that makes one", async () => {
     lab({}, empty(), { withLab: false });
     open(`/courses/${COURSE}/tokens-to-numbers?step=2`);
     await screen.findByRole("heading", { name: "Bytes come first" });
-    expect(await screen.findByText(/This step uses your own tokeniser, and the lab has none yet/)).toBeVisible();
-    expect(screen.getByRole("link", { name: "Go to the step that makes one" })).toHaveAttribute("href", `/courses/${COURSE}/text-to-tokens?step=4`);
+    // The step's encode box and its computed answer each say so.
+    expect(await screen.findAllByText(/This step uses your own tokeniser, and the lab has none yet/)).toHaveLength(2);
+    for (const link of screen.getAllByRole("link", { name: "Go to the step that makes one" })) expect(link).toHaveAttribute("href", `/courses/${COURSE}/text-to-tokens?step=4`);
   });
 
   it("checks a do-it with the server and records it only when the check passes", async () => {
@@ -306,11 +309,25 @@ describe("a lesson step", () => {
     await waitFor(() => expect(posts.map(post => post.result)).toEqual(["seen", "done"]));
   });
 
+  it("says a build's do-it counts only what is made in its lesson, and an earlier lesson's do-it does not", async () => {
+    lab({ [`POST /api/courses/${COURSE}/build-continue/train-own/check`]: { body: { passed: false, says: "Your finished runs were all started before this lesson.", found: null } } });
+    const router = open(`/courses/${COURSE}/build-continue?step=2`);
+    expect(await screen.findByText(/^What counts: only what you make for this build, started after you first opened this lesson or in the hour before\./)).toBeVisible();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Check my lab" }));
+    expect(await screen.findByRole("group", { name: "Not yet" })).toHaveTextContent("Your finished runs were all started before this lesson.");
+    router.dispose();
+    document.body.innerHTML = "";
+    lab();
+    open(`/courses/${COURSE}/text-to-tokens?step=3`);
+    await screen.findByRole("button", { name: "Check my lab" });
+    expect(screen.queryByText(/^What counts:/)).toBeNull();
+  });
+
   it("commits a prediction, then shows the learner's own model's chances beside it", async () => {
     const user = userEvent.setup();
     const candidates = [{ id: 270, text: " dark", logit: 3, prob: 0.4 }, { id: 32, text: " ", logit: 2, prob: 0.2 }];
     const { posts } = lab({ "POST /api/inspect": { body: { tokens: [], arch: { vocab_size: 300, block_size: 64 }, truncated: false, unknown: [], position: 5, odds: { raw: candidates, adjusted: candidates } } } });
-    open(`/courses/${COURSE}/next-token?step=3`);
+    open(`/courses/${COURSE}/next-token?step=2`);
     await screen.findByRole("heading", { name: "Your guess against your model's" });
     await user.type(screen.getByRole("textbox", { name: "Your prediction" }), "dark");
     await user.click(screen.getByRole("button", { name: "Run it and compare" }));
@@ -326,7 +343,7 @@ describe("a lesson step", () => {
     const user = userEvent.setup();
     const candidates = [{ id: 101, text: "e", logit: 3, prob: 0.05 }, { id: 32, text: " ", logit: 2, prob: 0.04 }, { id: 100, text: "d", logit: 1, prob: 0.03 }];
     lab({ "POST /api/inspect": { body: { tokens: [], arch: { vocab_size: 300, block_size: 64 }, truncated: false, unknown: [], position: 5, odds: { raw: candidates, adjusted: candidates } } } });
-    open(`/courses/${COURSE}/next-token?step=3`);
+    open(`/courses/${COURSE}/next-token?step=2`);
     await screen.findByRole("heading", { name: "Your guess against your model's" });
     await user.type(screen.getByRole("textbox", { name: "Your prediction" }), " dark");
     await user.click(screen.getByRole("button", { name: "Run it and compare" }));
@@ -339,7 +356,7 @@ describe("a lesson step", () => {
     const user = userEvent.setup();
     const candidates = Array.from({ length: 14 }, (_, index) => ({ id: index, text: ` w${index}`, logit: 3 - index / 10, prob: 0.05 - index / 1000 }));
     lab({ "POST /api/inspect": { body: { tokens: [], arch: { vocab_size: 300, block_size: 64 }, truncated: false, unknown: [], position: 5, odds: { raw: candidates, adjusted: candidates } } } });
-    open(`/courses/${COURSE}/next-token?step=3`);
+    open(`/courses/${COURSE}/next-token?step=2`);
     await screen.findByRole("heading", { name: "Your guess against your model's" });
     await user.type(screen.getByRole("textbox", { name: "Your prediction" }), " w11");
     await user.click(screen.getByRole("button", { name: "Run it and compare" }));
@@ -350,18 +367,30 @@ describe("a lesson step", () => {
   it("shows each next token's score beside its chance where the step is about softmax", async () => {
     const candidates = [{ id: 101, text: "e", logit: 1.5, prob: 0.6 }, { id: 32, text: " ", logit: -0.25, prob: 0.4 }];
     lab({ "POST /api/inspect": { body: { tokens: [], arch: { vocab_size: 300, block_size: 64 }, truncated: false, unknown: [], position: 5, odds: { raw: candidates, adjusted: candidates } } } });
-    open(`/courses/${COURSE}/next-token?step=5`);
+    open(`/courses/${COURSE}/next-token?step=4`);
     const bars = await screen.findByRole("list", { name: "Next-token chances at temperature 1" });
     expect(bars).toHaveTextContent("“e”score 1.50");
     expect(bars).toHaveTextContent("“ ”score −0.25");
     expect(screen.getByText(/A score can be any number, even below 0/)).toBeVisible();
   });
 
+  it("draws small chances against the largest shown, says so, and writes each true chance", async () => {
+    const candidates = [{ id: 101, text: "e", logit: 1.5, prob: 0.04 }, { id: 32, text: " ", logit: 1, prob: 0.02 }];
+    lab({ "POST /api/inspect": { body: { tokens: [], arch: { vocab_size: 300, block_size: 64 }, truncated: false, unknown: [], position: 5, odds: { raw: candidates, adjusted: candidates } } } });
+    open(`/courses/${COURSE}/next-token?step=4`);
+    const bars = await screen.findByRole("list", { name: "Next-token chances at temperature 1" });
+    const widths = [...bars.querySelectorAll<HTMLElement>(".bar-list__bar--value")].map(bar => bar.style.inlineSize);
+    expect(widths).toEqual(["100%", "50%"]);
+    expect(bars).toHaveTextContent("4.00%");
+    expect(bars).toHaveTextContent("2.00%");
+    expect(screen.getByText("Scale: the longest bar is the largest chance shown, 4.00%, not a chance of 1. The number beside each bar is its true chance.")).toBeVisible();
+  });
+
   it("links to the run page, Explore and Chat on the learner's own run, so the start screen's six things can all be done in the course", async () => {
     lab();
     for (const [path, name, href] of [
-      [`/courses/${COURSE}/next-token?step=4`, "See your run's loss on its page", `/runs/${run.id}`],
-      [`/courses/${COURSE}/next-token?step=6`, "Look inside your model in Explore", `/explore?run=${run.id}`],
+      [`/courses/${COURSE}/next-token?step=3`, "See your run's loss on its page", `/runs/${run.id}`],
+      [`/courses/${COURSE}/next-token?step=5`, "Look inside your model in Explore", `/explore?run=${run.id}`],
       [`/courses/${COURSE}/build-continue?step=4`, "Chat with your model", `/chat?run=${run.id}`],
     ] as const) {
       const router = open(path);

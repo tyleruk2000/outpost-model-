@@ -11,8 +11,10 @@ import { ErrorState, Loading } from "../../../components/StateViews";
 import { checkStep, type CheckResult } from "../api";
 import { Feedback, Hint, type ExerciseContext } from "./shared";
 
-export function DoIt({ courseId, lessonId, stepId, go, done, context }: {
-  courseId: string; lessonId: string; stepId: string; go: { href: string; label: string }; done: boolean; context: ExerciseContext;
+export function DoIt({ courseId, lessonId, stepId, go, done, fresh = false, context }: {
+  courseId: string; lessonId: string; stepId: string; go: { href: string; label: string }; done: boolean;
+  /** Only what is made in this lesson counts (the server's check says so too). */
+  fresh?: boolean; context: ExerciseContext;
 }) {
   const attempts = useRef(0);
   const [result, setResult] = useState<{ check: CheckResult; attempt: number } | null>(null);
@@ -26,6 +28,7 @@ export function DoIt({ courseId, lessonId, stepId, go, done, context }: {
   });
   return <div className="course-exercise">
     <p className="course-exercise__prompt">{context.gloss("task")}</p>
+    {fresh && <p className="course-exercise__note">What counts: only what you make for this build, started after you first opened this lesson or in the hour before. Older work in your lab does not.</p>}
     <div className="course-exercise__actions">
       <Link className="button" to={go.href}>{go.label}</Link>
       <Explained action="courses.doit.check">

@@ -1,8 +1,9 @@
 """Course progress, one small JSON file per course in the lab's data folder.
 
 `courses/<course id>.json` holds which steps are done, which exercises were answered
-wrong and not yet answered right in review ("missed"), and the step the person was on
-last, so any browser on the lab can continue where they left off. Each change reads the
+wrong and not yet answered right in review ("missed"), the step the person was on
+last, so any browser on the lab can continue where they left off, and when each lesson
+was first opened (`lessons`), so a build's do-it can ask for something made in it. Each change reads the
 file, changes it and writes it whole under a temporary name, then renames it into place
 (`Folder.write`), so a reader sees the old file or the new one, never half of one.
 """
@@ -51,6 +52,25 @@ def _folder(data_dir, *, create: bool) -> Folder | None:
 
 def read(data_dir, course_id: str) -> dict:
     """One course's progress (empty if never started). Reading writes nothing."""
+    record = _read_record(data_dir, course_id)
+    return {key: record.get(key) for key in ("course", "steps", "last", "updated_at")}
+
+
+def lesson_opened(data_dir, course_id: str, lesson_id: str) -> datetime | None:
+    """When the lesson was first opened, or None if never (or if the record cannot be read)."""
+    try:
+        record = _read_record(data_dir, course_id)
+    except LabError:
+        return None
+    opened = (record.get("lessons") or {}).get(lesson_id, {}).get("opened")
+    try:
+        return datetime.fromisoformat(opened) if isinstance(opened, str) else None
+    except ValueError:
+        return None
+
+
+def _read_record(data_dir, course_id: str) -> dict:
+    """The whole saved record, `lessons` included (empty if never started)."""
     manifest.course(course_id)
     folder = _folder(data_dir, create=False)
     if folder is None:
@@ -65,9 +85,11 @@ def read(data_dir, course_id: str) -> dict:
         record = json.loads(raw)
         if record.get("version") != VERSION or record.get("course") != course_id or not isinstance(record.get("steps"), dict):
             raise ValueError("not a progress record")
+        if not isinstance(record.setdefault("lessons", {}), dict):
+            raise ValueError("not a progress record")
     except (ValueError, TypeError, AttributeError):
         raise _damaged(course_id) from None
-    return {key: record.get(key) for key in ("course", "steps", "last", "updated_at")}
+    return record
 
 
 def record(data_dir, course_id: str, lesson_id: str, step_id: str, result: str, *, review: bool = False) -> dict:
@@ -84,16 +106,19 @@ def record(data_dir, course_id: str, lesson_id: str, step_id: str, result: str, 
         raise LabError("course_result_refused", f"A {step['kind']} step cannot be marked {result!r}.",
                        "Answer the step in the lesson.", status=422)
     with LOCK:
-        current = read(data_dir, course_id)
+        current = _read_record(data_dir, course_id)
         key = f"{lesson_id}/{step_id}"
         steps = dict(current["steps"])
         now = _now()
+        # The first time any step of a lesson is recorded is when the lesson was opened.
+        lessons = dict(current.get("lessons") or {})
+        lessons.setdefault(lesson_id, {"opened": now})
         if result != "seen":
             before = steps.get(key) or {"done": False, "missed": False}
             done = before["done"] or result in ("right", "done")
             missed = True if result == "wrong" else (False if review and result == "right" else before["missed"])
             steps[key] = {"done": done, "missed": missed, "at": now}
-        saved = {"version": VERSION, "course": course_id, "steps": steps,
+        saved = {"version": VERSION, "course": course_id, "steps": steps, "lessons": lessons,
                  "last": {"lesson": lesson_id, "step": step_id, "at": now}, "updated_at": now}
         folder = _folder(data_dir, create=True)
         with folder:

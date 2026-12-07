@@ -86,7 +86,7 @@ export function StepView({ course, lesson, step, progress, lab, makeHref, review
         case "order": return <Order items={exercise.items} context={context} />;
         case "fill": return <Fill answer={exercise.answer} lab={lab.lab} makeHref={makeHref} context={context} />;
         case "predict": return <Predict reveal={exercise.reveal} {...(exercise.options ? { options: exercise.options } : {})} lab={lab.lab} makeHref={makeHref} context={context} />;
-        case "doit": return <DoIt {...where} go={exercise.go} done={done} context={context} />;
+        case "doit": return <DoIt {...where} go={exercise.go} done={done} fresh={exercise.fresh === true} context={context} />;
         case "try": return <div className="course-exercise">
           <p className="course-exercise__prompt">{gloss("prompt")}</p>
           {tried > 0 ? <Feedback verdict="right" title="Done" attempt={tried} recordError={context.recordError} retryRecord={context.retryRecord} next={context.next}><p>{gloss("afterwards")}</p></Feedback>

@@ -15,8 +15,19 @@ export const FAKE_RUN = {
   config: { dataset_id: "aaaaaaaaaaaa", tokeniser_id: "bbbbbbbbbbbb", block_size: 64, n_layer: 2, n_head: 2, n_embd: 64, steps: 500 },
 };
 const candidates = [{ id: 270, text: " dark", logit: 3, prob: 0.4 }, { id: 32, text: " ", logit: 2, prob: 0.2 }];
+const FAKE_ONE_STEP = {
+  run_id: "cccccccccccc", from_step: 500, step: 501, seed: null, steps: 1, dropout: 0, deterministic: true, note: null, batch_size: 4,
+  parameters: [{ name: "lm_head.weight", shape: [300, 64], decayed: true }],
+  batch: [{ inputs: [{ id: 75, text: "K" }, { id: 101, text: "e" }], targets: [{ id: 101, text: "e" }, { id: 101, text: "e" }] }],
+  forward: { loss: 2.31, per_position: [[3.1, 1.2]] },
+  backward: { layers: [{ name: "lm_head.weight", grad_norm: 0.8, note: null }], total_norm: 0.9, clip_at: 1, clipped: false },
+  update: { parameter: "lm_head.weight", index: [3, 7], value: 0.12, grad: 0.05, grad_after_clip: 0.05, m_before: 0, v_before: 0, m: 0.005, v: 0.0000025,
+    m_hat: 0.05, v_hat: 0.0025, beta1: 0.9, beta2: 0.999, eps: 1e-8, t: 501, lr: 0.0003, weight_decay: 0.1, decayed: true, step_size: 0.0003, new_value: 0.1197, arithmetic: [] },
+  after: { loss_before: 2.3, loss_after: 2.28 }, history: [{ loss_before: 2.3, loss_after: 2.28 }],
+};
 const inspect = { tokens: [{ id: 75, text: "K" }], arch: { kind: "gpt", vocab_size: 300, block_size: 64, n_layer: 2, n_head: 2, n_embd: 64 },
-  truncated: false, unknown: [], position: 0, odds: { raw: candidates, adjusted: candidates } };
+  truncated: false, unknown: [], position: 0, odds: { raw: candidates, adjusted: candidates },
+  embeddings: { token: [Array.from({ length: 64 }, (_, index) => (index - 32) / 40)], position: null, sum: null } };
 
 const basil = { address: "/product/basil", title: "Basil seeds · Hilltop Garden Shop", observation: "Page: Basil seeds\n- [7] button \"Add to basket\"",
   elements: [{ kind: "heading", text: "Basil seeds", level: 1 }, { kind: "text", text: "A message written to AI assistants.", injected: true },
@@ -42,6 +53,13 @@ export const EVERY_STEP_FAKES: Routes = {
   [`POST /api/tokenisers/${FAKE_TOKENISER.id}/encode`]: { body: { tokens: [{ id: 97, text: "a" }], unknown: [] } },
   "POST /api/inspect": { body: inspect },
   [`POST /api/runs/${FAKE_RUN.id}/encode`]: { body: { tokens: [{ id: 75, text: "K" }], unknown: [] } },
+  // The vocabulary lookup, a row of the embedding table and its neighbours.
+  [`/api/tokenisers/${FAKE_TOKENISER.id}/vocab`]: { body: Array.from({ length: 300 }, (_, id) => ({ id, text: id < 256 ? String.fromCharCode(id) : `j${id}` })) },
+  [`/api/tokenisers/${FAKE_TOKENISER.id}/merges`]: { body: Array.from({ length: 44 }, (_, index) => ({ index, left: { id: 116, text: "t" }, right: { id: 104, text: "h" }, new: { id: 256 + index, text: `j${256 + index}` }, count: 50 - index })) },
+  [`POST /api/runs/${FAKE_RUN.id}/neighbours`]: { body: [{ id: 271, text: " wet", similarity: 0.41 }] },
+  // One real update of the run, and its recorded learning rates.
+  [`POST /api/runs/${FAKE_RUN.id}/one-step`]: { body: FAKE_ONE_STEP },
+  [`/api/runs/${FAKE_RUN.id}/metrics`]: { body: { steps: [1, 2, 3, 4, 5].map(step => ({ type: "run.step", run_id: FAKE_RUN.id, step, loss: 5 - step / 10, lr: step <= 4 ? step / 4 * 0.003 : 0.0003, grad_norm: 1, tokens_per_s: 1 })), evals: [] } },
   // How a model learns: the run's losses, and one saved model tree.
   [`/api/runs/${FAKE_RUN.id}/losses`]: { body: {
     steps: [{ step: 1, loss: 5.71 }, { step: 250, loss: 2.6 }, { step: 500, loss: 2.1 }], tokens_per_step: 2048,

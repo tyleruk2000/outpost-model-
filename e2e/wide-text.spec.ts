@@ -647,15 +647,28 @@ test("keeps the courses, a lesson's steps, feedback, live views, review and the 
   await page.goto(`${course}/text-to-tokens?step=6`);
   await expect(main.getByRole("textbox", { name: "Text to cut into tokens", exact: true })).toBeVisible();
   await check("a step with the encode box and choose-several", false);
-  await page.goto(`${course}/tokens-to-numbers?step=6`);
+  await page.goto(`${course}/tokens-to-numbers?step=7`);
   await main.getByRole("button", { name: "Check", exact: true }).press("Enter");
   await main.getByRole("button", { name: "Show the right order", exact: true }).press("Enter");
   await check("an order exercise with the right order shown");
-  await page.goto(`${course}/next-token?step=5`);
+  await page.goto(`${course}/tokens-to-numbers?step=4`);
+  await expect(main.getByText(/^ID 260 is /)).toBeVisible();
+  await check("a step with the token ID lookup");
+  await page.goto(`${course}/tokens-to-numbers?step=6`);
+  await expect(main.getByRole("list", { name: /^The \d+ numbers of row \d+$/ })).toBeVisible();
+  await expect(main.getByText(/rows that point most nearly the same way/)).toBeVisible();
+  await check("a step with a row of the embedding table and its nearest rows");
+  await page.goto(`${course}/context-window?step=2`);
+  await main.getByRole("slider", { name: "Tokens dropped from the start", exact: true }).press("End");
+  await expect(main.getByText(/^Different from the chances with nothing dropped/)).toBeVisible();
+  await check("a step with the context window's tokens and chances");
+  await page.goto(`${course}/next-token?step=4`);
   await expect(main.getByRole("list", { name: "Next-token chances at temperature 1" })).toBeVisible();
   await check("a step with the next-token chances");
-  await page.goto(`${course}/next-token?step=3`);
+  await page.goto(`${course}/next-token?step=2`);
   await main.getByRole("textbox", { name: "Your prediction", exact: true }).fill("dark");
+  // The button waits for the lab's runs and tokenisers to load; Enter before then does nothing.
+  await expect(main.getByRole("button", { name: "Run it and compare", exact: true })).toBeEnabled();
   await main.getByRole("textbox", { name: "Your prediction", exact: true }).press("Enter");
   await expect(main.getByRole("group", { name: /^Your guess|^Your model's pieces/ })).toBeVisible();
   await check("a prediction set beside the model's chances");
@@ -694,6 +707,23 @@ test("keeps courses 2 and 3: live views, a hint, feedback, sources, an agent's c
   await main.getByRole("textbox", { name: "Your answer", exact: true }).press("Enter");
   await expect(main.getByRole("group", { name: /^Right: 0/ })).toBeVisible();
   await check("course 2: right-answer feedback");
+  await page.goto(`${LEARNS}/one-training-step?step=2`);
+  await main.getByRole("button", { name: "Take one real update", exact: true }).press("Enter");
+  for (let part = 0; part < 3; part += 1) {
+    await main.getByRole("button", { name: "Next part", exact: true }).press("Enter");
+    await check(`course 2: one real update, part ${part + 2}`);
+  }
+  await main.getByRole("button", { name: "Lower", exact: true }).press("Enter");
+  await main.getByRole("button", { name: "Run it and compare", exact: true }).press("Enter");
+  await expect(main.getByRole("group", { name: /the loss (went|stayed)/ })).toBeVisible();
+  await check("course 2: one real update and its revealed loss");
+  await page.goto(`${LEARNS}/one-training-step?step=6`);
+  await expect(main.getByText(/its warm-up setting is/)).toBeVisible();
+  await check("course 2: the run's recorded learning rate");
+  await page.goto(`${LEARNS}/held-back-text?step=3`);
+  await main.getByRole("slider", { name: "Evaluation to read", exact: true }).press("End");
+  await expect(main.getByText(/^At update 1,500: /)).toBeVisible();
+  await check("course 2: the recorded overfitting run");
   await page.goto(`${LEARNS}/loss-and-ln-v?step=4`);
   await expect(main.getByText("Your newest run trained from scratch", { exact: true })).toBeVisible();
   await check("course 2: the lab's facts");

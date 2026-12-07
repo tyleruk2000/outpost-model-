@@ -8,7 +8,7 @@ from modellab.datasets.store import list_datasets
 from modellab.fine_tuning import NATIVE_MARKER
 from modellab.tokenisers.store import list_tokenisers
 
-from .checks import register
+from .checks import fresh_says, made_since, register
 
 TYPE_NAMES = {"char": "character", "word": "whole-word", "bpe": "byte-pair"}
 
@@ -59,17 +59,21 @@ class RunParams(BaseModel):
     min_steps: int = Field(ge=1)
 
 
-@register("run_finished", RunParams)
-def run_finished(state, params: RunParams) -> dict:
+@register("run_finished", RunParams, fresh=True)
+def run_finished(state, params: RunParams, since=None) -> dict:
     """The newest finished GPT run trained from scratch, with at least `min_steps` updates.
 
     Only the newest counts: the lessons' live views read the newest run, so an older
     long run must not pass "train for longer" while a newer short one is what they use.
     A fine-tune (Train, Fine-tune a saved model) is not a run trained from scratch.
+    With `since` (a build's do-it), only a run started since then counts.
     """
-    runs = [run for run in state.worker.store.list(read_only=True)  # newest first
-            if run.kind == "gpt" and NATIVE_MARKER not in run.config]
+    every = [run for run in state.worker.store.list(read_only=True)  # newest first
+             if run.kind == "gpt" and NATIVE_MARKER not in run.config]
+    runs = every if since is None else [run for run in every if made_since(run.created_at, since)]
     finished = [run for run in runs if run.status == "finished"]
+    if since is not None and not runs and any(run.status == "finished" for run in every):
+        return {"passed": False, "says": f"Your finished runs were all started before this lesson. {fresh_says(since)}"}
     if finished and finished[0].step >= params.min_steps:
         run = finished[0]
         return {"passed": True, "says": f"Found your newest finished run, of {run.step:,} updates.",

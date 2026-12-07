@@ -209,13 +209,15 @@ function LabLayout() {
   const microscope = useMatch("/microscope");
   const chat = useMatch("/chat");
   const recordedExplore = useMatch("/explore");
+  // A lesson's step should fit a phone's first screen, so its header keeps to one row there (Layout.css).
+  const lessonScreen = useMatch("/courses/:courseId/:lessonId");
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   // Choosing a screen closes the phone's menu, so the new screen is what shows.
   useLayoutEffect(() => setMenuOpen(false), [pathname]);
   const readOnly = ngram !== null || microscope !== null || ((chat !== null || recordedExplore !== null) && new URLSearchParams(search).has("reply"));
   return (
-    <div className="shell">
+    <div className="shell" data-compact-header={lessonScreen ? "true" : undefined}>
       <a className="skip-link" href="#main">
         Skip to the screen
       </a>
