@@ -317,6 +317,23 @@ describe("the loss, worked out on the learner's own first batch", () => {
     expect(reveal).toHaveTextContent("Their sum: 20");
     expect(reveal).toHaveTextContent("The loss your run recorded for update 1 as it trained: 5");
   });
+
+  it("judges a batch larger than the windows the lab sends by the replay's loss on the whole batch", async () => {
+    // The lab sends 2 of 8 windows (penalties 2, 4, 6, 8, average 5); the replay's loss on all 8 was 5.5, as the run recorded.
+    const user = userEvent.setup();
+    lab({ ...routes,
+      [`POST /api/runs/${FAKE_RUN.id}/one-step`]: { body: { ...FIRST, batch_size: 8, forward: { loss: 5.5, per_position: [[2, 4], [6, 8]] } } },
+      [`/api/runs/${FAKE_RUN.id}/metrics`]: { body: { steps: [{ type: "run.step", step: 1, loss: 5.5000001, lr: 0.001 }], evals: [] } } });
+    open(`${LEARNS}/loss-and-ln-v?step=4`);
+    await user.click(await screen.findByRole("button", { name: "Score your run's first batch" }));
+    expect(await screen.findByText(/The penalties of the first 2 of its 8 windows/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Their average" }));
+    await user.click(screen.getByRole("button", { name: "Run it and compare" }));
+    const reveal = await screen.findByRole("group", { name: "Your prediction matches: the loss is the average of the penalties" });
+    expect(reveal).toHaveTextContent("Average of the shown 4 penalties, worked out here: 5");
+    expect(reveal).toHaveTextContent("The replay's loss on the whole batch, the average of all 8 windows' 16 penalties: 5.5");
+    expect(reveal).toHaveTextContent("The loss your run recorded for update 1 as it trained: 5.5");
+  });
 });
 
 describe("held-back text and two runs, from the learner's own lab", () => {
@@ -356,6 +373,13 @@ describe("held-back text and two runs, from the learner's own lab", () => {
     expect(reveal).toHaveTextContent("validation loss 2.400 at update 24");
     expect(reveal).toHaveTextContent("validation loss 4.200 at update 24");
     expect(reveal).not.toHaveTextContent("not like for like");
+  });
+
+  it("counts every setting that changes training or its measurement, clipping and batch drawing among them", async () => {
+    const clipped = { ...older, config: { ...older.config, steps: FAKE_RUN.config.steps, grad_clip: 0.5, sampling: "epochs", eval_iters: 7 } };
+    lab({ ...two, "/api/runs": { body: [FAKE_RUN, clipped] }, [`/api/runs/${clipped.id}/losses`]: losses(4.2) });
+    open(`${LEARNS}/held-back-text?step=5`);
+    expect(await screen.findByText(/They differ in 3 settings: gradient clipping, batches drawn, evaluation batches\./)).toBeVisible();
   });
 
   it("says what is missing when the lab holds one finished run, and draws both runs' curves when it holds two", async () => {
@@ -400,7 +424,9 @@ describe("fine-tuning and adapters, on a model tree's real measurements", () => 
     await answer("1024");
     expect(await screen.findByRole("group", { name: "Not quite: 1024 is too high" })).toBeVisible();
     await answer("256");
-    expect(await screen.findByRole("group", { name: "Right: 256" })).toBeVisible();
+    const right = await screen.findByRole("group", { name: "Right: 256" });
+    // The source ends with one full stop, not the tree source's and Fill's both.
+    expect(right).toHaveTextContent(/A dry summer”\.Next step/);
   });
 
   it("reveals the merge's loss, the quantised files' sizes and the lowest held-back loss", async () => {
@@ -438,7 +464,7 @@ describe("a system line and a message, laid out as the lab's chat lays them out"
     const lines = [...(system.trim() ? [`${system}\n`] : []), `You: ${message.replace(/\n/g, " ")}\n`, "Model:"];
     let start = 0;
     const segments = lines.map((line, index) => { const segment = { kind: index === lines.length - 1 ? "cue" : system.trim() && index === 0 ? "system" : "you", turn: 0, start, tokens: line.length }; start += line.length; return segment; });
-    return { run_id: FAKE_RUN.id, prompt: lines.join(""), tokens: tokens(lines.join("")), segments };
+    return { run_id: FAKE_RUN.id, prompt: lines.join(""), tokens: tokens(lines.join("")), segments, unknown_id: null };
   };
   const sent: { system: string; message: string; run_id: string }[] = [];
   const routes: Routes = { "POST /api/courses/chat-script": init => { const body = JSON.parse(String(init!.body)); sent.push(body); return { body: script(body.system, body.message) }; } };
@@ -461,5 +487,19 @@ describe("a system line and a message, laid out as the lab's chat lays them out"
     await user.click(screen.getByRole("button", { name: "Run it and compare" }));
     const reveal = await screen.findByRole("group", { name: "Your prediction does not match: only the system line's tokens changed" });
     expect(reveal).toHaveTextContent("The system line went from 30 tokens to 25. Your message and the “Model:” cue kept every ID; they start 5 places earlier.");
+    expect(screen.queryByText(/has no entry for/)).toBeNull();
+  });
+
+  it("says what “�” is when a character tokeniser has no entry for some of the script's characters", async () => {
+    // A character tokeniser made from lower-case text: “Y” and “M” are its unknown token, ID 0, as in the lab.
+    const user = userEvent.setup();
+    const unknown = (body: { system: string; message: string }) => {
+      const made = script(body.system, body.message);
+      return { ...made, unknown_id: 0, tokens: made.tokens.map(token => /[A-Z]/.test(token.text) ? { id: 0, text: "\uFFFD" } : token) };
+    };
+    lab({ "POST /api/courses/chat-script": init => ({ body: unknown(JSON.parse(String(init!.body))) }) });
+    open(`${ASSISTANT_COURSE}/conversations-as-text?step=4`);
+    await user.click(await screen.findByRole("button", { name: "Show the script" }));
+    expect(await screen.findByText("“�” is your tokeniser's unknown token, ID 0: 4 of the script's tokens are text it has no entry for, and your model reads each of them as that one ID.")).toBeVisible();
   });
 });

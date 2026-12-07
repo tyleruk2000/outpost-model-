@@ -99,7 +99,11 @@ export function firstBatchLossView(data: FirstBatchLoss, picked: Option | undefi
   const whole = data.result.forward.per_position.length === data.result.batch_size;
   const recorded = data.recorded;
   const close = (value: number) => recorded !== null && Math.abs(value - recorded) < 1e-4;
-  const which = !whole ? null : close(mean) ? "average" : close(sum) ? "sum" : close(largest) ? "largest" : null;
+  // With every window sent, the penalties themselves say which; with only some, the replay's
+  // own loss on the whole batch (the loop's `F.cross_entropy`, an average) is the one to match.
+  const which = whole ? close(mean) ? "average" : close(sum) ? "sum" : close(largest) ? "largest" : null
+    : close(data.result.forward.loss) && !close(sum) && !close(largest) ? "average" : null;
+  const windows = data.result.batch_size, positions = data.result.forward.per_position[0]?.length ?? 0;
   const said = picked ? picked.text.toLowerCase().includes(which ?? "\u0000") : false;
   return {
     title: `${picked && which ? said ? "Your prediction matches: " : "Your prediction does not match: " : ""}${which ? `the loss is the ${which === "average" ? "average" : which === "sum" ? "sum" : "largest"} of the penalties` : "Here are the numbers"}`,
@@ -109,9 +113,10 @@ export function firstBatchLossView(data: FirstBatchLoss, picked: Option | undefi
         <li>Average of the {whole ? "" : "shown "}{formatAnswer(all.length)} penalties, worked out here: <span className="num">{figure(mean, 6)}</span></li>
         <li>Their sum: <span className="num">{figure(sum, 6)}</span></li>
         <li>The largest: <span className="num">{figure(largest, 6)}</span></li>
+        {!whole && <li>The replay's loss on the whole batch, the average of all {formatAnswer(windows)} windows' {formatAnswer(windows * positions)} penalties: <span className="num">{figure(data.result.forward.loss, 6)}</span></li>}
         <li>The loss your run recorded for update 1 as it trained: <span className="num">{recorded === null ? "not recorded" : figure(recorded, 6)}</span></li>
       </ul>
-      {!whole && <p>The lab shows {data.result.forward.per_position.length} of the batch's {data.result.batch_size} windows, so the average here is of those alone; the loss of the whole batch, as the replay measured it, was {figure(data.result.forward.loss, 6)}.</p>}
+      {!whole && <p>The lab sends {data.result.forward.per_position.length} of the batch's {formatAnswer(windows)} windows, so the average, sum and largest here are of those alone; the replay worked out the average over the whole batch itself.</p>}
       <p>{why}</p>
       {which === "average" && <p>One loss per update is the average penalty over every prediction in the batch. Any difference in the last digits is rounding: the model works in 32-bit numbers and this page in 64-bit ones.</p>}
       <p className="course-feedback__source">{firstBatchSource(data.run)}</p>

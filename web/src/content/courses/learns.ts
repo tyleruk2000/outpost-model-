@@ -104,7 +104,7 @@ export const learnsCourse = {
               id: "batch-mean",
               title: "One number for the whole batch",
               text: [
-                "Here is every penalty in that same batch: each window, each position. Your run recorded one number, its loss, for this update.",
+                "Here are the penalties of that same batch, position by position: every window of it, or the first four when it has more. Your run recorded one number, its loss, for this update.",
               ],
               terms: [["loss", "Loss"]],
               widget: { kind: "first-batch", show: "all" },
