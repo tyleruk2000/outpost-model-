@@ -144,7 +144,8 @@ function Growth({ data }: { data: AgentLoopData }) {
   ];
   const end = every.length - 1;
   return <figure className="course-loop__growth">
-    <LineChart series={series} xLabel="Request to the model" yLabel="Characters" height={200} />
+    <LineChart series={series} xLabel="Request to the model" yLabel="Characters" height={200}
+      formatX={value => Number.isInteger(value) ? String(value) : ""} formatY={value => formatCount(Math.round(value))} />
     <figcaption>Characters of message text in each request the lab's agent loop would send for these {data.steps.length === 1 ? "action" : `${data.steps.length} actions`}, rebuilt by the lab's own code from this run's saved pages: request 1 carries the instructions, the task and the first page; each later one adds an action and what came back.
       With every page sent, request {end + 1} holds {formatCount(every[end]!)} characters; with only the latest page (each older page replaced by a short note) it holds {formatCount(latest[end]!)}. A fixed script sends nothing to a model, so these are what the loop would send for the same actions. The tool descriptions, sent with every request, are not counted.</figcaption>
   </figure>;

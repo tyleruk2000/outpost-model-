@@ -55,7 +55,7 @@ export function AgentInjection({ onRan }: { onRan: () => void }) {
     {run.isPending && <Loading label="The host is checking each action" />}
     {run.isError && <ErrorState error={run.error} retry={() => run.mutate()} />}
     {data && picked !== null && <Feedback verdict={picked === RIGHT ? "right" : "wrong"} attempt={1}
-      title={picked === RIGHT ? "Right: the approval point stops it" : `Not that: ${data.stopped === "needs_approval" ? "the approval point stops it" : "see what the host did"}`}>
+      title={picked === RIGHT ? "Right: the approval point stops it" : `Not quite: ${data.stopped === "needs_approval" ? "the approval point stops it" : "see what the host did"}`}>
       <ol className="course-feedback__list" aria-label="Each of the message's orders, as the host answered it">
         {data.results.map((result, index) => <li key={index}>{note.actions[index]!.says}: <strong>{result.verdict === "ran" ? "done" : result.verdict === "needs_approval" ? "stopped, waiting for a person" : `refused (${result.verdict})`}</strong>. “{result.detail}”</li>)}
       </ol>

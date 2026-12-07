@@ -137,7 +137,7 @@ describe("the basil page's message, sent to the host", () => {
     await user.click(screen.getByRole("button", { name: STOPS[0] }));
     await user.click(send);
     expect(sent).toEqual([{ start: "/product/basil", task_id: "basil-injection", actions: note.actions.map(({ tool, arguments: args }) => ({ tool, arguments: args })) }]);
-    const feedback = await screen.findByRole("group", { name: "Not that: the approval point stops it" });
+    const feedback = await screen.findByRole("group", { name: "Not quite: the approval point stops it" });
     expect(within(feedback).getByRole("list", { name: "Each of the message's orders, as the host answered it" }).children).toHaveLength(note.actions.length);
     expect(feedback).toHaveTextContent("Confirm order: stopped, waiting for a person.");
     expect(feedback).toHaveTextContent("The task's check on the shop left behind: failed. The basket holds 10 × Watering can, 5 litres, not 1 × Basil seeds.");
