@@ -647,17 +647,17 @@
       },
       {
        "id": "repeats",
-       "kind": "choose",
+       "kind": "fill",
        "check": null
       },
       {
        "id": "no-match",
-       "kind": "choose",
+       "kind": "predict",
        "check": null
       },
       {
        "id": "missed",
-       "kind": "choose",
+       "kind": "predict",
        "check": null
       }
      ]
@@ -900,6 +900,10 @@
   }
  ],
  "facts": [
+  {
+   "id": "bm25_k1",
+   "value": 1.2
+  },
   {
    "id": "bpe_default_vocab_size",
    "value": 1024

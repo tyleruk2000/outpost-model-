@@ -137,6 +137,7 @@ FACT_SOURCES = {
     "eval_batches": lambda: __import__("modellab.training.lesson", fromlist=["EVAL_BATCHES"]).EVAL_BATCHES,
     "lr_final_fraction": lambda: __import__("modellab.training.schedule", fromlist=["FINAL_FRACTION"]).FINAL_FRACTION,
     "validation_fraction": lambda: __import__("modellab.datasets.store", fromlist=["VALIDATION_FRACTION"]).VALIDATION_FRACTION,
+    "bm25_k1": lambda: __import__("modellab.knowledge.lexical", fromlist=["K1"]).K1,
 }
 
 

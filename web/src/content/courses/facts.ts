@@ -27,4 +27,6 @@ export const FACTS: Record<FactId, { value: number; written: string }> = {
   lr_final_fraction: { value: 0.1, written: "0.1" },
   /** `server/modellab/datasets/store.py` `VALIDATION_FRACTION`: the share of a dataset held back. */
   validation_fraction: { value: 0.1, written: "0.1" },
+  /** `server/modellab/knowledge/lexical.py` `K1`: how fast repeats of a word stop adding to a passage's score. */
+  bm25_k1: { value: 1.2, written: "1.2" },
 };

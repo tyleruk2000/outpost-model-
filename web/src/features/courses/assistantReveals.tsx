@@ -7,11 +7,12 @@
 import type { ReactNode } from "react";
 import { api, streamPost } from "../../api/client";
 import { BarList } from "../../components/BarList";
-import type { Reveal } from "../../content/courses/types";
+import type { Option, Reveal } from "../../content/courses/types";
 import type { Overview } from "../agents/api";
 import type { SearchReceipt } from "../knowledge/types";
 import { findSearch } from "./assistantData";
 import type { CourseLab } from "./labData";
+import { wordScores, type WordScores } from "./widgets/WordScores";
 
 /** The number the shop page `page` gives its element whose text is `text`. */
 export async function agentElement(page: string, text: string, signal?: AbortSignal): Promise<{ value: number; source: string }> {
@@ -23,7 +24,8 @@ export async function agentElement(page: string, text: string, signal?: AbortSig
 
 export type AssistantRevealData =
   | { kind: "chat-script"; prompt: string; total: number; window: number; dropped: number }
-  | { kind: "rarest-term"; search: SearchReceipt };
+  | { kind: "rarest-term"; search: SearchReceipt }
+  | { kind: "word-query"; query: string; dataset: string; scores: WordScores };
 
 export async function assistantRevealData(reveal: Reveal, lab: CourseLab, signal: AbortSignal): Promise<AssistantRevealData> {
   if (reveal.kind === "chat-script") {
@@ -45,13 +47,19 @@ export async function assistantRevealData(reveal: Reveal, lab: CourseLab, signal
     if (!found) throw new Error(`You have no saved word search for “${reveal.question}” yet. Go back a step and make it, then come back.`);
     return { kind: "rarest-term", search: found.search };
   }
+  if (reveal.kind === "word-query") {
+    const found = await findSearch(reveal.question, signal);
+    if (!found) throw new Error(`You have no saved word search for “${reveal.question}” yet. Go back to the step that makes it, then come back.`);
+    if (found.snapshot.private) throw new Error("Your snapshot was made from private data, so this step does not score it. Search it in the Knowledge-base lab, where you confirm private data first.");
+    return { kind: "word-query", query: reveal.query, dataset: found.snapshot.dataset.name, scores: await wordScores(found.snapshot.id, reveal.query, signal) };
+  }
   throw new Error("Not a reveal of this course.");
 }
 
 /** A string shown so its line breaks can be seen: each new line is written ↵ and then broken. */
 const visibleLines = (text: string) => text.split("\n").map((line, index, all) => index < all.length - 1 ? `${line}↵` : line).join("\n");
 
-export function assistantRevealView(data: AssistantRevealData, guess: string): { title: string; body: ReactNode } {
+export function assistantRevealView(data: Exclude<AssistantRevealData, { kind: "word-query" }>, guess: string): { title: string; body: ReactNode } {
   if (data.kind === "chat-script") {
     const guessed = Number(guess.trim());
     return {
@@ -76,6 +84,26 @@ export function assistantRevealView(data: AssistantRevealData, guess: string): {
           items={terms.map(term => ({ key: term.term, label: `“${term.term}” · ${term.document_frequency}`, value: term.idf }))} />
       </div>
       <p className="course-feedback__source">Each word is followed by how many of the {data.search.candidate_count} passages hold it; the bar is its weight.</p>
+    </>,
+  };
+}
+
+/** A question scored now by word search, set beside the person's prediction. */
+export function wordQueryView(data: Extract<AssistantRevealData, { kind: "word-query" }>, picked: Option | undefined, why: ReactNode): { title: string; body: ReactNode } {
+  const { scores } = data;
+  const three = (value: number) => value.toFixed(3);
+  return {
+    title: picked?.right ? "Your prediction matches" : "Your prediction does not match",
+    body: <>
+      {why && <p>{why}</p>}
+      <p>Scored just now on your snapshot of “{data.dataset}” ({scores.passages.toLocaleString("en-GB")} passages): {scores.ranked === 0
+        ? `no passage holds any word of “${data.query}”, so word search ranks nothing.`
+        : `${scores.ranked.toLocaleString("en-GB")} passage${scores.ranked === 1 ? "" : "s"} hold at least one word of “${data.query}”.`}</p>
+      <p>Each word of the question, with how many passages hold it: {scores.terms.map(term => `“${term.term}” ${term.document_frequency}`).join("; ")}.{" "}
+        {scores.terms.some(term => term.document_frequency === 0) ? `A word no passage holds adds nothing to any score.` : ""}</p>
+      {scores.top.length > 0 && <ol className="course-feedback__list" aria-label="Word search's best passages, with each word's part">
+        {scores.top.slice(0, 3).map(passage => <li key={passage.chunk_id}>Passage {passage.position}, score <span className="num">{three(passage.score)}</span>: {passage.words.map(part => `“${part.term}” ${three(part.score)}`).join(", ")}</li>)}
+      </ol>}
     </>,
   };
 }

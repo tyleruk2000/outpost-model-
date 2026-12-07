@@ -187,6 +187,21 @@ describe("word search, word by word", () => {
     expect(await computeAnswer({ kind: "bm25-idf", question: "Where is the torch?" }, {} as never)).toEqual({ value: idfOf(4, 4), source: "“the”, in 4 of the 4 passages of your snapshot" });
   });
 
+  it("scores a question now for a prediction's reveal, naming a word no passage holds", async () => {
+    const { assistantRevealData, wordQueryView } = await import("./assistantReveals");
+    const sent: string[] = [];
+    const valve = { ...scores([passage("c1", 1, 1, [{ term: "where", count: 1, score: 0.3 }])]),
+      terms: [{ term: "where", query_count: 1, document_frequency: 3, idf: 0.3 }, { term: "valve", query_count: 1, document_frequency: 0, idf: 2.2 }] };
+    fakeFetch({ ...routes([]), "POST /api/courses/word-scores": (init?: RequestInit) => { sent.push(JSON.parse(String(init!.body)).query); return { body: valve }; } });
+    const data = await assistantRevealData({ kind: "word-query", question: "Where is the torch?", query: "Where is the valve?" }, {} as never, new AbortController().signal);
+    expect(sent).toEqual(["Where is the valve?"]);
+    const { title, body } = wordQueryView(data as never, { text: "Nothing", right: true }, "Word search counts words.");
+    expect(title).toBe("Your prediction matches");
+    draw(<>{body}</>);
+    expect(screen.getByText(/“where” 3; “valve” 0\. A word no passage holds adds nothing to any score\./)).toBeVisible();
+    expect(screen.getByRole("list", { name: "Word search's best passages, with each word's part" })).toHaveTextContent("Passage 1, score 0.300: “where” 0.300");
+  });
+
   it("says why it scores nothing for a private snapshot, and when no passage holds a word", async () => {
     const { WordScoresWidget } = await import("./widgets/WordScores");
     fakeFetch({ ...routes([]), [`/api/knowledge/snapshots/${"b".repeat(32)}`]: { body: { ...snapshot, private: true } } });

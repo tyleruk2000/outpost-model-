@@ -16,11 +16,11 @@ import { Pieces } from "../widgets/Pieces";
 import { moveBetween } from "./Choice";
 import { firstLossData, firstLossView } from "./learnsReveals";
 import { firstBatchLossData, firstBatchLossView, systemChangeData, systemChangeView, treeData, treeView, runsLowerData, runsLowerView, splitCountsData, splitCountsView, updateAfterData, updateAfterView, weightMovesData, weightMovesView, windowEndsData, windowEndsView } from "./handsonReveals";
-import { assistantRevealData, assistantRevealView } from "../assistantReveals";
+import { assistantRevealData, assistantRevealView, wordQueryView } from "../assistantReveals";
 import { Missing } from "./Fill";
 import { Feedback, Hint, type ExerciseContext } from "./shared";
 
-const needOf = (reveal: Reveal) => reveal.kind === "token-count" ? "tokeniser" as const : reveal.kind === "rarest-term" || reveal.kind === "tree" ? null : "run" as const;
+const needOf = (reveal: Reveal) => reveal.kind === "token-count" ? "tokeniser" as const : reveal.kind === "rarest-term" || reveal.kind === "word-query" || reveal.kind === "tree" ? null : "run" as const;
 const typed = (reveal: Reveal) => reveal.kind === "next-token" || reveal.kind === "rarest-term" ? "text" as const : "number" as const;
 
 export function Predict({ reveal, options, lab, makeHref, context }: {
@@ -79,7 +79,8 @@ function Revealed({ reveal, lab, committed, options, context }: {
         case "context-cut": return { kind: reveal.kind, read: await readPrompt(lab.run!, reveal.prompt, signal), all: await allTokens(lab.run!, reveal.prompt, signal) };
         case "first-loss": return firstLossData(lab, signal);
         case "chat-script":
-        case "rarest-term": return assistantRevealData(reveal, lab, signal);
+        case "rarest-term":
+        case "word-query": return assistantRevealData(reveal, lab, signal);
         case "window-ends": return windowEndsData(lab, reveal.prompt, signal);
         case "update-after": return updateAfterData(lab, client);
         case "first-batch-loss": return firstBatchLossData(lab, client, signal);
@@ -157,6 +158,9 @@ function Revealed({ reveal, lab, committed, options, context }: {
     </>;
   } else if (data.kind === "chat-script" || data.kind === "rarest-term") {
     ({ title, body } = assistantRevealView(data, committed.guess));
+  } else if (data.kind === "word-query") {
+    ({ title, body } = wordQueryView(data, options && committed.picked !== null ? options[committed.picked] : undefined,
+      committed.picked !== null ? context.gloss(`option.${committed.picked}.why`) : null));
   } else if (data.kind === "first-loss") {
     ({ title, body } = firstLossView(data, committed.guess, lab));
   } else if (data.kind === "system-change") {
