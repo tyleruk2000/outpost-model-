@@ -364,3 +364,26 @@ def test_a_refused_continue_may_add_only_its_own_intent_record():
                     {**after,'operations':before['operations']+[{'kind':'continue','operation_id':'c','request_revision':'s'}]}):
         with pytest.raises(ValueError,match='intent'):f.refused_continue_ledger(before,after if changed is None else changed,'b')
     with pytest.raises(ValueError,match='intent'):f.refused_continue_ledger(before,before,'b')
+
+
+# ---------------------------------------------------------------- independent review, 7 December 2026
+
+
+@pytest.mark.parametrize('added',['(allow network*)','(allow network-outbound (remote ip "*:*"))',
+                                  '(allow process-exec (subpath "/"))','(allow process-exec*)','(allow process*)',
+                                  '(allow signal)','(allow\n  network*)','(allow default)'])
+def test_a_later_rule_that_widens_network_exec_or_signal_is_refused(tmp_path,added):
+    """In a sandbox profile a later rule overrides an earlier one, so the required deny
+    lines prove nothing if another rule for the same operation follows them."""
+    a=module();job=tmp_path/'data/gpt2-work/op/gpt2-worker-a';job.mkdir(parents=True)
+    (job/'profile.sb').write_text(PROFILE+added+'\n')
+    with pytest.raises(ValueError,match='profile'):a.profile_rules(tmp_path/'data')
+
+
+def test_segment_guards_need_every_step_up_to_the_goal_committed(tmp_path):
+    a=module();folder=tmp_path/'run/gpt2/checkpoints';folder.mkdir(parents=True)
+    index={'committed':[complete(folder,0,TRUE),complete(folder,1,TRUE)],'pending':None}
+    (folder/'index.json').write_text(json.dumps(index))
+    assert a.segment_guards(tmp_path/'run',goal=1)['committed']==2
+    complete(folder,2,None)                       # saved, but not named by the index
+    with pytest.raises(ValueError,match='committed'):a.segment_guards(tmp_path/'run',goal=2)
