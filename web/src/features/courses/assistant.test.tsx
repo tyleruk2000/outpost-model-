@@ -195,7 +195,7 @@ describe("word search, word by word", () => {
     fakeFetch({ ...routes([]), "POST /api/courses/word-scores": (init?: RequestInit) => { sent.push(JSON.parse(String(init!.body)).query); return { body: valve }; } });
     const data = await assistantRevealData({ kind: "word-query", question: "Where is the torch?", query: "Where is the valve?" }, {} as never, new AbortController().signal);
     expect(sent).toEqual(["Where is the valve?"]);
-    const { title, body } = wordQueryView(data as never, { text: "Nothing", right: true }, "Word search counts words.");
+    const { title, body } = wordQueryView(data as never, { text: "Nothing", right: true, why: "" }, "Word search counts words.");
     expect(title).toBe("Your prediction matches");
     draw(<>{body}</>);
     expect(screen.getByText(/“where” 3; “valve” 0\. A word no passage holds adds nothing to any score\./)).toBeVisible();

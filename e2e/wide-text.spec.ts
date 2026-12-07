@@ -873,6 +873,26 @@ test("keeps courses 2 and 3: live views, a hint, feedback, sources, an agent's c
   // With an encoder another spec trained, or the step's note that the lab holds none.
   await expect(main.getByText(/the lab holds no finished one|Search by meaning with your scratch encoder/)).toBeVisible();
   await check("course 3: search by meaning beside word search");
+  await page.goto(`${ASSISTANT}/word-search?step=10`);
+  await main.getByRole("group", { name: "Your prediction: choose one" }).getByRole("button").first().press("Enter");
+  await main.getByRole("button", { name: "Run it and compare", exact: true }).press("Enter");
+  await expect(main.getByRole("list", { name: "Word search's best passages, with each word's part" })).toBeVisible();
+  await check("course 3: a question scored for a prediction's reveal");
+  await page.goto(`${ASSISTANT}/agent-loop?step=4`);
+  await main.getByRole("button", { name: "Ask the host", exact: true }).press("Enter");
+  await expect(main.getByRole("list", { name: "The host's answers, newest first" })).toBeVisible();
+  await check("course 3: a tool request checked by the host");
+  await page.goto(`${ASSISTANT}/agent-loop?step=7`);
+  await main.getByRole("group", { name: "Elements on this page: choose the one you expect" }).getByRole("button").nth(1).press("Enter");
+  await main.getByRole("button", { name: "Show what the run did", exact: true }).press("Enter");
+  await expect(main.getByRole("group", { name: /^The run acted on \[3\]/ })).toBeVisible();
+  await expect(main.getByText(/With every page sent, request 3 holds/)).toBeVisible();
+  await check("course 3: a saved run step by step, and how its requests grow");
+  await page.goto(`${ASSISTANT}/injection-and-workflows?step=3`);
+  await main.getByRole("group", { name: "Your prediction: choose one" }).getByRole("button").first().press("Enter");
+  await main.getByRole("button", { name: "Send the message's orders to the host", exact: true }).press("Enter");
+  await expect(main.getByRole("list", { name: "Each of the message's orders, as the host answered it" })).toBeVisible();
+  await check("course 3: the basil message sent to the host");
   await page.goto(`${ASSISTANT}/injection-and-workflows?step=2`);
   await main.getByText("Source", { exact: true }).click();
   await expect(main.getByRole("link", { name: "OWASP, “LLM01:2025 Prompt Injection”" })).toBeVisible();
