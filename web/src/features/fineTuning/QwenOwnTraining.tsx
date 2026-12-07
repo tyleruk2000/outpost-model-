@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { ControlHelp, useExplained } from '../../components/ControlHelp';
 import { ErrorState, Loading } from '../../components/StateViews';
 import { TableScroll } from '../../components/TableScroll';
+import { GlossaryTerm } from '../../components/GlossaryTerm';
 import { guideHref } from '../guides/guideSlugs';
 import type { ExamplesInfo } from './qwenTypes';
 import { type TrainingInfo, qwenExamplesApi } from './qwenExamplesApi';
@@ -55,10 +56,10 @@ export function QwenOwnTraining({ preparationId, examples }: { preparationId: st
     <h2 id="qwen-train">5. Train a small adapter on these examples</h2>
     <p>
       Training uses the chat lesson’s recipe unchanged: a {glossary('lora-low-rank-adaptation', 'LoRA adapter')} of rank 8 (alpha 16, no dropout)
-      on every layer’s query and value matrices, 1,146,880 trainable numbers in 32-bit floats on the CPU, the base model frozen;{' '}
-      {glossary('adamw', 'AdamW')} at learning rate 0.0002 with weight decay 0.01 and no schedule, the gradient norm clipped to 1.0, seed 0, one row per update. It makes 12 updates, cycling through your training
+      on every layer’s query and value matrices, 1,146,880 trainable numbers in 32-bit floats on the <GlossaryTerm term="CPU" />, the base model frozen;{' '}
+      {glossary('adamw', 'AdamW')} at learning rate 0.0002 with weight decay 0.01 and no schedule, the <GlossaryTerm term="Gradient norm">gradient norm</GlossaryTerm> clipped to 1.0, seed 0, one row per update. It makes 12 updates, cycling through your training
       rows in file order, and saves the adapter after updates 0, 1, 4, 8 and 12. Each update’s {glossary('loss', 'loss')} is the mean over the
-      answer tokens only. It runs as one more sandboxed process that reads a copy of the verified weights; the lab hashes its own copy before and after.
+      answer <GlossaryTerm term="Token">tokens</GlossaryTerm> only. It runs as one more sandboxed process that reads a copy of the verified weights; the lab hashes its own copy before and after.
     </p>
     {status.isPending ? <Loading label="Checking whether training is available" /> : status.isError ? <ErrorState error={status.error} retry={() => void status.refetch()} /> : !status.data.available ? <div role="status">
       <p><strong>Training is not available in this lab.</strong></p>
@@ -84,7 +85,7 @@ export function QwenOwnTraining({ preparationId, examples }: { preparationId: st
         <tbody>{run.updates.map(u => <tr key={u.step}><td>{u.step}</td><td>{u.row_id}</td><td>{u.target_tokens}</td><td>{u.loss.toFixed(4)}</td><td>{u.gradient_norm_before_clip.toFixed(3)}</td></tr>)}</tbody>
       </table></TableScroll>
       <p>
-        Base model file ({run.base.file}): SHA-256 {short(run.base.before_sha256)} before and {short(run.base.after_sha256)} after;{' '}
+        Base model file (<code>{run.base.file}</code>): SHA-256 {short(run.base.before_sha256)} before and {short(run.base.after_sha256)} after;{' '}
         {run.base.before_sha256 === run.base.after_sha256 && run.base.after_sha256 === run.base.expected_sha256 ? 'both equal the verified copy’s recorded hash, so the base did not change.' : 'they differ from the recorded hash.'}
       </p>
       <TableScroll label="Saved adapters"><table className="data-table"><caption>Saved adapters, each read again from its bytes alone</caption>
@@ -95,7 +96,7 @@ export function QwenOwnTraining({ preparationId, examples }: { preparationId: st
             <td>{again?.ok ? `Yes: ${again.adapter_tensors} adapter tensors, ${again.adapter_elements?.toLocaleString('en-GB')} numbers${again.optimiser_tensors ? `, ${again.optimiser_tensors} optimiser tensors` : ''}` : 'No: the file did not match its record'}</td></tr>;
         })}</tbody>
       </table></TableScroll>
-      <p>“Read again” checks the file’s header, the run identity it names and its tensor list; it does not run the model. Step 6 below runs it on your held-back rows, and the export below turns the last save into a GGUF file.</p>
+      <p>“Read again” checks the file’s header, the run identity it names and its <GlossaryTerm term="Tensor">tensor</GlossaryTerm> list; it does not run the model. Step 6 below runs it on your held-back rows, and the export below turns the last save into a GGUF file.</p>
     </div>}
     {run && job && job.state === 'completed' && <>
       <QwenOwnComparison runId={job.operation_id} examples={examples} />

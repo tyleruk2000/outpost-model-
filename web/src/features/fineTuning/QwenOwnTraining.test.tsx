@@ -5,6 +5,7 @@ import { renderWithApp } from '../../test/render';
 import { fakeFetch, type Routes } from '../../test/fakes';
 import { requireAccess } from '../access/session';
 import { expectEveryControlExplained } from '../../test/explained';
+import { expectGlossaryAtFirstUseSoon } from '../../test/glossaryFirstUse';
 import { qwenContractFixtures as f } from './qwenTypes';
 import { QwenOwnTraining } from './QwenOwnTraining';
 import type { TrainingInfo, TrainingStatus } from './qwenExamplesApi';
@@ -68,6 +69,7 @@ it('needs consent for a private file, trains, and shows losses, the base hashes 
   expect(screen.getAllByText(/Yes: 112 adapter tensors/)).toHaveLength(5);
   expect(screen.getByRole('checkbox', { name: 'Allow private files for this training' })).not.toBeChecked();
   expectEveryControlExplained();
+  await expectGlossaryAtFirstUseSoon(document.body);
 });
 
 it('stops after the current update when asked', async () => {
