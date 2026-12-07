@@ -8,6 +8,8 @@ import { guideHref } from '../guides/guideSlugs';
 import type { ExamplesInfo } from './qwenTypes';
 import { type TrainingInfo, qwenExamplesApi } from './qwenExamplesApi';
 import { waitForPoll } from './gpt2Api';
+import { QwenOwnComparison } from './QwenOwnComparison';
+import { ChatTuningExport } from '../tuning/ChatTuningExport';
 
 const glossary = (slug: string, text: string) => <Link to={guideHref('docs/glossary.md', slug)}>{text}</Link>;
 const STATES: Record<string, string> = {
@@ -93,8 +95,12 @@ export function QwenOwnTraining({ preparationId, examples }: { preparationId: st
             <td>{again?.ok ? `Yes: ${again.adapter_tensors} adapter tensors, ${again.adapter_elements?.toLocaleString('en-GB')} numbers${again.optimiser_tensors ? `, ${again.optimiser_tensors} optimiser tensors` : ''}` : 'No: the file did not match its record'}</td></tr>;
         })}</tbody>
       </table></TableScroll>
-      <p>“Read again” checks the file’s header, the run identity it names and its tensor list; it does not run the model. Comparing replies on your held-back rows, and exporting the adapter for Ollama, are not built for your own examples yet.</p>
+      <p>“Read again” checks the file’s header, the run identity it names and its tensor list; it does not run the model. Step 6 below runs it on your held-back rows, and the export below turns the last save into a GGUF file.</p>
     </div>}
+    {run && job && job.state === 'completed' && <>
+      <QwenOwnComparison runId={job.operation_id} examples={examples} />
+      <ChatTuningExport runId={job.operation_id} step={Math.max(...Object.keys(run.saves).map(Number))} source="own" />
+    </>}
   </section>;
 }
 

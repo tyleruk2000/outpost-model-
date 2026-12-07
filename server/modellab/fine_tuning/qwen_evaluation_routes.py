@@ -4,15 +4,17 @@ Behind the same owner's switch and practice lab as preparation and training. Sta
 takes current access to the examples and names a completed training run; the job
 derives everything else from held files. Status carries numbers only (each answered
 row's finish, literal match and reference loss). A comparison is reported completed
-only through its saved record's join with its ledger; only then are the rows' exact
-inputs and outputs read, which can hold your examples' text.
+only through its saved record's join with its ledger. The rows' exact inputs and
+replies can hold your examples' text, so they are read only through ``rows``, which
+takes current access to the same examples (and private consent), like the
+preparation's rows.
 """
 from fastapi import APIRouter, HTTPException, Request
 
 from modellab.errors import LabError
 from . import qwen_contracts as c
 from . import qwen_evaluation
-from .qwen_prepare_routes import FAILURES, PreparationRoute, _preparation, _uuid
+from .qwen_prepare_routes import FAILURES, PreparationRoute, _examples, _preparation, _uuid
 
 router = APIRouter(prefix='/api/fine-tuning/qwen', tags=['qwen-examples'], route_class=PreparationRoute)
 
@@ -21,6 +23,13 @@ EVALUATION_FAILURES = {
     'unexplained': 'The comparison stopped with an error the lab does not describe, because its message could '
                    'repeat text from your examples. No comparison was saved as completed.',
 }
+
+
+class RowsRequest(c.Strict):
+    examples_id: c.ExamplesId
+    expected_revision: c.Digest
+    confirm_private: bool = False
+    operation_id: c.OperationId
 
 
 class EvaluationStart(c.Strict):
@@ -65,7 +74,7 @@ def _rows(record):
     return rows
 
 
-def describe(request, operation_id, *, rows=False):
+def describe(request, operation_id):
     job = _job(request, operation_id)
     joined = qwen_evaluation.read(request.app.state.data_dir, operation_id)
     job_state = job.state if job is not None else None
@@ -82,15 +91,13 @@ def describe(request, operation_id, *, rows=False):
     result = dict(operation_id=operation_id, state=state, job_state=job_state,
                   progress=list(job.progress) if job is not None else [],
                   stop_requested=bool(job is not None and job.stop_requested.is_set()), failure=failure,
-                  summary=None, rows=None)
+                  summary=None)
     if state == 'completed':
         record = joined.record
         result['summary'] = qwen_evaluation.summary(record)
         result['decoding'] = record['arms']['base']['open']['decoding'] if record['arms'].get('base') else None
         result['not_attempted'] = record['not_attempted']
         result['omitted'] = record['omitted']
-        if rows:
-            result['rows'] = _rows(record)
     return result
 
 
@@ -139,7 +146,28 @@ def start_evaluation(request: Request, body: EvaluationStart):
 def evaluation(request: Request, operation_id: str):
     if not _uuid(operation_id):
         raise HTTPException(404, 'evaluation_not_found')
-    return describe(request, operation_id, rows=True)
+    return describe(request, operation_id)
+
+
+@router.post('/evaluations/{operation_id}/rows')
+def evaluation_rows(request: Request, operation_id: str, body: RowsRequest):
+    """Each held-back row's exact input and both replies, side by side, with current access."""
+    if not _uuid(operation_id):
+        raise HTTPException(404, 'evaluation_not_found')
+    with _examples(request).read(body.examples_id, body.expected_revision, confirm_private=body.confirm_private,
+                                 operation_id=body.operation_id) as owned:
+        joined = qwen_evaluation.read(request.app.state.data_dir, operation_id, owned.recheck)
+        if joined.state != 'completed':
+            raise LabError('qwen_evaluation_not_completed', 'This comparison has no confirmed completed record.',
+                           'Run the comparison again.', status=409)
+        record = joined.record
+        info = owned.info
+        if (joined.operation['examples_id'] != body.examples_id
+                or record['identity']['examples_revision'] != info.revision
+                or record['identity']['permission_revision'] != info.permission_revision):
+            raise LabError('qwen_evaluation_other_examples', 'This comparison was made from other examples, or '
+                           'their permission changed since.', 'Choose the examples it was made from.', status=409)
+        return dict(operation_id=operation_id, rows=_rows(record))
 
 
 @router.post('/evaluations/{operation_id}/stop')

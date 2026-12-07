@@ -41,6 +41,24 @@ export type TrainingInfo = {
   failure?: { code: string; message: string } | null; run: TrainingRun | null; reopened: Record<string, Reopened> | null;
 };
 export type TrainingStatus = { switch: boolean; available: boolean; reasons: Reason[]; runs: { operation_id: string; state: string; preparation_revision: string | null }[] };
+export type ComparisonCase = {
+  index: number; id: string; split: string; prompt_ids: number[]; output_ids: number[]; output_text: string;
+  reference_ids: number[]; reference_text: string; finish: 'end_of_turn' | 'end_of_text' | 'max_new_tokens';
+  output_tokens: number; literal_match: boolean; reference_mean_nll: number; reference_positions: number; seconds: number;
+};
+export type ComparisonRow = { id: string; split: string; prompt_ids: number[] | null; reference_text: string | null; base: ComparisonCase | null; tuned: ComparisonCase | null; changed: boolean | null };
+export type ComparisonSummary = {
+  operation_id: string; training_run_id: string; adapter: { step: number; sha256: string }; stopped: boolean;
+  base: { file: string; expected_sha256: string; before_sha256: string; after_sha256: string };
+  rows: number; compared: number; changed: number; literal_matches: { base: number; tuned: number };
+  lower_reference_nll: number; complete: boolean; not_attempted: number; omitted: number; ended: Record<string, string | null>;
+};
+export type ComparisonProgress = { arm: 'base' | 'tuned'; index: number; finish: string; literal_match: boolean; seconds: number; reference_mean_nll: number };
+export type ComparisonInfo = {
+  operation_id: string; state: PreparationState; job_state: string | null; progress: ComparisonProgress[]; stop_requested: boolean;
+  failure?: { code: string; message: string } | null; summary: ComparisonSummary | null;
+};
+export type ComparisonStatus = { switch: boolean; available: boolean; reasons: Reason[]; evaluations: ComparisonSummary[] };
 export type PreparedToken = { id: number; label: number; piece: string; bytes: string };
 export type PreparedRow = TemplateRow & { reason: string | null; assistant_start?: number; assistant_end?: number; tokens?: PreparedToken[] };
 export type PreparedPage = {
@@ -141,6 +159,13 @@ export const qwenExamplesApi = {
     call<{ operation_id: string; state: string }>(`${root}/training`, json(body, signal)),
   training: (operationId: string, signal?: AbortSignal) => call<TrainingInfo>(`${root}/training/${encodeURIComponent(operationId)}`, { signal }),
   stopTraining: (operationId: string, signal?: AbortSignal) => call<TrainingInfo>(`${root}/training/${encodeURIComponent(operationId)}/stop`, json({}, signal)),
+  comparisonStatus: (signal?: AbortSignal) => call<ComparisonStatus>(`${root}/evaluations`, { signal }),
+  compare: (body: { training_run_id: string; examples_id: string; examples_revision: string; confirm_private: boolean; operation_id: string }, signal?: AbortSignal) =>
+    call<{ operation_id: string; state: string }>(`${root}/evaluations`, json(body, signal)),
+  comparison: (operationId: string, signal?: AbortSignal) => call<ComparisonInfo>(`${root}/evaluations/${encodeURIComponent(operationId)}`, { signal }),
+  stopComparison: (operationId: string, signal?: AbortSignal) => call<ComparisonInfo>(`${root}/evaluations/${encodeURIComponent(operationId)}/stop`, json({}, signal)),
+  comparisonRows: (operationId: string, body: { examples_id: string; expected_revision: string; confirm_private: boolean; operation_id: string }, signal?: AbortSignal) =>
+    call<{ operation_id: string; rows: ComparisonRow[] }>(`${root}/evaluations/${encodeURIComponent(operationId)}/rows`, json(body, signal)),
   rows: (operationId: string, body: { examples_id: string; expected_revision: string; confirm_private: boolean; operation_id: string; offset?: number }, signal?: AbortSignal) =>
     call<PreparedPage>(`${root}/preparation/${encodeURIComponent(operationId)}/rows`, json(body, signal)),
 };

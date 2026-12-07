@@ -122,7 +122,7 @@ def _unavailable(code, message, hint=''):
     return LabError(code, message, hint, status=409)
 
 
-def readiness(data_dir, source: Source, adapter_ready: bool, *, sandbox=True) -> dict:
+def readiness(data_dir, source: Source, adapter_ready: bool, *, sandbox=True, asset_data_dir=None) -> dict:
     """For each step: whether the app can run it now, and if not, why (in plain words)."""
     current = chat_export.status(data_dir, source.run_id, source.step, source.root)
     tools = current['tools']
@@ -133,7 +133,7 @@ def readiness(data_dir, source: Source, adapter_ready: bool, *, sandbox=True) ->
         common = 'sandbox-exec is not on this computer, so the app will not start an export child unfenced.'
     reasons = {}
     reasons['merge'] = (common or (None if adapter_ready else 'This saved step cannot be read.')
-                        or (None if _assets_ready(data_dir) else 'The lab’s Qwen3-0.6B copy is not verified on '
+                        or (None if _assets_ready(asset_data_dir or data_dir) else 'The lab’s Qwen3-0.6B copy is not verified on '
                             'Train, Fine-tune a chat model, Set up.')
                         or ('Done. Delete this export on Storage to merge again.' if current['merge']['state'] != 'absent'
                             else None))
@@ -187,8 +187,11 @@ class ExportJobs:
     ``launch`` is the guard's ``run`` (tests pass a stand-in with the same contract).
     """
 
-    def __init__(self, data_dir, worker, *, launch=None, sandbox=True):
+    def __init__(self, data_dir, worker, *, launch=None, sandbox=True, asset_data_dir=None):
         self.data_dir = Path(data_dir)
+        # Where the verified Qwen copy is: this lab's data folder, unless a practice lab
+        # was opened on another folder's copy (qwen_activation.open_service).
+        self.asset_data_dir = Path(asset_data_dir) if asset_data_dir is not None else self.data_dir
         self.worker = worker
         self.launch = launch
         self.sandbox = sandbox
@@ -221,7 +224,7 @@ class ExportJobs:
         """Start one step; ``adapter()`` returns the saved step's bytes (merge only)."""
         if action not in ACTIONS:
             raise LabError('chat_export_action', 'That export step does not exist.', status=404)
-        ready = readiness(self.data_dir, source, True, sandbox=self.sandbox)[action]
+        ready = readiness(self.data_dir, source, True, sandbox=self.sandbox, asset_data_dir=self.asset_data_dir)[action]
         if not ready['available']:
             raise _unavailable('chat_export_unavailable', f'This step cannot run here now: {ready["reason"]}')
         job = ExportJob(source, action)
@@ -308,8 +311,8 @@ class ExportJobs:
             if target.joinpath('variants').exists():
                 raise _unavailable('chat_export_exists', 'This step is already merged.')
             from .chat_assets import COLLECTION, MANIFEST, read_receipt
-            receipt = read_receipt(data)
-            base_dir = data / COLLECTION / receipt.asset_revision
+            receipt = read_receipt(self.asset_data_dir)
+            base_dir = self.asset_data_dir / COLLECTION / receipt.asset_revision
             weights = receipt.files['model.safetensors']
             expected = MANIFEST['files']['model.safetensors']['sha256']
             job.stage = 'hashing the base weights'

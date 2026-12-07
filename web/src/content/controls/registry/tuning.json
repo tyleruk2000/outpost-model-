@@ -217,6 +217,48 @@
     "GGUF",
     "Modelfile"
    ]
+  },
+  "tuning.export.merge": {
+   "kind": "action",
+   "label": "Merge",
+   "does": "Starts one guarded process that adds the saved adapter into a full copy of the base: it writes an untouched FP32 copy and the merged FP32 copy, checks them against the unmerged adapter on fixed token IDs, and hashes the lab's Qwen copy before and after. No network; it writes only into this lab's data folder.",
+   "undo": "Delete this export on Storage; the saved step and the lab's Qwen copy are not changed.",
+   "connectsOut": false,
+   "source": "server/modellab/tuning/chat_export_jobs.py ExportJobs._step; examples/standard_tools/chat_export/merge.py build_variants",
+   "linkTerms": [
+    "FP32"
+   ]
+  },
+  "tuning.export.convert": {
+   "kind": "action",
+   "label": "Convert to GGUF",
+   "does": "Starts one guarded process that runs llama.cpp's pinned converter on both FP32 copies, writing two F16 GGUF files, and reads each file back against its copy. No network; it writes only into this lab's data folder.",
+   "undo": "Delete this export on Storage.",
+   "connectsOut": false,
+   "source": "server/modellab/tuning/chat_export_jobs.py ExportJobs._step; examples/standard_tools/chat_export/convert.py convert",
+   "linkTerms": [
+    "GGUF",
+    "F16"
+   ]
+  },
+  "tuning.export.reference": {
+   "kind": "action",
+   "label": "Run the reference check",
+   "does": "Starts one guarded process that asks llama.cpp's own reader, reading each GGUF file, for the token IDs, pieces and logits of six fixed lesson prompts, and compares them with the FP32 copies within the stated limits. No network; it writes only into this lab's data folder.",
+   "undo": "Nothing to undo; running it again replaces the check's record.",
+   "connectsOut": false,
+   "source": "server/modellab/tuning/chat_export_jobs.py ExportJobs._step; examples/standard_tools/chat_export/reference.py measure",
+   "linkTerms": [
+    "GGUF"
+   ]
+  },
+  "tuning.export.stop": {
+   "kind": "action",
+   "label": "Stop",
+   "does": "Ends the step's process and everything it started at once. Nothing the step wrote is kept, and the lab records that the process ended before anything else may start.",
+   "undo": "Press the step's button again to start it afresh.",
+   "connectsOut": false,
+   "source": "examples/standard_tools/chat_export/guard.py run; server/modellab/tuning/chat_export_jobs.py ExportJobs.request_stop"
   }
  }
 }

@@ -24,8 +24,12 @@ def export_jobs(request: Request) -> ExportJobs:
     """The app's one export job service; made again when a data reset replaced the worker."""
     state = request.app.state
     current = getattr(state, 'chat_export_jobs', None)
-    if current is None or current.worker is not state.worker or current.data_dir != Path(state.data_dir):
-        current = state.chat_export_jobs = ExportJobs(state.data_dir, state.worker)
+    assets = getattr(getattr(state, 'qwen_preparation', None), 'asset_data_dir', None) or state.data_dir
+    if (current is None or current.worker is not state.worker or current.data_dir != Path(state.data_dir)
+            or current.asset_data_dir != Path(assets)):
+        if current is not None and current.active() is not None:
+            return current
+        current = state.chat_export_jobs = ExportJobs(state.data_dir, state.worker, asset_data_dir=assets)
     return current
 
 
@@ -61,7 +65,8 @@ def described(request: Request, source: Source, *, adapter_ready=True, adapter_p
     jobs = export_jobs(request)
     data_dir = request.app.state.data_dir
     result = chat_export.status(data_dir, source.run_id, source.step, source.root, adapter_path)
-    result['actions'] = readiness(data_dir, source, adapter_ready, sandbox=jobs.sandbox)
+    result['actions'] = readiness(data_dir, source, adapter_ready, sandbox=jobs.sandbox,
+                                  asset_data_dir=jobs.asset_data_dir)
     result['job'] = jobs.latest(source)
     return result
 
