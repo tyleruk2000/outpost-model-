@@ -296,6 +296,20 @@ class ExportJobs:
             raise _unavailable('chat_export_disk', f'Not enough free disk: this step needs about {disk // 2**30} GiB.')
         folder = jobs / f'export-{job.id}'
         folder.mkdir()
+        try:
+            self._prepared(job, adapter, guard, folder, target, interpreter, seconds, max_output, current, tools)
+        except BaseException:
+            # The guard writes launch.json before Popen and nothing fallible between, so
+            # without it no child ever ran: the folder is this job's own and holds no
+            # child to account for. Removed, so it does not refuse every later native job.
+            marker = folder / 'launch.json'
+            if not (marker.exists() or marker.is_symlink()):
+                job.launched = False
+                shutil.rmtree(folder, ignore_errors=True)
+            raise
+
+    def _prepared(self, job, adapter, guard, folder, target, interpreter, seconds, max_output, current, tools):
+        source, action = job.source, job.action
         (folder / 'input').mkdir()
         (folder / 'job.json').write_text(json.dumps({'version': 1, 'action': action, 'root': source.root,
                                                      'run_id': source.run_id, 'step': source.step,

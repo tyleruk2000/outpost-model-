@@ -180,3 +180,43 @@ def test_an_own_examples_run_exports_into_its_own_folder_and_name():
     assert chat_export.model_name(source.run_id, 12, source.root).startswith('modellab-own-6c1a3c7e')
     with pytest.raises(LabError):
         chat_export.folder('/d', RUN, 12, chat_export.OWN_ROOT)
+
+
+def test_a_step_refused_before_its_child_starts_leaves_no_unresolved_job(setting, tmp_path):
+    # The guard refuses before launch.json and Popen (here: another native child holds the
+    # shared lock). No child ever ran, so the slot is free again and later native work,
+    # in any feature, is not refused by an export job folder without a receipt.
+    import fcntl
+    data, worker, guard = setting
+    _merged_only(data)
+    service = _service(data, worker, guard, WRITE_GGUF, (lambda f: f / 'output' / 'gguf',))
+    with open(tmp_path / 'native.lock', 'w') as held:
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        job = _wait(service, service.start(SOURCE, 'convert', lambda: None)['id'])
+    assert job.state == 'failed' and 'another native model job' in job.error['message']
+    assert worker._auxiliary is None
+    assert not (data / 'chat-export-jobs' / f'export-{job.id}').exists()
+    assert_jobs_settled(data)
+    job = _wait(service, service.start(SOURCE, 'convert', lambda: None)['id'])
+    assert job.state == 'completed', job.error
+
+
+def test_a_step_that_fails_a_check_before_the_guard_leaves_no_unresolved_job(setting, monkeypatch):
+    # A check in the app between making the job folder and the guard (here the disk
+    # check's sibling, the merge order check) fails: no child, no receipt needed.
+    data, worker, guard = setting
+    _merged_only(data)
+    service = _service(data, worker, guard, WRITE_GGUF, (lambda f: f / 'output' / 'gguf',))
+    real = chat_export.status
+
+    def merged_then_gone(*args, **kwargs):
+        found = real(*args, **kwargs)
+        return {**found, 'merge': {**found['merge'], 'state': 'absent'}}
+
+    monkeypatch.setattr(chat_export, 'status', merged_then_gone)
+    monkeypatch.setattr(jobs, 'readiness', lambda *a, **k: {'convert': {'available': True, 'reason': None}})
+    job = _wait(service, service.start(SOURCE, 'convert', lambda: None)['id'])
+    assert job.state == 'failed' and job.error['code'] == 'chat_export_order'
+    assert worker._auxiliary is None
+    assert not (data / 'chat-export-jobs' / f'export-{job.id}').exists()
+    assert_jobs_settled(data)
