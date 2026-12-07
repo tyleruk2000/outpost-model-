@@ -10,6 +10,7 @@ import { formatAnswer, parseNumber } from "../compute";
 import { datasetQuery } from "../../datasets/queries";
 import { heldBackStart, runDataset, SplitBar } from "../widgets/DatasetSplit";
 import { differing, lossesOfQuery, pairOf, runName } from "../widgets/TwoRuns";
+import { bytes, lessonTreeQuery, treeSource, type LessonTree } from "../widgets/LessonTree";
 import type { QueryClient } from "@tanstack/react-query";
 import { allTokens, contextLength, oddsOfIds, runMetrics, type CourseLab } from "../labData";
 import { firstBatchQuery, firstBatchSource } from "../widgets/FirstBatch";
@@ -196,6 +197,86 @@ export function runsLowerView(data: RunsLower, picked: Option | undefined, why: 
       </ul>
       {unlike && <p>These two runs {data.differ.includes("tokeniser_id") ? "used different tokenisers, so each predicts different pieces and ln V differs" : "trained and were measured on different text"}: the lower number is not, on its own, the better model. Compare runs that share a tokeniser and held-back text.</p>}
       <p>{why}</p>
+    </>,
+  };
+}
+
+const signedChange = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(4)}`;
+
+export type TreeAsk = "changed" | "merge" | "quant" | "lowest";
+export interface TreeReveal { kind: "tree"; lesson: LessonTree }
+
+export async function treeData(client: QueryClient): Promise<TreeReveal> {
+  return { kind: "tree", lesson: await client.fetchQuery(lessonTreeQuery) };
+}
+
+const NAMES: Record<string, string> = { base: "the base", fine_tune: "the full fine-tune", adapter: "the adapter", merged: "the adapter merged into the base", average: "the average of the two fine-tunes", int8: "the 8-bit copy", int4: "the 4-bit copy" };
+
+/** What the tree measured, for the question asked, beside the person's prediction. */
+export function treeView(data: TreeReveal, ask: TreeAsk, picked: Option | undefined, guess: string, why: ReactNode): { title: string; body: ReactNode } {
+  const { tree } = data.lesson;
+  const at = (id: string) => tree.nodes.find(each => each.id === id)!;
+  const match = (said: boolean) => picked ? said ? "Your prediction matches: " : "Your prediction does not match: " : "";
+  const source = <p className="course-feedback__source">{treeSource(data.lesson)}</p>;
+  if (ask === "changed") {
+    const full = at("fine_tune"), adapter = at("adapter");
+    const all = full.changed === tree.parameters;
+    return {
+      title: `${match(picked ? picked.text.startsWith("All") === all : false)}the full fine-tune changed ${formatAnswer(full.changed)} of ${formatAnswer(tree.parameters)} numbers`,
+      body: <>
+        {picked && <p>You predicted “{picked.text}”.</p>}
+        <p>Every weight with a gradient moved at every update, so {all ? "every number differs from the base" : `${formatAnswer(full.changed)} numbers differ from the base`}, and its file is as large as the base's: {bytes(full.file_bytes)}. The adapter, for comparison, learned {formatAnswer(adapter.learned)} numbers and left every base weight as it was.</p>
+        <p>{why}</p>{source}
+      </>,
+    };
+  }
+  if (ask === "merge") {
+    const adapter = at("adapter"), merged = at("merged");
+    const gap = merged.held_back_loss - adapter.held_back_loss;
+    const same = Math.abs(gap) < 1e-3;
+    const said = picked ? picked.text.startsWith("The same") ? same : picked.text.startsWith("Higher") ? !same && gap > 0 : !same && gap < 0 : false;
+    return {
+      title: `${match(said)}${same ? "the same, up to rounding" : gap > 0 ? "the merged model scored higher" : "the merged model scored lower"}`,
+      body: <>
+        {picked && <p>You predicted “{picked.text}”.</p>}
+        <ul className="course-feedback__list">
+          <li>Base with the adapter: held-back loss {adapter.held_back_loss.toFixed(6)}</li>
+          <li>Adapter merged into the base: {merged.held_back_loss.toFixed(6)}</li>
+        </ul>
+        <p>On {formatAnswer(tree.merge_check.positions)} held-back positions their scores differed by at most {Number(tree.merge_check.max_logit_difference.toPrecision(3))}, {tree.merge_check.within ? "within" : "outside"} the lab's tolerance of {tree.merge_check.tolerance}. Merging changed {formatAnswer(merged.changed)} of the base's numbers: every weight of the adapted layers, from {formatAnswer(adapter.learned)} learned ones. Its file is the base's size, {bytes(merged.file_bytes)}.</p>
+        <p>{why}</p>{source}
+      </>,
+    };
+  }
+  if (ask === "quant") {
+    const merged = at("merged"), int8 = at("int8"), int4 = at("int4");
+    const share = (node: { file_bytes: number }) => 100 * node.file_bytes / merged.file_bytes;
+    const given = parseNumber(guess);
+    return {
+      title: given !== null && Math.abs(given - share(int4)) <= 3 ? `Close: the 4-bit file is ${share(int4).toFixed(1)}% of the merged model's` : `The 4-bit file is ${share(int4).toFixed(1)}% of the merged model's`,
+      body: <>
+        <p>You predicted {guess.trim()}%.</p>
+        <ul className="course-feedback__list">
+          <li>Merged model, 32-bit: {bytes(merged.file_bytes)}, held-back loss {merged.held_back_loss.toFixed(4)}</li>
+          <li>8-bit copy: {bytes(int8.file_bytes)} ({share(int8).toFixed(1)}%), loss {int8.held_back_loss.toFixed(4)}</li>
+          <li>4-bit copy: {bytes(int4.file_bytes)} ({share(int4).toFixed(1)}%), loss {int4.held_back_loss.toFixed(4)}</li>
+        </ul>
+        <p>4 bits of 32 alone would be 12.5%. The file also keeps a scale and zero point for every row, biases and layer-norm numbers at 32 bits, and its own header, so a model this small saves less. Each weight comes back as the nearest of its row's steps: the held-back loss moved by {signedChange(int8.held_back_loss - merged.held_back_loss)} at 8 bits and {signedChange(int4.held_back_loss - merged.held_back_loss)} at 4 bits.</p>
+        <p>{why}</p>{source}
+      </>,
+    };
+  }
+  const ranked = [...tree.nodes].sort((a, b) => a.held_back_loss - b.held_back_loss);
+  const lowest = ranked[0]!;
+  const said = picked ? (picked.text.startsWith("The full") && lowest.id === "fine_tune") || (picked.text.startsWith("The adapter") && lowest.id === "adapter") || (picked.text.startsWith("The average") && lowest.id === "average") : false;
+  return {
+    title: `${match(said)}${NAMES[lowest.id] ?? lowest.label} scored lowest`,
+    body: <>
+      {picked && <p>You predicted “{picked.text}”.</p>}
+      <ol className="course-feedback__list" aria-label="Every model in the tree, lowest held-back loss first">
+        {ranked.map(each => <li key={each.id}>{NAMES[each.id] ?? each.label}: {each.held_back_loss.toFixed(4)}</li>)}
+      </ol>
+      <p>{why}</p>{source}
     </>,
   };
 }

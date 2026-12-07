@@ -368,3 +368,65 @@ describe("held-back text and two runs, from the learner's own lab", () => {
     expect(await screen.findByText(/^A at update 24: training 2\.300, validation 2\.400, gap 0\.100\./)).toBeVisible();
   });
 });
+
+describe("fine-tuning and adapters, on a model tree's real measurements", () => {
+  const LESSON = `${LEARNS}/fine-tuning-and-adapters`;
+  const none: Routes = { "/api/model-tree/trees": { body: [] } };
+
+  it("reads the recorded tree, labelled with its machine and date, when the lab has none", async () => {
+    const user = userEvent.setup();
+    lab(none);
+    open(`${LESSON}?step=1`);
+    expect(await screen.findByText(/^Recorded on 6 December 2026 on the owner's Mac \(Apple M2 Max.*Your lab has no model tree yet/)).toBeVisible();
+    expect(screen.getByText("28,480")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Only the attention layers' numbers" }));
+    await user.click(screen.getByRole("button", { name: "Run it and compare" }));
+    const reveal = await screen.findByRole("group", { name: "Your prediction does not match: the full fine-tune changed 28,480 of 28,480 numbers" });
+    expect(reveal).toHaveTextContent("its file is as large as the base's: 116,320 bytes");
+    expect(reveal).toHaveTextContent("The adapter, for comparison, learned 1,536 numbers");
+  });
+
+  it("says why it reads the recorded tree when every tree of the lab's is private", async () => {
+    lab({ "/api/model-tree/trees": { body: [{ id: "0123456789abcdef0123456789abcdef", made_at: "2026-12-06T10:00:00+00:00", fine_tune_run: "dddddddddddd", private: true, dataset: null, rank: 4 }] } });
+    open(`${LESSON}?step=1`);
+    expect(await screen.findByText(/^Recorded on 6 December 2026 .* Your model trees were grown from private data, so they are shown only on the Model tree screen, after you confirm\.$/)).toBeVisible();
+  });
+
+  it("reads the learner's own newest tree when there is one, and asks r × (inputs + outputs) for its real layer", async () => {
+    lab();
+    open(`${LESSON}?step=4`);
+    expect(await screen.findByText(/^From your newest model tree, grown .* on “A dry summer”\./)).toBeVisible();
+    expect(screen.getByText("32 outputs × 32 inputs")).toBeVisible();
+    await answer("1024");
+    expect(await screen.findByRole("group", { name: "Not quite: 1024 is too high" })).toBeVisible();
+    await answer("256");
+    expect(await screen.findByRole("group", { name: "Right: 256" })).toBeVisible();
+  });
+
+  it("reveals the merge's loss, the quantised files' sizes and the lowest held-back loss", async () => {
+    const user = userEvent.setup();
+    lab(none);
+    open(`${LESSON}?step=5`);
+    await user.click(await screen.findByRole("button", { name: "The same, up to rounding" }));
+    await user.click(screen.getByRole("button", { name: "Run it and compare" }));
+    const merged = await screen.findByRole("group", { name: "Your prediction matches: the same, up to rounding" });
+    expect(merged).toHaveTextContent("On 5,120 held-back positions their scores differed by at most 0.00000143, within the lab's tolerance of 0.0001.");
+    expect(merged).toHaveTextContent("Merging changed 8,192 of the base's numbers");
+    cleanup();
+    lab(none);
+    open(`${LESSON}?step=6`);
+    const box = await screen.findByRole("textbox", { name: "Your prediction" });
+    await user.type(box, "12.5{Enter}");
+    const quant = await screen.findByRole("group", { name: "The 4-bit file is 21.4% of the merged model's" });
+    expect(quant).toHaveTextContent("4-bit copy: 24,934 bytes (21.4%), loss 3.0782");
+    expect(quant).toHaveTextContent("the held-back loss moved by +0.0005 at 8 bits and +0.0026 at 4 bits");
+    expect(quant).toHaveTextContent("8-bit copy: 38,758 bytes (33.3%), loss 3.0761");
+    cleanup();
+    lab(none);
+    open(`${LESSON}?step=7`);
+    await user.click(await screen.findByRole("button", { name: "The adapter" }));
+    await user.click(screen.getByRole("button", { name: "Run it and compare" }));
+    const lowest = await screen.findByRole("group", { name: "Your prediction does not match: the full fine-tune scored lowest" });
+    expect(within(lowest).getByRole("list", { name: "Every model in the tree, lowest held-back loss first" })).toHaveTextContent(/^the full fine-tune: 1\.6484the average/);
+  });
+});

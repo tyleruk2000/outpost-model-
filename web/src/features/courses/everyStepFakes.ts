@@ -6,6 +6,7 @@
 import { COURSES } from "../../content/courses";
 import { lessonsOf } from "../../content/courses/types";
 import type { Routes } from "../../test/fakes";
+import recordedTree from "../modelTree/treeFixture.json";
 
 const AT = "2026-12-06T10:00:00+00:00";
 export const FAKE_TOKENISER = { id: "bbbbbbbbbbbb", dataset_id: "aaaaaaaaaaaa", status: "ready", type: "bpe", vocab_size: 300, created_at: AT, error: null };
@@ -69,10 +70,8 @@ export const EVERY_STEP_FAKES: Routes = {
     evals: [{ step: 250, train_loss: 2.5, val_loss: 2.7, sample: "" }, { step: 500, train_loss: 2.1, val_loss: 2.4, sample: "" }],
   } },
   "/api/model-tree/trees": { body: [{ id: "0123456789abcdef0123456789abcdef", made_at: "2026-12-06T10:00:00+00:00", fine_tune_run: "dddddddddddd", private: false, dataset: "A dry summer", rank: 4 }] },
-  "/api/model-tree/trees/0123456789abcdef0123456789abcdef": { body: { nodes: [
-    { id: "base", kind: "base", parents: [], label: "Base", how: "", learned: 0, changed: 0, parameters: 1, file_bytes: 1, held_back_loss: 3.1, files: [] },
-    { id: "fine_tune", kind: "fine_tune", parents: ["base"], label: "Full fine-tune", how: "", learned: 1, changed: 1, parameters: 1, file_bytes: 1, held_back_loss: 2.6, files: [] },
-  ] } },
+  // The recorded tree, as the person's own: every number a tree step reads.
+  "/api/model-tree/trees/0123456789abcdef0123456789abcdef": { body: { ...recordedTree, id: "0123456789abcdef0123456789abcdef", made_at: AT, dataset: "A dry summer" } },
   // From model to assistant: the agents lab's overview, and one saved word search of one snapshot.
   "/api/agents": { body: FAKE_AGENTS },
   "/api/agents/runs/r1": { body: agentRecord("The script ran its 2 steps.", { basil: 1 }) },

@@ -30,6 +30,7 @@ import { FirstBatchWidget } from "./FirstBatch";
 import { WeightGradientWidget } from "./WeightGradient";
 import { DatasetSize } from "./DatasetSplit";
 import { TwoRuns } from "./TwoRuns";
+import { TreeWidget } from "./LessonTree";
 
 export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: {
   widget: Widget; lab: CourseLab | undefined; labState: { pending: boolean; error: unknown; retry: () => void };
@@ -48,6 +49,7 @@ export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: 
     case "agent-run": return <AgentRun task={widget.task} />;
     case "ollama": return <OllamaCheck />;
     case "overfit": return <Overfit />;
+    case "lesson-tree": return <TreeWidget show={widget.show} />;
     default: break;
   }
   if (labState.error) return <ErrorState error={labState.error} retry={labState.retry} />;

@@ -15,12 +15,12 @@ import { chancesAt, OddsBars, oddsQuery, percent, savedAt, shownToken } from "..
 import { Pieces } from "../widgets/Pieces";
 import { moveBetween } from "./Choice";
 import { firstLossData, firstLossView } from "./learnsReveals";
-import { firstBatchLossData, firstBatchLossView, runsLowerData, runsLowerView, splitCountsData, splitCountsView, updateAfterData, updateAfterView, weightMovesData, weightMovesView, windowEndsData, windowEndsView } from "./handsonReveals";
+import { firstBatchLossData, firstBatchLossView, treeData, treeView, runsLowerData, runsLowerView, splitCountsData, splitCountsView, updateAfterData, updateAfterView, weightMovesData, weightMovesView, windowEndsData, windowEndsView } from "./handsonReveals";
 import { assistantRevealData, assistantRevealView } from "../assistantReveals";
 import { Missing } from "./Fill";
 import { Feedback, Hint, type ExerciseContext } from "./shared";
 
-const needOf = (reveal: Reveal) => reveal.kind === "token-count" ? "tokeniser" as const : reveal.kind === "rarest-term" ? null : "run" as const;
+const needOf = (reveal: Reveal) => reveal.kind === "token-count" ? "tokeniser" as const : reveal.kind === "rarest-term" || reveal.kind === "tree" ? null : "run" as const;
 const typed = (reveal: Reveal) => reveal.kind === "next-token" || reveal.kind === "rarest-term" ? "text" as const : "number" as const;
 
 export function Predict({ reveal, options, lab, makeHref, context }: {
@@ -86,6 +86,7 @@ function Revealed({ reveal, lab, committed, options, context }: {
         case "weight-moves": return weightMovesData(lab, client);
         case "split-counts": return splitCountsData(lab, client, signal);
         case "runs-lower": return runsLowerData(lab, client);
+        case "tree": return treeData(client);
         default: throw new Error(`This lab cannot run the reveal “${(reveal as Reveal).kind}” yet.`);
       }
     },
@@ -157,6 +158,9 @@ function Revealed({ reveal, lab, committed, options, context }: {
     ({ title, body } = assistantRevealView(data, committed.guess));
   } else if (data.kind === "first-loss") {
     ({ title, body } = firstLossView(data, committed.guess, lab));
+  } else if (data.kind === "tree" && reveal.kind === "tree") {
+    ({ title, body } = treeView(data, reveal.ask, options && committed.picked !== null ? options[committed.picked] : undefined, committed.guess,
+      committed.picked !== null ? context.gloss(`option.${committed.picked}.why`) : null));
   } else if (data.kind === "split-counts") {
     ({ title, body } = splitCountsView(data, committed.guess));
   } else if (data.kind === "runs-lower") {

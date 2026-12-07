@@ -54,7 +54,9 @@ export type Compute =
   /** The update at which the newest run trained from scratch recorded its highest learning rate (the first, if several tie). */
   | { kind: "lr-peak-step" }
   /** The update with the lowest validation loss in the recorded overfitting run (`features/courses/overfitRecording.ts`). */
-  | { kind: "recorded-lowest-val" };
+  | { kind: "recorded-lowest-val" }
+  /** r × (inputs + outputs) for the adapted layer the newest model tree (or the recorded one) draws: the numbers B and A hold. */
+  | { kind: "adapter-numbers" };
 
 export type Answer =
   | { kind: "number"; value: number; tolerance: number; unit?: string; fact?: FactId }
@@ -94,7 +96,9 @@ export type Reveal =
   /** How many characters of the newest run's dataset the lab held back, and the opening of that text; the person types a number. */
   | { kind: "split-counts" }
   /** Which of the two newest finished runs trained from scratch ended with the lower validation loss; the person chooses. */
-  | { kind: "runs-lower" };
+  | { kind: "runs-lower" }
+  /** What the newest model tree (or, with none, the recorded one) measured: how many numbers the fine-tune changed, the merge's loss, the quantised files' sizes, or which model scored lowest; the person chooses or types a percentage. */
+  | { kind: "tree"; ask: "changed" | "merge" | "quant" | "lowest" };
 
 export type Exercise =
   | { kind: "choose"; prompt: string; options: readonly Option[]; hint: string }
@@ -168,7 +172,9 @@ export type Widget =
   /** The newest run's dataset: its name, documents and characters in all, before the split. */
   | { kind: "dataset-size" }
   /** The two newest finished runs trained from scratch side by side: their settings, or their training and validation losses. */
-  | { kind: "two-runs"; show: "settings" | "curves" };
+  | { kind: "two-runs"; show: "settings" | "curves" }
+  /** The newest model tree (or, with none, the recorded one): what it was grown from (`model`), or the adapter's change to one real layer with its shape and rank (`layer`). */
+  | { kind: "lesson-tree"; show: "model" | "layer" };
 
 /** An outside document a step quotes or relies on, linked from the step. */
 export interface Source {

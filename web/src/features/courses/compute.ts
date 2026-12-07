@@ -9,6 +9,7 @@ import { lowestValidation } from "./overfitRecording";
 import { schedulePoints } from "./widgets/Schedule";
 import { lossAnswer, trainingRun } from "./runLosses";
 import { agentElement } from "./assistantReveals";
+import { readLessonTree, treeSource } from "./widgets/LessonTree";
 
 /** Computations read from the newest run rather than the tokeniser. */
 const RUN_KINDS = new Set<Compute["kind"]>(["context-length", "ln-v-minus-val", "val-train-gap", "chance-from-val", "out-of-window", "embedding-width", "lr-peak-step"]);
@@ -17,7 +18,7 @@ export type Need = "tokeniser" | "run";
 
 /** What of the person's own lab a computation reads; null for one read from the lab's own authored material. */
 export function needOf(compute: Compute): Need | null {
-  if (compute.kind === "agent-element" || compute.kind === "recorded-lowest-val") return null;
+  if (compute.kind === "agent-element" || compute.kind === "recorded-lowest-val" || compute.kind === "adapter-numbers") return null;
   return RUN_KINDS.has(compute.kind) ? "run" : "tokeniser";
 }
 
@@ -25,6 +26,11 @@ export async function computeAnswer(compute: Compute, lab: CourseLab, signal?: A
   const { tokeniser, run } = lab;
   if (compute.kind === "agent-element") return agentElement(compute.page, compute.text, signal);
   if (compute.kind === "recorded-lowest-val") return { value: lowestValidation(), source: "the recorded overfitting run" };
+  if (compute.kind === "adapter-numbers") {
+    const lesson = await readLessonTree(signal);
+    const [outputs, inputs] = lesson.tree.layer.shape;
+    return { value: lesson.tree.recipe.rank * (outputs + inputs), source: `${lesson.tree.layer.name}, ${outputs} × ${inputs}, rank ${lesson.tree.recipe.rank}. ${treeSource(lesson)}` };
+  }
   if (needOf(compute) === "run") {
     if (!run) throw new Error("missing run");
     const source = `your newest run (${run.step.toLocaleString("en-GB")} updates)`;

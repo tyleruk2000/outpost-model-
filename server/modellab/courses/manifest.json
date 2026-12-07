@@ -435,8 +435,8 @@
      "title": "Fine-tuning and adapters",
      "steps": [
       {
-       "id": "more-training",
-       "kind": "choose",
+       "id": "what-changes",
+       "kind": "predict",
        "check": null
       },
       {
@@ -455,18 +455,18 @@
        "check": null
       },
       {
-       "id": "merge",
-       "kind": "choose",
+       "id": "merge-loss",
+       "kind": "predict",
        "check": null
       },
       {
-       "id": "quantise",
-       "kind": "choose",
+       "id": "quantise-size",
+       "kind": "predict",
        "check": null
       },
       {
-       "id": "tree",
-       "kind": "several",
+       "id": "lowest",
+       "kind": "predict",
        "check": null
       }
      ]
