@@ -479,7 +479,7 @@ export const assistantCourse = {
               terms: [["encoder", "Encoder"], ["embedding", "Embedding"]],
               exercise: {
                 kind: "doit",
-                task: "In Embeddings press Open the field-station example, then Train an embedding model from scratch: choose that example as the Saved corpus, keep the shown settings and press Start encoder training.",
+                task: "To train an embedding model, press Open the field-station example in Embeddings, then Train an embedding model from scratch: choose that example as the Saved corpus and press Start encoder training.",
                 check: { name: "encoder_ready", params: {} },
                 go: { href: "/embeddings", label: "Open Embeddings" },
                 hint: "The shown settings train 24 updates on the CPU: about 2 seconds on the owner's Mac on 7 December 2026, from Start to finished.",
