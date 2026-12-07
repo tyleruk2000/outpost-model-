@@ -13,6 +13,7 @@ import { testQueryClient } from "../../test/render";
 import { computeAnswer } from "./compute";
 import { pickLab } from "./labData";
 import { Tree } from "./widgets/Tree";
+import runChoice from "../../../../server/tests/fixtures/course_run_choice.json";
 
 const draw = (node: React.ReactNode) => render(<QueryClientProvider client={testQueryClient()}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>);
 const TREE = "0123456789abcdef0123456789abcdef";
@@ -74,5 +75,21 @@ describe("the run course 2 reads", () => {
 
   it("leaves the other courses on the newest run of any kind", () => {
     expect(pickLab(runs, [bpe, char]).run?.id).toBe("r3r3r3r3r3r3");
+  });
+});
+
+describe("the run course 2 reads and the run the server's check found", () => {
+  // The same labs as server/tests/test_courses.py test_check_run_finished_reads_the_run_the_web_reads.
+  it("agree: when the check finds a finished run the web reads it, and when it finds none the web reads no finished run", () => {
+    for (const lab of runChoice.cases) {
+      const runs = lab.runs.map(run => ({
+        id: run.id, kind: "gpt", status: run.status, step: 24, total_steps: 24, checkpoints: run.saved, steps_available: run.saved,
+        created_at: `2026-12-06T10:${String(run.minute).padStart(2, "0")}:00+00:00`,
+        config: { tokeniser_id: "bbbbbbbbbbbb", ...("fine_tune" in run && run.fine_tune ? { native_fine_tuning: { parent: "x" } } : {}) },
+      }) as unknown as RunInfo);
+      const read = pickLab(runs, [], { run: "scratch" }).run;
+      if (lab.finished) expect(read?.id, lab.name).toBe(lab.finished);
+      else expect(read?.status, lab.name).not.toBe("finished");
+    }
   });
 });

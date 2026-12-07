@@ -10,6 +10,7 @@ import math
 import re
 import time
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -314,8 +315,8 @@ def test_check_run_finished_reads_the_newest_finished_run_not_any_old_one():
     # longer" must not pass on the old run while the lessons' widgets use the newer one.
     from types import SimpleNamespace
 
-    runs = [SimpleNamespace(id="b" * 12, kind="gpt", status="finished", step=24, config={}),
-            SimpleNamespace(id="a" * 12, kind="gpt", status="finished", step=600, config={})]
+    runs = [SimpleNamespace(id="b" * 12, kind="gpt", status="finished", step=24, config={}, steps_available=[0, 24]),
+            SimpleNamespace(id="a" * 12, kind="gpt", status="finished", step=600, config={}, steps_available=[0, 600])]
     state = SimpleNamespace(worker=SimpleNamespace(store=SimpleNamespace(list=lambda read_only=False: runs)))
     check = checks.CHECKS["run_finished"]
     refused = check.run(state, check.validate({"min_steps": 500}))
@@ -323,12 +324,12 @@ def test_check_run_finished_reads_the_newest_finished_run_not_any_old_one():
     passed = check.run(state, check.validate({"min_steps": 24}))
     assert passed["passed"] is True and passed["found"]["id"] == "b" * 12
     # A newer run still training does not hide the newest finished one.
-    runs.insert(0, SimpleNamespace(id="c" * 12, kind="gpt", status="running", step=3, config={}))
+    runs.insert(0, SimpleNamespace(id="c" * 12, kind="gpt", status="running", step=3, config={}, steps_available=[0]))
     assert check.run(state, check.validate({"min_steps": 24}))["found"]["id"] == "b" * 12
     # Nor does a newer fine-tune: the step asks for a run trained from scratch (course 2 fine-tunes it).
     from modellab.fine_tuning import NATIVE_MARKER
 
-    runs.insert(0, SimpleNamespace(id="d" * 12, kind="gpt", status="finished", step=8, config={NATIVE_MARKER: {}}))
+    runs.insert(0, SimpleNamespace(id="d" * 12, kind="gpt", status="finished", step=8, config={NATIVE_MARKER: {}}, steps_available=[0, 8]))
     assert check.run(state, check.validate({"min_steps": 24}))["found"]["id"] == "b" * 12
 
 
@@ -402,7 +403,7 @@ def test_a_fresh_doit_is_not_trapped_by_a_lesson_opened_while_the_clock_was_ahea
 def test_check_run_finished_since_counts_only_runs_started_since():
     from types import SimpleNamespace
 
-    old = SimpleNamespace(id="a" * 12, kind="gpt", status="finished", step=600, config={}, created_at="2026-12-01T10:00:00+00:00")
+    old = SimpleNamespace(id="a" * 12, kind="gpt", status="finished", step=600, config={}, created_at="2026-12-01T10:00:00+00:00", steps_available=[0, 600])
     state = SimpleNamespace(worker=SimpleNamespace(store=SimpleNamespace(list=lambda read_only=False: runs)))
     runs = [old]
     check = checks.CHECKS["run_finished"]
@@ -413,9 +414,32 @@ def test_check_run_finished_since_counts_only_runs_started_since():
     assert refused["passed"] is False and "started before this lesson" in refused["says"]
     assert f"{local:%H:%M} on {local.day} {local:%B %Y} (this computer's time" in refused["says"], refused["says"]
     assert "check again" in refused["says"], "the refusal says what to do"
-    runs = [SimpleNamespace(id="b" * 12, kind="gpt", status="finished", step=500, config={}, created_at="2026-12-06T09:30:00+00:00"), old]
+    runs = [SimpleNamespace(id="b" * 12, kind="gpt", status="finished", step=500, config={}, created_at="2026-12-06T09:30:00+00:00", steps_available=[0, 500]), old]
     assert check.run(state, check.validate({"min_steps": 500}), since)["found"]["id"] == "b" * 12
     assert check.run(state, check.validate({"min_steps": 500}))["passed"] is True
+
+
+def test_check_run_finished_reads_the_run_the_web_reads():
+    # The same labs as web/src/features/courses/learns.test.tsx: the check and the web's
+    # pickLab must pick the same run, or a lesson could read one run while its do-it passed another.
+    from types import SimpleNamespace
+
+    from modellab.fine_tuning import NATIVE_MARKER
+
+    cases = json.loads((Path(__file__).parent / "fixtures" / "course_run_choice.json").read_text())["cases"]
+    check = checks.CHECKS["run_finished"]
+    for case in cases:
+        runs = [SimpleNamespace(id=run["id"], kind="gpt", status=run["status"], step=24, steps_available=run["saved"],
+                                created_at=f"2026-12-06T10:{run['minute']:02d}:00+00:00",
+                                config={NATIVE_MARKER: {}} if run.get("fine_tune") else {}) for run in case["runs"]]
+        state = SimpleNamespace(worker=SimpleNamespace(store=SimpleNamespace(list=lambda read_only=False, runs=runs: runs)))
+        result = check.run(state, check.validate({"min_steps": 1}))
+        assert (result["found"] or {}).get("id") == case["finished"], case["name"]
+    lost = check.run(SimpleNamespace(worker=SimpleNamespace(store=SimpleNamespace(list=lambda read_only=False: [
+        SimpleNamespace(id="b" * 12, kind="gpt", status="finished", step=24, steps_available=[], created_at="", config={})]))),
+        check.validate({"min_steps": 1}))
+    assert lost == {"passed": False, "found": None,
+                    "says": "Your finished runs have no saved step left to read: their saved steps were deleted. Train a new run."}
 
 
 TESTED_CHECKS = {"dataset_ready", "tokeniser_ready", "run_finished"}

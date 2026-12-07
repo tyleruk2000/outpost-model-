@@ -1,0 +1,21 @@
+{
+  "about": "Labs for which the web's choice of course 2's run (web/src/features/courses/labData.ts pickLab, scratchRun) and the server's run_finished check (server/modellab/courses/checks_writes.py) must agree: when the check passes, the web reads the run it found; when it finds none, the web reads no finished run. Runs are listed newest first, as the server lists them.",
+  "cases": [
+    {"name": "one finished run", "finished": "aaaaaaaaaaaa",
+     "runs": [{"id": "aaaaaaaaaaaa", "status": "finished", "minute": 1, "saved": [0, 12, 24]}]},
+    {"name": "a newer finished run whose saved steps were all deleted is not read", "finished": "aaaaaaaaaaaa",
+     "runs": [{"id": "bbbbbbbbbbbb", "status": "finished", "minute": 2, "saved": []},
+              {"id": "aaaaaaaaaaaa", "status": "finished", "minute": 1, "saved": [0, 24]}]},
+    {"name": "the only finished run has no saved step", "finished": null,
+     "runs": [{"id": "bbbbbbbbbbbb", "status": "finished", "minute": 2, "saved": []}]},
+    {"name": "a newer run still training and a newer fine-tune are passed over", "finished": "aaaaaaaaaaaa",
+     "runs": [{"id": "dddddddddddd", "status": "finished", "minute": 4, "saved": [0, 8], "fine_tune": true},
+              {"id": "cccccccccccc", "status": "running", "minute": 3, "saved": [0]},
+              {"id": "aaaaaaaaaaaa", "status": "finished", "minute": 1, "saved": [0, 24]}]},
+    {"name": "nothing finished yet", "finished": null,
+     "runs": [{"id": "cccccccccccc", "status": "running", "minute": 3, "saved": [0]}]},
+    {"name": "two finished in the same second: the larger id, as the server sorts", "finished": "ffffffffffff",
+     "runs": [{"id": "ffffffffffff", "status": "finished", "minute": 5, "saved": [0, 24]},
+              {"id": "eeeeeeeeeeee", "status": "finished", "minute": 5, "saved": [0, 24]}]}
+  ]
+}
