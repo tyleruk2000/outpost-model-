@@ -58,6 +58,8 @@ describe("the agent loop, step by step", () => {
     expect(ran).toBe(0);
     await user.click(screen.getByRole("button", { name: "Next action" }));
     expect(screen.getByRole("heading", { name: "Action 2 of 2" })).toBeVisible();
+    // The button pressed is gone: focus goes to the new action's heading, not back to the top of the page.
+    expect(screen.getByRole("heading", { name: "Action 2 of 2" })).toHaveFocus();
     await user.click(within(screen.getByRole("group", { name: "Elements on this page: choose the one you expect" })).getByRole("button", { name: /Watering can/ }));
     await user.click(screen.getByRole("button", { name: "Show what the run did" }));
     expect(screen.getByRole("group", { name: "Right: the run acted on [6]" })).toBeVisible();

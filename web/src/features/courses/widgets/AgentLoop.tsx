@@ -78,6 +78,10 @@ function Stepper({ run, predictions, onRan }: { run: RunSummary; predictions: nu
   const finished = steps > 0 && at === steps - 1 && (revealed || !asked.includes(at));
   const told = useRef(false);
   useEffect(() => { if (finished && !told.current) { told.current = true; onRan(); } }, [finished, onRan]);
+  // "Next action" goes away when pressed: the new action's heading takes focus, so the keyboard carries on from there.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const moved = useRef(false);
+  useEffect(() => { if (moved.current) heading.current?.focus(); }, [at]);
   if (loop.isPending) return <Loading label="Reading your run step by step" />;
   if (loop.isError) return <ErrorState error={loop.error} retry={() => void loop.refetch()} />;
   const data = loop.data;
@@ -87,11 +91,11 @@ function Stepper({ run, predictions, onRan }: { run: RunSummary; predictions: nu
   const shown = revealed || !predicting;
   const last = at === data.steps.length - 1;
   const options = step.page.elements.filter(element => element.number !== undefined);
-  const next = () => { setAt(at + 1); setPicked(null); setRevealed(false); };
+  const next = () => { moved.current = true; setAt(at + 1); setPicked(null); setRevealed(false); };
   return <>
     <p className="course-widget__note">Your newest fixed-script run of “{data.task.title}” ({new Date(data.created_at).toLocaleString("en-GB")}): {data.steps.length === 1 ? "one action" : `${data.steps.length} actions`}. Task: {data.task.goal}</p>
     <section className="course-loop__step" aria-labelledby="course-loop-step">
-      <h3 id="course-loop-step" className="course-loop__heading">Action {at + 1} of {data.steps.length}</h3>
+      <h3 id="course-loop-step" className="course-loop__heading" ref={heading} tabIndex={-1}>Action {at + 1} of {data.steps.length}</h3>
       <p className="course-loop__label">1. Observation: the page as the loop sends it</p>
       <PageMock page={step.page} target={shown ? namedElement(step) : null} caption={`The page ${step.page.address} before action ${at + 1}, drawn from the text sent.`} />
       <details className="course-details">
