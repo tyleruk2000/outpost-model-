@@ -373,9 +373,16 @@ class AssetService:
                 effective_private=private, status=('ready' if self._assets[source_id][0].available and self._assets[source_id][1]['execution'].get('policy_revision') == self.policy_revision and isinstance(self.executor, GuardedExecutor) and self.executor.catalogue_ready(self._assets[source_id][1]['execution']) else 'unavailable') if source_id in self._assets else 'not_admitted',
                 asset_id=self._assets[source_id][0].asset_id if source_id in self._assets else None,
                 revision=self._assets[source_id][0].revision if source_id in self._assets else None,
-                config_revision=revision, reasons=[], policy_version=c.POLICY_VERSION,
+                config_revision=revision, reasons=self._older_copy(source_id), policy_version=c.POLICY_VERSION,
                 runtime_status='unavailable' if self.executor is None else 'unchecked'))
         return result
+
+    def _older_copy(self, source_id):
+        """A reason when this source's copy was made by other GPT-2 code than the lab's now."""
+        from modellab.deletion_model_kinds import OLDER_COPY, gpt2_copy_is_older
+        if source_id in self._assets and gpt2_copy_is_older(self._assets[source_id][1]):
+            return [c.Reason(code='older_copy', message=OLDER_COPY)]
+        return []
 
     def access(self, source_id, action):
         _, permission, private, revision = self._current(source_id)
@@ -449,6 +456,15 @@ class AssetService:
                 self._owned[info.asset_id] = (info, manifest)
                 if info.effective_private:
                     self._private.add(info.source_id)
+
+    def forget(self, asset_id):
+        """Drop a copy that was deleted (``deletion_model_kinds``) from what this
+        service lists and reuses; its files are already gone."""
+        with self._lock:
+            self._owned.pop(asset_id, None)
+            for source_id, (info, _) in list(self._assets.items()):
+                if info.asset_id == asset_id:
+                    del self._assets[source_id]
 
     def _asset_metadata(self, asset_id):
         if not isinstance(asset_id, str) or not __import__('re').fullmatch(r'asset_[0-9a-f]{32}', asset_id):

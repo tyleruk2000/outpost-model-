@@ -47,7 +47,10 @@ def import_request(request):
 
 @router.get('/setup',response_model=c.SetupInfo)
 def setup(request:Request):
-    return c.SetupInfo(import_available=getattr(request.app.state,'qwen_examples',None) is not None)
+    # Preparation follows the owner's switch (qwen_activation.QwenPreparation.status).
+    preparation=getattr(request.app.state,'qwen_preparation',None)
+    return c.SetupInfo(import_available=getattr(request.app.state,'qwen_examples',None) is not None,
+                       preparation_available=preparation is not None and preparation.status()['available'] is True)
 
 
 @router.get('/examples',response_model=list[c.ExamplesInfo])

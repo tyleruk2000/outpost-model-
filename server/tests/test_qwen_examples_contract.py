@@ -114,3 +114,21 @@ assert not {'torch','transformers','tokenizers','peft','safetensors'} & sys.modu
 '''
     result=subprocess.run([sys.executable,'-I','-c',code,str(root)],capture_output=True,text=True,timeout=15)
     assert result.returncode==0,result.stderr
+
+
+@pytest.mark.parametrize('preparation,expected',[(None,False),({'available':False},False),({'available':True},True)])
+def test_setup_preparation_available_follows_the_owner_switch(preparation,expected):
+    """The setup reply says preparation is available exactly when the owner's switch
+    service (qwen_activation) reports it available; it is no longer fixed to false."""
+    from types import SimpleNamespace
+    from modellab.fine_tuning import qwen_routes
+    service=None if preparation is None else SimpleNamespace(status=lambda:{'switch':True,'reasons':[],**preparation})
+    request=SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(qwen_examples=object(),qwen_preparation=service)))
+    info=qwen_routes.setup(request)
+    assert info.preparation_available is expected and info.training_available is False
+
+
+def test_setup_preparation_available_refuses_numeric_alias():
+    from modellab.fine_tuning import qwen_contracts as c
+    assert c.SetupInfo.model_validate({'import_available':True,'preparation_available':True}).preparation_available
+    with pytest.raises(ValueError):c.SetupInfo.model_validate({'import_available':True,'preparation_available':1})

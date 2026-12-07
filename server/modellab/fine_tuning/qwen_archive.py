@@ -43,6 +43,12 @@ from . import qwen_admission as admission
 from .gpt2_assets import HeldDirectory, stamp
 
 ARCHIVE_NAME = 'qwen-prepare-archive'
+
+
+def archive_name(root):
+    """The archive beside a kind's work folder: qwen-train-work -> qwen-train-archive."""
+    _require(root in admission.ROOTS)
+    return root[:-len('-work')] + '-archive'
 SETTLED = frozenset(('settled_without_composite', 'reconciled', 'composite'))
 SCRUBBED = ('input', 'model', 'cache')
 MAX_SCRUB_ENTRIES = 65536
@@ -132,7 +138,7 @@ def scrub(operation):
             held.recheck()
 
 
-def archive_operation(data_dir, operation_id, *, allow_queued=False):
+def archive_operation(data_dir, operation_id, *, allow_queued=False, root=admission.ROOT_NAME):
     """Move one settled operation out of qwen-prepare-work. Returns its state.
 
     Raises ValueError (nothing moved, or moved back) for anything not settled or
@@ -140,18 +146,18 @@ def archive_operation(data_dir, operation_id, *, allow_queued=False):
     """
     _require(_uuid(operation_id))
     data_path = Path(os.path.realpath(data_dir))
-    with HeldDirectory(data_path) as data, _private_root(data, admission.ROOT_NAME, create=False) as work, \
-            _private_root(data, ARCHIVE_NAME, create=True) as kept:
+    with HeldDirectory(data_path) as data, _private_root(data, root, create=False) as work, \
+            _private_root(data, archive_name(root), create=True) as kept:
         _require(os.fstat(work.fd).st_dev == os.fstat(kept.fd).st_dev)
         source = work.path / operation_id
         with HeldDirectory(source) as operation:
             identity = stamp(os.fstat(operation.fd))[:2]
-            state = admission.inspect_operation(source, _budget())
+            state = admission.inspect_operation(source, _budget(), root)
             # Queued is only ever archived by the job that owns it (its own
             # thread, after it failed before a composite); never by a sweep.
             _require(state in SETTLED or (allow_queued and state == 'queued'))
             scrub(operation)
-            _require(admission.inspect_operation(source, _budget()) == state)
+            _require(admission.inspect_operation(source, _budget(), root) == state)
             operation.recheck()
             work.recheck()
             kept.recheck()
@@ -161,7 +167,7 @@ def archive_operation(data_dir, operation_id, *, allow_queued=False):
                 os.fsync(work.fd)
                 node = os.stat(operation_id, dir_fd=kept.fd, follow_symlinks=False)
                 _require(stamp(node)[:2] == identity and stamp(os.fstat(operation.fd))[:2] == identity)
-                _require(admission.inspect_operation(kept.path / operation_id, _budget()) == state)
+                _require(admission.inspect_operation(kept.path / operation_id, _budget(), root) == state)
             except BaseException:
                 # Put it back where the guard sees it; never hide an unconfirmed one.
                 try:
@@ -174,7 +180,7 @@ def archive_operation(data_dir, operation_id, *, allow_queued=False):
             return state
 
 
-def sweep(data_dir, *, live):
+def sweep(data_dir, *, live, root=admission.ROOT_NAME):
     """Archive every settled operation; never a queued one (fix check B).
 
     Called under the heavy prepare lease by a job service holding the folder
@@ -184,7 +190,7 @@ def sweep(data_dir, *, live):
     another process), so it stays where the guard sees it: queued is a
     permitted no-owner state. Anything not settled stays too.
     """
-    work = Path(os.path.realpath(data_dir)) / admission.ROOT_NAME
+    work = Path(os.path.realpath(data_dir)) / root
     try:
         names = sorted(os.listdir(work))
     except FileNotFoundError:
@@ -195,7 +201,7 @@ def sweep(data_dir, *, live):
         if not _uuid(name) or name in live:
             continue
         try:
-            moved.append((name, archive_operation(data_dir, name)))
+            moved.append((name, archive_operation(data_dir, name, root=root)))
         except ArchiveUnconfirmed:
             raise
         except (OSError, ValueError, KeyError, RuntimeError):
@@ -203,7 +209,7 @@ def sweep(data_dir, *, live):
     return moved
 
 
-def archive_dead_queued(worker, *, live, require_lock):
+def archive_dead_queued(worker, *, live, require_lock, root=admission.ROOT_NAME):
     """At job-service start: archive queued operations no job here owns.
 
     Runs only while ``require_lock()`` confirms this process still holds the
@@ -233,7 +239,7 @@ def archive_dead_queued(worker, *, live, require_lock):
         with admission._LOCK:
             if admission._STAGING or any(item.binding.worker is worker for item in admission._ADMITTED.values()):
                 return None
-        work = Path(os.path.realpath(worker.data_dir)) / admission.ROOT_NAME
+        work = Path(os.path.realpath(worker.data_dir)) / root
         try:
             names = sorted(os.listdir(work))
         except FileNotFoundError:
@@ -244,12 +250,12 @@ def archive_dead_queued(worker, *, live, require_lock):
             if not _uuid(name) or name in live():
                 continue
             try:
-                if admission.inspect_operation(work / name, _budget()) != 'queued':
+                if admission.inspect_operation(work / name, _budget(), root) != 'queued':
                     continue
                 require_lock()
                 if name in live():
                     continue
-                moved.append((name, archive_operation(worker.data_dir, name, allow_queued=True)))
+                moved.append((name, archive_operation(worker.data_dir, name, allow_queued=True, root=root)))
             except ArchiveUnconfirmed:
                 raise
             except (OSError, ValueError, KeyError):
@@ -361,7 +367,7 @@ def _reconcile_operation(root, name):
     return done
 
 
-def reconcile(worker):
+def reconcile(worker, root=admission.ROOT_NAME):
     """Clear crash debris that provably never had an owner. Returns what was
     done, or None when this process holds work that rules it out."""
     with worker._changed:
@@ -373,12 +379,12 @@ def reconcile(worker):
                 return None
         data_path = Path(os.path.realpath(worker.data_dir))
         try:
-            node = os.stat(data_path / admission.ROOT_NAME, follow_symlinks=False)
+            node = os.stat(data_path / root, follow_symlinks=False)
         except FileNotFoundError:
             return []
         _require(stat.S_ISDIR(node.st_mode))
         done = []
-        with HeldDirectory(data_path) as data, _private_root(data, admission.ROOT_NAME, create=False) as root:
+        with HeldDirectory(data_path) as data, _private_root(data, root, create=False) as root:
             names = sorted(os.listdir(root.fd))
             _require(len(names) <= admission.MAX_OPERATIONS + 64)
             for name in names:

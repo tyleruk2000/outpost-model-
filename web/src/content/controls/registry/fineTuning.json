@@ -378,7 +378,7 @@
    "kind": "action",
    "label": "Admit this model",
    "does": "Copies the scanned files into the lab's gpt2-assets folder and runs a guarded check of the model in a separate process. Training uses this copy; the original folder is not changed.",
-   "undo": "There is no button to remove only this copy. Settings → Delete lab data removes it, together with all the lab's other data.",
+   "undo": "To remove only this copy, delete it on Storage, under Other saved records, GPT-2 copies; that is refused while a preparation or run made from it is kept. Settings → Delete lab data removes it, together with all the lab's other data.",
    "connectsOut": false,
    "source": "server/modellab/fine_tuning/gpt2_assets.py admit_asset"
   },
@@ -386,7 +386,7 @@
    "kind": "action",
    "label": "Prepare prose targets",
    "does": "Splits the dataset into training and held-back documents, encodes them with the model's own tokeniser into windows of at most 64 positions, and saves that preparation.",
-   "undo": "It changes no model. There is no button to remove only this preparation; Settings → Delete lab data removes it with all the lab's other data.",
+   "undo": "It changes no model. To remove only this preparation, delete it on Storage, under Other saved records, GPT-2 preparations; that is refused while a run started from it is kept. Settings → Delete lab data removes it with all the lab's other data.",
    "connectsOut": false,
    "source": "server/modellab/fine_tuning/gpt2_preparation.py"
   },
@@ -486,6 +486,66 @@
    "noTermReason": "A consent step of this lab, with no wider name.",
    "notMeasured": "A permission, not an amount.",
    "source": "web/src/features/fineTuning/Gpt2FineTuningResult.tsx SavedActions"
+  },
+  "fineTuning.gpt2.check_save_private": {
+   "kind": "setting",
+   "label": "Allow private saved files for this check",
+   "short": "Allows the interrupted save of this private child to be checked. It applies to this one check.",
+   "choices": [
+    [
+     "Ticked",
+     "Check the interrupted save becomes available."
+    ],
+    [
+     "Clear",
+     "The check stays unavailable for a private child."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code asks for each action separately and clears every confirmation when one begins (web/src/features/fineTuning/Gpt2FineTuningResult.tsx InterruptedSave).",
+   "range": "Ticked or clear. Shown only for a private child.",
+   "term": null,
+   "noTermReason": "A consent step of this lab, with no wider name.",
+   "notMeasured": "A permission, not an amount.",
+   "source": "web/src/features/fineTuning/Gpt2FineTuningResult.tsx InterruptedSave"
+  },
+  "fineTuning.gpt2.check_save": {
+   "kind": "action",
+   "label": "Check the interrupted save",
+   "does": "Reads what an interrupted save of this child left: whether its file and record were written in full and check, so it can be finished. It changes nothing.",
+   "undo": "Nothing to undo: it only reads.",
+   "connectsOut": false,
+   "source": "web/src/features/fineTuning/gpt2Api.ts publication; server/modellab/fine_tuning/gpt2_publication.py publication_state"
+  },
+  "fineTuning.gpt2.finish_save_private": {
+   "kind": "setting",
+   "label": "Allow private saved files to finish this save",
+   "short": "Allows the checked interrupted save of this private child to be finished. It applies to this one press.",
+   "choices": [
+    [
+     "Ticked",
+     "Finish saving becomes available."
+    ],
+    [
+     "Clear",
+     "Finishing stays unavailable for a private child."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code asks for each action separately and clears every confirmation when one begins (web/src/features/fineTuning/Gpt2FineTuningResult.tsx InterruptedSave).",
+   "range": "Ticked or clear. Shown only for a private child.",
+   "term": null,
+   "noTermReason": "A consent step of this lab, with no wider name.",
+   "notMeasured": "A permission, not an amount.",
+   "source": "web/src/features/fineTuning/Gpt2FineTuningResult.tsx InterruptedSave"
+  },
+  "fineTuning.gpt2.finish_save": {
+   "kind": "action",
+   "label": "Finish saving step",
+   "does": "Adds the checked step to the child's saved states, exactly as the check found it. It is refused if anything changed since the check, and it removes nothing.",
+   "undo": "No undo: the step becomes one of the child's saved states, like any finished save.",
+   "connectsOut": false,
+   "source": "web/src/features/fineTuning/gpt2Api.ts finishPublication; server/modellab/fine_tuning/gpt2_publication.py recover_operation"
   },
   "fineTuning.gpt2.read": {
    "kind": "action",
@@ -838,7 +898,7 @@
    "kind": "action",
    "label": "Prepare examples",
    "does": "Runs Qwen3-0.6B's own tokeniser in two macOS-sandboxed processes (training rows, then held-back rows), checks every row's token bytes and labels, and saves the result. It is shown as prepared only when the saved record matches the finished job's record.",
-   "undo": "It changes no model. There is no button to remove one preparation; Settings, Delete lab data removes them all.",
+   "undo": "It changes no model. To remove one preparation, delete it on Storage, under Other saved records, Own-examples preparations; that is refused while a training run made from it is kept. Settings, Delete lab data removes them all.",
    "connectsOut": false,
    "source": "server/modellab/fine_tuning/qwen_activation.py preparation_body; server/modellab/fine_tuning/qwen_store.py read_joined"
   },
@@ -896,6 +956,82 @@
    "term": "Token id",
    "notMeasured": "A choice of row, not an amount.",
    "source": "web/src/features/fineTuning/QwenOwnExamples.tsx PreparedDetail"
+  },
+  "fineTuning.qwen.train_private": {
+   "kind": "setting",
+   "label": "Allow private files for this training",
+   "short": "Allows this one training to read the prepared rows of a private examples file.",
+   "choices": [
+    [
+     "Ticked",
+     "Start short training becomes available."
+    ],
+    [
+     "Clear",
+     "It stays unavailable for a private file."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code asks for each action separately and clears the confirmation when the training begins (web/src/features/fineTuning/QwenOwnTraining.tsx train).",
+   "range": "Ticked or clear. Shown only for a private file.",
+   "term": null,
+   "noTermReason": "A consent step of this lab, with no wider name.",
+   "notMeasured": "A permission, not an amount.",
+   "source": "server/modellab/fine_tuning/qwen_train_routes.py start_training"
+  },
+  "fineTuning.qwen.train": {
+   "kind": "action",
+   "label": "Start short training",
+   "does": "Starts one macOS-sandboxed process that trains a new LoRA adapter on this preparation's training rows with the chat lesson's recipe: 12 updates, one row each, saves after updates 0, 1, 4, 8 and 12. The lab hashes its copy of the base model before and after, and reads each save again.",
+   "undo": "The base model is not changed. To remove one run with its saves, delete it on Storage, under Other saved records, Own-examples training runs; Settings, Delete lab data removes them all.",
+   "connectsOut": false,
+   "source": "server/modellab/fine_tuning/qwen_training.py training_body; server/modellab/fine_tuning/qwen_process.py NativeOwner._train"
+  },
+  "fineTuning.qwen.stop_training": {
+   "kind": "action",
+   "label": "Stop training",
+   "does": "Asks the training to stop after the update under way. The saves already made are kept, the process is closed normally and the run is saved as stopped. Before training begins, it cancels the job instead.",
+   "undo": "Start short training again for a new run from the start.",
+   "connectsOut": false,
+   "source": "server/modellab/fine_tuning/qwen_jobs.py PreparationJob.request_stop"
+  },
+  "fineTuning.qwen.compare_private": {
+   "kind": "setting",
+   "label": "Allow private files for this comparison",
+   "short": "Allows this one held-back comparison to read the prepared held-back rows of a private examples file and show the replies.",
+   "choices": [
+    [
+     "Ticked",
+     "Compare on held-back rows becomes available."
+    ],
+    [
+     "Clear",
+     "It stays unavailable for a private file."
+    ]
+   ],
+   "defaultValue": "Clear",
+   "defaultWhy": "The code asks for each action separately and clears the confirmation when the comparison begins (web/src/features/fineTuning/QwenOwnComparison.tsx compare).",
+   "range": "Ticked or clear. Shown only for a private file.",
+   "term": null,
+   "noTermReason": "A consent step of this lab, with no wider name.",
+   "notMeasured": "A permission, not an amount.",
+   "source": "server/modellab/fine_tuning/qwen_evaluation_routes.py start_evaluation"
+  },
+  "fineTuning.qwen.compare": {
+   "kind": "action",
+   "label": "Compare on held-back rows",
+   "does": "Runs the base alone, then the base with this run's last save, each as its own sandboxed process, on the same held-back rows with greedy decoding, thinking off and at most 64 new tokens; saves every row's exact input and both replies and shows them side by side. Your Ollama is not touched.",
+   "undo": "Delete the comparison on Storage, under Own-examples comparisons.",
+   "connectsOut": false,
+   "source": "server/modellab/fine_tuning/qwen_evaluation.py evaluation_body; server/modellab/fine_tuning/qwen_process.py NativeOwner._evaluate"
+  },
+  "fineTuning.qwen.stop_compare": {
+   "kind": "action",
+   "label": "Stop comparing",
+   "does": "Asks the comparison to stop after the row under way. The arm under way closes normally, the other arm opens and closes without answering, and the rows not answered are listed as not compared. Before it begins, it cancels the job instead.",
+   "undo": "Compare on held-back rows again for a new comparison.",
+   "connectsOut": false,
+   "source": "server/modellab/fine_tuning/qwen_jobs.py PreparationJob.request_stop; server/modellab/fine_tuning/qwen_process.py NativeOwner._evaluate"
   }
  }
 }

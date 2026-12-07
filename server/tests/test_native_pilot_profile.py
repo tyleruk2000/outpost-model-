@@ -1,16 +1,18 @@
 """Profile strength for the older pilots (as review S4 did for own-Qwen).
 
-The GPT-2 product and the chat device probe now allow exec only of the
-pinned interpreter's files (the device probe also /usr/sbin/sysctl, which it
-runs to read the CPU name) and signals only to the child itself; writes were
-already limited to job/output, job/cache and /dev/null. Here a harmless child
-under each real profile shows the forbidden actions are refused and the
-allowed ones work, and the real device probe child runs under its profile.
-The real GPT-2 product child runs every command under its profile in the
-optional examples suite (tests/test_gpt2_product_real_child.py). The chat
-tuning worker, the chat evaluator and GPT-2 tuning keep the older profile:
-their real children need a Qwen bundle or the authored GPT-2 fixture, which
-these tests do not have, so the rules were not shown to hold for them.
+Every launched child (the GPT-2 product, GPT-2 tuning, the chat tuning worker,
+the chat evaluator and the chat device probe) allows exec only of the pinned
+interpreter's files (the device probe also /usr/sbin/sysctl, which it runs to
+read the CPU name) and signals only to the child itself; writes were already
+limited to job/output, job/cache and /dev/null. Here a harmless child under
+each real profile shows the forbidden actions are refused and the allowed ones
+work, and the real device probe child runs under its profile. The real GPT-2
+product child runs every command under its profile in the optional examples
+suite (tests/test_gpt2_product_real_child.py); the real GPT-2 tuning child runs
+there with MODELLAB_AUTHORED_GPT2. The real chat worker and evaluator children
+need the Qwen bundle and were run by hand on 6 December 2026 (docs/architecture.md).
+The profile without executables is kept only for the test below, which records
+what the rules refuse.
 """
 import json
 import os
@@ -95,6 +97,48 @@ def test_gpt2_product_profile_refuses_exec_signals_and_writes_outside_its_folder
 
 
 @needs_macos_sandbox
+def test_gpt2_tuning_profile_refuses_exec_signals_and_writes_outside_its_folders(tmp_path):
+    sys.path.insert(0, str(ROOT / 'examples/standard_tools'))
+    try:
+        from gpt2_tuning import supervision
+    finally:
+        sys.path.pop(0)
+    job = job_folder(tmp_path)
+    profile = supervision.seatbelt_profile([job, *runtime_roots()], job,
+                                           executables=supervision.interpreter_executables(OPTIONAL_RUNTIME))
+    found = boundary(profile, job)
+    assert found['exec_echo'] in (1, 13) and found['exec_sysctl'] in (1, 13)
+    assert found['signal_parent'] == 1 and found['signal_other'] == 1 and found['signal_self'] == 0
+    assert found['other_alive']
+    assert found['write_job'] in (1, 13) and not (job / 'denied').exists()
+    assert found['write_cache'] == 0 and found['write_output'] == 0
+
+
+@needs_macos_sandbox
+def test_chat_worker_and_evaluator_profile_refuses_exec_and_signals(tmp_path):
+    """The profile the chat tuning worker and the chat evaluator now launch under."""
+    from modellab.tuning import chat_process
+    job = job_folder(tmp_path)
+    profile = chat_process.seatbelt_profile([job, *runtime_roots()], job,
+                                            executables=chat_process.interpreter_executables(OPTIONAL_RUNTIME))
+    found = boundary(profile, job)
+    assert found['exec_echo'] in (1, 13) and found['exec_sysctl'] in (1, 13)
+    assert found['signal_parent'] == 1 and found['signal_other'] == 1 and found['signal_self'] == 0
+    assert found['other_alive']
+    assert found['write_job'] in (1, 13) and found['write_cache'] == 0 and found['write_output'] == 0
+
+
+def test_gpt2_tuning_empty_exec_list_is_refused():
+    sys.path.insert(0, str(ROOT / 'examples/standard_tools'))
+    try:
+        from gpt2_tuning import supervision
+    finally:
+        sys.path.pop(0)
+    with pytest.raises(ValueError, match='interpreter'):
+        supervision.seatbelt_profile([], Path('/private/tmp/job'), executables=[])
+
+
+@needs_macos_sandbox
 def test_device_probe_profile_allows_sysctl_but_no_other_exec_or_signal(tmp_path):
     from modellab.tuning import chat_process
     job = job_folder(tmp_path)
@@ -109,7 +153,7 @@ def test_device_probe_profile_allows_sysctl_but_no_other_exec_or_signal(tmp_path
 
 @needs_macos_sandbox
 def test_the_older_profile_still_allows_what_the_new_rules_refuse(tmp_path):
-    """The chat worker, evaluator and GPT-2 tuning keep this profile: recorded."""
+    """No launch uses this profile any more; it records what the rules refuse."""
     from modellab.tuning import chat_process
     job = job_folder(tmp_path)
     found = boundary(chat_process.seatbelt_profile([job, *runtime_roots()], job), job)

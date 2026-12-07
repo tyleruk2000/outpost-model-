@@ -17,10 +17,35 @@ export interface Arm { title: string; weights: string; notes_in: "weights" | "in
 export interface Summary { id: string; created_at: string; wall_ms: number; seed: number; threads: number;
   right: Partial<Record<ArmId, Record<Verdict, number>>>; right_after: Partial<Record<ArmId, Record<Verdict, number>>>;
   retrieval_after_changed: Verdict | null; reading: { right: number; asked: number } }
-export interface Job { id: string; state: "running" | "stopping" | "complete" | "stopped" | "failed"; stage: string;
+export interface Job { id: string; kind?: "small" | "qwen"; state: "running" | "stopping" | "complete" | "stopped" | "failed"; stage: string;
   done: number | null; total: number | null; started_at: string; run_id: string | null; seed?: number;
   error: { code: string; message: string; hint?: string } | null }
-export interface Qwen { bundle_present: boolean; revision: string; runnable: boolean }
+export type QwenArmId = "qwen_base" | "qwen_trained" | "qwen_retrieval" | "qwen_retrained";
+export interface QwenRecipe { version: string; r: number; lora_alpha: number; lora_dropout: number; target_modules: string[];
+  updates: number; learning_rate: number; weight_decay: number; clip_norm: number; separator: string; cpu_threads: number }
+export interface QwenSummary { id: string; created_at: string; seed: number; wall_ms: number; learning_ms: number; base_unchanged: boolean;
+  right: Partial<Record<QwenArmId, Record<Verdict, number>>>; right_after: Partial<Record<QwenArmId, Record<Verdict, number>>> }
+export interface Qwen { bundle_present: boolean; revision: string; runnable: boolean; assets: "missing" | "candidate" | "ready" | "invalid";
+  training_tools: "ready" | "unavailable"; reason: string | null; recipe: QwenRecipe; max_new_tokens: number;
+  arms: Record<QwenArmId, { title: string; weights: string; notes_in: "adapter" | "input" | "nowhere" }>;
+  before: QwenArmId[]; after: QwenArmId[]; stages: string[]; runs: QwenSummary[]; runs_total: number }
+export interface QwenAnswer { rendered_input: string; input_tokens: number; output_ids: number[]; output: string; output_tokens: number;
+  stopped: "end_of_turn" | "length"; adapter: string | null; wall_ms: number }
+export interface QwenRow { arm: QwenArmId; snapshot: 1 | 2; question_id: string; kind: Kind; prompt: string; search: Search | null;
+  answer: QwenAnswer; check: Check }
+export interface QwenLearning { recipe: QwenRecipe; seed: number; snapshot: 1 | 2; tokens_seen: number; wall_ms: number;
+  losses: { step: number; loss: number; grad_norm: number }[];
+  adapter: { digest: string; tensors: number; elements: number; float32_bytes: number } }
+export interface QwenRecord {
+  version: number; id: string; created_at: string; digest: string; model: "qwen3-0.6b";
+  recipe: { seed: number; passages: number; max_new_tokens: number; adapter: QwenRecipe; decoding: string };
+  machine: { system: string; machine: string; hardware: string | null; macos: string; device: string; torch_threads: number };
+  base: { sha256_opened: string; sha256_closed: string; parameters: number; template_revision: string; open_ms: number };
+  base_unchanged: boolean;
+  learning: { trained: QwenLearning; retrained: QwenLearning };
+  before: QwenRow[]; after: QwenRow[];
+  timing: { wall_ms: number };
+}
 
 export interface Overview {
   collection: string;
@@ -80,3 +105,8 @@ export const runQuery = (id: string) => ({
 export const startRun = (seed: number) => api.post<Job>(`${base}/runs`, { seed });
 export const readJob = (id: string) => api.get<Job>(`${base}/jobs/${id}`);
 export const stopJob = (id: string) => api.delete<Job>(`${base}/jobs/${id}`);
+export const qwenRunQuery = (id: string) => ({
+  queryKey: ["learnLookup", "run", id] as const, queryFn: () => api.get<QwenRecord>(`${base}/runs/${id}`),
+  enabled: !!id, staleTime: Infinity,
+});
+export const startQwenRun = (seed: number) => api.post<Job>(`${base}/qwen-runs`, { seed });

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "why": "Made-up notes used only to choose the Qwen adapter recipe. They share the lesson's shape (one fact stated once, one stated three times, one asked in other words, one not in the notes) but no name, value or question with it.",
+  "collection": "Bittern depot notes",
+  "notes": [
+    {"name": "bittern-racks.txt", "text": "Bittern has 6 racks.\nFiled by operations."},
+    {"name": "bittern-room.txt", "text": "The Bittern room is on floor 8.\nFiled by facilities."},
+    {"name": "visit-1.txt", "text": "The Bittern team meets on Tuesday.\nBring the rota."},
+    {"name": "visit-2.txt", "text": "Reminder: The Bittern team meets on Tuesday.\nFiled by the office."},
+    {"name": "visit-3.txt", "text": "Agenda. The Bittern team meets on Tuesday. Cables first."}
+  ],
+  "questions": [
+    {"id": "racks", "kind": "once", "text": "How many racks does Bittern have?", "check": {"type": "number", "number": 6}},
+    {"id": "room", "kind": "once", "text": "Which floor is the Bittern room on?", "check": {"type": "number", "number": 8}},
+    {"id": "room-reworded", "kind": "reworded", "text": "On what floor is the Bittern room?", "check": {"type": "number", "number": 8}},
+    {"id": "meeting", "kind": "many", "text": "Which day does the Bittern team meet?",
+     "check": {"type": "names", "names": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], "name": "Tuesday"}},
+    {"id": "meeting-reworded", "kind": "reworded", "text": "When does the Bittern team meet?",
+     "check": {"type": "names", "names": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], "name": "Tuesday"}},
+    {"id": "lamps", "kind": "absent", "text": "How many lamps does Bittern have?", "check": {"type": "word", "word": "unknown"}}
+  ]
+}

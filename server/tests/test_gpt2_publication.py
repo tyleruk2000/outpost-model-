@@ -86,7 +86,8 @@ def staged(env,step=0,operation_id=None):
     process=SimpleNamespace(poll=lambda:0,pid=123)
     owner=SimpleNamespace(job=job,process=process,stop_reason=None,source_revision=env.identity['source_revision'],
         profile_revision='e'*64,creation_time=1.,operation={'training':env.identity},
-        session_budget=SimpleNamespace(as_dict=lambda:budget),lock_fd=None)
+        session_budget=SimpleNamespace(as_dict=lambda:budget),lock_fd=None,
+        probe={'guard':{'outside_read_refused':True,'outside_write_refused':True,'network_refused':True}})
     env.lease.register_owner(owner,lambda:True)
     settlement=env.lease.settle_segment(owner,operation_id,env.identity)
     return dict(operation_id=operation_id,source_file=checked,saved_receipt=saved,exit_receipt=settlement,identity=env.identity,check_stop=lambda:None)
@@ -585,3 +586,61 @@ def test_aggregate_attempt_overflow_refuses_before_publication(env):
     with pytest.raises(ValueError,match='attempt'):m.publish_checkpoint(env.store,env.run,**args)
     assert m.recorded_steps(env.store,env.run)==()
     assert not (env.directory/'gpt2'/'checkpoints').exists()
+
+
+def test_settlement_evidence_records_the_sandbox_check_and_old_records_still_read():
+    """New segment evidence (version 2) must carry the child's confirmed sandbox
+    check; version 1 records written before it was recorded are still read back."""
+    import pytest
+    from modellab.fine_tuning.gpt2_publication import _evidence
+    identity=dict(run_id='a'*12,source_revision='b'*64,guard_revision='c'*64)
+    budget=dict(session_id='d'*32,started_monotonic=1.,deadline_monotonic=901.)
+    guard={'outside_read_refused':True,'outside_write_refused':True,'network_refused':True}
+    base=dict(version=1,run_id='a'*12,operation_id='op',source_revision='b'*64,guard_revision='c'*64,profile_revision='e'*64,
+        pid=5,process_created_at=1.,child_exit_confirmed=True,return_code=0,lock_released=True,watchdog_joined=True,
+        constructor_complete=True,stop_reason=None,session_budget=budget,supervisor_revision='f'*64)
+    assert _evidence(dict(base),identity,'op')
+    assert _evidence({**base,'version':2,'guard':guard},identity,'op')['guard']==guard
+    with pytest.raises(ValueError):_evidence(dict(base),identity,'op',fresh=True)
+    for bad in ({**guard,'network_refused':False},{**guard,'network_refused':1},{'outside_read_refused':True}):
+        with pytest.raises(ValueError):_evidence({**base,'version':2,'guard':bad},identity,'op')
+    with pytest.raises(ValueError):_evidence({**base,'version':2},identity,'op')
+
+
+def _tree(path):
+    return {str(p.relative_to(path)):(p.stat().st_size,p.stat().st_mtime_ns,p.read_bytes() if p.is_file() else None)
+            for p in sorted(path.rglob('*'))}
+
+
+def test_publication_state_previews_a_durable_interrupted_publication_without_writing(env,monkeypatch):
+    """The preview reads only: a complete journal whose index commit was interrupted
+    is 'recoverable' (with its step and operation); recovery then completes exactly it."""
+    m=api();args=staged(env);original=m._write_index
+    assert m.publication_state(env.store,env.run,identity=env.identity)=={'state':'none','step':None,'operation_id':None}
+    def fail_commit(folder,value,*a,**k):
+        if value['committed']:raise OSError('injected index failure')
+        return original(folder,value,*a,**k)
+    monkeypatch.setattr(m,'_write_index',fail_commit)
+    with pytest.raises(OSError):m.publish_checkpoint(env.store,env.run,**args)
+    monkeypatch.setattr(m,'_write_index',original)
+    before=_tree(env.directory)
+    state=m.publication_state(env.store,env.run,identity=env.identity)
+    assert state=={'state':'recoverable','step':0,'operation_id':args['operation_id']}
+    assert _tree(env.directory)==before and m.committed_steps(env.store,env.run)==()
+    recovered=m.recover_operation(env.store,env.run,operation_id=state['operation_id'],identity=env.identity)
+    assert recovered.step==0
+    assert m.publication_state(env.store,env.run,identity=env.identity)['state']=='none'
+
+
+def test_publication_state_reports_an_incomplete_journal_as_not_recoverable(env,monkeypatch):
+    m=api();args=staged(env);original=m._exclusive_record
+    def fail(folder,name,value):
+        if name=='.complete.json':raise OSError('injected completion failure')
+        return original(folder,name,value)
+    monkeypatch.setattr(m,'_exclusive_record',fail)
+    with pytest.raises(OSError):m.publish_checkpoint(env.store,env.run,**args)
+    monkeypatch.setattr(m,'_exclusive_record',original)
+    before=_tree(env.directory)
+    state=m.publication_state(env.store,env.run,identity=env.identity)
+    assert state=={'state':'incomplete','step':0,'operation_id':args['operation_id']}
+    assert _tree(env.directory)==before

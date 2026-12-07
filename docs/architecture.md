@@ -509,6 +509,20 @@ confirmed removal makes the name (the knowledge store's own `.deleting-<32 hex>`
 anything else are left alone), a link with the name is never followed or removed, and
 nothing outside those folders is looked at.
 
+Model copies and the work made from them (`deletion_model_kinds.py`): the GPT-2 copies
+(`gpt2-assets/<id>`), GPT-2 preparations, the Qwen copy (`chat-tuning-assets/<revision>`;
+the chat lesson's prepared inputs beside it stay), and own-example Qwen preparations and
+training runs, each with its job folder in the archive or work folder. Their users come
+from the saved records (a GPT-2 run's lineage names its copy and preparation revision, a
+preparation's `info.json` its copy, a chat lesson run and own-example records the Qwen
+asset revision, a training run its preparation); an unreadable record counts as a user.
+Their custody lock takes the training worker's one heavy model slot
+(`training/auxiliary.operation`, which also checks that every earlier native job's child
+is recorded as ended), so no queued or running run, GPT-2 job, own-example job or chat
+lesson run can start while the files are removed; the GPT-2 kinds also take the asset
+service's lock or the storage transfer lock, and the Qwen copy the chat assets'
+operation. A deleted GPT-2 copy is dropped from the asset service (`forget`).
+
 A kind's `staging` place may hold a `*` part, which stands for each plain folder at that
 level (`("notes", "*", "snapshots")`), so a record kept one folder deeper per owner is
 covered too. A kind that already had its own receipted removal passes `delete`: the
@@ -936,15 +950,17 @@ Every profile starts from `(allow default)` and adds:
   files or folders and the interpreter's folders;
 - writes only to the job's `output/` and `cache/` folders and `/dev/null`.
 
-The GPT-2 product, the chat device probe and own-Qwen preparation also allow exec
-only of the interpreter's files (the venv link, the binary it resolves to and a
-framework build's `Python.app` binary; the device probe also `/usr/sbin/sysctl`,
-which it runs to read the CPU name), and signals only to the child itself. A real
-child of each was shown to run under these rules. The chat tuning worker, the chat
-evaluator and GPT-2 tuning do not have them yet: their real children need a Qwen
-bundle or the authored GPT-2 fixture, so the rules were not shown to hold for them,
-and under their profile a child can still run other programs and signal other
-processes of the same user.
+Every child the lab launches (the GPT-2 product, GPT-2 tuning, the chat tuning
+worker, the chat evaluator, the chat device probe and own-Qwen preparation) also
+allows exec only of the interpreter's files (the venv link, the binary it resolves
+to and a framework build's `Python.app` binary; the device probe also
+`/usr/sbin/sysctl`, which it runs to read the CPU name), and signals only to the
+child itself. A real child of each was shown to run under these rules. On 6 December
+2026 GPT-2 tuning ran prepare, open, three updates, saves and a comparison on the
+authored GPT-2 fixture; the chat tuning worker ran 12 updates on MPS with its five
+saves; and the chat evaluator ran both arms, the tuned arm to a clean exit. The base
+arm ended the same way under the earlier profile (the parent raised a ValueError and
+stopped the child after it had written replies), so that is not caused by these rules.
 
 What every profile still allows: creating processes (`fork`), Mach and XPC lookups
 (so a child can reach launchd and other system services), reading files outside the
@@ -985,7 +1001,44 @@ any other path. It does not cover the supervisor that starts the child
 the code that did the arithmetic. The supervisor is pinned instead by the chat
 evaluator's and the chat device probe's locks, so a change to it changes those two
 identities and leaves the chat tuning identity as it was. The GPT-2 product and
-GPT-2 tuning locks include their supervisors.
+GPT-2 tuning locks include their supervisors. The learn-or-look-up lesson's Qwen arms
+run a second child in the same fence, `NativeWorker(role='notes')`, whose lock
+(`runtime/chat_notes/source-hashes.json`, checked by `checked_notes_sources`) names its
+code under `examples/standard_tools/chat_notes/` and the three chat-tuning files it
+imports or reads; it is separate so the chat tuning identity, and the numerical history
+bound to it, do not change. Each role has its own entry script, read folders and
+commands (`ROLES`, `ROLE_COMMANDS`); the parent refuses any other command before
+writing it. Its job folders are `worker-*` in `chat-tuning-jobs`, so the prior-job guard
+counts them. The chat export's lock
+(`runtime/chat_export/source-hashes.json`, checked by
+`tuning/chat_export_sources.py`) names the merge, convert and check programs under
+`examples/standard_tools/chat_export/`, the guard that fences them and the pinned
+toolchain record; a changed, missing or linked file refuses.
+
+Own-example Qwen operations share one ledger shape (`fine_tuning/qwen_constructor.py`,
+`KINDS`): preparation (two tokeniser-only roles, `qwen-prepare-work`), training (one
+role, `qwen-train-work`, scheduler ticket `train`) and the held-back evaluation (a
+base arm then a tuned arm, `qwen-evaluate-work`, ticket `compare`). A launch plan
+for training or evaluation must say it reads the weights, so it always needs the
+check that hashed every byte of them. The prior-job guard
+(`tuning/chat_ownership.py`) walks all three folders, and `chat-export-jobs`, where
+a job folder without a supervisor receipt confirming the child's exit refuses. The
+evaluation's two arms (`qwen_examples/evaluate.py`) answer the held-back rows one
+`generate` command each; its records are in `qwen-evaluations`.
+
+The export's merge, convert and reference steps run from the app
+(`tuning/chat_export_jobs.py`) as one child each, under the export guard
+(`chat_export/guard.py`) with an inline profile: the heavy auxiliary lease (kind
+`export`, which runs the prior-job guard first), the export source lock, every
+fallible check, then `launch.json` and Popen with the shared native lock inherited.
+Teardown sees the child's exit with `waitid(WNOWAIT)`, kills its group and every
+descendant seen, collects it only when none is alive, checks the native lock is free
+and only then writes `supervisor.json` in `chat-export-jobs/export-<id>`. Convert and
+the reference check start their own children with `--nested`: those run inside the
+step's fence and process group, not under a second sandbox. A teardown that cannot be
+confirmed leaves no receipt and keeps the lease, so nothing else native starts. A step
+refused before `launch.json` exists (a failed check, Stop, or the native lock held) never
+started a child, so it removes its own job folder and frees the lease.
 
 ## Helper children with one bounded exchange
 

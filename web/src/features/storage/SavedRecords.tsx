@@ -1,7 +1,8 @@
 /**
  * Saved records that have no row of their own under Stored items: knowledge practice
  * attempts, thinking runs, course progress, embedding corpora, MiniLM exports, ONNX comparisons and
- * older development reports, chat model exports, model trees and notes snapshots. Each group lists what is saved with the size measured now, what
+ * older development reports, chat model exports, model trees, GPT-2 and Qwen copies, their preparations,
+ * own-examples training runs and notes snapshots. Each group lists what is saved with the size measured now, what
  * still uses it, and deletes one through the lab's shared deletion question
  * (components/ConfirmDeletion, server/modellab/deletion_kinds.py).
  */
@@ -16,7 +17,7 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { storageKey } from "./queries";
 
 /** One row of a deletable kind's catalogue (`GET /api/deletions/<kind>`). */
-export type CatalogueRow = { id: string; name: string; bytes: number; used_by: string[]; draft?: boolean };
+export type CatalogueRow = { id: string; name: string; bytes: number; used_by: string[]; draft?: boolean; note?: string };
 
 const GROUPS = [
   { kind: "practice-attempt", title: "Knowledge practice attempts", where: "/knowledge/practice", place: "Knowledge, Practice",
@@ -36,7 +37,21 @@ const GROUPS = [
   { kind: "model-tree", title: "Model trees", where: "/model-tree", place: "Model tree",
     what: "Each tree holds its own copies of the base and the fine-tune, the adapter, the merged and averaged models and the quantised copies, as safetensors files, with their measurements. Deleting a tree leaves the fine-tune it was grown from." },
   { kind: "chat-export", title: "Chat model exports", where: "/train/chat-tuning", place: "Train, Fine-tune a chat model",
-    what: "Each saved step's export: the two FP32 copies the merge command wrote, the GGUF files and receipts from the convert and check commands, and the Modelfile Import used. A model you imported into Ollama is Ollama's own copy: deleting the export leaves it there, and the lab never removes it. Remove it with ollama rm and its name." },
+    what: "Each saved step's export: the two FP32 copies the merge step wrote, the GGUF files and receipts from the convert and check steps, and the Modelfile Import used. A model you imported into Ollama is Ollama's own copy: deleting the export leaves it there, and the lab never removes it. Remove it with ollama rm and its name. An export cannot be deleted while a step is writing into it." },
+  { kind: "gpt2-copy", title: "GPT-2 copies", where: "/train/fine-tune", place: "Train, Fine-tune",
+    what: "Each admitted GPT-2 model: the lab's own copy of the model files, with the record of the checks made when it was admitted. A copy that a GPT-2 preparation or run names cannot be deleted while that record exists. A copy made by other GPT-2 code than the lab has now can no longer be opened, and says so." },
+  { kind: "gpt2-preparation", title: "GPT-2 preparations", where: "/train/fine-tune", place: "Train, Fine-tune",
+    what: "Each GPT-2 preparation of a prose dataset: the training and validation documents as prepared and the record of what was left out, made from one copy and one dataset. A preparation a GPT-2 run was started from cannot be deleted while that run exists." },
+  { kind: "qwen-copy", title: "Qwen copy", where: "/train/chat-tuning", place: "Train, Fine-tune a chat model",
+    what: "The lab's checked copy of the Qwen3-0.6B model files that the chat lesson and training on your own examples read. It cannot be deleted while a chat lesson run or an own-examples preparation or training run names it. The chat lesson's prepared inputs kept beside it stay." },
+  { kind: "qwen-preparation", title: "Own-examples preparations", where: "/train/fine-tune", place: "Train, Fine-tune, Own chat examples for Qwen",
+    what: "Each preparation of your own chat examples: the token IDs and labels made from your examples, and its job folder with the custody records. A preparation a training run was made from cannot be deleted while that run exists." },
+  { kind: "qwen-training-run", title: "Own-examples training runs", where: "/train/fine-tune", place: "Train, Fine-tune, Own chat examples for Qwen",
+    what: "Each short training run on your own examples: its record (losses, the base model's hash before and after) and its job folder, which holds the adapter saves. A run a held-back comparison names cannot be deleted while that comparison exists." },
+  { kind: "qwen-evaluation", title: "Own-examples comparisons", where: "/train/fine-tune", place: "Train, Fine-tune, Own chat examples for Qwen",
+    what: "Each held-back comparison of a training run: every held-back row's exact input and both replies (which can hold your examples' text), and its job folder with the custody records." },
+  { kind: "qwen-export", title: "Own-examples exports", where: "/train/fine-tune", place: "Train, Fine-tune, Own chat examples for Qwen",
+    what: "Each own-examples save's export: the two FP32 copies, the GGUF files and receipts, and the Modelfile Import used. A model you imported into Ollama stays there; remove it with ollama rm and its name. An export cannot be deleted while a step is writing into it." },
   { kind: "notes-snapshot", title: "Notes snapshots", where: "/datasets", place: "Datasets",
     what: "Each numbered snapshot of an imported notes export. Snapshots of one collection share the text of pages they hold in common, so deleting one removes only the text no other snapshot of that collection holds. A snapshot a dataset was made from cannot be deleted while that dataset exists: the dataset names it as its source. The collection keeps its numbering, so a later import never reuses a deleted snapshot's number." },
 ] as const;
@@ -62,6 +77,7 @@ function Group({ group, onDeleted }: { group: (typeof GROUPS)[number]; onDeleted
           const route = serverDeletion(group.kind, row.id);
           return <li key={row.id} className="saved-records__row">
             <p><strong>{row.name}</strong> · <span className="num">{formatBytes(row.bytes)}</span>{row.draft ? " · with an unsaved grading draft" : ""}</p>
+            {row.note ? <p className="section__note" role="note">{row.note}</p> : null}
             {row.used_by.length > 0 ? <p className="section__note">Used by {row.used_by.join(", ")}.</p> : null}
             <ConfirmDeletion level={4} label={`Delete: ${row.name}`} title={`Delete ${sentenceStart(row.name)}?`} load={route.load} confirm={route.confirm}
               onDeleted={(preview, result) => {

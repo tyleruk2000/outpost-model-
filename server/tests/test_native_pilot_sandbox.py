@@ -129,6 +129,15 @@ def test_launch_carries_the_exact_pinned_profile_inline(tmp_path, monkeypatch, n
     (argv, recorded), = launched
     assert argv[:2] == ['/usr/bin/sandbox-exec', '-p'] and '-f' not in argv
     assert argv[2].encode() == recorded
+    assert_exec_and_signal_limited(argv[2], module, argv[3])
+
+
+def assert_exec_and_signal_limited(profile, module, python):
+    """Exec only of the interpreter it runs (its files), signals only to itself."""
+    assert '(deny process-exec)\n' in profile and '(deny signal)\n(allow signal (target self))\n' in profile
+    allowed = profile.split('(allow process-exec ', 1)[1].split('\n', 1)[0][:-1]
+    assert allowed == ' '.join(f'(literal {module.profile_string(str(p))})'
+                               for p in sorted(module.interpreter_executables(python)))
 
 
 # Grandchildren ----------------------------------------------------------------
@@ -241,6 +250,8 @@ def test_evaluator_launch_carries_the_profile_inline(injected_lifecycle, tmp_pat
         e.evaluate_comparison(receipt, 'abcdef123456', identity, saved, job_parent=tmp_path / 'jobs')
     (argv, recorded), = seen
     assert argv[:2] == ['/usr/bin/sandbox-exec', '-p'] and argv[2].encode() == recorded
+    from modellab.tuning import chat_process
+    assert_exec_and_signal_limited(argv[2], chat_process, argv[3])
 
 
 @needs_measured_mac

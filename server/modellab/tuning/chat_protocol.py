@@ -1,7 +1,8 @@
 """Versioned bounded trusted-worker envelopes; no code or commands from HTTP."""
 import json
 MAX_FRAME=262144
-COMMANDS=frozenset(('prepare','open','update','save','restore','evaluate','close','probe'))
+# answer and learn are the learn-or-look-up lesson's notes child's (examples/standard_tools/chat_notes).
+COMMANDS=frozenset(('prepare','open','update','save','restore','evaluate','close','probe','answer','learn'))
 
 def _pairs(items):
     out={}

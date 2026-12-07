@@ -52,6 +52,9 @@ it('loads passively, then shows the empty list and why preparation is unavailabl
   expect(await screen.findByText('No saved examples yet')).toBeVisible();
   expect(await screen.findByText('Preparation is off.')).toBeVisible();
   expect(screen.getByText('Preparation is not available in this lab.')).toBeVisible();
+  // Step 5 trains an adapter, so the page must not say nothing here trains a model.
+  expect(screen.queryByText(/Nothing here trains a model/)).toBeNull();
+  expect(screen.getByText(/Nothing here downloads anything\. Only step 5 trains: a small adapter, never the base model’s own weights\./)).toBeVisible();
   expect(fetch.mock.calls.filter(([, i]) => i?.method === 'POST')).toHaveLength(0);
   expectEveryControlExplained();
 });

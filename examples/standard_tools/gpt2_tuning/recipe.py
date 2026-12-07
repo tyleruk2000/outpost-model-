@@ -16,6 +16,10 @@ from .inputs import (RECIPE_JSON, BaseReceipt, Preparation, _checked_config,
 # Sampling and execution details supplement, never change, the admitted recipe.
 EXECUTION = {'version': 'gpt2-checkpoint-v1', 'sampler': 'torch-randint-with-replacement-v1',
              'attention': 'eager', 'loss': 'target-weighted-next-token-v1'}
+# Before each AdamW step the adapter gradients are scaled together so their combined
+# (L2) norm is at most this, as the lab's own Train does with its default of 1.0.
+# The learning rate is the same for every update (RECIPE_JSON says 'constant').
+CLIP_NORM = 1.0
 
 
 @contextmanager
@@ -127,13 +131,16 @@ class Recipe:
             loss.backward()
             if any(p.grad is None or not torch.isfinite(p.grad).all() for p in self.parameters.values()):
                 raise ValueError('Invalid adapter gradient')
+            norm=float(torch.nn.utils.clip_grad_norm_(list(self.parameters.values()),CLIP_NORM,
+                foreach=False,error_if_nonfinite=True))
             selected=next(((n,p) for n,p in self.parameters.items() if torch.count_nonzero(p.grad)),None)
             if selected is None: raise ValueError('No observed adapter gradient')
             name,p=selected; index=int(torch.nonzero(p.grad.flatten(),as_tuple=False)[0,0])
             state=self.optimiser.state.get(p,{})
             operand={'name':name,'index':index,'before':p.flatten()[index].item(),'gradient':p.grad.flatten()[index].item(),
                 'moment_before':state['exp_avg'].flatten()[index].item() if state else 0.,
-                'variance_before':state['exp_avg_sq'].flatten()[index].item() if state else 0.}
+                'variance_before':state['exp_avg_sq'].flatten()[index].item() if state else 0.,
+                'gradient_norm':norm,'clipped':norm>CLIP_NORM}
             self.optimiser.step()
             operand['after']=p.flatten()[index].item()
             if any(not torch.isfinite(p).all() for p in self.parameters.values()): raise ValueError('Non-finite adapter')

@@ -91,6 +91,7 @@ def structural_runtime(admitted_service,monkeypatch):
             else:assert attempt_storage is None
             self.process=None;self.lock_fd=None;self.closed=False;self.stop_reason=None
             self.operation=operation;self.session_budget=session_budget;self.source_revision='d'*64;self.profile_revision='e'*64
+            self.probe={'guard':{'outside_read_refused':True,'outside_write_refused':True,'network_refused':True}}
             self.job=Path(job_parent)/('gpt2-worker-'+uuid4().hex);self.job.mkdir();(self.job/'output').mkdir()
             self.creation_time=time.time()
             self.process=subprocess.Popen([sys.executable,'-c','import sys; sys.stdin.read()'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
@@ -298,3 +299,26 @@ def test_passive_run_metadata_never_opens_saved_weight_bytes(structural_runtime,
     result=service.worker.store.get(run.id,measure=False)
     assert reads==[]
     assert result.checkpoints==[0,1,2] and not result.checkpoint_operation_pending
+
+
+@pytest.mark.parametrize('guard',[None,{'outside_read_refused':True,'outside_write_refused':True,'network_refused':False},
+    {'outside_read_refused':True,'outside_write_refused':True,'network_refused':1},{'outside_read_refused':True,'outside_write_refused':True}])
+def test_training_segment_refuses_a_child_whose_sandbox_check_was_not_confirmed(structural_runtime,monkeypatch,guard):
+    """Like admission, preparation and comparison children, a training segment's child
+    must report all three sandbox refusals before the parent sends it any command."""
+    from modellab.fine_tuning import gpt2_runtime
+    service,run,workers,budgets,events=structural_runtime
+    checked=gpt2_runtime.checked_runtime
+    def unguarded(*args,**kwargs):
+        runtime=checked(*args,**kwargs);native=runtime.ProductWorker
+        class Unguarded(native):
+            def __init__(self,*a,**k):
+                super().__init__(*a,**k);self.probe={} if guard is None else {'guard':guard}
+        runtime.ProductWorker=Unguarded;return runtime
+    monkeypatch.setattr(gpt2_runtime,'checked_runtime',unguarded)
+    service.worker._hand_over_safely()
+    if service.worker._thread:service.worker._thread.join(10)
+    result=service.worker.store.get(run.id,measure=False)
+    assert result.status=='failed' and result.checkpoints==[]
+    assert events==[]
+    assert all(w.process.poll() is not None for w in workers)

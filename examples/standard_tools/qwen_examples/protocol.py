@@ -10,7 +10,10 @@ import uuid
 MAX_FRAME = 262144
 MAX_REQUEST = 8192
 VERSION = 'qwen-examples-v1'
-COMMANDS = frozenset(('probe', 'prepare', 'open', 'update', 'save', 'restore', 'close'))
+COMMANDS = frozenset(('probe', 'prepare', 'open', 'update', 'save', 'restore', 'generate', 'close'))
+# A held-back comparison sends probe, open, one generate per row and close, so with
+# sequences up to 128 an arm answers at most 125 rows.
+MAX_CASES = 125
 ERROR_CODES = frozenset(('invalid_state', 'invalid_input', 'identity_changed',
                          'runtime_unavailable', 'resource_limit', 'stopped', 'worker_failed'))
 
@@ -48,6 +51,7 @@ REQUESTS = {
     'open': dict(operation_id=operation, input_sha256=sha,
                  preparation_revision=sha, identity_sha256=sha),
     'restore': dict(step=_step, sha256=sha),
+    'generate': dict(index=integer(0, MAX_CASES - 1)),
 }
 REPLIES = {
     'probe': dict(network_errno=lambda v: type(v) is int and v in (1, 13),
@@ -58,6 +62,7 @@ REPLIES = {
     'update': dict(sha256=sha, bytes=integer(1, MAX_FRAME), step=integer(1, 12)),
     'save': dict(sha256=sha, bytes=integer(9, 16*1024*1024), step=_step),
     'restore': dict(sha256=sha, bytes=integer(9, 16*1024*1024), step=_step),
+    'generate': dict(sha256=sha, bytes=integer(1, MAX_FRAME), index=integer(0, MAX_CASES - 1)),
     'close': dict(sha256=sha, bytes=integer(1, MAX_FRAME)),
 }
 

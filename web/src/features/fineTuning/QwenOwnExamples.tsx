@@ -10,6 +10,7 @@ import { useAccessRequired } from '../access/session';
 import type { ExamplesInfo } from './qwenTypes';
 import { type CheckResult, type PreparedPage, type PreparedRow, type PreparationInfo, type TemplateRow, describe, qwenExamplesApi } from './qwenExamplesApi';
 import { waitForPoll } from './gpt2Api';
+import { QwenOwnTraining } from './QwenOwnTraining';
 import './qwenExamples.css';
 
 const glossary = (slug: string, text: string) => <Link to={guideHref('docs/glossary.md', slug)}>{text}</Link>;
@@ -229,8 +230,8 @@ export function QwenOwnExamples({ navigation }: { navigation?: ReactNode } = {})
         tell who is speaking. The {glossary('tokeniser-tokeniser_id', 'tokeniser')} turns that text into {glossary('token-id-id', 'token IDs')}.
         Training then scores only the answer: every prompt token gets the label −100, which the loss ignores. This page shows each step with your rows.
       </p>
-      <ol className="gpt2-flow"><li>Write or upload examples</li><li>Check every line</li><li>Save them, private by default</li><li>Prepare with the real tokeniser</li></ol>
-      <p>Nothing here trains a model or downloads anything. <Link to={GUIDE}>Read the guide to own Qwen examples</Link>.</p>
+      <ol className="gpt2-flow"><li>Write or upload examples</li><li>Check every line</li><li>Save them, private by default</li><li>Prepare with the real tokeniser</li><li>Train a small adapter</li></ol>
+      <p>Nothing here downloads anything. Only step 5 trains: a small adapter, never the base model’s own weights. <Link to={GUIDE}>Read the guide to own Qwen examples</Link>.</p>
       {locked ? <Empty title="Access required" hint="Unlock the lab before reading or saving examples." /> : <>
 
       <section className="qwen-stack" aria-labelledby="qwen-write">
@@ -318,11 +319,12 @@ export function QwenOwnExamples({ navigation }: { navigation?: ReactNode } = {})
         {prepared && <div className="qwen-stack">
           <h3 ref={preparedHeading} tabIndex={-1}>Prepared: {prepared.admitted_counts.train + prepared.admitted_counts.validation + prepared.admitted_counts.final} of {prepared.total} rows</h3>
           {Object.entries(prepared.omitted).map(([reason, count]) => <p role="status" key={reason}>{count} left out. {OMISSIONS[reason] ?? reason}</p>)}
-          <p>The fixed recipe makes 12 training steps, one row each, cycling through the training rows: {prepared.planned_row_ids.join(', ')}. {prepared.data_eligible ? 'Every row was admitted.' : 'Because a row was left out, these examples cannot start training: edit the file and save it again.'} Training itself is not built yet.</p>
+          <p>The fixed recipe makes 12 training steps, one row each, cycling through the training rows: {prepared.planned_row_ids.join(', ')}. {prepared.data_eligible ? 'Every row was admitted.' : 'Because a row was left out, these examples cannot start training: edit the file and save it again.'}</p>
           <Explained id="fineTuning.qwen.prepared_row">{control => <label className="field"><span className="field__label">Prepared row</span><select className="field__input" {...control} value={preparedRow} onChange={e => setPreparedRow(Number(e.target.value))}>{prepared.rows.map((r, i) => <option key={r.id} value={i}>{`${r.id} (${r.split})${r.tokens ? '' : ' · left out'}`}</option>)}</select></label>}</Explained>
           {prepared.rows[preparedRow] && <><TemplateText row={prepared.rows[preparedRow]!} label={`Template text for ${prepared.rows[preparedRow]!.id}`} /><PreparedDetail row={prepared.rows[preparedRow]!} /></>}
         </div>}
       </section>
+      {job?.state === 'completed' && selected && <QwenOwnTraining key={job.operation_id} preparationId={job.operation_id} examples={selected} />}
       </>}
     </div>
   </Page>;

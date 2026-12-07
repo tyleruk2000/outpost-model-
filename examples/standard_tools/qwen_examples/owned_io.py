@@ -1,4 +1,9 @@
-"""Preparation-only inherited-descriptor I/O; never opens model weights.
+"""Inherited-descriptor I/O for one own-examples child role.
+
+Preparation roles get the tokeniser files only and never the weights. The
+training role also gets the staged copy of the weights (whose bytes the parent
+hashed against the accepted manifest) and its identity record, and may publish
+only its fixed output names: open, update-1..12, step-0/1/4/8/12 saves, close.
 
 The parent retains full ancestor custody/current permission. This child duplicates
 only explicitly listed FDs, independently checks linked names/stat/digest and
@@ -12,11 +17,44 @@ from pathlib import Path
 import stat
 from modellab.downloads.safefs import Folder
 from .common import MAX_PREPARED_BYTES, MAX_COMBINED_BYTES, canonical
-from .protocol import operation, sha
+from .protocol import MAX_CASES, operation, sha
 
 TOKENISER_FILES = frozenset(('LICENSE','README.md','config.json','generation_config.json',
                             'merges.txt','tokenizer.json','tokenizer_config.json','vocab.json'))
 INPUT_FILES = frozenset(('receipt.json','rows.json'))
+WEIGHTS = 'model.safetensors'
+WEIGHTS_BYTES = 2 * 1024 * 1024 * 1024
+SAVES = (0, 1, 4, 8, 12)
+MAX_STATE_BYTES = 16 * 1024 * 1024
+PREPARE_ROLES = ('prepare-train', 'prepare-heldout')
+EVALUATE_ROLES = ('evaluate-base', 'evaluate-tuned')
+
+
+def role_files(role):
+    """(input names, model names) staged for a role."""
+    if role in PREPARE_ROLES:
+        return INPUT_FILES, TOKENISER_FILES
+    if role == 'train' or role == 'evaluate-base':
+        return INPUT_FILES | {'identity.json'}, TOKENISER_FILES | {WEIGHTS}
+    if role == 'evaluate-tuned':
+        return INPUT_FILES | {'identity.json', 'adapter.json', 'adapter.safetensors'}, TOKENISER_FILES | {WEIGHTS}
+    raise ValueError('invalid_owned_preparation_io')
+
+
+def output_limits(role):
+    """(per-name byte limits, total output limit) for a role's output folder."""
+    if role in PREPARE_ROLES:
+        return {'preparation.json': MAX_PREPARED_BYTES, 'close.json': 262144}, MAX_PREPARED_BYTES
+    if role == 'train':
+        limits = {'open.json': 262144, 'close.json': 262144}
+        limits.update({f'update-{i}.json': 262144 for i in range(1, 13)})
+        limits.update({f'step-{s}.safetensors': MAX_STATE_BYTES for s in SAVES})
+        return limits, len(SAVES) * MAX_STATE_BYTES + 14 * 262144
+    if role in EVALUATE_ROLES:
+        limits = {'open.json': 262144, 'close.json': 262144}
+        limits.update({f'case-{i}.json': 262144 for i in range(MAX_CASES)})
+        return limits, 64 * 1024 * 1024
+    raise ValueError('invalid_owned_preparation_io')
 
 
 def _require(condition):
@@ -57,14 +95,16 @@ class OwnedIO:
         try:
             _require(type(manifest) is dict and set(manifest)=={'version','role','operation_id','fds','directories','files'})
             _require(type(manifest['version']) is int and manifest['version']==1
-                     and manifest['role'] in ('prepare-train','prepare-heldout') and operation(manifest['operation_id']))
+                     and type(manifest['role']) is str and manifest['role'] in (*PREPARE_ROLES,'train',*EVALUATE_ROLES)
+                     and operation(manifest['operation_id']))
+            self.role=manifest['role'];inputs,models=role_files(self.role)
             fds=manifest['fds'];directories=manifest['directories'];files=manifest['files']
             _require(type(fds) is dict and set(fds)=={'job','input','output','model'}
                      and all(type(fd) is int and fd>=0 for fd in fds.values()) and len(set(fds.values()))==4)
             _require(type(directories) is dict and set(directories)==set(fds))
             _require(type(files) is dict and set(files)=={'input','model'}
-                     and type(files['input']) is dict and set(files['input'])==INPUT_FILES
-                     and type(files['model']) is dict and set(files['model'])==TOKENISER_FILES)
+                     and type(files['input']) is dict and set(files['input'])==inputs
+                     and type(files['model']) is dict and set(files['model'])==models)
             self.path=Path(os.path.abspath(job_path));self.model_directory=self.path/'model'
             self.manifest=json.loads(canonical(manifest))
             for name,fd in fds.items():
@@ -76,9 +116,10 @@ class OwnedIO:
                 self.folders[name]=Folder(self.path if name=='job' else self.path/name,os.dup(fd))
             _require(len({(v[0],v[1]) for v in directories.values()})==4)
             for group in files.values():
-                for record in group.values():
+                for name,record in group.items():
                     _require(type(record) is dict and set(record)=={'sha256','bytes','stamp'} and sha(record['sha256'])
-                             and type(record['bytes']) is int and 0<=record['bytes']<=64*1024*1024
+                             and type(record['bytes']) is int
+                             and 0<=record['bytes']<=(WEIGHTS_BYTES if name==WEIGHTS else 64*1024*1024)
                              and type(record['stamp']) is list and len(record['stamp'])==9
                              and all(type(n) is int and n>=0 for n in record['stamp']))
                     _require(record['stamp'][6]==record['bytes'])
@@ -157,16 +198,17 @@ class OwnedIO:
         self.recheck()
 
     def write_output(self,name,raw):
-        # This preparation component cannot write checkpoints or training output.
-        limits={'preparation.json':MAX_PREPARED_BYTES,'close.json':262144}
+        # Only this role's fixed names; preparation cannot write checkpoints.
+        limits,total=output_limits(self.role)
         _require(type(name) is str and name in limits and name not in self.outputs
                  and type(raw) is bytes and 0<len(raw)<=limits[name])
         output_bytes=sum(item['bytes'] for item in self.outputs.values())+len(raw)
-        _require(output_bytes<=MAX_PREPARED_BYTES)
-        input_bytes=sum(r['bytes'] for r in self.manifest['files']['input'].values())
-        _require(input_bytes+output_bytes<=MAX_COMBINED_BYTES)
+        _require(output_bytes<=total)
+        if self.role in PREPARE_ROLES:
+            input_bytes=sum(r['bytes'] for r in self.manifest['files']['input'].values())
+            _require(input_bytes+output_bytes<=MAX_COMBINED_BYTES)
         self.recheck();out=self.folders['output'];temporary='.'+name+'.writing'
-        _require(_names(out._fd,3)==set(self.outputs))
+        _require(_names(out._fd,len(self.outputs)+2)==set(self.outputs))
         created=False
         try:
             with out.open(temporary,'xb',permissions=0o600) as stream:

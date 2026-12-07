@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { renderWithApp } from '../../test/render';
@@ -107,11 +107,11 @@ it('asks before Refresh source status clears this page’s scan and admission, a
  await waitFor(()=>expect(screen.queryByText(/3016 parameters/)).not.toBeInTheDocument());
  await waitFor(()=>expect(fetch.mock.calls.filter(([url])=>url==='/api/fine-tuning/gpt2/sources').length).toBeGreaterThan(reads));
 });
-it('states the LoRA recipe beside its settings: a constant rate and no gradient clipping',async()=>{
+it('states the LoRA recipe beside its settings: a constant rate and gradient clipping at 1.0',async()=>{
  setup();const u=await select();
  await u.click(screen.getByRole('button',{name:'Scan local model'}));await u.click(await screen.findByRole('button',{name:'Admit this model'}));
  await u.click(await screen.findByRole('button',{name:'Prepare prose targets'}));
- expect(await screen.findByText(/^Every update uses the same learning rate/)).toHaveTextContent('Every update uses the same learning rate: there is no warm-up and no decay. Nothing limits the size of the gradient before AdamW uses it (no gradient clipping). Each update draws 4 training windows at random, and the same window can be drawn twice. AdamW’s weight decay is 0.01.');
+ expect(await screen.findByText(/^Before each AdamW update/)).toHaveTextContent('Before each AdamW update, the adapter’s gradients are scaled down together if their combined size (norm) is over 1.0: gradient clipping, at Train’s default limit. Every update uses the same learning rate: there is no warm-up and no decay. Train warms up because its weights start random; here the original weights are already trained and the adapter starts with no effect, and a run is only 1 to 40 updates. Each update draws 4 training windows at random, and the same window can be drawn twice. AdamW’s weight decay is 0.01.');
 });
 it('does not ask about results the page no longer holds once the lab is locked',async()=>{
  setup();const u=await select();
@@ -127,4 +127,20 @@ it('on Linux says GPT-2 fine-tuning runs only on macOS, and why (lab-9bu)',async
  setup({'/api/system':{body:{device:'cpu',devices:['cpu'],torch_version:'2',threads:1,operating_system:'Linux',container:false}}});
  expect(await screen.findByRole('heading',{name:'Not available on this computer'})).toBeVisible();
  expect(screen.getByText(/This lab is running on Linux\. GPT-2 fine-tuning runs only on macOS: .*Apple M2 Max, macOS 15\.6\.1/)).toBeVisible();
+});
+
+it('says a copy made by earlier GPT-2 code can no longer be opened, and deletes it after the shared preview',async()=>{
+ const message="This copy was made by other GPT-2 code than the lab has now, so it can no longer be opened. You can delete it here, then admit the model again.";
+ const older={...source,status:'unavailable',asset_id:'asset_'+'a'.repeat(32),revision:'a'.repeat(64),reasons:[{code:'older_copy',message}]};
+ const path=`/api/deletions/gpt2-copy/asset_${'a'.repeat(32)}`;
+ const preview={kind:'gpt2-copy',id:older.asset_id,noun:'GPT-2 copy',items:[{kind:'GPT-2 copy',id:older.asset_id,name:'GPT-2 copy aaaaaaaaaaaa of source local (made by earlier code)',path:`gpt2-assets/${older.asset_id}`,files:12,bytes:498_000_000,used_by:[]}],
+  files:12,bytes:498_000_000,used_by:[],working:null,blocked:false,token:'1.abc',expires_in:600};
+ const fetch=setup({'/api/fine-tuning/gpt2/sources':{body:[older]},[path]:{body:preview},[`POST ${path}`]:{body:{deleted:preview.items,files:12,bytes:498_000_000,finished:[]}}});
+ const u=await select();
+ expect(await screen.findByText(message)).toBeVisible();
+ await u.click(screen.getByRole('button',{name:'Delete this older copy'}));
+ const question=await screen.findByRole('region',{name:'Delete this older GPT-2 copy?'});
+ await u.click(within(question).getByRole('button',{name:'Delete what is listed'}));
+ await waitFor(()=>expect(fetch.mock.calls.some(([url,init])=>String(url).endsWith(path)&&(init as RequestInit|undefined)?.method==='POST')).toBe(true));
+ expectEveryControlExplained();
 });

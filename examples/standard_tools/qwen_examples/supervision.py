@@ -1,4 +1,8 @@
-"""Own-Qwen preparation supervisor: one sandboxed tokeniser-only child per role.
+"""Own-Qwen supervisor: one sandboxed child per role.
+
+Preparation roles are tokeniser-only. The training role and the two held-back
+evaluation arms read the weights (policy ``weight_roles``), so their checked
+execution must have hashed every byte of them before the launch marker.
 
 Loaded only by ``modellab.fine_tuning.qwen_process`` from source bytes checked
 against the operation's execution inventory; the loader then removes its
@@ -49,14 +53,18 @@ ENTRYPOINT = ROOT / 'examples/standard_tools/qwen_examples/entrypoint.py'
 SANDBOX = Path('/usr/bin/sandbox-exec')
 LOCK_DIR = Path(tempfile.gettempdir())
 KIND = 'qwen_examples_prepare'
+ROLES = ('prepare-train', 'prepare-heldout', 'train', 'evaluate-base', 'evaluate-tuned')
+WEIGHT_ROLES = ('train', 'evaluate-base', 'evaluate-tuned')
 POLICY_PATH = 'runtime/qwen_examples/policy.json'
 # Exactly what the child imports or reads from the installation. Each must be
 # in the checked source inventory; nothing else under the protected roots is
 # readable by the child. modellab.downloads.safefs is stdlib-only.
 CHILD_SOURCES = (
     'examples/standard_tools/qwen_examples/__init__.py',
+    'examples/standard_tools/qwen_examples/checkpoint.py',
     'examples/standard_tools/qwen_examples/common.py',
     'examples/standard_tools/qwen_examples/entrypoint.py',
+    'examples/standard_tools/qwen_examples/evaluate.py',
     'examples/standard_tools/qwen_examples/identity.py',
     'examples/standard_tools/qwen_examples/owned_io.py',
     'examples/standard_tools/qwen_examples/prepare.py',
@@ -64,6 +72,10 @@ CHILD_SOURCES = (
     'examples/standard_tools/qwen_examples/worker.py',
     'examples/standard_tools/chat_tuning/__init__.py',
     'examples/standard_tools/chat_tuning/common.py',
+    'examples/standard_tools/chat_tuning/maths.py',
+    'examples/standard_tools/chat_tuning/recipe.py',
+    'examples/standard_tools/chat_tuning/resources.py',
+    'examples/standard_tools/chat_tuning/targets.py',
     'runtime/chat_tuning/policy.json',
     'server/modellab/__init__.py',
     'server/modellab/downloads/__init__.py',
@@ -98,10 +110,10 @@ def environment(job):
             'HF_HOME': cache + '/hub', 'HF_HUB_OFFLINE': '1', 'HF_HUB_DISABLE_TELEMETRY': '1',
             'TRANSFORMERS_OFFLINE': '1', 'TOKENIZERS_PARALLELISM': 'false', 'OMP_NUM_THREADS': '1',
             'VECLIB_MAXIMUM_THREADS': '1', 'PYTHONHASHSEED': '0', 'PYTHONDONTWRITEBYTECODE': '1',
-            'PYTHONNOUSERSITE': '1'}
+            'PYTHONNOUSERSITE': '1', 'PYTORCH_ENABLE_MPS_FALLBACK': '0'}
 
 
-def require_weights_mode(policy, execution):
+def require_weights_mode(policy, execution, role=None):
     """The cheap tokeniser-only check cannot be used silently for weights.
 
     ``checked_execution`` records ``weights_verified`` (True only when every
@@ -113,8 +125,20 @@ def require_weights_mode(policy, execution):
     verified = getattr(execution, 'weights_verified', None)
     if type(verified) is not bool or type(policy.get('tokeniser_only')) is not bool:
         raise ValueError('weights_mode_unrecorded')
-    if not policy['tokeniser_only'] and not verified:
+    reads = reads_weights(policy, role)
+    if reads and not verified:
         raise ValueError('weights_not_verified')
+
+
+def reads_weights(policy, role=None):
+    """Whether this role's child opens the weights: preparation never does
+    (``tokeniser_only``); every role in ``weight_roles`` does."""
+    if role is None:
+        return not policy['tokeniser_only']
+    weight_roles = policy.get('weight_roles')
+    if type(weight_roles) is not list or role not in policy.get('roles', ()):
+        raise ValueError('weights_mode_unrecorded')
+    return (not policy['tokeniser_only']) or role in weight_roles
 
 
 def profile_string(path):
@@ -312,9 +336,11 @@ class NativeSupervisor:
         self.policy = policy = json.loads(raw)
         _require(policy['version'] == 1 and policy['protocol'] == VERSION and policy['device'] == 'cpu'
                  and policy['tokeniser_only'] is True and policy['prepare_seconds'] == 600
+                 and policy['train_seconds'] == 1800
                  and policy['maximum_request_bytes'] == MAX_REQUEST and policy['maximum_reply_bytes'] == MAX_FRAME
-                 and tuple(policy['roles']) == ('prepare-train', 'prepare-heldout') and child.role in policy['roles'])
-        require_weights_mode(policy, execution)
+                 and tuple(policy['roles']) == ROLES and tuple(policy['weight_roles']) == WEIGHT_ROLES
+                 and child.role in policy['roles'] and child.role in child.parent.roles)
+        require_weights_mode(policy, execution, child.role)
         _require(platform.system() == 'Darwin' and SANDBOX.is_file())
         _require(all(name in inventory for name in CHILD_SOURCES))
         self.clock.check()
@@ -367,7 +393,7 @@ class NativeSupervisor:
             interpreter_sha256=interpreter[str(resolved)], startup_sha256=hashlib.sha256(startup).hexdigest(),
             argv_revision=digest(self.argv), environment_revision=digest(self.env),
             deadline_ns=time.time_ns() + int(remaining * 1e9), request_bytes=MAX_REQUEST, reply_bytes=MAX_FRAME,
-            inherited=inherited, reads_weights=not policy['tokeniser_only'],
+            inherited=inherited, reads_weights=reads_weights(policy, child.role),
             weights_verified=execution.weights_verified)
         plan = LaunchDescription.from_record(self.plan_record)
         self.plan_revision = plan.revision
@@ -747,7 +773,7 @@ class NativeSupervisor:
             if not self._lock_free():
                 return False
             self._remove_sentinel()
-            record = dict(version=1, kind=KIND, role=self.child.role,
+            record = dict(version=1, kind=self.child.parent.operation['kind'], role=self.child.role,
                           operation_revision=digest(self.child.parent.operation),
                           execution={k: self.child.parent.operation[k]
                                      for k in ('source_revision', 'runtime_revision', 'guard_revision')},
@@ -788,7 +814,7 @@ class NativeSupervisor:
         try:
             self._release_lock()
             self._remove_sentinel()
-            record = dict(version=1, kind=KIND, role=child.role,
+            record = dict(version=1, kind=child.parent.operation['kind'], role=child.role,
                           operation_revision=digest(child.parent.operation),
                           execution={k: child.parent.operation[k]
                                      for k in ('source_revision', 'runtime_revision', 'guard_revision')},

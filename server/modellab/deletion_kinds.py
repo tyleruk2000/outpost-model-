@@ -6,6 +6,7 @@ on it; `modellab.deletion` does the preview, the token, the checks and the remov
 
 import re
 
+from contextlib import contextmanager
 from dataclasses import replace
 
 from modellab.deletion import KINDS, Item, Kind, register
@@ -382,8 +383,9 @@ register(Kind("thinking-steps-run", "worked-steps run", _steps_listing, working=
 
 
 # ---------------------------------------------------------------- learn-or-look-up comparisons
-# knowledge_bases/learn_lookup/<id>.json (learn_lookup/runs.py). One record nothing else
-# reads; the trained models were never written to disk, so the record is all there is.
+# knowledge_bases/learn_lookup/<id>.json (learn_lookup/runs.py), the small models' and the
+# Qwen arms' alike. One record nothing else reads; the trained models and adapters were
+# never written to disk, so the record is all there is.
 
 def _learn_lookup_listing(state, run_id: str) -> list[Item]:
     from modellab.learn_lookup.runs import load
@@ -392,7 +394,7 @@ def _learn_lookup_listing(state, run_id: str) -> list[Item]:
         raise _unknown("learn-or-look-up comparison", run_id)
     try:
         record = load(state.data_dir, run_id)
-        name = f"Learn-or-look-up comparison of {record['created_at']}"
+        name = f"Learn-or-look-up comparison of {record['created_at']}" + (" (Qwen3-0.6B)" if record.get("model") else "")
     except LabError as error:
         if error.status == 404:
             raise _unknown("learn-or-look-up comparison", run_id) from None
@@ -475,50 +477,75 @@ register(Kind("course-progress", "course progress", _course_listing, catalogue=_
 # Ollama's own copy and stays there: the lab never removes it (`ollama rm` does).
 
 _CHAT_EXPORT_ID = re.compile(r"([0-9a-f]{6,64})-step-(0|[1-9][0-9]*)")
+_OWN_EXPORT_ID = re.compile(r"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-step-(0|[1-9][0-9]*)")
+# qwen-export/<run>/step-<n>/ is the same export for an own-examples training run's save.
+_EXPORTS = {"chat-export": ("chat lesson export", _CHAT_EXPORT_ID, "chat lesson run"),
+            "qwen-export": ("own-examples export", _OWN_EXPORT_ID, "own-examples run")}
 
 
-def _chat_export_listing(state, item_id: str) -> list[Item]:
-    from modellab.tuning import chat_export
+def _export_listing(root):
+    def listing(state, item_id: str) -> list[Item]:
+        from modellab.tuning import chat_export
 
-    found = _CHAT_EXPORT_ID.fullmatch(item_id)
-    if found is None or int(found[2]) not in chat_export.STEPS:
-        raise _unknown("chat lesson export", item_id)
-    run_id, step = found[1], int(found[2])
-    if (run_id, step) not in chat_export.saved_exports(state.data_dir):
-        raise _unknown("chat lesson export", item_id)
-    return [Item("chat lesson export", item_id, f"Export of chat lesson run {run_id}, saved step {step}",
-                 (chat_export.ROOT_NAME, run_id, f"step-{step}"))]
-
-
-def _chat_export_working(state, item_id: str) -> str | None:
-    from modellab.tuning import chat_export
-
-    return "An Ollama import is running" if chat_export.import_running() else None
+        label, pattern, run_label = _EXPORTS[root]
+        found = pattern.fullmatch(item_id)
+        if found is None or int(found[2]) not in chat_export.STEPS:
+            raise _unknown(label, item_id)
+        run_id, step = found[1], int(found[2])
+        if (run_id, step) not in chat_export.saved_exports(state.data_dir, root):
+            raise _unknown(label, item_id)
+        return [Item(label, item_id, f"Export of {run_label} {run_id}, saved step {step}", (root, run_id, f"step-{step}"))]
+    return listing
 
 
-def _chat_export_lock(state, item_id: str):
-    from modellab.tuning import chat_export
+def _export_working(root):
+    def working(state, item_id: str) -> str | None:
+        from modellab.tuning import chat_export, chat_export_jobs
 
-    return chat_export.no_import()
-
-
-def _chat_export_catalogue(state) -> list[dict]:
-    from modellab import deletion
-    from modellab.tuning import chat_export
-
-    rows = []
-    for run_id, step in chat_export.saved_exports(state.data_dir):
-        try:
-            item = deletion.measure(state.data_dir, _chat_export_listing(state, f"{run_id}-step-{step}")[0])
-        except LabError:
-            continue
-        if item is not None:
-            rows.append({"id": item.id, "name": item.name, "bytes": item.bytes, "used_by": []})
-    return rows
+        if chat_export.import_running():
+            return "An Ollama import is running"
+        found = _EXPORTS[root][1].fullmatch(item_id)
+        if found is not None and (root, found[1], int(found[2])) in chat_export_jobs._writing:
+            return "An export step is writing into this export"
+        return None
+    return working
 
 
-register(Kind("chat-export", "chat lesson export", _chat_export_listing, working=_chat_export_working,
-              lock=_chat_export_lock, catalogue=_chat_export_catalogue, staging=(("chat-export", "*"),)))
+def _export_lock(root):
+    @contextmanager
+    def lock(state, item_id: str):
+        from modellab.tuning import chat_export, chat_export_jobs
+
+        found = _EXPORTS[root][1].fullmatch(item_id)
+        with chat_export.no_import():
+            if found is None:
+                yield
+                return
+            with chat_export_jobs.no_export(root, found[1], int(found[2])):
+                yield
+    return lock
+
+
+def _export_catalogue(root):
+    def catalogue(state) -> list[dict]:
+        from modellab import deletion
+        from modellab.tuning import chat_export
+
+        rows = []
+        for run_id, step in chat_export.saved_exports(state.data_dir, root):
+            try:
+                item = deletion.measure(state.data_dir, _export_listing(root)(state, f"{run_id}-step-{step}")[0])
+            except LabError:
+                continue
+            if item is not None:
+                rows.append({"id": item.id, "name": item.name, "bytes": item.bytes, "used_by": []})
+        return rows
+    return catalogue
+
+
+for _root in _EXPORTS:
+    register(Kind(_root, _EXPORTS[_root][0], _export_listing(_root), working=_export_working(_root),
+                  lock=_export_lock(_root), catalogue=_export_catalogue(_root), staging=((_root, "*"),)))
 
 
 # ---------------------------------------------------------------- model trees
@@ -961,3 +988,9 @@ def _dataset_delete(state, items: list[Item]) -> None:
 
 register(Kind("dataset", "dataset", _dataset_listing, working=_dataset_working, lock=_dataset_lock,
               delete=_dataset_delete, staging=(("datasets",),)))
+
+
+# ---------------------------------------------------------------- model copies and the work made from them
+# GPT-2 copies and preparations, the Qwen copy and own-examples preparations and training
+# runs: their own module, with the custody lock they share.
+from modellab import deletion_model_kinds  # noqa: E402,F401

@@ -97,3 +97,11 @@ needs_qwen_tokeniser = pytest.mark.skipif(
     reason="needs MODELLAB_TEST_QWEN_BUNDLE naming a verified local Qwen3-0.6B bundle "
     "(its tokeniser files are read, never changed)",
 )
+
+QWEN_TRAIN_VARIABLE = "MODELLAB_TEST_QWEN_TRAIN"
+
+needs_qwen_training = pytest.mark.skipif(
+    __import__("os").environ.get(QWEN_TRAIN_VARIABLE) != "1",
+    reason="needs MODELLAB_TEST_QWEN_TRAIN=1 and a verified local Qwen3-0.6B bundle: it trains the "
+    "real model on the CPU for several minutes (the bundle is only read)",
+)

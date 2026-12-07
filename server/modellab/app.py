@@ -358,7 +358,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.knowledge_ollama = OllamaProvider()
     app.state.thinking_runs = ThinkingRuns(data_dir, app.state.knowledge)
     app.state.thinking_steps = StepsRuns(data_dir, app.state.knowledge)
-    app.state.learn_lookup_runs = LearnLookupRuns(data_dir, app.state.knowledge)
+    app.state.learn_lookup_runs = LearnLookupRuns(data_dir, app.state.knowledge,
+                                                  chat_runs=lambda: getattr(app.state, "chat_runs", None))
     app.state.debugger_jobs = make_capture_jobs(data_dir)
     app.state.projection_jobs = make_projection_jobs(data_dir)
     app.state.prompt_work = PromptWork(data_dir)
@@ -456,9 +457,13 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(runs_routes.router)
     app.include_router(gpt2_routes.router)
     app.include_router(gpt2_run_routes.router)
-    from modellab.fine_tuning import qwen_prepare_routes, qwen_routes
+    from modellab.fine_tuning import (qwen_evaluation_routes, qwen_export_routes, qwen_prepare_routes, qwen_routes,
+                                      qwen_train_routes)
     app.include_router(qwen_routes.router)
     app.include_router(qwen_prepare_routes.router)
+    app.include_router(qwen_train_routes.router)
+    app.include_router(qwen_export_routes.router)
+    app.include_router(qwen_evaluation_routes.router)
     app.include_router(native_fine_tuning_router)
     app.include_router(chat_assets_routes.router)
     app.include_router(chat_run_routes.router)
