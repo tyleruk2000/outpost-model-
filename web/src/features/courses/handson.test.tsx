@@ -181,6 +181,31 @@ describe("IDs and rows, in the learner's own tokeniser and model", () => {
 });
 
 describe("one training step and the schedule, on the learner's own run", () => {
+  it.each([false, true])("keeps keyboard focus in place when one update arrives (moved elsewhere: %s)", async moved => {
+    const user = userEvent.setup();
+    let release!: () => void;
+    const ready = new Promise<void>(resolve => { release = resolve; });
+    lab({ [`POST /api/runs/${FAKE_RUN.id}/one-step`]: async () => {
+      await ready;
+      return EVERY_STEP_FAKES[`POST /api/runs/${FAKE_RUN.id}/one-step`] as { body: unknown };
+    } });
+    open(`${LEARNS}/one-training-step?step=2`);
+    const take = await screen.findByRole("button", { name: "Take one real update" });
+    take.focus();
+    await user.keyboard("{Enter}");
+    const other = screen.getByRole("button", { name: "Lower" });
+    if (moved) other.focus();
+    release();
+    const part = await screen.findByText((_, element) => element?.className === "course-update__where" && element.textContent === "Part 1 of 3: The batch");
+    expect(moved ? other : part).toHaveFocus();
+    if (!moved) {
+      await user.tab();
+      expect(screen.getByRole("button", { name: "Next part" })).toHaveFocus();
+      await user.keyboard("{Enter}");
+      expect(screen.getByText(/Loss on the whole batch/)).toBeVisible();
+    }
+  });
+
   it("takes one real update only when asked, steps through its parts, then reveals the batch's loss afterwards", async () => {
     const user = userEvent.setup();
     let taken = 0;

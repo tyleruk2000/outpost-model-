@@ -9,7 +9,7 @@
  * (`WeightGradient.tsx`, `weightMovesView`).
  */
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { OneStepResult, RunInfo } from "../../../api/types";
 import { BarList } from "../../../components/BarList";
@@ -41,6 +41,17 @@ export function OneUpdateWidget({ run, onRan }: { run: RunInfo; onRan: () => voi
   const [asked, setAsked] = useState(false);
   const [part, setPart] = useState(0);
   const result = useQuery({ ...oneUpdateQuery(run), enabled: asked });
+  const partLabel = useRef<HTMLSpanElement>(null);
+  const hasResult = result.data !== undefined;
+  const hadResult = useRef(hasResult);
+  useLayoutEffect(() => {
+    const arrived = !hadResult.current && hasResult;
+    hadResult.current = hasResult;
+    // The launch button disappears with the result. Restore lost focus beside
+    // Next part, but leave a control the learner moved to while waiting alone.
+    const lost = !document.activeElement || document.activeElement === document.body;
+    if (asked && arrived && lost) partLabel.current?.focus();
+  }, [asked, hasResult]);
   const from = replayFrom(run);
   if (from === null) return <p className="course-widget__note">Your run has no full checkpoint yet. Check again when its first is saved.</p>;
   return <figure className="course-widget course-update">
@@ -53,7 +64,7 @@ export function OneUpdateWidget({ run, onRan }: { run: RunInfo; onRan: () => voi
     {result.data && <>
       <div className="course-update__nav" role="group" aria-label="Parts of the update">
         <button type="button" className="button button--small" data-no-explain="view" disabled={part === 0} onClick={() => setPart(part - 1)}>Previous part</button>
-        <span className="course-update__where" aria-live="polite">Part <span className="num">{part + 1}</span> of <span className="num">{PARTS.length}</span>: {PARTS[part]}</span>
+        <span ref={partLabel} tabIndex={-1} className="course-update__where" aria-live="polite">Part <span className="num">{part + 1}</span> of <span className="num">{PARTS.length}</span>: {PARTS[part]}</span>
         <button type="button" className="button button--small" data-no-explain="view" disabled={part === PARTS.length - 1} onClick={() => setPart(part + 1)}>Next part</button>
       </div>
       <ol className="course-update__marks" aria-hidden="true">{PARTS.map((name, index) => <li key={name} data-state={index === part ? "current" : index < part ? "done" : "todo"} />)}</ol>

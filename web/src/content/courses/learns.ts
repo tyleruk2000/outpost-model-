@@ -231,12 +231,12 @@ export const learnsCourse = {
                 prompt: "Once the weights have moved, will the loss on the same batch be lower or higher than before?",
                 reveal: { kind: "update-after" },
                 options: [
-                  { text: "Lower", right: true, why: "Expected: every weight moved a small step in the direction its gradient says lowers this batch's loss. A step can overshoot, so it is not certain; the numbers say what happened this time." },
-                  { text: "Higher", right: false, why: "An update moves each weight against its gradient, which is the way that lowers this batch's loss, so higher would mean the step overshot. It can happen, but it is not what the update aims for." },
-                  { text: "The same", right: false, why: "Every weight with a gradient moved, so the loss on the batch moves too; it stays exactly the same only if nothing changed." },
+                  { text: "Lower", right: true, why: "Lower loss is the aim, but AdamW uses earlier gradients as well as this batch's gradients, and weight decay also affects the update. A lower loss on this batch is not guaranteed; the measured numbers show what happened." },
+                  { text: "Higher", right: false, why: "The loss can rise. AdamW's memory of earlier gradients and weight decay can move weights away from the direction this batch alone suggests; a large step can also overshoot. The before-and-after loss alone does not tell us the cause." },
+                  { text: "The same", right: false, why: "The loss can stay the same even when weights change: different weights can produce the same loss, and small differences can disappear when the displayed number is rounded. Read the measured result." },
                 ],
-                afterwards: "In that one update every weight of the model moved at once. Your run repeated it once per update, each time on a new batch.",
-                hint: "The update moves each weight the way its gradient says lowers this batch's loss.",
+                afterwards: "In that one update the optimiser used the gradients to update the model's weights together; an individual weight need not change. Your run repeated this with each drawn batch.",
+                hint: "Training aims to lower loss, but AdamW also uses earlier gradients and weight decay. Predict, then read what this update actually did.",
               },
             },
             {

@@ -177,4 +177,12 @@ test("the live views and a prediction read the learner's own model", async ({ pa
   await expect(reveal).toContainText("Knowing nothing, it would give each of its");
   await expect(guess).toHaveAttribute("readonly", "");
   await variants(page, "prediction", info.outputPath.bind(info));
+
+  await page.goto("/courses/how-a-model-learns/one-training-step?step=2");
+  await main.getByRole("button", { name: "Take one real update", exact: true }).press("Enter");
+  await expect(main.locator(".course-update__where")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(main.getByRole("button", { name: "Next part", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(main.locator(".course-update__where")).toContainText("Part 2 of 3");
 });

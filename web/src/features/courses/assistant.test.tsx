@@ -128,6 +128,8 @@ describe("word search, word by word", () => {
     await user.click(score);
     expect(sent).toEqual(["Where is the torch?"]);
     const choices = await screen.findByRole("group", { name: "Passages: choose the one you expect first" });
+    expect(ran).toBe(0);
+    expect(screen.getByRole("button", { name: "Show the ranking" })).toBeDisabled();
     // In the order they come in the notes, so the order gives nothing away.
     expect(within(choices).getAllByRole("button").map(button => button.textContent)).toEqual(["○Passage 1: The text of passage 1.", "○Passage 3: The text of passage 3.", "○Passage 4: The text of passage 4."]);
     await user.click(within(choices).getByRole("button", { name: /Passage 1:/ }));
@@ -142,6 +144,19 @@ describe("word search, word by word", () => {
     await user.click(screen.getByRole("button", { name: "Score again" }));
     const moved = await screen.findByRole("list", { name: "The best passages now, with their rank before" });
     expect(within(moved).getAllByRole("listitem").map(item => item.textContent?.split(" (")[0])).toEqual(["Passage 1, score 0.500: rank 1, was 2", "Passage 4, score 0.300: rank 2, was 3"]);
+  });
+
+  it("completes the try step when the learner scores a single matching passage", async () => {
+    const { WordScoresWidget } = await import("./widgets/WordScores");
+    let ran = 0;
+    fakeFetch({ ...routes([]), "POST /api/courses/word-scores": { body: scores([first.top[0]!]) } });
+    draw(<WordScoresWidget question="Where is the torch?" onRan={() => { ran += 1; }} />);
+    const score = await screen.findByRole("button", { name: "Score the passages" });
+    expect(ran).toBe(0);
+    await userEvent.click(score);
+    expect(await screen.findByRole("list", { name: "Each word's part of passage 3's score" })).toBeVisible();
+    expect(screen.queryByRole("group", { name: "Passages: choose the one you expect first" })).toBeNull();
+    expect(ran).toBe(1);
   });
 
   it("counts a passage tied with the first as first, writes each sum out and says a repeated question word counts once", async () => {

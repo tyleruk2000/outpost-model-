@@ -87,7 +87,10 @@ function Scorer({ snapshotId, dataset, passages, question, onRan }: { snapshotId
   const [revealed, setRevealed] = useState(false);
   const [changed, setChanged] = useState("");
   const queryId = useId(), changedId = useId();
-  const first = useMutation({ mutationFn: (text: string) => wordScores(snapshotId, text) });
+  const first = useMutation({
+    mutationFn: (text: string) => wordScores(snapshotId, text),
+    onSuccess: data => { if (data.top.length === 1) onRan(); },
+  });
   const second = useMutation({ mutationFn: (text: string) => wordScores(snapshotId, text) });
   const score = (event: FormEvent) => {
     event.preventDefault();
