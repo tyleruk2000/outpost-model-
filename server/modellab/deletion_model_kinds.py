@@ -185,8 +185,7 @@ def gpt2_copy_is_older(record: object) -> bool:
     return isinstance(made_by, str) and current is not None and made_by != current
 
 
-OLDER_COPY = ("This copy was made by an earlier version of the lab's GPT-2 code (copies made before 6 December "
-              "2026 used the earlier recipe, without gradient clipping), so it can no longer be opened. "
+OLDER_COPY = ("This copy was made by other GPT-2 code than the lab has now, so it can no longer be opened. "
               "You can delete it here, then admit the model again.")
 
 

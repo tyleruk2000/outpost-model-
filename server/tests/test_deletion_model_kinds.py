@@ -73,6 +73,9 @@ def test_a_copy_made_by_earlier_gpt2_code_says_so_and_can_be_removed(lab):
     assert rows[ASSET]["note"] == OLDER_COPY and "(made by earlier code)" in rows[ASSET]["name"]
     assert "note" not in rows["asset_" + "e" * 32]
     assert "can no longer be opened" in OLDER_COPY and "delete it here" in OLDER_COPY
+    # The code only compares the copy's recorded GPT-2 code identity with the lab's
+    # current one: the reason names no date or recipe it cannot know.
+    assert "December" not in OLDER_COPY and "recipe" not in OLDER_COPY and "clipping" not in OLDER_COPY
     assert delete(lab, "gpt2-copy", ASSET)[1].status_code == 200
 
 

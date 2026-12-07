@@ -87,7 +87,7 @@ it("lists course progress, deletes one course's after its preview, and says what
 });
 
 it("says a GPT-2 copy made by earlier code can no longer be opened, and offers its deletion", async () => {
-  const note = "This copy was made by an earlier version of the lab's GPT-2 code (copies made before 6 December 2026 used the earlier recipe, without gradient clipping), so it can no longer be opened. You can delete it here, then admit the model again.";
+  const note = "This copy was made by other GPT-2 code than the lab has now, so it can no longer be opened. You can delete it here, then admit the model again.";
   const older: CatalogueRow = { id: "asset_" + "a".repeat(32), name: "GPT-2 copy aaaaaaaaaaaa of source local-gpt2 (made by earlier code)", bytes: 498_000_000, used_by: [], note };
   const run: CatalogueRow = { id: "11111111-1111-4111-8111-111111111111", name: "Own-examples training run 11111111", bytes: 70_000_000, used_by: [] };
   fakeFetch({ ...empty, "/api/deletions/gpt2-copy": { body: [older] }, "/api/deletions/qwen-training-run": { body: [run] } });

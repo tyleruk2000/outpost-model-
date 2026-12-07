@@ -39,7 +39,7 @@ const GROUPS = [
   { kind: "chat-export", title: "Chat model exports", where: "/train/chat-tuning", place: "Train, Fine-tune a chat model",
     what: "Each saved step's export: the two FP32 copies the merge step wrote, the GGUF files and receipts from the convert and check steps, and the Modelfile Import used. A model you imported into Ollama is Ollama's own copy: deleting the export leaves it there, and the lab never removes it. Remove it with ollama rm and its name. An export cannot be deleted while a step is writing into it." },
   { kind: "gpt2-copy", title: "GPT-2 copies", where: "/train/fine-tune", place: "Train, Fine-tune",
-    what: "Each admitted GPT-2 model: the lab's own copy of the model files, with the record of the checks made when it was admitted. A copy that a GPT-2 preparation or run names cannot be deleted while that record exists. A copy made by an earlier version of the lab's GPT-2 code can no longer be opened, and says so." },
+    what: "Each admitted GPT-2 model: the lab's own copy of the model files, with the record of the checks made when it was admitted. A copy that a GPT-2 preparation or run names cannot be deleted while that record exists. A copy made by other GPT-2 code than the lab has now can no longer be opened, and says so." },
   { kind: "gpt2-preparation", title: "GPT-2 preparations", where: "/train/fine-tune", place: "Train, Fine-tune",
     what: "Each GPT-2 preparation of a prose dataset: the training and validation documents as prepared and the record of what was left out, made from one copy and one dataset. A preparation a GPT-2 run was started from cannot be deleted while that run exists." },
   { kind: "qwen-copy", title: "Qwen copy", where: "/train/chat-tuning", place: "Train, Fine-tune a chat model",
