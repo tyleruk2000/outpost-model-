@@ -26,7 +26,12 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   it one disclosure away; the agent-run view sets a model's last reply, its claim,
   beside the basket the shop really holds. Progress (no scores) is kept in the data folder's `courses/`,
   counted and deleted per course under Storage, and cleared by Delete lab data. Each
-  Learning path lesson links to the course lessons on the same ideas. The menu
+  Learning path lesson links to the course lessons on the same ideas. The courses hold
+  18 lessons and 128 steps (35, 41 and 52, counted from `web/src/content/courses/` on
+  7 December 2026). 82 steps are hands-on: a live view of the person's own lab, an
+  answer the lab works out from it, a prediction the lab then shows, a do-it the server
+  checks or a try-it. The other 46 are text with a quiz (choose, several, order, or a
+  fixed number or word): 9, 12 and 25. The menu
   is grouped (Start, Make a model, Look closer, Build with models, Practise and
   reference, Lab) and folds behind a Menu button at 390 px; Train's tabs are in learner
   order. The short lesson run, Fine-tune a saved model and the Microscope choose the
@@ -186,7 +191,7 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
 | Docker | The Outpost recorder (with Ollama); running Python in the Coding laboratory (also `MODELLAB_CODING_RUNNER=1`) |
 | The MiniLM model files, imported by hand | Adapting a pretrained encoder and MiniLM search ([how](knowledge-base-lab.md)) |
 | The Qwen3-0.6B model files, downloaded from the screen when you ask | **Fine-tune a chat model** past its setup step |
-| GPT-2 sources configured by the operator | Local GPT-2 fine-tuning, which also waits for acceptance (below) |
+| GPT-2 sources configured by the operator | Local GPT-2 fine-tuning, which also waits for the owner to activate it (below) |
 | `examples/standard_tools/.venv` | The [standard-tools](standard-tools.md) GPT-2 example outside the app |
 | An Apple or NVIDIA GPU | Training on `mps` or `cuda`; Explore and Chat always run on the CPU |
 
@@ -302,15 +307,17 @@ the code and its tests, not seen.
   adapter kept the old fact, and a fresh adapter trained on snapshot 2 wrote the new one
   in all five measured seeds; the guide gives both.
 - **Courses, what is left.** Reviewed by two second agents (one each for the framework
-  and for the content of courses 2 and 3) and reconciled on 6 December. Course 2's middle
-  lessons (One training step, Gradient descent on your run, Overfitting and held-back
-  text, Fine-tuning and adapters) and course 1's context-window lesson are still mostly
-  text with a quiz: few live views, no do-it. A build's do-its pass on what the lab already
-  holds, so a lab with an older fine-tune, model tree, word search or passed agent run
-  passes them without making new ones. A model run of an agent task needs Ollama with the
-  lab's local-only setting; the reconciling agent took course 3's build with the fixed
-  script only (the second reviewer ran qwen3:1.7b). The finished strip stays on every
-  screen until it is hidden.
+  and for the content of courses 2 and 3) and reconciled on 6 December; two hands-on
+  passes followed on 6 and 7 December (the first is not reviewed by a second agent; see
+  the ledger). 46 of the 128 steps are still text with a quiz: 9 of 35 in "How a
+  language model writes", 12 of 41 in "How a model learns" and 25 of 52 in "From model
+  to assistant", most of them in its first lesson (conversations as text), search by
+  meaning, and prompt injection and workflows. A build's do-its count only what was made
+  since the lesson was first opened, less an hour, except course 3's build step that asks
+  for a saved word search (a saved search has no time). The approval do-it in course 3's
+  injection lesson passes on any passed browser-agent run the lab holds. A model run of
+  an agent task needs Ollama with the lab's local-only setting. The finished strip stays
+  on every screen until it is hidden.
 - **The beginner path, partly done.** "Show less by default" is done only on Train →
   A run of your own (settings, the memory breakdown and code one action away); Agents,
   One step and Storage still show everything. The glossary-at-first-use check
@@ -330,24 +337,26 @@ the code and its tests, not seen.
   about 570 px (`e2e/first-screen.spec.ts`).
 - **Local GPT-2 fine-tuning: accepted against `672f2ad3…` and independently reviewed (confirmed with limits); not activated.**
   The acceptance run of 7 December 2026 (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-07-recipe-v2.md`,
-  evidence in the git-ignored `.evidence/gpt2-acceptance-2026-12-07/`) passed every stage
-  for this identity, including recipe v2's clipping, the probe guard, finishing an
-  interrupted save, an older copy and the deletion refusals. Its independent review
-  (`reacceptance-2026-12-07-recipe-v2-independent-review.md`, 7 December) confirmed it with
-  limits and appended a dated correction to the report. GPT-2 training stays off until the
-  owner activates it with both reports' hashes. Background: the batch of owner-approved
-  changes to source-locked files merged on 7 December 2026 (`finish/locked`) changed the
-  GPT-2 product's source identity from `442880c1…` to
+  SHA-256 `55298f29a0e3473e103d3b13656f18c6207af870ba8b26977b4350f89d9c5eef` with the
+  review's appended correction; evidence in the git-ignored
+  `.evidence/gpt2-acceptance-2026-12-07/`) passed every stage for this identity:
+  recipe v2 (the adapter's gradient clipped to norm 1.0 before each AdamW step, a
+  constant learning rate), the segment probe guard, finishing an interrupted save, the
+  memory, disk and time refusals, an older copy and the deletion refusals. Not shown
+  live: the probe guard refusing an unconfirmed child, the comparison's refusal reasons,
+  a memory stop and a queued changed preparation (unit tests only). Its independent
+  review (`reacceptance-2026-12-07-recipe-v2-independent-review.md`, SHA-256
+  `417b2a4c931aaf1b2cbb6f9836c4d12da34b04c51f8235ddb1197ee6436e7392`, 7 December)
+  recomputed the updates, losses and identity from the saved states and confirmed it with
+  limits. GPT-2 training stays off until the owner activates it with these two hashes
+  ([fine-tune your model](fine-tune-your-model.md)). Background: the batch of
+  owner-approved changes to source-locked files merged on 7 December 2026
+  (`finish/locked`) changed the GPT-2 product's source identity from `442880c1…` to
   `672f2ad3948f6c3b457c5858decc25ffe0a64b274a381a22e73cd35172210346` (`digest` of
-  `runtime/gpt2_product/source-hashes.json`, as the runtime computes it). The acceptance
-  and re-acceptance records in `docs/superpowers/handoff/2026-12-03-local-gpt2/` describe
-  the older identity, and so does the `gpt2_tuning` proof (that lock moved from
-  `b333b3a3…` to `ffeada1e…`). GPT-2 fine-tuning stays off until a new acceptance run on
-  disposable data has been done against `672f2ad3…` and independently reviewed; the owner
-  then activates it. That run must cover recipe v2 (the adapter's gradient clipped to norm
-  1.0 before each AdamW step, a constant learning rate), the segment probe guard, the
-  exec and signal limits, finishing an interrupted save, the specific memory, disk and
-  time refusals, the new deletion kinds and admitting the model again. Copies of GPT-2
+  `runtime/gpt2_product/source-hashes.json`, as the runtime computes it). The older
+  acceptance and re-acceptance records in `docs/superpowers/handoff/2026-12-03-local-gpt2/`
+  describe older identities, and so does the `gpt2_tuning` proof (that lock moved from
+  `b333b3a3…` to `ffeada1e…`); they cannot be cited for activation. Copies of GPT-2
   made by the older code no longer open: the fine-tune page says so and offers **Delete
   this older copy**, and Storage lists them under Other saved records.
 - **Chat lesson identities.** The same batch changed the chat lesson's device check
@@ -370,15 +379,18 @@ the code and its tests, not seen.
   Mac, a new history with an independent review and a new eligibility review. Instead,
   before Stop, each screen says which save Stop keeps and how many completed updates are
   in no save.
-- **The container image** (`lab-9bu`) and sandbox file writes (`lab-hk`).
-- **The next projects**, in the owner's order: Outpost chat through the lab, notes
-  against retrieval and Hub models. Notes against retrieval (learn the notes or look them
-  up) is merged on the lab's own small GPTs; its Qwen arms are built (above). The
-  browser agent is built as a simulated browser over
-  authored pages; a real browser (Playwright, a new download) and any public-internet task
-  are not built. Built and merged on 6 December:
+- **Sandbox file writes.** The embeddings rerun's sandbox blocks the network but not
+  file writes outside the job's folder (`lab-539`). The container image's missing files
+  (`lab-9bu`) were fixed on 6 December.
+- **The owner's list of next projects, 6 December.** Built: thinking models, Outpost
+  chat through the lab (the recorder's context view, case sets and model comparison),
   more data sources (Parquet and JSON tables, Notion export snapshots, the One format
-  lesson), the Engineering patterns tab, the Agents lab and Classic models. Still
+  lesson), the Engineering patterns tab, the Agents lab, Classic models, notes against
+  retrieval (Learn or look up, on the lab's small GPTs and on Qwen3-0.6B), the model tree
+  and the browser agent, as a simulated browser over authored pages; a real browser
+  (Playwright, a new download) and any public-internet task are not built. Not built:
+  using a model from the Hub with its card and example code (SAM 3 as the example,
+  `lab-5rj.4`). Still
   missing from data sources: a count of the bytes actually read from the drive (macOS
   gives no per-process disk counters; see [storage and timing](storage-and-timing.md)),
   and any live link to a notes service (an export is a snapshot, not a sync).
@@ -391,5 +403,8 @@ the code and its tests, not seen.
   page's element numbers (`[3]`) are things in order and labels, not parts of a model,
   and count from 1.
 - **Not seen in a browser by anyone this week:** loading states (too quick to catch),
-  the access page in network mode, anything needing Ollama, Docker, MiniLM, Qwen or
-  GPT-2 files, and a download in progress.
+  the access page in network mode, anything needing Docker, MiniLM or GPT-2 files, a
+  download in progress, and most screens that need Ollama. The exceptions recorded in the
+  ledger: own-example Qwen's prepare, train, compare and export steps on a temporary
+  practice lab (7 December, above), and course 3's build with `qwen3:1.7b` taken by a
+  reviewer (6 December).
