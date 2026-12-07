@@ -656,6 +656,7 @@ def finish_work(tmp_path,monkeypatch,outcomes):
     binding={'run_id':'b'*12,'lineage_revision':'c'*64}
     journal.append('fault-run',binding);journal.append('deadline-observed',{'prefix':{'0':{'revision':'r0'}}})
     journal.append('resource-observed',{});journal.append('corrupt-restored',{'original':{}})
+    journal.append('publication-recovered',{'index_restored_exactly':True})
     posted=[];seen=[]
     def call(method,path,body=None):
         intents=[r['value'] for r in journal.records if r['event']=='finish-continue-intent']

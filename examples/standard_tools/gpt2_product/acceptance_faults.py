@@ -4,8 +4,8 @@ All actions require an existing isolated acceptance workspace and frozen source
 identity. Filesystem faults are explicit, narrow and journalled. No clocks,
 policy, memory-pressure readings or production methods are replaced.
 
-Stages, in order: deadline, resource, corrupt, finish; forced is independent
-(it starts its own run). Each runs once per case; finish may send up to
+Stages, in order: deadline, resource, corrupt, publication, finish; forced is
+independent (it starts its own run). Each runs once per case; finish may send up to
 FINISH_CONTINUES Continues, each journalled, while the previous one ended for its
 time limit or a memory stop having committed more steps.
 
@@ -563,6 +563,7 @@ def require_fresh_stage(journal,stage,active_token=None):
         'deadline':('start-intent','fault-run'),
         'resource':('resource-continue-intent','continue-intent','pad-intent','resource-observed'),
         'corrupt':('corrupt-intent','corrupt-created','corrupt-continue-intent','corrupt-observed','corrupt-restored'),
+        'publication':('publication-intent','publication-pending-created','publication-continue-intent','publication-finish-intent','publication-recovered'),
         'finish':('finish-continue-intent','goal40-observed'),
         'forced':('forced-start-intent','forced-run','forced-pad-intent','forced-observed'),
     }
@@ -810,6 +811,170 @@ def corrupt_case(work):
     work.journal.append('corrupt-restored',{'original':fault.original});work.open()
 
 
+def pending_index(index,operation_raw):
+    """The index the product writes before it copies a step (gpt2_publication.publish_checkpoint):
+    the earlier steps committed, the last step pending with its begin record's digest."""
+    committed=index['committed']
+    if index.get('pending') is not None or len(committed)<2:raise ValueError('A rollback needs a saved update and no pending step')
+    last=committed[-1];begin=json.loads(operation_raw)
+    if begin.get('operation_id')!=last['operation_id'] or begin.get('step')!=last['step']:raise ValueError('Begin record differs from the last step')
+    body={'version':index['version'] if 'version' in index else 1,'run_id':index['run_id'],'identity_revision':index['identity_revision'],
+          'committed':committed[:-1],'pending':{'operation_id':last['operation_id'],'step':last['step'],'begin_revision':_sha(begin)}}
+    return {**body,'revision':_sha(body)}
+
+
+class IndexRollback:
+    """With the server stopped, put back the pending index the product wrote before the copy
+    of the last saved step, leaving that step's folder (begin record, checkpoint and complete
+    record) as it is: the files a stop between the complete record and the final index leave.
+    complete_aside() also moves the complete record out: what a stop before it leaves.
+    On exit the original index is restored, unless the product itself wrote it back."""
+    def __init__(self,folder,archive,check):
+        self.folder_path,self.archive_path,self.check=Path(folder),Path(archive),check
+        self.token=uuid.uuid4().hex;self.folder=self.archive=None;self.outcome=None
+    def _write(self,raw):
+        name='.acceptance-index-'+self.token+'.tmp'
+        fd=os.open(name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=self.folder.fd)
+        with os.fdopen(fd,'wb') as output:output.write(raw);output.flush();os.fsync(output.fileno())
+        os.replace(name,'index.json',src_dir_fd=self.folder.fd,dst_dir_fd=self.folder.fd);os.fsync(self.folder.fd)
+        return _stamp(os.stat('index.json',dir_fd=self.folder.fd,follow_symlinks=False))
+    def __enter__(self):
+        self.check();self.folder=Directory(self.folder_path);self.archive=Directory(self.archive_path)
+        try:
+            self.original=(self.folder_path/'index.json').read_bytes();index=json.loads(self.original)
+            if index.get('pending') is not None or len(index.get('committed',[]))<2:raise ValueError('A rollback needs a saved update and no pending step')
+            self.step=index['committed'][-1]['step']
+            operation=(self.folder_path/f'step_{self.step}'/'.operation.json').read_bytes()
+            self.pending=base.canonical(pending_index(index,operation))
+            fd=os.open('original-index-'+self.token+'.json',os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=self.archive.fd)
+            with os.fdopen(fd,'wb') as output:output.write(self.original);output.flush();os.fsync(output.fileno())
+            self.check();self.folder.recheck();self.archive.recheck()
+            self.written=self._write(self.pending)
+            self.record={'step':self.step,'pending':json.loads(self.pending)['pending'],
+                         'original_index_sha256':hashlib.sha256(self.original).hexdigest(),
+                         'pending_index_sha256':hashlib.sha256(self.pending).hexdigest(),'archive':'original-index-'+self.token+'.json'}
+            return self
+        except BaseException:self._close();raise
+    @contextmanager
+    def complete_aside(self):
+        self.check();name='complete-'+self.token+'.json'
+        with Directory(self.folder_path/f'step_{self.step}') as step:
+            raw=(self.folder_path/f'step_{self.step}'/'.complete.json').read_bytes()
+            os.rename('.complete.json',name,src_dir_fd=step.fd,dst_dir_fd=self.archive.fd);os.fsync(step.fd);os.fsync(self.archive.fd)
+            try:yield
+            finally:
+                self.check();step.recheck();self.archive.recheck()
+                if (self.archive_path/name).read_bytes()!=raw:raise ValueError('Moved complete record changed; retained for review')
+                os.rename(name,'.complete.json',src_dir_fd=self.archive.fd,dst_dir_fd=step.fd);os.fsync(step.fd);os.fsync(self.archive.fd)
+    def _close(self):
+        if self.folder is not None:self.folder.close();self.folder=None
+        if self.archive is not None:self.archive.close();self.archive=None
+    def __exit__(self,*args):
+        try:
+            self.check();self.folder.recheck()
+            current=(self.folder_path/'index.json').read_bytes()
+            node=_stamp(os.stat('index.json',dir_fd=self.folder.fd,follow_symlinks=False))
+            if current==self.original:self.outcome='rewritten_by_product'
+            elif current==self.pending and node==self.written:self._write(self.original);self.outcome='restored'
+            else:raise ValueError('Checkpoint index changed by something else; retained for review')
+            if (self.folder_path/'index.json').read_bytes()!=self.original:raise ValueError('Original index restoration differs')
+        finally:self._close()
+
+
+def refused_continue_ledger(before,after,operation_id):
+    """Continue records its request in the run's intent ledger before it asks the worker to
+    start (gpt2_training.continue_run: "Record before launch"), so a Continue the worker then
+    refuses leaves exactly one new record: its own, as a Continue, and the current one.
+    Anything else in the ledger must be unchanged."""
+    operations=after.get('operations',[])
+    if (set(after)!=set(before) or after.get('version')!=before.get('version') or operations[:-1]!=before.get('operations')
+            or len(operations)!=len(before.get('operations',[]))+1 or after.get('current')!=operation_id):
+        raise ValueError('The refused Continue changed the intent ledger beyond its own record')
+    record=operations[-1]
+    if record.get('kind')!='continue' or record.get('operation_id')!=operation_id:raise ValueError('The new intent record is not this Continue')
+    return record
+
+
+def _publication_continue_refused(work,binding,label):
+    """A Continue the product must refuse while a save is pending: 409, no new work folder,
+    and only its own intent record added."""
+    request={'expected_revision':binding['lineage_revision'],'confirm_private':True,'operation_id':str(uuid.uuid4())}
+    ledger=work.data/'runs'/binding['run_id']/'gpt2/intents.json'
+    before=json.loads(ledger.read_bytes());work_files=work.inventories(binding['run_id'])['work']
+    work.journal.append('publication-continue-intent',{'run_id':binding['run_id'],'request':request,'case':label})
+    refusal=work.api.refused('POST','/api/runs/'+binding['run_id']+'/continue',request,status=409)
+    record=refused_continue_ledger(before,json.loads(ledger.read_bytes()),request['operation_id'])
+    if work.inventories(binding['run_id'])['work']!=work_files:raise ValueError('The refused Continue changed work files')
+    return {'request':request,'refusal':(refusal or {}).get('error'),'intent_record_added':record}
+
+
+def publication_case(work):
+    """A save interrupted at each of the two points that leave something to look at.
+
+    Incomplete: the run's index names the step pending and its complete record is missing.
+    The preview must say 'incomplete', Finish and Continue must be refused, and nothing may
+    be removed. Recoverable: the complete record is there; the preview must say
+    'recoverable', Continue is still refused, Finish must complete exactly that step, and the
+    index the product writes must be byte-for-byte the one it wrote at the real end of that
+    save. The interruption is placed on disk with the server stopped (a kill cannot be timed
+    between two writes); the files are the product's own, only the index is rolled back."""
+    require_fresh_stage(work.journal,'publication',getattr(work,'stage_token',None))
+    binding=work.journal.latest('fault-run');previous=work.journal.latest('corrupt-restored')
+    if binding is None or previous is None or work.journal.latest('publication-recovered') is not None:raise ValueError('Publication stage prerequisites differ')
+    run=work.run(binding['run_id']);work.check_run(run,binding)
+    if run['status'] not in base.TERMINAL:raise ValueError('Stopped/failed run required')
+    prefix=work.prefix(run);step=max(int(key) for key in prefix)
+    folder=work.data/'runs'/run['id']/'gpt2/checkpoints'
+    def files():return {path.name:base.inventory(path) for path in sorted(folder.glob('step_*'))}
+    work.close_server();before=files()
+    def authority():
+        work.check()
+        if work.server.process is not None or not work.server_settled:raise ValueError('Server and native custody must be closed for an index fault')
+    path=base.PREFIX+'/runs/'+run['id']+'/publication';request={'expected_revision':binding['lineage_revision'],'confirm_private':True}
+    fault=IndexRollback(folder,work.case_folder,authority)
+    work.journal.append('publication-intent',{'run_id':run['id'],'step':step,'prefix':prefix,'archive':str(work.case_folder)})
+    observed={}
+    with fault:
+        work.journal.append('publication-pending-created',fault.record)
+        expected={'step':step,'operation_id':fault.record['pending']['operation_id']};finish={**request,**expected}
+        def classified(state):
+            value=work.api.call('POST',path,request)
+            if value.get('state')!=state or (state!='none' and {key:value.get(key) for key in expected}!=expected):
+                raise ValueError(f'The interrupted save was not reported as {state}: {value.get("state")}')
+            return value
+        with fault.complete_aside():
+            try:
+                work.open();inventory=work.inventories(run['id'])
+                preview=classified('incomplete')
+                refusal=work.api.refused('POST',path+'/finish',finish,status=409)
+                saved=work.api.attempt('POST',base.PREFIX+'/runs/'+run['id']+'/saved',{'expected_revision':binding['lineage_revision'],'confirm_private':True})
+                if work.inventories(run['id'])!=inventory:raise ValueError('A preview, read or refused Finish changed intent or work files')
+                continued=_publication_continue_refused(work,binding,'incomplete')
+                observed['incomplete']={'preview':preview,'finish_refusal':(refusal or {}).get('error'),'continue':continued,
+                                        'saved_read':{'status':saved[0],'body':saved[1]}}
+            finally:work.close_server()
+        if files()!=before:raise ValueError('The incomplete save lost or changed a file')
+        work.journal.append('publication-incomplete-observed',observed['incomplete'])
+        try:
+            work.open();inventory=work.inventories(run['id'])
+            preview=classified('recoverable')
+            if work.inventories(run['id'])!=inventory:raise ValueError('A preview changed intent or work files')
+            continued=_publication_continue_refused(work,binding,'recoverable')
+            work.journal.append('publication-finish-intent',finish)
+            finished=work.api.call('POST',path+'/finish',finish)
+            if finished.get('state')!='none':raise ValueError('Finishing the save left something pending')
+            after=classified('none');current=work.prefix(work.run(run['id']))
+            require_prefix(prefix,current)
+            if set(current)!=set(prefix):raise ValueError('Recovered prefix differs')
+            observed['recoverable']={'preview':preview,'continue':continued,'finished':finished,'after':after,'prefix':current}
+        finally:work.close_server()
+    if fault.outcome!='rewritten_by_product':raise ValueError('Finishing did not write the original index back')
+    if files()!=before:raise ValueError('Recovery changed a saved step')
+    work.journal.append('publication-recovered',{**observed,'fault':fault.record,'index_restored_exactly':True,
+        'scope':'Interruption placed on disk with the server stopped by rolling the index back to the pending index the product '
+                'writes before a copy; the step folder is the product\'s own. Not a kill timed between two writes.'})
+
+
 FINISH_CONTINUES=3
 FINISH_RETRYABLE=('gpt2_deadline','gpt2_memory_stopped')
 
@@ -822,6 +987,7 @@ def finish_case(work):
     require_fresh_stage(work.journal,'finish',getattr(work,'stage_token',None))
     binding=work.journal.latest('fault-run');previous=work.journal.latest('corrupt-restored')
     if binding is None or previous is None or work.journal.latest('goal40-observed') is not None:raise ValueError('Restored-base prerequisite or unfinished goal required')
+    if work.journal.latest('publication-recovered') is None:raise ValueError('The publication stage must finish before finish')
     initial=work.journal.latest('deadline-observed')['prefix'];prefix=initial;operations=[]
     for index in range(FINISH_CONTINUES):
         operation=work.continue_run(binding,stage='finish',again=index>0);operations.append(operation)
@@ -848,7 +1014,7 @@ def finish_case(work):
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('stage',choices=['deadline','resource','corrupt','finish','forced','status'])
+    parser.add_argument('stage',choices=['deadline','resource','corrupt','publication','finish','forced','status'])
     for name in ('workspace','installation','python','case','control-run'):parser.add_argument('--'+name,required=True)
     parser.add_argument('--preparation-id');parser.add_argument('--port',type=int,default=8397)
     parser.add_argument('--standard-original',default='/private/tmp/gpt2-fullsize-authored-v3/base')
@@ -863,7 +1029,8 @@ def main(argv=None):
         require_fresh_stage(work.journal,args.stage)
         work.stage_token=uuid.uuid4().hex
         work.journal.append('stage-start',{'stage':args.stage,'attempt_id':work.stage_token});work.open()
-        {'deadline':deadline_case,'resource':resource_case,'corrupt':corrupt_case,'finish':finish_case,'forced':forced_case}[args.stage](work)
+        {'deadline':deadline_case,'resource':resource_case,'corrupt':corrupt_case,'publication':publication_case,
+         'finish':finish_case,'forced':forced_case}[args.stage](work)
         work.journal.append('stage-finished',{'stage':args.stage})
     except BaseException as error:
         work.journal.append('stage-refused',{'stage':args.stage,'exception_type':type(error).__name__});raise

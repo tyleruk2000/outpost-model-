@@ -16,3 +16,6 @@ __pycache__/
 
 # The pinned llama.cpp source the chat export uses (runtime/chat_export/toolchain.json)
 /tools/llama.cpp/
+
+# Acceptance evidence kept locally (workspaces, logs, audits); never committed
+.evidence/
