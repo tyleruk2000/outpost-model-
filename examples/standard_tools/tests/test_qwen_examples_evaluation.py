@@ -2,8 +2,8 @@
 
 No model files, Ollama or network: generation runs against a scripted stand-in model,
 the adapter is attached to a tiny random Qwen3, and the command order is checked with
-a stand-in backend. The real arms run in server/tests/test_qwen_examples_train_real.py
-when MODELLAB_TEST_QWEN_TRAIN=1.
+a stand-in backend. The real arms run in the opt-in
+server/tests/test_qwen_examples_end_to_end_real.py.
 """
 import hashlib
 import json

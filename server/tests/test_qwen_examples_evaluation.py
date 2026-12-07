@@ -1,7 +1,7 @@
 """Own-example held-back comparison without a model or a process: the parent's command
 sequence with a fake child, Stop, the time budget, a changed output, the side-by-side
-rows, provenance on deletion and the switch-off routes. The real arms run in
-test_qwen_examples_train_real.py when MODELLAB_TEST_QWEN_TRAIN=1."""
+rows, provenance on deletion and the switch-off routes. The real arms run in the
+opt-in test_qwen_examples_end_to_end_real.py."""
 import hashlib
 import json
 from types import SimpleNamespace
