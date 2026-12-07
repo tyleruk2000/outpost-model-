@@ -50,13 +50,18 @@ export function guideHeadings(text: string): GuideHeading[] {
 
 // A line that is an ATX heading wherever it stands outside code and HTML blocks.
 const HEADING_LINE = /^ {0,3}#{1,6}(?:[ \t]|$)/;
-// Structure a line-by-line reading would misread: a fence, an HTML block, a setext underline
-// (or "-" break), a reference or footnote definition, or a "#" behind a quote or list marker.
-const OTHER_STRUCTURE = /^ {0,3}(?:```|~~~|<|=+[ \t]*$|-+[ \t]*$|\[[^\]]*\]:)|^(?! {0,3}#{1,6}(?:[ \t]|$))[ \t>*+\-\d.)]*#/m;
+// Structure a line-by-line reading would misread: a fence, an HTML block or a reference or
+// footnote definition (at the start of a line or behind quote and list markers), a setext
+// underline (or "-" break), or a "#" behind a quote or list marker.
+const OTHER_STRUCTURE = /^[ \t>*+\-\d.)]*(?:```|~~~|<|\[[^\]]*\]:)|^ {0,3}(?:=+[ \t]*$|-+[ \t]*$)|^(?! {0,3}#{1,6}(?:[ \t]|$))[ \t>*+\-\d.)]*#/m;
 
-/** Whether outlineHeadings can read this document from its heading lines alone. */
+/**
+ * Whether outlineHeadings can read this document from its heading lines alone. A carriage
+ * return is left to the full parse: a line of "#" alone ended by "\r\n" is an empty heading
+ * there, but not to the line test.
+ */
 export function headingLinesSuffice(text: string): boolean {
-  return !OTHER_STRUCTURE.test(text);
+  return !text.includes("\r") && !OTHER_STRUCTURE.test(text);
 }
 
 /**
