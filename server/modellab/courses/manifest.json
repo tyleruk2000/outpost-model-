@@ -636,6 +636,16 @@
        "check": null
       },
       {
+       "id": "idf",
+       "kind": "fill",
+       "check": null
+      },
+      {
+       "id": "your-words",
+       "kind": "try",
+       "check": null
+      },
+      {
        "id": "repeats",
        "kind": "choose",
        "check": null

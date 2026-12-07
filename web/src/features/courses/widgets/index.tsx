@@ -32,6 +32,7 @@ import { DatasetSize } from "./DatasetSplit";
 import { TwoRuns } from "./TwoRuns";
 import { TreeWidget } from "./LessonTree";
 import { ChatTemplateWidget } from "./ChatTemplate";
+import { WordScoresWidget } from "./WordScores";
 
 export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: {
   widget: Widget; lab: CourseLab | undefined; labState: { pending: boolean; error: unknown; retry: () => void };
@@ -51,6 +52,7 @@ export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: 
     case "ollama": return <OllamaCheck />;
     case "overfit": return <Overfit />;
     case "lesson-tree": return <TreeWidget show={widget.show} />;
+    case "word-scores": return <WordScoresWidget question={widget.question} showIdf={widget.show === "idf"} onRan={onRan} />;
     default: break;
   }
   if (labState.error) return <ErrorState error={labState.error} retry={labState.retry} />;

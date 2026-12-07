@@ -53,5 +53,10 @@
   "count": 1,
   "reason": "view",
   "why": "Shows the previous part of the update already taken. Nothing is sent or saved."
+ },
+ "web/src/features/courses/widgets/WordScores.tsx :: Scorer :: button :: Passage {passage.position} : {excerpt(passage.text)}": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Picks the passage you expect word search to rank first, in the page. Nothing is sent or saved."
  }
 }

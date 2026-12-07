@@ -56,7 +56,9 @@ export type Compute =
   /** The update with the lowest validation loss in the recorded overfitting run (`features/courses/overfitRecording.ts`). */
   | { kind: "recorded-lowest-val" }
   /** r × (inputs + outputs) for the adapted layer the newest model tree (or the recorded one) draws: the numbers B and A hold. */
-  | { kind: "adapter-numbers" };
+  | { kind: "adapter-numbers" }
+  /** The IDF of the word of the saved word search's `question` that the most passages hold (`widgets/WordScores.tsx` `idfWord`), from that search's counts. */
+  | { kind: "bm25-idf"; question: string };
 
 export type Answer =
   | { kind: "number"; value: number; tolerance: number; unit?: string; fact?: FactId }
@@ -178,7 +180,9 @@ export type Widget =
   /** The newest model tree (or, with none, the recorded one): what it was grown from (`model`), or the adapter's change to one real layer with its shape and rank (`layer`). */
   | { kind: "lesson-tree"; show: "model" | "layer" }
   /** The person's own system line and message laid out as the lab's chat lays them out for the newest run, with every token's ID. */
-  | { kind: "chat-template" };
+  | { kind: "chat-template" }
+  /** The person's own question scored by the knowledge-base lab's BM25 word by word on the snapshot their saved search for `question` used; with `show: "idf"`, the counts one word's IDF is worked out from. */
+  | { kind: "word-scores"; question: string; show?: "idf" };
 
 /** An outside document a step quotes or relies on, linked from the step. */
 export interface Source {

@@ -10,6 +10,8 @@ import { schedulePoints } from "./widgets/Schedule";
 import { lossAnswer, trainingRun } from "./runLosses";
 import { agentElement } from "./assistantReveals";
 import { readLessonTree, treeSource } from "./widgets/LessonTree";
+import { findSearch } from "./assistantData";
+import { idfOf, idfWord } from "./widgets/WordScores";
 
 /** Computations read from the newest run rather than the tokeniser. */
 const RUN_KINDS = new Set<Compute["kind"]>(["context-length", "ln-v-minus-val", "val-train-gap", "chance-from-val", "out-of-window", "embedding-width", "lr-peak-step"]);
@@ -18,7 +20,7 @@ export type Need = "tokeniser" | "run";
 
 /** What of the person's own lab a computation reads; null for one read from the lab's own authored material. */
 export function needOf(compute: Compute): Need | null {
-  if (compute.kind === "agent-element" || compute.kind === "recorded-lowest-val" || compute.kind === "adapter-numbers") return null;
+  if (compute.kind === "agent-element" || compute.kind === "recorded-lowest-val" || compute.kind === "adapter-numbers" || compute.kind === "bm25-idf") return null;
   return RUN_KINDS.has(compute.kind) ? "run" : "tokeniser";
 }
 
@@ -26,6 +28,12 @@ export async function computeAnswer(compute: Compute, lab: CourseLab, signal?: A
   const { tokeniser, run } = lab;
   if (compute.kind === "agent-element") return agentElement(compute.page, compute.text, signal);
   if (compute.kind === "recorded-lowest-val") return { value: lowestValidation(), source: "the recorded overfitting run" };
+  if (compute.kind === "bm25-idf") {
+    const found = await findSearch(compute.question, signal);
+    const word = found ? idfWord(found.search, found.snapshot) : null;
+    if (!found || !word) throw new Error(found ? "Your snapshot's passages hold no words." : `You have no saved word search for “${compute.question}” yet. Go back to the step that makes it, then come back.`);
+    return { value: idfOf(word.passages, word.document_frequency), source: `“${word.term}”, in ${word.document_frequency} of the ${word.passages} passages of ${word.fromQuestion ? "your saved search" : "your snapshot"}` };
+  }
   if (compute.kind === "adapter-numbers") {
     const lesson = await readLessonTree(signal);
     const [outputs, inputs] = lesson.tree.layer.shape;

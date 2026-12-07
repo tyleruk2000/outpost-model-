@@ -5,7 +5,7 @@
  * beside the basket it left.
  */
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -95,5 +95,92 @@ describe("the agent-run widget", () => {
     expect(await within(newest).findByText("1 × Basil seeds")).toBeVisible();
     expect(within(newest).getByText("The script reported")).toBeVisible();
     expect(screen.getByRole("link", { name: "Open the model's run in the Agents lab" })).toHaveAttribute("href", "/agents/browser?run=r2");
+  });
+});
+
+describe("word search, word by word", () => {
+  const catalogue = { snapshots: { items: [], next: null }, comparisons: { items: [], next: null }, limits: {},
+    searches: { items: [{ id: "a".repeat(32), retrieval_kind: "bm25" }], next: null } };
+  const search = { id: "a".repeat(32), question: "Where is the torch?", snapshot_id: "b".repeat(32), candidate_count: 4, selected_chunk_ids: ["c1"],
+    candidates: [], query_terms: [{ term: "where", query_count: 1, document_frequency: 3, idf: Math.log1p(1.5 / 3.5) }, { term: "torch", query_count: 1, document_frequency: 1, idf: Math.log1p(3.5 / 1.5) }, { term: "is", query_count: 1, document_frequency: 3, idf: Math.log1p(1.5 / 3.5) }] };
+  const snapshot = { id: "b".repeat(32), private: false, dataset: { name: "Torch notes" }, chunks: [1, 2, 3, 4].map(n => ({ id: `c${n}`, text: `Passage ${n} text.` })),
+    lexical: { chunk_count: 4, document_frequencies: [["a", 2], ["lamp", 1], ["the", 4]] } };
+  const passage = (id: string, rank: number, position: number, words: { term: string; count: number; score: number }[]) =>
+    ({ chunk_id: id, rank, position, text: `The text of passage ${position}.`, length: 6, length_correction: 1.2, words, score: words.reduce((sum, word) => sum + word.score, 0) });
+  const scores = (top: ReturnType<typeof passage>[]) => ({ snapshot_id: "b".repeat(32), dataset: "Torch notes", private: false, k1: 1.2, b: 0.75, passages: 4, average_length: 6,
+    terms: search.query_terms, ranked: top.length, top });
+  const first = scores([passage("c3", 1, 3, [{ term: "torch", count: 1, score: 1.2 }, { term: "where", count: 1, score: 0.3 }]), passage("c1", 2, 1, [{ term: "where", count: 2, score: 0.5 }]), passage("c4", 3, 4, [{ term: "is", count: 1, score: 0.3 }])]);
+  const second = scores([passage("c1", 1, 1, [{ term: "where", count: 2, score: 0.5 }]), passage("c4", 2, 4, [{ term: "is", count: 1, score: 0.3 }])]);
+  const routes = (sent: string[]) => ({ "/api/knowledge?limit=50": { body: catalogue }, [`/api/knowledge/searches/${"a".repeat(32)}`]: { body: search },
+    [`/api/knowledge/snapshots/${"b".repeat(32)}`]: { body: snapshot },
+    "POST /api/courses/word-scores": (init?: RequestInit) => { const body = JSON.parse(String(init!.body)); sent.push(body.query); return { body: body.query.includes("torch") ? first : second }; } });
+
+  it("scores only when asked, takes a prediction, splits each score into its words, then moves the ranking for one changed word", async () => {
+    const { WordScoresWidget } = await import("./widgets/WordScores");
+    const user = userEvent.setup();
+    const sent: string[] = [];
+    let ran = 0;
+    fakeFetch(routes(sent));
+    draw(<WordScoresWidget question="Where is the torch?" onRan={() => { ran += 1; }} />);
+    const score = await screen.findByRole("button", { name: "Score the passages" });
+    expectEveryControlExplained();
+    expect(sent).toEqual([]);
+    await user.click(score);
+    expect(sent).toEqual(["Where is the torch?"]);
+    const choices = await screen.findByRole("group", { name: "Passages: choose the one you expect first" });
+    // In the order they come in the notes, so the order gives nothing away.
+    expect(within(choices).getAllByRole("button").map(button => button.textContent)).toEqual(["○Passage 1: The text of passage 1.", "○Passage 3: The text of passage 3.", "○Passage 4: The text of passage 4."]);
+    await user.click(within(choices).getByRole("button", { name: /Passage 1:/ }));
+    await user.click(screen.getByRole("button", { name: "Show the ranking" }));
+    expect(ran).toBe(1);
+    expect(screen.getByRole("group", { name: "Passage 3 ranks first" })).toHaveTextContent("You picked passage 1, which ranks 2.");
+    expect(screen.getByRole("list", { name: "Each word's part of passage 3's score" })).toHaveTextContent("“torch” × 11.200");
+    expect(screen.getByText(/^“torch” in passage 3:/)).toHaveTextContent("“torch” in passage 3: IDF 1.204 × 1 × (1.2 + 1) ÷ (1 + 1.200) = 1.200");
+    const changed = screen.getByRole("textbox", { name: "Change one word" });
+    await user.clear(changed);
+    await user.type(changed, "Where is the lamp?");
+    await user.click(screen.getByRole("button", { name: "Score again" }));
+    const moved = await screen.findByRole("list", { name: "The best passages now, with their rank before" });
+    expect(within(moved).getAllByRole("listitem").map(item => item.textContent?.split(" (")[0])).toEqual(["Passage 1, score 0.500: rank 1, was 2", "Passage 4, score 0.300: rank 2, was 3"]);
+  });
+
+  it("shows the counts one word's IDF is worked out from: the word the most passages hold", async () => {
+    const { WordScoresWidget, idfWord, idfOf } = await import("./widgets/WordScores");
+    fakeFetch(routes([]));
+    draw(<WordScoresWidget question="Where is the torch?" showIdf onRan={() => undefined} />);
+    expect(await screen.findByText("where")).toBeVisible();
+    expect(screen.getByText("Passages that hold it, n").nextSibling).toHaveTextContent("3");
+    // The step's computed answer is that word's IDF, worked out from the same counts.
+    const { computeAnswer } = await import("./compute");
+    expect(await computeAnswer({ kind: "bm25-idf", question: "Where is the torch?" }, {} as never)).toEqual({ value: idfOf(4, 3), source: "“where”, in 3 of the 4 passages of your saved search" });
+    // The first of the words held by the most passages, and the same IDF the search recorded.
+    const word = idfWord(search as never, snapshot as never)!;
+    expect(word).toEqual({ term: "where", document_frequency: 3, passages: 4, fromQuestion: true });
+    expect(idfOf(4, 3)).toBeCloseTo(search.query_terms[0]!.idf, 12);
+  });
+
+  it("works from the snapshot's most common word when no word of the question is in any passage", async () => {
+    const { WordScoresWidget } = await import("./widgets/WordScores");
+    const unmatched = { ...search, query_terms: search.query_terms.map(term => ({ ...term, document_frequency: 0 })) };
+    fakeFetch({ ...routes([]), [`/api/knowledge/searches/${"a".repeat(32)}`]: { body: unmatched } });
+    draw(<WordScoresWidget question="Where is the torch?" showIdf onRan={() => undefined} />);
+    expect(await screen.findByText("the")).toBeVisible();
+    expect(screen.getByText(/^No word of your saved search's question is in any passage/)).toBeVisible();
+    const { computeAnswer } = await import("./compute");
+    const { idfOf } = await import("./widgets/WordScores");
+    expect(await computeAnswer({ kind: "bm25-idf", question: "Where is the torch?" }, {} as never)).toEqual({ value: idfOf(4, 4), source: "“the”, in 4 of the 4 passages of your snapshot" });
+  });
+
+  it("says why it scores nothing for a private snapshot, and when no passage holds a word", async () => {
+    const { WordScoresWidget } = await import("./widgets/WordScores");
+    fakeFetch({ ...routes([]), [`/api/knowledge/snapshots/${"b".repeat(32)}`]: { body: { ...snapshot, private: true } } });
+    draw(<WordScoresWidget question="Where is the torch?" onRan={() => undefined} />);
+    expect(await screen.findByText(/made from private data, so this step does not score it/)).toBeVisible();
+    cleanup();
+    fakeFetch({ ...routes([]), "POST /api/courses/word-scores": { body: scores([]) } });
+    draw(<WordScoresWidget question="Where is the torch?" onRan={() => undefined} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Score the passages" }));
+    expect(await screen.findByText("No passage holds any word of “Where is the torch?”, so word search ranks nothing: every passage scores 0.")).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: "Change one word" })).toBeNull();
   });
 });

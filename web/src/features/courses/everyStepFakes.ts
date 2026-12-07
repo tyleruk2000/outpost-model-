@@ -79,7 +79,7 @@ export const EVERY_STEP_FAKES: Routes = {
   "/api/knowledge?limit=50": { body: { snapshots: { items: [], next: null }, comparisons: { items: [], next: null }, limits: {},
     searches: { items: [{ id: "e".repeat(32), retrieval_kind: "bm25", snapshot_id: "f".repeat(32), candidate_count: 2, selected_count: 1 }], next: null } } },
   [`/api/knowledge/searches/${"e".repeat(32)}`]: { body: FAKE_SEARCH },
-  [`/api/knowledge/snapshots/${"f".repeat(32)}`]: { body: { id: "f".repeat(32), chunks: [{ id: "c1", text: "About four litres per person per day." }] } },
+  [`/api/knowledge/snapshots/${"f".repeat(32)}`]: { body: { id: "f".repeat(32), private: false, dataset: { name: "Built-in sample" }, chunks: [{ id: "c1", text: "About four litres per person per day." }, { id: "c2", text: "Keep it cool." }] } },
 };
 
 // Every do-it and checklist line answers "not yet", as a lab that has not done it would.

@@ -267,6 +267,64 @@
    "undo": "Nothing to undo: it only reads the tokeniser.",
    "connectsOut": false,
    "source": "web/src/features/courses/widgets/ChatTemplate.tsx ChatTemplateWidget; server/modellab/courses/routes.py chat_script"
+  },
+  "courses.words.query": {
+   "kind": "setting",
+   "label": "Your question",
+   "short": "The question the knowledge-base lab's word search scores your passages for. Score the passages sends it.",
+   "choices": [
+    [
+     "Any text",
+     "1 to 200 characters. Only its words count: letters and numbers, with capitals and accents folded as the lab's search folds them."
+    ]
+   ],
+   "defaultValue": "How much water per person per day?",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the question of the lesson's saved search.",
+   "range": "1 to 200 characters. Score the passages stays unavailable while it is empty.",
+   "term": "BM25",
+   "notMeasured": "Your own text, scored by the lab's word search; nothing is saved.",
+   "source": "web/src/features/courses/widgets/WordScores.tsx Scorer; server/modellab/courses/routes.py word_scores"
+  },
+  "courses.words.score": {
+   "kind": "action",
+   "label": "Score the passages",
+   "does": "Asks the lab to score every passage of your snapshot for your question with the knowledge-base lab's own word search (BM25), and shows the best passages with each word's part of their score. Nothing is saved.",
+   "undo": "Nothing to undo: it only reads the snapshot.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/WordScores.tsx Scorer; server/modellab/courses/routes.py word_scores; server/modellab/knowledge/lexical.py rank_bm25"
+  },
+  "courses.words.reveal": {
+   "kind": "action",
+   "label": "Show the ranking",
+   "does": "Keeps the passage you picked, then shows which passage ranks first and each word's part of the best passages' scores. Completes the step in your course progress.",
+   "undo": "Score the passages again to pick again.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/WordScores.tsx Ranking; web/src/features/courses/StepView.tsx onRan"
+  },
+  "courses.words.changed": {
+   "kind": "setting",
+   "label": "Change one word",
+   "short": "Your question with one word changed. Score again scores it on the same passages, to see the ranking move.",
+   "choices": [
+    [
+     "Any text",
+     "1 to 200 characters."
+    ]
+   ],
+   "defaultValue": "Your question as you scored it",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: it starts as your question so that you change only one word.",
+   "range": "1 to 200 characters. Score again stays unavailable while it is empty.",
+   "term": "BM25",
+   "notMeasured": "Your own text, scored by the lab's word search; nothing is saved.",
+   "source": "web/src/features/courses/widgets/WordScores.tsx Scorer"
+  },
+  "courses.words.rescore": {
+   "kind": "action",
+   "label": "Score again",
+   "does": "Scores the changed question on the same passages and lists the best of them with the rank each had before. Nothing is saved.",
+   "undo": "Nothing to undo: change the word back and score again.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/WordScores.tsx Moved; server/modellab/courses/routes.py word_scores"
   }
  }
 }
