@@ -135,7 +135,8 @@ TOP_PASSAGES = 5  # how many of the best passages a word search shows, word by w
 class WordScoresRequest(BaseModel):
     """A question scored against one knowledge-base snapshot by its own word search."""
 
-    model_config = ConfigDict(extra="forbid")
+    # Strict, as the knowledge-base lab's own search: only a real `true` confirms private data.
+    model_config = ConfigDict(extra="forbid", strict=True)
     snapshot_id: str = Field(pattern="^[0-9a-f]{32}$")
     query: str = Field(min_length=1, max_length=200)
     confirm_private: bool = False

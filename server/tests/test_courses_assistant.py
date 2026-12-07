@@ -280,3 +280,34 @@ def test_check_encoder_ready(lab):
     result = run_check(lab, "encoder_ready")
     assert result == {"passed": True, "says": "Found a scratch encoder trained 1 update, saved at update 1.",
                       "found": {"kind": "run", "id": run_id, "step": 1}}
+
+
+def test_meaning_scores_need_confirming_for_a_private_snapshot_or_encoder(lab, monkeypatch):
+    from test_knowledge_retrieval import _saved_encoder
+
+    snapshot_id = snapshot(lab)
+    url = "/api/courses/meaning-scores"
+    # A private encoder: refused by the server unless confirmed, whatever the page shows.
+    private_run = _saved_encoder(lab, private=True)
+    body = {"snapshot_id": snapshot_id, "query": "water", "run_id": private_run, "step": 1}
+    refused = lab.client.post(url, json=body)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (409, "embedding_private_confirmation")
+    assert lab.client.post(url, json={**body, "confirm_private": True}).status_code == 200
+    # A private snapshot.
+    public_run = _saved_encoder(lab)
+    saved = lab.app.state.knowledge.store.load("snapshots", snapshot_id)
+    monkeypatch.setattr(lab.app.state.knowledge.store, "load", lambda collection, identifier: saved.model_copy(update={"private": True}))
+    body = {**body, "run_id": public_run}
+    refused = lab.client.post(url, json=body)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (403, "knowledge_private_confirmation")
+    assert lab.client.post(url, json={**body, "confirm_private": True}).status_code == 200
+
+
+def test_word_and_meaning_scores_take_only_a_real_true_as_confirmation(lab):
+    snapshot_id = snapshot(lab)
+    for loose in (1, "true", "yes"):
+        made = lab.client.post("/api/courses/word-scores", json={"snapshot_id": snapshot_id, "query": "water", "confirm_private": loose})
+        assert made.status_code == 422, (loose, made.text)
+        made = lab.client.post("/api/courses/meaning-scores", json={"snapshot_id": snapshot_id, "query": "water", "run_id": "a" * 12, "step": 1, "confirm_private": loose})
+        assert made.status_code == 422, (loose, made.text)
+    assert lab.client.post("/api/courses/meaning-scores", json={"snapshot_id": snapshot_id, "query": "water", "run_id": "a" * 12, "step": "1"}).status_code == 422
