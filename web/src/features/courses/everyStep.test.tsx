@@ -6,7 +6,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { appRoutes } from "../../app/routes";
 import { COURSES } from "../../content/courses";
 import { lessonsOf } from "../../content/courses/types";
@@ -16,6 +16,15 @@ import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { testQueryClient } from "../../test/render";
 import { EVERY_STEP_FAKES } from "./everyStepFakes";
 
+// The lesson screen is a lazy route and glossary links load the glossary on demand. Under
+// Vitest the first load of each transforms and evaluates its module graph in this worker
+// (about 0.35 s here, alone), which was charged to the first step's one-second wait for its
+// heading and failed it under a full parallel run. Loading both once here keeps each step's
+// wait for what the screen itself does.
+beforeAll(async () => {
+  await import("./LessonScreen");
+  await import("../guides/guideGlossary");
+});
 beforeEach(() => {
   fakeEventSource();
   localStorage.clear();
