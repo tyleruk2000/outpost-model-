@@ -165,6 +165,56 @@ def test_a_case_without_an_outpost_rule_is_left_for_the_person_to_grade(chat):
     assert cleared.json() == {}
 
 
+@pytest.mark.parametrize("warm_up", [False, True])
+def test_stopping_the_final_stream_saves_a_stopped_comparison_and_earlier_results(chat, warm_up):
+    """Cancellation of the last case must not fall through to a completed comparison."""
+    lab, fake = chat
+    received, release = threading.Event(), threading.Event()
+    first = b'{"message":{"content":"A partial answer"}}\n'
+    last = b'{"done":true,"done_reason":"stop"}\n'
+
+    class InterruptedReply(httpx.SyncByteStream):
+        def __iter__(self):
+            yield first
+            received.set()  # The real stream reader has consumed the first text.
+            assert release.wait(5), "the test did not release the reply"
+            yield last
+
+    chats = 0
+
+    def transport(request):
+        nonlocal chats
+        if request.url.path == "/api/chat" and json.loads(request.content).get("messages"):
+            chats += 1
+            if chats == 2:
+                return httpx.Response(200, stream=InterruptedReply(),
+                                      headers={"Content-Type": "application/x-ndjson"})
+        return fake(request)
+
+    lab.app.state.outpost_chat.transport = httpx.MockTransport(transport)
+    set_id = make_set(lab, ("desk", "cup"))
+    started = lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs",
+                              json={"models": ["qwen3:0.6b"], "warm_up": warm_up})
+    assert started.status_code == 202, started.text
+    run_id = started.json()["id"]
+    try:
+        assert received.wait(5), "the final response did not start"
+        stopped = lab.client.post(f"/api/outpost-chat/runs/{run_id}/stop")
+        assert stopped.status_code == 200 and stopped.json()["state"] == "stopping"
+    finally:
+        release.set()
+    record = wait(lab, run_id)
+    assert record["state"] == "stopped"
+    assert record["progress"]["state"] == "stopped"
+    assert [result["state"] for result in record["results"]] == ["complete", "stopped"]
+    assert record["results"][0]["reply"]["content"] == MODELS["qwen3:0.6b"]
+    assert record["results"][1]["reply"]["content"] == "A partial answer"
+    assert record["results"][1]["reply"]["done"] is False
+    assert record["error"] is None
+    evidence = lab.client.get(f"/api/outpost-chat/runs/{run_id}/evidence/2/response")
+    assert evidence.content == first + last
+
+
 def test_a_missing_model_or_a_stopped_ollama_is_said_plainly(chat):
     lab, fake = chat
     set_id = lab.client.post("/api/outpost-chat/sets", json={"name": "Desk", "turns": [

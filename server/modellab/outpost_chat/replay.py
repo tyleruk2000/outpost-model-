@@ -329,6 +329,10 @@ class OutpostChat:
                     store.save_run(self.data_dir, record)
                     with self._lock:
                         self._active["done"] += 1
+                    # A stop during the final stream has no next case to catch it.
+                    # Keep the partial reply and its bytes, then settle as stopped.
+                    if self._stop.is_set():
+                        raise InterruptedError
                 model["memory"] = self._memory(model["name"])
             record["state"] = "complete"
         except InterruptedError:
