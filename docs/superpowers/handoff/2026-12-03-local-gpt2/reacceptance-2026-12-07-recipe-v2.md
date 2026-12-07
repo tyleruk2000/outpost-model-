@@ -228,3 +228,28 @@ left in place.
 Follow "Turn local GPT-2 training on" in `docs/fine-tune-your-model.md` with the values the
 identity command prints (they should equal the table above), this report's SHA-256 and its
 independent review's. Not before that review.
+
+## Correction note, 7 December 2026 (independent review)
+
+Added by the independent reviewer after the report was committed in 6e3e4a15 with SHA-256
+`217845fc98396d0c2f1d8c8a952cf99f84d142c74b1186434250563b410e5efa`. Nothing above was edited.
+See `reacceptance-2026-12-07-recipe-v2-independent-review.md`.
+
+- **Wrong hash in the results table ("Interrupted save: recoverable").** `20dc…` is the
+  original index of attempt 1 (workspace `mzauxrml`, `original-index-c4b447fd….json`,
+  `20dc8d48d4745fd0fa650bc39e52cc1b84350434381e1835c7374a8555289d6d`), which the runner put
+  back itself when that attempt stopped. In the accepted run (`_q3vblxy`) the product's
+  Finish wrote back the original index
+  `c5925c194277bab99db862dd9972b9bd5874277b1273d430eebcc73837c4af36`
+  (`original-index-38eca845….json`) byte for byte. The claim stands; the hash was wrong.
+- **Profiles.** The runner checked the 69 profiles recorded by the end of the main stage.
+  The main workspace holds 115 (the fault stages added 46). The reviewer checked all 115,
+  and all 210 in the six workspaces, with the tightened check in f736f0c3: all pass. The
+  check the run used would not have refused a later rule that widened network, exec or
+  signal (fixed in f736f0c3).
+- **Segment evidence.** Besides the 57 steps named, the fault run (41) and the forced run (2)
+  in the main workspace also carry segment evidence v2 with all three refusals; 169 committed
+  steps in all across the workspaces.
+- **Storage refusal.** The pad is a sparse file (1 GiB + 1 B apparent, 0 B allocated). The
+  refusal is the product's 1 GiB working-file limit, which counts apparent size; it is not
+  real disk pressure.
