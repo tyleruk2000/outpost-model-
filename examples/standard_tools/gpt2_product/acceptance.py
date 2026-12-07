@@ -805,8 +805,10 @@ def execute_upgrade(args):
                 'dataset_id':spare_dataset['id'],'expected_dataset_revision':spare_dataset['fingerprint']})
             run=start_run(api,prepared,3)
             busy={'status_before':_run_slot_held(api,run['id'])}
-            busy['preparation']=deletion_refused(api,'gpt2-preparation',spare['preparation_id'],reason='working',code='deletion_busy')
-            busy['copy']=deletion_refused(api,'gpt2-copy',asset['asset_id'],reason='working',code='deletion_busy')
+            # Confirm first takes the heavy model slot (deletion_model_kinds._custody); while the
+            # run holds it the slot's own refusal comes back (training/auxiliary.py: training_busy).
+            busy['preparation']=deletion_refused(api,'gpt2-preparation',spare['preparation_id'],reason='working',code='training_busy')
+            busy['copy']=deletion_refused(api,'gpt2-copy',asset['asset_id'],reason='working',code='training_busy')
             busy['status_after']=_run_slot_held(api,run['id']);result['refused_while_in_use']=busy
             finished=wait_run(api,run['id']);require_goal(finished,3)
             result['refused_while_named']={
