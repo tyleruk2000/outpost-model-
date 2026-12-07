@@ -244,7 +244,7 @@ deleted on Storage, under Own-examples exports, and never while a step writes in
 ## Measured from authoring to a checked GGUF file
 
 On this lab's development Mac (Apple M2 Max, 32 GiB, macOS 15.6.1, CPU) on
-7 December 2026, `server/tests/test_qwen_examples_end_to_end_real.py`
+6 December 2026, `server/tests/test_qwen_examples_end_to_end_real.py`
 (`MODELLAB_TEST_QWEN_TRAIN=1`, with `MODELLAB_TEST_QWEN_BUNDLE` and the llama.cpp
 checkout) ran the whole path through the page's own routes in a temporary practice lab,
 twice, with the five authored rows above (two training rows, three held-back rows).

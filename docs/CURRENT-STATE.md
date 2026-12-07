@@ -146,7 +146,7 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   lesson's recipe, measured at 42.6 seconds on this Mac), then a comparison of the base
   and the adapter on the held-back rows (two sandboxed processes, replies side by side,
   no grading) and the same export as the chat lesson's on the run's last save. Run end to
-  end on this Mac on 7 December 2026 in a temporary practice lab: training 42.7 s,
+  end on this Mac on 6 December 2026 in a temporary practice lab: training 42.7 s,
   comparison 45.5–59.9 s, merge, convert and the reference check about 80–100 s together,
   all checks passed, Import not pressed ([own chat examples for Qwen](own-qwen-examples.md)).
   A stopped run cannot be continued.
@@ -272,7 +272,7 @@ the code and its tests, not seen.
   made. The converter's sandbox is macOS-only. Ollama's token IDs were compared by count
   only. A moved llama.cpp checkout keeps passing the toolchain check, but its reference
   reader must be rebuilt (its build records the old folder); it was rebuilt in
-  `tools/llama.cpp` on 6 December and ran the reference check from the app on 7 December.
+  `tools/llama.cpp` on 6 December and ran the reference check from the app the same day.
 - **Deletion, not done yet.** A confirmed removal cut short is finished at the next
   start, or by the next confirmation (`deletion.sweep`); a preview changes nothing. Now on the shared preview and confirmation: one agents lab
   run of any kind (kept while its batch goes, or while a durable copy names it), one
