@@ -9,6 +9,11 @@ from typing import Literal
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from modellab.chat.routes import Message, check_conversation, script_with_system
+from modellab.datasets.provenance import require_private_training_confirmation
+from modellab.tokenisers.store import read_ready_tokeniser
+from modellab.training.runs import RunStore
+
 from modellab.errors import LabError
 
 from . import checks, manifest, progress
@@ -82,3 +87,35 @@ def record_step(course_id: str, body: StepResult, request: Request) -> dict:
 def check_step(course_id: str, lesson_id: str, step_id: str, request: Request, item: int | None = None) -> dict:
     """Run a do-it step's check (or line `item` of its checklist) against what the lab holds now. Records nothing."""
     return _check(request, course_id, lesson_id, step_id, item)
+
+
+class ScriptRequest(BaseModel):
+    """A system line and one message, laid out as the lab's chat lays them out for a run."""
+
+    model_config = ConfigDict(extra="forbid")
+    run_id: str = Field(pattern="^[0-9a-f]{12}$")
+    system: str = Field(default="", max_length=200)
+    message: str = Field(min_length=1, max_length=200)
+
+
+@router.post("/chat-script")
+def chat_script(body: ScriptRequest, request: Request) -> dict:
+    """The exact script the lab's chat (and its chat API, for a system message) gives the
+    run for a system line and one message, with each token's id and text, and which
+    tokens are which line: `chat.routes.script_with_system`, with the run's own tokeniser.
+    Only tokenises: no model is loaded or run, and nothing is saved.
+    """
+    data_dir = request.app.state.data_dir
+    run = RunStore(data_dir).get(body.run_id, measure=False)
+    # A private run's pieces come from private text: shown only where the person confirms it.
+    require_private_training_confirmation(run.config)
+    tokeniser_id = run.config.get("tokeniser_id")
+    if run.kind != "gpt" or not tokeniser_id:
+        raise LabError("course_script_unavailable", "This run has no tokeniser of its own to lay a chat out with.",
+                       "Choose a GPT run trained in the lab.", status=422)
+    tokeniser = read_ready_tokeniser(data_dir, str(tokeniser_id)).tokeniser
+    messages = [Message(role="you", text=body.message)]
+    check_conversation(messages)
+    prompt, ids, segments = script_with_system(tokeniser, tokeniser.vocab_size, messages, [body.system])
+    return {"run_id": run.id, "prompt": prompt, "tokens": [{"id": id_, "text": tokeniser.token_text(id_)} for id_ in ids],
+            "segments": segments}

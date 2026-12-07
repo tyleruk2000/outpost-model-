@@ -566,8 +566,8 @@
        "check": null
       },
       {
-       "id": "one-line",
-       "kind": "choose",
+       "id": "your-script",
+       "kind": "predict",
        "check": null
       },
       {

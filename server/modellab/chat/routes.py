@@ -398,6 +398,31 @@ def check_conversation(messages: list[Message]) -> None:
         raise LabError("empty_prompt", "Your message is empty.", "Type a message for the model to answer.")
 
 
+def script_with_system(
+    tokeniser: Tokeniser, vocab_size: int, messages: list[Message], system: list[str] | None = None
+) -> tuple[str, list[int], list[Segment]]:
+    """The script `chat_prompt_ids` lays out, with each non-blank `system` text before it
+    on a plain line of its own: the prompt as text, its token ids and its segments (each
+    system line, each message, then the cue). Each system line is encoded on its own, so
+    the conversation's ids are the same with or without them; only their places move.
+    """
+    prompt, ids, segments = chat_prompt_ids(tokeniser, vocab_size, messages)
+    preamble = "".join(f"{_one_line(text)}\n" for text in system or [] if text.strip())
+    if not preamble:
+        return prompt, ids, segments
+    before: list[Segment] = []
+    before_ids: list[int] = []
+    for turn, text in enumerate(system or []):
+        if text.strip():
+            line_ids = tokeniser.encode(f"{_one_line(text)}\n")
+            before_ids += line_ids
+            _segment(before, "system", turn, len(line_ids))
+    # The conversation's segments now start after the system lines.
+    shift = len(before_ids)
+    segments = before + [{**segment, "start": segment["start"] + shift} for segment in segments]
+    return preamble + prompt, before_ids + ids, segments
+
+
 def prepare_chat(
     request: Request, options: GenerateOptions, messages: list[Message], system: list[str] | None = None,
     *, measurement: ReplyMeasurement | None = None,
@@ -416,19 +441,7 @@ def prepare_chat(
     check_conversation(messages)
     preamble = "".join(f"{_one_line(text)}\n" for text in system or [] if text.strip())
     adapter, _ = _prepare(request, options, preamble + chat_prompt(messages), measurement=measurement)
-    prompt, ids, segments = chat_prompt_ids(adapter.tokeniser, adapter.describe()["vocab_size"], messages)
-    if preamble:
-        before: list[Segment] = []
-        before_ids: list[int] = []
-        for turn, text in enumerate(system or []):
-            if text.strip():
-                line_ids = adapter.tokeniser.encode(f"{_one_line(text)}\n")
-                before_ids += line_ids
-                _segment(before, "system", turn, len(line_ids))
-        # The conversation's segments now start after the system lines.
-        shift = len(before_ids)
-        segments = before + [{**segment, "start": segment["start"] + shift} for segment in segments]
-        prompt, ids = preamble + prompt, before_ids + ids
+    prompt, ids, segments = script_with_system(adapter.tokeniser, adapter.describe()["vocab_size"], messages, system)
     if measurement:
         measurement.token_preparation_ms = milliseconds(monotonic_ns() - started) - measurement.model_load_ms
     return adapter, prompt, ids, segments

@@ -98,18 +98,24 @@ export const assistantCourse = {
               },
             },
             {
-              id: "one-line",
-              title: "One message, one line",
-              text: ["The lab's chat ends a reply as soon as the model writes a new line."],
+              id: "your-script",
+              title: "Your own lines, as your model reads them",
+              text: [
+                "The lab's chat API puts a system message on a plain line before the conversation. Each of your messages is a line that starts “You:”, each reply one that starts “Model:”, and the script ends with “Model:”, where the next reply begins. A line break inside a message becomes a space.",
+                "Type your own lines and see the exact text and the token IDs your model would read.",
+              ],
+              widget: { kind: "chat-template" },
               exercise: {
-                kind: "choose",
-                prompt: "You type a message with a line break in it. What does the lab do with the break?",
+                kind: "predict",
+                prompt: "Change only the system line, from “Answer in one short sentence.” to “You are a careful guide.”. Which of the script's tokens do you expect to change?",
+                reveal: { kind: "system-change", before: "Answer in one short sentence.", after: "You are a careful guide.", message: "Where is the torch?" },
                 options: [
-                  { text: "Turns it into a space, so your message stays one line", right: true, why: "Right. A break inside a message would start what looks like another speaker's line, and the reply ends at a new line, so the lab writes it as a space (chat/routes.py, _one_line)." },
-                  { text: "Keeps it, so the model sees two lines", right: false, why: "No. The second line would have no speaker's label and would break the script's layout." },
-                  { text: "Refuses the message", right: false, why: "No. The message is accepted; only the break becomes a space." },
+                  { text: "Only the system line's tokens; the rest keep their IDs", right: true, why: "The lab encodes each line of the script on its own, so the message's tokens do not depend on the line above them; they only move to a new place." },
+                  { text: "Every token's ID changes", right: false, why: "An ID names a piece of text in the tokeniser's vocabulary; the same piece gets the same ID wherever it stands." },
+                  { text: "None: the system line is not part of what the model reads", right: false, why: "It is: the system line is text at the start of the script, read like any other." },
                 ],
-                hint: "Every line of the script starts with a speaker.",
+                afterwards: "A system line is just more text in front of the conversation: the model reads it, and it takes up part of the context, but nothing makes the model obey it.",
+                hint: "Does the line of your message depend on the line above it?",
               },
             },
             {

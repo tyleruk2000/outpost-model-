@@ -11,6 +11,7 @@ import { datasetQuery } from "../../datasets/queries";
 import { heldBackStart, runDataset, SplitBar } from "../widgets/DatasetSplit";
 import { differing, lossesOfQuery, pairOf, runName } from "../widgets/TwoRuns";
 import { bytes, lessonTreeQuery, treeSource, type LessonTree } from "../widgets/LessonTree";
+import { chatScript, ScriptLines, type ChatScript } from "../widgets/ChatTemplate";
 import type { QueryClient } from "@tanstack/react-query";
 import { allTokens, contextLength, oddsOfIds, runMetrics, type CourseLab } from "../labData";
 import { firstBatchQuery, firstBatchSource } from "../widgets/FirstBatch";
@@ -277,6 +278,32 @@ export function treeView(data: TreeReveal, ask: TreeAsk, picked: Option | undefi
         {ranked.map(each => <li key={each.id}>{NAMES[each.id] ?? each.label}: {each.held_back_loss.toFixed(4)}</li>)}
       </ol>
       <p>{why}</p>{source}
+    </>,
+  };
+}
+
+export interface SystemChange { kind: "system-change"; before: ChatScript; after: ChatScript }
+
+export async function systemChangeData(lab: CourseLab, reveal: { before: string; after: string; message: string }, signal: AbortSignal): Promise<SystemChange> {
+  const [before, after] = await Promise.all([chatScript(lab.run!, reveal.before, reveal.message, signal), chatScript(lab.run!, reveal.after, reveal.message, signal)]);
+  return { kind: "system-change", before, after };
+}
+
+/** Which tokens changed when only the system line did, beside the person's prediction. */
+export function systemChangeView(data: SystemChange, picked: Option | undefined, why: ReactNode): { title: string; body: ReactNode } {
+  const rest = (script: ChatScript) => { const first = script.segments.find(segment => segment.kind !== "system"); return script.tokens.slice(first?.start ?? 0).map(token => token.id); };
+  const same = JSON.stringify(rest(data.before)) === JSON.stringify(rest(data.after));
+  const system = (script: ChatScript) => script.segments.filter(segment => segment.kind === "system").reduce((count, segment) => count + segment.tokens, 0);
+  const shift = system(data.after) - system(data.before);
+  const said = picked ? picked.text.startsWith("Only the system") === same : false;
+  return {
+    title: `${picked ? said ? "Your prediction matches: " : "Your prediction does not match: " : ""}${same ? "only the system line's tokens changed" : "more than the system line changed"}`,
+    body: <>
+      {picked && <p>You predicted “{picked.text}”.</p>}
+      <p>The system line went from {system(data.before)} tokens to {system(data.after)}. {same ? `Your message and the “Model:” cue kept every ID; they start ${shift === 0 ? "at the same place" : `${Math.abs(shift)} ${Math.abs(shift) === 1 ? "place" : "places"} ${shift > 0 ? "later" : "earlier"}`}.` : "Some of the conversation's IDs changed too."}</p>
+      <ScriptLines script={data.before} label="Before: the script line by line" />
+      <ScriptLines script={data.after} label="After: the script line by line" />
+      <p>{why}</p>
     </>,
   };
 }

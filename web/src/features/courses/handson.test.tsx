@@ -430,3 +430,36 @@ describe("fine-tuning and adapters, on a model tree's real measurements", () => 
     expect(within(lowest).getByRole("list", { name: "Every model in the tree, lowest held-back loss first" })).toHaveTextContent(/^the full fine-tune: 1\.6484the average/);
   });
 });
+
+describe("a system line and a message, laid out as the lab's chat lays them out", () => {
+  const ASSISTANT_COURSE = "/courses/from-model-to-assistant";
+  const tokens = (text: string) => [...text].map(char => ({ id: char.charCodeAt(0), text: char }));
+  const script = (system: string, message: string) => {
+    const lines = [...(system.trim() ? [`${system}\n`] : []), `You: ${message.replace(/\n/g, " ")}\n`, "Model:"];
+    let start = 0;
+    const segments = lines.map((line, index) => { const segment = { kind: index === lines.length - 1 ? "cue" : system.trim() && index === 0 ? "system" : "you", turn: 0, start, tokens: line.length }; start += line.length; return segment; });
+    return { run_id: FAKE_RUN.id, prompt: lines.join(""), tokens: tokens(lines.join("")), segments };
+  };
+  const sent: { system: string; message: string; run_id: string }[] = [];
+  const routes: Routes = { "POST /api/courses/chat-script": init => { const body = JSON.parse(String(init!.body)); sent.push(body); return { body: script(body.system, body.message) }; } };
+
+  it("shows the exact text and token IDs for the learner's own lines, only when asked, then reveals that only the system line's tokens change", async () => {
+    const user = userEvent.setup();
+    sent.length = 0;
+    lab({ ...routes, "POST /api/courses/from-model-to-assistant/steps": () => ({ body: { course: "from-model-to-assistant", steps: {}, last: null, updated_at: null } }) });
+    open(`${ASSISTANT_COURSE}/conversations-as-text?step=4`);
+    const system = await screen.findByRole("textbox", { name: "System line" });
+    expectEveryControlExplained();
+    await user.clear(system);
+    await user.type(system, "Be kind.");
+    expect(sent).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Show the script" }));
+    expect(sent).toEqual([{ run_id: FAKE_RUN.id, system: "Be kind.", message: "Where is the torch?" }]);
+    const lines = await screen.findByRole("list", { name: "The script line by line, each token with its ID" });
+    expect(within(lines).getAllByRole("listitem").map(item => item.firstChild?.textContent)).toEqual(["System line, tokens 0 to 8", "Your message, tokens 9 to 33", "Where the reply begins, tokens 34 to 39"]);
+    await user.click(screen.getByRole("button", { name: "Every token's ID changes" }));
+    await user.click(screen.getByRole("button", { name: "Run it and compare" }));
+    const reveal = await screen.findByRole("group", { name: "Your prediction does not match: only the system line's tokens changed" });
+    expect(reveal).toHaveTextContent("The system line went from 30 tokens to 25. Your message and the “Model:” cue kept every ID; they start 5 places earlier.");
+  });
+});

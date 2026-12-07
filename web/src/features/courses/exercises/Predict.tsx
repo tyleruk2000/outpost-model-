@@ -15,7 +15,7 @@ import { chancesAt, OddsBars, oddsQuery, percent, savedAt, shownToken } from "..
 import { Pieces } from "../widgets/Pieces";
 import { moveBetween } from "./Choice";
 import { firstLossData, firstLossView } from "./learnsReveals";
-import { firstBatchLossData, firstBatchLossView, treeData, treeView, runsLowerData, runsLowerView, splitCountsData, splitCountsView, updateAfterData, updateAfterView, weightMovesData, weightMovesView, windowEndsData, windowEndsView } from "./handsonReveals";
+import { firstBatchLossData, firstBatchLossView, systemChangeData, systemChangeView, treeData, treeView, runsLowerData, runsLowerView, splitCountsData, splitCountsView, updateAfterData, updateAfterView, weightMovesData, weightMovesView, windowEndsData, windowEndsView } from "./handsonReveals";
 import { assistantRevealData, assistantRevealView } from "../assistantReveals";
 import { Missing } from "./Fill";
 import { Feedback, Hint, type ExerciseContext } from "./shared";
@@ -87,6 +87,7 @@ function Revealed({ reveal, lab, committed, options, context }: {
         case "split-counts": return splitCountsData(lab, client, signal);
         case "runs-lower": return runsLowerData(lab, client);
         case "tree": return treeData(client);
+        case "system-change": return systemChangeData(lab, reveal, signal);
         default: throw new Error(`This lab cannot run the reveal “${(reveal as Reveal).kind}” yet.`);
       }
     },
@@ -158,6 +159,9 @@ function Revealed({ reveal, lab, committed, options, context }: {
     ({ title, body } = assistantRevealView(data, committed.guess));
   } else if (data.kind === "first-loss") {
     ({ title, body } = firstLossView(data, committed.guess, lab));
+  } else if (data.kind === "system-change") {
+    ({ title, body } = systemChangeView(data, options && committed.picked !== null ? options[committed.picked] : undefined,
+      committed.picked !== null ? context.gloss(`option.${committed.picked}.why`) : null));
   } else if (data.kind === "tree" && reveal.kind === "tree") {
     ({ title, body } = treeView(data, reveal.ask, options && committed.picked !== null ? options[committed.picked] : undefined, committed.guess,
       committed.picked !== null ? context.gloss(`option.${committed.picked}.why`) : null));

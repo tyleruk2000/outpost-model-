@@ -98,7 +98,9 @@ export type Reveal =
   /** Which of the two newest finished runs trained from scratch ended with the lower validation loss; the person chooses. */
   | { kind: "runs-lower" }
   /** What the newest model tree (or, with none, the recorded one) measured: how many numbers the fine-tune changed, the merge's loss, the quantised files' sizes, or which model scored lowest; the person chooses or types a percentage. */
-  | { kind: "tree"; ask: "changed" | "merge" | "quant" | "lowest" };
+  | { kind: "tree"; ask: "changed" | "merge" | "quant" | "lowest" }
+  /** The newest run's chat script for `message` with the system line `before`, then `after` (`POST /api/courses/chat-script`): which tokens changed; the person chooses. */
+  | { kind: "system-change"; before: string; after: string; message: string };
 
 export type Exercise =
   | { kind: "choose"; prompt: string; options: readonly Option[]; hint: string }
@@ -174,7 +176,9 @@ export type Widget =
   /** The two newest finished runs trained from scratch side by side: their settings, or their training and validation losses. */
   | { kind: "two-runs"; show: "settings" | "curves" }
   /** The newest model tree (or, with none, the recorded one): what it was grown from (`model`), or the adapter's change to one real layer with its shape and rank (`layer`). */
-  | { kind: "lesson-tree"; show: "model" | "layer" };
+  | { kind: "lesson-tree"; show: "model" | "layer" }
+  /** The person's own system line and message laid out as the lab's chat lays them out for the newest run, with every token's ID. */
+  | { kind: "chat-template" };
 
 /** An outside document a step quotes or relies on, linked from the step. */
 export interface Source {

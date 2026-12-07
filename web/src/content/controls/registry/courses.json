@@ -225,6 +225,48 @@
    "undo": "Check again with another number or another position at any time.",
    "connectsOut": false,
    "source": "web/src/features/courses/widgets/FirstBatch.tsx Pick; web/src/features/courses/StepView.tsx onRan"
+  },
+  "courses.script.system": {
+   "kind": "setting",
+   "label": "System line",
+   "short": "Text to put before the conversation on a plain line of its own, as the lab's chat API does with a system message. Leave it empty for none.",
+   "choices": [
+    [
+     "Any text",
+     "Up to 200 characters; a line break becomes a space."
+    ]
+   ],
+   "defaultValue": "Answer in one short sentence.",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: a short instruction of the kind a system message carries.",
+   "range": "0 to 200 characters.",
+   "term": "System prompt",
+   "notMeasured": "Your own text, laid out and tokenised; nothing is run.",
+   "source": "web/src/features/courses/widgets/ChatTemplate.tsx ChatTemplateWidget; server/modellab/chat/routes.py script_with_system"
+  },
+  "courses.script.message": {
+   "kind": "setting",
+   "label": "Your message",
+   "short": "The message laid out after the system line, as a line that starts “You:”.",
+   "choices": [
+    [
+     "Any text",
+     "1 to 200 characters; a line break becomes a space, so the message stays one line."
+    ]
+   ],
+   "defaultValue": "Where is the torch?",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the question the course's other chat steps use.",
+   "range": "1 to 200 characters. Show the script stays unavailable while it is empty.",
+   "term": "Chat template",
+   "notMeasured": "Your own text, laid out and tokenised; nothing is run.",
+   "source": "web/src/features/courses/widgets/ChatTemplate.tsx ChatTemplateWidget; server/modellab/chat/routes.py chat_prompt_ids"
+  },
+  "courses.script.show": {
+   "kind": "action",
+   "label": "Show the script",
+   "does": "Asks the lab to lay your system line and message out as its chat does for your newest run, with that run's tokeniser, and shows the exact text and every token's ID. No model is loaded or run, and nothing is saved.",
+   "undo": "Nothing to undo: it only reads the tokeniser.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/ChatTemplate.tsx ChatTemplateWidget; server/modellab/courses/routes.py chat_script"
   }
  }
 }

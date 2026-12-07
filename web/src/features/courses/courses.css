@@ -1087,3 +1087,74 @@
   color: var(--ink-2);
   font-weight: var(--weight-regular);
 }
+
+/* A chat script laid out line by line, each token with its ID under it. */
+.course-script__form,
+.course-script__result {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.course-script__result p {
+  margin: 0;
+}
+
+.course-script__text {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.course-script {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-script__line {
+  display: grid;
+  gap: var(--space-1);
+  padding-inline-start: var(--space-2);
+  border-inline-start: var(--space-1) solid var(--line-2);
+}
+
+.course-script__line[data-kind="system"] {
+  border-inline-start-color: var(--series-3);
+}
+
+.course-script__line[data-kind="you"] {
+  border-inline-start-color: var(--series-1);
+}
+
+.course-script__line[data-kind="cue"] {
+  border-inline-start-color: var(--series-2);
+}
+
+.course-script__name {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.course-script__tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.course-script__token {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 var(--space-1);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-xs);
+}

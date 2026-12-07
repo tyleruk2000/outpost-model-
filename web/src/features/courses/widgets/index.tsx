@@ -31,6 +31,7 @@ import { WeightGradientWidget } from "./WeightGradient";
 import { DatasetSize } from "./DatasetSplit";
 import { TwoRuns } from "./TwoRuns";
 import { TreeWidget } from "./LessonTree";
+import { ChatTemplateWidget } from "./ChatTemplate";
 
 export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: {
   widget: Widget; lab: CourseLab | undefined; labState: { pending: boolean; error: unknown; retry: () => void };
@@ -69,6 +70,7 @@ export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: 
     case "update-weight": return trainingRun(lab) ? <WeightGradientWidget run={trainingRun(lab)!} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "dataset-size": return trainingRun(lab) ? <DatasetSize run={trainingRun(lab)!} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "two-runs": return <TwoRuns runs={lab.scratchRuns} show={widget.show} />;
+    case "chat-template": return lab.run ? <ChatTemplateWidget run={lab.run} onRan={onRan} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "schedule": return trainingRun(lab) ? <Schedule run={trainingRun(lab)!} peak={widget.peak} /> : <Missing need="run" makeHref={makeHref.run} />;
   }
 }
