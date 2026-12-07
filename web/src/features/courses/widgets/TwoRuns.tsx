@@ -39,7 +39,7 @@ export function TwoRuns({ runs, show }: { runs: readonly RunInfo[] | undefined; 
   const datasets = useQuery(datasetsQuery);
   const tokenisers = useQuery(tokenisersQuery);
   const losses = useQueries({ queries: (show === "curves" && pair ? pair : []).map(run => lossesOfQuery(run)) });
-  if (!pair) return <p className="course-missing">This step sets two of your finished runs trained from scratch side by side, and the lab holds {runs?.length === 1 ? "one" : "none"}. The step before this one says how to make another.</p>;
+  if (!pair) return <p className="course-missing">This step sets two of your finished runs trained from scratch side by side, and the lab holds {runs?.length === 1 ? "one. The step before this one says how to make another." : "none. Train one in the course's first lesson, then a second as the step before this one says."}</p>;
   if (datasets.isPending || tokenisers.isPending) return <Loading label="Reading your runs" />;
   const failed = datasets.error ?? tokenisers.error;
   if (failed) return <ErrorState error={failed} retry={() => { void datasets.refetch(); void tokenisers.refetch(); }} />;
