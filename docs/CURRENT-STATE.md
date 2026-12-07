@@ -285,7 +285,7 @@ the code and its tests, not seen.
   `/api/recorder/sessions/{sid}`), and knowledge evidence keeps its own preview. Delete lab data and retention
   keep their own protocols on purpose. GPT-2 copies and preparations, the Qwen copy, and
   own-example Qwen preparations and training runs are deleted one at a time on Storage,
-  under Other saved records (`deletion_model_kinds.py`, 6 December 2026, unreviewed): each
+  under Other saved records (`deletion_model_kinds.py`, 6 December 2026, reviewed by a second agent on 7 December): each
   is refused while a run or job is using the model slot or a saved record names it. A
   GPT-2 copy made by earlier GPT-2 code says it can no longer be opened, and offers its
   deletion on the fine-tune page. Qwen example sets cannot be deleted one at a time.

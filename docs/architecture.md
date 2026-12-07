@@ -1036,7 +1036,9 @@ descendant seen, collects it only when none is alive, checks the native lock is 
 and only then writes `supervisor.json` in `chat-export-jobs/export-<id>`. Convert and
 the reference check start their own children with `--nested`: those run inside the
 step's fence and process group, not under a second sandbox. A teardown that cannot be
-confirmed leaves no receipt and keeps the lease, so nothing else native starts.
+confirmed leaves no receipt and keeps the lease, so nothing else native starts. A step
+refused before `launch.json` exists (a failed check, Stop, or the native lock held) never
+started a child, so it removes its own job folder and frees the lease.
 
 ## Helper children with one bounded exchange
 
