@@ -683,7 +683,15 @@ For *N* held-back targets, multiply the probabilities assigned to their actual n
 
 ### GGUF
 
-A file format for storing model weights and details a runtime needs to read them, including the token vocabulary. See the [checkpoint export experiment](export-for-ollama.md).
+The single-file model format Ollama and llama.cpp run: a header, named settings, a
+description of each tensor (its name, shape, type and where its data starts), then the
+weights. The settings can include the whole tokeniser (its tokens, their types and its
+merges); the specification does not require them, but the Qwen3 files Ollama runs carry
+them. Source: the GGUF specification
+(https://github.com/ggml-org/ggml/blob/master/docs/gguf.md). The lab reads only the
+settings, to count tokens as the model does. See
+[context and model comparison](concepts/context-and-comparison.md) and the
+[checkpoint export experiment](export-for-ollama.md).
 
 ### Governance
 
@@ -2389,17 +2397,6 @@ difference in the reply comes from that field or from sampling. The lab's replay
 writes the JSON out afresh, which for the lab's test requests gave the recorded bytes
 apart from the model but can differ (the lab says which, per reply), and uses its own
 HTTP headers. See
-[context and model comparison](concepts/context-and-comparison.md).
-
-### GGUF
-
-The single-file model format Ollama and llama.cpp run: a header, named settings, a
-description of each tensor (its name, shape, type and where its data starts), then the
-weights. The settings can include the whole tokeniser (its tokens, their types and its
-merges); the specification does not require them, but the Qwen3 files Ollama runs carry
-them. Source: the GGUF specification
-(https://github.com/ggml-org/ggml/blob/master/docs/gguf.md). The lab reads only the
-settings, to count tokens as the model does. See
 [context and model comparison](concepts/context-and-comparison.md).
 
 ### Trace
