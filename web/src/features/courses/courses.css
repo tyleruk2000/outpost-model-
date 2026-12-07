@@ -976,3 +976,44 @@
 .course-update__big {
   font-size: var(--text-lg);
 }
+
+/* Your run's first batch: the first window's tokens to pick from, and the sum worked out under them. */
+.course-batch__pick,
+.course-batch__every,
+.course-batch__sum {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.course-batch__pick p,
+.course-batch__every p,
+.course-batch__sum p {
+  margin: 0;
+}
+
+.course-batch__tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.course-batch__token {
+  min-inline-size: var(--target-min);
+  min-block-size: var(--target-min);
+  padding: var(--space-1) var(--space-2);
+  border: var(--line-width) solid var(--line-control);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+  color: var(--ink-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre;
+  cursor: pointer;
+}
+
+.course-batch__token[aria-pressed="true"] {
+  border-color: var(--section-accent);
+  background: var(--surface-selected);
+  color: var(--accent-ink);
+  font-weight: var(--weight-bold);
+}

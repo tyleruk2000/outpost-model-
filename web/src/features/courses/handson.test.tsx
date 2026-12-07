@@ -244,3 +244,57 @@ describe("overfitting, on a recorded run", () => {
     expect(await screen.findByRole("group", { name: "Right: 750" })).toBeVisible();
   });
 });
+
+describe("the loss, worked out on the learner's own first batch", () => {
+  // Two windows of two positions: penalties 2, 4, 6, 8, so their average is 5, and the run recorded 5 for update 1.
+  const FIRST = {
+    ...(EVERY_STEP_FAKES[`POST /api/runs/${FAKE_RUN.id}/one-step`] as { body: Record<string, unknown> }).body,
+    from_step: 0, step: 1, batch_size: 2,
+    batch: [{ inputs: [{ id: 1, text: "T" }, { id: 2, text: "h" }], targets: [{ id: 2, text: "h" }, { id: 3, text: "e" }] },
+      { inputs: [{ id: 4, text: "a" }, { id: 5, text: "b" }], targets: [{ id: 5, text: "b" }, { id: 6, text: "c" }] }],
+    forward: { loss: 5, per_position: [[2, 4], [6, 8]] },
+  };
+  const sent: unknown[] = [];
+  const routes: Routes = {
+    [`POST /api/runs/${FAKE_RUN.id}/one-step`]: init => { sent.push(JSON.parse(String(init!.body))); return { body: FIRST }; },
+    [`/api/runs/${FAKE_RUN.id}/metrics`]: { body: { steps: [{ type: "run.step", step: 1, loss: 5.0000001, lr: 0.001 }, { type: "run.step", step: 2, loss: 4.9, lr: 0.002 }], evals: [] } },
+  };
+
+  it("scores the first batch only when asked, from saved step 0, and checks the penalty the learner works out", async () => {
+    const user = userEvent.setup();
+    sent.length = 0;
+    lab(routes);
+    open(`${LEARNS}/loss-and-ln-v?step=2`);
+    const score = await screen.findByRole("button", { name: "Score your run's first batch" });
+    expect(sent).toEqual([]);
+    expectEveryControlExplained();
+    await user.click(score);
+    expect(sent).toEqual([{ step: 0, seed: null, steps: 1, weight: "largest" }]);
+    await user.click(await screen.findByRole("button", { name: /^Position 1: ?“h”$/ }));
+    // The chance behind a penalty of 4 is e^−4 = 0.01832 (to four figures).
+    expect(screen.getByText(/^After /)).toHaveTextContent("After “Th”, the real next token was “e”. Your run gave it a chance of p = 0.01832.");
+    const box = screen.getByRole("textbox", { name: "Its penalty, −ln p" });
+    await user.type(box, "1.737{Enter}");
+    expect(await screen.findByRole("group", { name: "Not quite: 1.737 is too low" })).toBeVisible();
+    expect(posts.filter(post => post.step === "your-penalty" && post.result === "done")).toEqual([]);
+    await user.clear(box);
+    await user.type(box, "4.0{Enter}");
+    expect(await screen.findByRole("group", { name: "Right: −ln 0.01832 = 4" })).toBeVisible();
+    await waitFor(() => expect(posts).toContainEqual({ lesson: "loss-and-ln-v", step: "your-penalty", result: "done" }));
+    expect(screen.getByText(/saved step 0 \(its random starting weights\)/)).toBeVisible();
+  });
+
+  it("draws every penalty, then shows the recorded loss is their average", async () => {
+    const user = userEvent.setup();
+    lab(routes);
+    open(`${LEARNS}/loss-and-ln-v?step=4`);
+    await user.click(await screen.findByRole("button", { name: "Score your run's first batch" }));
+    expect(await screen.findByText(/Every one of the batch's 4 penalties/)).toHaveTextContent("2 windows of 2 positions, from 2 to 8.");
+    await user.click(screen.getByRole("button", { name: "Their sum" }));
+    await user.click(screen.getByRole("button", { name: "Run it and compare" }));
+    const reveal = await screen.findByRole("group", { name: "Your prediction does not match: the loss is the average of the penalties" });
+    expect(reveal).toHaveTextContent("Average of the 4 penalties, worked out here: 5");
+    expect(reveal).toHaveTextContent("Their sum: 20");
+    expect(reveal).toHaveTextContent("The loss your run recorded for update 1 as it trained: 5");
+  });
+});

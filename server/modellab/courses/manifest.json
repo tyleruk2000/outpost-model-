@@ -266,16 +266,6 @@
      "title": "Loss: one number for how wrong",
      "steps": [
       {
-       "id": "penalty",
-       "kind": "choose",
-       "check": null
-      },
-      {
-       "id": "certain",
-       "kind": "fill",
-       "check": null
-      },
-      {
        "id": "have-run",
        "kind": "doit",
        "check": {
@@ -284,6 +274,21 @@
          "min_steps": 24
         }
        }
+      },
+      {
+       "id": "your-penalty",
+       "kind": "try",
+       "check": null
+      },
+      {
+       "id": "certain",
+       "kind": "fill",
+       "check": null
+      },
+      {
+       "id": "batch-mean",
+       "kind": "predict",
+       "check": null
       },
       {
        "id": "ln-v",

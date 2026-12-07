@@ -15,7 +15,7 @@ import { chancesAt, OddsBars, oddsQuery, percent, savedAt, shownToken } from "..
 import { Pieces } from "../widgets/Pieces";
 import { moveBetween } from "./Choice";
 import { firstLossData, firstLossView } from "./learnsReveals";
-import { updateAfterData, updateAfterView, windowEndsData, windowEndsView } from "./handsonReveals";
+import { firstBatchLossData, firstBatchLossView, updateAfterData, updateAfterView, windowEndsData, windowEndsView } from "./handsonReveals";
 import { assistantRevealData, assistantRevealView } from "../assistantReveals";
 import { Missing } from "./Fill";
 import { Feedback, Hint, type ExerciseContext } from "./shared";
@@ -82,6 +82,7 @@ function Revealed({ reveal, lab, committed, options, context }: {
         case "rarest-term": return assistantRevealData(reveal, lab, signal);
         case "window-ends": return windowEndsData(lab, reveal.prompt, signal);
         case "update-after": return updateAfterData(lab, client);
+        case "first-batch-loss": return firstBatchLossData(lab, client, signal);
         default: throw new Error(`This lab cannot run the reveal “${(reveal as Reveal).kind}” yet.`);
       }
     },
@@ -153,6 +154,9 @@ function Revealed({ reveal, lab, committed, options, context }: {
     ({ title, body } = assistantRevealView(data, committed.guess));
   } else if (data.kind === "first-loss") {
     ({ title, body } = firstLossView(data, committed.guess, lab));
+  } else if (data.kind === "first-batch-loss") {
+    ({ title, body } = firstBatchLossView(data, options && committed.picked !== null ? options[committed.picked] : undefined,
+      committed.picked !== null ? context.gloss(`option.${committed.picked}.why`) : null));
   } else if (data.kind === "window-ends" || data.kind === "update-after") {
     const picked = options && committed.picked !== null ? options[committed.picked] : undefined;
     const why = committed.picked !== null ? context.gloss(`option.${committed.picked}.why`) : null;

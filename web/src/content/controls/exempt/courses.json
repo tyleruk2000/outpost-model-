@@ -24,6 +24,16 @@
   "reason": "selection",
   "why": "Chooses which of the text's tokens has its row shown. It reads that row from your model on this computer and saves nothing."
  },
+ "web/src/features/courses/widgets/FirstBatch.tsx :: Pick :: button :: Position {index} : {shownToken(token.text)}": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Picks this position of the first window in the page, to show the chance the run gave the token after it. Nothing is sent or saved."
+ },
+ "web/src/features/courses/widgets/FirstBatch.tsx :: Pick :: button :: {shown ? \"Hide the answer\" : \"Show the answer\"}": {
+  "count": 1,
+  "reason": "disclosure",
+  "why": "Shows or hides the lab's own penalty for this position. Showing it also completes the step."
+ },
  "web/src/features/courses/widgets/Odds.tsx :: OddsWidget :: button :: {value === null ? \"Off: every token\" : `Top-k ${value}`}": {
   "count": 1,
   "reason": "view",

@@ -58,41 +58,10 @@ export const learnsCourse = {
           run: "scratch",
           steps: [
             {
-              id: "penalty",
-              title: "A penalty for each prediction",
-              text: [
-                "Training needs one number that says how wrong a prediction was. For one prediction it is −ln p: p is the chance the model gave the token that really came next, and ln is the natural logarithm.",
-                "That number is the loss. The lab averages it over every prediction it scores.",
-              ],
-              terms: [["natural logarithm", "Nat"], ["loss", "Loss"]],
-              exercise: {
-                kind: "choose",
-                prompt: "Your model gave the real next token a chance of 0.5 one time and 0.01 another. Which prediction has the larger loss?",
-                options: [
-                  { text: "The one with 0.01", right: true, why: "Right. −ln 0.01 is about 4.61 and −ln 0.5 is about 0.69: the smaller the chance given to what really happened, the bigger the penalty." },
-                  { text: "The one with 0.5", right: false, why: "The other way round. −ln 0.5 is about 0.69 and −ln 0.01 is about 4.61: a small chance for the real token costs more." },
-                  { text: "They are the same: both were wrong guesses", right: false, why: "No. The loss does not ask whether the top guess was right; it scores the chance given to the real token, so 0.5 costs much less than 0.01." },
-                ],
-                hint: "−ln p grows as p shrinks towards 0.",
-              },
-            },
-            {
-              id: "certain",
-              title: "A perfect prediction",
-              text: ["Now the other extreme."],
-              exercise: {
-                kind: "fill",
-                prompt: "What is the loss when the model gave the real next token a chance of 1?",
-                answer: { kind: "number", value: 0, tolerance: 0 },
-                why: "ln 1 is 0, so a prediction that gave all its chance to the right token costs nothing. Every smaller chance costs more than 0, so the loss can never go below 0.",
-                hint: "What is ln 1?",
-              },
-            },
-            {
               id: "have-run",
               title: "A run to read",
               text: [
-                "The rest of this course reads your own training run. If you took “How a language model writes”, you already have one.",
+                "This course reads your own training run. If you took “How a language model writes”, you already have one.",
               ],
               facts: ["training_lesson_steps"],
               exercise: {
@@ -102,6 +71,54 @@ export const learnsCourse = {
                 go: { href: "/train/lesson", label: "Open the short training experiment" },
                 hint: "The short experiment needs a dataset and a tokeniser; its screen says what is missing and links to it.",
                 afterwards: "The lessons that follow read your newest run trained from scratch: the newest finished run that is not a fine-tune.",
+              },
+            },
+            {
+              id: "your-penalty",
+              title: "A penalty for each prediction",
+              text: [
+                "Training needs one number that says how wrong a prediction was. For one prediction it is −ln p: p is the chance the model gave the token that really came next, and ln is the natural logarithm.",
+                "Below is the first batch your run trained on, scored by its random starting weights. Pick a token and work out the penalty for the token after it.",
+              ],
+              terms: [["natural logarithm", "Nat"]],
+              widget: { kind: "first-batch", show: "pick" },
+              exercise: {
+                kind: "try",
+                prompt: "Pick a position, then work out −ln p for it on a calculator and check it.",
+                afterwards: "The smaller the chance a model gives what really came next, the larger its penalty; a chance of 1 would cost nothing. Pick another position and compare.",
+              },
+            },
+            {
+              id: "certain",
+              title: "A perfect prediction",
+              text: ["Now the other extreme."],
+              exercise: {
+                kind: "fill",
+                prompt: "What is the penalty when the model gave the real next token a chance of 1?",
+                answer: { kind: "number", value: 0, tolerance: 0 },
+                why: "ln 1 is 0, so a prediction that gave all its chance to the right token costs nothing. Every smaller chance costs more than 0, so the penalty can never go below 0.",
+                hint: "What is ln 1?",
+              },
+            },
+            {
+              id: "batch-mean",
+              title: "One number for the whole batch",
+              text: [
+                "Here is every penalty in that same batch: each window, each position. Your run recorded one number, its loss, for this update.",
+              ],
+              terms: [["loss", "Loss"]],
+              widget: { kind: "first-batch", show: "all" },
+              exercise: {
+                kind: "predict",
+                prompt: "How do you think the recorded loss is made from these penalties?",
+                reveal: { kind: "first-batch-loss" },
+                options: [
+                  { text: "Their average", right: true, why: "The loss of an update is the average penalty over every prediction in its batch (F.cross_entropy in server/modellab/model/gpt.py averages them)." },
+                  { text: "Their sum", right: false, why: "A sum would grow with the batch: twice the windows, twice the loss. The lab averages, so batches of any size give comparable numbers." },
+                  { text: "The largest of them", right: false, why: "One bad position would then decide the whole update. The lab averages every penalty instead." },
+                ],
+                afterwards: "Every loss in this course, at every update and every evaluation, is an average penalty like this one.",
+                hint: "Would a batch twice the size give a loss twice as large?",
               },
             },
             {

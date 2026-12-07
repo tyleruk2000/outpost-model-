@@ -192,6 +192,39 @@
     "where": "docs/experiments.md (Overfitting a tiny dataset)"
    },
    "source": "web/src/features/courses/widgets/Overfit.tsx Overfit; web/src/features/courses/overfitRecording.ts OVERFIT_CURVE"
+  },
+  "courses.batch.score": {
+   "kind": "action",
+   "label": "Score your run's first batch",
+   "does": "Asks the lab to take your run's first update again on a copy in memory, from its saved step 0 (or, with none, the starting weights its settings make), with the batch the run drew for it, and shows the penalty, −ln p, at every position. Your run's files are not changed.",
+   "undo": "Nothing to undo: the copy is kept in memory only and forgotten when the run's files change or the lab stops.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/FirstBatch.tsx FirstBatchWidget; web/src/features/courses/labData.ts firstBatch; server/modellab/training/one_step.py one_step"
+  },
+  "courses.batch.penalty": {
+   "kind": "setting",
+   "label": "Its penalty, −ln p",
+   "short": "Your own working of −ln p for the position you picked, where p is the chance shown. Check the penalty compares it with the lab's own penalty for that position.",
+   "choices": [
+    [
+     "A number",
+     "Written as 5.67, 0.25 or 1/3. Anything else leaves Check the penalty unavailable."
+    ]
+   ],
+   "defaultValue": "Empty",
+   "defaultWhy": "The code records no reason for this default.",
+   "range": "Up to 40 characters. Within 0.01 of the lab's penalty counts as right.",
+   "term": "Loss",
+   "notMeasured": "Your own answer, not an amount the lab uses.",
+   "source": "web/src/features/courses/widgets/FirstBatch.tsx Pick"
+  },
+  "courses.batch.check": {
+   "kind": "action",
+   "label": "Check the penalty",
+   "does": "Compares your penalty with the lab's own for that position, here in the page, and says whether it is within 0.01. A right answer, or showing the answer, completes the step in your course progress.",
+   "undo": "Check again with another number or another position at any time.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/FirstBatch.tsx Pick; web/src/features/courses/StepView.tsx onRan"
   }
  }
 }

@@ -86,7 +86,9 @@ export type Reveal =
   /** The newest run's chances after the whole `prompt`, after only its first context-length tokens and after only its last; the person chooses. */
   | { kind: "window-ends"; prompt: string }
   /** One real update of the newest run trained from scratch (One step, from its latest full checkpoint): the batch's loss before and after; the person chooses. */
-  | { kind: "update-after" };
+  | { kind: "update-after" }
+  /** The run's first batch taken again (the step's `first-batch` widget): the average, sum and largest of its penalties beside the loss the run recorded for update 1; the person chooses. */
+  | { kind: "first-batch-loss" };
 
 export type Exercise =
   | { kind: "choose"; prompt: string; options: readonly Option[]; hint: string }
@@ -152,7 +154,9 @@ export type Widget =
   /** The learning rate the newest run trained from scratch recorded at each update; `peak` writes its peak and last value out. */
   | { kind: "schedule"; peak: boolean }
   /** The recorded overfitting run's two losses, with a marker to read them at each evaluation. */
-  | { kind: "overfit" };
+  | { kind: "overfit" }
+  /** The first batch of the newest run trained from scratch, scored on a press: pick a position and work out its penalty (`pick`), or every penalty as a map (`all`). */
+  | { kind: "first-batch"; show: "pick" | "all" };
 
 /** An outside document a step quotes or relies on, linked from the step. */
 export interface Source {

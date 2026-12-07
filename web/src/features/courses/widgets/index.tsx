@@ -26,6 +26,7 @@ import { EmbeddingWidget } from "./Embedding";
 import { OneUpdateWidget } from "./OneUpdate";
 import { Schedule } from "./Schedule";
 import { Overfit } from "./Overfit";
+import { FirstBatchWidget } from "./FirstBatch";
 
 export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: {
   widget: Widget; lab: CourseLab | undefined; labState: { pending: boolean; error: unknown; retry: () => void };
@@ -59,6 +60,7 @@ export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: 
     case "vocab": return lab.tokeniser ? <VocabWidget tokeniser={lab.tokeniser} start={widget.start} notRuns={lab.tokeniserIsRuns === false} /> : <Missing need="tokeniser" makeHref={makeHref.tokeniser} />;
     case "embedding": return lab.run ? <EmbeddingWidget run={lab.run} text={widget.text} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "one-update": return trainingRun(lab) ? <OneUpdateWidget run={trainingRun(lab)!} onRan={onRan} /> : <Missing need="run" makeHref={makeHref.run} />;
+    case "first-batch": return trainingRun(lab) ? <FirstBatchWidget run={trainingRun(lab)!} show={widget.show} onRan={onRan} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "schedule": return trainingRun(lab) ? <Schedule run={trainingRun(lab)!} peak={widget.peak} /> : <Missing need="run" makeHref={makeHref.run} />;
   }
 }

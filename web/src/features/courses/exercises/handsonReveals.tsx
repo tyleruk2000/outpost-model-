@@ -4,11 +4,12 @@
  * (`update-after`). Kept apart from `Predict.tsx`, which calls them.
  */
 import type { ReactNode } from "react";
-import type { InspectResult, OneStepResult } from "../../../api/types";
+import type { InspectResult, OneStepResult, RunInfo } from "../../../api/types";
 import type { Option } from "../../../content/courses/types";
 import { formatAnswer } from "../compute";
 import type { QueryClient } from "@tanstack/react-query";
-import { allTokens, contextLength, oddsOfIds, type CourseLab } from "../labData";
+import { allTokens, contextLength, oddsOfIds, runMetrics, type CourseLab } from "../labData";
+import { firstBatchQuery, firstBatchSource } from "../widgets/FirstBatch";
 import { trainingRun } from "../runLosses";
 import { OddsBars, percent, savedAt, shownToken } from "../widgets/Odds";
 import { figure, oneUpdateQuery } from "../widgets/OneUpdate";
@@ -72,6 +73,43 @@ export function updateAfterView(data: UpdateAfter, picked: Option | undefined, w
       {picked && <p>You predicted “{picked.text}”.</p>}
       <p>On the same batch, before the update {figure(before)}, after it {figure(after)}{went === "the same" ? "." : `: ${went} by ${figure(Math.abs(after - before), 3)}.`} This was update {formatAnswer(data.result.step)} of your run, taken on a copy in memory.</p>
       <p>{why}</p>
+    </>,
+  };
+}
+
+export interface FirstBatchLoss { kind: "first-batch-loss"; result: OneStepResult; recorded: number | null; run: RunInfo }
+
+/** The first batch the step's widget scored (from the query cache when it has), and the loss the run recorded for its update 1. */
+export async function firstBatchLossData(lab: CourseLab, client: QueryClient, signal: AbortSignal): Promise<FirstBatchLoss> {
+  const run = trainingRun(lab)!;
+  const [result, metrics] = await Promise.all([client.fetchQuery(firstBatchQuery(run)), runMetrics(run, signal)]);
+  return { kind: "first-batch-loss", result, recorded: metrics.steps.find(row => row.step === 1)?.loss ?? null, run };
+}
+
+/** The average, sum and largest of the batch's penalties, beside the loss the run recorded. */
+export function firstBatchLossView(data: FirstBatchLoss, picked: Option | undefined, why: ReactNode): { title: string; body: ReactNode } {
+  const all = data.result.forward.per_position.flat();
+  const sum = all.reduce((total, value) => total + value, 0);
+  const mean = sum / all.length, largest = Math.max(...all);
+  const whole = data.result.forward.per_position.length === data.result.batch_size;
+  const recorded = data.recorded;
+  const close = (value: number) => recorded !== null && Math.abs(value - recorded) < 1e-4;
+  const which = !whole ? null : close(mean) ? "average" : close(sum) ? "sum" : close(largest) ? "largest" : null;
+  const said = picked ? picked.text.toLowerCase().includes(which ?? "\u0000") : false;
+  return {
+    title: `${picked && which ? said ? "Your prediction matches: " : "Your prediction does not match: " : ""}${which ? `the loss is the ${which === "average" ? "average" : which === "sum" ? "sum" : "largest"} of the penalties` : "Here are the numbers"}`,
+    body: <>
+      {picked && <p>You predicted “{picked.text}”.</p>}
+      <ul className="course-feedback__list">
+        <li>Average of the {whole ? "" : "shown "}{formatAnswer(all.length)} penalties, worked out here: <span className="num">{figure(mean, 6)}</span></li>
+        <li>Their sum: <span className="num">{figure(sum, 6)}</span></li>
+        <li>The largest: <span className="num">{figure(largest, 6)}</span></li>
+        <li>The loss your run recorded for update 1 as it trained: <span className="num">{recorded === null ? "not recorded" : figure(recorded, 6)}</span></li>
+      </ul>
+      {!whole && <p>The lab shows {data.result.forward.per_position.length} of the batch's {data.result.batch_size} windows, so the average here is of those alone; the loss of the whole batch, as the replay measured it, was {figure(data.result.forward.loss, 6)}.</p>}
+      <p>{why}</p>
+      {which === "average" && <p>One loss per update is the average penalty over every prediction in the batch. Any difference in the last digits is rounding: the model works in 32-bit numbers and this page in 64-bit ones.</p>}
+      <p className="course-feedback__source">{firstBatchSource(data.run)}</p>
     </>,
   };
 }

@@ -131,3 +131,12 @@ export function oneUpdate(run: RunInfo, signal?: AbortSignal) {
   return api.post<OneStepResult>(`/api/runs/${encodeURIComponent(run.id)}/one-step`,
     { step: replayFrom(run), seed: null, steps: 1, weight: "largest" }, { signal });
 }
+
+/** Where the run's first update is taken again from: its saved step 0, or (with none) the starting weights its settings make (null). */
+export const firstBatchFrom = (run: RunInfo): 0 | null => run.checkpoints.includes(0) ? 0 : null;
+
+/** The run's first update, taken again in memory: its batch and every position's penalty before any training. Nothing is written to the run. */
+export function firstBatch(run: RunInfo, signal?: AbortSignal) {
+  return api.post<OneStepResult>(`/api/runs/${encodeURIComponent(run.id)}/one-step`,
+    { step: firstBatchFrom(run), seed: null, steps: 1, weight: "largest" }, { signal });
+}
