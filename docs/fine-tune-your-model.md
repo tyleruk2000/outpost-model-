@@ -116,7 +116,7 @@ local GPT-2 command-line example.
 
 ## Use a supported local GPT-2 model
 
-Local GPT-2 fine-tuning has no reviewed acceptance at the moment. On 7 December 2026 an
+Local GPT-2 fine-tuning is not turned on yet. On 7 December 2026 an
 owner-approved batch of changes (recipe v2 with gradient clipping, the segment probe
 guard, tighter sandbox limits, finishing an interrupted save, deletion of older copies)
 changed the GPT-2 product's source identity from `442880c1…` to
@@ -124,8 +124,9 @@ changed the GPT-2 product's source identity from `442880c1…` to
 re-acceptance records in `docs/superpowers/handoff/2026-12-03-local-gpt2/` were made
 against the older identity, so they do not cover the code the lab has now. An acceptance
 run against `672f2ad3…` passed on 7 December 2026
-(`reacceptance-2026-12-07-recipe-v2.md` in that folder); its independent review is still
-needed before the owner can activate it. Model execution remains
+(`reacceptance-2026-12-07-recipe-v2.md` in that folder) and its independent review
+(`reacceptance-2026-12-07-recipe-v2-independent-review.md`) confirmed it with limits; the
+owner can now activate it. Model execution remains
 unavailable without an approval matching the installed execution code, runtime,
 policy and guard in the reviewed environment. A GPT-2 copy admitted by the older code
 is shown as made by other GPT-2 code and can no longer be opened; **Delete this older
@@ -338,7 +339,8 @@ lab's account and is not writable by group or others.
 This is for the owner, once an acceptance run and its independent review have
 passed for one source identity. The steps follow the review of 6 December 2026. For the
 identity the lab has now (`672f2ad3…`) the acceptance report is
-`reacceptance-2026-12-07-recipe-v2.md`, which still waits for its independent review; the
+`reacceptance-2026-12-07-recipe-v2.md` (cite it with its correction note) and its review is
+`reacceptance-2026-12-07-recipe-v2-independent-review.md`; the
 reports from 6 December name `442880c1…` and cannot be used for a receipt.
 
 1. Unpack the accepted commit into a folder that survives a restart and has no

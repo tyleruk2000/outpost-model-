@@ -271,11 +271,14 @@ def clipped_gradient_norms(folder,last_step):
     return result
 
 
-def segment_guards(run_folder):
+def segment_guards(run_folder,goal=None):
     """Every committed step's publication record holds segment evidence version 2, with the
-    child's own sandbox check (outside read, outside write and network all refused)."""
+    child's own sandbox check (outside read, outside write and network all refused). With a
+    goal, the index must commit exactly the steps 0 to goal, so no step escapes the check."""
     folder=Path(run_folder)/'gpt2/checkpoints'
     index=json.loads((folder/'index.json').read_bytes());count=0
+    if goal is not None and [record.get('step') for record in index['committed']]!=list(range(goal+1)):
+        raise ValueError(f'The index does not name every step from 0 to {goal} as committed')
     for record in index['committed']:
         done=json.loads((folder/f'step_{record["step"]}'/'.complete.json').read_bytes())
         exit=done['exit']
@@ -287,6 +290,11 @@ def segment_guards(run_folder):
 
 
 _EXEC=re.compile(r'\(deny process-exec\)\n\(allow process-exec ((?:\(literal "[^"]+"\) ?)+)\)\n')
+# In a sandbox profile a later rule overrides an earlier one, so the rules for these
+# operations must be exactly these, once each: no later rule may widen them again.
+_RULE=re.compile(r'\(\s*(allow|deny)\s+([^\s()]+)')
+_GUARDED_RULES=sorted([('allow','default'),('deny','network*'),('deny','process-exec'),('allow','process-exec'),
+                       ('deny','signal'),('allow','signal')])
 
 
 def profile_rules(data):
@@ -297,6 +305,9 @@ def profile_rules(data):
         text=path.read_text();match=_EXEC.search(text)
         if (match is None or '(deny signal)\n(allow signal (target self))\n' not in text or '(deny network*)\n' not in text):
             raise ValueError('Sandbox profile lacks the exec, signal or network rule: '+str(path))
+        rules=sorted(rule for rule in _RULE.findall(text) if rule[1].startswith(('default','network','process','signal')))
+        if rules!=_GUARDED_RULES:
+            raise ValueError('Sandbox profile has another network, exec, process or signal rule: '+str(path))
         executables=tuple(sorted(re.findall(r'\(literal "([^"]+)"\)',match[1])))
         if not executables or any(not re.fullmatch(r'[Pp]ython(?:3(?:\.\d+)?)?',Path(item).name) for item in executables):
             raise ValueError('Sandbox profile allows exec of a file that is not the interpreter: '+str(path))
@@ -678,7 +689,7 @@ def recipe_evidence(data,runs):
         if len(losses)!=goal and label!='resumed':raise ValueError('A loss is missing for an update')
         evidence[label]={'run_id':run['id'],'recipe':RECIPE_V2,'states_checked':goal+1,'recipe_versions':sorted(recipes),
             'clipped_gradient_norms':clipped_gradient_norms(folder/'gpt2/checkpoints',goal),
-            'losses':losses,'segment_guards':segment_guards(folder)}
+            'losses':losses,'segment_guards':segment_guards(folder,goal)}
     return evidence
 
 

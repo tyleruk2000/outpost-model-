@@ -328,12 +328,14 @@ the code and its tests, not seen.
   on a phone the run page's loss chart starts at about 778 px of 844; at 1440 x 900 the
   selected step's links, Open model diagram among them, come before the loss chart, at
   about 570 px (`e2e/first-screen.spec.ts`).
-- **Local GPT-2 fine-tuning: accepted against `672f2ad3…`, awaiting independent review.**
+- **Local GPT-2 fine-tuning: accepted against `672f2ad3…` and independently reviewed (confirmed with limits); not activated.**
   The acceptance run of 7 December 2026 (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-07-recipe-v2.md`,
   evidence in the git-ignored `.evidence/gpt2-acceptance-2026-12-07/`) passed every stage
   for this identity, including recipe v2's clipping, the probe guard, finishing an
-  interrupted save, an older copy and the deletion refusals. GPT-2 training stays off until
-  that report is independently reviewed and the owner activates it. Until then: the batch of owner-approved
+  interrupted save, an older copy and the deletion refusals. Its independent review
+  (`reacceptance-2026-12-07-recipe-v2-independent-review.md`, 7 December) confirmed it with
+  limits and appended a dated correction to the report. GPT-2 training stays off until the
+  owner activates it with both reports' hashes. Background: the batch of owner-approved
   changes to source-locked files merged on 7 December 2026 (`finish/locked`) changed the
   GPT-2 product's source identity from `442880c1…` to
   `672f2ad3948f6c3b457c5858decc25ffe0a64b274a381a22e73cd35172210346` (`digest` of
