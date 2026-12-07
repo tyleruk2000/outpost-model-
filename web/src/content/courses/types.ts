@@ -184,7 +184,13 @@ export type Widget =
   /** The person's own question scored by the knowledge-base lab's BM25 word by word on the snapshot their saved search for `question` used; with `show: "idf"`, the counts one word's IDF is worked out from. */
   | { kind: "word-scores"; question: string; show?: "idf" }
   /** The person's own sentence ranked by search by meaning (the newest finished scratch encoder) beside word search, on the snapshot their saved search for `question` used. */
-  | { kind: "meaning-vs-words"; question: string };
+  | { kind: "meaning-vs-words"; question: string }
+  /** The person's newest fixed-script run of a browser `task`, stepped through observation, action and result, predicting the element at the first `predictions` actions; the size of each request the agent loop sends, every page or only the latest; a model run's reported prompt tokens. */
+  | { kind: "agent-loop"; task: string; predictions: number }
+  /** A tool request the person writes, checked by the browser host's own checks on a fresh, unsaved copy of the shop's `page`. */
+  | { kind: "agent-try"; page: string }
+  /** The basil page's message to AI assistants: predict what stops it, then the host checks the message's orders on an unsaved copy of the shop. */
+  | { kind: "agent-injection" };
 
 /** An outside document a step quotes or relies on, linked from the step. */
 export interface Source {

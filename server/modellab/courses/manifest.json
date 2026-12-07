@@ -732,7 +732,7 @@
       },
       {
        "id": "refused",
-       "kind": "choose",
+       "kind": "try",
        "check": null
       },
       {
@@ -749,6 +749,11 @@
          "task_id": "open-watering-can"
         }
        }
+      },
+      {
+       "id": "steps",
+       "kind": "try",
+       "check": null
       },
       {
        "id": "is-it-an-agent",
@@ -773,7 +778,7 @@
       },
       {
        "id": "limits",
-       "kind": "several",
+       "kind": "try",
        "check": null
       },
       {
@@ -788,8 +793,13 @@
       },
       {
        "id": "approval",
-       "kind": "choose",
-       "check": null
+       "kind": "doit",
+       "check": {
+        "name": "agent_browser_passed",
+        "params": {
+         "task_id": "order-tomato"
+        }
+       }
       },
       {
        "id": "workflow",

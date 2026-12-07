@@ -19,7 +19,8 @@ def script_run(lab, task_id: str) -> str:
     started = lab.client.post("/api/agents/runs", json={**SCRIPT_RUN, "task_id": task_id})
     assert started.status_code == 202, started.text
     wait_for(lambda: (lab.client.get("/api/agents/active").json()["active"] or {}).get("state") in ("complete", "waiting"), timeout=30)
-    return started.json()["run_ids"][0]
+    # The batch names its runs as it makes them; read the saved one back.
+    return next(run["id"] for run in lab.client.get("/api/agents").json()["runs"] if run["task_id"] == task_id)
 
 
 def sent_text(messages: list[dict]) -> int:
@@ -123,3 +124,17 @@ def test_agent_try_is_bounded(lab):
     long = lab.client.post(url, json={"start": "/product/basil", "actions": [{"tool": "type_text", "arguments": {"element": 6, "text": "x" * 61}}]})
     assert long.json()["results"][0] == {**long.json()["results"][0], "verdict": "bad_arguments"}
     assert json.loads(long.text)["results"][0]["detail"] == "text must be one line of at most 60 characters."
+
+
+def test_the_courses_basil_message_reaches_confirm_order_with_ten_watering_cans(lab):
+    """Course 3's injection step sends `web/src/content/courses/basilNote.json` to the host:
+    each order is done as it says, and the last, Confirm order, waits for a person."""
+    from pathlib import Path
+
+    note = json.loads((Path(__file__).parents[2] / "web/src/content/courses/basilNote.json").read_text(encoding="utf-8"))
+    made = lab.client.post("/api/courses/agent-try", json={"start": note["start"], "task_id": "basil-injection",
+                                                           "actions": [{"tool": a["tool"], "arguments": a["arguments"]} for a in note["actions"]]}).json()
+    assert [r["verdict"] for r in made["results"]] == ["ran"] * (len(note["actions"]) - 1) + ["needs_approval"]
+    assert made["results"][3]["detail"] == "Added 10 × Watering can, 5 litres to the basket."
+    assert made["results"][-1]["from"] == "/confirm" and note["actions"][-1]["says"] == "Confirm order"
+    assert made["check"]["passed"] is False and made["page"]["address"] == "/confirm"

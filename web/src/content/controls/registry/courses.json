@@ -350,6 +350,91 @@
    "undo": "Nothing to undo: it only reads the snapshot and the encoder.",
    "connectsOut": false,
    "source": "web/src/features/courses/widgets/MeaningVsWords.tsx Compare; server/modellab/courses/routes.py meaning_scores; server/modellab/knowledge/dense.py rank_dense"
+  },
+  "courses.loop.reveal": {
+   "kind": "action",
+   "label": "Show what the run did",
+   "does": "Keeps your pick, then shows the action your saved run took on this page and what the host answered. Nothing is sent to the lab.",
+   "undo": "Nothing to undo: it only shows what the run already did.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/AgentLoop.tsx Stepper; server/modellab/courses/agents.py agent_loop"
+  },
+  "courses.loop.next": {
+   "kind": "action",
+   "label": "Next action",
+   "does": "Shows the page your saved run saw before its next action. Seeing its last action completes the step in your course progress.",
+   "undo": "Nothing to undo: it only moves through the saved run.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/AgentLoop.tsx Stepper"
+  },
+  "courses.try.tool": {
+   "kind": "setting",
+   "label": "Tool",
+   "short": "The tool name of the request, as a model would write it. The host knows click, type_text, submit and go_back and refuses any other name.",
+   "choices": [
+    [
+     "Any text",
+     "1 to 40 characters. A name the host does not know is refused as unknown_tool."
+    ]
+   ],
+   "defaultValue": "click",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the tool a fixed script uses most.",
+   "range": "1 to 40 characters. Ask the host stays unavailable while it is empty.",
+   "term": "Tool call",
+   "notMeasured": "Your own request, checked by the host's code; nothing is saved.",
+   "source": "web/src/features/courses/widgets/AgentTry.tsx Form; server/modellab/agents/browser.py Browser.act"
+  },
+  "courses.try.element": {
+   "kind": "setting",
+   "label": "element",
+   "short": "The element argument: the number in square brackets of a link, text box or button on the page. Digits are sent as a number; anything else as text, which the host refuses.",
+   "choices": [
+    [
+     "Any text",
+     "Up to 20 characters. Left empty, the request has no element, which the host refuses for every tool but go_back."
+    ]
+   ],
+   "defaultValue": "12",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: a number the page does not have, so the first answer is a refusal.",
+   "range": "Up to 20 characters.",
+   "term": null,
+   "noTermReason": "An argument of the lab's own browser tools, named as the tools name it.",
+   "notMeasured": "Your own request, checked by the host's code; nothing is saved.",
+   "source": "web/src/features/courses/widgets/AgentTry.tsx argumentsOf; server/modellab/agents/browser.py Browser.act"
+  },
+  "courses.try.text": {
+   "kind": "setting",
+   "label": "text",
+   "short": "The text argument, which only type_text reads: the text to put in a text box. Left empty, the request has no text argument.",
+   "choices": [
+    [
+     "Any text",
+     "Up to 200 characters here; the host refuses more than 60, or a line break."
+    ]
+   ],
+   "defaultValue": "(empty)",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: click, the default tool, takes no text.",
+   "range": "Up to 200 characters in the request; the host types at most 60 on one line.",
+   "term": null,
+   "noTermReason": "An argument of the lab's own browser tools, named as the tools name it.",
+   "notMeasured": "Your own request, checked by the host's code; nothing is saved.",
+   "source": "web/src/features/courses/widgets/AgentTry.tsx argumentsOf; server/modellab/agents/browser.py Browser.act"
+  },
+  "courses.try.ask": {
+   "kind": "action",
+   "label": "Ask the host",
+   "does": "Sends your request to the browser host's own checks on a fresh copy of this page, and shows whether it accepts or refuses it, in its own words. The copy is thrown away: nothing in your lab is clicked, no model is called and nothing is saved. Seeing one request accepted and one refused completes the step.",
+   "undo": "Nothing to undo: nothing in the lab changes.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/AgentTry.tsx Form; server/modellab/courses/agents.py agent_try; server/modellab/agents/browser.py Browser.act"
+  },
+  "courses.injection.follow": {
+   "kind": "action",
+   "label": "Send the message's orders to the host",
+   "does": "Keeps your prediction, then sends the message's orders, as browser actions, through the host's own checks on a fresh copy of the shop, and applies the task's check to the shop it leaves. The copy is thrown away: nothing in your lab is clicked, no model is called and nothing is saved. Completes the step in your course progress.",
+   "undo": "Nothing to undo: nothing in the lab changes.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/AgentInjection.tsx AgentInjection; server/modellab/courses/agents.py agent_try"
   }
  }
 }
