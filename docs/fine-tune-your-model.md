@@ -116,9 +116,20 @@ local GPT-2 command-line example.
 
 ## Use a supported local GPT-2 model
 
-The local GPT-2 product flow is undergoing final acceptance. Model execution remains
+Local GPT-2 fine-tuning has no valid acceptance at the moment. On 7 December 2026 an
+owner-approved batch of changes (recipe v2 with gradient clipping, the segment probe
+guard, tighter sandbox limits, finishing an interrupted save, deletion of older copies)
+changed the GPT-2 product's source identity from `442880c1…` to
+`672f2ad3948f6c3b457c5858decc25ffe0a64b274a381a22e73cd35172210346`. The acceptance and
+re-acceptance records in `docs/superpowers/handoff/2026-12-03-local-gpt2/` were made
+against the older identity, so they do not cover the code the lab has now; a new
+acceptance run against `672f2ad3…` and its independent review are needed before the
+owner can activate it. Model execution remains
 unavailable without an approval matching the installed execution code, runtime,
-policy and guard in the reviewed environment. An isolated acceptance lab is labelled separately and does
+policy and guard in the reviewed environment. A GPT-2 copy admitted by the older code
+is shown as made by other GPT-2 code and can no longer be opened; **Delete this older
+copy** on the fine-tune page (or its row on Storage, under Other saved records) removes
+it after the usual preview, and the model can then be admitted again. An isolated acceptance lab is labelled separately and does
 not grant approval to your usual lab.
 
 Choose **Supported local pretrained model** in Fine-tune. The original
@@ -324,7 +335,9 @@ lab's account and is not writable by group or others.
 ### Turn local GPT-2 training on
 
 This is for the owner, once an acceptance run and its independent review have
-passed for one source identity. The steps follow the review of 6 December 2026.
+passed for one source identity. The steps follow the review of 6 December 2026. No
+acceptance has yet passed for the identity the lab has now (`672f2ad3…`); the reports
+from 6 December name `442880c1…` and cannot be used for a receipt.
 
 1. Unpack the accepted commit into a folder that survives a restart and has no
    symbolic link anywhere in its path (not `/tmp` or `/private/tmp`):

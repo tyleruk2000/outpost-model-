@@ -1,6 +1,6 @@
 # Current state of the lab
 
-Where Model lab stands on 6 December 2026: what works, what has been measured, what
+Where Model lab stands on 7 December 2026: what works, what has been measured, what
 needs files or programs the lab does not ship with, and what is left. The
 [README](../README.md) describes each screen; the [learning path](learning-path.md)
 orders the ideas.
@@ -141,7 +141,7 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   checks pasted or uploaded examples line by line, shows their chat-template text and
   saves them, privately by default. Preparing them with the real tokeniser works only in
   a separate practice lab the owner makes and switches on
-  (`MODELLAB_QWEN_PREPARATION=1`); everywhere else the page lists the reasons. In that
+  (`MODELLAB_QWEN_PREPARATION=1`, off by default); everywhere else the page lists the reasons. In that
   lab a short training on a completed preparation also runs (12 updates of the chat
   lesson's recipe, measured at 42.6 seconds on this Mac), then a comparison of the base
   and the adapter on the held-back rows (two sandboxed processes, replies side by side,
@@ -149,7 +149,9 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   end on this Mac on 6 December 2026 in a temporary practice lab: training 42.7 s,
   comparison 45.5–59.9 s, merge, convert and the reference check about 80–100 s together,
   all checks passed, Import not pressed ([own chat examples for Qwen](own-qwen-examples.md)).
-  A stopped run cannot be continued.
+  On 7 December the whole flow was run again through the page on a temporary practice lab
+  at 390 px with widened text: training, the comparison table and the three export steps
+  caused no page scroll (the table scrolls in its own box). A stopped run cannot be continued.
 - **A tuned chat model, exported to Ollama.** Three steps for one saved step of a chat
   lesson run, all writing into `<data>/chat-export/<run>/step-<n>/`. Merge, convert and the
   reference check are buttons, each one guarded process holding the shared model slot
@@ -290,7 +292,7 @@ the code and its tests, not seen.
   GPT-2 copy made by earlier GPT-2 code says it can no longer be opened, and offers its
   deletion on the fine-tune page. Qwen example sets cannot be deleted one at a time.
   Downloads, including Hub ones, are removed from Downloads.
-- **Learn or look up on Qwen3-0.6B.** Built on 6 December 2026 (unreviewed): the arms on
+- **Learn or look up on Qwen3-0.6B.** Built on 6 December 2026, then read by a second agent, who did not re-run a seed: the arms on
   the float Qwen3-0.6B bundle (base alone, a LoRA adapter trained on the notes, with
   retrieval, and after the change) run in a separate sandboxed child
   (`examples/standard_tools/chat_notes`, its own lock `runtime/chat_notes`) behind the chat
@@ -326,8 +328,41 @@ the code and its tests, not seen.
   on a phone the run page's loss chart starts at about 778 px of 844; at 1440 x 900 the
   selected step's links, Open model diagram among them, come before the loss chart, at
   about 570 px (`e2e/first-screen.spec.ts`).
-- **Local GPT-2 fine-tuning.** Its source identity changed this week, so its acceptance
-  must be re-run on disposable data and reviewed; the owner then activates it.
+- **Local GPT-2 fine-tuning has no valid acceptance.** The batch of owner-approved
+  changes to source-locked files merged on 7 December 2026 (`finish/locked`) changed the
+  GPT-2 product's source identity from `442880c1…` to
+  `672f2ad3948f6c3b457c5858decc25ffe0a64b274a381a22e73cd35172210346` (`digest` of
+  `runtime/gpt2_product/source-hashes.json`, as the runtime computes it). The acceptance
+  and re-acceptance records in `docs/superpowers/handoff/2026-12-03-local-gpt2/` describe
+  the older identity, and so does the `gpt2_tuning` proof (that lock moved from
+  `b333b3a3…` to `ffeada1e…`). GPT-2 fine-tuning stays off until a new acceptance run on
+  disposable data has been done against `672f2ad3…` and independently reviewed; the owner
+  then activates it. That run must cover recipe v2 (the adapter's gradient clipped to norm
+  1.0 before each AdamW step, a constant learning rate), the segment probe guard, the
+  exec and signal limits, finishing an interrupted save, the specific memory, disk and
+  time refusals, the new deletion kinds and admitting the model again. Copies of GPT-2
+  made by the older code no longer open: the fine-tune page says so and offers **Delete
+  this older copy**, and Storage lists them under Other saved records.
+- **Chat lesson identities.** The same batch changed the chat lesson's device check
+  (`chat_tuning_device`, `1d07b188…` to `610979a8…`) and evaluator
+  (`chat_tuning_evaluator`, `10fbb229…` to `e513fcba…`) and added `chat_notes` and
+  `chat_export` locks. The chat lesson's training code (`chat_tuning`, `63b4b7c3…`) did
+  not change, so its numerical history (`runtime/chat_tuning/numerical-history.json`)
+  still applies; on 6 December the lesson re-ran on this Mac with losses and frozen digest
+  identical to the recorded ones. Stale: the device and evaluator checks recorded in
+  `docs/superpowers/handoff/2026-12-03-chat-tuning/` (the eligibility review's guarded
+  negative cases and boundary probe) name the old device and evaluator code; chat lesson
+  admissions already saved in a data folder name the old device-check identity; and
+  export receipts written by the Terminal commands before 7 December name the old export
+  code.
+- **Saving on Stop in the chat lesson is not built.** The lesson still saves only after
+  updates 0, 1, 4, 8 and 12 (own-example training uses the same steps). The save steps
+  are part of the recipe in `chat_lesson_contract.RECIPE`, whose revision is bound into
+  the numerical history with the `chat_tuning` identity; changing them means a new
+  recipe revision, re-running the restore-and-compare measurements on CPU and MPS on this
+  Mac, a new history with an independent review and a new eligibility review. Instead,
+  before Stop, each screen says which save Stop keeps and how many completed updates are
+  in no save.
 - **The container image** (`lab-9bu`) and sandbox file writes (`lab-hk`).
 - **The next projects**, in the owner's order: Outpost chat through the lab, notes
   against retrieval and Hub models. Notes against retrieval (learn the notes or look them

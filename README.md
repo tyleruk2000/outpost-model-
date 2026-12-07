@@ -1296,15 +1296,22 @@ See the [reference guide](docs/resources.md#visual-learning-library).
    judgement coverage. No live Outpost model is replaced.
 5. **Tuning lab.** Partly built. **Fine-tune a saved model** continues a lab GPT on
    new text. **Fine-tune a chat model** trains a LoRA adapter on Qwen3-0.6B with fixed
-   authored examples and needs the model files. Local GPT-2 fine-tuning waits for its
-   acceptance to be re-run and for the owner to activate it. The code for your own
-   Qwen chat examples is in the tree but nothing in the app uses it yet. Exporting a
-   tuned chat model to Ollama: merging the adapter into a full copy and converting it to
-   a GGUF file are Terminal commands (`examples/standard_tools/chat_export/`, with a
-   pinned llama.cpp checkout in the git-ignored `tools/llama.cpp`) until locked-file
-   changes add an export role; the lesson page shows each step's checks and has a
-   previewed **Import into Ollama** button, verified against a separate temporary Ollama
-   and with fakes, not yet against your own Ollama store.
+   authored examples and needs the model files. Local GPT-2 fine-tuning has no valid
+   acceptance: its source identity changed on 7 December 2026 to `672f2ad3…`, so the
+   acceptance records in `docs/superpowers/handoff/2026-12-03-local-gpt2/` describe older
+   code, and it stays off until a new acceptance run is done, independently reviewed and
+   activated by the owner. GPT-2 copies made by the older code can no longer be opened and
+   can be deleted from the fine-tune page or Storage. **Own chat examples for Qwen**
+   checks and saves your examples; preparing, a short training, a comparison on the
+   held-back rows and the export run only in a practice lab the owner switches on
+   (`MODELLAB_QWEN_PREPARATION=1`, off by default). Exporting a tuned chat model to
+   Ollama: Merge, Convert and the reference check are buttons on the lesson page, each
+   one guarded process, or the same Terminal commands
+   (`examples/standard_tools/chat_export/`, with a pinned llama.cpp checkout in the
+   git-ignored `tools/llama.cpp`); the previewed **Import into Ollama** button was
+   verified against a separate temporary Ollama and with fakes, not yet against your own
+   Ollama store. Saving on Stop in the chat lesson is not built: the save steps are fixed
+   by the lesson's measured recipe.
 6. **Knowledge-base lab.** Compare word, scratch-encoder and verified local
    MiniLM retrieval, plus native or local Ollama answers on manually imported documents. Hybrid search,
    reranking and adaptation comparisons remain future work.
