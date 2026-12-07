@@ -184,3 +184,54 @@ describe("word search, word by word", () => {
     expect(screen.queryByRole("textbox", { name: "Change one word" })).toBeNull();
   });
 });
+
+describe("search by meaning beside word search", () => {
+  const catalogue = { snapshots: { items: [], next: null }, comparisons: { items: [], next: null }, limits: {},
+    searches: { items: [{ id: "a".repeat(32), retrieval_kind: "bm25" }], next: null } };
+  const search = { id: "a".repeat(32), question: "Where is the torch?", snapshot_id: "b".repeat(32), candidate_count: 3, selected_chunk_ids: [], candidates: [], query_terms: [] };
+  const snapshot = { id: "b".repeat(32), private: false, dataset: { name: "Torch notes" }, chunks: [] };
+  const encoder = (id: string, minute: number) => ({ id, kind: "embedding", status: "finished", step: 24, steps_available: [0, 12, 24], created_at: `2026-12-07T01:${minute}:00+00:00`, config: {}, checkpoints: [0, 12, 24] });
+  const row = (position: number, score: number) => ({ chunk_id: `c${position}`, rank: 1, score, position, text: `Passage ${position} says something.` });
+  const routes = (sent: unknown[], words: ReturnType<typeof row>[]) => ({
+    "/api/knowledge?limit=50": { body: catalogue }, [`/api/knowledge/searches/${"a".repeat(32)}`]: { body: search },
+    [`/api/knowledge/snapshots/${"b".repeat(32)}`]: { body: snapshot },
+    "/api/runs": { body: [encoder("aaaaaaaaaaaa", 1), encoder("bbbbbbbbbbbb", 5), { ...encoder("cccccccccccc", 9), status: "running" }] },
+    "POST /api/courses/meaning-scores": (init?: RequestInit) => { sent.push(JSON.parse(String(init!.body))); return { body: {
+      snapshot_id: "b".repeat(32), dataset: "Torch notes", passages: 3, encoder: { run_id: "bbbbbbbbbbbb", step: 24, context: 64, dimensions: 32 },
+      meaning: [row(2, 0.71), row(1, 0.45)], words } }; },
+  });
+
+  it("takes a prediction first, then ranks with the newest finished encoder at its last saved update beside word search", async () => {
+    const { MeaningVsWords } = await import("./widgets/MeaningVsWords");
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    let ran = 0;
+    fakeFetch(routes(sent, [row(1, 0.9)]));
+    draw(<MeaningVsWords question="Where is the torch?" onRan={() => { ran += 1; }} />);
+    const compare = await screen.findByRole("button", { name: "Compare the two searches" });
+    expectEveryControlExplained();
+    expect(compare).toBeDisabled();
+    expect(screen.getByText(/run bbbbbbbbbbbb, its saved update 24/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Both put the same passage first" }));
+    await user.click(compare);
+    expect(sent).toEqual([{ snapshot_id: "b".repeat(32), query: "How much should each person drink in a day?", run_id: "bbbbbbbbbbbb", step: 24 }]);
+    expect(await screen.findByRole("group", { name: "Your prediction does not match: they put different passages first" })).toBeVisible();
+    expect(screen.getByRole("list", { name: "Search by meaning, best first" })).toHaveTextContent("Passage 2, cosine 0.710");
+    expect(screen.getByRole("list", { name: "Word search, best first" })).toHaveTextContent("Passage 1, score 0.900");
+    expect(ran).toBe(1);
+  });
+
+  it("says when word search finds nothing, and when the lab holds no finished encoder", async () => {
+    const { MeaningVsWords } = await import("./widgets/MeaningVsWords");
+    const user = userEvent.setup();
+    fakeFetch(routes([], []));
+    draw(<MeaningVsWords question="Where is the torch?" onRan={() => undefined} />);
+    await user.click(await screen.findByRole("button", { name: "They put different passages first" }));
+    await user.click(screen.getByRole("button", { name: "Compare the two searches" }));
+    expect(await screen.findByRole("group", { name: "Your prediction matches: word search found no passage" })).toHaveTextContent("No passage holds any word of your sentence");
+    cleanup();
+    fakeFetch({ ...routes([], []), "/api/runs": { body: [] } });
+    draw(<MeaningVsWords question="Where is the torch?" onRan={() => undefined} />);
+    expect(await screen.findByText(/the lab holds no finished one\. The step before this one says how to train one\./)).toBeVisible();
+  });
+});

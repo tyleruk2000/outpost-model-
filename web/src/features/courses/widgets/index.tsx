@@ -33,6 +33,7 @@ import { TwoRuns } from "./TwoRuns";
 import { TreeWidget } from "./LessonTree";
 import { ChatTemplateWidget } from "./ChatTemplate";
 import { WordScoresWidget } from "./WordScores";
+import { MeaningVsWords } from "./MeaningVsWords";
 
 export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: {
   widget: Widget; lab: CourseLab | undefined; labState: { pending: boolean; error: unknown; retry: () => void };
@@ -52,6 +53,7 @@ export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: 
     case "ollama": return <OllamaCheck />;
     case "overfit": return <Overfit />;
     case "lesson-tree": return <TreeWidget show={widget.show} />;
+    case "meaning-vs-words": return <MeaningVsWords question={widget.question} onRan={onRan} />;
     case "word-scores": return <WordScoresWidget question={widget.question} showIdf={widget.show === "idf"} onRan={onRan} />;
     default: break;
   }

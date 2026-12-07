@@ -325,6 +325,31 @@
    "undo": "Nothing to undo: change the word back and score again.",
    "connectsOut": false,
    "source": "web/src/features/courses/widgets/WordScores.tsx Moved; server/modellab/courses/routes.py word_scores"
+  },
+  "courses.meaning.sentence": {
+   "kind": "setting",
+   "label": "Your sentence",
+   "short": "The sentence both searches rank your passages for: search by meaning with your scratch encoder, and word search.",
+   "choices": [
+    [
+     "Any text",
+     "1 to 200 characters. The encoder reads only its first 64 characters."
+    ]
+   ],
+   "defaultValue": "How much should each person drink in a day?",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the lesson's question about water in other words.",
+   "range": "1 to 200 characters. Compare the two searches stays unavailable while it is empty.",
+   "term": "Encoder",
+   "notMeasured": "Your own text, ranked by the lab's two searches; nothing is saved.",
+   "source": "web/src/features/courses/widgets/MeaningVsWords.tsx Compare; server/modellab/courses/routes.py meaning_scores"
+  },
+  "courses.meaning.compare": {
+   "kind": "action",
+   "label": "Compare the two searches",
+   "does": "Keeps your prediction, then asks the lab to rank every passage of your snapshot for your sentence with your newest scratch encoder at its last saved update and with word search, and shows the best of each beside the other. Nothing is saved. Completes the step in your course progress.",
+   "undo": "Nothing to undo: it only reads the snapshot and the encoder.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/widgets/MeaningVsWords.tsx Compare; server/modellab/courses/routes.py meaning_scores; server/modellab/knowledge/dense.py rank_dense"
   }
  }
 }

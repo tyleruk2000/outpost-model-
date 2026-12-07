@@ -34,6 +34,11 @@
   "reason": "disclosure",
   "why": "Shows or hides the lab's own penalty for this position. Showing it also completes the step."
  },
+ "web/src/features/courses/widgets/MeaningVsWords.tsx :: Compare :: button :: {text}": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Picks your prediction in the page, before the lab answers. Nothing is sent or saved."
+ },
  "web/src/features/courses/widgets/Odds.tsx :: OddsWidget :: button :: {value === null ? \"Off: every token\" : `Top-k ${value}`}": {
   "count": 1,
   "reason": "view",

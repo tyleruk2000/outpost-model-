@@ -471,6 +471,35 @@ export const assistantCourse = {
               },
             },
             {
+              id: "make-encoder",
+              title: "An encoder of your own",
+              text: [
+                "The lab can train a small encoder from scratch on this computer, with nothing downloaded. The next step searches your notes with it.",
+              ],
+              terms: [["encoder", "Encoder"], ["embedding", "Embedding"]],
+              exercise: {
+                kind: "doit",
+                task: "In Embeddings press Open the field-station example, then Train an embedding model from scratch: choose that example as the Saved corpus, keep the shown settings and press Start encoder training.",
+                check: { name: "encoder_ready", params: {} },
+                go: { href: "/embeddings", label: "Open Embeddings" },
+                hint: "The shown settings train 24 updates on the CPU: about 2 seconds on the owner's Mac on 7 December 2026, from Start to finished.",
+                afterwards: "The next step reads your newest finished encoder at its last saved update.",
+              },
+            },
+            {
+              id: "side-by-side",
+              title: "Your sentence, searched both ways",
+              text: [
+                "Type a sentence that asks about your notes in other words than theirs, and see which passages each search puts first.",
+              ],
+              widget: { kind: "meaning-vs-words", question: WATER },
+              exercise: {
+                kind: "try",
+                prompt: "Type a sentence, predict whether the two searches put the same passage first, then compare.",
+                afterwards: "A search by meaning ranks every passage, shared word or not; whether its first passage answers you depends on how well its encoder learned. Read the passages before you rely on either.",
+              },
+            },
+            {
               id: "methods",
               title: "Two ways to search, here",
               text: ["The knowledge-base lab offers both ways on the same passages."],

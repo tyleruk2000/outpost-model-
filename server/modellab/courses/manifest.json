@@ -687,6 +687,19 @@
        "check": null
       },
       {
+       "id": "make-encoder",
+       "kind": "doit",
+       "check": {
+        "name": "encoder_ready",
+        "params": {}
+       }
+      },
+      {
+       "id": "side-by-side",
+       "kind": "try",
+       "check": null
+      },
+      {
        "id": "methods",
        "kind": "several",
        "check": null

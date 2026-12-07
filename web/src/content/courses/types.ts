@@ -182,7 +182,9 @@ export type Widget =
   /** The person's own system line and message laid out as the lab's chat lays them out for the newest run, with every token's ID. */
   | { kind: "chat-template" }
   /** The person's own question scored by the knowledge-base lab's BM25 word by word on the snapshot their saved search for `question` used; with `show: "idf"`, the counts one word's IDF is worked out from. */
-  | { kind: "word-scores"; question: string; show?: "idf" };
+  | { kind: "word-scores"; question: string; show?: "idf" }
+  /** The person's own sentence ranked by search by meaning (the newest finished scratch encoder) beside word search, on the snapshot their saved search for `question` used. */
+  | { kind: "meaning-vs-words"; question: string };
 
 /** An outside document a step quotes or relies on, linked from the step. */
 export interface Source {
