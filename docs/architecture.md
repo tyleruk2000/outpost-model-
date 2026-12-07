@@ -565,8 +565,8 @@ by a link is now refused with `deletion_not_ours` (409) and the link and what it
 stay (the old dataset route removed the link; the old tokeniser and upload routes answered
 404); a saved n-gram model file that is a symbolic link or a FIFO is refused the same way,
 and one that is a hard link loses only its own name. Not deletable one at a time
-yet: Qwen own-example sets and preparations (their completion is joined to a ledger read
-by the locked `qwen_ledger_io.py`) and the GPT-2 and Qwen model copies (locked custody).
+yet: Qwen own-example sets (Delete lab data removes them). The GPT-2 and Qwen model
+copies and own-example preparations are now (`deletion_model_kinds.py`, above).
 
 Outpost chat's case set and comparison deletions use the same token functions with their
 own listings. Not on it yet: runs and their snapshots, recorder sessions and
@@ -865,9 +865,12 @@ The rules for adding an entry are in `web/src/content/controls/README.md`; the
   finishing an interrupted snapshot removal at start-up, act only on a data folder
   that was enrolled by hand. Nothing starts a removal by itself: the owner's decisions
   of 6 December 2026 are a button, a preview and a confirmation every time.
-- **Your own Qwen chat examples** (`fine_tuning/qwen_*.py`). Tested, with no route
-  registered by the app. `tuning/chat_ownership.py` calls one of its checks, so that
-  confirming every job is settled also covers any of its job folders.
+- **Your own Qwen chat examples** (`fine_tuning/qwen_*.py`). Checking and saving are
+  routes on every lab. Preparation, training, the held-back comparison and the export
+  of a run's save have routes too, but run only in a practice lab made by
+  `python -m modellab.fine_tuning.qwen_activation create` and started with
+  `MODELLAB_QWEN_PREPARATION=1` (`qwen_activation.open_service`, read once at start-up,
+  off by default); elsewhere their status lists the reasons.
 
 ## Local GPT-2 descendants
 
