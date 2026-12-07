@@ -10,7 +10,6 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from modellab.chat.routes import Message, check_conversation, script_with_system
-from modellab.datasets.provenance import require_private_training_confirmation
 from modellab.tokenisers.store import read_ready_tokeniser
 from modellab.training.runs import RunStore
 
@@ -106,9 +105,9 @@ def chat_script(body: ScriptRequest, request: Request) -> dict:
     Only tokenises: no model is loaded or run, and nothing is saved.
     """
     data_dir = request.app.state.data_dir
+    # Only the tokeniser is read, as `POST /api/tokenisers/{id}/encode` reads it for any
+    # tokeniser; the model, which could repeat private training text, is not loaded.
     run = RunStore(data_dir).get(body.run_id, measure=False)
-    # A private run's pieces come from private text: shown only where the person confirms it.
-    require_private_training_confirmation(run.config)
     tokeniser_id = run.config.get("tokeniser_id")
     if run.kind != "gpt" or not tokeniser_id:
         raise LabError("course_script_unavailable", "This run has no tokeniser of its own to lay a chat out with.",
