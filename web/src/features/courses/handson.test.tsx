@@ -190,7 +190,7 @@ describe("one training step and the schedule, on the learner's own run", () => {
     expect(taken).toBe(0);
     expectEveryControlExplained();
     await user.click(take);
-    expect(await screen.findByText((_, element) => element?.className === "course-update__where" && element.textContent === "Part 1 of 4: The batch")).toBeVisible();
+    expect(await screen.findByText((_, element) => element?.className === "course-update__where" && element.textContent === "Part 1 of 3: The batch")).toBeVisible();
     expect(screen.getByRole("list", { name: /first window: each input token/ })).toHaveTextContent("“K”");
     // The run's own update (from the checkpoint before its last), so its own batch: not one it "would have drawn".
     expect(screen.getByText(/windows of .* tokens of your training text/)).toHaveTextContent("the batch your run drew for this update");
@@ -198,15 +198,35 @@ describe("one training step and the schedule, on the learner's own run", () => {
     expect(screen.getByText(/Loss on the whole batch/)).toHaveTextContent("2.31");
     await user.click(screen.getByRole("button", { name: "Next part" }));
     expect(screen.getByRole("list", { name: "Gradient size of each tensor, largest first" })).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Next part" }));
-    expect(screen.getByText("lm_head.weight[3, 7]")).toBeVisible();
-    // AdamW's step is lr × m̂ / (√v̂ + ε): not lr × gradient, and usually no bigger than about lr.
-    expect(screen.getByText(/^AdamW moves/)).toHaveTextContent("so its step is usually near the learning rate or below it, whatever the gradient's size");
+    // The weight's update is a later step's prediction, so this widget stops at the gradients.
+    expect(screen.getByRole("button", { name: "Next part" })).toBeDisabled();
+    expect(screen.queryByText("lm_head.weight[3, 7]")).toBeNull();
     expect(screen.queryByText(/2\.28/)).toBeNull();
     await user.click(screen.getByRole("button", { name: "Lower" }));
     await user.click(screen.getByRole("button", { name: "Run it and compare" }));
     const reveal = await screen.findByRole("group", { name: "Your prediction matches: the loss went lower" });
     expect(reveal).toHaveTextContent("before the update 2.3, after it 2.28: lower by 0.02.");
+    expect(taken).toBe(1);
+  });
+
+  it("shows one real weight and its gradient, then reveals it moved against the gradient, with AdamW's own sum", async () => {
+    const user = userEvent.setup();
+    let taken = 0;
+    lab({ [`POST /api/runs/${FAKE_RUN.id}/one-step`]: () => { taken += 1; return EVERY_STEP_FAKES[`POST /api/runs/${FAKE_RUN.id}/one-step`] as { body: unknown }; } });
+    open(`${LEARNS}/one-training-step?step=5`);
+    await user.click(await screen.findByRole("button", { name: "Take one real update" }));
+    expect(await screen.findByText("lm_head.weight[3, 7]")).toBeVisible();
+    expect(screen.getByText(/^The gradient is positive/)).toHaveTextContent("raising this weight a little would raise this batch's loss");
+    expect(screen.queryByText(/0\.1197/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^With its gradient/ }));
+    await user.click(screen.getByRole("button", { name: "Run it and compare" }));
+    const reveal = await screen.findByRole("group", { name: "Your prediction does not match: it moved against its gradient" });
+    expect(reveal).toHaveTextContent("the weight went from 0.12 to 0.1197, down by 0.0003");
+    // AdamW's step is lr × m̂ / (√v̂ + ε), not lr × gradient, and weight decay takes a little more.
+    expect(reveal).toHaveTextContent("It takes the learning rate × m̂ ÷ (√v̂ + ε) off it");
+    expect(reveal).toHaveTextContent("here 0.05, the same sign as this gradient");
+    expect(reveal).toHaveTextContent("0.12 − (0.0000036) − (0.0003) = 0.119696");
+    expect(reveal).toHaveTextContent("AdamW's steps are usually near the learning rate or below it");
     expect(taken).toBe(1);
   });
 

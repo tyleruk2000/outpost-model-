@@ -113,3 +113,31 @@ export function firstBatchLossView(data: FirstBatchLoss, picked: Option | undefi
     </>,
   };
 }
+
+/** The same update the step's widget took: which way its weight moved, beside the gradient's sign and AdamW's sum. */
+export interface WeightMoves { kind: "weight-moves"; result: OneStepResult }
+
+export async function weightMovesData(lab: CourseLab, client: QueryClient): Promise<WeightMoves> {
+  return { kind: "weight-moves", result: (await updateAfterData(lab, client)).result };
+}
+
+export function weightMovesView(data: WeightMoves, picked: Option | undefined, why: ReactNode): { title: string; body: ReactNode } {
+  const update = data.result.update;
+  const moved = update.new_value - update.value;
+  const went = moved > 0 ? "up" : moved < 0 ? "down" : "nowhere";
+  const against = Math.sign(moved) !== 0 && Math.sign(moved) === -Math.sign(update.grad);
+  const answer = went === "nowhere" ? "it stayed where it was" : against ? "it moved against its gradient" : "it moved with its gradient";
+  const said = picked ? picked.text.startsWith("Against") ? against : picked.text.startsWith("With") ? went !== "nowhere" && !against : went === "nowhere" : false;
+  const decay = update.decayed ? update.lr * update.weight_decay * update.value : 0;
+  const sameSign = Math.sign(update.m_hat) === Math.sign(update.grad);
+  return {
+    title: `${picked ? said ? "Your prediction matches: " : "Your prediction does not match: " : ""}${answer}`,
+    body: <>
+      {picked && <p>You predicted “{picked.text}”.</p>}
+      <p>Its gradient was {figure(update.grad, 4)}; the weight went from {figure(update.value, 6)} to {figure(update.new_value, 6)}, {went === "nowhere" ? "not moving at all" : `${went} by ${figure(Math.abs(moved), 4)}`}. This was update {formatAnswer(data.result.step)} of your run, taken on a copy in memory.</p>
+      <p>AdamW does not move a weight by the learning rate times this gradient. It takes the learning rate × m̂ ÷ (√v̂ + ε) off it, where m̂ is a running average of this weight's gradients, here {figure(update.m_hat, 4)}{update.t <= 1 ? " (this weight's first update, so the average is this gradient after clipping)" : sameSign ? ", the same sign as this gradient" : ": earlier gradients outweighed this one, so its sign differs"}, and v̂ a running average of their squares: a step of {figure(Math.abs(update.step_size), 4)} {update.step_size > 0 ? "down" : "up"}.{update.decayed ? ` Weight decay also takes the learning rate × ${figure(update.weight_decay, 3)} × the weight, ${figure(decay, 4)}, off it.` : ""}</p>
+      <p className="num">{figure(update.value, 6)}{update.decayed ? ` − (${figure(decay, 4)})` : ""} − ({figure(update.step_size, 4)}) = {figure(update.value - decay - update.step_size, 6)}</p>
+      <p>{why}</p>
+    </>,
+  };
+}

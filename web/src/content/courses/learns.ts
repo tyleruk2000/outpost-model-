@@ -223,7 +223,7 @@ export const learnsCourse = {
               id: "one-step",
               title: "One real update, part by part",
               text: [
-                "Press the button to have the lab take one of your run's updates again, on a copy in memory, as training took it, and step through its parts: the batch, the loss, the gradients and one weight moving. Your run does not change.",
+                "Press the button to have the lab take one of your run's updates again, on a copy in memory, as training took it, and step through its parts: the batch, the loss and the gradients. Your run does not change.",
               ],
               widget: { kind: "one-update" },
               exercise: {
@@ -274,17 +274,21 @@ export const learnsCourse = {
               title: "Moving downhill",
               text: [
                 "So training moves each weight a little the other way. Repeating that, update after update, is gradient descent.",
+                "Here is one real weight from the update you took in “One real update, part by part”, before it moved.",
               ],
               terms: [["gradient descent", "Gradient descent"]],
+              widget: { kind: "update-weight" },
               exercise: {
-                kind: "choose",
-                prompt: "In plain gradient descent, what happens to a weight whose gradient is positive?",
+                kind: "predict",
+                prompt: "Which way do you expect this weight moved in the update?",
+                reveal: { kind: "weight-moves" },
                 options: [
-                  { text: "It is lowered a little", right: true, why: "Right: by the learning rate times its gradient. The lab's optimiser, AdamW, also uses running averages of earlier gradients and weight decay, so a real update is not this gradient alone." },
-                  { text: "It is raised a little", right: false, why: "That would raise the loss: a positive gradient says the loss goes up with the weight." },
-                  { text: "It is left alone", right: false, why: "Only a gradient of 0 says no small change helps. A positive one says lowering the weight should help." },
+                  { text: "Against its gradient: down if the gradient is positive, up if it is negative", right: true, why: "That is what gradient descent aims for: a positive gradient says lowering the weight lowers this batch's loss, a negative one says raising it does." },
+                  { text: "With its gradient: up if the gradient is positive, down if it is negative", right: false, why: "That would raise this batch's loss: a positive gradient says the loss goes up with the weight." },
+                  { text: "It stays where it is", right: false, why: "Only a gradient of 0 says no small change helps; this weight's gradient was the largest in the model." },
                 ],
-                hint: "Move against the gradient.",
+                afterwards: "Every weight in your model moved in the same update, each by its own running averages. Plain gradient descent would move each by the learning rate times its gradient; AdamW's steps are usually near the learning rate or below it.",
+                hint: "A positive gradient means the loss rises as the weight rises.",
               },
             },
             {

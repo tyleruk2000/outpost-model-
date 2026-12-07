@@ -88,7 +88,9 @@ export type Reveal =
   /** One real update of the newest run trained from scratch (One step, from its latest full checkpoint): the batch's loss before and after; the person chooses. */
   | { kind: "update-after" }
   /** The run's first batch taken again (the step's `first-batch` widget): the average, sum and largest of its penalties beside the loss the run recorded for update 1; the person chooses. */
-  | { kind: "first-batch-loss" };
+  | { kind: "first-batch-loss" }
+  /** The same real update (the step's `update-weight` widget): which way its weight with the largest gradient moved, and AdamW's sum; the person chooses. */
+  | { kind: "weight-moves" };
 
 export type Exercise =
   | { kind: "choose"; prompt: string; options: readonly Option[]; hint: string }
@@ -156,7 +158,9 @@ export type Widget =
   /** The recorded overfitting run's two losses, with a marker to read them at each evaluation. */
   | { kind: "overfit" }
   /** The first batch of the newest run trained from scratch, scored on a press: pick a position and work out its penalty (`pick`), or every penalty as a map (`all`). */
-  | { kind: "first-batch"; show: "pick" | "all" };
+  | { kind: "first-batch"; show: "pick" | "all" }
+  /** The weight with the largest gradient in the same real update as `one-update`, and its gradient, before it moves. */
+  | { kind: "update-weight" };
 
 /** An outside document a step quotes or relies on, linked from the step. */
 export interface Source {

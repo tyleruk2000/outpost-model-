@@ -338,7 +338,7 @@
       },
       {
        "id": "downhill",
-       "kind": "choose",
+       "kind": "predict",
        "check": null
       },
       {
