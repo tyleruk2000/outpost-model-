@@ -10,7 +10,11 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from modellab.chat.routes import Message, check_conversation, script_with_system
+from modellab.knowledge.dense import rank_dense
 from modellab.knowledge.lexical import B, K1, rank_bm25
+from modellab.knowledge.retrieval import _encoder_source
+from modellab.model.encoder import CONTEXT, WIDTH
+from modellab.training.embedding_saved import read_embedding_step
 from modellab.knowledge.source import private_confirmation
 from modellab.tokenisers.store import read_ready_tokeniser
 from modellab.training.runs import RunStore
@@ -162,3 +166,45 @@ def word_scores(body: WordScoresRequest, request: Request) -> dict:
     return {"snapshot_id": snapshot.id, "dataset": snapshot.dataset.name, "private": snapshot.private, "k1": K1, "b": B,
             "passages": snapshot.lexical.chunk_count, "average_length": snapshot.lexical.average_chunk_length,
             "terms": [term.model_dump() for term in terms], "ranked": len(ranked), "top": top}
+
+
+class MeaningScoresRequest(WordScoresRequest):
+    """A question ranked against a saved snapshot by one saved step of a scratch encoder, beside word search."""
+
+    run_id: str = Field(pattern="^[0-9a-f]{12}$")
+    step: int = Field(ge=0)
+
+
+def _ranked(rows, chunks: dict) -> list[dict]:
+    return [{"chunk_id": row.chunk_id, "rank": row.rank, "score": row.score, "position": chunks[row.chunk_id][0],
+             "text": chunks[row.chunk_id][1].text} for row in rows if row.rank is not None][:TOP_PASSAGES]
+
+
+@router.post("/meaning-scores")
+def meaning_scores(body: MeaningScoresRequest, request: Request) -> dict:
+    """The best `TOP_PASSAGES` passages of a saved snapshot for `query` two ways: by the
+    knowledge-base lab's search by meaning with a scratch encoder's saved step
+    (`knowledge.dense.rank_dense`, cosine similarity of the first 64 characters' vectors)
+    and by its word search (`rank_bm25`). The same arithmetic `POST /api/knowledge/search`
+    saves, done in this request and not saved; one encoder calculation at a time, as there.
+    A private snapshot or encoder needs `confirm_private`.
+    """
+    data_dir = request.app.state.data_dir
+    snapshot = request.app.state.knowledge.store.load("snapshots", body.snapshot_id)
+    if snapshot.private and not body.confirm_private:
+        raise private_confirmation()
+    lock = request.app.state.embedding_inspect_lock
+    if not lock.acquire(blocking=False):
+        raise LabError("embedding_inspect_busy", "An encoder inspection is already running.",
+                       "Wait for that calculation to finish and try again.", 409)
+    try:
+        store, run, version = _encoder_source(data_dir, body.run_id, body.step, body.confirm_private)
+        encoder = read_embedding_step(store, run, body.step, expected_version=version)
+        _, dense = rank_dense(encoder.state.model, encoder.inputs.data.tokeniser, snapshot.chunks, body.query, lambda: None, lambda *_: None)
+    finally:
+        lock.release()
+    _, lexical = rank_bm25(snapshot.lexical, snapshot.chunks, body.query, lambda: None, lambda *_: None)
+    chunks = {chunk.id: (place, chunk) for place, chunk in enumerate(snapshot.chunks, 1)}
+    return {"snapshot_id": snapshot.id, "dataset": snapshot.dataset.name, "passages": len(snapshot.chunks),
+            "encoder": {"run_id": run.id, "step": body.step, "context": CONTEXT, "dimensions": WIDTH},
+            "meaning": _ranked(dense, chunks), "words": _ranked(lexical, chunks)}

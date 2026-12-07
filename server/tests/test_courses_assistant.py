@@ -7,7 +7,7 @@ from modellab.courses.checks_assistant import same_question
 
 from test_courses import make_dataset
 
-TESTED_CHECKS = {"knowledge_snapshot_ready", "knowledge_search_done", "agent_browser_passed"}
+TESTED_CHECKS = {"knowledge_snapshot_ready", "knowledge_search_done", "agent_browser_passed", "encoder_ready"}
 QUESTION = "How much water per person per day?"
 
 
@@ -219,3 +219,64 @@ def test_word_scores_of_a_private_snapshot_need_confirming(lab, monkeypatch):
     refused = lab.client.post("/api/courses/word-scores", json={"snapshot_id": snapshot_id, "query": "water"})
     assert (refused.status_code, refused.json()["error"]["code"]) == (403, "knowledge_private_confirmation")
     assert lab.client.post("/api/courses/word-scores", json={"snapshot_id": snapshot_id, "query": "water", "confirm_private": True}).status_code == 200
+
+
+# ---------------------------------------------------------------- search by meaning beside word search
+
+
+def test_meaning_scores_rank_with_the_scratch_encoder_beside_word_search(lab):
+    from modellab.knowledge.dense import rank_dense
+    from modellab.knowledge.lexical import rank_bm25
+    from modellab.training.embedding_saved import capture_versions, read_embedding_step
+    from modellab.training.runs import RunStore
+    from test_knowledge_retrieval import _saved_encoder
+
+    snapshot_id = snapshot(lab)
+    run_id = _saved_encoder(lab)
+    url = "/api/courses/meaning-scores"
+    body = {"snapshot_id": snapshot_id, "query": QUESTION, "run_id": run_id, "step": 1}
+    before = sorted((path.relative_to(lab.data_dir), path.stat().st_mtime_ns) for path in lab.data_dir.rglob("*") if path.is_file())
+    made = lab.client.post(url, json=body)
+    assert made.status_code == 200, made.text
+    data = made.json()
+    saved = lab.app.state.knowledge.store.load("snapshots", snapshot_id)
+    store = RunStore(lab.data_dir)
+    run = store.get(run_id, measure=False)
+    version, = capture_versions(store, run, (1,))
+    encoder = read_embedding_step(store, run, 1, expected_version=version)
+    _, dense = rank_dense(encoder.state.model, encoder.inputs.data.tokeniser, saved.chunks, QUESTION, lambda: None, lambda *_: None)
+    _, lexical = rank_bm25(saved.lexical, saved.chunks, QUESTION, lambda: None, lambda *_: None)
+    positions = {chunk.id: place for place, chunk in enumerate(saved.chunks, 1)}
+    expect = lambda rows: [{"chunk_id": row.chunk_id, "rank": row.rank, "score": row.score, "position": positions[row.chunk_id]}
+                           for row in rows if row.rank is not None][:5]
+    assert [{key: row[key] for key in ("chunk_id", "rank", "score", "position")} for row in data["meaning"]] == expect(dense)
+    assert [{key: row[key] for key in ("chunk_id", "rank", "score", "position")} for row in data["words"]] == expect(lexical)
+    assert data["encoder"] == {"run_id": run_id, "step": 1, "context": 64, "dimensions": 32}
+    assert (data["passages"], data["dataset"]) == (len(saved.chunks), saved.dataset.name)
+    after = sorted((path.relative_to(lab.data_dir), path.stat().st_mtime_ns) for path in lab.data_dir.rglob("*") if path.is_file())
+    assert after == before
+    # Bounds, extra fields, a run that is not an encoder, a step it has not saved, another site.
+    assert lab.client.post(url, json={**body, "query": "x" * 201}).status_code == 422
+    assert lab.client.post(url, json={**body, "extra": 1}).status_code == 422
+    assert lab.client.post(url, json={**body, "step": 99}).status_code in (404, 409, 422)
+    assert lab.client.post(url, json={**body, "run_id": "0" * 12}).status_code == 404
+    refused = lab.client.post(url, json=body, headers={"Sec-Fetch-Site": "cross-site"})
+    assert (refused.status_code, refused.json()["error"]["code"]) == (403, "cross_site_request")
+    # One encoder calculation at a time, as the knowledge-base lab's own.
+    lock = lab.app.state.embedding_inspect_lock
+    assert lock.acquire(blocking=False)
+    try:
+        busy = lab.client.post(url, json=body)
+        assert (busy.status_code, busy.json()["error"]["code"]) == (409, "embedding_inspect_busy")
+    finally:
+        lock.release()
+
+
+def test_check_encoder_ready(lab):
+    from test_knowledge_retrieval import _saved_encoder
+
+    assert run_check(lab, "encoder_ready") == {"passed": False, "says": "The lab holds no finished encoder trained from scratch yet.", "found": None}
+    run_id = _saved_encoder(lab)
+    result = run_check(lab, "encoder_ready")
+    assert result == {"passed": True, "says": "Found a scratch encoder trained 1 update, saved at update 1.",
+                      "found": {"kind": "run", "id": run_id, "step": 1}}
