@@ -51,6 +51,7 @@ export const idfOf = (passages: number, holding: number) => Math.log1p((passages
 
 const excerpt = (text: string) => { const flat = text.replace(/\s+/g, " ").trim(); return flat.length > 140 ? `${flat.slice(0, 140)}…` : flat; };
 const three = (value: number) => value.toFixed(3);
+const listed = (positions: number[]) => positions.length < 2 ? String(positions[0]) : `${positions.slice(0, -1).join(", ")} and ${positions.at(-1)}`;
 
 export function WordScoresWidget({ question, showIdf = false, onRan }: { question: string; showIdf?: boolean; onRan: () => void }) {
   const found = useSearchFor(question);
@@ -152,19 +153,29 @@ function Scorer({ snapshotId, dataset, passages, question, onRan }: { snapshotId
 /** The best passages with each word's part of their score, the first one's sum written out. */
 function Ranking({ data, picked }: { data: WordScores; picked: string | null }) {
   const top = data.top[0]!;
-  const guessed = picked === null ? null : picked === top.chunk_id;
   const shown = data.top.slice(0, CHOICES);
+  // Passages with the same score as the first share first place; the lab orders ties by passage id.
+  const first = data.top.filter(passage => passage.score === top.score);
+  const chosen = data.top.find(passage => passage.chunk_id === picked);
+  const guessed = picked === null ? null : first.some(passage => passage.chunk_id === picked);
+  const tied = first.length > 1;
+  const repeated = data.terms.filter(term => term.query_count > 1);
   const word = top.words.reduce((best, part) => part.score > best.score ? part : best, top.words[0]!);
   const idf = data.terms.find(term => term.term === word.term)!;
   return <>
-    {guessed !== null && <Feedback verdict={guessed ? "right" : "wrong"} attempt={1} title={guessed ? `Right: passage ${top.position} ranks first` : `Passage ${top.position} ranks first`}>
-      <p>{guessed ? "Your pick scored highest." : `You picked passage ${data.top.find(passage => passage.chunk_id === picked)?.position ?? "?"}, which ranks ${data.top.find(passage => passage.chunk_id === picked)?.rank ?? "lower"}.`} Each bar below is one word's part of a passage's score; the parts add up to the score.</p>
+    {guessed !== null && <Feedback verdict={guessed ? "right" : "wrong"} attempt={1}
+      title={guessed ? `Right: passage ${chosen!.position} ${tied ? "ties for first" : "ranks first"}` : `Passage ${top.position} ranks first`}>
+      <p>{tied ? `Passages ${listed(first.map(passage => passage.position))} score the same, ${three(top.score)}: they share first place, and the list puts the one with the smaller passage id first. ` : ""}
+        {guessed ? "Your pick scored highest." : `You picked passage ${chosen?.position ?? "?"}, which ranks ${chosen?.rank ?? "lower"}.`} Each bar below is one word's part of a passage's score; the parts add up to the score.</p>
     </Feedback>}
     {shown.map(passage => <div key={passage.chunk_id} className="course-words__passage">
       <p><strong>Rank {passage.rank}: passage {passage.position}</strong>, score <span className="num">{three(passage.score)}</span>, {passage.length.toLocaleString("en-GB")} words</p>
       <BarList label={`Each word's part of passage ${passage.position}'s score`} format={three} max={data.top[0]!.score}
         items={passage.words.map(part => ({ key: part.term, label: `“${part.term}” × ${part.count}`, value: part.score }))} />
+      <p className="num">Sum: {passage.words.map(part => three(part.score)).join(" + ")} = {three(passage.score)}</p>
     </div>)}
+    <p className="course-widget__note">Each number is rounded to three decimal places, so a written sum can differ from its total in the last place.</p>
+    {repeated.map(term => <p key={term.term}>“{term.term}” is in your question {term.query_count} times but counts once: the lab scores each different word of the question once.</p>)}
     <p>The words of your question, each with how many of the {data.passages.toLocaleString("en-GB")} passages hold it and its IDF: {data.terms.map(term => `“${term.term}” ${term.document_frequency}, ${three(term.idf)}`).join("; ")}.</p>
     <p className="num">“{word.term}” in passage {top.position}: IDF {three(idf.idf)} × {word.count} × ({data.k1} + 1) ÷ ({word.count} + {three(top.length_correction ?? 0)}) = {three(word.score)}</p>
     <p className="course-widget__note">{three(top.length_correction ?? 0)} is the length correction, k1 × (1 − b + b × the passage's {top.length} words ÷ the average {three(data.average_length)}): a longer passage gets a larger one, so each match in it counts a little less, and each repeat of a word adds less than the one before.</p>

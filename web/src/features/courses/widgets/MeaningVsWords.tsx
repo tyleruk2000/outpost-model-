@@ -87,12 +87,13 @@ function Compare({ snapshotId, encoder, question, onRan }: { snapshotId: string;
     </form>
     {scores.isPending && <Loading label="Ranking your passages both ways" />}
     {scores.isError && <ErrorState error={scores.error} retry={() => scores.mutate(sentence)} />}
-    {data && picked !== null && <Result data={data} picked={picked} />}
+    {data && picked !== null && (data.meaning.length ? <Result data={data} picked={picked} updates={encoder.run.step} />
+      : <p role="status">Search by meaning ranks nothing for this sentence: the encoder gives it no direction to compare (it is empty once read, or its vector is too close to zero). Try a sentence with more words.</p>)}
     <figcaption>Search by meaning with your scratch encoder (run {encoder.run.id}, its saved update {encoder.step}), which reads only the first 64 characters of each text, beside the knowledge-base lab's word search, on the snapshot your search for “{question}” used. Nothing is saved.</figcaption>
   </figure>;
 }
 
-function Result({ data, picked }: { data: MeaningScores; picked: number }) {
+function Result({ data, picked, updates }: { data: MeaningScores; picked: number; updates: number }) {
   const meaningFirst = data.meaning[0], wordsFirst = data.words[0];
   const same = !!meaningFirst && !!wordsFirst && meaningFirst.chunk_id === wordsFirst.chunk_id;
   const right = picked === (same ? 0 : 1);
@@ -112,6 +113,7 @@ function Result({ data, picked }: { data: MeaningScores; picked: number }) {
           : <p>No passage holds any word of your sentence, so word search ranks nothing.</p>}
       </div>
     </div>
-    <p>Word search can only find passages that share a word with your sentence; search by meaning ranks every passage by how alike the encoder makes their directions, shared words or not. Whether its first passage is the right one depends on how well your encoder learned: read the passages to judge.</p>
+    <p>Word search can only find passages that share a word with your sentence; search by meaning ranks every passage by how alike the encoder makes their directions, shared words or not.</p>
+    <p>Your encoder was trained from scratch for {updates.toLocaleString("en-GB")} update{updates === 1 ? "" : "s"} on the pairs of the corpus you chose in Embeddings, and reads only the first {data.encoder.context} characters of each passage, which in a snapshot often begin mid-sentence. So its order shows how search by meaning works, not that it found the answer: read the passages to judge.</p>
   </Feedback>;
 }

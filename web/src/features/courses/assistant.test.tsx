@@ -144,6 +144,22 @@ describe("word search, word by word", () => {
     expect(within(moved).getAllByRole("listitem").map(item => item.textContent?.split(" (")[0])).toEqual(["Passage 1, score 0.500: rank 1, was 2", "Passage 4, score 0.300: rank 2, was 3"]);
   });
 
+  it("counts a passage tied with the first as first, writes each sum out and says a repeated question word counts once", async () => {
+    const { WordScoresWidget } = await import("./widgets/WordScores");
+    const user = userEvent.setup();
+    const tied = scores([passage("c3", 1, 3, [{ term: "torch", count: 1, score: 1.2 }, { term: "where", count: 1, score: 0.3 }]), passage("c4", 2, 4, [{ term: "torch", count: 1, score: 1.2 }, { term: "where", count: 1, score: 0.3 }]), passage("c1", 3, 1, [{ term: "where", count: 2, score: 0.5 }])]);
+    const twice = { ...tied, terms: tied.terms.map(term => term.term === "where" ? { ...term, query_count: 2 } : term) };
+    fakeFetch({ ...routes([]), "POST /api/courses/word-scores": { body: twice } });
+    draw(<WordScoresWidget question="Where is the torch?" onRan={() => undefined} />);
+    await user.click(await screen.findByRole("button", { name: "Score the passages" }));
+    const choices = await screen.findByRole("group", { name: "Passages: choose the one you expect first" });
+    await user.click(within(choices).getByRole("button", { name: /Passage 4:/ }));
+    await user.click(screen.getByRole("button", { name: "Show the ranking" }));
+    expect(screen.getByRole("group", { name: "Right: passage 4 ties for first" })).toHaveTextContent("Passages 3 and 4 score the same, 1.500");
+    expect(screen.getAllByText(/^Sum: /).map(line => line.textContent)).toEqual(["Sum: 1.200 + 0.300 = 1.500", "Sum: 1.200 + 0.300 = 1.500", "Sum: 0.500 = 0.500"]);
+    expect(screen.getByText(/“where” is in your question 2 times but counts once/)).toBeVisible();
+  });
+
   it("shows the counts one word's IDF is worked out from: the word the most passages hold", async () => {
     const { WordScoresWidget, idfWord, idfOf } = await import("./widgets/WordScores");
     fakeFetch(routes([]));
@@ -219,6 +235,25 @@ describe("search by meaning beside word search", () => {
     expect(screen.getByRole("list", { name: "Search by meaning, best first" })).toHaveTextContent("Passage 2, cosine 0.710");
     expect(screen.getByRole("list", { name: "Word search, best first" })).toHaveTextContent("Passage 1, score 0.900");
     expect(ran).toBe(1);
+  });
+
+  it("says truthfully what the encoder is, and when search by meaning ranks nothing", async () => {
+    const { MeaningVsWords } = await import("./widgets/MeaningVsWords");
+    const user = userEvent.setup();
+    fakeFetch(routes([], [row(1, 0.9)]));
+    draw(<MeaningVsWords question="Where is the torch?" onRan={() => undefined} />);
+    await user.click(await screen.findByRole("button", { name: "They put different passages first" }));
+    await user.click(screen.getByRole("button", { name: "Compare the two searches" }));
+    const result = await screen.findByRole("group", { name: /^Your prediction matches/ });
+    expect(result).toHaveTextContent("Your encoder was trained from scratch for 24 updates on the pairs of the corpus you chose in Embeddings, and reads only the first 64 characters of each passage");
+    cleanup();
+    const nothing = () => ({ body: { snapshot_id: "b".repeat(32), dataset: "Torch notes", passages: 3, encoder: { run_id: "bbbbbbbbbbbb", step: 24, context: 64, dimensions: 32 }, meaning: [], words: [] } });
+    fakeFetch({ ...routes([], []), "POST /api/courses/meaning-scores": nothing });
+    draw(<MeaningVsWords question="Where is the torch?" onRan={() => undefined} />);
+    await user.click(await screen.findByRole("button", { name: "They put different passages first" }));
+    await user.click(screen.getByRole("button", { name: "Compare the two searches" }));
+    expect(await screen.findByText(/Search by meaning ranks nothing for this sentence/)).toBeVisible();
+    expect(screen.queryByRole("group", { name: /^Your prediction (matches|does not match)/ })).toBeNull();
   });
 
   it("says when word search finds nothing, and when the lab holds no finished encoder", async () => {

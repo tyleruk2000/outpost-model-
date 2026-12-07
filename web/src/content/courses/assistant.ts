@@ -323,14 +323,14 @@ export const assistantCourse = {
               title: "Working out a word's weight",
               text: [
                 "The lab weighs each word by its IDF, ln(1 + (N − n + 0.5) ÷ (n + 0.5)): N is the number of passages in the snapshot and n the number that hold the word. The 1 added inside keeps every weight above 0.",
-                "Here is the word of your question that the most of your passages hold, with your saved search's counts.",
+                "Here is a word with its counts: the word of your saved search's question that the most of your passages hold, or, if no passage holds any word of it, the word the most of your passages hold.",
               ],
               widget: { kind: "word-scores", question: WATER, show: "idf" },
               exercise: {
                 kind: "fill",
                 prompt: "What is this word's IDF? Work it out on a calculator, to two decimal places.",
                 answer: { kind: "computed", compute: { kind: "bm25-idf", question: WATER }, tolerance: 0.01 },
-                why: "The more passages hold a word, the closer (N − n + 0.5) ÷ (n + 0.5) comes to 0, and the less a match on it counts. Your saved search recorded the same weight for it.",
+                why: "The more passages hold a word, the closer (N − n + 0.5) ÷ (n + 0.5) comes to 0, and the less a match on it counts. When the word is from your question, your saved search recorded the same weight for it.",
                 hint: "Work out (N − n + 0.5) ÷ (n + 0.5) first, add 1, then take the natural log (ln).",
               },
             },
