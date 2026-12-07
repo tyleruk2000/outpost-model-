@@ -101,7 +101,7 @@ test("a lesson step and its exercise fit the first screen on a phone, with the m
   await page.setViewportSize({ width: 390, height: 844 });
   const steps = [
     { path: "/courses/how-a-language-model-writes/text-to-tokens?step=2", title: "Bigger pieces for common text", control: { role: "button" as const, name: "Check" } },
-    { path: "/courses/how-a-model-learns/loss-and-ln-v?step=1", title: "A penalty for each prediction", control: { role: "button" as const, name: "Check" } },
+    { path: "/courses/how-a-model-learns/loss-and-ln-v?step=3", title: "A perfect prediction", control: { role: "button" as const, name: "Check" } },
     { path: "/courses/how-a-language-model-writes/text-to-tokens?step=1", title: "A model reads pieces, not words", control: { role: "textbox" as const, name: "Your answer" } },
   ];
   for (const theme of ["light", "dark"] as const) for (const step of steps) {
