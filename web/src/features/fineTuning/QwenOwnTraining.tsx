@@ -113,5 +113,6 @@ export function QwenOwnTraining({ preparationId, examples }: { preparationId: st
 function StopLoss({ done }: { done: number }) {
   const latest = Math.max(...[0, 1, 4, 8, 12].filter(step => step <= done));
   const lost = done - latest;
+  if (done === 0) return <p>No update is done yet. Stopping now keeps the save of step 0 (before any update). An update under way finishes first, and is saved only if it is update 1, 4, 8 or 12.</p>;
   return <p>Update {done} is done. Stopping now keeps the saves up to the one after {latest === 0 ? 'step 0 (before any update)' : `update ${latest}`}; Stop does not save the update reached, so {lost === 0 ? 'no completed update is lost' : `${lost === 1 ? '1 completed update is' : `${lost} completed updates are`} not in any save and would be lost`}. An update under way finishes first, and is saved only if it is update 1, 4, 8 or 12.</p>;
 }

@@ -98,3 +98,16 @@ it('says before Stop how many completed updates are in no save and would be lost
   expect(await screen.findByText('Update 3 is done. Stopping now keeps the saves up to the one after update 1; Stop does not save the update reached, so 2 completed updates are not in any save and would be lost. An update under way finishes first, and is saved only if it is update 1, 4, 8 or 12.')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Stop training' })).toBeEnabled();
 });
+
+it('before the first update, says that Stop keeps only step 0 and names no update as done', async () => {
+  vi.spyOn(crypto, 'randomUUID').mockReturnValue(id);
+  setup({
+    [`${root}/training`]: { body: on },
+    [`POST ${root}/training`]: { status: 202, body: { operation_id: id, state: 'queued' } },
+    [`${root}/training/${id}`]: { body: { ...running, progress: [] } },
+  });
+  await userEvent.click(await screen.findByRole('checkbox', { name: 'Allow private files for this training' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Start short training' }));
+  expect(await screen.findByText('No update is done yet. Stopping now keeps the save of step 0 (before any update). An update under way finishes first, and is saved only if it is update 1, 4, 8 or 12.')).toBeVisible();
+  expect(screen.queryByText(/Update 0 is done/)).toBeNull();
+});
