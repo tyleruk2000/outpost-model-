@@ -767,8 +767,29 @@ def _download_needed(dataset_id: str, source, files: list[dict], confirmed: int 
     )
 
 
+CHANGED = object()  # `reuse` found the Downloads-page file, but its bytes no longer match
+
+
+def _reuse_notes(reused: int, read: int, changed: int) -> list[str]:
+    notes = []
+    if reused and reused == read:
+        notes.append(f"All {reused} Parquet files were read from Downloads, where they had already been downloaded and checked "
+                     "against their size and SHA-256; none was fetched again." if reused > 1 else
+                     "The Parquet file was read from Downloads, where it had already been downloaded and checked against "
+                     "its size and SHA-256; it was not fetched again.")  # fmt: skip
+    elif reused:
+        notes.append(f"{reused} of the {read} Parquet files read came from Downloads, where they had already been downloaded "
+                     "and checked against their size and SHA-256; the rest were fetched.")  # fmt: skip
+    if changed:
+        notes.append(f"{changed} Parquet {'file' if changed == 1 else 'files'} in Downloads no longer matched the SHA-256 "
+                     f"recorded when {'it was' if changed == 1 else 'they were'} downloaded, so "
+                     f"{'it was' if changed == 1 else 'they were'} fetched again.")  # fmt: skip
+    return notes
+
+
 def gather(
-    source, kept: Path, number: int, should_stop, progress_for, decode, fetch=fetch_file, download=None, room=None, take=None, give=None, place_all=False
+    source, kept: Path, number: int, should_stop, progress_for, decode, fetch=fetch_file, download=None, room=None, take=None, give=None, place_all=False,
+    reuse=None,
 ) -> tuple[Path, dict]:
     """Take a `HubSource`'s text into `kept/<number>-<name>.txt`; returns that file and a
     summary of where it came from (its provenance).
@@ -781,6 +802,12 @@ def gather(
     A file over `FILE_LIMIT` comes through `download(url, size, sha256, label, key,
     file_name, keep_as) -> CompletedFile` (from `builds._downloader`) when the person confirmed the
     split's size; it is read where it is and removed once the dataset is ready.
+
+    Before a file is fetched or downloaded, `reuse(url, size, sha256)` (from
+    `builds._borrower`) may offer the same file the Downloads page already fetched and
+    checked (lab-52o): only at the same address, which names the conversion's commit, the
+    same size and the SHA-256 its plan named (and the Hub's own, when known here), with its
+    bytes checked again. It is read where it is, stays in Downloads, and the note says so.
 
     A source that could take more than 50 MB by any route (its listed files come to more,
     or it asks for more than 50 MB of text) needs `source.confirmed_bytes`, the most it
@@ -856,6 +883,7 @@ def gather(
     stopped: str | None = None  # why the taking ended before the split did, other than the limit
     used = []
     used_commits: set[str | None] = set()
+    reused = changed = 0  # files read from Downloads; files there whose bytes no longer matched
     for index, file in enumerate(files):
         if should_stop():
             raise fe.FetchStopped
@@ -875,10 +903,17 @@ def gather(
                 break
         key = f"{source.config}/{source.split}/{file.get('filename') or index}"
         downloaded = downloading and (place_all or file["size"] > FILE_LIMIT)
-        sha256 = None
-        if downloaded and checksum_revision and file["commit"] == checksum_revision:
-            sha256 = checksums.get(unquote(urlsplit(file["url"]).path))
-        if room is not None:
+        published = None  # the SHA-256 the Hub publishes for this file at its commit, when read here
+        if checksum_revision and file["commit"] == checksum_revision:
+            published = checksums.get(unquote(urlsplit(file["url"]).path))
+        sha256 = published if downloaded else None
+        borrowed = reuse(file["url"], file["size"], published) if reuse is not None and file["commit"] else None
+        if borrowed is CHANGED:
+            changed += 1
+            borrowed = None
+        if borrowed is not None:
+            downloaded = False
+        elif room is not None:
             try:
                 room(file["size"], key, file["url"], sha256)
             except LabError:
@@ -886,7 +921,10 @@ def gather(
                     give(file["size"])
                 raise
         taken_bytes += file["size"]
-        if downloaded:
+        if borrowed is not None:
+            # Read where it is, in Downloads: nothing is fetched, so no disk room was asked for.
+            location = {"download": borrowed.completed, "size": borrowed.completed.size}
+        elif downloaded:
             name = safe_file_name(f"{source.id.replace('/', '-')}-{source.config}-{source.split}-{file.get('filename') or index}", "hub.parquet")
             completed = download(file["url"], file["size"], sha256, label, key, name, None)
             location = {"download": completed, "size": completed.size}
@@ -914,7 +952,9 @@ def gather(
                 "join": source.join, "budget": source.max_bytes, "written": written, "label": label,
             })  # fmt: skip
         finally:
-            if not downloaded:
+            if borrowed is not None:
+                borrowed.release()  # it stays in Downloads
+            elif not downloaded:
                 part.unlink(missing_ok=True)  # the text taken is kept, not the Parquet file
         rows += result["rows"]
         empty += result["empty"]
@@ -922,8 +962,12 @@ def gather(
         used_commits.add(file["commit"])
         if downloaded and sha256 is None:
             unchecked += 1
-        used.append({"url": file["url"], "bytes": file["size"], **({"sha256": sha256} if sha256 else {}),
-                     **({"downloaded": True} if downloaded else {})})  # fmt: skip
+        if borrowed is not None:
+            reused += 1
+            used.append({"url": file["url"], "bytes": file["size"], "sha256": borrowed.sha256, "from_downloads": borrowed.download_id})
+        else:
+            used.append({"url": file["url"], "bytes": file["size"], **({"sha256": sha256} if sha256 else {}),
+                         **({"downloaded": True} if downloaded else {})})  # fmt: skip
         progress_for("rows", f"{dataset_id} {source.config}/{source.split}")(rows, rows_total)
         if result["full"]:
             full = True
@@ -939,6 +983,7 @@ def gather(
         notes.insert(0, stopped)
     elif partial and not complete:
         notes.insert(0, "The Hub converted only the start of this split to Parquet files.")
+    notes.extend(_reuse_notes(reused, len(used), changed))
     if unchecked:
         files_taken = "file" if unchecked == 1 else "files"
         notes.append(f"The lab checked {unchecked} downloaded {files_taken} by size alone because no matching checksum was available.")
