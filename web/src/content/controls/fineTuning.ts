@@ -362,7 +362,7 @@ export const fineTuningControls = {
   "fineTuning.gpt2.stop_run": {
     kind: "action",
     label: "Stop GPT-2 run",
-    does: "Asks the run to stop. Each completed update was saved as it finished; only committed saved states can be reopened. While a comparison is running, this button cancels the comparison instead.",
+    does: "Asks the run to stop. Each completed update was saved as it finished; only committed saved states can be reopened. It stops the run even while a comparison is shown; Stop comparison cancels the comparison.",
     undo: `${STOPPED} Continue, below, carries the run on towards its goal.`,
     connectsOut: false,
     source: "web/src/features/runs/queries.ts runAction; server/modellab/training/worker.py stop",
