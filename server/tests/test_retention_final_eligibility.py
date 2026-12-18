@@ -87,3 +87,23 @@ def test_keep_starting_save_off_through_the_routes_needs_the_check(stopped):
     key = post(lab, run_id, "check", {}).json()["check"]
     checked = post(lab, run_id, "preview", {"policy": loose, "check": key}).json()
     assert ("checkpoint", 0) in removals(checked) and ("checkpoint", 4) not in removals(checked)
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    "Found in the final integration review (18 December 2026), left for the owner: with Keep the starting save "
+    "off and a passed check, the plan and the question offer step 0, but retention_retire.Approval refuses any "
+    "step 0, so apply removes the rest and stops at step 0 with retention_changed. Either Approval accepts step 0 "
+    "or the planner always keeps it and the choice goes; loosening a removal guard is the owner's call."))
+def test_keep_starting_save_off_and_confirmed_removes_step_zero_or_never_offers_it(stopped):
+    # Whatever the preview offers and the question names must be what apply can do: a
+    # confirmed list that apply always refuses part of misleads the person.
+    lab, _, owner, run_id = stopped
+    loose = {**LIMIT, "keep_initial": False}
+    key = post(lab, run_id, "check", {}).json()["check"]
+    proposed = post(lab, run_id, "propose", {"policy": loose, "check": key}).json()
+    offered = removals(proposed["preview"])
+    applied = post(lab, run_id, "apply", {"token": proposed["token"]})
+    assert applied.status_code == 200, applied.text
+    body = applied.json()
+    assert body["stopped"] is None, body
+    assert {(row["format"], row["step"]) for row in body["removed"]} == offered
