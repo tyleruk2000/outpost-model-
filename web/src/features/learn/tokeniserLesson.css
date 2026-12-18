@@ -219,6 +219,8 @@
   border-radius: var(--radius-sm);
 }
 .lesson-origin-join__layout { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+/* Shown while the diagram is wider than its frame: it spans the labels' column too. */
+.lesson-origin-join__more { grid-column: 1 / -1; margin: var(--space-2) 0 0; }
 .lesson-origin-join__labels {
   display: flex;
   flex-direction: column;
