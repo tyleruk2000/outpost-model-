@@ -251,6 +251,28 @@ tokeniser; a row number does not identify a word by itself. Only eight cells are
 printed. The complete table has the shape reported by the actual catalogue.
 Keep the source identifiers with the numbers if you save your terminal output.
 
+### Name every token ID
+
+To see which text each token ID stands for in this save, ask for its frozen
+vocabulary with the same source. Add these lines to the end of the block above,
+before `PY`:
+
+```python
+vocabulary = lab.request("/api/model-tensors/vocabulary", {"primary": start})
+print("Vocabulary source:", vocabulary["source"])
+for piece in vocabulary["pieces"][:5]:
+    print(piece["id"], json.dumps(piece["text"]), piece["kind"], piece["bytes_hex"])
+```
+
+The answer has one entry per row of `tok_emb.weight`, in ID order: `id`, its
+`text`, its `kind` (`piece`, `unknown` for the tokeniser's unknown ID, or
+`partial_utf8` for a byte-pair token that is only part of a character) and, for a
+byte-pair tokeniser, `bytes_hex`, the token's bytes (otherwise `null`). `source`
+names the run, step, revision and format that were read. The Microscope's training
+debugger uses this request to name the IDs in a captured update. The server reads
+one saved model at a time, so while another read is working this request is
+refused with `model_state_busy`; wait for that read to finish and send it again.
+
 ## Open an exported array without the server
 
 In the inspector, choose the window and **NPZ** export. Save that file, then return
