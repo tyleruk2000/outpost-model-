@@ -43,10 +43,10 @@ export function DrawsWidget({ run, prompt, onRan }: { run: RunInfo; prompt: stri
   const v = result.data.arch.vocab_size;
   const others = v - chances.length;
   const rows = [...chances.map(candidate => ({ key: candidate.id, text: shownToken(candidate.text), chance: candidate.prob })),
-    ...(others > 0 ? [{ key: REST, text: `the other ${others.toLocaleString("en-GB")} tokens`, chance: rest }] : [])];
+    ...(others > 0 ? [{ key: REST, text: `the other ${others.toLocaleString("en-GB")}`, chance: rest }] : [])];
   const drawn = (key: number) => tally?.get(key) ?? 0;
-  // Every token drawn at least once whose chance was below 1 in 20.
-  const rare = tally ? rows.filter(row => row.key !== REST && row.chance < 0.05 && drawn(row.key) > 0) : [];
+  // The token with the smallest chance that was drawn at least once.
+  const rarest = tally ? rows.filter(row => row.key !== REST && drawn(row.key) > 0).sort((a, b) => a.chance - b.chance)[0] : undefined;
   return <figure className="course-widget course-odds">
     <figcaption>Your model's chances for the next token after {shownToken(prompt)}: its {chances.length} likeliest, and the other {others.toLocaleString("en-GB")} of its {v.toLocaleString("en-GB")} tokens together. {savedAt(run)}</figcaption>
     <div className="course-exercise__actions">
@@ -59,7 +59,8 @@ export function DrawsWidget({ run, prompt, onRan }: { run: RunInfo; prompt: stri
       valueName="Chance" {...(tally ? { compareName: `Share of ${DRAWS} draws` } : {})}
       items={rows.map(row => ({ key: row.key, label: <span className="course-token">{row.text}</span>, value: row.chance, ...(tally ? { compare: drawn(row.key) / DRAWS } : {}) }))} />
     {tally && <p role="status">{`Draw ${presses}: `}{rows.filter(row => drawn(row.key) > 0).length} different rows got at least one of the {DRAWS} draws.
-      {rare.length > 0 ? ` ${rare.map(row => `${row.text}, with a chance of ${percent(row.chance)}, was drawn ${drawn(row.key)} time${drawn(row.key) === 1 ? "" : "s"}`).join("; ")}.` : " No token with a chance below 5% was drawn this time; draw again."}</p>}
+      {rarest ? ` The rarest of the listed tokens drawn: ${rarest.text}, with a chance of ${percent(rarest.chance)}, drawn ${drawn(rarest.key)} time${drawn(rarest.key) === 1 ? "" : "s"}.` : " None of the listed tokens was drawn this time; draw again."}
+      {drawn(REST) > 0 ? ` ${drawn(REST)} of the draws went to the other tokens together.` : ""}</p>}
     <p className="course-widget__note">The draws are made in your browser by the rule the lab's sampler uses at temperature 1: each token in proportion to its chance. Each press draws a new {DRAWS}, so the shares change; with more draws they come closer to the chances.</p>
   </figure>;
 }

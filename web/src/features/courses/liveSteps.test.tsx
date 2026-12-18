@@ -58,9 +58,10 @@ describe("drawing tokens in proportion to their chances", () => {
     open(`${WRITES}/sampling?step=1`);
     const button = await screen.findByRole("button", { name: "Draw 100 tokens" });
     expectEveryControlExplained();
-    expect(screen.getByText(/the other 297 tokens/)).toBeVisible();
+    expect(screen.getByText(/the other 297 of its 300 tokens together/)).toBeVisible();
+    expect(screen.getByText("the other 297")).toBeVisible();
     await userEvent.click(button);
-    expect(await screen.findByText(/^Draw 1: \d+ different rows got at least one of the 100 draws/)).toBeVisible();
+    expect(await screen.findByText(/^Draw 1: \d+ different rows got at least one of the 100 draws\. (The rarest of the listed tokens drawn: “.+”, with a chance of [\d.]+%, drawn \d+ times?\.|None of the listed tokens was drawn this time; draw again\.)/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Draw 100 more" })).toBeVisible();
     expect(await screen.findByRole("group", { name: "Done" })).toBeVisible();
   });
