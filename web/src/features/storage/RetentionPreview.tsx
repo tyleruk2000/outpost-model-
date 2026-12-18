@@ -70,6 +70,11 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
   const id = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
+  const checkButton = useRef<HTMLButtonElement>(null);
+  const checkAgainButton = useRef<HTMLButtonElement>(null);
+  const checkedNote = useRef<HTMLParagraphElement>(null);
+  // The check's button and its result replace each other; the focus follows when it was on the one that left.
+  const followCheck = useRef<"note" | "button" | null>(null);
   const backToReview = useRef(false);
   const question = useRef<HTMLHeadingElement>(null);
   const outcome = useRef<HTMLHeadingElement>(null);
@@ -105,8 +110,16 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
   // A check is held by the server for its own lifetime only; forget it here when it lapses.
   useEffect(() => {
     if (!checked) return;
-    const timer = window.setTimeout(() => setChecked(undefined), checked.expires_in_seconds * 1000);
+    const timer = window.setTimeout(() => {
+      if (document.activeElement === checkedNote.current) followCheck.current = "button";
+      setChecked(undefined);
+    }, checked.expires_in_seconds * 1000);
     return () => window.clearTimeout(timer);
+  }, [checked]);
+  useLayoutEffect(() => {
+    const target = followCheck.current === "note" ? checkedNote.current : followCheck.current === "button" ? checkButton.current : null;
+    followCheck.current = null;
+    target?.focus();
   }, [checked]);
   useEffect(() => {
     if (pending) question.current?.focus();
@@ -147,6 +160,11 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
   function checkContinuation(confirmPrivate: boolean) {
     setActionError(undefined);
     void request<Checked>("check", { confirm_private: confirmPrivate }, result => {
+      // The pressed button is about to go: its result takes the focus, unless the person moved it elsewhere.
+      const away = document.activeElement;
+      if (away == null || away === document.body || away === checkButton.current || away === checkAgainButton.current) {
+        followCheck.current = "note";
+      }
       setPrivateRefused(false);
       setChecked(result);
     }, problem => {
@@ -362,14 +380,14 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
                 The lab holds a passed check for 60 seconds. A run that trains on a graphics
                 processor (MPS or CUDA) keeps all of its full checkpoints, because the check runs on the CPU only.</p>
               {checked
-                ? <p role="status">Checked: the full checkpoint at step {count(checked.step)} passed. Held for {count(checked.expires_in_seconds)} seconds from when it passed: preview the limit again to see what it allows.</p>
+                ? <p ref={checkedNote} tabIndex={-1} role="status">Checked: the full checkpoint at step {count(checked.step)} passed. Held for {count(checked.expires_in_seconds)} seconds from when it passed: preview the limit again to see what it allows.</p>
                 : <div className="storage-actions">
                   <Explained action="storage.retention.check">
-                    {control => <button className="button button--small" type="button" {...control} disabled={loading}
+                    {control => <button ref={checkButton} className="button button--small" type="button" {...control} disabled={loading}
                       onClick={() => checkContinuation(false)}>Check continued training</button>}
                   </Explained>
                   {privateRefused && <Explained action="storage.retention.check_private">
-                    {control => <button className="button button--small" type="button" {...control} disabled={loading}
+                    {control => <button ref={checkAgainButton} className="button button--small" type="button" {...control} disabled={loading}
                       onClick={() => checkContinuation(true)}>Check again, reading private text</button>}
                   </Explained>}
                 </div>}
@@ -403,7 +421,10 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
         {toRemove.length > 0 && <FileList files={toRemove} />}
         <p>{pending.turningOff || pendingPolicy?.mode !== "limit_bytes"
           ? "Keep all is recorded for this run and nothing is removed."
-          : <>Exactly these files are removed, one at a time, each checked again just before. The limit {size(pendingPolicy.limit_bytes)} is recorded
+          : !toRemove.length
+            ? <>The limit {size(pendingPolicy.limit_bytes)} is recorded for this run and no file is removed. A later review
+              under it can still offer removals; each needs your confirmation.</>
+            : <>Exactly these files are removed, one at a time, each checked again just before. The limit {size(pendingPolicy.limit_bytes)} is recorded
             for this run. A removed file cannot be brought back. If anything about a file changed, the removal stops there and the rest are kept.</>}
           {" "}This confirmation lasts {count(pending.proposal.expires_in_seconds)} seconds; after that, review again.</p>
         <div className="storage-actions">
