@@ -17,12 +17,14 @@ import { runsQuery } from "../../api/queries";
 import type { ExperimentRecord, Measured, MeasuredCheck, RunInfo, RunLosses } from "../../api/types";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel } from "../../components/ExplainPanel";
+import { type RecordNames, useRecordNames } from "../../components/recordNames";
 import { formatCount } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { capitalised, describeCheck, measureName, spread } from "../train/Experiments";
 import { catalogueQuery } from "../train/queries";
+import { typeLabel } from "../tokenisers/queries";
 import { ordinal } from "../train/queue";
 import { brokenMeasureOf, checkHolds, isRiseMeasure, measureOf } from "./compare";
 import { ComparePhases } from "./WhereTimeGoes";
@@ -120,9 +122,18 @@ function checkNumbers(check: MeasuredCheck, baseline: number | null, variant: nu
   return `your variant's ${formatLoss(variant as number)} against your baseline's ${formatLoss(baseline as number)}`;
 }
 
-function datasetOf(run: RunInfo): string {
+function datasetOf(run: RunInfo, names: RecordNames): string {
   const record = run.config.trained_on as { dataset_name?: string } | undefined;
-  return record?.dataset_name ?? String(run.config.dataset_id ?? "an unknown dataset");
+  const id = run.config.dataset_id;
+  return record?.dataset_name ?? names.dataset(id) ?? (typeof id === "string" ? `dataset ${shortId(id)}` : "an unknown dataset");
+}
+
+/** "character tokeniser 3e7327", or "tokeniser 3e7327" when the lab no longer lists it: never the full id. */
+function tokeniserOf(run: RunInfo, names: RecordNames): string {
+  const id = run.config.tokeniser_id;
+  if (typeof id !== "string") return "an unknown tokeniser";
+  const listed = names.tokeniser(id);
+  return `${listed ? `${typeLabel(listed.type).toLowerCase()} ` : ""}tokeniser ${shortId(id)}`;
 }
 
 interface YourResultProps {
@@ -134,6 +145,7 @@ interface YourResultProps {
 }
 
 function YourResult({ measured, baseline, variant, broken }: YourResultProps) {
+  const names = useRecordNames();
   const [b, v] = useQueries({ queries: [lossesQuery(baseline.id), lossesQuery(variant.id)] });
   let body;
   if (b?.isError || v?.isError) body = <ErrorState error={b?.error ?? v?.error} retry={() => void (b?.isError ? b.refetch() : v?.refetch())} />;
@@ -203,14 +215,8 @@ function YourResult({ measured, baseline, variant, broken }: YourResultProps) {
           <strong>When this was measured:</strong> {measured.summary} ({measured.settings})
         </p>
         <p>
-          <strong>Your runs:</strong> {datasetOf(baseline)}, tokeniser{" "}
-          <span className="data-table__mono">{String(baseline.config.tokeniser_id ?? "")}</span>
-          {variant.config.tokeniser_id !== baseline.config.tokeniser_id ? (
-            <>
-              {" "}
-              for the baseline and <span className="data-table__mono">{String(variant.config.tokeniser_id ?? "")}</span> for the variant
-            </>
-          ) : null}
+          <strong>Your runs:</strong> {datasetOf(baseline, names)}, {tokeniserOf(baseline, names)}
+          {variant.config.tokeniser_id !== baseline.config.tokeniser_id ? ` for the baseline and ${tokeniserOf(variant, names)} for the variant` : null}
           {typeof seed === "number" ? `, seed ${seed}` : ""}. A number marked “not worked out here” needs more than the losses (the samples' words, the
           gradients, the time or a loss per character).
         </p>

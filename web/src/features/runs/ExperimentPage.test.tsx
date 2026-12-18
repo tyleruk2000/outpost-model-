@@ -72,6 +72,19 @@ describe("Experiment page", () => {
     await waitFor(() => expect(screen.queryByText("Could not read this experiment.")).toBeNull());
   });
 
+  it("names your runs' tokenisers by method and short id, never the full id", async () => {
+    const runs = [compareRun(A, { experiment: tag("baseline") }),
+      compareRun(B, { experiment: tag("variant"), config: { ...compareRun(B).config, tokeniser_id: "eeeeeeeeeeee", use_mlp: false } })];
+    fakeFetch(routes(runs, {
+      "/api/tokenisers": { body: [{ id: "cccccccccccc", type: "char", dataset_id: "dddddddddddd", vocab_size: 57, status: "ready" }] },
+    }));
+    renderPage();
+    const line = (await screen.findByText("Your runs:")).closest("p")!;
+    expect(line).toHaveTextContent("Your runs: Built-in sample, character tokeniser cccccc for the baseline and tokeniser eeeeee for the variant, seed 0.");
+    expect(line).not.toHaveTextContent("cccccccccccc");
+    expect(line).not.toHaveTextContent("eeeeeeeeeeee");
+  });
+
   it("says when both runs have been deleted", async () => {
     fakeFetch(routes([]));
     renderPage();
