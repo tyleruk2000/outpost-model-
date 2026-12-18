@@ -592,7 +592,11 @@ def test_storage_accounts_for_every_byte_in_the_data_folder_once(lab, tmp_path):
                         (("qwen-evaluate-archive", OWN_EVALUATION, "operation.json"), 240),
                         (("chat-export-jobs", "export-" + "c" * 32, "supervisor.json"), 250),
                         # A saved recorder capture (deleted one at a time since 18 December 2026).
-                        (("captures", "session-1", "manifest.json"), 260)):
+                        (("captures", "session-1", "manifest.json"), 260),
+                        # An Outpost case set and a comparison (deleted through the shared preview since 18 December 2026).
+                        (("outpost_chat", "sets", "1" * 32 + ".json"), 270),
+                        (("outpost_chat", "runs", "2" * 32, "record.json"), 280),
+                        (("outpost_chat", "runs", "2" * 32, "1.response"), 290)):
         path = lab.data_dir.joinpath(*place)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"x" * size)
@@ -634,6 +638,12 @@ def test_storage_accounts_for_every_byte_in_the_data_folder_once(lab, tmp_path):
     captures = lab.client.get("/api/deletions/recorder-session").json()
     assert [(row["id"], row["bytes"]) for row in captures] == [("session-1", 260)]
     assert {row["id"]: row["bytes"] for row in rest}["captures"] == 260
+    # Outpost case sets and comparisons are one stored item, and each is listed once more
+    # only as a deletable row: a set at its own file's size, each comparison as a row of its own.
+    outpost = [(row["id"], row["bytes"]) for kind in ("outpost-chat-set", "outpost-chat-comparison")
+               for row in lab.client.get(f"/api/deletions/{kind}").json()]
+    assert outpost == [("1" * 32, 270), ("2" * 32, 570)]
+    assert next(item["bytes"] for item in items if item["type"] == "outpost_chat") == 840
     # A run is a stored item of its own, deleted through the same preview.
     assert lab.client.get(f"/api/deletions/run/{run.id}").json()["bytes"] == next(
         item["bytes"] for item in items if item["id"] == run.id)

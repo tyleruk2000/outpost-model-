@@ -31,8 +31,7 @@ A kind whose own removal also reaches outside the data folder (a run's copy in t
 folder, its weights on a named location) names that in words (`Kind.elsewhere`); the words
 are shown with the listing and bound by the token, though nothing outside is measured.
 
-The same token functions (`issue`, `check`) also serve the routes that keep their own
-listings (Outpost chat case sets and comparisons). Two removals keep their own stricter
+Two removals keep their own stricter
 protocols and do not use this module: "Delete lab data" (`reset_data.py`: a preview whose
 token expires, a typed confirmation, the whole data folder's known contents) and
 retention's removal of saved steps (`training/retention_*`: enrolment, preview, check,
@@ -157,12 +156,20 @@ def _walk(folder: Folder, prefix: str, entries: list) -> None:
     """Every entry under an opened folder, by name, following no link: a link is one
     entry of its own size and its target is never read."""
     for entry in sorted(folder.scan(), key=lambda e: e.name):
-        info = entry.stat(follow_symlinks=False)
+        try:
+            info = entry.stat(follow_symlinks=False)
+        except FileNotFoundError:
+            # Gone since it was listed (a file saved under a temporary name, then renamed
+            # into place), so not there to count. A changed listing still changes the token.
+            continue
         relative = f"{prefix}/{entry.name}"
         entries.append((relative, stat.S_IFMT(info.st_mode), info.st_ino, info.st_size, info.st_mtime_ns))
         if stat.S_ISDIR(info.st_mode):
-            with folder.folder(entry.name) as inner:
-                _walk(inner, relative, entries)
+            try:
+                with folder.folder(entry.name) as inner:
+                    _walk(inner, relative, entries)
+            except FileNotFoundError:
+                continue
 
 
 def measure(data_dir: Path, item: Item) -> Item | None:

@@ -18,7 +18,6 @@ from uuid import uuid4
 
 import httpx
 
-from modellab import deletion
 from modellab.errors import LabError
 from modellab.knowledge.ollama import DEFAULT_URL, _local_tag, _remote_fields
 from modellab.knowledge.ollama_transport import endpoint
@@ -112,8 +111,9 @@ class OutpostChat:
         self.recorder = recorder
         self.transport = transport
         self._lock = threading.Lock()
-        # Held while a comparison is registered and while anything is deleted, so a deletion
-        # never removes a case set or comparison that a comparison has just started on.
+        # Held while a comparison is registered, while a grade is saved and while anything is
+        # deleted, so a deletion never removes a case set or comparison that a comparison has
+        # just started on, and a grade never writes a deleted comparison back.
         self._custody = threading.Lock()
         self._active = None
         self._stop = threading.Event()
@@ -389,73 +389,15 @@ class OutpostChat:
 
     # ---- deleting, always after a preview ----
     #
-    # A preview carries a token from the lab's shared deletion helper (modellab/deletion.py):
-    # bound to what it listed (each comparison's replies and bytes) and valid for ten minutes.
-    # A confirmation must bring that token back, so a comparison that grew after the preview
-    # (one previewed while it ran) is refused as stale rather than deleted unseen.
+    # Case sets and comparisons are deleted through the lab's shared preview and confirmation
+    # (modellab/deletion.py; the kinds are in modellab/deletion_evidence_kinds.py). The kinds
+    # ask `_running` what is working and hold `_custody` while they remove.
 
     def _running(self, run_ids=(), set_id=None) -> bool:
         with self._lock:
             active = self._active
             return bool(active and active["state"] in ("running", "stopping")
-                        and (active["id"] in run_ids or active.get("set_id") == set_id))
-
-    def _require_idle(self, run_ids=(), set_id=None):
-        if self._running(run_ids, set_id):
-            raise LabError("outpost_chat_busy", "A comparison of this case set is running.",
-                           "Stop it or wait for it to finish, then preview deletion again.", 409)
-
-
-    def _runs_of(self, set_id):
-        return [r for r in self.runs() if r["set_id"] == set_id]
-
-    def _set_listing(self, set_id) -> dict:
-        record = store.load_set(self.data_dir, set_id)
-        runs = []
-        for r in sorted(self._runs_of(set_id), key=lambda r: r["id"]):
-            full = store.load_run(self.data_dir, r["id"])
-            runs.append({"id": r["id"], "created_at": r["created_at"], "models": [m["name"] for m in r["models"]],
-                         "replies": len(full["results"]), "bytes": store.run_bytes(self.data_dir, r["id"])})
-        return {"id": set_id, "name": record["name"], "cases": len(record["cases"]),
-                "bytes": store.set_bytes(self.data_dir, set_id), "runs": runs}
-
-    def set_deletion_preview(self, set_id) -> dict:
-        listing = self._set_listing(set_id)
-        running = self._running([r["id"] for r in listing["runs"]], set_id)
-        return {**listing, "token": deletion.issue(f"outpost-chat-set/{set_id}", listing), "running": running}
-
-    def delete_set(self, set_id, confirmed_runs: list[str], token: str):
-        with self._custody:
-            listing = self._set_listing(set_id)
-            current = [r["id"] for r in listing["runs"]]
-            self._require_idle(current, set_id)
-            stale = LabError("outpost_chat_preview_stale", "The comparisons of this case set have changed since the preview.",
-                             "Preview deletion again and confirm the listed comparisons.", 409)
-            if sorted(confirmed_runs) != current:
-                raise stale
-            deletion.check(f"outpost-chat-set/{set_id}", listing, token, stale)
-            for run_id in current:
-                store.delete_run(self.data_dir, run_id)
-            store.delete_set(self.data_dir, set_id)
-
-    def _run_listing(self, run_id) -> dict:
-        record = store.load_run(self.data_dir, run_id)
-        return {"id": run_id, "set_name": record["set_name"], "created_at": record["created_at"],
-                "models": [m["name"] for m in record["models"]], "replies": len(record["results"]),
-                "bytes": store.run_bytes(self.data_dir, run_id)}
-
-    def run_deletion_preview(self, run_id) -> dict:
-        listing = self._run_listing(run_id)
-        return {**listing, "token": deletion.issue(f"outpost-chat-run/{run_id}", listing), "running": self._running([run_id])}
-
-    def delete_run(self, run_id, token: str):
-        with self._custody:
-            listing = self._run_listing(run_id)
-            self._require_idle([run_id])
-            deletion.check(f"outpost-chat-run/{run_id}", listing, token,
-                           LabError("outpost_chat_preview_stale", "This comparison has changed since the preview.",
-                                    "Preview deletion again.", 409))
-            store.delete_run(self.data_dir, run_id)
+                        and (active["id"] in run_ids or (set_id is not None and active.get("set_id") == set_id)))
 
     def _one(self, record, case, model) -> dict:
         """Send one saved request to one model; keep the exact bytes both ways."""
@@ -540,6 +482,12 @@ class OutpostChat:
         return {**judged, "question_id": rule["id"], "grade": VERDICT_GRADES[judged["verdict"]], "given": len(given)}
 
     def grade(self, run_id, case_id, model, grade, note):
+        # Under the custody lock, so a grade never writes a comparison's folder back while a
+        # deletion removes it: once it is gone, loading it says so.
+        with self._custody:
+            return self._grade_saved(run_id, case_id, model, grade, note)
+
+    def _grade_saved(self, run_id, case_id, model, grade, note):
         record = store.load_run(self.data_dir, run_id)
         if not any(r["case_id"] == case_id and r["model"] == model for r in record["results"]):
             raise LabError("outpost_chat_missing", "That case and model are not in this comparison.", status=404)

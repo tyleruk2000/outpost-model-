@@ -60,16 +60,6 @@ class NewRun(Strict):
     warm_up: bool = False
 
 
-class ConfirmSetDeletion(Strict):
-    runs: list[str] = Field(max_length=1000)
-    token: str = Field(max_length=200)  # a modellab.deletion token
-
-
-class ConfirmRunDeletion(Strict):
-    confirm: Literal[True]
-    token: str = Field(max_length=200)  # a modellab.deletion token
-
-
 class Grade(Strict):
     case_id: str = Field(max_length=16)
     model: str = Field(max_length=256)
@@ -162,26 +152,6 @@ def warm_up_evidence(run_id: str, n: int, kind: Literal["request", "response"], 
         "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
 
 
-# Deleting is two steps, as elsewhere in the lab: a preview that changes nothing, then a
-# confirmation that names exactly what the preview listed.
-
-@router.get("/sets/{set_id}/delete-preview")
-def set_deletion_preview(set_id: str, request: Request):
-    return _service(request).set_deletion_preview(set_id)
-
-
-@router.post("/sets/{set_id}/delete")
-def delete_set(set_id: str, body: ConfirmSetDeletion, request: Request):
-    _service(request).delete_set(set_id, body.runs, body.token)
-    return {"deleted": True}
-
-
-@router.get("/runs/{run_id}/delete-preview")
-def run_deletion_preview(run_id: str, request: Request):
-    return _service(request).run_deletion_preview(run_id)
-
-
-@router.post("/runs/{run_id}/delete")
-def delete_run(run_id: str, body: ConfirmRunDeletion, request: Request):
-    _service(request).delete_run(run_id, body.token)
-    return {"deleted": True}
+# Case sets and comparisons are deleted through the lab's shared preview and confirmation,
+# /api/deletions/outpost-chat-set/<id> and /api/deletions/outpost-chat-comparison/<id>
+# (modellab/deletion_evidence_kinds.py).

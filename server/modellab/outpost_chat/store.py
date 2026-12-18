@@ -179,13 +179,5 @@ def total_bytes(data_dir) -> int:
         return 0
 
 
-def delete_run(data_dir, run_id):
-    with folder(data_dir, "runs") as source:
-        source.remove_folder(_check_id(run_id, "comparison"))
-        source.fsync()
-
-
-def delete_set(data_dir, set_id):
-    with folder(data_dir, "sets") as source:
-        source.unlink(_check_id(set_id, "case set") + ".json")
-        source.fsync()
+# Case sets and comparisons are deleted through the lab's shared preview and confirmation
+# (modellab/deletion_evidence_kinds.py), which renames each to a hidden name and removes it.

@@ -1089,3 +1089,7 @@ from modellab import deletion_run_kinds  # noqa: E402,F401
 # GPT-2 copies and preparations, the Qwen copy and own-examples preparations and training
 # runs: their own module, with the custody lock they share.
 from modellab import deletion_model_kinds  # noqa: E402,F401
+
+
+# ---------------------------------------------------------------- Outpost chat case sets and comparisons
+from modellab import deletion_evidence_kinds  # noqa: E402,F401
