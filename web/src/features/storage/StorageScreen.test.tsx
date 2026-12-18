@@ -13,7 +13,7 @@ const storage = { data_dir: "/lab", total_bytes: 4e9, free_bytes: 2e9, items: [r
   archive: { path: "/mounted/archive", connected: true, free_bytes: 3e9 }, transfers: [] };
 const moving = { type: "storage.progress", run_id: "r", action: "archive", status: "running", done: 0, total: 1e6, error: null };
 // Other saved records (SavedRecords.tsx): none, unless a test says otherwise.
-const noRecords = { "/api/deletions/practice-attempt": { body: [] }, "/api/deletions/thinking-run": { body: [] }, "/api/deletions/thinking-steps-run": { body: [] }, "/api/deletions/learn-lookup-run": { body: [] }, "/api/deletions/course-progress": { body: [] }, "/api/deletions/embedding-corpus": { body: [] }, "/api/deletions/minilm-file": { body: [] }, "/api/deletions/model-tree": { body: [] }, "/api/deletions/notes-snapshot": { body: [] }, "/api/deletions/chat-export": { body: [] } };
+const noRecords = { "/api/deletions/practice-attempt": { body: [] }, "/api/deletions/thinking-run": { body: [] }, "/api/deletions/thinking-steps-run": { body: [] }, "/api/deletions/learn-lookup-run": { body: [] }, "/api/deletions/course-progress": { body: [] }, "/api/deletions/embedding-corpus": { body: [] }, "/api/deletions/minilm-file": { body: [] }, "/api/deletions/model-tree": { body: [] }, "/api/deletions/notes-snapshot": { body: [] }, "/api/deletions/chat-export": { body: [] }, "/api/deletions/recorder-session": { body: [] } };
 function open(routes: Routes = {}) {
   const requests = fakeFetch({ "/api/storage": { body: storage }, "/api/runs": { body: [{ id: "r", status: "finished" }] }, ...noRecords, ...routes });
   renderWithApp(<StorageScreen />);
@@ -311,11 +311,26 @@ describe("Storage", () => {
 it("links a stored run to its timing section and names external weights in the deletion question", async () => {
   fakeEventSource();
   const user = userEvent.setup();
-  open({"/api/runs": {body: [{id:run.id,status:"finished",checkpoint_location_connected:true,config:{checkpoint_location_id:"abc",checkpoint_location_name:"Shared drive"}}]}});
+  const sent: unknown[] = [];
+  const preview = { items: [{ kind: "run", id: "r", name: "GPT run r", path: "runs/r", files: 4, bytes: 1_100_000, used_by: [] }], files: 4, bytes: 1_100_000,
+    elsewhere: ["Its checkpoints and snapshots on the named location “Shared drive”"], used_by: [], working: null, token: "1.r" };
+  open({"/api/runs": {body: [{id:run.id,status:"finished",checkpoint_location_connected:true,config:{checkpoint_location_id:"abc",checkpoint_location_name:"Shared drive"}}]},
+    "/api/deletions/run/r": {body: preview},
+    "POST /api/deletions/run/r": init => { sent.push(JSON.parse(String(init?.body))); return {body: {deleted: preview.items, files: 4, bytes: 1_100_000, finished: []}}; }});
   const row = within(await screen.findByRole("group", {name:run.name}));
   expect(row.getByRole("link", {name:"Where the time goes"})).toHaveAttribute("href", "/runs/r#where-the-time-goes");
-  await user.click(row.getByRole("button", {name:"Delete"}));
-  expect(row.getByRole("group", {name:"Delete A run?"})).toHaveTextContent("Shared drive");
+  const opener = row.getByRole("button", {name:"Delete"});
+  await user.click(opener);
+  // The shared question: focused, listing the folder measured now and naming the location's files in words.
+  const question = await row.findByRole("region", {name:"Delete A run r?"});
+  expect(question).toHaveFocus();
+  expect(question).toHaveTextContent("runs/r");
+  expect(question).toHaveTextContent("Shared drive");
+  await user.keyboard("{Escape}");
+  expect(opener).toHaveFocus();
+  await user.click(opener);
+  await user.click(within(await row.findByRole("region", {name:"Delete A run r?"})).getByRole("button", {name:"Confirm deletion"}));
+  await waitFor(() => expect(sent).toEqual([{ token: "1.r" }]));
 });
 
 it("keeps the Archive line under each run short and moves the privacy detail into its help panel", () => {

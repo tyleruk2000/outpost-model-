@@ -5,7 +5,7 @@
  */
 
 import { api } from "../../api/client";
-import type { ExperimentRecord, RunDeleted, RunInfo, RunLosses } from "../../api/types";
+import type { ExperimentRecord, RunInfo, RunLosses } from "../../api/types";
 
 type Signal = { signal: AbortSignal };
 
@@ -42,16 +42,6 @@ export function experimentQuery(id: string) {
     queryKey: ["runs", "experiments", id] as const,
     queryFn: ({ signal }: Signal) => api.get<ExperimentRecord>(`/api/experiments/${encodeURIComponent(id)}`, { signal }),
   };
-}
-
-/** Delete the run's folder; refused (409) while it trains or waits in the queue. */
-export function deleteRun(id: string): Promise<RunDeleted> {
-  return api.delete<RunDeleted>(runPath(id));
-}
-
-/** Delete the run's snapshots and keep its checkpoints; answers with the run as it now is. */
-export function deleteSnapshots(id: string): Promise<RunInfo> {
-  return api.delete<RunInfo>(`${runPath(id)}/snapshots`);
 }
 
 export type RunAction = "pause" | "resume" | "stop" | "continue";

@@ -362,7 +362,7 @@ the curated tag into the shared Ollama store and remembers the runtime image
 identity. The offline experiment uses the published files read-only.
 [Model preparation](../server/modellab/recorder/model_assets.py)
 
-The screen reads `GET /api/recorder` for status and history and `GET /api/recorder/sessions/{sid}` for one capture. Operation receipts carry an ID. Events named `recorder.operation` signal admission, cancellation requested and settlement. The task board lists active operations. The host’s confirmed Outpost result at `/turns/{tid}/result` beneath the session can survive an interrupted capture. The session’s `/exchanges/{eid}/{kind}` route supplies a bounded preview or exact attachment and `/export` supplies a settled session ZIP. [Recorder routes](../server/modellab/recorder/routes.py)
+The screen reads `GET /api/recorder` for status and history and `GET /api/recorder/sessions/{sid}` for one capture. Operation receipts carry an ID. Events named `recorder.operation` signal admission, cancellation requested and settlement. The task board lists active operations. The host’s confirmed Outpost result at `/turns/{tid}/result` beneath the session can survive an interrupted capture. The session’s `/exchanges/{eid}/{kind}` route supplies a bounded preview or exact attachment and `/export` supplies a settled session ZIP. A saved capture is deleted through the shared preview, `/api/deletions/recorder-session/{sid}` (below). [Recorder routes](../server/modellab/recorder/routes.py)
 
 ### Outpost chat: context and comparison
 
@@ -395,14 +395,14 @@ happened, the hint what to do.
 | Tasks | `GET /api/tasks` (`{tasks}`: the background work under way and waiting, read-only) |
 | Tokenisers | `GET /api/tokenisers`, `POST /api/tokenisers`, `GET /api/tokenisers/{id}`, `GET /api/tokenisers/{id}/vocab`, `GET /api/tokenisers/{id}/merges`, `POST /api/tokenisers/{id}/encode` (vocabulary, merges and encoding support opt-in `with_revision=true` for a matching content identity), `POST /api/tokenisers/lesson` (bounded in-memory fitting and encoding for the guided lesson, without catalogue writes) |
 | Model kinds | `GET /api/kinds` (each kind's capabilities, Explore panels and settings form), `POST /api/kinds/{id}/estimate` (`{config}` → `parameters`, `device`, `disk`) |
-| Runs | `GET` or `POST /api/runs`, `GET /api/runs/{id}`. Read `/metrics`, `/losses`, `/hardware` or `/phases` under a run. Post to `/pause`, `/resume`, `/stop`, `/continue` or `/one-step`. Delete a run or its `/snapshots` separately. `GET /api/schedule/preview?learning_rate=&warmup_steps=&steps=` returns the learning rate for each step from `lr_at`, the function the loop calls (every step up to 1,000, then evenly spaced steps plus the turning points); it reads and changes nothing. |
+| Runs | `GET` or `POST /api/runs`, `GET /api/runs/{id}`. Read `/metrics`, `/losses`, `/hardware` or `/phases` under a run. Post to `/pause`, `/resume`, `/stop`, `/continue` or `/one-step`. A run, or only its snapshots, is deleted through the shared preview, `/api/deletions/run/{id}` and `/api/deletions/run-snapshots/{id}` (below). `GET /api/schedule/preview?learning_rate=&warmup_steps=&steps=` returns the learning rate for each step from `lr_at`, the function the loop calls (every step up to 1,000, then evenly spaced steps plus the turning points); it reads and changes nothing. |
 | Checkpoint retention | `POST /api/runs/{id}/retention/preview` (read-only: the saved files and what a policy would remove), and `/check`, `/propose`, `/apply` and `/settle`, which refuse with `retention_not_enrolled` unless the data folder was enrolled by hand. See below. |
 | Experiments | `GET /api/experiments/catalogue`, `POST /api/experiments` (`{catalogue_id, dataset_id, tokeniser_id, variant_tokeniser_id?, overrides?}` → the record with its two `runs`), `GET /api/experiments`, `GET /api/experiments/{id}` |
 | Explore | `POST /api/inspect` for the selected values, plus POST `/api/inspect/trace`, `/api/inspect/attribution` and `/api/inspect/surprise`. Run-scoped routes return tokenisation, vocabulary, neighbours, maps, neurons and timelines. Under `/api/runs/{id}/neurons`, `GET /layer` reads a layer's indexed firing counts, `POST /stop` stops that step’s active build and `POST /calculation` returns the complete row arithmetic for the Learning path. |
 | Generation | `POST /api/generate` (SSE), `POST /api/chat` (SSE) |
 | Settings and access | `GET` or `PUT /api/settings`, `GET /api/settings/reset-preview`, `POST /api/settings/reset`; `POST /api/access` exchanges the token for the sign-in cookie and `POST /api/access/sign-out` tells this browser to drop it (other browsers stay signed in); `GET /api/roots` and `GET /api/browse` supply shared folder lists in network mode. |
 | Storage | `GET /api/storage`, `GET` or `POST /api/storage/locations`. Post to a location's `/benchmark`; runs have `/archive` and `/restore` POST actions. `/api/storage` returns the stored items and `rest`: one row per other top-level entry of the data folder (embedding corpora, saved n-gram models, model trees, notes, downloads, settings and the files of the item folders the items do not count), measured without following a link, so the two add up to the data folder once; "Where the space goes" draws both. |
-| Deleting saved records | `GET /api/deletions/{kind}` lists a kind's saved records with sizes measured now; `GET /api/deletions/{kind}/{id}` previews one deletion (each file or folder inside the data folder, its files and bytes, what still uses it, work running on it, and a `token`); `POST /api/deletions/{kind}/{id}` with `{token}` deletes exactly that listing. See "One way to delete" below. Kinds: `practice-attempt`, `thinking-run`, `upload`, `embedding-corpus`, `minilm-file`, `model-tree`, `agent-run`, `notes-snapshot`, `ngram-model`, `tokeniser`, `dataset`. |
+| Deleting saved records | `GET /api/deletions/{kind}` lists a kind's saved records with sizes measured now; `GET /api/deletions/{kind}/{id}` previews one deletion (each file or folder inside the data folder, its files and bytes, what still uses it, work running on it, and a `token`); `POST /api/deletions/{kind}/{id}` with `{token}` deletes exactly that listing. See "One way to delete" below. Kinds: `practice-attempt`, `thinking-run`, `upload`, `embedding-corpus`, `minilm-file`, `model-tree`, `agent-run`, `notes-snapshot`, `ngram-model`, `tokeniser`, `dataset`, `run`, `run-snapshots`, `recorder-session`. |
 | OpenAI-compatible chat | `GET /v1/models`, `GET /v1/models/{model}`, `POST /v1/chat/completions` after the setting is enabled. |
 | Code and examples | `GET /api/source`, `GET /api/source/{name}`, `GET /api/snippets`, `POST /api/snippets/{name}`. |
 | Outpost chat | `GET /api/outpost-chat`, `GET /api/outpost-chat/models`, `GET /api/outpost-chat/outpost-questions`, `GET /api/outpost-chat/context/{sid}/{eid}`, `POST /api/outpost-chat/sets`, `GET /api/outpost-chat/sets/{id}`, `POST /api/outpost-chat/sets/{id}/runs`, `GET /api/outpost-chat/runs/{id}`, `POST /runs/{id}/stop`, `PUT /runs/{id}/grades`, `GET /runs/{id}/evidence/{index}/{request,response}`, `GET /runs/{id}/warm-up/{n}/{request,response}`, `GET /sets/{id}/delete-preview`, `POST /sets/{id}/delete`, `GET /runs/{id}/delete-preview`, `POST /runs/{id}/delete`. |
@@ -585,10 +585,29 @@ and one that is a hard link loses only its own name. Not deletable one at a time
 yet: Qwen own-example sets (Delete lab data removes them). The GPT-2 and Qwen model
 copies and own-example preparations are now (`deletion_model_kinds.py`, above).
 
+Runs, their snapshots and recorder captures moved onto the helper on 18 December 2026
+(`deletion_run_kinds.py`; `recorder-session` in `deletion_kinds.py`), and their direct
+`DELETE /api/runs/{id}`, `/api/runs/{id}/snapshots` and `/api/recorder/sessions/{sid}`
+routes were removed. Each passes its own removal as `delete` (`TrainingWorker.delete` and
+`delete_snapshots`, `RecorderService.delete`), which checks everything again under the
+worker's or the recorder's lock, so every refusal those routes had still reaches the page
+with its own code (an archive that is not connected, a transfer under way, an interrupted
+removal, a GPT-2 publication waiting for recovery, a recorder store paired elsewhere). What
+the preview can see first is shown before the button: a run that trains or waits in the
+queue, an archived run's snapshots, a recorder session still running or unsettled; their
+confirmation is refused with `deletion_busy`. A run's deletion also reaches outside the
+data folder (its copy in the archive folder, its weights on a named location): the kind
+names that in words (`Kind.elsewhere`), the page lists it under the measured items, and
+the token binds those words; a deletion whose files are all outside (the snapshots of a
+run that keeps its weights on a named location) is still previewed and confirmed. What
+changed with the move: a run folder replaced by a link is refused with `deletion_not_ours`
+(the old route removed the link), and deleting the snapshots of a run that has none is
+`deletion_not_found` (the old route answered 200). A capture's catalogue is listed on
+Storage under "Other saved records".
+
 Outpost chat's case set and comparison deletions use the same token functions with their
-own listings. Not on it yet: runs and their snapshots, recorder sessions and
-knowledge-base evidence keep their own routes; the lab's folder on a
-storage location keeps its totals check (its page uses the shared component). Two
+own listings. Not on it yet: knowledge-base evidence keeps its own routes; the lab's
+folder on a storage location keeps its totals check (its page uses the shared component). Two
 removals stay on their own stricter protocols on purpose, as the helper's docstring
 says: Delete lab data (`reset_data.py`: an expiring preview of the whole data folder and
 a typed phrase) and retention's removal of saved steps (`training/retention_*`:

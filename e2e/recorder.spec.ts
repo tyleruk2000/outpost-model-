@@ -43,6 +43,17 @@ for (const theme of ["light", "dark"] as const) {
         await context.routeWebSocket(url => url.origin !== origin, socket => {
           errors.push("Non-local socket: " + socket.url()); return socket.close();
         });
+        // The shared deletion's preview and confirmation of the fixture capture (server: kind `recorder-session`).
+        const deletion = "/api/deletions/recorder-session/" + sid;
+        const listed = { kind: "saved capture", id: sid, name: `Saved capture ${sid} with ${tag}, 2026-11-30 12:00`, path: "captures/" + sid, files: 4, bytes: 2048, used_by: [] };
+        await context.route(url => url.origin === origin && url.pathname === deletion, async route => {
+          if (route.request().method() === "GET") return route.fulfill({ json: { kind: "recorder-session", id: sid, noun: "saved capture", items: [listed],
+            files: 4, bytes: 2048, elsewhere: [], used_by: [], working: null, blocked: false, token: "1.fixture", expires_in: 600 } });
+          writes.push("POST " + deletion);
+          expect(route.request().postDataJSON()).toEqual({ token: "1.fixture" });
+          saved = false;
+          return route.fulfill({ json: { deleted: [listed], files: 4, bytes: 2048, elsewhere: [], finished: [], cleanup_pending: false } });
+        });
         await context.route(url => url.origin === origin && (url.pathname === root || url.pathname.startsWith(root + "/")), async route => {
           const req = route.request();
           const url = new URL(req.url());
@@ -74,7 +85,6 @@ for (const theme of ["light", "dark"] as const) {
             }
           }
           writes.push(req.method() + " " + path);
-          if (req.method() === "DELETE" && path === prefix) { saved = false; return send({ deleted: true, cleanup_pending: false }); }
           const body = req.postDataJSON();
           const action = path.split("/").at(-1)!;
           const kind = ({ documents: "import", turns: "turn", cancel: "turn" } as Record<string, string>)[action] ?? action;
@@ -187,7 +197,11 @@ for (const theme of ["light", "dark"] as const) {
         expect(file.suggestedFilename()).toBe("fixture.zip");
         expect(await readFile((await file.path())!)).toEqual(exported);
         await press(button("Delete capture"));
-        await expect(main.getByRole("heading", { name: "Delete this saved capture?" })).toBeFocused();
+        // The shared deletion question: focused, listing the capture folder the fixture's preview names.
+        const deleting = main.getByRole("region", { name: "Delete this saved capture?" });
+        await expect(deleting).toBeFocused();
+        await expect(deleting.getByText(`captures/${sid}`, { exact: true })).toBeVisible();
+        await fit();
         await page.keyboard.press("Escape");
         await expect(button("Delete capture")).toBeFocused();
         await press(button("Delete capture"));

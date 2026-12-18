@@ -10,7 +10,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const corpus: CatalogueRow = { id: "pair_" + "a".repeat(64), name: "Embedding corpus “Relay notes”", bytes: 52_000, used_by: ["run 0123456789ab"], draft: true };
 const report: CatalogueRow = { id: "older-development-reports", name: "2 older development reports (replaced by a later rerun)", bytes: 9_000, used_by: [] };
-const empty = { "/api/deletions/practice-attempt": { body: [] }, "/api/deletions/thinking-run": { body: [] }, "/api/deletions/thinking-steps-run": { body: [] }, "/api/deletions/learn-lookup-run": { body: [] }, "/api/deletions/course-progress": { body: [] }, "/api/deletions/embedding-corpus": { body: [] }, "/api/deletions/minilm-file": { body: [] }, "/api/deletions/model-tree": { body: [] }, "/api/deletions/notes-snapshot": { body: [] }, "/api/deletions/chat-export": { body: [] }, "/api/deletions/gpt2-copy": { body: [] }, "/api/deletions/gpt2-preparation": { body: [] }, "/api/deletions/qwen-copy": { body: [] }, "/api/deletions/qwen-preparation": { body: [] }, "/api/deletions/qwen-training-run": { body: [] }, "/api/deletions/qwen-evaluation": { body: [] }, "/api/deletions/qwen-export": { body: [] } };
+const empty = { "/api/deletions/practice-attempt": { body: [] }, "/api/deletions/thinking-run": { body: [] }, "/api/deletions/thinking-steps-run": { body: [] }, "/api/deletions/learn-lookup-run": { body: [] }, "/api/deletions/course-progress": { body: [] }, "/api/deletions/embedding-corpus": { body: [] }, "/api/deletions/minilm-file": { body: [] }, "/api/deletions/model-tree": { body: [] }, "/api/deletions/notes-snapshot": { body: [] }, "/api/deletions/chat-export": { body: [] }, "/api/deletions/recorder-session": { body: [] }, "/api/deletions/gpt2-copy": { body: [] }, "/api/deletions/gpt2-preparation": { body: [] }, "/api/deletions/qwen-copy": { body: [] }, "/api/deletions/qwen-preparation": { body: [] }, "/api/deletions/qwen-training-run": { body: [] }, "/api/deletions/qwen-evaluation": { body: [] }, "/api/deletions/qwen-export": { body: [] } };
 
 it("shows each group with what it takes and what still uses it", async () => {
   fakeFetch({ ...empty, "/api/deletions/embedding-corpus": { body: [corpus] }, "/api/deletions/minilm-file": { body: [report] } });
@@ -99,5 +99,15 @@ it("says a GPT-2 copy made by earlier code can no longer be opened, and offers i
   expect(await runs.findByRole("button", { name: `Delete: ${run.name}` })).toBeEnabled();
   for (const title of ["GPT-2 preparations", "Qwen copy", "Own-examples preparations"])
     expect(within(screen.getByRole("region", { name: title })).getByText("None saved now.")).toBeVisible();
+  expectEveryControlExplained();
+});
+
+it("lists saved recorder captures, so each can be deleted from Storage", async () => {
+  const capture: CatalogueRow = { id: "session-1", name: "Saved capture session-1 with qwen3:0.6b, 2026-12-18 10:00", bytes: 4_096, used_by: [] };
+  fakeFetch({ ...empty, "/api/deletions/recorder-session": { body: [capture] } });
+  renderWithApp(<SavedRecords />);
+  const captures = within(await screen.findByRole("region", { name: "Recorder captures" }));
+  expect(await captures.findByRole("button", { name: `Delete: ${capture.name}` })).toBeEnabled();
+  expect(captures.getByRole("link", { name: "Outpost recorder, Saved captures" })).toHaveAttribute("href", "/recorder?view=captures");
   expectEveryControlExplained();
 });

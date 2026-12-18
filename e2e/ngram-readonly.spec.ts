@@ -101,7 +101,7 @@ test("opening the lesson preserves pending weights and shows a 256-byte token at
   await tokens.locator(".token").focus();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.close();
-  const removals = [() => deleteThroughPreview(request, "ngram-model", model_id), () => request.delete("/api/runs/" + run.id),
+  const removals = [() => deleteThroughPreview(request, "ngram-model", model_id), () => deleteThroughPreview(request, "run", run.id),
     () => deleteThroughPreview(request, "tokeniser", tokeniser.id), () => deleteThroughPreview(request, "dataset", dataset.id),
     () => request.delete("/api/storage/locations/" + location.id)];
   for (const remove of removals) {

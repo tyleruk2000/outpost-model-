@@ -78,6 +78,12 @@
   overflow-wrap: anywhere;
 }
 
+.confirm-deletion__elsewhere {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
 .confirm-deletion__held {
   color: var(--status-danger-ink);
 }

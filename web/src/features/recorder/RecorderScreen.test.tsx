@@ -83,12 +83,28 @@ it("keeps a confirmed answer independent of interrupted capture evidence after r
 it("returns keyboard focus to the history selector after deleting the selected stopped capture", async () => {
   let removed = false;
   const path = root + "/sessions/one";
+  const sent: unknown[] = [];
+  // The shared deletion's preview of the capture folder (server: kind `recorder-session`).
+  const preview = { items: [{ kind: "saved capture", id: "one", name: "Saved capture one with fixture:local, 2026-11-30 12:00", path: "captures/one", files: 4, bytes: 2048, used_by: [] }],
+    files: 4, bytes: 2048, elsewhere: [], used_by: [], working: null, token: "1.one" };
   open({ [root]: () => ({ body: { ...status, history: removed ? [] : [history] } }), [path]: { body: detail },
-    [`DELETE ${path}`]: () => { removed = true; return { body: { deleted: true, cleanup_pending: false } }; } }, "/recorder?session=one");
-  await userEvent.click(await screen.findByRole("button", { name: "Delete capture" }));
+    "/api/deletions/recorder-session/one": { body: preview },
+    "POST /api/deletions/recorder-session/one": init => { sent.push(JSON.parse(String(init?.body))); removed = true;
+      return { body: { deleted: preview.items, files: 4, bytes: 2048, cleanup_pending: false, finished: [] } }; } }, "/recorder?session=one");
+  const opener = await screen.findByRole("button", { name: "Delete capture" });
+  await userEvent.click(opener);
+  const question = await screen.findByRole("region", { name: "Delete this saved capture?" });
+  expect(question).toHaveFocus();
+  expect(question).toHaveTextContent("captures/one");
   expectEveryControlExplained();
-  await userEvent.click(screen.getByRole("button", { name: "Confirm deletion" }));
+  await userEvent.keyboard("{Escape}");
+  expect(opener).toHaveFocus();
+  expect(sent).toEqual([]);
+  await userEvent.click(opener);
+  await userEvent.click(within(await screen.findByRole("region", { name: "Delete this saved capture?" })).getByRole("button", { name: "Confirm deletion" }));
   await waitFor(() => expect(screen.getByRole("heading", { name: "Saved captures" })).toHaveFocus());
+  expect(sent).toEqual([{ token: "1.one" }]);
+  expect(screen.getByText("Capture deleted.")).toBeVisible();
 });
 
 it("keeps a missing installed model actionable and retries Start with the corrected exact tag", async () => {

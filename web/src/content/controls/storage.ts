@@ -134,10 +134,10 @@ export const storageControls = {
   "storage.item.delete": {
     kind: "action",
     label: "Confirm deletion",
-    does: "Permanently deletes the run: its folder, metrics and saved steps, including those in the archive or on a named location. Refused while it trains or waits in the queue. Datasets, tokenisers and temporary uploads are deleted through the shared preview instead, which lists what goes first.",
+    does: "Deletes exactly what the list above shows: the run's folder with its metrics and saved steps, and its saved steps in the archive folder or on a named location. The lab lists it again first and refuses if anything changed since the list was made, if the list is more than ten minutes old, or while the run trains or waits in the queue.",
     undo: "It cannot be undone.",
-    connectsOut: false,
-    source: "web/src/features/storage/StorageItemRow.tsx StoredItem; server/modellab/training/routes.py delete_run; server/modellab/training/worker.py TrainingWorker.delete",
+    connectsOut: "Only if the archive folder or the named location is on a mounted network share.",
+    source: "web/src/features/storage/StorageItemRow.tsx RunDeletion; server/modellab/deletion.py confirm; server/modellab/deletion_run_kinds.py _run_delete; server/modellab/training/worker.py TrainingWorker.delete",
   },
   "storage.retention.limit": {
     kind: "setting",
@@ -250,9 +250,9 @@ export const storageControls = {
   "storage.item.ask_delete": {
     kind: "action",
     label: "Delete",
-    does: "Asks you to confirm deleting this item, and says what would be removed. Nothing is deleted until you press Confirm deletion.",
-    undo: "Keep it closes the question and changes nothing.",
+    does: "Asks the lab to list what deleting this run would remove: its folder in the lab's data folder, with its files and size measured now, and in words any of its saved steps in the archive folder or on a named location. Nothing is deleted until you press Confirm deletion.",
+    undo: "Keep it, or Escape, closes the question and changes nothing.",
     connectsOut: false,
-    source: "web/src/features/storage/StorageItemRow.tsx",
+    source: "web/src/features/storage/StorageItemRow.tsx RunDeletion; server/modellab/deletion_run_kinds.py _run_listing, _run_elsewhere",
   },
 } as const satisfies Record<string, ControlExplanation>;
