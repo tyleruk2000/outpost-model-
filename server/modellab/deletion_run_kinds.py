@@ -44,9 +44,10 @@ def _unknown(noun: str, item_id: str) -> LabError:
                     "Refresh the page to see what is saved now.", status=404)
 
 
-def _run(state, run_id: str, noun: str):
+def _run(state, run_id: str, noun: str, *, strict: bool = False):
     """The run's record read without walking or recovering anything, or None when it cannot
-    be read (a damaged run can still be deleted, as its error says). Unknown: not found."""
+    be read (a damaged run can still be deleted, as its error says); with `strict`, the
+    reason it cannot be read is raised instead. Unknown: not found."""
     if not _RUN_ID.fullmatch(run_id):
         raise _unknown(noun, run_id)
     folder = state.data_dir / "runs" / run_id
@@ -57,6 +58,8 @@ def _run(state, run_id: str, noun: str):
     except LabError as error:
         if error.code == "run_not_found":
             raise _unknown(noun, run_id) from None
+        if strict:
+            raise
         return None
 
 
@@ -150,10 +153,9 @@ register(Kind("run", "run", _run_listing, working=_working, lock=_lock, delete=_
 
 
 def _snapshots_run(state, run_id: str):
-    run = _run(state, run_id, "set of run snapshots")
-    if run is None:
-        raise LabError("run_unreadable", f"The record of run {run_id} could not be read, so its snapshots cannot be listed.",
-                       "Open the run to see what is wrong, or delete the whole run.", status=409)
+    # Its own reason when the record cannot be read (a damaged file, a pending weight
+    # operation on a named location), as the removed route's `delete_snapshots` gave it.
+    run = _run(state, run_id, "set of run snapshots", strict=True)
     if run.kind == "chat_tuning":
         from modellab.kinds.chat_tuning_kind import dedicated_reader_required
         raise dedicated_reader_required()

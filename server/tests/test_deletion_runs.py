@@ -133,8 +133,8 @@ def test_snapshots_of_a_queued_or_archived_run_are_refused(lab, gate, monkeypatc
 
     real = deletion_run_kinds._run
 
-    def archived(state, run_id, noun):
-        found = real(state, run_id, noun)
+    def archived(state, run_id, noun, **kwargs):
+        found = real(state, run_id, noun, **kwargs)
         found.archived = True
         return found
     monkeypatch.setattr(deletion_run_kinds, "_run", archived)
@@ -205,3 +205,20 @@ def test_a_run_whose_config_cannot_be_read_says_what_it_may_hold_elsewhere(lab):
     (lab.data_dir / "runs" / run.id / "config.json").write_text("{")
     preview = lab.client.get(f"/api/deletions/run/{run.id}").json()
     assert preview["elsewhere"] == ["Any checkpoints and snapshots it kept on a named location (its record could not be read)"]
+
+
+def test_snapshots_that_cannot_be_listed_say_why(lab, monkeypatch):
+    """The snapshot preview passes on the run's own reason (here a pending weight
+    operation on a named location), rather than saying its record could not be read."""
+    from modellab.errors import LabError
+
+    run = finished_run(lab)
+    real = lab.app.state.worker.store.get
+
+    def pending(run_id, *args, **kwargs):
+        if run_id == run.id:
+            raise LabError("placed_weights_pending", "A saved-weight operation is still pending for this run.", status=409)
+        return real(run_id, *args, **kwargs)
+    monkeypatch.setattr(lab.app.state.worker.store, "get", pending)
+    response = lab.client.get(f"/api/deletions/run-snapshots/{run.id}")
+    assert response.status_code == 409 and response.json()["error"]["code"] == "placed_weights_pending"
