@@ -117,9 +117,12 @@ These are the owner's decisions of 6 December 2026:
 - **Interrupted removals.** If the lab stops part-way through removing a snapshot, it
   finishes that one removal when it next starts, if it can still verify the file and
   its record; otherwise it keeps both and the panel offers **Finish the interrupted removal**. A full checkpoint's interrupted
-  removal waits, with its file kept, until you choose **Check continued training** and
-  then **Finish the interrupted removal**. If a file had only been moved aside, it is
-  put back and nothing is removed. A file put back this way is kept for good: the
+  removal is never finished at start-up: it waits until you choose **Check continued
+  training** and then **Finish the interrupted removal**, and nothing more happens to
+  its file meanwhile. Where the file is depends on when the lab stopped: still in place,
+  set aside in the run's private `.retire-` folder (described below) once the move was
+  recorded, or already gone if only its record was left to clear. If a file had only
+  been moved aside, with the move not yet recorded, it is put back and nothing is removed. A file put back this way is kept for good: the
   panel lists it as not recorded by the lab, and no limit removes it. The lab's record
   of a file is its device, inode, length and modification and change times, with no
   copy of its contents; moving a file back always changes its change time, so the lab
