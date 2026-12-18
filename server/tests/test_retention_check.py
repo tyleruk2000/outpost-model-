@@ -122,6 +122,24 @@ def test_an_accelerator_run_keeps_its_full_checkpoints(stopped, monkeypatch):
     assert response.status_code == 409 and response.json()["error"]["code"] == "retention_needs_accelerator"
 
 
+def test_a_newest_full_checkpoint_the_lab_did_not_record_is_refused_with_a_true_reason(stopped, monkeypatch):
+    # A byte-identical copy put in its place (as in a copied data folder) is a new file the
+    # lab has no record of writing. The run still has full checkpoints, so the refusal must
+    # not say it has none.
+    lab, _, owner, run_id = stopped
+    newest = owner / "checkpoints" / "step_4.pt"
+    data = newest.read_bytes()
+    newest.unlink()
+    newest.write_bytes(data)
+    monkeypatch.setattr(retention_continue, "verify", no_proof)
+    before = tree(owner)
+    response = post(lab, run_id, "check", {})
+    assert response.status_code == 409 and response.json()["error"]["code"] == "retention_no_full_checkpoint"
+    message = response.json()["error"]["message"]
+    assert "has no full checkpoint" not in message and "no record" in message
+    assert tree(owner) == before
+
+
 def test_a_check_is_refused_when_not_enrolled(lab):
     run_id = native(lab)
     response = post(lab, run_id, "check", {})

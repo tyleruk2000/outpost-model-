@@ -95,6 +95,14 @@ limit of 1,000,000 bytes and both keep choices on:
    before removal. A removed file cannot be brought back.
 6. **Turn the limit off** records Keep all, after the same confirmation. Nothing is removed.
 
+![The saved files of a stopped run: seven bars in step order, three dashed for removal, and the kept bytes against a 600,000-byte limit](screenshots/saved-file-limits-picture-light.png)
+
+The picture above is the run from "Try it on a disposable copy" below, previewed with a
+limit of 600,000 bytes after a passed check. The question below names the same three
+files before anything is removed.
+
+![The question "Remove 3 files, 330,694 bytes?" naming snapshot 2, full checkpoint 4 and snapshot 6, with Confirm and apply and Keep the files](screenshots/saved-file-limits-question-light.png)
+
 ## What it never does
 
 These are the owner's decisions of 6 December 2026:
@@ -109,9 +117,12 @@ These are the owner's decisions of 6 December 2026:
 - **Interrupted removals.** If the lab stops part-way through removing a snapshot, it
   finishes that one removal when it next starts, if it can still verify the file and
   its record; otherwise it keeps both and the panel offers **Finish the interrupted removal**. A full checkpoint's interrupted
-  removal waits, with its file kept, until you choose **Check continued training** and
-  then **Finish the interrupted removal**. If a file had only been moved aside, it is
-  put back and nothing is removed. A file put back this way is kept for good: the
+  removal is never finished at start-up: it waits until you choose **Check continued
+  training** and then **Finish the interrupted removal**, and nothing more happens to
+  its file meanwhile. Where the file is depends on when the lab stopped: still in place,
+  set aside in the run's private `.retire-` folder (described below) once the move was
+  recorded, or already gone if only its record was left to clear. If a file had only
+  been moved aside, with the move not yet recorded, it is put back and nothing is removed. A file put back this way is kept for good: the
   panel lists it as not recorded by the lab, and no limit removes it. The lab's record
   of a file is its device, inode, length and modification and change times, with no
   copy of its contents; moving a file back always changes its change time, so the lab
@@ -155,20 +166,46 @@ cd server && uv run python -c "from pathlib import Path; from modellab.retention
 Then start the lab again. Read this guide first, and keep a backup of anything you
 cannot train again.
 
-## Practice on a disposable data folder
+## Try it on a disposable copy
 
-To watch file sizes change without touching your own data, start a practice lab on a
-temporary folder (see the [Terminal training lesson](run-a-training-lesson.md#1-terminal-1-prepare-and-start-the-practice-lab)),
-train and stop a run, stop the lab, enrol that temporary folder with the command above
-(with its path in place of `../data`), and start it again. Before and after applying a
-limit, list the sizes:
+The owner's decision of 6 December 2026: try removing files first on a disposable copy
+of the lab with enrolment, and leave the real data folder unenrolled.
+`scripts/retention-tryout.sh` makes that copy and starts a second lab on it. From the
+repository folder, while no run is training:
 
 ```sh
-ls -ln "$PRACTICE/runs/<run id>/checkpoints" "$PRACTICE/runs/<run id>/snapshots"
+PORT=18330 scripts/retention-tryout.sh
 ```
 
-In the worked example the lists went from 9 files to 5: checkpoints 0 (137,993 bytes)
-and 71 (382,877), and snapshots 30, 50 and 70 (126,735 each).
+It reads the repository's `data` folder (or the folder you name after it) and changes
+nothing there. It copies it into a new folder in the temporary directory; on a Mac the
+copy is made of clones, which share the original's space until one side changes. It
+leaves out `access-token` and any enrolment, removes the archive folder and named storage
+locations from the copy's `settings.json`, and leaves out any link that points outside the
+copy (such as a downloads folder kept on another drive), so the copy cannot reach files
+kept outside it. It enrols the copy and starts a lab on it at `http://127.0.0.1:18330`. It refuses ports 8321
+and 8399, a port already in use, and a destination that already exists. Add `--no-start`
+to make the copy without starting it; the script prints the command that starts it.
+
+Runs copied this way keep every saved file in the copy. The lab's record of each save
+names the folders it was written in, and copied folders are new folders, so the panel
+lists every copied save as not recorded by the lab, which no limit removes. To see
+files go, train a new run in the try-out lab, on the CPU, with snapshots, stop it part
+way, then use **Preview saved files** on its row in Storage.
+
+Tried on 18 December 2026 with a small practice lab as the source: a new run of 1
+layer 32 wide, stopped at step 12, held full checkpoints at 0, 4, 8 and 12 and
+snapshots at 2, 6 and 10, 871,334 bytes in 7 files. With a limit of 600,000 bytes and
+a passed **Check continued training**, **Confirm and apply** removed checkpoint 4 and
+snapshots 2 and 6, 330,694 bytes, and left 540,640. The source folder's files were the
+same afterwards. To list the sizes yourself, before and after:
+
+```sh
+ls -ln "<copy>/runs/<run id>/checkpoints" "<copy>/runs/<run id>/snapshots"
+```
+
+When you have finished, stop the try-out lab with Ctrl-C and delete the copy with the
+`rm -rf` line the script printed.
 
 ## How this compares with standard tools
 

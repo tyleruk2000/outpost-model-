@@ -47,8 +47,10 @@ REFUSALS = {
         "The continued-training check runs on the CPU only. Only snapshots can be removed from this run.",
     ),
     "retention_no_full_checkpoint": (
-        "This run has no full checkpoint to check.",
-        "Only snapshots can be removed until the run has saved a full checkpoint.",
+        "This run's newest full checkpoint cannot be checked: there is none, or the lab has no record"
+        " of writing that exact file, or it cannot be read and measured now.",
+        "Preview the saved files: the table gives each file's reason. Meanwhile every full checkpoint of"
+        " this run is kept.",
     ),
 }
 

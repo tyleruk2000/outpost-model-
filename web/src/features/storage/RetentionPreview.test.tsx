@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { fakeFetch, type Routes } from "../../test/fakes";
+import { fakeFetch, type Route, type Routes } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { RetentionPreview } from "./RetentionPreview";
@@ -130,6 +130,41 @@ describe("Saved files and their limit", () => {
       // Then the files are read again to show what is left.
       [`${base}/preview`, { check: "c".repeat(32) }],
     ]));
+  });
+
+  it("keeps the keyboard focus when the check passes and when its hold lapses", async () => {
+    // The button the person pressed is replaced by the result, then comes back when the
+    // hold lapses: the focus must follow it each time, not fall back to the page.
+    show({ [`POST ${base}/check`]: { body: { check: "c".repeat(32), step: 3, expires_in_seconds: 0.2 } } });
+    const { user, panel } = await openPanel();
+    await user.click(panel.getByRole("button", { name: "Check continued training" }));
+    const note = await panel.findByText(/Checked: the full checkpoint at step 3 passed\./);
+    await waitFor(() => expect(note).toHaveFocus());
+    const again = await panel.findByRole("button", { name: "Check continued training" }, { timeout: 2000 });
+    await waitFor(() => expect(again).toHaveFocus());
+  });
+
+  it("does not speak of files being removed when the question removes none", async () => {
+    show({ [`POST ${base}/propose`]: () => ({ body: { preview: view({ limit_bytes: 1 }, {
+      entries: files.map(entry => ({ ...entry, would_remove: false })) }), token: "t".repeat(32), expires_in_seconds: 60 } }) });
+    const { user, panel } = await openPanel();
+    await user.type(panel.getByRole("textbox", { name: "Proposed limit in bytes" }), "1");
+    await user.click(panel.getByRole("button", { name: "Review removal" }));
+    const confirm = within(await panel.findByRole("group", { name: "Record this limit? No file would be removed." }));
+    expect(confirm.getByText(/is recorded for this run and no file is removed/)).toBeVisible();
+    expect(confirm.queryByText(/Exactly these files are removed/)).toBeNull();
+  });
+
+  it("leaves the focus where the person moved it while the check ran", async () => {
+    let pass: (value: Route) => void = () => {};
+    show({ [`POST ${base}/check`]: () => new Promise<Route>(resolve => { pass = resolve; }) });
+    const { user, panel } = await openPanel();
+    await user.click(panel.getByRole("button", { name: "Check continued training" }));
+    const limit = panel.getByRole("textbox", { name: "Proposed limit in bytes" });
+    limit.focus();
+    pass({ body: { check: "c".repeat(32), step: 3, expires_in_seconds: 60 } });
+    expect(await panel.findByText(/Checked: the full checkpoint at step 3 passed\./)).toBeVisible();
+    expect(limit).toHaveFocus();
   });
 
   it("says when the held list differs from the last preview, and Keep the files sends nothing", async () => {

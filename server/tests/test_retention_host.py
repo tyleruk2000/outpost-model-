@@ -236,9 +236,15 @@ def test_closed_host_refuses_direct_owned_lab_reads(root):
     assert caught.value.code == "retention_closed"
 
 
+# Liveness bounds only, generous because a spawned child imports the lab, which took
+# 6 to 7 seconds on a loaded Mac (18 December 2026). The child holds the owner until
+# `finish` is set; it must outlive the second process that checks it is busy.
+_SPAWN_SECONDS = 60
+
+
 def _wait_in_spawned_child(entered, finish):
     entered.set()
-    finish.wait(10)
+    finish.wait(3 * _SPAWN_SECONDS)
 
 
 def test_owner_survives_actual_spawned_child_and_blocks_another_process(root):
@@ -269,18 +275,19 @@ except admission.AdmissionBusy:
     try:
         with host.active():
             process.start()
-            assert entered.wait(5)
+            assert entered.wait(_SPAWN_SECONDS)
             retention_host.retain_child(process)
         host.close()
-        result = subprocess.run(command, env=environment, text=True, capture_output=True, timeout=8, check=True)
+        result = subprocess.run(command, env=environment, text=True, capture_output=True, timeout=_SPAWN_SECONDS,
+                                check=True)
         assert result.stdout.strip() == "busy"
     finally:
         finish.set()
-        process.join(5)
+        process.join(_SPAWN_SECONDS)
         if process.is_alive():
             process.kill()
             process.join()
-    result = subprocess.run(command, env=environment, text=True, capture_output=True, timeout=8, check=True)
+    result = subprocess.run(command, env=environment, text=True, capture_output=True, timeout=_SPAWN_SECONDS, check=True)
     assert result.stdout.strip() == "elected"
 
 
