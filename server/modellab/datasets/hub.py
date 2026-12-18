@@ -780,10 +780,11 @@ def _reuse_notes(reused: int, read: int, changed: int) -> list[str]:
     elif reused:
         notes.append(f"{reused} of the {read} Parquet files read came from Downloads, where they had already been downloaded "
                      "and checked against their size and SHA-256; the rest were fetched.")  # fmt: skip
-    if changed:
-        notes.append(f"{changed} Parquet {'file' if changed == 1 else 'files'} in Downloads no longer matched the SHA-256 "
-                     f"recorded when {'it was' if changed == 1 else 'they were'} downloaded, so "
-                     f"{'it was' if changed == 1 else 'they were'} fetched again.")  # fmt: skip
+    if changed == 1:
+        notes.append("1 Parquet file in Downloads had changed or gone since its SHA-256 was checked, so it was fetched again.")
+    elif changed:
+        notes.append(f"{changed} Parquet files in Downloads had changed or gone since their SHA-256 was checked, "
+                     "so they were fetched again.")  # fmt: skip
     return notes
 
 
@@ -908,8 +909,8 @@ def gather(
             published = checksums.get(unquote(urlsplit(file["url"]).path))
         sha256 = published if downloaded else None
         borrowed = reuse(file["url"], file["size"], published) if reuse is not None and file["commit"] else None
-        if borrowed is CHANGED:
-            changed += 1
+        refetched = borrowed is CHANGED  # counted in the note only once it has been fetched
+        if refetched:
             borrowed = None
         if borrowed is not None:
             downloaded = False
@@ -966,6 +967,7 @@ def gather(
             reused += 1
             used.append({"url": file["url"], "bytes": file["size"], "sha256": borrowed.sha256, "from_downloads": borrowed.download_id})
         else:
+            changed += refetched
             used.append({"url": file["url"], "bytes": file["size"], **({"sha256": sha256} if sha256 else {}),
                          **({"downloaded": True} if downloaded else {})})  # fmt: skip
         progress_for("rows", f"{dataset_id} {source.config}/{source.split}")(rows, rows_total)

@@ -606,8 +606,10 @@ def _borrower(data_dir: Path, should_stop):
     """`reuse(url, size, sha256) -> _Borrowed | hub.CHANGED | None` for a Hub source: the
     completed Downloads-page file at exactly that address and size whose SHA-256 matched
     what its plan named (`DownloadService.find_hub_file`), with its bytes checked again
-    (`wait`). `hub.CHANGED` when the file no longer matches that SHA-256, or is gone: the
-    build then fetches it as before. It is never moved or removed: it stays in Downloads."""
+    (`wait`). `hub.CHANGED` when the file no longer matches that size and SHA-256, is not
+    a plain single file, or is gone; None, as if there were none, when its folder is on a
+    location that cannot be reached: the build then fetches it as before. It is never
+    moved or removed: it stays in Downloads."""
     service = downloads.service_for(data_dir)
 
     def reuse(url: str, size: int, sha256: str | None):
@@ -622,8 +624,12 @@ def _borrower(data_dir: Path, should_stop):
             digest = service.detail(download_id)["integrity"]["sha256_actual"]
         except LabError as error:
             service.release(download_id)
-            if error.code in ("source_changed", "download_missing", "unsafe_file"):
+            # Changed, unsafe, or gone (its file, or the whole download removed just after
+            # it was found): said in the note, and fetched as before.
+            if error.code in ("source_changed", "download_missing", "unsafe_file", "download_not_found"):
                 return hub.CHANGED
+            if error.code.startswith("location_"):
+                return None  # its folder is on a drive that cannot be reached now: fetched as before
             raise
         except BaseException:
             service.release(download_id)

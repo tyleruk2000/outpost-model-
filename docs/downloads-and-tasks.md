@@ -46,9 +46,11 @@ completed at the same address (which names the conversion's commit), has the sam
 and matched the SHA-256 its plan named when it arrived, and it is unchanged since: the
 same file with the same size and modification and change times as when it was hashed,
 or else hashed again and still matching (`DownloadService.find_hub_file`,
-`builds._borrower`). A file whose plan named no SHA-256, or whose bytes have changed
-since, is fetched as before. The file stays in
-Downloads, and the dataset's origin note says how many files came from Downloads.
+`builds._borrower`). A file whose plan named no SHA-256, whose bytes have changed or
+which has gone since, or whose folder is on a location that cannot be reached, is
+fetched as before. The file stays in Downloads, claimed while it is read so it cannot be
+removed meanwhile, and the dataset's origin note says how many files came from
+Downloads and how many had changed or gone there.
 
 ## When a download is used
 

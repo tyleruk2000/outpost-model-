@@ -160,8 +160,8 @@ def test_a_downloaded_file_changed_since_it_was_checked_is_fetched_again_and_the
     assert text_of(lab, info.id).replace("|", "") == "\n\n".join(f"Valid {i}." for i in range(20))
     (summary,) = info.sources
     assert "from_downloads" not in summary["parquet_files"][0]
-    assert summary["note"] == ("1 Parquet file in Downloads no longer matched the SHA-256 recorded when it was "
-                               "downloaded, so it was fetched again.")
+    assert summary["note"] == ("1 Parquet file in Downloads had changed or gone since its SHA-256 was checked, "
+                               "so it was fetched again.")
     assert not downloads_api._claims.get(download_id)
 
 
@@ -180,3 +180,85 @@ def test_only_a_completed_hub_split_file_whose_size_and_hash_match_the_plan_is_o
         "kind": {"purpose": {**record["purpose"], "kind": "dataset"}},
     }[change])
     assert downloads_api.find_hub_file(file["url"], file["bytes"]) is None
+
+
+# ---------------------------------------------------------------- second review: edges of the reuse
+
+
+def _note(info):
+    (summary,) = info.sources
+    return summary["note"]
+
+
+def test_a_downloaded_file_removed_from_its_folder_is_fetched_and_the_page_does_not_blame_its_checksum(lab, site, downloads_api):
+    _, (download_id,) = _downloaded(lab, downloads_api, "validation")
+    (lab.data_dir / downloads_api.get(download_id)["file_path"]).unlink()
+    site.requests.clear()
+    info = wait_built(lab, make(lab, id="lab/stories", split="validation", column="text")["id"])
+    assert info.status == "ready", info.error
+    assert fetched_files(site) == ["/storage/lab/stories/validation/0000.parquet"]
+    assert _note(info) == ("1 Parquet file in Downloads had changed or gone since its SHA-256 was checked, "
+                           "so it was fetched again.")
+    assert not downloads_api._claims.get(download_id)
+
+
+def test_a_download_removed_just_as_the_dataset_finds_it_is_fetched_instead(lab, site, downloads_api, monkeypatch):
+    _, (download_id,) = _downloaded(lab, downloads_api, "validation")
+    found = downloads_api.find_hub_file
+
+    def then_removed(*args, **kwargs):
+        offered = found(*args, **kwargs)
+        downloads_api.remove(download_id)  # the person presses Remove on the Downloads page
+        return offered
+
+    monkeypatch.setattr(downloads_api, "find_hub_file", then_removed)
+    site.requests.clear()
+    info = wait_built(lab, make(lab, id="lab/stories", split="validation", column="text")["id"])
+    assert info.status == "ready", info.error
+    assert fetched_files(site) == ["/storage/lab/stories/validation/0000.parquet"]
+    assert "from_downloads" not in info.sources[0]["parquet_files"][0]
+    assert not downloads_api._claims.get(download_id)
+
+
+def test_a_download_on_a_drive_that_is_not_connected_is_fetched_as_before(lab, site, downloads_api, monkeypatch):
+    from modellab.errors import LabError
+
+    _, (download_id,) = _downloaded(lab, downloads_api, "validation")
+    waited = downloads_api.wait
+
+    def offline(wanted, should_stop, on_update=None):
+        if wanted == download_id:
+            raise LabError("location_offline", "The original download folder is unavailable.",
+                           "Reconnect the original drive and try again.", 409)
+        return waited(wanted, should_stop, on_update)
+
+    monkeypatch.setattr(downloads_api, "wait", offline)
+    site.requests.clear()
+    info = wait_built(lab, make(lab, id="lab/stories", split="validation", column="text")["id"])
+    assert info.status == "ready", info.error
+    assert fetched_files(site) == ["/storage/lab/stories/validation/0000.parquet"]
+    assert _note(info) is None  # nothing was read from Downloads, and nothing there was found changed
+    assert not downloads_api._claims.get(download_id)
+
+
+def test_a_file_being_read_cannot_be_removed_and_is_released_when_reading_fails(lab, site, downloads_api, monkeypatch):
+    from modellab.datasets import builds
+    from modellab.errors import LabError
+
+    _, (download_id,) = _downloaded(lab, downloads_api, "validation")
+    refused = []
+
+    def unreadable(entries, out, progress):
+        assert "download" in entries[0]  # read where it is, in Downloads
+        try:
+            downloads_api.remove(download_id)
+        except LabError as error:
+            refused.append(error.code)
+        raise RuntimeError("the reader failed")
+
+    monkeypatch.setattr(builds, "HUB_READ", unreadable)
+    info = wait_built(lab, make(lab, id="lab/stories", split="validation", column="text")["id"])
+    assert info.status == "failed"
+    assert refused == ["download_conflict"]
+    assert not downloads_api._claims.get(download_id)
+    downloads_api.remove(download_id)  # free again once the build has ended
