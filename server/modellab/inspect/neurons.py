@@ -258,6 +258,9 @@ class _Build:
 
 _lock = threading.Lock()
 _current: _Build | None = None
+# How long a request to build waits for the last build's worker to go, once that
+# build's index is saved and all the worker has left is to announce it.
+FINISHING_SECONDS = 5.0
 
 
 @dataclass
@@ -452,6 +455,13 @@ def build(data_dir: Path, bus: Publisher, run_id: str, step: int | None) -> dict
     run, step = _resolve(store, run_id, step)
     with _lock:
         job = _current
+    if job is not None and job.published and not job.is_for(data_dir, run_id, step) and job.thread is not None:
+        # That index is saved and already shows as ready; its worker has only its
+        # announcement left. Wait for it rather than refuse as "being built".
+        # No lock is held here.
+        job.thread.join(FINISHING_SECONDS)
+        with _lock:
+            job = _current
     # The quick answers first, before the model is loaded.
     if job is not None and not job.is_for(data_dir, run_id, step):
         raise _refuse_busy(job)

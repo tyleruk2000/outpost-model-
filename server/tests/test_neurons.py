@@ -251,6 +251,46 @@ def test_one_build_at_a_time(lab, ctx_factory, monkeypatch):
     assert build_and_wait(lab, second.id)["state"] == "ready"
 
 
+def _hold_the_announcement(lab, monkeypatch, step: int, seconds: float) -> threading.Event:
+    """Keep the worker of `step` alive after its index is saved, at its announcement,
+    for `seconds`; returns the event set once the index is saved."""
+    bus = lab.app.state.bus
+    announce, saved = bus.publish, threading.Event()
+
+    def held(event):
+        if event.get("type") == "neurons.ready" and event.get("step") == step:
+            saved.set()
+            time.sleep(seconds)
+        return announce(event)
+
+    monkeypatch.setattr(bus, "publish", held)
+    return saved
+
+
+def test_a_build_asked_for_while_the_last_one_only_has_its_announcement_left_waits_for_it(lab, ctx_factory, monkeypatch):
+    # A saved index shows as ready before its worker has gone (it still announces it).
+    # Asking for another step in that moment waits for the worker; it is not refused
+    # as "being built" by an index the lab already shows as ready.
+    run = train_by_hand(lab, ctx_factory, steps=4, checkpoint_interval=4, snapshot_interval=2)
+    saved = _hold_the_announcement(lab, monkeypatch, step=2, seconds=0.5)
+    ok(build(lab, run.id, 2))
+    assert saved.wait(60), "the index of step 2 was not saved"
+    assert status(lab, run.id, 2)["state"] == "ready"
+    assert ok(build(lab, run.id, 4))["state"] in {"building", "ready"}
+    assert wait_for(lambda: status(lab, run.id, 4)["state"] == "ready")
+
+
+def test_a_worker_that_does_not_finish_in_time_still_refuses_the_next_build(lab, ctx_factory, monkeypatch):
+    run = train_by_hand(lab, ctx_factory, steps=4, checkpoint_interval=4, snapshot_interval=2)
+    monkeypatch.setattr(neurons, "FINISHING_SECONDS", 0.05)
+    saved = _hold_the_announcement(lab, monkeypatch, step=2, seconds=1.0)
+    ok(build(lab, run.id, 2))
+    assert saved.wait(60), "the index of step 2 was not saved"
+    refused = error(build(lab, run.id, 4), 409)
+    assert refused["code"] == "neurons_building" and "step 2" in refused["message"]
+    assert wait_for(lambda: neurons._current is None)
+
+
 def test_stopping_the_lab_stops_a_build_promptly(tmp_path, ctx_factory, monkeypatch):
     from conftest import Lab
     from fastapi.testclient import TestClient
