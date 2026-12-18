@@ -144,3 +144,57 @@ def test_a_folder_that_is_not_a_lab_is_refused(tmp_path):
     done = tryout(other, tmp_path / "tryout")
     assert done.returncode != 0 and "runs" in done.stderr
     assert not (tmp_path / "tryout").exists()
+
+
+@pytest.mark.parametrize("port", ["08321", "008399", "0008321"])
+def test_the_owners_ports_are_refused_when_written_with_leading_zeros(tmp_path, port):
+    # The lab reads PORT as a number, so 08321 would serve on 8321. The source does not
+    # exist: if the port were let through, the script would stop at the source instead,
+    # before probing anything.
+    done = tryout(tmp_path / "no-such-data", tmp_path / "tryout", port=port)
+    assert done.returncode != 0 and f"Port {int(port)} belongs to your own lab" in done.stderr
+    assert not (tmp_path / "tryout").exists()
+
+
+def test_links_out_of_the_copy_are_dropped_and_their_targets_untouched(source, tmp_path):
+    # A data folder may hold links the lab made to storage elsewhere, for example a
+    # downloads folder kept on an external drive. A copied link would let the try-out
+    # lab write and delete there.
+    elsewhere = tmp_path / "external drive"
+    (elsewhere / "files").mkdir(parents=True)
+    (elsewhere / "files" / "hub.bin").write_bytes(b"real download")
+    (source / "downloads").symlink_to(elsewhere)
+    (source / "runs" / RUN / "outside").symlink_to(elsewhere / "files" / "hub.bin")
+    (source / "runs" / RUN / "inside").symlink_to("config.json")
+    before_source, before_elsewhere = tree(source), tree(elsewhere)
+    copy = tmp_path / "tryout"
+    done = tryout(source, copy)
+    assert done.returncode == 0, done.stderr
+    assert tree(source) == before_source and tree(elsewhere) == before_elsewhere
+    assert not os.path.lexists(copy / "downloads") and not os.path.lexists(copy / "runs" / RUN / "outside")
+    # A link that stays inside the copy is kept as it was.
+    assert os.readlink(copy / "runs" / RUN / "inside") == "config.json"
+    for path in copy.rglob("*"):
+        if path.is_symlink():
+            assert path.resolve().is_relative_to(copy.resolve())
+    assert "downloads" in done.stdout
+
+
+def _case_insensitive(folder: Path) -> bool:
+    probe = folder / "CaseProbe"
+    probe.mkdir()
+    try:
+        return (folder / "caseprobe").exists()
+    finally:
+        probe.rmdir()
+
+
+def test_a_copy_named_inside_the_source_in_other_letter_case_is_refused(tmp_path):
+    if not _case_insensitive(tmp_path):
+        pytest.skip("This filesystem tells letter case apart, so the same folder cannot be named in other case.")
+    data = tmp_path / "Real-Data"
+    (data / "runs").mkdir(parents=True)
+    before = tree(data)
+    done = tryout(data, tmp_path / "real-data" / "inside")
+    assert done.returncode != 0 and "inside" in done.stderr
+    assert tree(data) == before

@@ -14,6 +14,8 @@
 # enrolment record (`.retention-enrolment`, `.retention-admission`); the copy gets its
 # own. Removed from the copy's `settings.json`: the archive folder and the named storage
 # locations, so the copy cannot reach files the real lab keeps outside its data folder.
+# Removed from the copy: any link that points outside the copy (for example a downloads
+# folder kept on another drive); what the link pointed to is not touched.
 #
 # Written for the bash 3.2 that macOS ships: no arrays, no `[[ ]]`.
 set -eu
@@ -33,6 +35,8 @@ port="${PORT:-18330}"
 case "$port" in
   "" | *[!0123456789]*) fail "PORT is '$port', which is not a port number." ;;
 esac
+# The lab reads PORT as a number, so 08321 means 8321: drop leading zeros before comparing.
+while :; do case "$port" in 0?*) port="${port#0}" ;; *) break ;; esac; done
 if [ "${#port}" -gt 5 ] || [ "$port" -lt 1024 ] || [ "$port" -gt 65535 ]; then
   fail "PORT is '$port'. Choose a whole number from 1024 to 65535."
 fi
@@ -61,6 +65,14 @@ if [ "$#" -ge 2 ]; then
   copy="$parent/$(basename -- "$copy")"
   case "$copy/" in "$source_dir/"*) fail "The copy cannot go inside the data folder it copies." ;; esac
   case "$source_dir/" in "$copy/"*) fail "The copy cannot contain the data folder it copies." ;; esac
+  # The same folder can have more than one name (letter case on a Mac, hard-linked
+  # mounts): compare each folder above the copy with the source by device and inode.
+  above="$parent"
+  while :; do
+    [ ! "$above" -ef "$source_dir" ] || fail "The copy cannot go inside the data folder it copies."
+    [ "$above" != / ] || break
+    above="$(dirname -- "$above")"
+  done
   mkdir -m 700 "$copy"
 else
   copy="$(mktemp -d "${TMPDIR:-/tmp}/modellab-retention-tryout.XXXXXX")"
@@ -92,6 +104,26 @@ for entry in "$source_dir"/* "$source_dir"/.[!.]* "$source_dir"/..?*; do
   cp $copy_flags "$entry" "$copy/" ||
     fail "Copying '$entry' failed. Nothing in '$source_dir' was changed; delete the partial copy with: rm -rf '$copy'"
 done
+
+# A link copied as a link still points where the original did: a downloads folder the lab
+# keeps on another drive, say. The try-out lab must not write or delete there, so every
+# link in the copy whose target is outside the copy is removed from the copy (only the
+# link; what it pointed to is not touched).
+"$python" -I - "$copy" <<'PY'
+import os, sys
+copy = os.path.realpath(sys.argv[1])
+dropped = []
+for folder, folders, files in os.walk(copy, followlinks=False):
+    for name in folders + files:
+        path = os.path.join(folder, name)
+        if os.path.islink(path):
+            target = os.path.realpath(path)
+            if os.path.commonpath([copy, target]) != copy:
+                os.unlink(path)
+                dropped.append(os.path.relpath(path, copy))
+for name in sorted(dropped):
+    print(f"Left out a link to storage outside the copy: {name}")
+PY
 
 # The copy's settings keep everything but the archive folder and named locations.
 "$python" -I - "$copy/settings.json" <<'PY'
