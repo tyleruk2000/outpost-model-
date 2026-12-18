@@ -94,26 +94,47 @@ def _prepare(manifest, frozen, model, question, chunks, settings, policy, mode):
         raise _problem("knowledge_output_limit", f"Native generation supports at most {MAX_NATIVE_TOKENS} new tokens per arm.")
     if settings.top_k is not None and settings.top_k > manifest.architecture.vocab_size:
         raise _problem("knowledge_top_k", "Top-k is larger than this model's vocabulary.")
+    if mode == "with_without" and not chunks:
+        raise _problem("knowledge_no_evidence", "Select a passage before comparing RAG answers.",
+                       "Search again, or deliberately choose a model-only answer.")
+
+    def build(output):
+        arms = [_arm("without_passages", question, [], frozen, capacity, output, policy)]
+        if mode == "with_without":
+            arm = _arm("with_passages", question, chunks, frozen, capacity, output, policy)
+            if not arm["included_chunk_ids"]:
+                raise _problem("knowledge_no_evidence_fits", "No complete selected passage can fit with this question and reply budget.")
+            arms.append(arm)
+        estimated = sum(forward_macs(manifest.architecture, min(len(arm["ids"]) + i, capacity))
+                        for arm in arms for i in range(output))
+        return arms, estimated
+
+    arms, estimated = build(output)
+    lowered_from = None
+    if settings.max_new_tokens is None and estimated > MAX_WORK_MACS and output > 1:
+        # The default (a quarter of the context) is a convenience, not a request: a Tiny
+        # run with a 128-token context and two arms passes the limit at 32 tokens. Take
+        # the largest default that fits instead, and say so in the preview.
+        low, high = 1, output - 1
+        while low < high:
+            middle = (low + high + 1) // 2
+            if build(middle)[1] <= MAX_WORK_MACS:
+                low = middle
+            else:
+                high = middle - 1
+        candidate = build(low)
+        if candidate[1] <= MAX_WORK_MACS:
+            lowered_from, output = output, low
+            arms, estimated = candidate
     resolved = settings.model_dump(exclude={"num_ctx"})
     resolved["max_new_tokens"] = output
-    arms = [_arm("without_passages", question, [], frozen, capacity, output, policy)]
-    if mode == "with_without":
-        if not chunks:
-            raise _problem("knowledge_no_evidence", "Select a passage before comparing RAG answers.",
-                           "Search again, or deliberately choose a model-only answer.")
-        arm = _arm("with_passages", question, chunks, frozen, capacity, output, policy)
-        if not arm["included_chunk_ids"]:
-            raise _problem("knowledge_no_evidence_fits", "No complete selected passage can fit with this question and reply budget.")
-        arms.append(arm)
-    estimated = sum(forward_macs(manifest.architecture, min(len(arm["ids"]) + i, capacity))
-                    for arm in arms for i in range(output))
     if estimated > MAX_WORK_MACS:
         raise _problem("knowledge_work_limit", "This comparison exceeds 600 million estimated multiply-adds.",
                        "Use fewer output tokens, shorter input or a smaller model.")
     identity = {**asdict(manifest), "settings": manifest.settings.model_dump()}
     preview = {"model": model.model_dump(), "identity": identity, "question": question,
                "mode": mode, "generation": resolved, "arms": arms,
-               "estimated_multiply_adds": estimated, "weights_change": False}
+               "estimated_multiply_adds": estimated, "output_lowered_from": lowered_from, "weights_change": False}
     preview["digest"] = digest(preview)
     return preview
 

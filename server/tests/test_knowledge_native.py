@@ -169,3 +169,20 @@ def test_markers_for_wholly_hidden_passages_are_explicitly_unavailable(native_ca
     assert [item["marker"] for item in markers["valid"]] == [2, 3]
     assert markers["omitted"] == [{"marker": 1, "chunk_id": "a" * 32, "first_window": "omitted"}]
     assert markers["valid"][0]["first_window"] == "partial"
+
+
+def test_the_default_reply_budget_shrinks_to_fit_the_work_limit_and_says_so(native_case, monkeypatch):
+    # A Tiny run with a 128-token context gets a default of 32 reply tokens, which with
+    # two arms can pass the 600 million multiply-add limit; the default now fits it.
+    from modellab.knowledge import native
+    folder, model = native_case
+    monkeypatch.setattr(native, "forward_macs", lambda build, window: 10_000_000)
+    preview = native_preview(folder, model, "Servers?", [], GenerationSettings(), "require_fit", True, "model_only")
+    # 256 context -> a default of 64; 64 x 10 million passes 600 million, 60 fits.
+    assert preview["generation"]["max_new_tokens"] == 60
+    assert preview["output_lowered_from"] == 64
+    assert preview["estimated_multiply_adds"] <= native.MAX_WORK_MACS
+    unchanged = native_preview(folder, model, "Servers?", [], GenerationSettings(max_new_tokens=8), "require_fit", True, "model_only")
+    assert unchanged["output_lowered_from"] is None
+    with pytest.raises(LabError, match="600 million"):
+        native_preview(folder, model, "Servers?", [], GenerationSettings(max_new_tokens=64), "require_fit", True, "model_only")

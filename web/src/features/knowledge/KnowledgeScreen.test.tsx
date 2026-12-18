@@ -428,7 +428,8 @@ it("keeps a no-match search and requires choosing model-only deliberately", asyn
   const net = mount({
     [saved("searches", ids.search)]: { body: noMatch },
     ["POST " + base + "/models/pin"]: { body: { ...model, revision: digest, architecture: { block_size: 512 } } },
-    ["POST " + base + "/prompt-preview"]: { body: { ...preview, mode: "model_only" } },
+    ["POST " + base + "/prompt-preview"]: { body: { ...preview, mode: "model_only", output_lowered_from: 32,
+      generation: { ...preview.generation, max_new_tokens: 16 } } },
   }, "/knowledge/searches/" + ids.search);
   expect(await screen.findByText("No ranked passages")).toBeVisible();
   await user.click(button(/Build model input stage/));
@@ -438,7 +439,8 @@ it("keeps a no-match search and requires choosing model-only deliberately", asyn
   expect(button("Preview model input")).toBeDisabled();
   await user.selectOptions(screen.getByLabelText("Answer experiment"), "model_only");
   await user.click(button("Preview model input"));
-  await screen.findByRole("region", { name: "Reviewed model input" });
+  const reviewed = await screen.findByRole("region", { name: "Reviewed model input" });
+  expect(reviewed).toHaveTextContent("The default for this model is 32 new tokens (a quarter of its context, at most 256). At 32 this experiment would pass the lab's limit of 600 million estimated multiply-adds, so the lab used 16, the most that fits. Enter a New token budget to choose your own.");
   const call = net.mock.calls.find(([url]) => url === base + "/prompt-preview");
   expect(requestBody(call?.[1])).toMatchObject({ mode: "model_only", selected_chunk_ids: [] });
 });
