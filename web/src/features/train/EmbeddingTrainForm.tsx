@@ -145,7 +145,7 @@ function ScratchAdmission({ kind, bundle, changingCorpus, admission }: {
     <SplitChart splits={bundle.splits} />
     <p><strong>{eligible} eligible {eligible === 1 ? "training question" : "training questions"}</strong>. The lab uses a useful answer and an explicitly unrelated Train passage from another family. Held-back questions stay out of the updates.</p>
     <Link to={prepareEvidencePath(bundle.bundle_id)}>Review preparation and saved grades</Link>
-    <p>The fixed character table assigns IDs to pieces from Train text. Inside the encoder, each ID looks up a learned row of numbers. Search stores the separate vector for a whole passage, calculated from those rows.</p>
+    <p>The fixed character table assigns IDs to tokens from Train text. Inside the encoder, each ID looks up a learned row of numbers. Search stores the separate vector for a whole passage, calculated from those rows.</p>
     <Link to="/guides/embedding-training#1-start-with-the-actual-text-the-model-will-read">Find the fixed IDs in a saved run’s Inspect view</Link>
     {eligible > 0 ? <TrainingPrediction bundleId={bundle.bundle_id} /> :
       <Empty title="This corpus has no eligible training questions" hint="Choose a labelled corpus with at least one eligible Train question." />}
@@ -155,7 +155,7 @@ function ScratchAdmission({ kind, bundle, changingCorpus, admission }: {
     }}>
       <div className="scratch-facts">
         <div><strong>Tiny · CPU</strong><span>{shape ? `${shape.n_layer} layer · ${shape.n_head} attention heads · ${shape.n_embd} coordinates` : "Scratch encoder"}</span>
-          {shape && <span>Up to {shape.block_size} pieces per text · feed-forward width {shape.mlp_width}</span>}</div>
+          {shape && <span>Up to {shape.block_size} tokens per text · feed-forward width {shape.mlp_width}</span>}</div>
         <div><strong>{String(config.steps ?? "—")} updates</strong><span>Save the starting weights and every {String(config.checkpoint_interval ?? "configured")} updates.</span></div>
       </div>
       <details>

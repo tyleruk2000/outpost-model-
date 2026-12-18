@@ -25,8 +25,8 @@ function ValidationReceipt({ result }: { result: MatchedScore }) {
   const window = result.prefix.slice(focus - selected.history, focus + 1);
   const a = result.primary.mean_nats_per_target, b = result.comparison.mean_nats_per_target;
   return <div className="compare-section">
-    <p>Each model scored the first {group.targets} next-piece targets in the held-back split, using up to {group.max_history} earlier pieces.
-      The models earn a smaller penalty when they give more probability to the expected next piece.</p>
+    <p>Each model scored the first {group.targets} next-token targets in the held-back split, using up to {group.max_history} earlier tokens.
+      The models earn a smaller penalty when they give more probability to the expected next token.</p>
     <p>This bounded prefix has an average penalty measured in nats per target. <Link to={guideHref("docs/concepts/loss-and-gradients.md")}>Read how loss measures the next-token chance</Link>.</p>
     <div className="compare-model-grid">
       {([["A", result.primary], ["B", result.comparison]] as const).map(([side, arm]) => <section key={side}
@@ -38,7 +38,7 @@ function ValidationReceipt({ result }: { result: MatchedScore }) {
     </div>
     <p>{a === b ? "The mean penalties are equal on these targets."
       : `${a < b ? "A" : "B"} gave this prefix a lower mean penalty. Other text and answer quality need their own checks.`}</p>
-    <p>Choose a target. The highlighted piece is the expected next piece from the held-back text. Both models received only the earlier pieces.</p>
+    <p>Choose a target. The highlighted token is the expected next token from the held-back text. Both models received only the earlier tokens.</p>
     <Explained id="runs.saved.target">
       {control => <label className="field"><span className="field__label">Validation target</span>
         <select {...control} className="field__input" value={focus} onChange={event => setFocus(Number(event.target.value))}>
@@ -47,14 +47,14 @@ function ValidationReceipt({ result }: { result: MatchedScore }) {
       </label>}
     </Explained>
     <TokenStrip tokens={window} {...piecesForStrip(window)} selected={window.length - 1} label="Shared history and target" />
-    <p>Target {focus} · {selected.history} preceding pieces.</p>
+    <p>Target {focus} · {selected.history} preceding tokens.</p>
     <div className="compare-section">
       {([["A", result.primary, selected.primary_loss], ["B", result.comparison, selected.comparison_loss]] as const)
         .map(([side, arm, loss]) => <LearningFlow key={side} label={`Follow target ${focus} through model ${side}`} steps={[
-          { label: `${side} · saved step ${arm.source.step}`, detail: `${selected.history} earlier pieces go into this model.`,
+          { label: `${side} · saved step ${arm.source.step}`, detail: `${selected.history} earlier tokens go into this model.`,
             why: "Use the saved weights; do not train.", visual: "layers" },
           { label: chance(loss), detail: `Chance assigned to ${describePiece(selected.target)}.`,
-            why: "Check the piece that really came next.", visual: "scores" },
+            why: "Check the token that really came next.", visual: "scores" },
           { label: `${short(loss)} nats`, detail: "Recorded loss; mathematically −ln(p).",
             why: "A larger chance gives a smaller penalty.", visual: "compare" },
         ]} />)}
@@ -67,7 +67,7 @@ function ValidationReceipt({ result }: { result: MatchedScore }) {
       <TableScroll label="Exact validation target losses">
         <table className="data-table">
           <caption>Exact validation target losses</caption>
-          <thead><tr><th scope="col">Index</th><th scope="col">Actual target</th><th scope="col">History pieces</th>
+          <thead><tr><th scope="col">Index</th><th scope="col">Actual target</th><th scope="col">History tokens</th>
             <th scope="col">A (nats)</th><th scope="col">B (nats)</th></tr></thead>
           <tbody>{result.examples.map(row => <tr key={row.index}><th scope="row">{row.index}</th><td>{describePiece(row.target)}</td>
             <td>{row.history}</td><td>{row.primary_loss}</td><td>{row.comparison_loss}</td></tr>)}</tbody>
@@ -134,7 +134,7 @@ export function MatchedValidation({ left, right, authorise, onFailure }: {
     {blocked ? <p>{blocked}</p> : <form className="compare-section" onSubmit={event => void compare(event)}>
       <div className="compare-model-grid">
         <Explained id="runs.saved.history">
-          {control => <label className="field"><span className="field__label">Maximum preceding pieces</span>
+          {control => <label className="field"><span className="field__label">Maximum preceding tokens</span>
             <input {...control} type="number" className="field__input" min={1} max={limit} required value={history}
               onChange={event => { clear(); setHistory(event.target.value); }} /></label>}
         </Explained>

@@ -86,13 +86,13 @@ function CommonChances({ a, b }: { a: PromptObservation; b: PromptObservation })
   });
   return <section className="compare-section" aria-label="Matched next-token chances">
     <h3>Matched next-token chances</h3>
-    <p>Both models read the same retained pieces at the same position with the same frozen vocabulary. Each chance uses that full vocabulary. The chart shows the candidates that appeared in either short list.</p>
+    <p>Both models read the same retained tokens at the same position with the same frozen vocabulary. Each chance uses that full vocabulary. The chart shows the candidates that appeared in either short list.</p>
     <BarList items={rows.map(({ piece, value, compare }) => ({ key: piece.id, label: describePiece(piece), value, compare }))}
       label="Chances on a shared 0 to 100 percent scale" max={1} format={percent} valueName="A" compareName="B" />
     <TableScroll label="Chances for the same vocabulary IDs">
       <table className="data-table">
         <caption>Chances for the same vocabulary IDs</caption>
-        <thead><tr><th scope="col">Piece</th><th scope="col">A</th><th scope="col">B</th><th scope="col">B − A (percentage points)</th></tr></thead>
+        <thead><tr><th scope="col">Token</th><th scope="col">A</th><th scope="col">B</th><th scope="col">B − A (percentage points)</th></tr></thead>
         <tbody>{rows.map(({ piece, value, compare }) => <tr key={piece.id}>
           <th scope="row">{describePiece(piece)}</th><td>{percent(value)}</td><td>{percent(compare)}</td><td>{Number(((compare - value) * 100).toPrecision(6))}</td>
         </tr>)}</tbody>
@@ -211,7 +211,7 @@ export function ComparedPrompts({ left, right, authorise, onFailure }: {
         <Axes side="A" arm={left} stage={stage} fields={a} change={next => { clear(); setA(next); }} />
         <Axes side="B" arm={right} stage={stage} fields={b} change={next => { clear(); setB(next); }} />
       </div>
-      <p>Indices start at 0. Leave a position blank to use the last retained piece.</p>
+      <p>Indices start at 0. Leave a position blank to use the last retained token.</p>
       <div className="compare-model-links">
         <Explained action="runs.saved.compare_input">
           {control => <button {...control} className="button button--primary" type="submit" disabled={busy || textOver || !text.trim()}>Compare this input</button>}
@@ -224,7 +224,7 @@ export function ComparedPrompts({ left, right, authorise, onFailure }: {
     {busy && <Loading label="Reading the fixed input with the saved models" />}
     {error && <><p>Model {error.side} could not read this input.</p><ErrorState error={error.value} /></>}
     {result && <>
-      {!vocabularyMatches ? <p>Each vocabulary defines its own token IDs. The two models may split the same text differently, so read their own chances and selected pieces separately.</p>
+      {!vocabularyMatches ? <p>Each vocabulary defines its own token IDs. The two models may split the same text differently, so read their own chances and selected tokens separately.</p>
         : !aligned ? <p>The retained windows or selected occurrences differ. Each response shows its own input coverage and starting index.</p>
           : stage === "prediction" ? <CommonChances a={result.a} b={result.b} /> :
             <p>The retained input and occurrence match. Each model has its own feature coordinates and heads.</p>}
