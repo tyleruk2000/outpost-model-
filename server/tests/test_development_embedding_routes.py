@@ -172,3 +172,159 @@ def test_rerun_launches_the_repository_evaluator_directly(lab, monkeypatch, tmp_
     # evaluate.py and every tool it starts run inside one offline sandbox.
     assert seen and seen[0][:5] == ["/usr/bin/sandbox-exec", "-f", str(development_routes._PROFILE),
                                     "/usr/bin/python3", str(development_routes._EXAMPLE)]
+
+
+# ---------------------------------------------------------------- lab-539: confined file writes
+#
+# A profile that refuses file writes outside the job's own folder, proved with stand-in
+# children. It stays off (`_CONFINE_WRITES`) until the real tools have run under it: they
+# need the MiniLM environment, model assets, an Outpost checkout and
+# MODELLAB_DEVELOPMENT_EVAL_CONFIG, which the test that runs them asks for.
+
+_MACOS_SANDBOX = pytest.mark.skipif(sys.platform != "darwin" or not Path("/usr/bin/sandbox-exec").is_file(),
+                                    reason="needs macOS sandbox-exec, which the rerun runs under")
+
+# The stand-in: tries a write inside the job, outside it and to /dev/null, and a connection.
+_STAND_IN = (
+    "import socket, sys\n"
+    "def attempt(path):\n"
+    "    try:\n"
+    "        with open(path, 'w') as file:\n"
+    "            file.write('x')\n"
+    "        return 'written'\n"
+    "    except PermissionError:\n"
+    "        return 'refused'\n"
+    "def connect():\n"
+    "    try:\n"
+    "        socket.create_connection(('192.0.2.1', 9), 1)\n"
+    "    except PermissionError:\n"
+    "        return 'offline'\n"
+    "    except OSError:\n"
+    "        return 'online'\n"
+    "print(*(attempt(path) for path in sys.argv[1:]), connect())\n")
+
+
+def _stand_in(profile_argv, *paths, env=None):
+    import subprocess
+
+    return subprocess.run([*profile_argv, "/usr/bin/python3", "-I", "-B", "-c", _STAND_IN, *map(str, paths)],
+                          capture_output=True, text=True, timeout=60, env=env)
+
+
+def test_the_rerun_keeps_the_offline_profile_until_the_real_tools_have_run_confined(tmp_path, monkeypatch):
+    from modellab.embeddings import development_routes
+
+    assert development_routes._CONFINE_WRITES is False
+    assert development_routes._sandbox(tmp_path) == ["/usr/bin/sandbox-exec", "-f", str(development_routes._PROFILE)]
+    monkeypatch.setattr(development_routes, "_CONFINE_WRITES", True)
+    prefix = development_routes._sandbox(tmp_path)
+    assert prefix[:2] == ["/usr/bin/sandbox-exec", "-p"] and prefix[2] == development_routes.confined_profile(tmp_path)
+
+
+def test_the_confined_profile_keeps_the_network_denial_and_names_the_real_job_path(tmp_path):
+    from modellab.embeddings import development_routes
+
+    job = tmp_path / "café job"
+    job.mkdir()
+    profile = development_routes.confined_profile(job)
+    assert "(deny network*)" in profile and "(deny file-write*)" in profile
+    assert json.dumps(str(job.resolve()), ensure_ascii=False) in profile  # UTF-8, not é
+    with pytest.raises(ValueError, match="control character"):
+        development_routes.confined_profile(Path(str(tmp_path) + "\n"))
+    with pytest.raises(FileNotFoundError):
+        development_routes.confined_profile(tmp_path / "missing")
+
+
+@_MACOS_SANDBOX
+def test_a_stand_in_child_writes_inside_its_job_and_is_refused_outside(tmp_path):
+    from modellab.embeddings import development_routes
+
+    job = tmp_path / "café job"
+    (job / "cache").mkdir(parents=True)
+    outside = tmp_path / "outside.txt"
+    shared = Path("/private/tmp") / f"modellab-lab539-{os.getpid()}-{tmp_path.name}.txt"
+    profile = ["/usr/bin/sandbox-exec", "-p", development_routes.confined_profile(job)]
+    try:
+        ran = _stand_in(profile, job / "inside.txt", job / "cache" / "deep.txt", "/dev/null", outside, shared)
+        assert ran.returncode == 0, ran.stderr
+        assert ran.stdout.split() == ["written", "written", "written", "refused", "refused", "offline"]
+        assert (job / "inside.txt").read_text() == "x" and not outside.exists() and not shared.exists()
+        # The same child under offline.sb, as the rerun runs today: offline, but writes anywhere.
+        today = _stand_in(["/usr/bin/sandbox-exec", "-f", str(development_routes._PROFILE)], outside)
+        assert today.stdout.split() == ["written", "offline"]
+    finally:
+        shared.unlink(missing_ok=True)
+
+
+@_MACOS_SANDBOX
+def test_the_job_may_be_named_through_the_var_link(tmp_path):
+    """macOS matches the real path (/private/var/...), so the profile resolves the job first."""
+    from modellab.embeddings import development_routes
+
+    real = tmp_path.resolve()
+    if not str(real).startswith("/private/var/"):
+        pytest.skip(f"the temporary folder {real} is not under /private/var")
+    job = Path(str(real).removeprefix("/private")) / "job"
+    job.mkdir()
+    ran = _stand_in(["/usr/bin/sandbox-exec", "-p", development_routes.confined_profile(job)], job / "inside.txt")
+    assert ran.stdout.split() == ["written", "offline"], ran.stderr
+
+
+@_MACOS_SANDBOX
+def test_evaluate_inside_the_confined_profile_sees_it_is_offline_and_its_tools_write_only_in_the_job(tmp_path):
+    """evaluate.py under the confined profile, with the session's environment
+    (`optional._environment`: TMPDIR and caches in the job, no HOME): it sees the network
+    is denied, starts its tool directly (no nesting), and the tool's output file, which
+    evaluate.py creates in its output folder, is written inside the job and refused
+    outside it. The tool here is a stand-in, not the real MiniLM, node or Outpost."""
+    import subprocess
+
+    from modellab.embeddings import development_routes, optional
+
+    job = tmp_path / "job"
+    job.mkdir()
+    tool = tmp_path / "tool.py"
+    tool.write_text("print('measured')\n")
+    probe = tmp_path / "probe.py"
+    probe.write_text(
+        "import importlib.util, sys\n"
+        "from pathlib import Path\n"
+        "spec = importlib.util.spec_from_file_location('development_evaluate', sys.argv[1])\n"
+        "module = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(module)\n"
+        "try:\n"
+        "    print(module._network_denied(), module._outside(['/usr/bin/python3', '-I', sys.argv[3]], Path(sys.argv[2]), timeout=30).read_text().strip())\n"
+        "except PermissionError:\n"
+        "    print(module._network_denied(), 'refused')\n")
+    profile = ["/usr/bin/sandbox-exec", "-p", development_routes.confined_profile(job)]
+    environment = {**optional._environment(job), "PYTHONPATH": str(Path(development_routes.__file__).parents[2])}
+    for target, expected in ((job / "vectors.json", ["True", "measured"]), (tmp_path / "vectors.json", ["True", "refused"])):
+        ran = subprocess.run([*profile, sys.executable, "-I", "-B", str(probe), str(development_routes._EXAMPLE), str(target), str(tool)],
+                             capture_output=True, text=True, timeout=120, env=environment)
+        assert ran.returncode == 0, ran.stderr
+        assert ran.stdout.split() == expected
+    assert not (tmp_path / "vectors.json.running").exists()
+    leftovers = sorted(path.relative_to(job).as_posix() for path in job.rglob("*"))
+    assert leftovers == ["vectors.json.running"]  # nothing else written, even in the job
+
+
+_REAL_RERUN = pytest.mark.skipif(
+    sys.platform != "darwin" or not os.environ.get("MODELLAB_DEVELOPMENT_EVAL_CONFIG")
+    or os.environ.get("MODELLAB_TEST_REAL_CONFINED_RERUN") != "1",
+    reason="real confined rerun; needs macOS, MODELLAB_DEVELOPMENT_EVAL_CONFIG naming the MiniLM environment, "
+           "model assets, an Outpost checkout and a prepared comparison, and MODELLAB_TEST_REAL_CONFINED_RERUN=1",
+)
+
+
+@_REAL_RERUN
+def test_the_real_rerun_completes_with_writes_confined_to_its_job(lab, monkeypatch):
+    """The proof `_CONFINE_WRITES` waits for: the real tools, offline, writing only in the
+    job. Run it on the machine with the prerequisites; if it fails, the sandbox's refusals
+    in the system log (log show --predicate 'sender == \"Sandbox\"') name what was written."""
+    from modellab.embeddings import development_routes
+
+    assert development_routes._local_config() is not None, "MODELLAB_DEVELOPMENT_EVAL_CONFIG is set but not usable"
+    monkeypatch.setattr(development_routes, "_CONFINE_WRITES", True)
+    reply = lab.client.post("/api/embeddings/development/rerun", json={})
+    assert reply.status_code == 200, reply.text
+    assert reply.json()["configured"] is True and len(reply.json()["revision"]) == 64

@@ -270,3 +270,15 @@ values match the command arguments above, including the full path to
 `comparison.json`. The lab stores completed reports under its managed
 MiniLM exports folder. Opening a report reads saved results without
 loading model files.
+
+The rerun runs under `runtime/embeddings/offline.sb`, which refuses network
+connections but not file writes. A profile that also refuses file writes
+outside the rerun's own job folder (`confined_profile` in
+`server/modellab/embeddings/development_routes.py`) is tested with stand-in
+programs only, so it is off (`_CONFINE_WRITES`). To check it with the real
+tools, with the configuration above set, run from `server/`:
+
+```sh
+MODELLAB_TEST_REAL_CONFINED_RERUN=1 uv run pytest \
+  tests/test_development_embedding_routes.py -k real_rerun
+```
