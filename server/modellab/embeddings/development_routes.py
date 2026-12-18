@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 import os
 import sys
+import unicodedata
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -25,6 +26,44 @@ _MAX_BYTES = 12 * 1024 * 1024
 _SOURCE = "491722a2d32d66a705c12edffd07ccf956046ae69a230dece2777080605610ae"
 _PROTOCOL = "2932b5c58db014b66c8f24a15ba28f5be91c834d21bafdd217e12a09cab00efd"
 _OFFLINE = Path("/usr/bin/sandbox-exec")
+# lab-539: whether the rerun's sandbox also refuses file writes outside the job's own
+# folder (`confined_profile`). Off: the stand-in tests prove the profile refuses a write
+# outside and allows one inside, but the real tools have not run under it (this Mac has
+# no MiniLM model assets, no prepared comparison and no MODELLAB_DEVELOPMENT_EVAL_CONFIG),
+# and their children start with no TMPDIR, HOME or HF_HOME (evaluate.py _CHILD_ENV), so
+# what they write outside the job (temporary files, caches) is not known. Turn it on only
+# once the real rerun has passed under it on a machine with the prerequisites.
+_CONFINE_WRITES = False
+
+
+def _profile_path(path: Path) -> str:
+    """One path as a profile string literal, written as UTF-8, as the guarded native
+    children write theirs (`gpt2_product/supervision.profile_string`): `json.dumps` with
+    its default `\\uXXXX` would be read by the profile language as a plain `u`. Control
+    characters and undecodable bytes are refused before any launch."""
+    text = str(path)
+    if any(unicodedata.category(character) in ("Cc", "Cs") for character in text):
+        raise ValueError("Sandbox profile path contains a control character or undecodable byte")
+    return json.dumps(text, ensure_ascii=False)
+
+
+def confined_profile(job: Path) -> str:
+    """The rerun's profile with file writes confined (lab-539): offline.sb's rules (all
+    else allowed, no network), then no file writes except under `job`, resolved (macOS
+    matches real paths, so /var is /private/var), and to /dev/null."""
+    _profile_path(job)  # refused before anything is looked up
+    root = Path(job).resolve(strict=True)
+    return ("(version 1)\n(allow default)\n(deny network*)\n(deny file-write*)\n"
+            f'(allow file-write* (subpath {_profile_path(root)}) (literal "/dev/null"))\n')
+
+
+def _sandbox(job: Path) -> list[str]:
+    """The sandbox-exec prefix for one rerun in `job`: the confined profile, given inline
+    so nothing is read from disk after it is built, or offline.sb while `_CONFINE_WRITES`
+    is off."""
+    if _CONFINE_WRITES:
+        return [str(_OFFLINE), "-p", confined_profile(job)]
+    return [str(_OFFLINE), "-f", str(_PROFILE)]
 
 
 def _local_config():
@@ -235,16 +274,16 @@ def rerun(request: Request) -> dict:
     # code), because a child inherits its parent's sandbox. macOS refuses to nest
     # sandbox-exec (sandbox_apply: Operation not permitted), so evaluate.py checks
     # sandbox_check and starts its tools directly when it is already offline; run by
-    # hand, it wraps each tool itself. The profile does not restrict file writes
-    # ((allow default)): limiting them to this job's folder could not be checked
-    # against the real tools here (they need the optional MiniLM environment, the model
-    # assets and an Outpost checkout), and the tools' environment sets no TMPDIR or HOME,
-    # so torch, transformers, node or Outpost may write to /tmp or the user's caches.
+    # hand, it wraps each tool itself. offline.sb does not restrict file writes
+    # ((allow default)): limiting them to this job's folder (`confined_profile`) is built
+    # and proved with stand-in children, but stays off (`_CONFINE_WRITES`) until the real
+    # tools have run under it; the tools' environment sets no TMPDIR or HOME, so torch,
+    # transformers, node or Outpost may write to /tmp or the user's caches.
     # tests/test_development_embedding_routes.py pins both halves and measures the nesting.
     data = Path(request.app.state.data_dir)
     with MiniLMExportSession(data, "retrieval-development") as session:
         output = session.root / "receipt"
-        command = [str(_OFFLINE), "-f", str(_PROFILE), paths["core_python"], str(_EXAMPLE), "--output", str(output)]
+        command = [*_sandbox(session.root), paths["core_python"], str(_EXAMPLE), "--output", str(output)]
         for name in ("config", "node", "optional_python", "base", "tuned", "scratch_data", "scratch_run"):
             command.extend(["--" + name.replace("_", "-"), paths[name]])
         session.run_command(command, timeout=360)

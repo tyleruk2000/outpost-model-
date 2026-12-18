@@ -50,6 +50,7 @@ import tempfile
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
@@ -590,6 +591,54 @@ def _downloader(data_dir: Path, dataset_id: str, index: int, bus, should_stop, u
     return download
 
 
+@dataclass
+class _Borrowed:
+    """A Hub file the Downloads page fetched, read where it is by one build (lab-52o).
+    Claimed, so it cannot be removed while it is read; `release` once it has been."""
+
+    download_id: str
+    completed: CompletedFile
+    sha256: str
+    release: Callable[[], None]
+
+
+def _borrower(data_dir: Path, should_stop):
+    """`reuse(url, size, sha256) -> _Borrowed | hub.CHANGED | None` for a Hub source: the
+    completed Downloads-page file at exactly that address and size whose SHA-256 matched
+    what its plan named (`DownloadService.find_hub_file`), with its bytes checked again
+    (`wait`). `hub.CHANGED` when the file no longer matches that size and SHA-256, is not
+    a plain single file, or is gone; None, as if there were none, when its folder is on a
+    location that cannot be reached: the build then fetches it as before. It is never
+    moved or removed: it stays in Downloads."""
+    service = downloads.service_for(data_dir)
+
+    def reuse(url: str, size: int, sha256: str | None):
+        found = service.find_hub_file(url, size, sha256)
+        if found is None:
+            return None
+        download_id = found["id"]
+        service.claim(download_id)
+        try:
+            with _unchanged_download():
+                completed = service.wait(download_id, should_stop)
+            digest = service.detail(download_id)["integrity"]["sha256_actual"]
+        except LabError as error:
+            service.release(download_id)
+            # Changed, unsafe, or gone (its file, or the whole download removed just after
+            # it was found): said in the note, and fetched as before.
+            if error.code in ("source_changed", "download_missing", "unsafe_file", "download_not_found"):
+                return hub.CHANGED
+            if error.code.startswith("location_"):
+                return None  # its folder is on a drive that cannot be reached now: fetched as before
+            raise
+        except BaseException:
+            service.release(download_id)
+            raise
+        return _Borrowed(download_id, completed, digest, lambda: service.release(download_id))
+
+    return reuse
+
+
 def _decoder(staging: Path, should_stop, progress_for, data_dir: Path | None = None, *, report=None):
     """`decode(entry)` for a Hub source: `hub_rows.read_parquet` on one Parquet file, in a
     child process (as reading is), each in a folder of its own under `staging`."""
@@ -734,6 +783,7 @@ def _gather(
                                    source.download_location_id or "local", source_type=source.type)
             text, provenance = hub.gather(
                 source, kept, number, should_stop, progress_for, decode, download=download,
+                reuse=_borrower(data_dir, should_stop),
                 room=lambda size, key, url, sha256: _room_for_file(data_dir, dataset_id, size, key, url, sha256, source.download_location_id or "local"),
                 take=budget.take, give=budget.give, **({"place_all": True} if source.download_location_id not in (None, "local") else {}),
             )  # fmt: skip

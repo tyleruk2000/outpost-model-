@@ -92,7 +92,8 @@ export function HubDownload() {
     {error !== null && <ErrorState error={error} />}
     {started !== null && <p ref={done} tabIndex={-1} role="status">{formatCount(started)} {started === 1 ? "download" : "downloads"} queued. Each file is
       checked against its size and SHA-256 when it arrives; follow them above. They are kept in Downloads: to make a
-      dataset of the text, choose the same split in <Link to="/datasets">Datasets</Link>.</p>}
+      dataset of the text, choose the same split in <Link to="/datasets">Datasets</Link>, which reads these files where
+      they are, if they are unchanged since their SHA-256 was checked, instead of fetching them again.</p>}
     {plan && <div className="dl-hub__plan">
       <h3 ref={result} tabIndex={-1}>{plan.dataset_id} · {plan.config} · {plan.split}</h3>
       {plan.renamed_from && <p>The Hub knows {plan.renamed_from} by this newer name.</p>}

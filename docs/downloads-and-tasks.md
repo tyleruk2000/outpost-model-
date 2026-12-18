@@ -40,8 +40,17 @@ A gated dataset is refused before its files are listed. **Start downloads**
 (`POST /api/downloads/hub/start`) sends the total you saw; the lab plans again and, only
 if the total is unchanged, queues one download per file, each checked against its size
 and SHA-256 when it arrives. The files are kept in Downloads. Making a dataset of their
-text is done in Datasets, which today fetches the split's files again for that dataset;
-it does not yet take files downloaded here.
+text is done in Datasets. It still asks the Hub for the split's file list, but reads a
+file downloaded here where it is, instead of fetching it again, when the file is
+completed at the same address (which names the conversion's commit), has the same size,
+and matched the SHA-256 its plan named when it arrived, and it is unchanged since: the
+same file with the same size and modification and change times as when it was hashed,
+or else hashed again and still matching (`DownloadService.find_hub_file`,
+`builds._borrower`). A file whose plan named no SHA-256, whose bytes have changed or
+which has gone since, or whose folder is on a location that cannot be reached, is
+fetched as before. The file stays in Downloads (Remove there is refused while a dataset
+reads it), and the dataset's origin note says how many files came from
+Downloads and how many had changed or gone there.
 
 ## When a download is used
 

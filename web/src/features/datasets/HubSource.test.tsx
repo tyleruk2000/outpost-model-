@@ -90,7 +90,7 @@ describe("Hub sources", () => {
   it("says beside Split that the lab splits the chosen rows again, whatever the Hub calls them", async () => {
     setup({ [selectionPath]: { body: detail } });
     await open();
-    expect(screen.getByText("Whichever split you choose, the lab holds back the last tenth of its text for validation when the dataset is made. A Hub split named validation or test is not used as the lab’s validation text.")).toBeVisible();
+    expect(screen.getByText("Whichever split you choose, the lab holds back the last tenth of its text for validation when the dataset is made. The rows taken are joined in order into one document, so that tenth is the end of the last rows, not a part of every row. A Hub split named validation or test is not used as the lab’s validation text.")).toBeVisible();
   });
 
   it("removes the old preview, choices and authorisation while fetching a changed split, even if options arrive out of order", async () => {

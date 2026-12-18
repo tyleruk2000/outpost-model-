@@ -334,6 +334,25 @@ class DownloadService(DownloadRecords):
             found.sort(key=_queue_order)
             return self.to_dto(found[-1]) if found else None
 
+    def find_hub_file(self, url: str, expected_bytes: int, sha256: str | None = None) -> dict | None:
+        """A Hub split's Parquet file the Downloads page fetched (`hub_routes.start`) that a
+        dataset may read where it is instead of fetching it again (lab-52o): completed, not
+        placed, at exactly `url` (which names the conversion's commit) and `expected_bytes`,
+        and checked against the SHA-256 its plan named (`sha256_expected`, measured equal on
+        arrival). A file whose plan named no SHA-256 is never offered. `sha256`, when the
+        build knows the Hub's own, must be that one too. `wait` checks the bytes again."""
+        digest = sha256.lower() if sha256 else None
+        with self._lock:
+            found = [
+                r for r in self._records.values()
+                if (r.get("purpose") or {}).get("kind") == "hub_split" and r["state"] == "completed" and not r.get("placed")
+                and r["url"] == url and r.get("expected_bytes") == expected_bytes
+                and r.get("sha256_expected") and r.get("sha256_actual") == r["sha256_expected"]
+                and (digest is None or r["sha256_expected"] == digest)
+            ]  # fmt: skip
+            found.sort(key=_queue_order)
+            return self.to_dto(found[-1]) if found else None
+
     def for_dataset(self, dataset_id: str) -> list[dict]:
         """Every download made for `dataset_id`, in queue order."""
         with self._lock:

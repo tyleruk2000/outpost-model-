@@ -189,7 +189,7 @@ export const downloadsControls = {
   "downloads.hub.start": {
     kind: "action",
     label: "Start downloads",
-    does: "Plans again and, only if the total is still the one shown, queues one download per Parquet file, each checked against its size and published SHA-256 when it arrives. The plan above it says how many files and how much. The files are kept in Downloads; making a dataset of the text is done in Datasets.",
+    does: "Plans again and, only if the total is still the one shown, queues one download per Parquet file, each checked against its size and published SHA-256 when it arrives. The plan above it says how many files and how much. The files are kept in Downloads. A dataset made in Datasets from the same split reads each file where it is, if it is unchanged since its SHA-256 was checked, instead of fetching it again.",
     undo: "Cancel or remove each download in the list above; a removed download's file is deleted.",
     connectsOut: "Yes: to Hugging Face's file storage, from the lab computer",
     source: "server/modellab/downloads/hub_routes.py start; server/modellab/downloads/service.py DownloadService.start",
