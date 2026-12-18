@@ -142,3 +142,66 @@ def test_snapshots_of_a_queued_or_archived_run_are_refused(lab, gate, monkeypatc
     assert preview["blocked"] is True and "archive" in preview["working"]
     refused = lab.client.post(f"/api/deletions/run-snapshots/{queued['id']}", json={"token": preview["token"]})
     assert refused.json()["error"]["code"] == "deletion_busy" and (snapshots / "step_1.pt").is_file()
+
+
+# ---------------------------------------------------------------- races between the preview and the confirmation
+
+
+def test_a_run_continued_after_its_preview_is_not_deleted(lab, gate):  # noqa: F811
+    """Preview a stopped run, then carry it on (it queues behind a running one): the
+    confirmation is refused and the run stays."""
+    post(lab.client, "active")
+    second = post(lab.client, "second").json()
+    lab.client.post(f"/api/runs/{second['id']}/stop")
+    preview = lab.client.get(f"/api/deletions/run/{second['id']}").json()
+    assert preview["blocked"] is False, preview
+    continued = lab.client.post(f"/api/runs/{second['id']}/continue")
+    assert continued.status_code == 200, continued.text
+    refused = lab.client.post(f"/api/deletions/run/{second['id']}", json={"token": preview["token"]})
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "deletion_busy", refused.json()
+    assert (lab.data_dir / "runs" / second["id"]).is_dir()
+
+
+def test_a_run_that_gained_a_saved_step_after_its_preview_is_stale(lab):
+    run = finished_run(lab)
+    preview = lab.client.get(f"/api/deletions/run/{run.id}").json()
+    checkpoints = lab.data_dir / "runs" / run.id / "checkpoints"
+    checkpoints.mkdir(exist_ok=True)
+    (checkpoints / "step_9.pt").write_bytes(b"w")
+    stale = lab.client.post(f"/api/deletions/run/{run.id}", json={"token": preview["token"]})
+    assert stale.status_code == 409 and stale.json()["error"]["code"] == "deletion_preview_stale"
+    assert (checkpoints / "step_9.pt").is_file()
+
+
+def test_a_token_deletes_only_the_run_and_kind_it_was_issued_for(lab, ctx_factory):
+    run = trained_run(lab, ctx_factory, snapshot_interval=2)
+    other = trained_run(lab, ctx_factory, snapshot_interval=2)
+    token = lab.client.get(f"/api/deletions/run-snapshots/{run.id}").json()["token"]
+    for path in (f"/api/deletions/run/{run.id}", f"/api/deletions/run-snapshots/{other.id}", f"/api/deletions/run/{other.id}"):
+        refused = lab.client.post(path, json={"token": token})
+        assert refused.status_code == 409 and refused.json()["error"]["code"] == "deletion_preview_stale", path
+    for kept in (run, other):
+        assert (lab.data_dir / "runs" / kept.id / "snapshots").is_dir()
+
+
+def test_a_damaged_run_still_names_its_weights_on_a_named_location(lab):
+    """The removal (RunStore.delete) reads the run's config to find its placed weights even
+    when its status cannot be read, so the preview must name them too."""
+    import json
+
+    run = finished_run(lab)
+    config = lab.data_dir / "runs" / run.id / "config.json"
+    stored = json.loads(config.read_text())
+    stored["config"].update(checkpoint_location_id="disk-a", checkpoint_location_name="Disk A")
+    config.write_text(json.dumps(stored))
+    (lab.data_dir / "runs" / run.id / "status.json").write_text("{")
+    preview = lab.client.get(f"/api/deletions/run/{run.id}").json()
+    assert preview["items"][0]["name"] == f"Run {run.id} (its record could not be read)"
+    assert preview["elsewhere"] == ["Its checkpoints and snapshots on the named location “Disk A”"]
+
+
+def test_a_run_whose_config_cannot_be_read_says_what_it_may_hold_elsewhere(lab):
+    run = finished_run(lab)
+    (lab.data_dir / "runs" / run.id / "config.json").write_text("{")
+    preview = lab.client.get(f"/api/deletions/run/{run.id}").json()
+    assert preview["elsewhere"] == ["Any checkpoints and snapshots it kept on a named location (its record could not be read)"]

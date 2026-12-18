@@ -28,7 +28,9 @@ does not follow it or remove it.
 
 from __future__ import annotations
 
+import json
 import re
+from types import SimpleNamespace
 
 from modellab.deletion import Item, Kind, register
 from modellab.errors import LabError
@@ -100,10 +102,35 @@ def _run_listing(state, run_id: str) -> list[Item]:
     return [Item("run", run_id, name, ("runs", run_id))]
 
 
+def _unread_elsewhere(state, run_id: str) -> list[str]:
+    """What a run whose record cannot be read still has outside the data folder. Its removal
+    (`RunStore.delete`) reads the archive record and the run's config on its own to remove
+    an archive copy and placed weights, so the preview reads the same two files."""
+    from modellab import storage
+
+    folder = state.data_dir / "runs" / run_id
+    words = []
+    try:
+        if storage.archive_record(folder) is not None:
+            words.append("Its checkpoints and snapshots in the archive folder")
+    except (LabError, OSError, ValueError, KeyError, TypeError):
+        words.append("Any checkpoints and snapshots it kept in the archive folder (its archive record could not be read)")
+    try:
+        config = json.loads((folder / "config.json").read_text(encoding="utf-8"))["config"]
+        if not isinstance(config, dict):
+            raise TypeError
+    except (OSError, ValueError, KeyError, TypeError):
+        words.append("Any checkpoints and snapshots it kept on a named location (its record could not be read)")
+    else:
+        if (where := _location(SimpleNamespace(config=config))) is not None:
+            words.append(f"Its checkpoints and snapshots on {where}")
+    return words
+
+
 def _run_elsewhere(state, run_id: str) -> list[str]:
     run = _run(state, run_id, "run")
     if run is None:
-        return []
+        return _unread_elsewhere(state, run_id)
     words = []
     if run.archived:
         words.append("Its checkpoints and snapshots in the archive folder")
