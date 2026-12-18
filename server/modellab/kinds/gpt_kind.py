@@ -225,7 +225,7 @@ FIELDS: list[dict] = [
         "text into windows of this length, and generation forgets anything earlier.",
         "A short context means the model cannot see far back. At Tiny size on the "
         "built-in sample a context of 8 cost nothing measurable (with the same tokens a "
-        "step, 1.86 against 1.89 for 64); the usual expectation is that with more text, "
+        "step, 1.86 for a context of 8 against 1.89 for 64); the usual expectation is that with more text, "
         "a bigger model or longer training, samples then lose track of a sentence "
         "half-way through it.",
         "A long context makes each step slower (attention compares every pair of tokens) "
@@ -422,7 +422,8 @@ FIELDS: list[dict] = [
         "Leaves out the table of position vectors, so each token enters the model as "
         "its embedding alone, with nothing to say where it is.",
         "The loss levels off well short of the full model's, and the samples are mostly "
-        "not words (at Tiny size on the built-in sample, 2.26 against 1.89).",
+        "not words (at Tiny size on the built-in sample, a validation loss of 2.26 "
+        "without position embeddings against 1.89 with them).",
         "Attention compares tokens with each other but ignores where they are, so "
         "without position vectors, from the letters alone, attention cannot tell "
         "\"spot\" from \"post\" when the model chooses what follows the t: the same "
@@ -457,7 +458,8 @@ FIELDS: list[dict] = [
         "use_layer_norm", "No layer norm",
         "Leaves out all the layer norms: the two in each block and the final one.",
         "Learning is slower and the loss ends higher (at Tiny size on the built-in "
-        "sample, at twice Tiny's learning rate, 2.23 against 1.78). A model this small "
+        "sample, at twice Tiny's learning rate, 2.23 without layer norm against 1.78 "
+        "with it). A model this small "
         "did not break down without it.",
         "Layer norm keeps each token's vector at a steady size, so every layer sees "
         "inputs it is used to. Without it the sizes drift as the weights change, and "
@@ -467,8 +469,8 @@ FIELDS: list[dict] = [
         "use_mlp", "No MLP",
         "Builds every block with attention alone, without its feed-forward layer.",
         "It still learns, but its loss ends higher, with far fewer parameters (at Tiny "
-        "size on the built-in sample, 2.34 against 1.89, with 42,000 parameters "
-        "against 108,000).",
+        "size on the built-in sample, 2.34 without the MLP against 1.89 with it, and "
+        "42,000 parameters against 108,000).",
         "Attention moves information between tokens; the feed-forward layer is where "
         "each token works on what it has gathered.",
     ),
@@ -477,7 +479,8 @@ FIELDS: list[dict] = [
         "Gives the output projection its own weights instead of reusing the token "
         "embedding table.",
         "More parameters, and little change in the loss at this size (at Tiny size on "
-        "the built-in sample, 1.90 against 1.89: no more than the seed changes it).",
+        "the built-in sample, 1.90 untied against 1.89 tied: no more than the seed "
+        "changes it).",
         "Tying lets a token's embedding serve both to read it and to score it as the "
         "next token. It saves a vocabulary's worth of weights; at this scale that is "
         "a modest share of the model.",

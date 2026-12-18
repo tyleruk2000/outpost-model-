@@ -185,8 +185,8 @@ export function RunView() {
         markers={info.checkpoints.map(step => ({ x: step, label: "Saved weights" }))} />
       <dl className="scratch-facts" aria-label="Latest measured update">
         <div><dt>Update</dt><dd>{current.step}</dd></div>
-        {current.input_tokens !== undefined && <div><dt>Input pieces</dt><dd>{current.input_tokens}</dd></div>}
-        <div><dt>Input pieces per second</dt><dd>{current.tokens_per_s.toPrecision(5)}</dd></div>
+        {current.input_tokens !== undefined && <div><dt>Input tokens</dt><dd>{current.input_tokens}</dd></div>}
+        <div><dt>Input tokens per second</dt><dd>{current.tokens_per_s.toPrecision(5)}</dd></div>
         <div><dt>Learning rate</dt><dd>{formatLearningRate(current.lr)}</dd></div>
         <div><dt>Gradient norm before clipping</dt><dd>{current.grad_norm.toPrecision(5)}</dd></div>
       </dl>

@@ -405,7 +405,7 @@ it("explains a matched held-back target and preserves the loss when its probabil
   await user.click(await screen.findByRole("button", { name: "Verify saved GPT models" }));
   const validation = await screen.findByRole("region", { name: "Check the same held-back targets" });
   await user.click(within(validation).getByRole("button", { name: "Score the matched validation prefix" }));
-  expect(await within(validation).findByText(/received only the earlier pieces/)).toBeVisible();
+  expect(await within(validation).findByText(/received only the earlier tokens/)).toBeVisible();
   const flowA = within(validation).getByRole("figure", { name: "Follow target 1 through model A" });
   const flowB = within(validation).getByRole("figure", { name: "Follow target 1 through model B" });
   expect(within(flowA).getByText("a chance below display precision")).toBeVisible();

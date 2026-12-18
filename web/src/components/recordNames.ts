@@ -23,7 +23,8 @@ export interface RecordNames {
 export const noNames: RecordNames = { dataset: () => null, tokeniser: () => undefined };
 
 /** The first six characters of an id, as the rest of the lab shows it. */
-const short = (id: string) => id.slice(0, 6);
+export const shortId = (id: string) => id.slice(0, 6);
+const short = shortId;
 
 /** Lookups from the dataset and tokeniser lists. Until they arrive, or if they fail, names fall back to ids. */
 export function useRecordNames(): RecordNames {

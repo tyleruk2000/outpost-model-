@@ -372,6 +372,7 @@ class HardwareSampler:
         self._lock = threading.Lock()
         self._next_size = 0.0
         self._started: float | None = None
+        self._final_taken = False
         # Names this session of the run, so a reader can tell one session's rows (and
         # their `elapsed_s`) from another's.
         self.session = uuid.uuid4().hex[:12]
@@ -402,13 +403,26 @@ class HardwareSampler:
                 raise
 
     def stop(self) -> None:
-        """Stop sampling and wait for the thread to end; safe to call from any thread, more than once."""
+        """Stop sampling and wait for the thread to end; safe to call from any thread, more than once.
+
+        The first stop after sampling began takes one last sample, the folder measured
+        too, so a run shorter than the interval still has a reading at its last step
+        (otherwise its charts held only the step-0 point).
+        """
         self._stopping.set()
         with self._lock:
             thread = self._thread
+            final = thread is not None and not self._final_taken
+            self._final_taken = True
         if thread is not None and thread is not threading.current_thread():
             # A sample finishes within its probes' limits (nvidia-smi's above all).
             thread.join(NVIDIA_SMI_TIMEOUT + 5.0)
+            if final and not thread.is_alive() and self._started is not None:
+                self._next_size = 0.0
+                try:
+                    self.take_sample()
+                except Exception:  # the run has ended; its last reading is not worth a failure
+                    logger.exception("The last hardware sample for run %s failed", self.run_id)
 
     def take_sample(self) -> dict:
         """Take one sample now, hand it to `record`, and return it."""

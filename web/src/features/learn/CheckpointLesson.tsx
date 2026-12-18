@@ -55,7 +55,8 @@ function GeluCheck({ before, after }: { before: number; after: number }) {
   </figure>;
 }
 
-function CalculationResult({ result }: { result: NeuronCalculation }) {
+function CalculationResult({ result, run }: { result: NeuronCalculation; run: RunInfo }) {
+  const names = useRecordNames();
   const { products, dimensions, position, layer, neuron } = result;
   const [showCode, setShowCode] = useState(false);
   const largest = products.map((value, index) => ({ value, index }))
@@ -63,7 +64,7 @@ function CalculationResult({ result }: { result: NeuronCalculation }) {
   const peak = Math.abs(largest[0]!.value);
   return <section className="neuron-result" aria-label="Measured neuron calculation">
     <h4>One neuron at one token</h4>
-    <p>Run <code>{result.run_id}</code> · saved step {result.step} · layer {layer} · neuron {neuron}.
+    <p>{runOptionLabel(run, names)} · saved step {result.step} · layer {layer} · neuron {neuron}.
       Its input comes from token position {position} ({JSON.stringify(result.tokens[position]!.text)}).
       Positions, layers and neurons count from zero. This saved model has {dimensions.layers} blocks, so the layer selector accepts 0 to {dimensions.layers - 1}.</p>
     {result.truncated && <p className="note"><strong>Only the last {dimensions.context} tokens fit in this model’s context.</strong> The strip shows the retained part. Position zero is its first token.</p>}
@@ -180,7 +181,7 @@ function Experiment({ run }: { run: RunInfo }) {
     </form>
     {submitted && (query.isFetching || query.isPending ? <Loading label="Calculating the neuron" />
       : query.isError ? <ErrorState error={query.error} retry={() => void query.refetch()} />
-      : <CalculationResult result={query.data} />)}
+      : <CalculationResult result={query.data} run={run} />)}
   </>;
 }
 

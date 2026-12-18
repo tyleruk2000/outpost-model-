@@ -4,7 +4,7 @@ import { ControlHelp, useExplained } from "../../../components/ControlHelp";
 import { formatCount, formatRatio } from "../../../components/format";
 import { TableScroll } from "../../../components/TableScroll";
 import { exactText, TokenStrip, VisibleWhitespace, type TokenMark } from "../../../components/TokenStrip";
-import { useRecordNames } from "../../../components/recordNames";
+import { shortId, useRecordNames } from "../../../components/recordNames";
 import { typeLabel } from "../queries";
 import { byteHex } from "../tokeniserOriginModel";
 import type { ComparedArm, ComparedPiece, Comparison, InputEvidence } from "./compareApi";
@@ -97,6 +97,11 @@ function SharedBytes({ focus, input, arms }: {
   focus: ComparedPiece; input: Uint8Array; arms: { side: Side; arm: ComparedArm; pieces: ComparedPiece[] }[];
 }) {
   const label = "Pieces at the selected source bytes";
+  const names = useRecordNames();
+  const dataset = (id: string) => {
+    const saved = names.tokeniser(id);
+    return saved ? names.dataset(saved.dataset_id) : null;
+  };
   const bytes = input.subarray(focus.byte_start, focus.byte_end);
   const text = sourceText(bytes);
   return <section className="section" aria-label="Shared source selection">
@@ -108,7 +113,7 @@ function SharedBytes({ focus, input, arms }: {
       <thead><tr><th scope="col">Saved tokeniser</th><th scope="col">Piece ID</th><th scope="col">Input byte span</th>
         <th scope="col">Piece reading</th></tr></thead>
       <tbody>{arms.flatMap(({ side, arm, pieces }) => pieces.map(piece => <tr key={`${side}-${piece.byte_start}`}>
-        <th scope="row">{side} · {typeLabel(arm.type)} <code>{arm.id}</code></th><td>{piece.id}</td>
+        <th scope="row">{side} · {typeLabel(arm.type)}{dataset(arm.id) ? ` · ${dataset(arm.id)}` : ""} · <code>{shortId(arm.id)}</code></th><td>{piece.id}</td>
         <td>{piece.byte_start} to {piece.byte_end}</td><td>{piece.kind === "unknown" ? "Unknown piece"
           : piece.kind === "partial_utf8" ? <>Partial UTF-8 · <code>{piece.bytes_hex ?? byteHex(input.subarray(piece.byte_start, piece.byte_end))}</code></>
             : <code>{exactText(piece.text)}</code>}</td>

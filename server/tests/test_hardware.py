@@ -314,6 +314,34 @@ def test_a_sampler_whose_writes_fail_carries_on_and_logs_each_kind_of_failure_on
     assert sorted(logged) == ["OSError", "ValueError"]
 
 
+def test_stopping_takes_one_last_sample_with_the_folder_so_a_short_run_has_its_end(tmp_path):
+    # A run shorter than the interval used to keep only its step-0 sample, so its
+    # memory, disk and folder charts had one point. Stopping now records the end.
+    rows: list[dict] = []
+    step = {"now": 0}
+    (tmp_path / "file").write_bytes(b"x" * 1000)
+    sampler = hardware.HardwareSampler("abc", "cpu", tmp_path, lambda: step["now"], rows.append)
+    sampler.start()
+    wait_for(lambda: len(rows) == 1, timeout=5)
+    step["now"] = 24
+    (tmp_path / "checkpoint").write_bytes(b"x" * 5000)
+    sampler.stop()
+    sampler.stop()
+    assert not hardware_threads()
+    assert [row["step"] for row in rows] == [0, 24]
+    assert rows[0]["run_bytes"] >= 1000 and rows[1]["run_bytes"] >= 6000
+    assert rows[1]["session"] == sampler.session and sampler.latest == rows[1]
+
+
+def test_a_sampler_stopped_before_it_started_records_nothing(tmp_path):
+    rows: list[dict] = []
+    sampler = hardware.HardwareSampler("abc", "cpu", tmp_path, lambda: 0, rows.append)
+    sampler.stop()
+    sampler.start()
+    sampler.stop()
+    assert rows == []
+
+
 def test_stopping_a_sampler_twice_or_before_it_starts_is_harmless(tmp_path):
     sampler = hardware.HardwareSampler("abc", "cpu", tmp_path, lambda: 0, lambda row: None)
     sampler.stop()

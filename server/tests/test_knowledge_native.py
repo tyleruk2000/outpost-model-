@@ -169,3 +169,50 @@ def test_markers_for_wholly_hidden_passages_are_explicitly_unavailable(native_ca
     assert [item["marker"] for item in markers["valid"]] == [2, 3]
     assert markers["omitted"] == [{"marker": 1, "chunk_id": "a" * 32, "first_window": "omitted"}]
     assert markers["valid"][0]["first_window"] == "partial"
+
+
+def test_the_default_reply_budget_shrinks_to_fit_the_work_limit_and_says_so(native_case, monkeypatch):
+    # A Tiny run with a 128-token context gets a default of 32 reply tokens, which with
+    # two arms can pass the 600 million multiply-add limit; the default now fits it.
+    from modellab.knowledge import native
+    folder, model = native_case
+    monkeypatch.setattr(native, "forward_macs", lambda build, window: 10_000_000)
+    preview = native_preview(folder, model, "Servers?", [], GenerationSettings(), "require_fit", True, "model_only")
+    # 256 context -> a default of 64; 64 x 10 million passes 600 million, 60 fits.
+    assert preview["generation"]["max_new_tokens"] == 60
+    assert preview["output_lowered_from"] == 64
+    assert preview["estimated_multiply_adds"] <= native.MAX_WORK_MACS
+    unchanged = native_preview(folder, model, "Servers?", [], GenerationSettings(max_new_tokens=8), "require_fit", True, "model_only")
+    assert unchanged["output_lowered_from"] is None
+    with pytest.raises(LabError, match="600 million"):
+        native_preview(folder, model, "Servers?", [], GenerationSettings(max_new_tokens=64), "require_fit", True, "model_only")
+
+
+def test_a_lowered_default_fits_even_where_the_estimate_is_not_monotonic(native_case, monkeypatch):
+    # With Keep input through output, a smaller reply leaves room for a passage that a
+    # larger one pushes out, so the estimate does not grow steadily with the budget:
+    # here 63 fits, 62 down to 46 do not (the long passage is back in) and 45 fits
+    # again. The halving search finds a budget that fits, not always the largest, so
+    # the page must not call it the most that fits. It is at least 1, within the
+    # limit, and the budget the arms were built with.
+    from modellab.knowledge import native
+    folder, model = native_case
+    small = {"id": "a" * 32, "text": "Falcon has 3 servers."}
+    big = {"id": "b" * 32, "text": "x" * 94}
+    monkeypatch.setattr(native, "forward_macs", lambda build, window: window)
+
+    def preview_at(output):
+        return native_preview(folder, model, "Servers?", [small, big], GenerationSettings(max_new_tokens=output),
+                              "require_fit", True, "with_without")
+
+    limit = preview_at(63)["estimated_multiply_adds"]
+    assert preview_at(63)["arms"][1]["included_chunk_ids"] == [small["id"]]
+    assert big["id"] in preview_at(62)["arms"][1]["included_chunk_ids"]
+    assert preview_at(62)["estimated_multiply_adds"] > limit < preview_at(64)["estimated_multiply_adds"]
+    monkeypatch.setattr(native, "MAX_WORK_MACS", limit)
+    preview = native_preview(folder, model, "Servers?", [small, big], GenerationSettings(), "require_fit", True, "with_without")
+    chosen = preview["generation"]["max_new_tokens"]
+    assert preview["output_lowered_from"] == 64 and 1 <= chosen < 64
+    assert preview["estimated_multiply_adds"] <= limit
+    assert all(arm["context"]["output_budget"] == chosen for arm in preview["arms"])
+    assert preview == preview_at(chosen) | {"output_lowered_from": 64, "digest": preview["digest"]}

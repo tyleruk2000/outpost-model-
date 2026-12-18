@@ -121,6 +121,8 @@ export interface PromptArm {
 export interface PromptPreview {
   model: Model; identity: Record<string, unknown>; question: string; mode: Mode; generation: Generation;
   arms: PromptArm[]; weights_change: false; snapshot_id: string; snapshot_digest: string;
+  /** The default reply budget the lab GPT lowered to fit the work limit (server/modellab/knowledge/native.py _prepare), or null. */
+  output_lowered_from?: number | null;
   search_id: string; search_digest: string; selected_chunk_ids: string[]; source_map: SourceCopy[];
   private: true; privacy_reason: string; digest: string; provider_preview_digest: string | null;
 }

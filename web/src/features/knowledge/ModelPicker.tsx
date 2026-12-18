@@ -7,12 +7,14 @@ import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { stepTitle } from "../microscope/stepLabels";
 import { knowledge } from "./api";
-import { short } from "./Teaching";
+import { type RecordNames, runOptionLabel, shortId, useRecordNames } from "../../components/recordNames";
 import type { PinnedEncoder, PinnedNative } from "./types";
 import { ApiError } from "../../api/client";
 
 const steps = (run: RunInfo) => [...new Set(run.steps_available ?? [...run.checkpoints, ...(run.snapshots ?? [])])].sort((a, b) => a - b);
-const title = (run: RunInfo) => typeof run.config.name === "string" && run.config.name.trim() ? run.config.name : short(run.id);
+/** A run's own name if it has one, else the lab's shared run name ("Falcon notes · 3e7327", or "Run 3e7327"). */
+const title = (run: RunInfo, names: RecordNames) => typeof run.config.name === "string" && run.config.name.trim()
+  ? `${run.config.name} · ${shortId(run.id)}` : runOptionLabel(run, names);
 type Point = { run_id: string; step: number; confirm_private: boolean };
 type BaseProps = { disabled: boolean; onChange: () => void; initial?: { run_id: string; step: number } | undefined };
 type Props = BaseProps & (
@@ -23,6 +25,7 @@ type Props = BaseProps & (
 export function ModelPicker(props: Props) {
   const { purpose, disabled, onChange, initial } = props;
   const runs = useQuery(readOnlyRunsQuery);
+  const names = useRecordNames();
   const [runId, setRun] = useState(initial?.run_id ?? "");
   const [step, setStep] = useState(initial ? String(initial.step) : "");
   const [consent, setConsent] = useState(false);
@@ -54,8 +57,8 @@ export function ModelPicker(props: Props) {
   const chooseStep = (event: ChangeEvent<HTMLSelectElement>) => { setStep(event.target.value); change(); };
   const pinStep = () => pin.mutate({ run_id: runId, step: Number(step), confirm_private: consent });
   const runOptions = <><option value="">Choose a run</option>
-    {runId && !run && <option value={runId} disabled>Run {short(runId)} unavailable</option>}
-    {eligible.map(item => <option value={item.id} key={item.id}>{title(item)} · {short(item.id)}</option>)}</>;
+    {runId && !run && <option value={runId} disabled>Run {shortId(runId)} unavailable</option>}
+    {eligible.map(item => <option value={item.id} key={item.id}>{title(item, names)}</option>)}</>;
   const stepOptions = <><option value="">Choose a saved step</option>
     {run && steps(run).map(value => <option key={value} value={value}>{stepTitle(run, value)}</option>)}</>;
   return <div className="kb-stack">

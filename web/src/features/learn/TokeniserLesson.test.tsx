@@ -1,6 +1,6 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { expectEveryControlExplained } from "../../test/explained";
 import { fakeFetch, type Route } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
@@ -233,3 +233,23 @@ it("keeps an edited example too when the previous text is brought back, so neith
   await user.click(screen.getByRole("button", { name: "Bring back the previous text" }));
   expect(box).toHaveValue(edited);
 });
+
+afterEach(() => { vi.restoreAllMocks(); });
+
+it.each([[390, 269, true], [269, 269, false]])("says the join diagram scrolls sideways only when it is wider than its frame (%i in %i)",
+  async (scrollWidth, clientWidth, cue) => {
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(scrollWidth);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(clientWidth);
+    const user = userEvent.setup();
+    fakeFetch({ [endpoint]: { body: overlapFit } });
+    renderWithApp(<LearningPath />, { path: lessonUrl });
+    const panel = within(screen.getByRole("region", { name: "Build two tokenisers" }));
+    await user.clear(panel.getByRole("textbox", { name: "Practice text" }));
+    await user.type(panel.getByRole("textbox", { name: "Practice text" }), "aaa aaa");
+    await user.click(panel.getByRole("button", { name: "Run lesson" }));
+    await user.click(await panel.findByRole("button", { name: "See the winning pair join" }));
+    const join = within(panel.getByRole("region", { name: "Before and after the winning join" }));
+    const hint = join.queryByText(/wider than this screen/);
+    if (cue) expect(hint).toHaveTextContent("The diagram is wider than this screen: scroll it sideways, or tab to it and use the arrow keys, to see all 3 pieces before the join.");
+    else expect(hint).toBeNull();
+  });

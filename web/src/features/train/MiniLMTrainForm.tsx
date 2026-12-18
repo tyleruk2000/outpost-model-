@@ -91,7 +91,7 @@ function TrainDraft({ kind, bundle, admission }: { kind: KindInfo; bundle: Summa
     if (canTrain) void admission.start({ kind: "minilm", id: bundle.bundle_id, label: bundle.label, config });
   }}>
     <h3 className="corpus-heading">Training settings</h3>
-    <p>6 layers · 12 heads · 384 coordinates. A question or passage needs to fit within 254 content pieces plus two markers to be kept for training.</p>
+    <p>6 layers · 12 heads · 384 coordinates. A question or passage needs to fit within 254 content tokens plus two markers to be kept for training.</p>
     <p>Start with the shown settings to check how the existing model adapts. Step zero saves the starting weights for comparison.</p>
     {fields.map(field => {
       const inputId = `${prefix}-${field.name}`;

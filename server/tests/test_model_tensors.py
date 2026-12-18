@@ -467,3 +467,32 @@ def test_a_block_parameter_is_named_by_its_layer_counted_from_0_as_its_name_coun
 
     assert _role("blocks.0.attn.qkv.weight", ()) == "Layer 0 query, key and value projection"
     assert _role("blocks.3.mlp.proj.bias", ()) == "Layer 3 feed-forward projection bias"
+
+
+def test_the_guide_snippet_that_names_every_token_id_runs_as_written(lab, capsys):
+    """docs/inspect-model-numbers.md, "Name every token ID": its lines run unchanged
+    against a byte-pair save, and what the guide says about `bytes_hex` holds."""
+    import re
+    from pathlib import Path
+
+    from test_model_targets import make_run, source as pin
+
+    guide = (Path(__file__).resolve().parents[2] / "docs" / "inspect-model-numbers.md").read_text(encoding="utf-8")
+    section = guide[guide.index("### Name every token ID"):]
+    snippet = re.search(r"```python\n(.*?)```", section, re.S).group(1)
+    run_id, *_ = make_run(lab, kind="bpe")
+
+    class Lab:
+        def request(self, path, body):
+            response = lab.client.post(path, json=body)
+            assert response.status_code == 200, response.text
+            return response.json()
+
+    exec(snippet, {"lab": Lab(), "start": pin(lab, run_id, 0), "json": json})
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].startswith("Vocabulary source: ") and run_id in lines[0]
+    assert len(lines) == 6
+    pieces = Lab().request("/api/model-tensors/vocabulary", {"primary": pin(lab, run_id, 0)})["pieces"]
+    # Only a token that is part of a character carries its bytes.
+    assert all((piece["bytes_hex"] is not None) == (piece["kind"] == "partial_utf8") for piece in pieces)
+    assert "only for a `partial_utf8` token" in section.split("\n## ")[0]

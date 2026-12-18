@@ -440,10 +440,12 @@ export function LineChart({
                   strokeDasharray={one.dash}
                   style={{ stroke: colourOf(one, index) }}
                 />}
-                {one.dots
-                  ? one.points.map((point) => (
+                {/* A line needs two points: a series' only point is drawn as a dot. Two
+                    points can share an x (two readings at one step), so keys use the index. */}
+                {one.dots || one.points.length === 1
+                  ? one.points.map((point, at) => (
                       <circle
-                        key={point.x}
+                        key={at}
                         className="chart__dot"
                         cx={toX(point.x).toFixed(1)}
                         cy={toY(point.y).toFixed(1)}

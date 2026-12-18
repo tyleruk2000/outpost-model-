@@ -182,6 +182,33 @@ it("keeps a saved snapshot in the address, so a reload or a shared link opens th
   await waitFor(() => expect(screen.getByRole("status", { name: "Address" })).toHaveTextContent(`/knowledge?snapshot=${ids.snapshot}`));
 });
 
+it("on a saved search, writes a newly prepared snapshot to the address and reopens it from there", async () => {
+  const user = userEvent.setup();
+  const other = "9".repeat(32);
+  const otherSnapshot = { ...snapshot, id: other, digest: "9".repeat(64), dataset: { ...snapshot.dataset, name: "Second notes" } };
+  mount({
+    [saved("snapshots", other)]: { body: otherSnapshot },
+    ["POST " + base + "/preview"]: { body: otherSnapshot },
+    ["POST " + base + "/prepare"]: { body: job("prepare", "complete", other) },
+  }, "/knowledge/searches/" + ids.search);
+  const address = await screen.findByRole("status", { name: "Address" });
+  expect(address).toHaveTextContent(`/knowledge/searches/${ids.search}`);
+  expect(address).not.toHaveTextContent("snapshot=");
+  await user.click(await screen.findByRole("button", { name: /Prepare documents stage/ }));
+  await screen.findByRole("option", { name: "Falcon notes" });
+  await user.selectOptions(screen.getByLabelText("Ready dataset"), datasetId);
+  await user.click(button("Preview document snapshot"));
+  await user.click(await screen.findByRole("button", { name: "Save document snapshot" }));
+  await waitFor(() => expect(address).toHaveTextContent(`/knowledge/searches/${ids.search}?snapshot=${other}`));
+});
+
+it("opens the snapshot named in the address on a saved route", async () => {
+  const other = "9".repeat(32);
+  mount({ [saved("snapshots", other)]: { body: { ...snapshot, id: other, dataset: { ...snapshot.dataset, name: "Second notes" } } } },
+    `/knowledge/searches/${ids.search}?snapshot=${other}`);
+  expect((await screen.findAllByText("Second notes"))[0]).toBeVisible();
+});
+
 it("opens the snapshot named in the address", async () => {
   mount({}, `/knowledge?snapshot=${ids.snapshot}`);
   const evidence = await screen.findByRole("region", { name: "Document snapshot evidence" });
@@ -428,7 +455,8 @@ it("keeps a no-match search and requires choosing model-only deliberately", asyn
   const net = mount({
     [saved("searches", ids.search)]: { body: noMatch },
     ["POST " + base + "/models/pin"]: { body: { ...model, revision: digest, architecture: { block_size: 512 } } },
-    ["POST " + base + "/prompt-preview"]: { body: { ...preview, mode: "model_only" } },
+    ["POST " + base + "/prompt-preview"]: { body: { ...preview, mode: "model_only", output_lowered_from: 32,
+      generation: { ...preview.generation, max_new_tokens: 16 } } },
   }, "/knowledge/searches/" + ids.search);
   expect(await screen.findByText("No ranked passages")).toBeVisible();
   await user.click(button(/Build model input stage/));
@@ -438,7 +466,8 @@ it("keeps a no-match search and requires choosing model-only deliberately", asyn
   expect(button("Preview model input")).toBeDisabled();
   await user.selectOptions(screen.getByLabelText("Answer experiment"), "model_only");
   await user.click(button("Preview model input"));
-  await screen.findByRole("region", { name: "Reviewed model input" });
+  const reviewed = await screen.findByRole("region", { name: "Reviewed model input" });
+  expect(reviewed).toHaveTextContent("The default for this model is 32 new tokens (a quarter of its context, at most 256). At 32 this experiment would pass the lab's limit of 600 million estimated multiply-adds, so the lab lowered it to 16, which fits. Enter a New token budget to choose your own.");
   const call = net.mock.calls.find(([url]) => url === base + "/prompt-preview");
   expect(requestBody(call?.[1])).toMatchObject({ mode: "model_only", selected_chunk_ids: [] });
 });
@@ -714,4 +743,18 @@ it.each([
   expect(await screen.findByText("Refused: " + code)).toBeVisible();
   const box = screen.queryByRole("checkbox", { name: "I agree to use this saved model if it contains private training material." });
   expect(box !== null).toBe(offered);
+});
+
+it("names answer model runs the way the rest of the lab does, never an id twice", async () => {
+  const user = userEvent.setup();
+  mount({ "/api/runs?read_only=true": { body: [
+    { id: model.run_id, kind: "gpt", step: 2, checkpoints: [0, 2], config: { name: "Tiny" }, status: "finished" },
+    { id: "00a91ccc1234", kind: "gpt", step: 2, checkpoints: [2], config: {}, status: "finished" },
+    { id: "00b72ddd5678", kind: "gpt", step: 2, checkpoints: [2], config: { dataset_id: datasetId }, status: "finished" },
+  ] } }, "/knowledge");
+  await user.click(await screen.findByRole("button", { name: /Build model input stage/ }));
+  const picker = await screen.findByLabelText("Answer model run");
+  await within(picker).findByRole("option", { name: "Run 00a91c" });
+  expect(within(picker).getByRole("option", { name: `Tiny · ${model.run_id.slice(0, 6)}` })).toBeInTheDocument();
+  expect(await within(picker).findByRole("option", { name: "Falcon notes · 00b72d" })).toBeInTheDocument();
 });

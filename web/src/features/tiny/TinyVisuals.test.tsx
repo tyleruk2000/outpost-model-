@@ -209,8 +209,22 @@ it("pins the exact feed-forward neuron chosen by keyboard and opens that capture
   const pinned = screen.getByLabelText("Pinned Tiny reading");
   expect(pinned).toHaveTextContent("GELU activation, column 2");
   expect(pinned).toHaveTextContent("Value 1.");
+  expect(pinned).toHaveTextContent("Run tiny, saved step 1");
   fireEvent.click(screen.getByRole("button",{name:"How was this calculated?"}));
   expect(screen.getByLabelText("Forward array")).toHaveValue("mlp_activation");
   expect(screen.getByLabelText("Selected activation")).toHaveTextContent("Selected [0, 0, 2]");
   expect(screen.getByRole("button",{name:"After GELU column 2: 1"})).toHaveAttribute("aria-pressed","true");
+});
+
+it("pins a prediction with each ID's token, a rounded chance and short revisions", () => {
+  const trace = {...captured, run_id: "0123456789abcdef", revision: "f".repeat(64), source_revision: "e".repeat(64),
+    forward: {...captured.forward, probabilities: {shape: [1, 2, 2], values: [0.123456789, 0.876543211, 0.5, 0.5]}}};
+  renderWithApp(<TinyEvidence trace={trace} depth="Beginner"/>);
+  fireEvent.click(screen.getByRole("button",{name:"Pin this reading"}));
+  const pinned = screen.getByLabelText("Pinned Tiny reading");
+  expect(pinned).toHaveTextContent('Input ID 0 ("a") → target ID 1 ("b")');
+  expect(pinned).toHaveTextContent("Run 012345, saved step 1. Recorded target probability 0.8765 before the update.");
+  expect(pinned).toHaveTextContent("Before revision eeeeee. Saved revision ffffff.");
+  expect(pinned).not.toHaveTextContent("0123456789abcdef");
+  expect(pinned).not.toHaveTextContent("876543211");
 });

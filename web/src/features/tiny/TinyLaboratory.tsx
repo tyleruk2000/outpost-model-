@@ -17,6 +17,7 @@ import { percentage } from "./TinyTeaching";
 import { active, base, count, type Depth, type Detail, type Run, type Trace, type Receipt } from "./types";
 import "./tiny.css";
 import { partNumber } from "../../components/partNumbers";
+import { shortId } from "../../components/recordNames";
 
 function requestId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, "0")).join("");
@@ -100,7 +101,7 @@ function NewModel({opened}: {opened: (id: string) => void}) {
         </select></label>}</Explained>}
         {datasetId && <Explained id="tiny.new.matching_tokeniser">{control => <label>Matching tokeniser <select {...control} value={tokeniserId} disabled={action.pending} onChange={e => setTokeniser(e.target.value)}>
           <option value="">Choose a ready tokeniser</option>
-          {match.map(t => <option value={t.id} key={t.id}>{typeLabel(t.type)} · {t.vocab_size} entries · {t.id}</option>)}
+          {match.map(t => <option value={t.id} key={t.id}>{typeLabel(t.type)} · {t.vocab_size} entries · {shortId(t.id)}</option>)}
         </select></label>}</Explained>}
         <Explained id="tiny.new.horizon">{control => <label>Planned updates <input {...control} type="number" value={horizon} min={1} max={128} step={1} required onChange={e => setHorizon(e.target.value)} disabled={action.pending}/></label>}</Explained>
       </div>
@@ -332,6 +333,16 @@ function SavedRun({id, depth, exit, focusStartingWeights, desired, setDesired}: 
  * 0.003 × n ÷ warm-up (server/modellab/training/schedule.py lr_at), so the rate reaches
  * 0.003 only at the last update and the cosine decay never starts.
  */
+/** "Own text · character tokeniser · saved to update 3 of 24 · 123456": the shared record-name style. */
+function lessonRunName(run: Run): string {
+  return [
+    run.dataset,
+    run.tokeniser_type ? `${typeLabel(run.tokeniser_type).toLowerCase()} tokeniser` : null,
+    run.step < 0 ? `nothing saved yet of ${run.horizon} updates` : `saved to update ${run.step} of ${run.horizon}`,
+    shortId(run.id),
+  ].filter(Boolean).join(" · ");
+}
+
 function ShortSchedule({ horizon }: { horizon: number }) {
   if (!Number.isInteger(horizon) || horizon < 1 || horizon > 4) return null;
   const rates = Array.from({ length: horizon }, (_, index) => String(Number((0.003 * (index + 1) / horizon).toPrecision(3))));
@@ -388,8 +399,8 @@ export default function TinyLaboratory() {
     <div className="tiny-fields"><Explained id="tiny.lab.depth">{control => <label>Explanation depth <select {...control} value={depth} onChange={e => setDepth(e.target.value as Depth)}>
       <option>Beginner</option><option>Technical</option><option>Developer</option></select></label>}</Explained>
       <Explained id="tiny.lab.run">{control => <label>Lesson run <select {...control} value={id} onChange={e => open(e.target.value)}><option value="">New tiny model</option>
-        {id && !list.data?.runs.some(r => r.id === id) && <option value={id}>{id}</option>}
-        {list.data?.runs.map(r => <option key={r.id} value={r.id}>{r.dataset}{r.tokeniser_type && ` · ${typeLabel(r.tokeniser_type)}`} · {r.id} · {Math.max(r.step, 0)}/{r.horizon}</option>)}</select></label>}</Explained></div>
+        {id && !list.data?.runs.some(r => r.id === id) && <option value={id}>Run {shortId(id)}</option>}
+        {list.data?.runs.map(r => <option key={r.id} value={r.id}>{lessonRunName(r)}</option>)}</select></label>}</Explained></div>
     {list.isPending && <Loading label="Loading saved tiny models"/>}
     {list.error && <ErrorState error={list.error} retry={() => void list.refetch()}/>}
     {list.data && !list.data.runs.length && !id && <Empty title="No saved tiny models yet" hint="Initialise the recipe below to save your first starting state."/>}

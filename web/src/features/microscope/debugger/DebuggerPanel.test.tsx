@@ -87,6 +87,19 @@ describe("the captured training debugger", () => {
     expect(JSON.parse(String(call?.[1]?.body))).toEqual({ primary: expectedSource });
   });
 
+  it("waits and reads the vocabulary again when the saved model reader is still busy", async () => {
+    const user = userEvent.setup();
+    const pieces = [{ id: 0, text: "a", kind: "piece", bytes_hex: null }, { id: 1, text: " ", kind: "piece", bytes_hex: null }];
+    let reads = 0;
+    setup({ "POST /api/model-tensors/vocabulary": () => ++reads < 3
+      ? { status: 409, body: { error: { code: "model_state_busy", message: "A saved model inspection is already in progress.", hint: null } } }
+      : { body: { source: { run_id: source.runId, step: source.step, revision: source.revision, format: "checkpoint" }, pieces } } });
+    await user.click(await screen.findByRole("button", { name: "Capture next update" }));
+    await user.click(await screen.findByRole("button", { name: "Score the next token" }, { timeout: 4_000 }));
+    expect(reads).toBe(3);
+    expect(screen.getByText(/The target is ID/)).toHaveTextContent("The target is ID 1, the piece “␣”.");
+  });
+
   it("starts on explicit action and presents nine offline frames with an unchanged checksum", async () => {
     const user = userEvent.setup();
     const { fetch } = setup();
@@ -107,6 +120,7 @@ describe("the captured training debugger", () => {
       "Backpropagate gradients", "Apply AdamW", "Compare the weights", "Check the same input"]) {
       await user.click(screen.getByRole("button", { name: "Next stage" }));
       expect(stage(title)).toBeVisible();
+      if (title === "Score the next token") expect(screen.getByText(/vocabulary could not be read/)).toBeVisible();
       if (title === "Measure the loss") expect(screen.getByText(/Its loss is the negative log of that probability/))
         .toHaveTextContent("−ln(0.73106), recorded as 0.313.");
     }

@@ -210,7 +210,7 @@ export const LossChart = memo(function LossChart({ steps, evals, checkpoints, vo
     </>;
   const reading = <>
       <VisualReading
-        what="The penalty for predicting the next piece of text. Giving the actual next piece a smaller chance produces a larger penalty."
+        what="The penalty for predicting the next token. Giving the actual next token a smaller chance produces a larger penalty."
         how="Left to right follows training updates. Height is the average penalty in nats per token. The legend separates practice-batch, sampled-practice and held-back readings; lower means better on that measured text."
         why="Compare practice with text excluded from weight updates. A widening gap is a reason to investigate whether improvement carries over to unseen examples."
         notice={chartLossReading(evals, step, selectedMarkers)}

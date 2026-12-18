@@ -11,6 +11,8 @@ import { FeedForwardRelationships, type FeedForwardArray } from "./TinyRelations
 import { LearningStory } from "./TinyTeaching";
 import { PredictionVisuals } from "./TinyVisualsPrediction";
 import { partNumber } from "../../components/partNumbers";
+import { shortId } from "../../components/recordNames";
+import { rounded, roundedPair } from "./format";
 
 const views = {
   weights: "Weights",
@@ -157,21 +159,24 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
     setFeature(column);
   }
   function pinReading() {
-    const source = `Run ${trace.run_id}, step ${trace.step}`;
+    const source = `Run ${shortId(trace.run_id)}, saved step ${trace.step}`;
+    const value = (number: number | undefined) => number === undefined ? "unavailable" : rounded(number);
     const array = mode === "Learn" ? lesson.array : view === "activations" ? activation : undefined;
     const tensor = array && forward[array];
     if (array && tensor) {
       const width = tensor.shape.at(-1)!;
       const column = Math.min(feature,width-1);
-      setPin({position,label:`${arrayLabel(array)}, column ${column}`,facts:`${source}. Value ${tensor.values[position*width+column]}. ${array.startsWith("after_") ? "Evaluation after update" : "Training forward pass before update"}.`});
+      setPin({position,label:`${arrayLabel(array)}, column ${column}`,facts:`${source}. Value ${value(tensor.values[position*width+column])}. ${array.startsWith("after_") ? "Evaluation after update" : "Training forward pass before update"}.`});
     } else if ((mode === "Learn" ? chapter===6 || chapter===8 : view==="attention") && forward.attention) {
       const width = forward.attention.shape.at(-1)!;
-      setPin({position,label:`Attention to key position ${partNumber(keyPosition)}`,facts:`${source}. Recorded mixing weight ${forward.attention.values[position*width+keyPosition]} before the update.`});
+      setPin({position,label:`Attention to key position ${partNumber(keyPosition)}`,facts:`${source}. Recorded mixing weight ${value(forward.attention.values[position*width+keyPosition])} before the update.`});
     } else if ((mode === "Learn" && chapter < 3 || view === "predictions") && trace.inputs && trace.targets) {
       const target = trace.targets[position]!, probability = forward.probabilities;
-      setPin({position,label:`Input ID ${trace.inputs[position]} → target ID ${target}`,facts:`${source}. Recorded target probability ${probability?.values[position*(probability.shape.at(-1) ?? 0)+target] ?? "unavailable"} before the update.`});
+      setPin({position,label:`Input ID ${trace.inputs[position]} (${tokenText(trace.vocabulary ?? [],trace.inputs[position]!)}) → target ID ${target} (${tokenText(trace.vocabulary ?? [],target)})`,facts:`${source}. Recorded target probability ${value(probability?.values[position*(probability.shape.at(-1) ?? 0)+target])} before the update.`});
     } else if (parameter) {
-      setPin({position,label:`${parameterName}, flat cell ${cell}`,facts:`${source}. Before ${parameter.before?.[cell] ?? "unavailable"} → saved value ${parameter.after[cell]}. Gradient before clipping ${parameter.gradient?.[cell] ?? "unavailable"}.`});
+      const before = parameter.before?.[cell], after = parameter.after[cell]!;
+      const [shownBefore, shownAfter] = before === undefined ? ["unavailable", value(after)] : roundedPair(before, after);
+      setPin({position,label:`${parameterName}, flat cell ${cell}`,facts:`${source}. Before ${shownBefore} → saved value ${shownAfter}. Gradient before clipping ${value(parameter.gradient?.[cell])}.`});
     }
   }
   const pieces = trace.inputs && trace.targets?.length ? [...trace.inputs,trace.targets.at(-1)!].map(id => ({id,text:trace.vocabulary?.[id] ?? String(id),kind:trace.vocabulary?.[id]?.includes("�") ? "unresolved" : "piece"})) : [];
@@ -195,7 +200,7 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
     {mode === "Learn" && chapter === 0 && hasExample && <LearningStory trace={trace} position={position}/>}
     {parameter && hasExample && <div className="tiny-actions"><button type="button" className="button" data-no-explain="view" onClick={pinReading}>{pin ? "Replace pinned reading" : "Pin this reading"}</button></div>}
     {pin && <aside className="tiny-example" aria-label="Pinned Tiny reading"><strong>Saved step {trace.step}, position {partNumber(pin.position)} · {pin.label}</strong>
-      <p>{pin.facts} Before revision <code>{trace.source_revision ?? "unavailable"}</code>. Saved revision <code>{trace.revision}</code>.</p>
+      <p>{pin.facts} Before revision <code>{trace.source_revision ? shortId(trace.source_revision) : "unavailable"}</code>. Saved revision <code>{shortId(trace.revision)}</code>. Numbers are rounded; the exact saved numbers are in Inspect.</p>
       <button className="button" type="button" data-no-explain="view" onClick={()=>setPin(null)}>Remove pin</button></aside>}
     {mode === "Learn" && <section className="tiny-opened-lesson" aria-label="Current Tiny lesson"><TinyCourse trace={trace} position={position} selectPosition={setPosition}
       chapter={chapter} name={lesson.array} visit={visit} inspect={inspect} explore={()=>setMode("Explore")} selectNode={fromMap} column={feature}

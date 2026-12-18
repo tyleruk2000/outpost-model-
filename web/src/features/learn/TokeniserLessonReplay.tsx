@@ -1,5 +1,5 @@
 import { scaleLinear } from "d3-scale";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Merge, Token } from "../../api/types";
 import { niceTicks } from "../../components/chart";
 import { exactText, visibleText } from "../../components/TokenStrip";
@@ -98,6 +98,34 @@ export function FittingChart({ values, selected, name, baseline, onStep }: {
   </figure>;
 }
 
+/**
+ * The join diagram's frame. On a phone the diagram is wider than the screen and scrolls
+ * inside this frame; scroll bars that only show while scrolling give no sign of that,
+ * so while it is wider a line under it says so (measured, as TableScroll does).
+ */
+function JoinScroll({ pieces, children }: { pieces: number; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [overflows, setOverflows] = useState(false);
+  useLayoutEffect(() => {
+    const box = ref.current;
+    if (!box) return;
+    // A pixel of slack: sub-pixel widths can leave scrollWidth one above clientWidth.
+    const measure = () => setOverflows(box.scrollWidth > box.clientWidth + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    for (const child of box.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, []);
+  return <>
+    <div ref={ref} className="lesson-origin-scroll" role="region" aria-label="Scrollable group join diagram" tabIndex={0}>
+      {children}
+    </div>
+    {overflows && <p className="tokeniser-lesson__hint lesson-origin-join__more">The diagram is wider than this screen: scroll it sideways, or tab to it and use the arrow keys, to see all {pieces} pieces before the join.</p>}
+  </>;
+}
+
 function GroupJoin({ before, after, occurrence, vocabulary, merge, byteVocabulary }: {
   before: PositionedId[]; after?: PositionedId[]; occurrence: number; vocabulary: Map<number, Token>; merge?: Merge; byteVocabulary: Uint8Array[];
 }) {
@@ -127,7 +155,7 @@ function GroupJoin({ before, after, occurrence, vocabulary, merge, byteVocabular
     <p className="tokeniser-lesson__hint">Read top to bottom. One line keeps a piece; two lines meet where pieces joined.</p>
     <div className="lesson-origin-join__layout">
       <div className="lesson-origin-join__labels" aria-hidden="true"><span>Before</span><span>After</span></div>
-      <div className="lesson-origin-scroll" role="region" aria-label="Scrollable group join diagram" tabIndex={0}>
+      <JoinScroll pieces={before.length}>
         <div className="lesson-origin-join" style={{ width }}>
           <svg width={width} height="116" aria-hidden="true">
             {parents.flatMap(({ inputs }) => inputs.map(i => <path key={i} data-joined={inputs.length > 1 ? "" : undefined}
@@ -136,7 +164,7 @@ function GroupJoin({ before, after, occurrence, vocabulary, merge, byteVocabular
           <ol aria-label={`Before the join in source occurrence ${occurrence + 1}`}>{before.map((piece, i) => box(piece, centre(i), 27, false))}</ol>
           <ol aria-label={`After the join in source occurrence ${occurrence + 1}`}>{parents.map(({ piece, inputs }) => box(piece, centreAfter(inputs), 88, inputs.length > 1))}</ol>
         </div>
-      </div>
+      </JoinScroll>
     </div>
     <details>
       <summary>Read the group’s IDs and joins</summary>

@@ -105,6 +105,7 @@ function Predictions({ prediction, title, pieces }: { prediction: Prediction; ti
   return <>
     <p>The target is ID <strong>{prediction.target}</strong>{target && <>, the piece <strong>“{target}”</strong></>}.
       {" "}Its probability is <strong>{compact(prediction.target_probability)}</strong>.</p>
+    {!pieces && <p>The save’s vocabulary could not be read, so these IDs are shown without their text. Capture again to try once more.</p>}
     <div>
       <h4>{title}</h4>
       <p>The full bar is the largest measured probability, {compact(maximum)}.</p>

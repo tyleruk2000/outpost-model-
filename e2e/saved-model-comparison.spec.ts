@@ -145,7 +145,7 @@ test("compares real saved GPTs and keeps validation and unrelated tasks honest",
   await expect(group.getByText("Difference · B − A", { exact: true })).toHaveCount(0);
 
   const validation = group.getByRole("region", { name: "Check the same held-back targets" });
-  await validation.getByRole("spinbutton", { name: "Maximum preceding pieces" }).fill("4");
+  await validation.getByRole("spinbutton", { name: "Maximum preceding tokens" }).fill("4");
   await validation.getByRole("spinbutton", { name: "Maximum held-back targets" }).fill("6");
   const scored = page.waitForResponse(response => response.url().endsWith("/api/model-prompt/score-matched"));
   await validation.getByRole("button", { name: "Score the matched validation prefix", exact: true }).press("Enter");
@@ -177,13 +177,13 @@ test("compares real saved GPTs and keeps validation and unrelated tasks honest",
   }
   await expect(validation.getByRole("region", { name: "Validation score A" })).toBeVisible();
   await validation.getByRole("combobox", { name: "Validation target" }).selectOption("5");
-  await expect(validation.getByText(/Target 5 · 4 preceding pieces/)).toBeVisible();
+  await expect(validation.getByText(/Target 5 · 4 preceding tokens/)).toBeVisible();
   for (const side of ["A", "B"] as const) {
     const flow = validation.getByRole("figure", { name: `Follow target 5 through model ${side}` });
     await expect(flow).toBeVisible();
     const loss = side === "A" ? score.examples[4]!.primary_loss : score.examples[4]!.comparison_loss;
     await expect(flow.getByText(`${Number(loss.toPrecision(6))} nats`, { exact: true })).toBeVisible();
-    await expect(flow.getByText("4 earlier pieces go into this model.", { exact: true })).toBeVisible();
+    await expect(flow.getByText("4 earlier tokens go into this model.", { exact: true })).toBeVisible();
   }
   await validation.getByText("Exact losses and source record", { exact: true }).press("Enter");
   await expect(validation.getByRole("table", { name: "Exact validation target losses" })).toBeVisible();

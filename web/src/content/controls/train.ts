@@ -698,7 +698,7 @@ export const trainEncoderControls = {
   "train.minilm.pair_bundle_id": {
     kind: "setting",
     label: "Saved pair bundle",
-    short: "The saved, labelled questions and passages MiniLM is adapted on. MiniLM's own tokeniser drops any question or passage longer than 254 pieces.",
+    short: "The saved, labelled questions and passages MiniLM is adapted on. MiniLM's own tokeniser drops any question or passage longer than 254 tokens.",
     choices: [
       ["Field-station example", "The authored example prepared in Embeddings."],
       ["Your own bundle", "Check training input shows how many questions and passages are kept, and why the rest were dropped."],

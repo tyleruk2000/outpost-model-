@@ -95,7 +95,7 @@ update the catalogue's numbers to match.
 
 ## In short
 
-| Experiment | What the lab promised before | What happened |
+| Experiment | What the lab promised before | What happened (validation loss: the variant's against the baseline's, unless the row names them) |
 |---|---|---|
 | No position embeddings | Loss levels off higher | As promised: 2.26 against 1.89 |
 | No causal mask | Training loss far lower, samples worse | Both losses near zero (validation too) except at each window's last place; samples are blank lines |
@@ -107,10 +107,10 @@ update the catalogue's numbers to match.
 | No gradient clipping | Occasional jumps; clipping seldom acts | Clipping acts on three steps in four; the variant ended higher in two seeds of three |
 | Learning rate too high | Jumps about, stays higher, or breaks down | Stalls near 3.0, stays higher (2.44 against 1.89); never broke down |
 | Learning rate too low | Smooth, slow, ends higher | As promised: 2.75 against 1.89 |
-| One head against four | Close, four a little lower | As promised: 1.90 against 1.92 |
-| Wide against deep | (No promise: compare) | Wide wins at 500 steps: 1.79 against 2.03 |
+| One head against four | Close, four a little lower | As promised: 1.90 with four heads against 1.92 with one |
+| Wide against deep | (No promise: compare) | Wide wins at 500 steps: 1.79 for the wide baseline against 2.03 for the deep variant |
 | A tiny context | Higher loss, samples lose the thread | With equal tokens a step (batch 256 against 32): about the same, slightly lower (1.86 against 1.89) |
-| Characters against byte pairs | Compare samples | At its best, byte pairs beat characters per character (1.68 against 1.89); then the byte-pair run learns the small sample by heart |
+| Characters against byte pairs | Compare samples | At its best, byte pairs beat characters per character (byte pairs 1.68 against characters 1.89); then the byte-pair run learns the small sample by heart |
 | Overfitting a tiny dataset | Validation turns; dropout turns later | As promised, on the built-in sample itself |
 
 ## No position embeddings
@@ -126,9 +126,9 @@ update the catalogue's numbers to match.
 | Validation loss at the end | 1.89 (1.89–1.90) | 2.26 (2.25–2.27) |
 | Share of sample words that are real words | 46% (37%–54%) | 9% (3%–14%) |
 
-**What happened.** Validation loss 2.26 against 1.89 in every seed; 9% of the variant's sample words were real words, against 46% for the baseline.
+**What happened.** Validation loss 2.26 for the variant against 1.89 for the baseline in every seed; 9% of the variant's sample words were real words, against 46% for the baseline.
 
-**What the lab tells the learner to look for.** The variant's validation loss levels off early while the baseline's is still falling, and its samples are mostly not words. On the built-in sample: 2.26 against 1.89 after 500 steps, still well below the 3.0 that knowing only how common each letter is would score.
+**What the lab tells the learner to look for.** The variant's validation loss levels off early while the baseline's is still falling, and its samples are mostly not words. On the built-in sample: 2.26 for the variant against 1.89 for the baseline after 500 steps, still well below the 3.0 that knowing only how common each letter is would score.
 
 **Why.** Attention weighs earlier tokens by what they are, not where they are, so without position vectors, from the letters alone, attention cannot tell "spot" from "post" when the model chooses what follows the t: the same letters come before it in both. It still has some indirect hints of order, because the causal mask lets each token see only the tokens before it, so a token's place changes what it can see. That is the usual explanation of why it gets as far as it does; this run does not measure the hints themselves.
 
@@ -152,9 +152,9 @@ update the catalogue's numbers to match.
 | Validation loss at every other place | 1.89 (1.88–1.90) | 0.02 (0.02–0.02) |
 | Share of sample words that are real words | 46% (37%–54%) | 0% (0%–0%) |
 
-**What happened.** Training loss 0.06 and validation loss 0.06, against 1.79 and 1.89, in every seed. At the last place of each window the variant's validation loss was 2.64, worse than the baseline's 1.94 there; at every other place, 0.02. Every sample was 199 new lines and one other character.
+**What happened.** The variant's training loss and validation loss were both 0.06, against the baseline's 1.79 and 1.89, in every seed. At the last place of each window the variant's validation loss was 2.64, worse than the baseline's 1.94 there; at every other place, 0.02. Every sample was 199 new lines and one other character.
 
-**What the lab tells the learner to look for.** Both of the variant's losses, training and validation, fall to almost nothing, most of the way between steps 200 and 300, yet its sample is almost all blank lines. On the built-in sample: a validation loss of 0.06 against 1.89. About two-thirds of what is left comes from the last place in each window: 2.64 there, against 0.02 everywhere else.
+**What the lab tells the learner to look for.** Both of the variant's losses, training and validation, fall to almost nothing, most of the way between steps 200 and 300, yet its sample is almost all blank lines. On the built-in sample: a validation loss of 0.06 for the variant against 1.89 for the baseline. About two-thirds of what is left comes from the last place in each window: 2.64 there, against 0.02 everywhere else.
 
 **Why.** Each target is the next token, so a model that can see the next token learns to copy it instead of predicting it. The validation loss is measured the same way, so it can copy there too, except at the last place of each window, where the next token is not in the window. When it writes, the last token it reads never has a next one beside it; in training that happened only at the last place of each window, where it predicted poorly.
 
@@ -176,7 +176,7 @@ update the catalogue's numbers to match.
 | First block's gradient at step 50 | 0.47465 (0.28876–0.61393) | 0.00000 (0.00000–0.00000) |
 | Last block's gradient at step 50 | 0.07606 (0.06962–0.08279) | 0.04911 (0.04510–0.05571) |
 
-**What happened.** Validation loss 3.00 against 1.92 in every seed. At step 50 the first block's gradient was below 0.00001 without the connections, against 0.29 to 0.61 with them, while the last block's was 0.045 to 0.056 (0.070 to 0.083 with them).
+**What happened.** Validation loss 3.00 for the variant against 1.92 for the baseline in every seed. At step 50 the first block's gradient was below 0.00001 without the connections, against 0.29 to 0.61 with them, while the last block's was 0.045 to 0.056 (0.070 to 0.083 with them).
 
 **What the lab tells the learner to look for.** The variant's loss falls to about 3.0 in its first 50 steps and stays there: what guessing each letter from how common it is would score, as if it could not see the text at all. The baseline's goes on to 1.92. In the variant's "Weights and gradients" view, the first blocks' gradients are almost zero. Both runs use six layers, because with Tiny's two there is little depth for the connections to help with.
 
@@ -200,9 +200,9 @@ update the catalogue's numbers to match.
 | Validation loss at step 50 | 2.53 (2.52–2.53) | 3.00 (3.00–3.01) |
 | Largest one-step jump in the loss | 0.61 (0.15–0.86) | 0.81 (0.52–1.28) |
 
-**What happened.** Validation loss 2.23 against 1.78 in every seed, and 3.00 against 2.53 at step 50. Both runs had sudden one-step jumps near step 20 (0.52 to 1.28 in the variant; 0.81 and 0.86 in two of the baseline's seeds), so steadiness did not reliably differ.
+**What happened.** Validation loss 2.23 for the variant against 1.78 for the baseline in every seed, and 3.00 against 2.53 at step 50, in the same order. Both runs had sudden one-step jumps near step 20 (0.52 to 1.28 in the variant; 0.81 and 0.86 in two of the baseline's seeds), so steadiness did not reliably differ.
 
-**What the lab tells the learner to look for.** At this size the variant does not break down, but it learns more slowly: it is still near 3.0 at step 50, when the baseline is at 2.5, and it ends higher. On the built-in sample: 2.23 against 1.78. Both runs use twice Tiny's learning rate, a harder test; neither broke down in three tries.
+**What the lab tells the learner to look for.** At this size the variant does not break down, but it learns more slowly: it is still near 3.0 at step 50, when the baseline is at 2.5, and it ends higher. On the built-in sample: 2.23 for the variant against 1.78 for the baseline. Both runs use twice Tiny's learning rate, a harder test; neither broke down in three tries.
 
 **Why.** Layer norm keeps each token's vector at a steady size, so every layer sees inputs of the size it is used to. Without it the sizes drift as the weights change, and each layer must keep adjusting to them; that is the usual explanation of why learning is slower. Why it did not break down was not tested: the warm-up and the gradient clipping, both on in these runs, may be what keeps it in hand.
 
@@ -222,9 +222,9 @@ update the catalogue's numbers to match.
 |---|---|---|
 | Validation loss at the end | 1.89 (1.89–1.90) | 2.34 (2.27–2.40) |
 
-**What happened.** Validation loss 2.34 (2.27 to 2.40) against 1.89 in every seed; 41,664 parameters against 107,840.
+**What happened.** Validation loss 2.34 (2.27 to 2.40) for the variant against 1.89 for the baseline in every seed; 41,664 parameters against 107,840, in the same order.
 
-**What the lab tells the learner to look for.** The variant still learns, with a higher final loss and far fewer parameters, and each step takes about half as long. On the built-in sample: 2.34 against 1.89, with about 42,000 parameters against 108,000.
+**What the lab tells the learner to look for.** The variant still learns, with a higher final loss and far fewer parameters, and each step takes about half as long. On the built-in sample: 2.34 for the variant against 1.89 for the baseline, with about 42,000 parameters against 108,000.
 
 **Why.** Attention moves information between tokens; the feed-forward layer is where each token works on what it has gathered.
 
@@ -244,9 +244,9 @@ update the catalogue's numbers to match.
 |---|---|---|
 | Validation loss at the end | 1.89 (1.89–1.90) | 1.90 (1.88–1.92) |
 
-**What happened.** Validation loss 1.90 (1.88 to 1.92) against 1.89 (1.89 to 1.90); the difference was 0.03 at most, and in one seed the variant was lower.
+**What happened.** Validation loss 1.90 (1.88 to 1.92) for the variant against 1.89 (1.89 to 1.90) for the baseline; the difference was 0.03 at most, and in one seed the variant was lower.
 
-**What the lab tells the learner to look for.** The variant has more parameters, and its loss differs little from the baseline's: no more than the runs differ from seed to seed. On the built-in sample: 1.90 against 1.89.
+**What the lab tells the learner to look for.** The variant has more parameters, and its loss differs little from the baseline's: no more than the runs differ from seed to seed. On the built-in sample: 1.90 for the variant against 1.89 for the baseline.
 
 **Why.** Tying lets one table both read a token and score it as the next token. It saves a vocabulary's worth of weights, a modest share of a small model: here 3,648 (57 characters times a width of 64) of about 108,000.
 
@@ -269,9 +269,9 @@ update the catalogue's numbers to match.
 | Largest one-step jump in the first 100 steps | 0.59 (0.11–0.86) | 0.62 (0.29–0.87) |
 | First block's gradient at step 50 | 0.34735 (0.33041–0.38091) | 0.02169 (0.00896–0.04631) |
 
-**What happened.** Validation loss 2.38 against 1.78, and 2.97 against 2.53 at step 50, in every seed. The largest one-step jump in the first 100 steps was 0.29 to 0.87 without warm-up and 0.11 to 0.86 with it: no reliable difference. At step 50 the first block's gradient was 0.009 to 0.046 without warm-up, against 0.33 to 0.38 with it.
+**What happened.** Validation loss 2.38 for the variant against 1.78 for the baseline, and 2.97 against 2.53 at step 50 in the same order, in every seed. The largest one-step jump in the first 100 steps was 0.29 to 0.87 without warm-up and 0.11 to 0.86 with it: no reliable difference. At step 50 the first block's gradient was 0.009 to 0.046 without warm-up, against 0.33 to 0.38 with it.
 
-**What the lab tells the learner to look for.** Either run may have a sudden one-step jump in its first 20 steps, so a jump alone is no sign. The difference is what follows: the variant soon stalls near 3.0 for much of its first 100 steps, and ends well above the baseline. On the built-in sample: 2.38 against 1.78. Both runs use twice Tiny's learning rate, where the start matters more.
+**What the lab tells the learner to look for.** Either run may have a sudden one-step jump in its first 20 steps, so a jump alone is no sign. The difference is what follows: the variant soon stalls near 3.0 for much of its first 100 steps, and ends well above the baseline. On the built-in sample: 2.38 for the variant against 1.78 for the baseline. Both runs use twice Tiny's learning rate, where the start matters more.
 
 **Why.** AdamW moves every weight by about the learning rate at each step, whatever the size of its gradient, and at the start its running averages rest on only a batch or two. At the full rate from step 1, every weight jumps at once, on very little evidence. Here that left the model where it only knows how common each letter is, with its gradients almost gone by step 50 (the first block's 0.009 to 0.046, against 0.33 to 0.38 with warm-up), and it took many steps to get going again. Warming up keeps those first steps small.
 
@@ -293,7 +293,7 @@ update the catalogue's numbers to match.
 | Share of steps with a gradient over 1.0 | 74% (73%–74%) | 59% (45%–69%) |
 | Largest one-step jump in the loss | 0.22 (0.14–0.37) | 0.38 (0.14–0.72) |
 
-**What happened.** The baseline's gradient was over 1.0 on 73% to 74% of its steps. Validation loss without clipping: 2.09, 1.89 and 2.12, against 1.89, 1.90 and 1.89.
+**What happened.** The baseline's gradient was over 1.0 on 73% to 74% of its steps. Validation loss without clipping: 2.09, 1.89 and 2.12, against 1.89, 1.90 and 1.89 with clipping (the baseline).
 
 **What the lab tells the learner to look for.** At this size clipping is not rare: the baseline's gradient is over the limit on about three steps in four (see each run's "Gradient norm" chart). Without it, expect the variant to end a little higher, but not every time. On the built-in sample two seeds of three ended about 0.2 higher, and one matched the baseline.
 
@@ -317,9 +317,9 @@ update the catalogue's numbers to match.
 | Validation loss at step 50 | 2.59 (2.56–2.60) | 2.84 (2.69–2.98) |
 | Largest one-step jump in the loss | 0.22 (0.14–0.37) | 1.14 (0.12–2.98) |
 
-**What happened.** Validation loss 2.61, 2.10 and 2.60 against 1.89, 1.90 and 1.89. The largest one-step jump was 0.12 to 2.98 (the baseline's 0.14 to 0.37).
+**What happened.** Validation loss 2.61, 2.10 and 2.60 for the variant against 1.89, 1.90 and 1.89 for the baseline. The largest one-step jump was 0.12 to 2.98 (the baseline's 0.14 to 0.37).
 
-**What the lab tells the learner to look for.** The variant's loss falls fast at first, then stalls near 3.0 for a while, then creeps down, ending well above the baseline's; a step's loss may jump up on the way. On the built-in sample: 2.44 (2.10 to 2.61) against 1.89, and in one seed of three a single step jumped to 6.1. None broke down.
+**What the lab tells the learner to look for.** The variant's loss falls fast at first, then stalls near 3.0 for a while, then creeps down, ending well above the baseline's; a step's loss may jump up on the way. On the built-in sample: 2.44 (2.10 to 2.61) for the variant against 1.89 for the baseline, and in one seed of three a single step jumped to 6.1. None broke down.
 
 **Why.** Too big a step overshoots the low ground the gradient points to, so each step can undo the last. The model gets as far as what is easy, how common each letter is, and makes slow progress beyond it.
 
@@ -340,9 +340,9 @@ update the catalogue's numbers to match.
 | Validation loss at the end | 1.89 (1.89–1.90) | 2.75 (2.74–2.76) |
 | Largest one-step jump in the loss | 0.22 (0.14–0.37) | 0.09 (0.08–0.09) |
 
-**What happened.** Validation loss 2.75 against 1.89 in every seed, with no step's loss more than 0.09 above the lowest before it.
+**What happened.** Validation loss 2.75 for the variant against 1.89 for the baseline in every seed, with no step's loss in the variant more than 0.09 above the lowest before it.
 
-**What the lab tells the learner to look for.** The variant's loss falls smoothly but slowly, ending well above the baseline's. On the built-in sample: 2.75 against 1.89.
+**What the lab tells the learner to look for.** The variant's loss falls smoothly but slowly, ending well above the baseline's. On the built-in sample: 2.75 for the variant against 1.89 for the baseline.
 
 **Why.** Each step moves the weights only a little, so the run ends before they have got far.
 
@@ -387,9 +387,9 @@ update the catalogue's numbers to match.
 | Validation loss at the end | 1.79 (1.79–1.80) | 2.03 (2.01–2.07) |
 | Seconds for the whole run (this machine; rough) | 18 (17–18) | 42 (39–44) |
 
-**What happened.** Validation loss 1.79 against 2.03 in every seed (training loss 1.28 against 1.94); 214,016 parameters against 232,080; the deep run took about 2.4 times as long on the machine these were measured on.
+**What happened.** Validation loss 1.79 for the wide baseline against 2.03 for the deep variant in every seed (training loss 1.28 against 1.94); 214,016 parameters against 232,080, in the same order; the deep run took about 2.4 times as long on the machine these were measured on.
 
-**What the lab tells the learner to look for.** The baseline (one layer, width 128) and the variant (eight layers, width 48) have similar sizes. Here the wide one's loss falls further: on the built-in sample, 1.79 against 2.03 after 500 steps. On the machine these were measured on, the wide run also took a little under half as long. Whether the deep one catches up with more steps was not tested.
+**What the lab tells the learner to look for.** The baseline (one layer, width 128) and the variant (eight layers, width 48) have similar sizes. Here the wide one's loss falls further: on the built-in sample, 1.79 for the wide baseline against 2.03 for the deep variant after 500 steps. On the machine these were measured on, the wide run also took a little under half as long. Whether the deep one catches up with more steps was not tested.
 
 **Why.** Width gives each token more room to carry information; depth gives more rounds of gathering and working on it. A deep narrow model also takes more, smaller sums per step, which a computer does less efficiently than fewer, bigger ones.
 
@@ -411,9 +411,9 @@ update the catalogue's numbers to match.
 | Training loss at the end | 1.79 (1.78–1.80) | 1.74 (1.73–1.75) |
 | Share of sample words that are real words | 46% (37%–54%) | 64% (58%–69%) |
 
-**What happened.** Validation loss 1.86 (1.85 to 1.88) against 1.89 (1.89 to 1.90), lower in every seed by 0.01 to 0.05; 64% of the variant's sample words were real words, against 46%. With Tiny's batch of 32 windows, so an eighth as much text, the variant ended higher instead: 2.10 (2.06 to 2.13).
+**What happened.** Validation loss 1.86 (1.85 to 1.88) for the variant against 1.89 (1.89 to 1.90) for the baseline, lower in every seed by 0.01 to 0.05; 64% of the variant's sample words were real words, against 46%. With Tiny's batch of 32 windows, so an eighth as much text, the variant ended higher instead: 2.10 (2.06 to 2.13).
 
-**What the lab tells the learner to look for.** At this size, very little. Both runs learn from the same number of tokens a step (the variant reads 256 windows of 8 characters, the baseline 32 of 64), and the variant's loss ends about the same or slightly lower. On the built-in sample: 1.86 against 1.89. In these runs 64% of the variant's sample words were real words, against 46%; a single 200-character sample per run is a rough measure.
+**What the lab tells the learner to look for.** At this size, very little. Both runs learn from the same number of tokens a step (the variant reads 256 windows of 8 characters, the baseline 32 of 64), and the variant's loss ends about the same or slightly lower. On the built-in sample: 1.86 for the variant against 1.89 for the baseline. In these runs 64% of the variant's sample words were real words, against 46%; a single 200-character sample per run is a rough measure.
 
 **Why.** A model can only use what is in its window. With eight characters it sees part of a word or two, which is enough for spelling. The usual reading is that a model this small, trained for 500 steps, learns mostly spelling, so the longer window goes largely unused; that was not measured. The textbook benefit of a longer context, keeping track of a sentence, is expected with more text, a bigger model or longer training; that was not tested here. Why the variant is a little better was not tested; one possibility is that 256 short windows come from more places in the text than 32 long ones, so each step's batch is more varied.
 
