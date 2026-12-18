@@ -50,7 +50,7 @@ export async function courseRecords(request: APIRequestContext) {
     await expect.poll(async () => ((await (await request.get("/api/agents/active")).json()).active ?? {}).state, { timeout: 30_000 }).toBe("complete");
   }
   const course = "from-model-to-assistant";
-  const answers: [string, string][] = [["checklist", "done"], ["ask", "done"], ["read", "right"], ["rag-input", "right"], ["citations", "wrong"],
+  const answers: [string, string][] = [["checklist", "done"], ["ask", "done"], ["read", "right"], ["rag-input", "done"], ["citations", "wrong"],
     ["citations", "right"], ["agent", "done"], ["outcome", "right"], ["done", "right"]];
   for (const [step, result] of answers) await ok(request.post(`/api/courses/${course}/steps`, { data: { lesson: "build-assistant", step, result } }));
 }
