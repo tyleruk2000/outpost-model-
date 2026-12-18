@@ -13,7 +13,8 @@ export function textLimitProblem(text: string, limit: TextLimit): string | null 
   if (bytes > limit.bytes) {
     return `Shorten it by ${formatCount(bytes - limit.bytes)} ${bytes - limit.bytes === 1 ? "byte" : "bytes"}: the server takes up to ${formatCount(limit.bytes)} bytes. A letter outside plain English takes 2 to 4 bytes.`;
   }
-  const characters = charCount(text);
+  // Counted only where the server counts characters too (pasted text can be 50 MB).
+  const characters = limit.characters === null ? 0 : charCount(text);
   if (limit.characters !== null && characters > limit.characters) {
     return `Shorten it by ${formatCount(characters - limit.characters)} ${characters - limit.characters === 1 ? "character" : "characters"}: the server takes up to ${formatCount(limit.characters)} characters.`;
   }

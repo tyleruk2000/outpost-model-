@@ -40,6 +40,28 @@ it('saved state access and comparison are explicit and send exact publication re
  const req=fetch.mock.calls.find(([u])=>u==='/api/fine-tuning/gpt2/compare')!;expect(JSON.parse(String(req[1]?.body))).toMatchObject({zero_revision:'d'.repeat(64),expected_revision:'e'.repeat(64),step:1,prompt:'Rain falls'});
  vi.restoreAllMocks();
 });
+it('Stop GPT-2 run stops the run even while a comparison job is queued, and Stop comparison stops only the job (lab-12e)',async()=>{
+ // The server accepts a comparison while the run trains, then refuses it the slot
+ // (training_busy); until the next poll the page holds a queued comparison job.
+ const active={...run,status:'running'};
+ const fetch=fakeFetch({'/api/runs?read_only=true':{body:[active]},
+ 'POST /api/fine-tuning/gpt2/runs/0123456789ab/saved':{body:{run_id:run.id,lineage_revision:'c'.repeat(64),effective_private:false,states:[{step:0,revision:'d'.repeat(64)},{step:1,revision:'e'.repeat(64)}]}},
+ 'POST /api/fine-tuning/gpt2/compare':{body:{...f.JobInfo,job_id:'job_1',kind:'compare',status:'queued',result:null,error:null}},
+ [`/api/fine-tuning/gpt2/jobs/job_1?confirm_private=false`]:()=>new Promise(()=>{}),
+ 'POST /api/fine-tuning/gpt2/jobs/job_1/stop?confirm_private=false':{body:{...f.JobInfo,job_id:'job_1',kind:'compare',status:'cancelled',result:null,error:null}},
+ 'POST /api/runs/0123456789ab/stop':{body:{...active,status:'stopped'}}});
+ renderWithApp(<Gpt2SavedRun id={run.id}/>);fireEvent.click(await screen.findByRole('button',{name:'Read saved states'}));await screen.findByRole('option',{name:'Step 1'});
+ fireEvent.change(screen.getByLabelText('Saved state to compare'),{target:{value:'1'}});fireEvent.change(screen.getByLabelText('Fixed prompt'),{target:{value:'Rain falls'}});fireEvent.click(screen.getByRole('button',{name:'Compare saved states'}));
+ await screen.findByRole('button',{name:'Stop comparison'});
+ const posted=()=>fetch.mock.calls.filter(([,i])=>i?.method==='POST').map(([u])=>String(u));
+ fireEvent.click(screen.getByRole('button',{name:'Stop GPT-2 run'}));
+ await waitFor(()=>expect(posted()).toContain('/api/runs/0123456789ab/stop'));
+ expect(posted().some(u=>u.includes('/jobs/job_1/stop'))).toBe(false);
+ fireEvent.click(screen.getByRole('button',{name:'Stop comparison'}));
+ await waitFor(()=>expect(posted().some(u=>u.includes('/jobs/job_1/stop'))).toBe(true));
+ expect(posted().filter(u=>u==='/api/runs/0123456789ab/stop')).toHaveLength(1);
+ vi.restoreAllMocks();
+});
 it('Continue uses lineage and original goal, never the reader-selected saved step',async()=>{
  const fetch=fakeFetch({'/api/runs?read_only=true':{body:[run]},'POST /api/fine-tuning/gpt2/runs/0123456789ab/saved':{body:{run_id:run.id,lineage_revision:'c'.repeat(64),effective_private:false,states:[{step:0,revision:'d'.repeat(64)},{step:1,revision:'e'.repeat(64)}]}},'POST /api/runs/0123456789ab/continue':{body:{...run,status:'queued'}}});
  renderWithApp(<Gpt2SavedRun id={run.id}/>);fireEvent.click(await screen.findByRole('button',{name:'Read saved states'}));fireEvent.click(await screen.findByRole('button',{name:'Continue towards 3 updates'}));

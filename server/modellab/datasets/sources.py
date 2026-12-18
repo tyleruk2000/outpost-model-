@@ -15,9 +15,12 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
 
+from modellab.datasets.limits import ZIM_ARTICLE_COUNT, ZIM_TITLE_COUNT, zim_selection_problem
 from modellab.errors import LabError
+from modellab.text_limits import PASTED_TEXT, PASTED_TITLE, ZIM_TITLE, within_bytes
 
-MAX_BYTES = 50_000_000  # the largest upload, or file fetched in one go: "50 MB" in every message
+# The largest upload, pasted text, or file fetched in one go: "50 MB" in every message.
+MAX_BYTES = PASTED_TEXT.bytes
 
 # The most text and downloads one dataset may take: "20 GB" unless set otherwise.
 DEFAULT_MAX_DATASET_BYTES = 20_000_000_000
@@ -106,8 +109,16 @@ class TextSource(_Source):
     """Text pasted into the form."""
 
     type: Literal["text"]
-    title: str = Field(min_length=1, max_length=200)
+    # PASTED_TITLE and PASTED_TEXT (`text_limits.py`), as `GET /api/limits` reports them.
+    title: str = Field(min_length=1, max_length=PASTED_TITLE.characters)
     text: str = Field(min_length=1, max_length=MAX_BYTES)
+
+    @field_validator("title")
+    @classmethod
+    def _title_bytes(cls, title: str) -> str:
+        if not within_bytes(title, PASTED_TITLE.bytes):
+            raise ValueError(f"Keep the title to {PASTED_TITLE.bytes} UTF-8 bytes.")
+        return title
 
     @field_validator("text")
     @classmethod
@@ -286,16 +297,18 @@ class ZimSource(_Source):
 
     type: Literal["zim"]
     path: str = Field(min_length=1)
-    article_count: int | None = Field(default=None, ge=1, le=2000)
-    title_prefix: str | None = Field(default=None, min_length=1, max_length=512)
-    titles: list[Annotated[str, Field(min_length=1, max_length=512)]] | None = Field(default=None, min_length=1, max_length=2000)
+    # The limits in `datasets/limits.py` and `text_limits.ZIM_TITLE`, as `GET /api/limits`
+    # reports them; no default: the request names exactly one selection.
+    article_count: int | None = Field(default=None, ge=ZIM_ARTICLE_COUNT.minimum, le=ZIM_ARTICLE_COUNT.maximum)
+    title_prefix: str | None = Field(default=None, min_length=1, max_length=ZIM_TITLE.characters)
+    titles: list[Annotated[str, Field(min_length=1, max_length=ZIM_TITLE.characters)]] | None = Field(
+        default=None, min_length=ZIM_TITLE_COUNT.minimum, max_length=ZIM_TITLE_COUNT.maximum)
 
     @model_validator(mode="after")
     def _one_selection(self):
-        if sum(item is not None for item in (self.article_count, self.title_prefix, self.titles)) != 1:
-            raise ValueError("Choose one article count, title prefix or list of titles.")
-        if any(ord(c) < 32 or ord(c) == 127 for title in self.titles or [self.title_prefix or ""] for c in title):
-            raise ValueError("Titles may not contain control characters.")
+        # The check `outpost.py read_zim` makes when the build runs, made here first.
+        if problem := zim_selection_problem(self.article_count, self.title_prefix, self.titles):
+            raise ValueError(problem)
         return self
 
 

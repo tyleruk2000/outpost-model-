@@ -103,13 +103,16 @@ function SavedActions({run,lineage,privateSource,refresh}:{run:RunInfo;lineage:s
   }catch(e){if(live(c)){setError(e);if(e instanceof ApiError&&(e.status===401||e.status===403)){setSaved(undefined);setSelected('');setResult(undefined);setJob(undefined);setPrompt('');}}}
   finally{if(live(c)){setBusy(false);controller.current=null;}}
  }
- async function stop(){if(stopPending.current||accessRequired())return;stopPending.current=true;try{if(job&&controller.current)await gpt2Api.stopJob(job.job_id,privateRead,controller.current.signal);else await runAction(run.id,'stop');if(mounted.current)refresh();}catch(e){if(mounted.current)setError(e);}finally{stopPending.current=false;}}
+ // Each stop names its own target: the run, or the comparison job (lab-12e). The server can
+ // accept a comparison while the run trains and refuse it the slot a moment later, so both
+ // can be shown at once, and Stop GPT-2 run must still stop the run.
+ async function stop(target:'run'|'comparison'){if(stopPending.current||accessRequired())return;if(target==='comparison'&&!(job&&controller.current))return;stopPending.current=true;try{if(target==='comparison')await gpt2Api.stopJob(job!.job_id,privateRead,controller.current!.signal);else await runAction(run.id,'stop');if(mounted.current)refresh();}catch(e){if(mounted.current)setError(e);}finally{stopPending.current=false;}}
  // Each acknowledgement's checkbox carries its own registry id, written out where it is used.
  const box=(action:'read'|'compare'|'continue')=>({type:'checkbox',checked:consent[action],disabled:busy,'aria-describedby':consentHelp[action].help.describedId,
   onChange:(e:ChangeEvent<HTMLInputElement>)=>setConsent(v=>({...v,[action]:e.target.checked}))});
  function acknowledgement(action:'read'|'compare'|'continue',label:string,checkbox:ReactNode){return privateRead?<><label className="choice">{checkbox}{label}</label><ControlHelp {...consentHelp[action].help}/></>:null;}
  return <div className="gpt2-stack">
- {isActive(run)&&<><button className="button" data-action="fineTuning.gpt2.stop_run" aria-describedby={stopRunHelp.help.describedId} onClick={()=>void stop()}>Stop GPT-2 run</button><ControlHelp {...stopRunHelp.help}/></>}
+ {isActive(run)&&<><button className="button" data-action="fineTuning.gpt2.stop_run" aria-describedby={stopRunHelp.help.describedId} onClick={()=>void stop('run')}>Stop GPT-2 run</button><ControlHelp {...stopRunHelp.help}/></>}
  {run.error&&<p role="alert">{run.error.message}{run.error.hint?` ${run.error.hint}`:''}</p>}
  {run.checkpoint_operation_pending&&!isActive(run)&&run.checkpoint_location_connected!==false&&!run.archived?<InterruptedSave run={run} lineage={lineage} privateSource={privateSource} refresh={refresh}/>
  :unavailable?<Empty title="Saved weights unavailable" hint="Reconnect storage and resolve the pending publication before reading or continuing."/>:<>
@@ -122,7 +125,7 @@ function SavedActions({run,lineage,privateSource,refresh}:{run:RunInfo;lineage:s
  {recoverable&&!saved&&<p>Read saved states to check whether this child has a committed state to continue from.</p>}
  {canContinue&&<><p>Continue restores the latest committed state towards the same {run.total_steps}-update goal. It does not use the reader’s selected step or change the settings.</p>{acknowledgement('continue','Allow private sources for this continuation',<input {...box('continue')} data-explain="fineTuning.gpt2.continue_private"/>)}<button className="button" data-action="fineTuning.gpt2.continue" aria-describedby={help.continue.help.describedId} disabled={busy||privateRead&&!consent.continue} onClick={()=>void perform('continue')}>{`Continue towards ${run.total_steps} updates`}</button><ControlHelp {...help.continue.help}/></>}
  </>}
- {busy&&<Loading label={job?`Comparison ${job.status}`:'Checking the exact saved operation'}/>}{busy&&job&&(job.status==='queued'||job.status==='running')&&<><button className="button" data-action="fineTuning.gpt2.stop_comparison" aria-describedby={stopComparisonHelp.help.describedId} onClick={()=>void stop()}>Stop comparison</button><ControlHelp {...stopComparisonHelp.help}/></>}
+ {busy&&<Loading label={job?`Comparison ${job.status}`:'Checking the exact saved operation'}/>}{busy&&job&&(job.status==='queued'||job.status==='running')&&<><button className="button" data-action="fineTuning.gpt2.stop_comparison" aria-describedby={stopComparisonHelp.help.describedId} onClick={()=>void stop('comparison')}>Stop comparison</button><ControlHelp {...stopComparisonHelp.help}/></>}
  {error!==undefined&&<ErrorState error={error}/>}{result&&<Gpt2FineTuningResult result={result}/>}
  </div>;
 }

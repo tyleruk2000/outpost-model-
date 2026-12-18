@@ -2,13 +2,14 @@ import { onlineManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { fakeFetch, type Route, type Routes } from "../../test/fakes";
+import { fakeFetch, LIMITS, type Route, type Routes } from "../../test/fakes";
 import { datasetsControls } from "../../content/controls/datasets";
 import { expectEveryControlExplained } from "../../test/explained";
-import { renderWithApp } from "../../test/render";
+import { renderWithApp, testQueryClient } from "../../test/render";
+import { limitsQuery } from "../../api/limits";
 import { NewDatasetForm } from "./NewDatasetForm";
 
-function open(routes: Routes = {}) {
+function open(routes: Routes = {}, client = testQueryClient()) {
   const requests: unknown[] = [];
   const fetch = fakeFetch({
     "/api/system": { body: { network: false, roots: [] } },
@@ -19,7 +20,7 @@ function open(routes: Routes = {}) {
       return { body: { id: "made" } };
     }, ...routes,
   });
-  renderWithApp(<NewDatasetForm onCreated={() => {}} onCancel={() => {}} />);
+  renderWithApp(<NewDatasetForm onCreated={() => {}} onCancel={() => {}} />, { client });
   return { requests, fetch };
 }
 
@@ -320,6 +321,67 @@ describe("New dataset sources", () => {
       { type: "zim", path: "/archive.zim", titles: ["A", "B"] },
       { type: "zim", path: "/archive.zim", article_count: 100 }, { type: "export", path: "/kept" },
     ] }]);
+  });
+
+  it("counts ZIM titles and pasted text as the server does, and adds nothing over a limit (lab-15p)", async () => {
+    // Small limits from the server, so the test can type past each one.
+    const text = { ...LIMITS.text, pasted_title: { bytes: 40, characters: 4 }, pasted_text: { bytes: 6, characters: null },
+      zim_title: { bytes: 20, characters: 2 } };
+    const datasets = { zim_article_count: { minimum: 1, maximum: 5, suggested: 3 }, zim_title_count: { minimum: 1, maximum: 2, suggested: null } };
+    const client = testQueryClient({ limits: false });
+    client.setQueryData(limitsQuery.queryKey, { ...LIMITS, text, datasets });
+    const { requests } = open({}, client);
+    await choose("zim");
+    await type("ZIM archive path", "/archive.zim");
+    const count = await screen.findByLabelText("Article count");
+    expect(count).toHaveValue(3);
+    expect(count).toHaveAttribute("max", "5");
+    expect(count).toHaveAttribute("min", "1");
+    expect(screen.getByText("1 to 5 articles.")).toBeVisible();
+    const picker = screen.getByLabelText("Choose articles by");
+    await userEvent.selectOptions(picker, "title_prefix");
+    // Two characters of four bytes each fit; a third character does not.
+    await type("Title prefix", "🙂🙂");
+    expect(screen.getByText("8 of 20 bytes, 2 of 2 characters")).toBeVisible();
+    await type("Title prefix", "é");
+    expect(screen.getByRole("alert")).toHaveTextContent("Shorten it by 1 character: the server takes up to 2 characters.");
+    expect(screen.getByLabelText("Title prefix")).toHaveAttribute("aria-invalid", "true");
+    await add();
+    await userEvent.selectOptions(picker, "titles");
+    await type("Article titles, one per line", "A{Enter}{Enter}BCD");
+    expect(screen.getByRole("alert")).toHaveTextContent("Title 2: Shorten it by 1 character");
+    await userEvent.clear(screen.getByLabelText("Article titles, one per line"));
+    await type("Article titles, one per line", "A{Enter}B{Enter}C");
+    expect(screen.getByRole("alert")).toHaveTextContent("3 of 2 titles, each up to 2 characters. Remove 1 title: the server takes up to 2.");
+    await add();
+    await choose("text");
+    await type("Title", "Notes");
+    expect(screen.getByRole("alert")).toHaveTextContent("Shorten it by 1 character: the server takes up to 4 characters.");
+    await userEvent.clear(screen.getByLabelText("Title"));
+    await type("Title", "Note");
+    await type("Text", "éééa");
+    expect(screen.getByRole("alert")).toHaveTextContent("7 of 6 bytes. Shorten it by 1 byte");
+    await add();
+    expect(screen.queryByRole("list", { name: "Sources in reading order" })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Text"), "{Backspace}");
+    expect(screen.getByText("6 of 6 bytes")).toBeVisible();
+    await add();
+    await make();
+    expect(requests).toEqual([{ name: "Collected", sources: [{ type: "text", title: "Note", text: "ééé" }] }]);
+  });
+
+  it("waits for the server's limits before offering pasted text, and offers a retry when they cannot be read", async () => {
+    let fail = true;
+    open({ "/api/limits": () => fail ? { status: 500, body: { error: { code: "broken", message: "Limits unavailable", hint: null } } } : { body: LIMITS } },
+      testQueryClient({ limits: false }));
+    await choose("text");
+    const failed = (await screen.findAllByText("Limits unavailable")).at(-1)!.closest<HTMLElement>("[role='alert']")!;
+    expect(failed).toBeVisible();
+    expect(screen.queryByLabelText("Text")).not.toBeInTheDocument();
+    fail = false;
+    await userEvent.click(within(failed).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByLabelText("Text")).toBeVisible();
+    expect(screen.getByText("0 of 50,000,000 bytes")).toBeVisible();
   });
 
   it("shows the local public catalogue's licence and confirms a large file before adding", async () => {

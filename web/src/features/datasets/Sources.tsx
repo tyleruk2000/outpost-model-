@@ -1,10 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
+import { type CountLimit, type TextLimit, useLimits } from "../../api/limits";
 import { systemQuery } from "../../api/queries";
 import { ContextHelp } from "../../components/ContextHelp";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
+import { formatCount } from "../../components/format";
+import { describedBy } from "../../components/GenerationSettings";
 import { ErrorState, Loading } from "../../components/StateViews";
+import { TextLimitNote, textLimitProblem } from "../../components/TextLimitNote";
 import { FolderPicker } from "../access/FolderPicker";
 import { OutpostMcpSource } from "./OutpostMcpSource";
 import { HubSource } from "./HubSource";
@@ -107,18 +111,54 @@ function FolderFields({ network, roots, extensions, setExtensions, onReady }: {
   </>;
 }
 
+/** The ZIM titles the form sends: one per line, trimmed, blank lines left out. */
+const titleLines = (text: string) => text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+
+/** Why the server would refuse these titles, or null when it takes them. */
+function titlesProblem(titles: string[], count: CountLimit, limit: TextLimit): string | null {
+  for (const [index, title] of titles.entries()) {
+    const problem = textLimitProblem(title, limit);
+    if (problem) return `Title ${formatCount(index + 1)}: ${problem}`;
+  }
+  const extra = titles.length - count.maximum;
+  return extra > 0 ? `Remove ${formatCount(extra)} ${extra === 1 ? "title" : "titles"}: the server takes up to ${formatCount(count.maximum)}.` : null;
+}
+
+type Typed = { title: string; text: string; prefix: string; titles: string };
+
 function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
   const pastedTitleId = useId();
   const pastedTextId = useId();
+  const limitIds = { title: useId(), text: useId(), count: useId(), prefix: useId(), titles: useId() };
+  const fieldIds = { count: useId(), prefix: useId(), titles: useId() };
   const needsMode = kind === "folder" || kind === "outpost" || kind === "export";
   const system = useQuery({ ...systemQuery, enabled: needsMode });
+  // The server's limits on pasted text and ZIM selections (`GET /api/limits`).
+  const needsLimits = kind === "text" || kind === "zim";
+  const limits = useLimits();
   const [folderReady, setFolderReady] = useState(false);
   const [extensions, setExtensions] = useState<string[]>([]);
   const [selection, setSelection] = useState("article_count");
+  const [typed, setTyped] = useState<Typed>({ title: "", text: "", prefix: "", titles: "" });
   if (needsMode && system.isPending) return <Loading label="Reading the server mode" />;
   if (needsMode && (system.isError || typeof system.data?.network !== "boolean")) {
     return <ErrorState error={system.error ?? new Error("The server did not report its network mode.")} retry={() => void system.refetch()} />;
   }
+  if (needsLimits && limits.isPending) return <Loading label="Reading the server's limits" />;
+  if (needsLimits && limits.isError) return <ErrorState error={limits.error} retry={() => void limits.refetch()} />;
+  const textLimits = limits.data?.text;
+  const zimCount = limits.data?.datasets.zim_article_count;
+  const zimTitles = limits.data?.datasets.zim_title_count;
+  const typing = (key: keyof Typed) => ({ value: typed[key],
+    onChange: (event: { target: { value: string } }) => setTyped(current => ({ ...current, [key]: event.target.value })) });
+  // What the server would refuse, counted as it counts, field by field.
+  const titles = titleLines(typed.titles);
+  const problems = {
+    title: textLimits ? textLimitProblem(typed.title.trim(), textLimits.pasted_title) : null,
+    text: textLimits ? textLimitProblem(typed.text, textLimits.pasted_text) : null,
+    prefix: textLimits ? textLimitProblem(typed.prefix.trim(), textLimits.zim_title) : null,
+    titles: textLimits && zimTitles ? titlesProblem(titles, zimTitles, textLimits.zim_title) : null,
+  };
   const usesPicker = needsMode && system.data?.network === true;
   const roots = system.data?.roots ?? [];
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -131,6 +171,9 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
       if (!control.value.trim()) { control.setCustomValidity("Enter a value."); control.reportValidity(); return; }
     }
     if (needsMode && (!path || (usesPicker && !folderReady))) return;
+    // Over a server limit: the note under the field says by how much; add nothing.
+    const invalid = event.currentTarget.querySelector<HTMLElement>("[aria-invalid='true']");
+    if (invalid) { invalid.focus(); return; }
     switch (kind) {
       case "folder":
         onAdd({ type: kind, path, ...(field("location_id") ? { location_id: field("location_id"),
@@ -140,7 +183,7 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
         onAdd({ type: kind }, sourceNames.sample);
         break;
       case "text":
-        onAdd({ type: kind, title: field("title"), text: String(form.get("text")) }, field("title"));
+        onAdd({ type: kind, title: typed.title.trim(), text: typed.text }, typed.title.trim());
         break;
       case "outpost":
         onAdd({ type: kind, path, ...(field("notes") ? { notes_export: field("notes") } : {}) }, path);
@@ -152,8 +195,8 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
         onAdd({ type: kind, start_url: field("address"), same_host_only: true, path_prefix: field("prefix"), max_pages: Number(field("pages")) }, field("address"));
         break;
       case "zim": {
-        const choice = selection === "titles" ? { titles: field("titles").split(/\r?\n/).map(line => line.trim()).filter(Boolean) }
-          : selection === "title_prefix" ? { title_prefix: field("prefix") } : { article_count: Number(field("count")) };
+        const choice = selection === "titles" ? { titles }
+          : selection === "title_prefix" ? { title_prefix: typed.prefix.trim() } : { article_count: Number(field("count")) };
         onAdd({ type: kind, path, ...choice }, path);
         break;
       }
@@ -170,11 +213,15 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
     {kind === "text" && <>
       <Explained id="datasets.source.title">
         {control => <div className="field"><span className="field__label"><label htmlFor={pastedTitleId}>Title</label> (required)</span>
-          <input {...control} id={pastedTitleId} className="field__input" name="title" required maxLength={200} /></div>}
+          <input {...control} id={pastedTitleId} className="field__input" name="title" required {...typing("title")}
+            aria-invalid={problems.title !== null || undefined} aria-describedby={describedBy(control, textLimits && limitIds.title)} />
+          {textLimits && <TextLimitNote id={limitIds.title} text={typed.title.trim()} limit={textLimits.pasted_title} />}</div>}
       </Explained>
       <Explained id="datasets.source.text">
         {control => <div className="field"><span className="field__label"><label htmlFor={pastedTextId}>Text</label> (required)</span>
-          <textarea {...control} id={pastedTextId} className="field__input" name="text" rows={5} required /></div>}
+          <textarea {...control} id={pastedTextId} className="field__input" name="text" rows={5} required {...typing("text")}
+            aria-invalid={problems.text !== null || undefined} aria-describedby={describedBy(control, textLimits && limitIds.text)} />
+          {textLimits && <TextLimitNote id={limitIds.text} text={typed.text} limit={textLimits.pasted_text} />}</div>}
       </Explained>
     </>}
     {kind === "site" && <>
@@ -225,16 +272,25 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
         </label>}
       </Explained>
       {selection === "article_count" && <Explained id="datasets.source.zim_count">
-        {control => <label className="field"><span className="field__label">Article count</span>
-          <input {...control} className="field__input" name="count" type="number" defaultValue={100} min={1} max={2000} required /></label>}
+        {control => <div className="field"><label className="field__label" htmlFor={fieldIds.count}>Article count</label>
+          <input {...control} id={fieldIds.count} className="field__input" name="count" type="number" required
+            defaultValue={zimCount?.suggested ?? undefined} min={zimCount?.minimum} max={zimCount?.maximum}
+            aria-describedby={describedBy(control, zimCount && limitIds.count)} />
+          {zimCount && <span className="field__help" id={limitIds.count}>{formatCount(zimCount.minimum)} to {formatCount(zimCount.maximum)} articles.</span>}</div>}
       </Explained>}
       {selection === "title_prefix" && <Explained id="datasets.source.zim_prefix">
-        {control => <label className="field"><span className="field__label">Title prefix</span>
-          <input {...control} className="field__input" name="prefix" maxLength={512} required /></label>}
+        {control => <div className="field"><label className="field__label" htmlFor={fieldIds.prefix}>Title prefix</label>
+          <input {...control} id={fieldIds.prefix} className="field__input" name="prefix" required {...typing("prefix")}
+            aria-invalid={problems.prefix !== null || undefined} aria-describedby={describedBy(control, textLimits && limitIds.prefix)} />
+          {textLimits && <TextLimitNote id={limitIds.prefix} text={typed.prefix.trim()} limit={textLimits.zim_title} />}</div>}
       </Explained>}
       {selection === "titles" && <Explained id="datasets.source.zim_titles">
-        {control => <label className="field"><span className="field__label">Article titles, one per line</span>
-          <textarea {...control} className="field__input" name="titles" rows={4} required /></label>}
+        {control => <div className="field"><label className="field__label" htmlFor={fieldIds.titles}>Article titles, one per line</label>
+          <textarea {...control} id={fieldIds.titles} className="field__input" name="titles" rows={4} required {...typing("titles")}
+            aria-invalid={problems.titles !== null || undefined} aria-describedby={describedBy(control, zimTitles && limitIds.titles)} />
+          {textLimits && zimTitles && <span className="field__help" id={limitIds.titles} role={problems.titles ? "alert" : undefined}>
+            {`${formatCount(titles.length)} of ${formatCount(zimTitles.maximum)} titles, each up to ${formatCount(textLimits.zim_title.characters ?? 0)} characters`}
+            {problems.titles ? `. ${problems.titles}` : ""}</span>}</div>}
       </Explained>}
       <p className="field__help">The archive and zimdump (from zim-tools) must be on the computer running Model lab. The lab reads only the selection above.</p>
     </>}

@@ -181,11 +181,16 @@ for (const theme of ["light", "dark"] as const) {
         await final.scrollIntoViewIfNeeded();
         await fit();
         if (process.env.MODELLAB_LEARNING_SCREENSHOTS) await page.screenshot({ path: info.outputPath("recorder-replay.png") });
-        const download = page.waitForEvent("download");
-        await press(main.getByRole("link", { name: "Export exact capture" }));
-        const file = await download;
-        expect(file.suggestedFilename()).toBe("fixture.zip");
-        expect(await readFile((await file.path())!)).toEqual(exported);
+        // The export is a real link (lab-12e item 7): it downloads by keyboard and by mouse.
+        const exportLink = main.getByRole("link", { name: "Export exact capture" });
+        for (const how of ["keyboard", "mouse"] as const) {
+          const download = page.waitForEvent("download");
+          if (how === "keyboard") await press(exportLink);
+          else await exportLink.click();
+          const file = await download;
+          expect(file.suggestedFilename(), how).toBe("fixture.zip");
+          expect(await readFile((await file.path())!), how).toEqual(exported);
+        }
         await press(button("Delete capture"));
         await expect(main.getByRole("heading", { name: "Delete this saved capture?" })).toBeFocused();
         await page.keyboard.press("Escape");

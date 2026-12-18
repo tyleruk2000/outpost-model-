@@ -157,7 +157,8 @@ def test_a_temperature_beyond_the_ngram_limit_is_refused_over_http(lab):
 def test_the_web_tests_copy_of_the_limits_is_the_servers(lab):
     # `web/src/test/fakes.ts` answers `GET /api/limits` with this copy in every web test.
     # Regenerate it with: PYTHONPATH=server python -c "import json; from modellab import
-    # generation_limits as g, text_limits as t; print(json.dumps({'generation':
-    # g.advertised(), 'text': t.advertised()}, indent=1))" > web/src/test/limits.json
+    # generation_limits as g, text_limits as t; from modellab.datasets import limits as d;
+    # print(json.dumps({'generation': g.advertised(), 'text': t.advertised(), 'datasets':
+    # d.advertised()}, indent=1))" > web/src/test/limits.json
     copy = Path(__file__).resolve().parents[2] / "web/src/test/limits.json"
     assert json.loads(copy.read_text(encoding="utf-8")) == lab.client.get("/api/limits").json()
