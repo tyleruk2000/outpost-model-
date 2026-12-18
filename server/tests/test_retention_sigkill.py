@@ -160,3 +160,94 @@ def test_sigkill_after_a_full_checkpoint_intent_keeps_the_file_until_the_person_
         assert not full.exists() and (owner / "checkpoints" / "step_4.pt").is_file()
     with retention_admission.owner(managed_root):
         pass
+
+
+FULL_STAGE_CHILD = r'''
+import os, signal, sys
+from pathlib import Path
+root, run_id, name = sys.argv[1:4]
+from conftest import running_lab
+from modellab.training import retention_apply, retention_check, retention_confirmation, retention_staging
+from modellab.training.checkpoint_retention import LimitingPolicy
+from test_retention_preview import LIMIT
+real = getattr(retention_staging.Stage, name)
+
+def dying(self, *args, **kwargs):
+    result = real(self, *args, **kwargs)
+    if self.payload.path.name == "checkpoints":
+        os.kill(os.getpid(), signal.SIGKILL)
+    return result
+
+with running_lab(Path(root)) as lab:
+    worker = lab.app.state.worker
+    with worker._host.active():
+        checked = retention_check.check(worker, run_id)
+        proof = retention_check.held(Path(root), run_id, checked.id)
+        _, token = retention_confirmation.propose(Path(root), run_id, LimitingPolicy.model_validate(LIMIT), proof)
+        setattr(retention_staging.Stage, name, dying)
+        retention_apply.apply(worker, run_id, token)
+sys.exit(3)
+'''
+
+
+def no_proof_at_start_up(*args, **kwargs):
+    pytest.fail("Start-up ran a continued-training proof (D4 forbids it).")
+
+
+@pytest.mark.parametrize("boundary", ["move", "record", "remove"])
+def test_sigkill_inside_a_full_checkpoint_removal_never_finishes_it_at_start_up(managed_root, tmp_path, monkeypatch,
+                                                                               boundary):
+    """D4 at the three later kill points of a full checkpoint's removal: start-up runs no proof and
+    removes nothing; the file is back (move not yet recorded), set aside (recorded) or already gone
+    (unlinked), every other saved file is byte for byte as it was, and the person finishes it."""
+    from test_retention_full import stopped_with_older_full
+    from modellab.training import retention_continue
+
+    with stopped_with_older_full(managed_root, tmp_path, monkeypatch, "local") as (lab, config, local, owner, old, newest, snap):
+        run_id = old.run_id
+    full = owner / "checkpoints" / "step_2.pt"
+    kept = hashlib.sha256(full.read_bytes()).hexdigest()
+    before = digests(owner)
+    environment = {**os.environ, "PYTHONPATH": os.pathsep.join([str(TESTS.parent), str(TESTS)])}
+    child = subprocess.run([sys.executable, "-c", FULL_STAGE_CHILD, str(managed_root), run_id, boundary],
+                           cwd=TESTS, env=environment, capture_output=True, text=True, timeout=300)
+    assert child.returncode == -signal.SIGKILL, child.stderr[-2000:]
+    killed = digests(owner)
+    with monkeypatch.context() as start_up:
+        start_up.setattr(retention_continue, "verify", no_proof_at_start_up)
+        start_up.setattr(retention_continue, "_exchange", no_proof_at_start_up)
+        restarted = running_lab(managed_root)
+        lab = restarted.__enter__()
+    try:
+        # Start-up changed no saved file at all, other than putting back a file whose move was not recorded.
+        after = digests(owner)
+        staged = [path for path in owner.glob(".retire-*/weights")]
+        if boundary == "move":
+            assert after == {**killed, "checkpoints/step_2.pt": kept} and staged == []
+        else:
+            assert after == killed
+            assert "checkpoints/step_2.pt" not in after
+        if boundary == "record":
+            assert [hashlib.sha256(path.read_bytes()).hexdigest() for path in staged] == [kept]
+        elif boundary == "remove":
+            assert staged == []
+        # Every other save that is still there is byte for byte as it was before the apply.
+        assert all(before[key] == value for key, value in after.items())
+        client = lab.client
+        shown = client.post(f"/api/runs/{run_id}/retention/preview", json={}).json()
+        if boundary == "move":
+            assert shown["interrupted_removal"] is None
+            return
+        assert shown["interrupted_removal"] == "checkpoint"
+        # Finishing needs a fresh check, then removes exactly the one recorded file.
+        refused = client.post(f"/api/runs/{run_id}/retention/settle", json={})
+        assert refused.status_code == 409 and digests(owner) == after
+        key = client.post(f"/api/runs/{run_id}/retention/check", json={}).json()["check"]
+        settled = client.post(f"/api/runs/{run_id}/retention/settle", json={"check": key})
+        assert settled.status_code == 200 and settled.json() == {"settled": True, "restored": False}
+        assert digests(owner) == {key: value for key, value in after.items() if key != "checkpoints/step_2.pt"}
+        assert list(owner.glob(".retire-*")) == [] and (owner / "checkpoints" / "step_4.pt").is_file()
+    finally:
+        restarted.__exit__(None, None, None)
+    with retention_admission.owner(managed_root):
+        pass
