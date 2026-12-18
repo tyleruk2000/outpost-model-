@@ -311,3 +311,133 @@ def test_word_and_meaning_scores_take_only_a_real_true_as_confirmation(lab):
         made = lab.client.post("/api/courses/meaning-scores", json={"snapshot_id": snapshot_id, "query": "water", "run_id": "a" * 12, "step": 1, "confirm_private": loose})
         assert made.status_code == 422, (loose, made.text)
     assert lab.client.post("/api/courses/meaning-scores", json={"snapshot_id": snapshot_id, "query": "water", "run_id": "a" * 12, "step": "1"}).status_code == 422
+
+
+# ---------------------------------------------------------------- a reply with a system line, and the knowledge-base input
+
+
+def files_of(lab):
+    return sorted((path.relative_to(lab.data_dir), path.stat().st_mtime_ns) for path in lab.data_dir.rglob("*") if path.is_file())
+
+
+def test_chat_reply_is_what_the_labs_chat_api_writes_for_the_same_system_line(trained_run, trained_lab):
+    """The same reply, word for word, as the lab's OpenAI-style chat API gives at temperature 0
+    for a system message and a user message; both lay the script out with `prepare_chat`."""
+    url, lab = "/api/courses/chat-reply", trained_lab
+    before = files_of(lab)
+    replies = {}
+    for system in ("Reply with the one word yes.", ""):
+        made = lab.client.post(url, json={"run_id": trained_run["id"], "system": system, "message": "Where is the torch?"})
+        assert made.status_code == 200, made.text
+        replies[system] = made.json()
+    assert files_of(lab) == before
+    said = replies["Reply with the one word yes."]
+    assert said["prompt"] == "Reply with the one word yes.\nYou: Where is the torch?\nModel:"
+    assert replies[""]["prompt"] == "You: Where is the torch?\nModel:"
+    assert said["limit"] == 40 and said["ended"] in ("line", "limit") and 0 <= said["tokens"] <= 40
+    # The lab's chat API, switched on for this test, writes the same replies.
+    assert lab.client.put("/api/settings", json={"openai_api": True}).status_code == 200
+    try:
+        for system, mine in replies.items():
+            messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": "Where is the torch?"}]
+            api = lab.client.post("/v1/chat/completions", json={"model": f"lab-{trained_run['id']}", "messages": messages,
+                                                                 "temperature": 0, "max_tokens": 40, "seed": 0})
+            assert api.status_code == 200, api.text
+            assert api.json()["choices"][0]["message"]["content"] == mine["reply"]
+    finally:
+        lab.client.put("/api/settings", json={"openai_api": False})
+    # Bounds, extra fields, a loose confirmation, a missing run, another site.
+    body = {"run_id": trained_run["id"], "system": "Be brief.", "message": "Hi"}
+    assert lab.client.post(url, json={**body, "message": ""}).status_code == 422
+    assert lab.client.post(url, json={**body, "system": "x" * 201}).status_code == 422
+    assert lab.client.post(url, json={**body, "extra": 1}).status_code == 422
+    assert lab.client.post(url, json={**body, "confirm_private": "true"}).status_code == 422
+    assert lab.client.post(url, json={**body, "run_id": "0" * 12}).status_code == 404
+    refused = lab.client.post(url, json=body, headers={"Sec-Fetch-Site": "cross-site"})
+    assert (refused.status_code, refused.json()["error"]["code"]) == (403, "cross_site_request")
+
+
+def test_chat_reply_of_a_run_trained_on_private_data_needs_confirming(trained_run, trained_lab, monkeypatch):
+    from modellab.training.runs import RunStore
+
+    real_get = RunStore.get
+
+    def private_get(self, run_id, *args, **kwargs):
+        run = real_get(self, run_id, *args, **kwargs)
+        run.config = {**run.config, "trained_on": {**(run.config.get("trained_on") or {}), "dataset_private": True, "dataset_name": "Diary"}}
+        return run
+
+    monkeypatch.setattr(RunStore, "get", private_get)
+    body = {"run_id": trained_run["id"], "system": "Be brief.", "message": "Hi"}
+    refused = trained_lab.client.post("/api/courses/chat-reply", json=body)
+    assert refused.status_code == 403, refused.text
+    assert trained_lab.client.post("/api/courses/chat-reply", json={**body, "confirm_private": True}).status_code == 200
+
+
+def test_rag_input_is_the_knowledge_labs_own_input_for_a_saved_search(lab, monkeypatch):
+    from modellab.knowledge.prompts import assemble_text
+
+    snapshot_id = snapshot(lab)
+    search_id = knowledge_work(lab, lab.client.post("/api/knowledge/search", json={
+        "snapshot_id": snapshot_id, "question": "Where should bottled water be kept?", "retrieval": {"kind": "bm25"}, "top_k": 2}).json())
+    url = "/api/courses/rag-input"
+    before = files_of(lab)
+    made = lab.client.post(url, json={"search_id": search_id})
+    assert made.status_code == 200, made.text
+    data = made.json()
+    assert files_of(lab) == before
+    store = lab.app.state.knowledge.store
+    search, saved = store.load("searches", search_id), store.load("snapshots", snapshot_id)
+    texts = {chunk.id: chunk.text for chunk in saved.chunks}
+    kept = [{"id": chunk_id, "text": texts[chunk_id]} for chunk_id in search.selected_chunk_ids]
+    assert len(kept) == 2
+    text, segments = assemble_text(search.question, kept)
+    assert (data["text"], data["segments"], data["question"]) == (text, segments, "Where should bottled water be kept?")
+    positions = {chunk.id: place for place, chunk in enumerate(saved.chunks, 1)}
+    assert data["passages"] == [positions[item["id"]] for item in kept]
+    # The order the course teaches: instructions, numbered passages, the question, then "A:".
+    assert text.startswith("Use references if present. Say when unknown. Cite [n].\n[1] ") and "\n[2] " in text
+    assert text.endswith("\nQ: Where should bottled water be kept?\nA:")
+    # Bounds, extra fields, a loose confirmation, a missing search, another site.
+    assert lab.client.post(url, json={"search_id": "x"}).status_code == 422
+    assert lab.client.post(url, json={"search_id": search_id, "extra": 1}).status_code == 422
+    assert lab.client.post(url, json={"search_id": search_id, "confirm_private": "true"}).status_code == 422
+    assert lab.client.post(url, json={"search_id": "0" * 32}).status_code == 404
+    refused = lab.client.post(url, json={"search_id": search_id}, headers={"Sec-Fetch-Site": "cross-site"})
+    assert (refused.status_code, refused.json()["error"]["code"]) == (403, "cross_site_request")
+    # A private snapshot needs confirming, as Build model input does.
+    real_load = store.load
+    monkeypatch.setattr(store, "load", lambda collection, identifier: real_load(collection, identifier).model_copy(update={"private": True})
+                        if collection == "snapshots" else real_load(collection, identifier))
+    refused = lab.client.post(url, json={"search_id": search_id})
+    assert (refused.status_code, refused.json()["error"]["code"]) == (403, "knowledge_private_confirmation")
+    assert lab.client.post(url, json={"search_id": search_id, "confirm_private": True}).status_code == 200
+
+
+def test_meaning_scores_sum_every_passages_cosine(lab):
+    import math
+
+    from modellab.knowledge.dense import rank_dense
+    from modellab.training.embedding_saved import capture_versions, read_embedding_step
+    from modellab.training.runs import RunStore
+    from test_knowledge_retrieval import _saved_encoder
+
+    snapshot_id = snapshot(lab)
+    run_id = _saved_encoder(lab)
+    body = {"snapshot_id": snapshot_id, "query": QUESTION, "run_id": run_id, "step": 1}
+    data = lab.client.post("/api/courses/meaning-scores", json=body).json()
+    saved = lab.app.state.knowledge.store.load("snapshots", snapshot_id)
+    store = RunStore(lab.data_dir)
+    run = store.get(run_id, measure=False)
+    version, = capture_versions(store, run, (1,))
+    encoder = read_embedding_step(store, run, 1, expected_version=version)
+    _, dense = rank_dense(encoder.state.model, encoder.inputs.data.tokeniser, saved.chunks, QUESTION, lambda: None, lambda *_: None)
+    scores = [row.score for row in dense if row.rank is not None]
+    every = data["every_cosine"]
+    assert every["ranked"] == len(scores) > 0
+    assert math.isclose(every["sum"], math.fsum(scores)) and every["lowest"] == min(scores) and every["highest"] == max(scores)
+    assert every["below_zero"] == sum(1 for score in scores if score < 0)
+    assert all(-1 - 1e-6 <= score <= 1 + 1e-6 for score in scores)
+    # A passage's own opening, searched for, points the same way as that passage: cosine 1, up to rounding.
+    same = lab.client.post("/api/courses/meaning-scores", json={**body, "query": saved.chunks[0].text[:200]}).json()
+    assert same["meaning"][0]["position"] == 1 and math.isclose(same["meaning"][0]["score"], 1, abs_tol=1e-5)

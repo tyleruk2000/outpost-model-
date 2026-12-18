@@ -3,13 +3,15 @@
 Nothing here contacts anything outside the lab, and a check only reads.
 """
 
+import math
 from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from modellab.chat.routes import Message, check_conversation, script_with_system
+from modellab.chat.routes import GenerateOptions, Message, check_conversation, prepare_chat, reply_of, reply_steps, script_with_system
+from modellab.datasets.provenance import require_private_training_confirmation
 from modellab.knowledge.dense import rank_dense
 from modellab.knowledge.lexical import B, K1, rank_bm25
 from modellab.knowledge.retrieval import _encoder_source
@@ -129,6 +131,66 @@ def chat_script(body: ScriptRequest, request: Request) -> dict:
             "segments": segments, "unknown_id": tokeniser.unknown_id}
 
 
+REPLY_TOKENS = 40  # the most tokens a course's reply may write: a line of a tiny model's reply
+
+
+class ReplyRequest(ScriptRequest):
+    """A system line and one message for the run to answer, as the lab's chat API lays them out."""
+
+    confirm_private: bool = Field(default=False, strict=True)
+
+
+@router.post("/chat-reply")
+def chat_reply(body: ReplyRequest, request: Request) -> dict:
+    """The run's reply to one message with a system line before it, written at temperature
+    0 (always the likeliest token, so the same input gives the same reply) from its latest
+    saved step: the path the lab's chat API takes (`chat.routes.prepare_chat` with the
+    system line, `reply_steps`, `reply_of`), ending at the first new line or after
+    `REPLY_TOKENS` tokens. A run trained on private data needs `confirm_private`, as its
+    chat does. Writes nothing: the model is only read.
+    """
+    if not body.confirm_private:
+        run = RunStore(request.app.state.data_dir).get(body.run_id, measure=False)
+        require_private_training_confirmation(run.config)
+    options = GenerateOptions(run_id=body.run_id, max_new_tokens=REPLY_TOKENS, temperature=0, seed=0, confirm_private=body.confirm_private)
+    adapter, prompt, ids, _ = prepare_chat(request, options, [Message(role="you", text=body.message)], [body.system])
+    new_ids = [step["token"]["id"] for step in reply_steps(adapter, ids, options)]
+    reply, reply_ids = reply_of(adapter.tokeniser, new_ids)
+    return {"run_id": body.run_id, "prompt": prompt, "reply": reply, "tokens": len(reply_ids),
+            "ended": "line" if len(reply_ids) < len(new_ids) else "limit", "limit": REPLY_TOKENS}
+
+
+class RagRequest(BaseModel):
+    """A saved word search, laid out as the knowledge-base lab's model input."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    search_id: str = Field(pattern="^[0-9a-f]{32}$")
+    confirm_private: bool = False
+
+
+@router.post("/rag-input")
+def rag_input(body: RagRequest, request: Request) -> dict:
+    """The input the knowledge-base lab builds for a model from a saved search: its
+    instructions, the passages the search kept and its question, laid out by
+    `knowledge.prompts.assemble_text`, with the parts it is made of. The text Build model
+    input previews for the same search and passages, read here without a model and not
+    saved. A private snapshot or search needs `confirm_private`, as there.
+    """
+    from types import SimpleNamespace
+
+    from modellab.knowledge.prompts import assemble_text
+    from modellab.knowledge.workflow import _selection
+
+    service = request.app.state.knowledge
+    search = service.store.load("searches", body.search_id)
+    kept = tuple(search.selected_chunk_ids)[:10]
+    _, snapshot, chunks = _selection(service, SimpleNamespace(search_id=body.search_id, selected_chunk_ids=kept, confirm_private=body.confirm_private))
+    text, segments = assemble_text(search.question, chunks)
+    positions = {chunk.id: place for place, chunk in enumerate(snapshot.chunks, 1)}
+    return {"search_id": search.id, "question": search.question, "dataset": snapshot.dataset.name,
+            "passages": [positions[chunk["id"]] for chunk in chunks], "text": text, "segments": segments}
+
+
 TOP_PASSAGES = 5  # how many of the best passages a word search shows, word by word
 
 
@@ -208,6 +270,10 @@ def meaning_scores(body: MeaningScoresRequest, request: Request) -> dict:
         lock.release()
     _, lexical = rank_bm25(snapshot.lexical, snapshot.chunks, body.query, lambda: None, lambda *_: None)
     chunks = {chunk.id: (place, chunk) for place, chunk in enumerate(snapshot.chunks, 1)}
+    # Every passage's cosine, not only the best: what they add up to shows they are not chances.
+    cosines = [row.score for row in dense if row.rank is not None]
+    every = {"ranked": len(cosines), "sum": math.fsum(cosines), "lowest": min(cosines, default=None),
+             "highest": max(cosines, default=None), "below_zero": sum(1 for score in cosines if score < 0)}
     return {"snapshot_id": snapshot.id, "dataset": snapshot.dataset.name, "passages": len(snapshot.chunks),
             "encoder": {"run_id": run.id, "step": body.step, "context": CONTEXT, "dimensions": WIDTH},
-            "meaning": _ranked(dense, chunks), "words": _ranked(lexical, chunks)}
+            "meaning": _ranked(dense, chunks), "words": _ranked(lexical, chunks), "every_cosine": every}

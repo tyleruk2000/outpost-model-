@@ -335,6 +335,17 @@ measuring them with every page and with only the latest page; it reads the recor
 on a fresh copy of the shop that lives only in the request, stops at Confirm order (never
 approved there) and applies a task's check to the state it leaves; nothing is saved and no
 model is called.
+`POST /api/courses/agent-request` runs the browser agent's own loop (`browser_runs.agent`)
+for one task on an unsaved copy of the shop, with a stand-in for the model that asks for
+the task's first scripted action and then for none, and returns the two requests the loop
+sent (every message with its role); no model is called and nothing is saved.
+`POST /api/courses/chat-reply` has a run answer one message with a system line before it,
+at temperature 0, for at most 40 tokens, by the chat API's path (`chat.routes.prepare_chat`,
+`reply_steps`); a run trained on private data needs `confirm_private`, and nothing is saved.
+`POST /api/courses/rag-input` lays a saved word search's question and kept passages out as
+the knowledge-base lab's model input (`knowledge.prompts.assemble_text`) without a model;
+a private snapshot or search needs `confirm_private`. `meaning-scores` also sums every
+passage's cosine (`every_cosine`).
 
 ### Embedding corpus preparation
 

@@ -76,6 +76,68 @@ def agent_loop(body: LoopRequest, request: Request) -> dict:
             "calls": calls, "keep": settings.get("keep") if record["pattern"] != "script" else None}
 
 
+class RequestRequest(BaseModel):
+    """A browser task whose first two model requests to show."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    task_id: str = Field(min_length=1, max_length=40, pattern="^[a-z-]+$")
+
+
+class _StandIn:
+    """Enough of a `browser_runs.Run` for `browser_runs.agent`, kept in memory: in place of a
+    model, its first reply asks for the task's first scripted action, its second asks for
+    nothing, and every request the loop sends is kept. Nothing is saved."""
+
+    def __init__(self, first: tuple[str, dict]):
+        import threading
+
+        self.first, self.sent = first, []
+        self.settings = {"keep": "all", "warn": True, "several": "first"}
+        self.record = {"browser": {"pages": []}, "steps": [], "calls": []}
+        self.lock, self.stop = threading.Lock(), threading.Event()
+
+    def clock(self) -> int:
+        return 0
+
+    def save(self) -> None:
+        pass
+
+    def call(self, role, messages, tools):
+        self.sent.append(messages)
+        self.record["calls"].append({"n": len(self.record["calls"]) + 1})
+        if len(self.sent) > 1:
+            return {"content": ""}
+        tool, arguments = self.first
+        return {"content": "", "tool_calls": [{"function": {"name": tool, "arguments": arguments}}]}
+
+
+class _Unsaved(browser_runs.Session):
+    def save_state(self) -> None:
+        pass
+
+
+@router.post("/agent-request")
+def agent_request(body: RequestRequest) -> dict:
+    """The first two requests the Agents lab's browser agent sends a model for a task, with
+    the Browser agent tab's settings as they start (the warning sentence on, every page
+    sent): the lab's own loop, `browser_runs.agent`, run on a fresh, unsaved copy of the
+    shop with a stand-in for the model whose first reply asks for the task's first
+    scripted action (found as the fixed script finds it) and whose second asks for none.
+    Each request is the list of messages, with their roles, that the loop sends. No model
+    is called and nothing is saved."""
+    task = browser_runs.task(body.task_id)
+    host = browser.Browser(address=task.get("start", "/"))
+    item = task["script"][0]
+    found = next(e for e in host.page.elements if e.number is not None
+                 and e.kind == item["target"]["kind"] and e.text == item["target"]["text"])
+    arguments = {"element": found.number, **({"text": item["text"]} if "text" in item else {})}
+    run = _StandIn((item["tool"], arguments))
+    browser_runs.agent(run, _Unsaved(run, host), task)
+    shown = lambda message: {key: message[key] for key in ("role", "content", "tool_name", "tool_calls") if key in message}
+    return {"task": {"id": task["id"], "title": task["title"], "goal": task["goal"], "start": task.get("start", "/")},
+            "requests": [[shown(message) for message in sent] for sent in run.sent]}
+
+
 Text = Annotated[str, StringConstraints(max_length=200)]
 
 
