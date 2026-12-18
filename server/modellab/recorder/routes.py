@@ -176,9 +176,9 @@ def observed_result(sid: str, tid: str, request: Request):
     return request.app.state.recorder.result(sid, tid)
 
 
-@router.delete("/sessions/{sid}")
-def delete(sid: str, request: Request):
-    return request.app.state.recorder.delete(sid)
+# A saved capture is deleted through the shared preview and confirmation,
+# `/api/deletions/recorder-session/<id>` (deletion_kinds.py), which keeps this router's
+# refusals. The direct DELETE route, which skipped the preview, was removed on 18 December 2026.
 
 
 class FileDownload(StreamingResponse):

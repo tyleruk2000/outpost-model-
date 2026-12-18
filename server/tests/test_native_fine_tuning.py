@@ -1,5 +1,6 @@
 """Real native parent and descendant runs on disposable authored notes."""
 
+from shared_deletion import delete_item
 import asyncio
 import errno
 import hashlib
@@ -293,7 +294,7 @@ def test_real_interrupted_child_matches_uninterrupted_cpu_dropout(tmp_path, monk
             release.set()
         stopped = wait_for_status(lab.client, child_id, "stopped", "failed")
         assert stopped["status"] == "stopped" and stopped["checkpoints"] == [0, 2], stopped
-        parent_delete = lab.client.delete(f"/api/runs/{parent['id']}")
+        parent_delete = delete_item(lab.client, "run", parent['id'])
         assert parent_delete.status_code == 200, parent_delete.json()
 
     # The fresh app must only need the child's full checkpoint, including its own RNG.
@@ -328,7 +329,7 @@ def test_queued_changed_starting_weights_fail_without_first_update(lab, tmp_path
         raw = bytearray(seed.read_bytes())
         raw[len(raw) // 2] ^= 1
         seed.write_bytes(raw)
-        assert lab.client.delete(f"/api/runs/{child_id}").status_code == 409
+        assert delete_item(lab.client, "run", child_id).status_code == 409
         reset = lab.client.get("/api/settings/reset-preview").json()
         assert lab.client.post("/api/settings/reset", json={
             "token": reset["token"], "confirmation": reset["confirmation"],
@@ -360,7 +361,7 @@ def test_stop_at_zero_preserves_true_start_after_parent_disappears(lab, tmp_path
     assert_tensors_equal(zero["model"], source["model"])
     assert zero["optimiser"]["state"] == {}
     assert lab.client.get(f"/api/runs/{child_id}/metrics").json() == {"steps": [], "evals": []}
-    assert lab.client.delete(f"/api/runs/{parent['id']}").status_code == 200
+    assert delete_item(lab.client, "run", parent['id']).status_code == 200
     assert lab.client.post(f"/api/runs/{child_id}/continue", json={"step": 0}).status_code == 403
     response = lab.client.post(f"/api/runs/{child_id}/continue", json={"step": 0, "confirm_private": True})
     assert response.status_code == 200, response.json()
@@ -492,7 +493,7 @@ def test_stopped_queued_child_can_begin_from_its_seed_after_parent_deletion(lab,
         child_id = admit(lab, request, preview)
         stopped = lab.client.post(f"/api/runs/{child_id}/stop").json()
         assert stopped["status"] == "stopped" and stopped["checkpoints"] == []
-        assert lab.client.delete(f"/api/runs/{parent['id']}").status_code == 200
+        assert delete_item(lab.client, "run", parent['id']).status_code == 200
     finally:
         release.set()
     assert wait_for_status(lab.client, blocker["id"], "finished", "failed")["status"] == "finished"

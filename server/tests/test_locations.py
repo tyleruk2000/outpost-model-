@@ -1,4 +1,5 @@
 """Storage locations through the same API and descriptors used by training."""
+from shared_deletion import delete_item
 import threading
 import time
 
@@ -121,7 +122,7 @@ def test_external_weights_train_resume_inspect_and_remain_listed_offline(lab, tm
     assert offline.checkpoint_location_connected is False
     assert offline.checkpoints == [2, 3, 4, 5]
     assert offline in store.list()
-    assert lab.client.delete("/api/runs/" + rid).status_code == 409
+    assert delete_item(lab.client, "run", rid).status_code == 409
     assert not disk.exists()
     (tmp_path / "detached").rename(disk)
     store.delete_snapshots(rid)

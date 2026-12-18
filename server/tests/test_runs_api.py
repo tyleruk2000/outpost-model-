@@ -1,5 +1,6 @@
 """The training worker and the run routes: start, watch, pause, resume, stop, continue."""
 
+from shared_deletion import delete_item
 import asyncio
 import json
 import threading
@@ -263,11 +264,12 @@ def test_the_active_run_and_its_snapshots_cannot_be_deleted(lab):
     wait_for(lambda: get_run(lab.client, run["id"])["step"] >= 2)
     lab.client.post(f"/api/runs/{run['id']}/pause")
 
-    for path in (f"/api/runs/{run['id']}", f"/api/runs/{run['id']}/snapshots"):
-        response = lab.client.delete(path)
+    for kind in ("run", "run-snapshots"):
+        preview = lab.client.get(f"/api/deletions/{kind}/{run['id']}").json()
+        assert preview["blocked"] is True and preview["working"] == "This run is still preparing or training, so its files are in use"
+        response = lab.client.post(f"/api/deletions/{kind}/{run['id']}", json={"token": preview["token"]})
         assert response.status_code == 409
-        error = response.json()["error"]
-        assert error["code"] == "run_in_progress" and run["id"] in error["message"]
+        assert response.json()["error"]["code"] == "deletion_busy"
     assert (lab.data_dir / "runs" / run["id"] / "config.json").is_file()
 
     lab.client.post(f"/api/runs/{run['id']}/stop")
@@ -277,7 +279,7 @@ def test_the_active_run_and_its_snapshots_cannot_be_deleted(lab):
     assert stopped["checkpoints"] == [stopped["step"]]
     assert stopped["snapshots"] == list(range(1, stopped["step"]))
     # Once it has stopped, it can.
-    assert lab.client.delete(f"/api/runs/{run['id']}").status_code == 200
+    assert delete_item(lab.client, "run", run['id']).status_code == 200
     assert not (lab.data_dir / "runs" / run["id"]).exists()
 
 

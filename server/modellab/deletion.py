@@ -27,6 +27,10 @@ removal. The preview itself changes nothing, as the retention plan asks of every
 preview ("Read-only preview never performs recovery or deletion. Startup may reconcile
 an already authorised single intent": docs/superpowers/plans/2026-12-01-checkpoint-retention.md).
 
+A kind whose own removal also reaches outside the data folder (a run's copy in the archive
+folder, its weights on a named location) names that in words (`Kind.elsewhere`); the words
+are shown with the listing and bound by the token, though nothing outside is measured.
+
 The same token functions (`issue`, `check`) also serve the routes that keep their own
 listings (Outpost chat case sets and comparisons). Two removals keep their own stricter
 protocols and do not use this module: "Delete lab data" (`reset_data.py`: a preview whose
@@ -281,10 +285,18 @@ class Kind:
     - `catalogue(state)` optionally lists the records of this kind, for pages that have
       no list of their own.
     - `removed(state, items)` optionally runs after the files are gone (to tell the page).
-    - `delete(state, items)` optionally removes the items in place of `remove`, for a
+    - `delete(state, item_id, items)` optionally removes the items in place of `remove`, for a
       kind that already has its own receipted removal (the tokenisers' `staged_delete`,
       finished at start-up). It runs at the same point: under the same locks, after the
-      same checks, on exactly the listing the token was checked against.
+      same checks, on exactly the listing the token was checked against. It may return a
+      dict of facts about the removal for the page (a recorder capture's
+      `cleanup_pending`), which the confirmation adds to its answer.
+    - `elsewhere(state, item_id)` optionally says, in words, what the deletion also
+      removes outside the lab's data folder (a run's copy in the archive folder, its
+      weights on a named location). Only a kind with its own `delete` can name anything
+      there. The words are shown with the preview and bound by its token, so a change to
+      them makes the preview stale; a deletion whose only files are outside the data
+      folder is still previewed and confirmed.
     - `staging` names every folder (under the data folder) its items are removed from,
       so `sweep` can finish a removal there that was cut short; a `*` part stands for
       every plain folder at that level (`("notes", "*", "snapshots")`).
@@ -297,7 +309,8 @@ class Kind:
     catalogue: Callable[[Any], list[dict]] | None = None
     removed: Callable[[Any, list[Item]], None] | None = None
     staging: tuple[tuple[str, ...], ...] = ()
-    delete: Callable[[Any, list[Item]], None] | None = None
+    delete: Callable[[Any, str, list[Item]], dict | None] | None = None
+    elsewhere: Callable[[Any, str], list[str]] | None = None
 
 
 KINDS: dict[str, Kind] = {}
@@ -318,16 +331,23 @@ def _kind(name: str) -> Kind:
         raise LabError("deletion_unknown_kind", f"The lab has no deletable record kind {name!r}.", status=404) from None
 
 
-def _measured(state: Any, kind: Kind, item_id: str) -> list[Item]:
+def _measured(state: Any, kind: Kind, item_id: str) -> tuple[list[Item], list[str]]:
+    """What one deletion removes inside the data folder, measured now, and outside it, in words."""
     found = []
     for item in kind.listing(state, item_id):
         measured = measure(state.data_dir, item)
         if measured is not None:
             found.append(measured)
-    if not found:
+    outside = [str(words) for words in kind.elsewhere(state, item_id)] if kind.elsewhere else []
+    if not found and not outside:
         raise LabError("deletion_not_found", f"There is no {kind.noun} {item_id!r} to delete.",
                        "Refresh the page to see what is saved now.", status=404)
-    return found
+    return found, outside
+
+
+def _bound(items: list[Item], outside: list[str]) -> list:
+    """What a token is made from: the listing and, when there is any, what goes outside."""
+    return _listing(items) + ([["elsewhere", *outside]] if outside else [])
 
 
 def finish_interrupted(data_dir: Path) -> list[str]:
@@ -343,13 +363,13 @@ def preview(state: Any, name: str, item_id: str) -> dict:
     """List what deleting `item_id` would remove, with sizes and users, and a token.
     Changes nothing."""
     kind = _kind(name)
-    items = _measured(state, kind, item_id)
+    items, outside = _measured(state, kind, item_id)
     working = kind.working(state, item_id)
     users = sorted({user for item in items for user in item.used_by})
     return {"kind": name, "id": item_id, "noun": kind.noun, "items": [item.public() for item in items],
             "files": sum(item.files for item in items), "bytes": sum(item.bytes for item in items),
-            "used_by": users, "working": working, "blocked": bool(users or working),
-            "token": issue(f"{name}/{item_id}", _listing(items)), "expires_in": TOKEN_SECONDS}
+            "elsewhere": outside, "used_by": users, "working": working, "blocked": bool(users or working),
+            "token": issue(f"{name}/{item_id}", _bound(items, outside)), "expires_in": TOKEN_SECONDS}
 
 
 def _stale(kind: Kind) -> LabError:
@@ -366,20 +386,22 @@ def confirm(state: Any, name: str, item_id: str, token: str) -> dict:
         if working:
             raise LabError("deletion_busy", f"{working}, so this {kind.noun} cannot be deleted now.",
                            "Wait for that to finish, then preview the deletion again.", status=409)
-        items = _measured(state, kind, item_id)
-        check(f"{name}/{item_id}", _listing(items), token, _stale(kind))
+        items, outside = _measured(state, kind, item_id)
+        check(f"{name}/{item_id}", _bound(items, outside), token, _stale(kind))
         users = sorted({user for item in items for user in item.used_by})
         if users:
             raise LabError("deletion_in_use", f"This {kind.noun} is evidence that {', '.join(users)} depends on.",
                            "Delete what uses it first, or keep it.", status=409)
+        facts = None
         if kind.delete is not None:
-            kind.delete(state, items)
+            facts = kind.delete(state, item_id, items)
         else:
             remove(state.data_dir, items)
     if kind.removed is not None:
         kind.removed(state, items)
-    return {"deleted": [item.public() for item in items], "files": sum(item.files for item in items),
-            "bytes": sum(item.bytes for item in items), "finished": finished}
+    return {**(facts if isinstance(facts, dict) else {}), "deleted": [item.public() for item in items],
+            "files": sum(item.files for item in items), "bytes": sum(item.bytes for item in items),
+            "elsewhere": outside, "finished": finished}
 
 
 # ---------------------------------------------------------------- routes

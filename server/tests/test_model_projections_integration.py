@@ -1,5 +1,6 @@
 """Real checked CPU checkpoint and snapshot reads through the embedding routes."""
 
+from shared_deletion import delete_item
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from hashlib import sha256
@@ -294,7 +295,7 @@ def test_real_ready_encoding_refuses_saved_revision_replaced_before_final_claim(
 def test_disappeared_run_before_first_read_keeps_safe_missing_run_outcome(lab):
     run_id, _ = authored_run(lab)
     choices = pinned_sources(lab, run_id, (0,))
-    deleted = lab.client.delete(f"/api/runs/{run_id}")
+    deleted = delete_item(lab.client, "run", run_id)
     assert deleted.status_code == 200, deleted.text
     error = wait_for(lab.client, start(lab.client, choices))["error"]
     assert error["code"] == "run_not_found" and error["step"] == 0

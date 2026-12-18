@@ -1,5 +1,6 @@
 """Snapshots (weights only, for exploring), what a run costs on disk, and deleting runs."""
 
+from shared_deletion import delete_item
 import os
 from pathlib import Path
 
@@ -249,7 +250,7 @@ def test_deleting_a_run_removes_its_folder_and_its_adapter(lab, ctx_factory):
     load_adapter(lab.data_dir, run.id, None)
     load_adapter(lab.data_dir, other.id, None)
 
-    response = lab.client.delete(f"/api/runs/{run.id}")
+    response = delete_item(lab.client, "run", run.id)
 
     assert response.status_code == 200, response.json()
     assert not (lab.data_dir / "runs" / run.id).exists()
@@ -258,17 +259,21 @@ def test_deleting_a_run_removes_its_folder_and_its_adapter(lab, ctx_factory):
     # Nothing else was touched.
     assert lab.client.get(f"/api/runs/{other.id}").status_code == 200
     assert [listed["id"] for listed in lab.client.get("/api/runs").json()] == [other.id]
-    assert lab.client.delete(f"/api/runs/{run.id}").status_code == 404
+    assert delete_item(lab.client, "run", run.id).status_code == 404
 
 
 @pytest.mark.parametrize("run_id", ["0123456789ab", "%2e%2e", "ABCDEF012345", "runs"])
 def test_deleting_an_unknown_run_is_not_found(lab, run_id):
-    response = lab.client.delete(f"/api/runs/{run_id}")
-    assert (response.status_code, response.json()["error"]["code"]) == (404, "run_not_found")
+    response = delete_item(lab.client, "run", run_id)
+    # "%2e%2e" reaches no route at all; every other unknown id is not found by the preview.
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] in ({"not_found", "deletion_not_found"} if run_id == "%2e%2e" else {"deletion_not_found"})
     assert lab.data_dir.is_dir()
 
 
-def test_a_run_folder_that_is_a_link_is_unlinked_not_followed(lab, tmp_path):
+def test_a_run_folder_that_is_a_link_is_refused_and_not_followed(lab, tmp_path):
+    """Until 18 December 2026 the link itself was removed; the shared preview refuses any
+    linked record (deletion_not_ours) and leaves both the link and what it points at."""
     outside = tmp_path / "elsewhere"
     run = RunStore(outside).create("gpt", TINY_RUN_CONFIG)
     RunStore(outside).set_status(run.id, "finished")  # not waiting in the queue
@@ -278,9 +283,10 @@ def test_a_run_folder_that_is_a_link_is_unlinked_not_followed(lab, tmp_path):
     link.symlink_to(target, target_is_directory=True)
     assert lab.client.get(f"/api/runs/{run.id}").status_code == 200
 
-    assert lab.client.delete(f"/api/runs/{run.id}").status_code == 200
+    refused = delete_item(lab.client, "run", run.id)
 
-    assert not link.exists() and not link.is_symlink()
+    assert (refused.status_code, refused.json()["error"]["code"]) == (409, "deletion_not_ours")
+    assert link.is_symlink()
     assert (target / "config.json").is_file() and (target / "checkpoints").is_dir()
 
 
@@ -289,16 +295,17 @@ def test_deleting_snapshots_keeps_the_checkpoints(lab, ctx_factory):
     before = lab.client.get(f"/api/runs/{run.id}").json()
     load_adapter(lab.data_dir, run.id, 2)
 
-    response = lab.client.delete(f"/api/runs/{run.id}/snapshots")
+    response = delete_item(lab.client, "run-snapshots", run.id)
 
     assert response.status_code == 200, response.json()
-    after = response.json()
+    assert response.json()["bytes"] > 0
+    after = lab.client.get(f"/api/runs/{run.id}").json()
     assert (after["checkpoints"], after["snapshots"], after["steps_available"]) == ([4], [], [4])
     assert after["disk_bytes"] < before["disk_bytes"]
     assert not (lab.data_dir / "runs" / run.id / "snapshots").exists()
     assert not any(key[0] == run.id for key in registry._adapters)
-    # Deleting them again finds nothing to delete, which is not an error.
-    assert lab.client.delete(f"/api/runs/{run.id}/snapshots").status_code == 200
+    # Nothing is left to delete: the preview says so rather than offering an empty deletion.
+    assert delete_item(lab.client, "run-snapshots", run.id).json()["error"]["code"] == "deletion_not_found"
 
 
 def test_a_failed_delete_leaves_no_run_listed_and_says_what_could_not_be_removed(lab, ctx_factory, monkeypatch):
@@ -313,7 +320,7 @@ def test_a_failed_delete_leaves_no_run_listed_and_says_what_could_not_be_removed
         raise PermissionError(13, "Permission denied", str(Path(path) / "checkpoints" / "step_4.pt"))
 
     monkeypatch.setattr(runs_module.shutil, "rmtree", broken_rmtree)
-    response = lab.client.delete(f"/api/runs/{run.id}")
+    response = delete_item(lab.client, "run", run.id)
 
     assert response.status_code == 500
     error = response.json()["error"]

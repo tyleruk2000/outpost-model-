@@ -1,5 +1,6 @@
 """The run queue: runs train one at a time, and later ones wait their turn."""
 
+from shared_deletion import delete_item
 import shutil
 import threading
 import time
@@ -193,13 +194,13 @@ def test_a_queued_run_cannot_be_deleted_until_it_leaves_the_queue(lab, gate):
     post(lab.client, "active")
     queued = post(lab.client, "queued").json()
 
-    response = lab.client.delete(f"/api/runs/{queued['id']}")
+    response = delete_item(lab.client, "run", queued['id'])
 
     assert response.status_code == 409
     error = response.json()["error"]
-    assert error["code"] == "run_queued" and "queue" in error["message"] and "Stop" in error["hint"]
+    assert error["code"] == "deletion_busy" and "queue" in error["message"]
     lab.client.post(f"/api/runs/{queued['id']}/stop")
-    assert lab.client.delete(f"/api/runs/{queued['id']}").status_code == 200
+    assert delete_item(lab.client, "run", queued['id']).status_code == 200
 
 
 def test_the_queue_is_full_at_its_limit(lab, gate):
@@ -461,7 +462,7 @@ def test_stopping_the_active_run_is_prompt_while_a_hand_over_waits(lab, gate, mo
         assert held.entered.wait(TIMEOUT)
         # Still loading: it is neither running nor started twice.
         assert quickly(lambda: get_run(lab.client, slow["id"]))["status"] == "queued"
-        assert quickly(lambda: lab.client.delete(f"/api/runs/{slow['id']}")).json()["error"]["code"] == "run_queued"
+        assert quickly(lambda: delete_item(lab.client, "run", slow["id"])).json()["error"]["code"] == "deletion_busy"
     finally:
         held.release.set()
     wait_for_status(lab.client, slow["id"], "running")

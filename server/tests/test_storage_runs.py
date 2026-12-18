@@ -81,11 +81,11 @@ def test_an_offline_archive_is_listed_but_cannot_be_opened_or_deleted_even_with_
     listed = lab.client.get("/api/runs").json()[0]
     assert listed["archived"] and listed["archive_connected"] is False and listed["checkpoints"] == [4]
     assert lab.client.get(api + "/metrics").json()["steps"]
-    for response in [inspect(lab, run.id, 4), lab.client.delete(api), lab.client.post(api + "/restore")]:
+    for response in [inspect(lab, run.id, 4), delete_item(lab.client, "run", run.id), lab.client.post(api + "/restore")]:
         assert response.json()["error"]["code"] == "archive_not_connected", response.json()
     assert remote.is_dir() and local.is_dir()
     marker.write_bytes(original)
-    assert lab.client.delete(api).status_code == 200
+    assert delete_item(lab.client, "run", run.id).status_code == 200
     assert not local.exists() and not remote.exists()
 
 
@@ -96,9 +96,14 @@ def test_archived_run_requires_restore_before_training_or_snapshot_deletion(lab,
     api = f"/api/runs/{run.id}"
     transfer(lab, run.id, "archive")
     for response in [lab.client.post(api + "/continue"), lab.client.post(api + "/one-step", json={"step": 4}),
-                     lab.client.post(api + "/one-step", json={}), lab.client.delete(api + "/snapshots")]:
+                     lab.client.post(api + "/one-step", json={})]:
         assert response.status_code == 409 and response.json()["error"]["code"] == "restore_required", response.json()
         assert "restore" in response.json()["error"]["hint"].lower()
+    # The snapshot deletion's preview says why, and its confirmation is refused.
+    preview = lab.client.get(f"/api/deletions/run-snapshots/{run.id}").json()
+    assert preview["elsewhere"] == ["1 snapshot file in the archive folder"] and "restore" in preview["working"]
+    response = delete_item(lab.client, "run-snapshots", run.id)
+    assert response.status_code == 409 and response.json()["error"]["code"] == "deletion_busy", response.json()
     assert store.get(run.id).status == "stopped" and store.get(run.id).snapshots == [2]
 
 
@@ -149,7 +154,7 @@ def test_file_archived_between_selecting_and_opening_its_path_is_still_readable(
 
 
 def test_a_transfer_reserves_the_run_before_returning_to_the_browser(lab, archive, ctx_factory, monkeypatch):
-    run = trained_run(lab, ctx_factory)
+    run = trained_run(lab, ctx_factory, snapshot_interval=2)
     store = RunStore(lab.data_dir)
     store.set_status(run.id, "stopped")
     api = f"/api/runs/{run.id}"
@@ -168,7 +173,7 @@ def test_a_transfer_reserves_the_run_before_returning_to_the_browser(lab, archiv
     try:
         assert copying.wait(10)
         for response in [lab.client.post(api + "/continue"), lab.client.post(api + "/one-step", json={}),
-                         lab.client.delete(api + "/snapshots"), lab.client.delete(api),
+                         delete_item(lab.client, "run-snapshots", run.id), delete_item(lab.client, "run", run.id),
                          lab.client.post(api + "/archive")]:
             assert response.status_code == 409 and response.json()["error"]["code"] == "storage_busy", response.json()
         assert inspect(lab, run.id, 4).status_code == 200
@@ -188,12 +193,15 @@ def test_cleanup_and_deletion_do_not_follow_linked_run_folders(lab, tmp_path):
     store.root.mkdir(exist_ok=True)
     (store.root / run.id).symlink_to(external.root / run.id, target_is_directory=True)
     assert store.clear_temporary_files() == []
-    assert lab.client.delete(f"/api/runs/{run.id}/snapshots").status_code == 409
-    assert lab.client.delete(f"/api/runs/{run.id}").status_code == 200
+    assert delete_item(lab.client, "run-snapshots", run.id).status_code == 409
+    # The shared preview refuses a linked run folder (deletion_not_ours) and leaves the link.
+    refused = delete_item(lab.client, "run", run.id)
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "deletion_not_ours"
+    (store.root / run.id).unlink()
     store.root.rmdir()
     store.root.symlink_to(external.root, target_is_directory=True)
     assert store.clear_temporary_files() == []
-    assert lab.client.delete(f"/api/runs/{run.id}").status_code == 409
+    assert delete_item(lab.client, "run", run.id).status_code == 409
     assert outside.read_bytes() == b"other files" and (external.root / run.id / "config.json").exists()
 
 

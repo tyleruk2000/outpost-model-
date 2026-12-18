@@ -1,4 +1,5 @@
 """An interrupted removal is settled at start-up for a snapshot only, and waits for the person for a full checkpoint."""
+from shared_deletion import delete_item
 import hashlib
 
 import pytest
@@ -278,8 +279,8 @@ def test_a_run_with_an_interrupted_removal_cannot_be_deleted(managed_root, tmp_p
         _, token = retention_confirmation.propose(managed_root, run_id, POLICY)
         interrupt(worker, run_id, token, monkeypatch, retention_retire, "_write_intent")
         before = digests(managed_root)
-        for path in (f"/api/runs/{run_id}", f"/api/runs/{run_id}/snapshots"):
-            refused = lab.client.delete(path)
+        for kind in ("run", "run-snapshots"):
+            refused = delete_item(lab.client, kind, run_id)
             assert refused.status_code == 409, refused.text
             assert refused.json()["error"]["code"] == "retention_retirement_pending"
             assert "interrupted" in refused.json()["error"]["message"]
@@ -287,5 +288,5 @@ def test_a_run_with_an_interrupted_removal_cannot_be_deleted(managed_root, tmp_p
         # Once the interrupted removal is finished, the run can be deleted.
         assert lab.client.post(f"/api/runs/{run_id}/retention/settle", json={}).json() == {"settled": True,
                                                                                          "restored": False}
-        assert lab.client.delete(f"/api/runs/{run_id}").status_code == 200
+        assert delete_item(lab.client, "run", run_id).status_code == 200
         assert not local.exists()

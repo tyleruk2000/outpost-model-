@@ -1,4 +1,5 @@
 """Exercise actual selected versions and retirement on disposable managed roots."""
+from shared_deletion import delete_item
 import shutil
 
 import pytest
@@ -213,7 +214,7 @@ def test_actual_generation_keeps_the_selected_snapshot_live_until_the_stream_end
         assert response.status_code == 200, response.text
         assert attempts == ["checkpoint_in_use"] and snapshot.exists()
         assert '"error":' not in response.text
-        deleted = lab.client.delete(f"/api/runs/{run_id}/snapshots")
+        deleted = delete_item(lab.client, "run-snapshots", run_id)
         assert deleted.status_code == 200, deleted.text
         assert not snapshot.exists()
 
@@ -231,12 +232,12 @@ def test_ready_native_frequency_result_protects_snapshot_through_consumption(man
         ticket = start(lab, {"run_id": run_id, "step": 12, "format": "snapshot",
                              "expected_revision": revision, "confirm_private": True})
         wait(lab, ticket)
-        removed = lab.client.delete(f"/api/runs/{run_id}/snapshots")
+        removed = delete_item(lab.client, "run-snapshots", run_id)
         assert removed.status_code == 409 and removed.json()["error"]["code"] == "checkpoint_in_use", removed.text
         assert snapshot.is_file()
         result = post(lab, "result", ticket)
         assert result["source"]["format"] == "snapshot" and result["source"]["revision"] == revision
-        removed = lab.client.delete(f"/api/runs/{run_id}/snapshots")
+        removed = delete_item(lab.client, "run-snapshots", run_id)
         assert removed.status_code == 200, removed.text
         assert not snapshot.exists()
 
@@ -326,7 +327,7 @@ def test_browser_protection_is_tab_bound_and_defers_automatic_retirement(managed
         with lab.app.state.worker._host.active():
             store.discard_snapshot(run_id, 12, defer_when_protected=True)
         assert snapshot.is_file()
-        removed = lab.client.delete(f"/api/runs/{run_id}/snapshots")
+        removed = delete_item(lab.client, "run-snapshots", run_id)
         assert removed.status_code == 200, removed.text
         assert not snapshot.exists() and store.checkpoint_path(run_id, 12).is_file()
         assert lab.client.post("/api/saved-source-protection/renew", json=renew).status_code == 409
