@@ -396,9 +396,9 @@ def _read_waiting_for_a_reader(options: dict, check_stop) -> dict:
             if delay is None:
                 waited = sum(BUSY_RETRY_SECONDS)
                 raise LabError("knowledge_read_busy",
-                               "Two other requests are reading dataset text, such as a search or a sample, "
-                               f"and neither finished in the {waited:g} seconds this waited.",
-                               "Preview again when they finish.", 409) from None
+                               "Both of the lab's dataset readers were still busy (with a search or a sample, "
+                               f"for example) after waiting {waited:g} seconds.",
+                               "Try again when they finish.", 409) from None
             check_stop()
             time.sleep(delay)
             check_stop()

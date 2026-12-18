@@ -300,4 +300,8 @@ def test_a_preview_still_refused_after_its_waits_says_what_is_busy(lab, monkeypa
     assert response.status_code == 409
     error = response.json()["error"]
     assert error["code"] == "knowledge_read_busy"
-    assert "Preview again" in error["hint"]
+    # Each try found both readers busy; they need not be the same two reads all along,
+    # and a save (prepare) meets the same refusal, so the words claim neither.
+    assert error["message"] == ("Both of the lab's dataset readers were still busy (with a search or a sample, "
+                                "for example) after waiting 0.02 seconds.")
+    assert error["hint"] == "Try again when they finish."
