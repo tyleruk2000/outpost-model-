@@ -238,6 +238,7 @@ function Session({ pair, architecture, initialView = "prediction", read = observ
           </label>}
         </Explained>}
       </div>
+      {kind !== "prediction" && <p>Positions, layers and heads count from 0, as the saved weights name them: layer 0 is <code>blocks.0</code>.</p>}
       {!recorded && <Explained id="microscope.prompt.suffix">
         {control => <div>
           <label className="prompt-option">

@@ -216,6 +216,7 @@ it("selects an actual attention connection without retagging the lookup, then re
   const read = vi.fn<ObservePrompt>().mockResolvedValue(observation);
   panel(read);
   fireEvent.change(screen.getByRole("combobox", { name: "What to inspect" }), { target: { value: "attention" } });
+  expect(screen.getByText(/Positions, layers and heads count from 0/)).toHaveTextContent("layer 0 is blocks.0");
   await submit();
   const matrix = screen.getByRole("table", { name: "Saved step attention percentages" });
   const connection = within(matrix).getByRole("button", { name: /Query 1.*Key 0/i });
