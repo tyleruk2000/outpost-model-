@@ -13,7 +13,8 @@ import { ErrorState, Loading } from "../../../components/StateViews";
 import { allTokens, contextLength, oddsOfIds } from "../labData";
 import { chancesAt, OddsBars, savedAt, shownToken } from "./Odds";
 
-interface Turn { read: number; chances: Candidate[]; picked: Candidate }
+/** `sent`: the tokens so far; `read`: how many of the last of them the model read, its context at most. */
+interface Turn { sent: number; read: number; chances: Candidate[]; picked: Candidate }
 
 export function LoopWidget({ run, starter, turns, onRan }: { run: RunInfo; starter: string; turns: number; onRan: () => void }) {
   const start = useQuery({ queryKey: ["courses", "loop-start", run.id, starter] as const, queryFn: ({ signal }) => allTokens(run, starter, signal), staleTime: Infinity, retry: false });
@@ -30,7 +31,7 @@ function Turns({ run, starter, first, turns, onRan }: { run: RunInfo; starter: s
       const result = await oddsOfIds(run, ids);
       const chances = chancesAt(result, 1);
       if (!chances[0]) throw new Error("Your model gave no chances for this text.");
-      return { read: result.tokens.length, chances, picked: chances[0] } satisfies Turn;
+      return { sent: ids.length, read: result.tokens.length, chances, picked: chances[0] } satisfies Turn;
     },
     onSuccess: next => { setDone(list => [...list, next]); if (done.length + 1 >= turns) onRan(); },
   });
@@ -50,7 +51,8 @@ function Turns({ run, starter, first, turns, onRan }: { run: RunInfo; starter: s
     {turn.isError && <ErrorState error={turn.error} retry={() => turn.mutate()} />}
     {last && <div role="status">
       <ol className="course-feedback__list" aria-label="The parts of the last turn">
-        <li>Run the tokens so far through the model: it read {last.read} token{last.read === 1 ? "" : "s"}{last.read >= contextLength(run) ? `, its whole context of ${contextLength(run)}` : ""}.</li>
+        <li>Run the tokens so far through the model: it read {last.read} token{last.read === 1 ? "" : "s"}{last.read >= contextLength(run) ? `, its whole context of ${contextLength(run)}` : ""}{last.sent > last.read
+          ? `; the first ${last.sent - last.read} token${last.sent - last.read === 1 ? " of the text no longer fits" : "s of the text no longer fit"}, so the model did not read ${last.sent - last.read === 1 ? "it" : "them"}` : ""}.</li>
         <li>Turn the scores into chances: its five likeliest are below.</li>
         <li>Pick one token: at temperature 0, always the likeliest, {shownToken(last.picked.text)}.</li>
         <li>Add it to the end and go round again: the text above now ends with it.</li>

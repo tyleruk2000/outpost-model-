@@ -57,9 +57,9 @@ describe("drawing tokens in proportion to their chances", () => {
     // Every token listed, but the chances, rounded, add up to 0.61: no draw may go to a row that is not there.
     lab({ "POST /api/inspect": { body: { tokens: [{ id: 75, text: "K" }], arch: { vocab_size: 3, block_size: 64 }, truncated: false, unknown: [], position: 0, odds: { raw: candidates, adjusted: candidates } } } });
     open(`${WRITES}/sampling?step=1`);
-    const user = userEvent.setup();
-    for (let press = 0; press < 3; press += 1) await user.click(await screen.findByRole("button", { name: press === 0 ? "Draw 100 tokens" : "Draw 100 more" }));
-    expect(await screen.findByText(/^Draw 3: /)).toBeVisible();
+    // With the old leftover, each draw had a 39% chance of the missing row: one press of 100 shows it.
+    await userEvent.click(await screen.findByRole("button", { name: "Draw 100 tokens" }));
+    expect(await screen.findByText(/^Draw 1: /)).toBeVisible();
     expect(screen.queryByText(/went to the other tokens together/)).toBeNull();
     expect(screen.queryByText(/the other 0/)).toBeNull();
   });
@@ -101,6 +101,25 @@ describe("the writing loop, turn by turn", () => {
     expect(sent).toEqual([[75, 76, 77], [75, 76, 77, 270]]);
     expect(screen.getByText("“Keep the water dark and”")).toBeVisible();
     expectEveryControlExplained();
+  });
+});
+
+describe("the writing loop past the model's context", () => {
+  it("says the start of the text no longer fits once it is longer than the context", async () => {
+    const small = { ...FAKE_RUN, config: { ...FAKE_RUN.config, block_size: 3 } };
+    lab({
+      "/api/runs": { body: [small] },
+      [`POST /api/runs/${FAKE_RUN.id}/encode`]: { body: { tokens: [{ id: 75, text: "Keep" }, { id: 76, text: " the" }, { id: 77, text: " water" }], unknown: [] } },
+      // The lab cuts what it reads to the last 3 tokens, as generation does.
+      "POST /api/inspect": init => ({ body: { tokens: (JSON.parse(String(init!.body)).ids as number[]).slice(-3).map(id => ({ id, text: "?" })), arch: { vocab_size: 300, block_size: 3 },
+        truncated: false, unknown: [], position: 0, odds: { raw: [{ id: 270, text: " dark", logit: 2, prob: 0.5 }], adjusted: [] } } }),
+    });
+    open(`${WRITES}/sampling?step=6`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Take one turn" }));
+    expect(await screen.findByText("Run the tokens so far through the model: it read 3 tokens, its whole context of 3.")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Take another turn" }));
+    expect(await screen.findByText("Run the tokens so far through the model: it read 3 tokens, its whole context of 3; the first 1 token of the text no longer fits, so the model did not read it.")).toBeVisible();
   });
 });
 

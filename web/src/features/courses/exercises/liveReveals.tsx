@@ -156,7 +156,7 @@ export function liveRevealView(data: LiveReveal, picked: Option | undefined, why
         title: `${verdict(picked, picked ? picked.right !== isOne : false)}your ${every.ranked.toLocaleString("en-GB")} passages' cosines add up to ${three(every.sum)}`,
         body: <>{chose}
           <p>For “{data.query}”, your encoder gave {every.ranked === data.scores.passages ? `every one of your ${every.ranked.toLocaleString("en-GB")} passages` : `${every.ranked.toLocaleString("en-GB")} of your ${data.scores.passages.toLocaleString("en-GB")} passages`} a cosine: the highest {every.highest === null ? "?" : three(every.highest)}, the lowest {every.lowest === null ? "?" : three(every.lowest)}{every.below_zero > 0 ? `, and ${every.below_zero.toLocaleString("en-GB")} below 0, which no chance can be` : ""}. Added up, they make {three(every.sum)}.</p>
-          <p>Chances for the same question would each be between 0 and 1 and add up to exactly 1. Cosines measure only how alike two directions are, so a 0.65 says the passage ranks above one with 0.4 in this search, not how likely it is to answer.</p>
+          <p>Chances, one for each passage, would each be between 0 and 1 and add up to exactly 1. Cosines measure only how alike two directions are, so a 0.65 says the passage ranks above one with 0.4 in this search, not how likely it is to answer.</p>
           <p className="course-feedback__source">Searched just now by meaning with your scratch encoder (run {data.scores.encoder.run_id}, saved update {data.scores.encoder.step}) on your snapshot of “{data.scores.dataset}”, {data.scores.passages.toLocaleString("en-GB")} passages. Nothing is saved.</p>
           {picked && <p>{why}</p>}
         </>,

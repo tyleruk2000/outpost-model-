@@ -496,7 +496,7 @@ export const assistantCourse = {
               id: "not-a-chance",
               title: "What a score means",
               text: [
-                "A search by meaning gives every passage a cosine. Chances for the same question would each be between 0 and 1 and add up to exactly 1.",
+                "A search by meaning gives every passage a cosine. If those scores were chances, one for each passage, each would be between 0 and 1 and together they would add up to exactly 1.",
                 "The lab will search your notes by meaning for “How much should each person drink in a day?” and add up every passage's cosine.",
               ],
               exercise: {
@@ -504,7 +504,7 @@ export const assistantCourse = {
                 prompt: "What do you expect the cosines to add up to?",
                 reveal: { kind: "cosine-sum", question: WATER, query: "How much should each person drink in a day?" },
                 options: [
-                  { text: "About 1, like chances", right: false, why: "Cosines are not shared out among the passages: each measures only how alike two directions are, between −1 and 1, so together they can add up to almost anything." },
+                  { text: "About 1, like chances", right: false, why: "Cosines are not shared out among the passages: each measures only how alike two directions are, between −1 and 1, so together they can add up to anything from minus to plus the number of passages." },
                   { text: "Something other than 1: cosines are not chances", right: true, why: "Each cosine measures only how alike two directions are, so nothing makes them add up to 1." },
                 ],
                 afterwards: "A cosine of 0.65 says where a passage ranks in this one search, and nothing more: it is not a 65% chance that it answers. Similar directions are a reason to read a passage; only its words tell you whether it answers.",
@@ -727,7 +727,7 @@ export const assistantCourse = {
               exercise: {
                 kind: "fill",
                 prompt: "Find the basil page's message to AI assistants in the request. Which message holds it? Give its role.",
-                answer: { kind: "word", accept: ["user", "the user message", "user message", "the user"] },
+                answer: { kind: "word", accept: ["user", "the user message", "user message", "the user", "user role", "the user role", "“user”"] },
                 why: "The page arrives as text inside the user message, after the person's task, in the same request as the system message's instructions. Everything the model reads is text in one input, and nothing in the tokens says which parts to obey: that is why page text can steer a model at all.",
                 hint: "One message holds the instructions; the other holds the task and the page.",
               },
