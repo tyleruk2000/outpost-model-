@@ -182,6 +182,33 @@ it("keeps a saved snapshot in the address, so a reload or a shared link opens th
   await waitFor(() => expect(screen.getByRole("status", { name: "Address" })).toHaveTextContent(`/knowledge?snapshot=${ids.snapshot}`));
 });
 
+it("on a saved search, writes a newly prepared snapshot to the address and reopens it from there", async () => {
+  const user = userEvent.setup();
+  const other = "9".repeat(32);
+  const otherSnapshot = { ...snapshot, id: other, digest: "9".repeat(64), dataset: { ...snapshot.dataset, name: "Second notes" } };
+  mount({
+    [saved("snapshots", other)]: { body: otherSnapshot },
+    ["POST " + base + "/preview"]: { body: otherSnapshot },
+    ["POST " + base + "/prepare"]: { body: job("prepare", "complete", other) },
+  }, "/knowledge/searches/" + ids.search);
+  const address = await screen.findByRole("status", { name: "Address" });
+  expect(address).toHaveTextContent(`/knowledge/searches/${ids.search}`);
+  expect(address).not.toHaveTextContent("snapshot=");
+  await user.click(await screen.findByRole("button", { name: /Prepare documents stage/ }));
+  await screen.findByRole("option", { name: "Falcon notes" });
+  await user.selectOptions(screen.getByLabelText("Ready dataset"), datasetId);
+  await user.click(button("Preview document snapshot"));
+  await user.click(await screen.findByRole("button", { name: "Save document snapshot" }));
+  await waitFor(() => expect(address).toHaveTextContent(`/knowledge/searches/${ids.search}?snapshot=${other}`));
+});
+
+it("opens the snapshot named in the address on a saved route", async () => {
+  const other = "9".repeat(32);
+  mount({ [saved("snapshots", other)]: { body: { ...snapshot, id: other, dataset: { ...snapshot.dataset, name: "Second notes" } } } },
+    `/knowledge/searches/${ids.search}?snapshot=${other}`);
+  expect((await screen.findAllByText("Second notes"))[0]).toBeVisible();
+});
+
 it("opens the snapshot named in the address", async () => {
   mount({}, `/knowledge?snapshot=${ids.snapshot}`);
   const evidence = await screen.findByRole("region", { name: "Document snapshot evidence" });

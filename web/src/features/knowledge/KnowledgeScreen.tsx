@@ -62,7 +62,7 @@ function Saved({ collection }: { collection: Collection }) {
   const initialSearch = collection === "searches" ? query.data as SearchReceipt : search.data;
   const snapshotId = collection === "snapshots" ? id : initialSearch?.snapshot_id ?? comparison?.snapshot_id;
   return <Workspace key={id} initialSnapshot={snapshotId} initialSearch={initialSearch} initialComparison={comparison}
-    initialStage={collection === "comparisons" ? 3 : collection === "searches" ? 1 : 0} />;
+    initialStage={collection === "comparisons" ? 3 : collection === "searches" ? 1 : 0} keepInAddress />;
 }
 
 const initialSetup = (search?: SearchReceipt): SearchSetup => ({
@@ -73,7 +73,8 @@ const matchesSearch = (search: SearchReceipt, setup: SearchSetup) => search.ques
   search.top_k === Number(setup.topK) && JSON.stringify(promptSearch(search)) === JSON.stringify(setup.retrieval);
 
 function Workspace({ initialSnapshot, initialSearch, initialComparison, initialStage = 0, keepInAddress = false }: {
-  /** On the lab's own page, the chosen snapshot is kept as `?snapshot=` so a reload or a link reopens it. */
+  /** The chosen snapshot is kept as `?snapshot=` so a reload or a link reopens it: on the lab's own page always,
+   * on a saved-evidence page when it is not the snapshot that evidence was made from. */
   keepInAddress?: boolean;
   initialSnapshot?: string | undefined; initialSearch?: SearchReceipt | undefined;
   initialComparison?: Comparison | undefined; initialStage?: Stage;
@@ -89,8 +90,8 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
   const [level, selectLevel] = useState<Level>("Beginner");
 
   const [model, setModel] = useState<Model | null>(initialComparison?.preview.model ?? null);
-  const [snapshotId, setSnapshot] = useState(() => initialSnapshot ??
-    (keepInAddress && evidenceId(params.get("snapshot") ?? "") ? params.get("snapshot")! : ""));
+  const [snapshotId, setSnapshot] = useState(() =>
+    (keepInAddress && evidenceId(params.get("snapshot") ?? "") ? params.get("snapshot")! : initialSnapshot ?? ""));
   const [searchId, setSearch] = useState(initialSearch?.id ?? "");
   const [comparisonId, setComparison] = useState(initialComparison?.id ?? "");
   const [chosen, setChosen] = useState<{ search: string; ids: string[] } | null>(initialComparison?.preview.mode === "with_without" && initialSearch
@@ -151,13 +152,15 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
   }, [client, work.query.data]);
 
   useEffect(() => {
-    if (!keepInAddress || (params.get("snapshot") ?? "") === snapshotId) return;
+    // A saved page's own snapshot needs no parameter: its address already names it.
+    const wanted = snapshotId === initialSnapshot ? "" : snapshotId;
+    if (!keepInAddress || (params.get("snapshot") ?? "") === wanted) return;
     setParams(old => {
       const next = new URLSearchParams(old);
-      if (snapshotId) next.set("snapshot", snapshotId); else next.delete("snapshot");
+      if (wanted) next.set("snapshot", wanted); else next.delete("snapshot");
       return next;
     }, { replace: true });
-  }, [keepInAddress, params, setParams, snapshotId]);
+  }, [keepInAddress, initialSnapshot, params, setParams, snapshotId]);
 
   useEffect(() => {
     if (stage === 1 && focusPassage && passageHeading.current) {
