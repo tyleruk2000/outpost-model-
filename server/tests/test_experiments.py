@@ -98,6 +98,20 @@ def test_every_entry_has_a_check():
     assert all(entry["measured"]["check"] is not None for entry in experiments.CATALOGUE)
 
 
+def test_every_number_against_another_says_which_run_is_which():
+    """'2.26 against 1.89' alone does not say which is the changed model: a sentence that
+    sets two numbers against each other names the variant or the baseline (or says which
+    one is with or without the change)."""
+    import re
+
+    pair = re.compile(r"\d[\d.,%]*\)? against [\d(]")
+    for entry in experiments.CATALOGUE:
+        for text in (entry["look_for"], entry["measured"]["summary"]):
+            for sentence in re.split(r"(?<=[.;])\s+", text):
+                if pair.search(sentence):
+                    assert re.search(r"variant|baseline|with|run", sentence), (entry["id"], sentence)
+
+
 def test_every_measured_number_is_the_saved_runs():
     """The catalogue's numbers are the mean, lowest and highest of the runs saved in
     docs/experiments-results.json, recomputed the way the calibration script does."""

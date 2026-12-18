@@ -113,11 +113,11 @@ function checksOf(measured: Measured): MeasuredCheck[] {
   return measured.check === null ? [] : Array.isArray(measured.check) ? measured.check : [measured.check];
 }
 
-/** What a check's numbers were in this pair: "2.300 against 1.900" (variant against baseline). */
+/** What a check's numbers were in this pair, naming which run is the changed one. */
 function checkNumbers(check: MeasuredCheck, baseline: number | null, variant: number | null): string {
-  if (check.op === "baseline_above") return `the baseline's is ${formatLoss(baseline as number)}`;
-  if (check.op === "variant_above") return `the variant's is ${formatLoss(variant as number)}`;
-  return `${formatLoss(variant as number)} against ${formatLoss(baseline as number)}`;
+  if (check.op === "baseline_above") return `your baseline's is ${formatLoss(baseline as number)}`;
+  if (check.op === "variant_above") return `your variant's is ${formatLoss(variant as number)}`;
+  return `your variant's ${formatLoss(variant as number)} against your baseline's ${formatLoss(baseline as number)}`;
 }
 
 function datasetOf(run: RunInfo): string {

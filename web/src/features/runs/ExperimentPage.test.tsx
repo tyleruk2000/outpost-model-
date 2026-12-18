@@ -126,7 +126,7 @@ describe("Experiment page", () => {
     expect(cells).toContain("2.300");
     // The check that held in all three seeds, and whether it holds for these two.
     expect(result).toHaveTextContent("the variant's final validation loss was more than 0.2 above the baseline's");
-    expect(result).toHaveTextContent("In your two runs it holds: 2.300 against 1.900.");
+    expect(result).toHaveTextContent("In your two runs it holds: your variant's 2.300 against your baseline's 1.900.");
     // The comparison is the compare view below, for these two runs.
     expect(screen.getByRole("table", { name: "Settings that differ" })).toHaveTextContent("No MLP");
   });
@@ -154,7 +154,7 @@ describe("Experiment page", () => {
     // Judged as the calibration judges a run that broke down: its evaluations before the break.
     const result = await screen.findByRole("region", { name: "Your result beside the measured one" });
     expect(result).toHaveTextContent("The variant broke down at step 40.");
-    await waitFor(() => expect(result).toHaveTextContent("In your two runs it holds: 2.300 against 1.900."));
+    await waitFor(() => expect(result).toHaveTextContent("In your two runs it holds: your variant's 2.300 against your baseline's 1.900."));
   });
 
   it("counts a number a broken-down run never reached as infinitely high, as the calibration does", async () => {
@@ -164,7 +164,7 @@ describe("Experiment page", () => {
     renderPage();
     const result = await screen.findByRole("region", { name: "Your result beside the measured one" });
     await waitFor(() => expect(result).toHaveTextContent("No evaluation (∞ in the calibration check)"));
-    expect(result).toHaveTextContent("In your two runs it holds: ∞ against 1.900.");
+    expect(result).toHaveTextContent("In your two runs it holds: your variant's ∞ against your baseline's 1.900.");
   });
 
   it.each([{ steps: [] }, { steps: [{ step: 1, loss: 4 }] }])("explains the zero rise convention with fewer than two recorded losses ($steps)", async ({ steps }) => {
@@ -181,7 +181,7 @@ describe("Experiment page", () => {
     }));
     renderPage();
     const result = await screen.findByRole("region", { name: "Your result beside the measured one" });
-    await waitFor(() => expect(result).toHaveTextContent("In your two runs it does not hold: the variant's is 0.000."));
+    await waitFor(() => expect(result).toHaveTextContent("In your two runs it does not hold: your variant's is 0.000."));
     const convention = steps.length === 0 ? "0.000 by convention (no step losses)" : "0.000 by convention (one step loss)";
     expect(within(result).getAllByText(convention)).toHaveLength(2);
   });
