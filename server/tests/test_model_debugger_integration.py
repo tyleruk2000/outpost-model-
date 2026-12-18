@@ -45,6 +45,32 @@ def terminal(lab, ticket):
     return result
 
 
+@pytest.fixture
+def reuse_identical_captures(monkeypatch):
+    """Within one test, start a real capture child once per distinct packet and archive.
+
+    For a test that captures the same saved step again and again to check what the
+    parent does around the capture (a moved placement file, a drive going away), not
+    the capture itself. The child is a pure function of its packet and archive bytes:
+    `test_model_debugger_capture.test_an_identical_packet_recaptures_the_same_frozen_bytes`
+    checks that two children give identical bytes. Everything around the call (the
+    lab's checks before and after it, `check_stop`) still runs. A copied data folder
+    gives the checkpoint a new revision, so copies never share a capture.
+    """
+    from modellab.inspect import model_debugger_host as host
+
+    actual, captures = host.capture_in_child, {}
+
+    def capture(packet, archive, *, check_stop=lambda: None, **options):
+        key = (packet.model_dump_json(), hashlib.sha256(archive).hexdigest())
+        if key not in captures:
+            captures[key] = actual(packet, archive, check_stop=check_stop, **options)
+        check_stop()
+        return captures[key]
+
+    monkeypatch.setattr(host, "capture_in_child", capture)
+
+
 def exact_packet(folder, request, *, epoch=None):
     source = request["source"]
     path = RunStore(folder).checkpoint_path(source["run_id"], source["step"])
@@ -325,7 +351,7 @@ def test_live_dropout_training_with_child_matches_uninterrupted_control(native_r
               f"capture and training={capture_seconds:.3f}")
 
 
-def test_named_token_placement_is_pinned_and_disconnect_releases_the_slot(lab, tmp_path):
+def test_named_token_placement_is_pinned_and_disconnect_releases_the_slot(lab, reuse_identical_captures, tmp_path):
     from test_data_locations import location
     from test_model_targets import make_run
 
