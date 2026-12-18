@@ -240,7 +240,7 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
     {reviewed && <section className="kb-panel" aria-label="Reviewed model input">
       <div className="kb-head"><h2>Reviewed model input</h2><span>{reviewed.generation.max_new_tokens} new tokens per answer</span></div>
       {reviewed.output_lowered_from != null && <p className="note">The default for this model is {reviewed.output_lowered_from} new tokens (a quarter of its context, at most 256).
-        At {reviewed.output_lowered_from} this experiment would pass the lab's limit of 600 million estimated multiply-adds, so the lab used {reviewed.generation.max_new_tokens}, the most that fits.
+        At {reviewed.output_lowered_from} this experiment would pass the lab's limit of 600 million estimated multiply-adds, so the lab lowered it to {reviewed.generation.max_new_tokens}, which fits.
         Enter a New token budget to choose your own.</p>}
       <PromptEvidence key={reviewed.digest} preview={reviewed} level={level} inspected={inspected} search={search} onInspect={onInspect} />
     </section>}

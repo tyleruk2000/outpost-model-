@@ -113,8 +113,11 @@ def _prepare(manifest, frozen, model, question, chunks, settings, policy, mode):
     lowered_from = None
     if settings.max_new_tokens is None and estimated > MAX_WORK_MACS and output > 1:
         # The default (a quarter of the context) is a convenience, not a request: a Tiny
-        # run with a 128-token context and two arms passes the limit at 32 tokens. Take
-        # the largest default that fits instead, and say so in the preview.
+        # run with a 128-token context and two arms can pass the limit at 32 tokens. Take
+        # a default that fits instead, and say so in the preview. The search halves the
+        # range; with Keep input through output a smaller reply can let a passage back
+        # in, so the estimate is not monotonic and the result is not always the largest
+        # budget that fits (the page does not claim it is).
         low, high = 1, output - 1
         while low < high:
             middle = (low + high + 1) // 2

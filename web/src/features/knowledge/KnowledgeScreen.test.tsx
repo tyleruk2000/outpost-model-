@@ -467,7 +467,7 @@ it("keeps a no-match search and requires choosing model-only deliberately", asyn
   await user.selectOptions(screen.getByLabelText("Answer experiment"), "model_only");
   await user.click(button("Preview model input"));
   const reviewed = await screen.findByRole("region", { name: "Reviewed model input" });
-  expect(reviewed).toHaveTextContent("The default for this model is 32 new tokens (a quarter of its context, at most 256). At 32 this experiment would pass the lab's limit of 600 million estimated multiply-adds, so the lab used 16, the most that fits. Enter a New token budget to choose your own.");
+  expect(reviewed).toHaveTextContent("The default for this model is 32 new tokens (a quarter of its context, at most 256). At 32 this experiment would pass the lab's limit of 600 million estimated multiply-adds, so the lab lowered it to 16, which fits. Enter a New token budget to choose your own.");
   const call = net.mock.calls.find(([url]) => url === base + "/prompt-preview");
   expect(requestBody(call?.[1])).toMatchObject({ mode: "model_only", selected_chunk_ids: [] });
 });
