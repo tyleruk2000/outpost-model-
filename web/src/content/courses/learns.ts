@@ -199,24 +199,17 @@ export const learnsCourse = {
               title: "Many predictions per update",
               text: [
                 "Each update takes a batch: a few windows of training text. In every window, each position predicts the token that follows it, and the text says what that token really was.",
+                "The short training run uses batches of 4 windows of 64 tokens; a run of your own uses the batch size and context length you gave it. Here are your run's.",
               ],
               terms: [["batch", "Batch"]],
               facts: ["training_lesson_batch_size", "tiny_context"],
-              widget: {
-                kind: "flow",
-                label: "One batch, scored",
-                steps: [
-                  { visual: "text", label: "A few windows", detail: "Cut at random from the training text", why: "One batch for one update." },
-                  { visual: "scores", label: "A prediction at every position", detail: "Each token predicts the one after it", why: "The text says what really came next." },
-                  { visual: "compare", label: "One loss", detail: "The average penalty over every prediction", why: "One number for the update to make smaller." },
-                ],
-              },
+              widget: { kind: "lab-facts" },
               exercise: {
                 kind: "fill",
-                prompt: "The short training run uses batches of 4 windows of 64 tokens. How many next-token predictions does one update score?",
-                answer: { kind: "number", value: 256, tolerance: 0 },
-                why: "4 × 64 = 256. Every position of every window has a known next token, so the update's loss is the average of 256 penalties.",
-                hint: "Multiply the windows by the tokens in each.",
+                prompt: "How many next-token predictions does one update of your run score?",
+                answer: { kind: "computed", compute: { kind: "batch-predictions" }, tolerance: 0 },
+                why: "The windows in a batch times the tokens in each: every position of every window has a known next token, so the update's loss is the average of that many penalties. For the short run that is 4 × 64 = 256.",
+                hint: "Multiply the windows in a batch by the tokens in each window, its context length.",
               },
             },
             {

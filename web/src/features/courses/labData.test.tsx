@@ -6,7 +6,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { RunInfo, TokeniserInfo } from "../../api/types";
 import { appRoutes } from "../../app/routes";
 import { fakeEventSource, fakeFetch } from "../../test/fakes";
@@ -79,6 +79,8 @@ describe("the token ID lookup in a lab with several tokenisers", () => {
   const charVocab = Array.from({ length: 32 }, (_, id) => ({ id, text: String.fromCharCode(97 + (id % 26)) }));
   const CHAR = { ...FAKE_TOKENISER, id: "dddddddddddd", type: "char", vocab_size: 32, created_at: "2026-12-06T11:00:00+00:00" };
   const CHAR_RUN = { ...FAKE_RUN, id: "eeeeeeeeeeee", created_at: "2026-12-06T11:05:00+00:00", config: { ...FAKE_RUN.config, tokeniser_id: CHAR.id } };
+  // The lesson screen is a lazy route: load it once here so its first load is not charged to the test's wait (as in everyStep.test.tsx).
+  beforeAll(async () => { await import("./LessonScreen"); await import("../guides/guideGlossary"); });
   beforeEach(() => { fakeEventSource(); localStorage.clear(); });
   afterEach(cleanup);
 

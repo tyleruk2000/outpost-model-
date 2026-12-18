@@ -626,6 +626,38 @@
   overflow-wrap: anywhere;
 }
 
+/* An agent's request to a model, message by message, each headed by its place and role. */
+.course-request {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-request__message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.course-request__role {
+  margin: 0;
+}
+
+/* The text the writing loop has made so far. */
+.course-loop__text {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
 .course-details {
   display: flex;
   flex-direction: column;

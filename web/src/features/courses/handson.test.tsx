@@ -7,7 +7,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { appRoutes } from "../../app/routes";
 import { expectEveryControlExplained } from "../../test/explained";
 import { fakeEventSource, fakeFetch, type Routes } from "../../test/fakes";
@@ -45,6 +45,8 @@ async function answer(text: string) {
   await user.type(box, `${text}{Enter}`);
 }
 
+// The lesson screen is a lazy route: load it once here so its first load is not charged to the first test's wait (as in everyStep.test.tsx).
+beforeAll(async () => { await import("./LessonScreen"); await import("../guides/guideGlossary"); });
 beforeEach(() => { fakeEventSource(); localStorage.clear(); });
 afterEach(cleanup);
 

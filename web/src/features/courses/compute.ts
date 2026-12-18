@@ -14,7 +14,7 @@ import { findSearch } from "./assistantData";
 import { idfOf, idfWord } from "./widgets/WordScores";
 
 /** Computations read from the newest run rather than the tokeniser. */
-const RUN_KINDS = new Set<Compute["kind"]>(["context-length", "ln-v-minus-val", "val-train-gap", "chance-from-val", "out-of-window", "embedding-width", "lr-peak-step"]);
+const RUN_KINDS = new Set<Compute["kind"]>(["context-length", "ln-v-minus-val", "val-train-gap", "chance-from-val", "out-of-window", "embedding-width", "lr-peak-step", "batch-predictions"]);
 
 export type Need = "tokeniser" | "run";
 
@@ -49,6 +49,12 @@ export async function computeAnswer(compute: Compute, lab: CourseLab, signal?: A
       const total = (await allTokens(run, compute.text, signal)).tokens.length;
       return { value: Math.max(0, total - contextLength(run)), source: `${source}: the text is ${total.toLocaleString("en-GB")} tokens and its context ${contextLength(run).toLocaleString("en-GB")}` };
     }
+    if (compute.kind === "batch-predictions") {
+      const trained = trainingRun(lab)!;
+      const batch = Number(trained.config.batch_size), context = contextLength(trained);
+      if (!Number.isInteger(batch) || batch < 1) throw new Error("Your run does not record its batch size.");
+      return { value: batch * context, source: `your newest run trained from scratch: batches of ${batch.toLocaleString("en-GB")} windows of ${context.toLocaleString("en-GB")} tokens` };
+    }
     if (compute.kind === "lr-peak-step") {
       const trained = trainingRun(lab)!;
       const { peak } = schedulePoints((await runMetrics(trained, signal)).steps);
@@ -63,6 +69,7 @@ export async function computeAnswer(compute: Compute, lab: CourseLab, signal?: A
     case "ln-v": return { value: Math.log(tokeniser.vocab_size), source };
     case "uniform": return { value: 1 / tokeniser.vocab_size, source };
     case "largest-id": return { value: tokeniser.vocab_size - 1, source };
+    case "vocab-size": return { value: tokeniser.vocab_size, source };
     case "token-count": return { value: (await encode(tokeniser, compute.text, signal)).tokens.length, source };
     case "token-id": {
       const tokens = (await encode(tokeniser, compute.text, signal)).tokens;
