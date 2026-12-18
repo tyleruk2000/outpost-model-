@@ -5,7 +5,7 @@ import json
 from typing import Annotated, ClassVar, Literal, Self
 from uuid import uuid4
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
 from . import limits
 from .lexical import LexicalCorpus
@@ -213,6 +213,3 @@ class Confirmation(Frozen):
     confirm_private: bool = False
 
 
-class DeleteRequest(Frozen):
-    cascade: Annotated[tuple[EvidenceId, ...], Field(max_length=512),
-                       BeforeValidator(lambda value: tuple(value) if type(value) is list else value)] = ()

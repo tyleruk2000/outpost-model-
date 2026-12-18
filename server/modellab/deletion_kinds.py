@@ -1091,5 +1091,5 @@ from modellab import deletion_run_kinds  # noqa: E402,F401
 from modellab import deletion_model_kinds  # noqa: E402,F401
 
 
-# ---------------------------------------------------------------- Outpost chat case sets and comparisons
+# ---------------------------------------------------------------- Outpost chat case sets and comparisons, knowledge evidence
 from modellab import deletion_evidence_kinds  # noqa: E402,F401

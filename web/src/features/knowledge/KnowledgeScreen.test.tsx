@@ -540,21 +540,47 @@ it.each([
   expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
 });
 
-it("shows the exact dependency list before explicitly deleting", async () => {
+it("shows the exact dependency list before explicitly deleting, by keyboard", async () => {
   const user = userEvent.setup();
   const path = saved("snapshots", ids.snapshot);
+  const deletion = "/api/deletions/knowledge-snapshot/" + ids.snapshot;
+  const item = (kind: string, collection: string, id: string) => ({ kind, id, name: `${kind[0]!.toUpperCase()}${kind.slice(1)} ${id.slice(0, 8)}`,
+    path: `knowledge_bases/${collection}/${id}`, files: 2, bytes: 4096, used_by: [] });
+  const items = [item("answer attempt", "comparisons", ids.comparison), item("search receipt", "searches", ids.search), item("document snapshot", "snapshots", ids.snapshot)];
   const net = mount({
-    [path + "/delete-preview"]: { body: { dependants: [{ collection: "comparisons", id: ids.comparison }, { collection: "searches", id: ids.search }] } },
-    ["POST " + path + "/delete"]: { body: { deleted: true } },
+    [deletion]: { body: { items, files: 6, bytes: 12288, used_by: [], elsewhere: [], working: null, blocked: false, token: "k".repeat(64) } },
+    ["POST " + deletion]: { body: { deleted: items, files: 6, bytes: 12288, finished: [] } },
+  }, "/knowledge/snapshots/" + ids.snapshot);
+  const opener = await screen.findByRole("button", { name: "Review deletion" });
+  await user.click(opener);
+  const question = await screen.findByRole("region", { name: `Delete snapshot ${ids.snapshot.slice(0, 8)}?` });
+  expect(question).toHaveFocus();
+  expect(within(question).getByText(`knowledge_bases/comparisons/${ids.comparison}`)).toBeVisible();
+  expect(within(question).getByText(`knowledge_bases/searches/${ids.search}`)).toBeVisible();
+  expect(within(question).getByText(/with every dependent copy listed below/)).toBeVisible();
+  expect(net.mock.calls.every(([, init]) => init?.method === undefined || init?.method === "GET")).toBe(true);
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("region", { name: `Delete snapshot ${ids.snapshot.slice(0, 8)}?` })).toBeNull();
+  expect(opener).toHaveFocus();
+  await user.keyboard("{Enter}");
+  await screen.findByRole("region", { name: `Delete snapshot ${ids.snapshot.slice(0, 8)}?` });
+  await user.click(button("Permanently delete listed copies"));
+  const sent = net.mock.calls.find(([url, init]) => url === deletion && init?.method === "POST");
+  expect(requestBody(sent?.[1])).toEqual({ token: "k".repeat(64) });
+  expect(await screen.findByText(/^Deleted Answer attempt .*, Search receipt .*, Document snapshot .* \(6 files, 12 kB\)\.$/)).toHaveFocus();
+  expect(net.mock.calls.some(([url]) => url === path + "/delete" || url === path + "/delete-preview")).toBe(false);
+});
+
+it("says in place why saved evidence cannot be deleted", async () => {
+  const user = userEvent.setup();
+  const deletion = "/api/deletions/knowledge-snapshot/" + ids.snapshot;
+  mount({
+    [deletion]: { status: 409, body: { error: { code: "knowledge_recovery_pending", message: "A comparison still has an unfinished recovery record.",
+      hint: "Wait for active work, or restart the lab to recover it before deleting evidence." } } },
   }, "/knowledge/snapshots/" + ids.snapshot);
   await user.click(await screen.findByRole("button", { name: "Review deletion" }));
-  expect(await screen.findByText(ids.comparison)).toBeVisible();
-  expect(screen.getByText(ids.search)).toBeVisible();
-  expect(net.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
-  await user.click(button("Permanently delete listed copies"));
-  await waitFor(() => expect(screen.queryByRole("button", { name: "Review deletion" })).not.toBeInTheDocument());
-  const deletion = net.mock.calls.find(([url]) => url === path + "/delete");
-  expect(requestBody(deletion?.[1])).toEqual({ cascade: [ids.comparison, ids.search] });
+  expect(await screen.findByText("A comparison still has an unfinished recovery record.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Permanently delete listed copies" })).toBeNull();
 });
 
 it("offers optional local MiniLM setup without a model or network action on page entry", async () => {

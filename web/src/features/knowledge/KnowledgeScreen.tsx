@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -39,6 +39,13 @@ export function KnowledgeScreen() {
       </Routes>
     </div>
   </Page>;
+}
+
+/** The line saying what a deletion removed; it takes focus when it appears. */
+function DeletedLine({ words }: { words: string }) {
+  const line = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => { line.current?.focus(); }, [words]);
+  return <p className="note" role="status" tabIndex={-1} ref={line}>{words}</p>;
 }
 
 function SavedWork() {
@@ -82,6 +89,9 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const [handoff] = useState(() => initialSearch ? undefined : encoderHandoff(params));
+  // What the last deletion removed: the copy that held the question is gone, so this line
+  // says what went and takes focus (also after leaving a deleted copy's own address).
+  const [deleted, setDeleted] = useState<string | null>(() => (location.state as { deleted?: string } | null)?.deleted ?? null);
   const [setup, writeSetup] = useState(() => handoff ? { ...initialSetup(), retrieval: null } : initialSetup(initialSearch));
   const client = useQueryClient();
   const [stage, selectStage] = useState<Stage>(initialStage);
@@ -166,15 +176,16 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
     }
   }, [stage, focusPassage, searchSnapshot.data]);
 
-  const onDeleted = (collection: Collection, id: string) => {
+  const onDeleted = (collection: Collection, id: string, words: string) => {
     if (collection === "snapshots") { setSnapshot(""); setPreparationJob(undefined); setSearch(""); setComparison(""); }
     if (collection === "searches") { setSearch(""); setComparison(""); }
     if (collection === "comparisons") setComparison("");
     invalidate();
-    if (location.pathname === knowledgePath(collection, id)) navigate("/knowledge", { replace: true });
+    setDeleted(words);
+    if (location.pathname === knowledgePath(collection, id)) navigate("/knowledge", { replace: true, state: { deleted: words } });
   };
   const actions = (collection: Collection, item: { id: string; private: boolean }) => <EvidenceActions collection={collection}
-    key={item.id} id={item.id} privateCopy={item.private} onDeleted={() => onDeleted(collection, item.id)} />;
+    key={item.id} id={item.id} privateCopy={item.private} onDeleted={words => onDeleted(collection, item.id, words)} />;
 
   return <>
     <nav className="kb-stages" aria-label="Knowledge-base stages">
@@ -191,6 +202,7 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
     </dl>
     {handoff && <p className="note">Opened from Embeddings with encoder run {handoff.run_id.slice(0, 8)} at saved step {handoff.step} chosen under Find passages.
       {" "}{snapshot.data ? "Pin the encoder there." : "Prepare a document snapshot first, then pin the encoder there."}</p>}
+    {deleted && <DeletedLine words={deleted} />}
     <Teaching stage={stage} level={level} onLevel={selectLevel} />
     {jobId && <WorkStatus work={work} showDuration={!preparationTimeInSnapshot} />}
     {snapshot.isError && <ErrorState error={snapshot.error} retry={() => void snapshot.refetch()} />}

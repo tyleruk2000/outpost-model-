@@ -1,6 +1,6 @@
 import { api } from "../../api/client";
 import type {
-  Catalogue, Collection, DeletePreview, EvidenceMap, JobStatus, MiniLMSetup, OllamaConnection, PinnedEncoder, PinnedNative,
+  Catalogue, Collection, EvidenceMap, JobStatus, MiniLMSetup, OllamaConnection, PinnedEncoder, PinnedNative,
   PromptPreview, PromptRequest, Recipe, Retrieval, SearchReceipt, Snapshot,
 } from "./types";
 
@@ -63,11 +63,8 @@ const compare = (body: PromptRequest & { expected_prompt_digest: string }) => ap
 const stop = (id: string) => api.delete<JobStatus>(path("work", id));
 const exportCopy = (collection: Collection, id: string, confirm_private: boolean) =>
   api.postBlob(path(collection, id) + "/export", { confirm_private });
-const deletePreview = (collection: Collection, id: string) => api.get<DeletePreview>(path(collection, id) + "/delete-preview");
-const deleteCopy = (collection: Collection, id: string, cascade: string[]) =>
-  api.post<{ deleted: true }>(path(collection, id) + "/delete", { cascade });
 
-export const knowledge = { preview, prepare, search, minilmSetup, connect, pinNative, pinEncoder, prompt, compare, stop, exportCopy, deletePreview, deleteCopy };
+export const knowledge = { preview, prepare, search, minilmSetup, connect, pinNative, pinEncoder, prompt, compare, stop, exportCopy };
 export function promptSearch(search: SearchReceipt): Retrieval {
   const method = search.retrieval;
   if (method.kind === "scratch_encoder") {

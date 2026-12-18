@@ -1,7 +1,8 @@
-"""Deleting Outpost chat case sets and comparisons through the shared preview and confirmation.
+"""Deleting Outpost chat case sets and comparisons, and knowledge-base evidence, through the
+shared preview and confirmation.
 
 Registered with `modellab.deletion` like every other kind (imported at the end of
-`deletion_kinds.py`):
+`deletion_kinds.py`). The knowledge kinds are described in their own section below.
 
 - `outpost-chat-set`: a case set, `outpost_chat/sets/<32 hex>.json` (outpost_chat/store.py),
   with every comparison made from it, `outpost_chat/runs/<32 hex>/`. The comparisons are
@@ -27,6 +28,8 @@ A comparison whose record cannot be read names no case set, so it is deleted on 
 """
 
 from __future__ import annotations
+
+import re
 
 from modellab.deletion import Item, Kind, measure, register
 from modellab.errors import LabError
@@ -185,3 +188,118 @@ register(Kind("outpost-chat-set", "case set", _set_listing, working=_set_working
               catalogue=_set_catalogue, staging=_STAGING))
 register(Kind("outpost-chat-comparison", "comparison", _comparison_listing, working=_comparison_working, lock=_custody,
               catalogue=_comparison_catalogue, staging=_STAGING))
+
+
+# ---------------------------------------------------------------- knowledge-base evidence
+# knowledge_bases/<collection>/<32 hex>/ (knowledge/store.py), each holding evidence.json and
+# summary.json. What else goes is the store's own exact cascade (`KnowledgeStore.deletion_plan`,
+# read from the other records' checked summaries): with a snapshot, every search of it and
+# every answer attempt of it or of those searches; with a search, every answer attempt of it;
+# an answer attempt goes alone. The cascade is listed first, in the store's order, and bound
+# by the token like every item. Removal is the store's own receipted `KnowledgeStore.delete`
+# (each record renamed to `.deleting-<hex>`, then removed; `KnowledgeStore.recover` finishes
+# one cut short at start-up), given exactly the cascade that was previewed, which it checks
+# against the plan once more. The knowledge service's lock is held throughout, as its own
+# delete did, and nothing is removed while it prepares, searches, answers or previews.
+#
+# Kept from the removed routes: a record whose files cannot be read, a damaged summary
+# among the records that could refer to it, or an unfinished recovery record refuses the
+# preview with the store's own error (`knowledge_storage_unavailable`,
+# `knowledge_recovery_pending`), so nothing is deleted on a guess.
+
+_KNOWLEDGE = {"snapshots": ("knowledge-snapshot", "document snapshot"),
+              "searches": ("knowledge-search", "search receipt"),
+              "comparisons": ("knowledge-comparison", "answer attempt")}
+_EVIDENCE_ID = re.compile(r"[0-9a-f]{32}")
+
+
+def _evidence_item(collection: str, item_id: str, damaged: bool = False) -> Item:
+    from modellab.knowledge.store import COLLECTION
+
+    noun = _KNOWLEDGE[collection][1]
+    name = f"{noun[0].upper()}{noun[1:]} {item_id[:8]}" + (" (its saved file could not be read)" if damaged else "")
+    return Item(noun, item_id, name, (COLLECTION, collection, item_id))
+
+
+def _plan(state, collection: str, item_id: str) -> list[tuple[str, str]]:
+    if not isinstance(item_id, str) or not _EVIDENCE_ID.fullmatch(item_id):
+        raise _unknown(_KNOWLEDGE[collection][1], item_id)
+    try:
+        return state.knowledge.store.deletion_plan(collection, item_id)
+    except LabError as error:
+        if error.code == "knowledge_evidence_missing":
+            raise _unknown(_KNOWLEDGE[collection][1], item_id) from None
+        raise
+
+
+def _evidence_listing(collection: str):
+    def listing(state, item_id: str) -> list[Item]:
+        plan = _plan(state, collection, item_id)
+        return [*(_evidence_item(kind, item) for kind, item in plan), _evidence_item(collection, item_id)]
+    return listing
+
+
+def _evidence_working(state, item_id: str) -> str | None:
+    service = state.knowledge
+    if service._closing.is_set() or service.busy():
+        return "The knowledge-base lab is working (preparing, searching or answering)"
+    return None
+
+
+def _evidence_lock(state, item_id: str):
+    return state.knowledge._lock
+
+
+def _evidence_delete(collection: str):
+    def delete(state, item_id: str, items: list[Item]) -> None:
+        # Exactly the previewed cascade: the store refuses unless its plan is still this.
+        cascade = tuple(item.id for item in items if item.path[1:] != (collection, item_id))
+        state.knowledge.store.delete(collection, item_id, cascade)
+    return delete
+
+
+def _evidence_note(state, collection: str, item_id: str) -> str | None:
+    try:
+        plan = _plan(state, collection, item_id)
+    except LabError:
+        return None
+    counts = [(sum(kind == other for kind, _ in plan), _KNOWLEDGE[other][1]) for other in ("searches", "comparisons")]
+    words = [_count(n, noun, f"{noun}s") for n, noun in counts if n]
+    return f"Deleting it also deletes the {' and '.join(words)} made from it." if words else None
+
+
+def _evidence_catalogue(collection: str):
+    def catalogue(state) -> list[dict]:
+        """Each record at its own folder's size (what the Storage row "Knowledge-base
+        evidence" counts), so no byte is counted twice. One whose files cannot be read is
+        listed too, and its preview says why it cannot be deleted."""
+        from modellab.knowledge.store import COLLECTION
+
+        folder = state.data_dir / COLLECTION / collection
+        rows = []
+        if not folder.is_dir() or folder.is_symlink():
+            return rows
+        for path in sorted(folder.iterdir()):
+            if not _EVIDENCE_ID.fullmatch(path.name):
+                continue
+            try:
+                state.knowledge.store.load(collection, path.name)
+                damaged = False
+            except LabError:
+                damaged = True
+            try:
+                item = measure(state.data_dir, _evidence_item(collection, path.name, damaged))
+            except LabError:
+                continue
+            if item is not None:
+                row = {"id": item.id, "name": item.name, "bytes": item.bytes, "used_by": []}
+                if not damaged and (note := _evidence_note(state, collection, path.name)) is not None:
+                    row["note"] = note
+                rows.append(row)
+        return rows
+    return catalogue
+
+
+for _collection, (_name, _noun) in _KNOWLEDGE.items():
+    register(Kind(_name, _noun, _evidence_listing(_collection), working=_evidence_working, lock=_evidence_lock,
+                  delete=_evidence_delete(_collection), catalogue=_evidence_catalogue(_collection)))

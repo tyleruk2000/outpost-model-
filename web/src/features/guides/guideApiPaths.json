@@ -73,7 +73,6 @@
   "/api/knowledge/practice/saved/{identifier}",
   "/api/knowledge/work/{identifier}",
   "/api/knowledge/{collection}/{identifier}",
-  "/api/knowledge/{collection}/{identifier}/delete-preview",
   "/api/limits",
   "/api/model-tree/jobs/{job_id}",
   "/api/model-tree/limits",

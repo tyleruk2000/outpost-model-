@@ -2,7 +2,7 @@
  * Saved records that have no row of their own under Stored items: knowledge practice
  * attempts, thinking runs, course progress, embedding corpora, MiniLM exports, ONNX comparisons and
  * older development reports, chat model exports, model trees, GPT-2 and Qwen copies, their preparations,
- * own-examples training runs, notes snapshots, recorder captures, and Outpost case sets and comparisons. Each group lists what is saved with the size measured now, what
+ * own-examples training runs, notes snapshots, recorder captures, Outpost case sets and comparisons, and knowledge-base snapshots, searches and answer attempts. Each group lists what is saved with the size measured now, what
  * still uses it, and deletes one through the lab's shared deletion question
  * (components/ConfirmDeletion, server/modellab/deletion_kinds.py).
  */
@@ -54,6 +54,12 @@ const GROUPS = [
     what: "Each own-examples save's export: the two FP32 copies, the GGUF files and receipts, and the Modelfile Import used. A model you imported into Ollama stays there; remove it with ollama rm and its name. An export cannot be deleted while a step is writing into it." },
   { kind: "notes-snapshot", title: "Notes snapshots", where: "/datasets", place: "Datasets",
     what: "Each numbered snapshot of an imported notes export. Snapshots of one collection share the text of pages they hold in common, so deleting one removes only the text no other snapshot of that collection holds. A snapshot a dataset was made from cannot be deleted while that dataset exists: the dataset names it as its source. The collection keeps its numbering, so a later import never reuses a deleted snapshot's number." },
+  { kind: "knowledge-snapshot", title: "Knowledge document snapshots", where: "/knowledge", place: "Knowledge, Saved evidence and model comparisons",
+    what: "Each snapshot is a copy of the passages prepared from a dataset, which can hold private text. Its size here is its own folder; deleting it also deletes every search of it and every answer attempt of it or of those searches, which the question lists." },
+  { kind: "knowledge-search", title: "Knowledge search receipts", where: "/knowledge", place: "Knowledge, Saved evidence and model comparisons",
+    what: "Each search receipt keeps a question, the search settings and the passages it ranked. Deleting one also deletes every answer attempt made from it, which the question lists; its snapshot stays." },
+  { kind: "knowledge-comparison", title: "Knowledge answer attempts", where: "/knowledge", place: "Knowledge, Saved evidence and model comparisons",
+    what: "Each answer attempt keeps the exact model input and every answer. Deleting one leaves its search and snapshot. Nothing is deleted while the knowledge-base lab is preparing, searching or answering." },
   { kind: "outpost-chat-set", title: "Outpost case sets", where: "/recorder?view=compare", place: "Outpost recorder, Compare models",
     what: "Each case set holds copies of the recorded requests it froze, which can hold your private documents' passages. Its size here is the set's own file; deleting it also deletes every comparison made from it, which the question lists. A set cannot be deleted while a comparison of it is running." },
   { kind: "outpost-chat-comparison", title: "Outpost model comparisons", where: "/recorder?view=compare", place: "Outpost recorder, Compare models",
