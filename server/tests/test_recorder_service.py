@@ -16,14 +16,19 @@ BASE = "/api/recorder"
 SAMPLE = b'{"message":{"content":"Fixture [1] [7]"},"done":true}\n'
 
 
+# The longest a test waits for an operation to settle. An upper bound only, generous for a
+# heavily loaded machine: a settled operation is not waited for any longer.
+WAIT_SECONDS = 60
+
+
 def wait_for(read, predicate):
-    deadline = time.monotonic() + 6
+    deadline = time.monotonic() + WAIT_SECONDS
     while time.monotonic() < deadline:
         value = read()
         if predicate(value):
             return value
         time.sleep(.01)
-    raise AssertionError(f"Timed out waiting for fixture: {value}")
+    raise AssertionError(f"Timed out after {WAIT_SECONDS} seconds waiting for fixture: {value}")
 
 
 class ProtocolRuntime:

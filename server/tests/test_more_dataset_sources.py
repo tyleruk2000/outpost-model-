@@ -271,9 +271,23 @@ def test_small_local_file_is_ready_after_reading_in_a_child(lab, child_reads, tm
     folder.mkdir()
     (folder / "text.md").write_text("A small document.")
     monkeypatch.setattr(builds, "READ", dataset_children.read_require_child)
+    # Whether the folder is listed within the request's quick look is a matter of how
+    # busy the machine is, not what this test is about: the next test covers a slow look.
+    monkeypatch.setattr(builds, "QUICK_SCAN_SECONDS", builds.BUILD_SECONDS)
     info = store.create_dataset(lab.data_dir, "Small file", source_dir=str(folder))
     assert info.status == "ready" and info.preview == "A small document."
     assert store.create_dataset(lab.data_dir, "Sample").status == "ready"
+
+
+def test_a_folder_not_listed_within_the_quick_look_is_built_in_the_background(lab, child_reads, tmp_path, monkeypatch):
+    folder = tmp_path / "writing"
+    folder.mkdir()
+    (folder / "text.md").write_text("A small document.")
+    monkeypatch.setattr(builds, "QUICK_SCAN_SECONDS", 0.0)
+    info = store.create_dataset(lab.data_dir, "Small file", source_dir=str(folder))
+    assert info.status == "building"
+    built = wait_built(lab, info.id)
+    assert built.status == "ready" and built.preview == "A small document.", built.error
 
 
 @pytest.mark.parametrize("change", ["same_size", "growth"])

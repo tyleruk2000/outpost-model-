@@ -475,6 +475,40 @@ def fake_runtime(tmp_path, monkeypatch):
     return runtime, mode
 
 
+# How the guardian script starts itself. `short_grace` runs this same statement, so a
+# change to the guardian's arguments or its `__main__` block fails here rather than in a copy.
+_GUARDIAN_ENTRY = "sys.exit(main(*(int(arg) for arg in sys.argv[1:5]), float(sys.argv[5]), Path(sys.argv[6]), sys.argv[7:]))"
+
+_SHORT_GRACE_GUARDIAN = r"""
+import importlib.util
+spec = importlib.util.spec_from_file_location("spark_guardian", {guardian!r})
+guardian = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(guardian)
+guardian.GRACE_SECONDS = {grace!r}
+exec({entry!r}, vars(guardian))
+"""
+
+
+@pytest.fixture
+def short_grace(tmp_path, monkeypatch):
+    """Run the unchanged guardian file with a shorter wait between SIGTERM and SIGKILL.
+
+    The fixture worker in "hang" mode ignores SIGTERM, so the guardian always waits its
+    full grace (5.5 s) before SIGKILL. Tests that only check the group is gone afterwards
+    use this; tests that check the group is still alive during the grace keep the real one.
+    """
+    from modellab.datasets import spark_guardian
+
+    guardian = Path(spark_guardian.__file__).resolve()
+    # The script's whole `__main__` block is this one statement, so the wrapper runs all
+    # that the script runs when started directly.
+    assert guardian.read_text().endswith(f'\nif __name__ == "__main__":\n    {_GUARDIAN_ENTRY}\n')
+    assert spark_guardian.GRACE_SECONDS > 0.5
+    script = tmp_path / "short-grace-guardian.py"
+    script.write_text(_SHORT_GRACE_GUARDIAN.format(guardian=str(guardian), grace=0.5, entry=_GUARDIAN_ENTRY))
+    monkeypatch.setattr(spark_guardian, "__file__", str(script))
+
+
 def _worker(lab, dataset_id):
     datasets = lab.data_dir / "datasets"
     def find():
@@ -612,7 +646,7 @@ def test_cancelled_group_is_gone_before_retry_and_shutdown_includes_detached_att
 
 
 @pytest.mark.parametrize("failure", ["timeout", "disk_low", "leader_exit"])
-def test_runtime_failure_waits_for_group_to_be_gone(lab, fake_runtime, monkeypatch, failure):
+def test_runtime_failure_waits_for_group_to_be_gone(lab, fake_runtime, short_grace, monkeypatch, failure):
     from modellab.datasets import spark
 
     _, mode = fake_runtime
@@ -977,7 +1011,7 @@ def test_spark_sweep_preserves_unowned_directories_and_non_directory_entries(lab
     assert linked.is_symlink() and linked.read_text() == "foreign destination"
 
 
-def test_spark_guardian_preserves_replacement_attempt_and_its_marker(lab, fake_runtime):
+def test_spark_guardian_preserves_replacement_attempt_and_its_marker(lab, fake_runtime, short_grace):
     _, mode = fake_runtime
     mode.write_text("hang")
     made = _post(lab, processor="spark").json()
@@ -1053,7 +1087,7 @@ def test_spark_cleanup_preserves_an_entry_that_races_its_checked_rename(lab, mon
     assert (moved / "spark" / "original.txt").read_text() == "owned original"
 
 
-def test_spark_guardian_keeps_a_replacement_fence_in_the_pinned_root(lab, fake_runtime):
+def test_spark_guardian_keeps_a_replacement_fence_in_the_pinned_root(lab, fake_runtime, short_grace):
     from modellab.datasets import spark_guardian
 
     _, mode = fake_runtime

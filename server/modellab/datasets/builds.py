@@ -92,6 +92,9 @@ logger = logging.getLogger(__name__)
 IN_REQUEST_BYTES = 5_000_000  # the most a build done in the request may read
 BUILD_SECONDS = 120.0  # the most the reading child may take before it is ended...
 READ_BYTES_PER_SECOND = 1_000_000  # ...and a second more for each this many bytes it reads past the first 100 MB
+# The most the request's quick look at a folder may take; a folder not listed by then (a
+# slow disk, a large tree) is built in the background, where the build can be cancelled.
+QUICK_SCAN_SECONDS = 2.0
 # The records a dataset is written as take about half its text (0.51 measured on
 # TinyStories, 0.69 on text of random words, which compresses worse); this much is
 # counted when checking a build will fit. A build that needs more than that is still
@@ -938,7 +941,7 @@ def _read_in_child(
     seconds = BUILD_SECONDS + extra
     quick_scan = read is build_process.scan_folder and manifest[0].get("quick")
     if quick_scan:
-        seconds = 2.0  # a slow disk also defers discovery to the cancellable build
+        seconds = QUICK_SCAN_SECONDS
     if read is build_process.prepare_source and manifest[0]["type"] == "site":
         # Network waits and the mandatory one-second pauses consume wall time,
         # while parsing keeps its existing CPU budget. Slow sites can time out.

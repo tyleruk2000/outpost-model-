@@ -23,6 +23,12 @@ const metrics: RunMetrics = {
 
 beforeEach(fakeEventSource);
 
+// Upper bounds for the run's page to draw on a heavily loaded machine (the first render
+// loads the whole run view). A page that draws is not waited for any longer; one that
+// never shows the lesson still fails, naming what it looked for.
+const DRAWN = { timeout: 15_000 };
+const TEST_SECONDS = 30_000;
+
 it("explains the two checkpoints, the text and the compare button of a training lesson", async () => {
   fakeFetch({
     "/api/kinds": { body: [] },
@@ -31,13 +37,13 @@ it("explains the two checkpoints, the text and the compare button of a training 
     [`/api/runs/${RUN}/hardware`]: { body: [] },
   });
   renderWithApp(<Routes><Route path="/runs/:id" element={<RunView />} /></Routes>, { path: `/runs/${RUN}` });
-  const form = await screen.findByRole("region", { name: "From saved starting weights to trained weights" });
+  const form = await screen.findByRole("region", { name: "From saved starting weights to trained weights" }, DRAWN);
   expect(within(form).getByRole("combobox", { name: "Earlier checkpoint" })).toHaveValue("0");
   expect(within(form).getByRole("combobox", { name: "Later checkpoint" })).toHaveValue("24");
   expect(within(form).getByRole("textbox", { name: "Text to continue" })).toHaveAccessibleDescription(/0 of 1024 bytes/);
   expectEveryControlExplained();
   await expectGlossaryAtFirstUseSoon();
-});
+}, TEST_SECONDS);
 
 it("reads the prompt's byte limit from the server's limits", async () => {
   const client = testQueryClient();
@@ -49,8 +55,8 @@ it("reads the prompt's byte limit from the server's limits", async () => {
     [`/api/runs/${RUN}/hardware`]: { body: [] },
   });
   renderWithApp(<Routes><Route path="/runs/:id" element={<RunView />} /></Routes>, { path: `/runs/${RUN}`, client });
-  const form = await screen.findByRole("region", { name: "From saved starting weights to trained weights" });
+  const form = await screen.findByRole("region", { name: "From saved starting weights to trained weights" }, DRAWN);
   const box = within(form).getByRole("textbox", { name: "Text to continue" });
-  await screen.findByText(/0 of 10 bytes/);
+  await screen.findByText(/0 of 10 bytes/, {}, DRAWN);
   expect(box).toHaveAccessibleDescription(/0 of 10 bytes/);
-});
+}, TEST_SECONDS);

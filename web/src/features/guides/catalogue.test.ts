@@ -137,6 +137,9 @@ it("bundles every path guideCatalogue.json lists, so no listed guide is silently
 
 // One case per contents group keeps each case's share of the parsing bounded and shows
 // which group grew if the check slows down. Together they check every link in every guide.
+// The first case also loads the Markdown parser: 2.5 s with the machine heavily loaded,
+// so each case may take up to PARSE_SECONDS, an upper bound a passing case never waits for.
+const PARSE_SECONDS = 30_000;
 it.each(catalogue.map(group => [group.title, group.entries] as const))(
   "resolves rendered guide, source, image and lab screen destinations in %s", async (_title, groupEntries) => {
     const problems: string[] = [];
@@ -159,7 +162,7 @@ it.each(catalogue.map(group => [group.title, group.entries] as const))(
       }
     }
     expect(problems).toEqual([]);
-  });
+  }, PARSE_SECONDS);
 
 it("resolves every screen's and setting's help link", async () => {
   const problems: string[] = [];

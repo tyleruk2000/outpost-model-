@@ -3,16 +3,40 @@
 import hashlib
 import json
 from importlib import import_module
+from time import monotonic, sleep
 
 import pytest
 import torch
 
 from conftest import running_lab
 from modellab.datasets import encoded
+from modellab.inspect import model_debugger_process
 from modellab.inspect.model_debugger_frames import CapturePacket, CapturedStep, checksum
 from modellab.training.runs import RunStore
 from test_model_debugger_capture import native_runs, reference, selected  # noqa: F401
 from test_model_debugger_jobs import pause_until
+
+
+# The longest a test waits for a real capture: three times the child's own limit (after
+# which the lab fails the capture itself), to leave room for starting the child and the
+# checks around it on a heavily loaded machine. An upper bound only: a passing capture is
+# waited for no longer than it takes, and one that never finishes still fails the test.
+CAPTURE_WAIT = 3 * model_debugger_process.TIMEOUT_SECONDS
+
+
+def capture_ready(lab):
+    """Wait until the debugger's job holds a finished capture not yet claimed.
+
+    Fails at once, naming the phase, if the job fails or is cancelled instead, and after
+    CAPTURE_WAIT seconds if it never finishes.
+    """
+    deadline = monotonic() + CAPTURE_WAIT
+    while (phase := lab.app.state.debugger_jobs._job.phase) != "ready":
+        if phase in ("failed", "cancelled"):
+            pytest.fail(f"The capture ended {phase} instead of ready: {lab.app.state.debugger_jobs._job.problem}")
+        if monotonic() >= deadline:
+            pytest.fail(f"The capture was still {phase} after {CAPTURE_WAIT} seconds.")
+        sleep(.005)
 
 
 def request_for(lab, run_id, step):
@@ -41,8 +65,38 @@ def terminal(lab, ticket):
         result = response.json()
         return result["phase"] in ("ready", "failed", "cancelled")
 
-    pause_until(complete, timeout=20)
+    deadline = monotonic() + CAPTURE_WAIT
+    while not complete():
+        if monotonic() >= deadline:
+            pytest.fail(f"The capture was still {result['phase']} after {CAPTURE_WAIT} seconds.")
+        sleep(.005)
     return result
+
+
+@pytest.fixture
+def reuse_identical_captures(monkeypatch):
+    """Within one test, start a real capture child once per distinct packet and archive.
+
+    For a test that captures the same saved step again and again to check what the
+    parent does around the capture (a moved placement file, a drive going away), not
+    the capture itself. The child is a pure function of its packet and archive bytes:
+    `test_model_debugger_capture.test_an_identical_packet_recaptures_the_same_frozen_bytes`
+    checks that two children give identical bytes. Everything around the call (the
+    lab's checks before and after it, `check_stop`) still runs. A copied data folder
+    gives the checkpoint a new revision, so copies never share a capture.
+    """
+    from modellab.inspect import model_debugger_host as host
+
+    actual, captures = host.capture_in_child, {}
+
+    def capture(packet, archive, *, check_stop=lambda: None, **options):
+        key = (packet.model_dump_json(), hashlib.sha256(archive).hexdigest())
+        if key not in captures:
+            captures[key] = actual(packet, archive, check_stop=check_stop, **options)
+        check_stop()
+        return captures[key]
+
+    monkeypatch.setattr(host, "capture_in_child", capture)
 
 
 def exact_packet(folder, request, *, epoch=None):
@@ -166,7 +220,7 @@ def test_replacement_never_releases_captured_values(native_runs, tmp_path, monke
         result = actual(*args, **kwargs)
         completed.set()
         if when == "before_ready":
-            assert release.wait(5)
+            assert release.wait(CAPTURE_WAIT)
         return result
 
     monkeypatch.setattr(host, "capture_in_child", capture)
@@ -174,9 +228,9 @@ def test_replacement_never_releases_captured_values(native_runs, tmp_path, monke
         request = request_for(lab, dropout, 0)
         ticket = start(lab, request)
         try:
-            assert completed.wait(10)
+            assert completed.wait(CAPTURE_WAIT), f"no capture finished within {CAPTURE_WAIT} seconds"
             if when == "before_claim":
-                pause_until(lambda: lab.app.state.debugger_jobs._job.phase == "ready")
+                capture_ready(lab)
             path = RunStore(folder).checkpoint_path(dropout, 0)
             if source == "dataset":
                 saved = torch.load(path, weights_only=True, map_location="cpu")
@@ -325,7 +379,7 @@ def test_live_dropout_training_with_child_matches_uninterrupted_control(native_r
               f"capture and training={capture_seconds:.3f}")
 
 
-def test_named_token_placement_is_pinned_and_disconnect_releases_the_slot(lab, tmp_path):
+def test_named_token_placement_is_pinned_and_disconnect_releases_the_slot(lab, reuse_identical_captures, tmp_path):
     from test_data_locations import location
     from test_model_targets import make_run
 
@@ -336,7 +390,7 @@ def test_named_token_placement_is_pinned_and_disconnect_releases_the_slot(lab, t
     first = terminal(lab, start(lab, request))
     assert first["phase"] == "ready", first
     prompt = start(lab, request)
-    pause_until(lambda: lab.app.state.debugger_jobs._job.phase == "ready", timeout=10)
+    capture_ready(lab)
     directory = lab.data_dir / "datasets" / dataset / "token-locations" / place / tokeniser
     placement = directory / "placement.json"
     renamed = placement.with_suffix(".new")
@@ -346,7 +400,7 @@ def test_named_token_placement_is_pinned_and_disconnect_releases_the_slot(lab, t
     assert failed["error"]["code"] == "token_files_unavailable" and failed["capture"] is None
 
     prompt = start(lab, request)
-    pause_until(lambda: lab.app.state.debugger_jobs._job.phase == "ready", timeout=10)
+    capture_ready(lab)
     moved = drive.rename(tmp_path / "disconnected-tokens")
     failed = terminal(lab, prompt)
     assert failed["phase"] == "failed" and failed["capture"] is None
@@ -365,7 +419,7 @@ def test_ready_claim_keeps_unreadable_run_metadata_error_public(lab):
     run, *_ = make_run(lab, private=True, config={"batch_size": 2})
     request = request_for(lab, run, 0)
     pending = start(lab, request)
-    pause_until(lambda: lab.app.state.debugger_jobs._job.phase == "ready", timeout=10)
+    capture_ready(lab)
     config = RunStore(lab.data_dir).root / run / "config.json"
     config.write_text("{", encoding="utf-8")
 
@@ -452,12 +506,12 @@ def test_aftermath_of_a_real_capture_is_revoked_by_forget_and_reset(native_runs,
     with running_lab(folder) as lab:
         request = request_for(lab, dropout, 0)
         pending = start(lab, request)
-        pause_until(lambda: lab.app.state.debugger_jobs._job.phase == "ready", timeout=10)
+        capture_ready(lab)
         registry.forget_adapters(dropout)
         revoked = lab.client.post("/api/model-debugger/status", json=pending)
         assert revoked.status_code == 404 and "capture" not in revoked.json()
         pending = start(lab, request)
-        pause_until(lambda: lab.app.state.debugger_jobs._job.phase == "ready", timeout=10)
+        capture_ready(lab)
         cleared = reset(lab)
         assert cleared.status_code == 200, cleared.text
         revoked = lab.client.post("/api/model-debugger/status", json=pending)
@@ -517,7 +571,7 @@ def test_new_private_policy_is_rechecked_before_claiming_a_public_capture(lab):
     prompt = request_for(lab, run, 0)
     prompt["source"]["confirm_private"] = False
     ticket = start(lab, prompt)
-    pause_until(lambda: lab.app.state.debugger_jobs._job.phase == "ready", timeout=10)
+    capture_ready(lab)
     metadata = lab.data_dir / "datasets" / dataset / "info.json"
     info = json.loads(metadata.read_bytes())
     info["private"] = True

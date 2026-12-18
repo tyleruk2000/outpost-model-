@@ -37,9 +37,25 @@ from collections.abc import Callable
 from pathlib import Path
 
 import psutil
-import torch
 
 logger = logging.getLogger(__name__)
+
+
+class _PyTorch:
+    """PyTorch, imported the first time a probe reads it.
+
+    The children that read dataset files import this module (through
+    `modellab.datasets.builds`) but never read the GPU, and loading PyTorch took most of
+    their start-up. See `tests/test_child_imports.py` and `modellab/__main__.py`.
+    """
+
+    def __getattr__(self, name):
+        import torch
+
+        return getattr(torch, name)
+
+
+torch = _PyTorch()
 
 # How often the sampler takes a reading while a run trains, and how often it also
 # measures the run's folder (a walk of every file, so less often).
