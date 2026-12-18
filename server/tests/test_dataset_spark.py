@@ -476,7 +476,7 @@ def fake_runtime(tmp_path, monkeypatch):
 
 
 # How the guardian script starts itself. `short_grace` runs this same statement, so a
-# change to the guardian's arguments fails here rather than in a copy.
+# change to the guardian's arguments or its `__main__` block fails here rather than in a copy.
 _GUARDIAN_ENTRY = "sys.exit(main(*(int(arg) for arg in sys.argv[1:5]), float(sys.argv[5]), Path(sys.argv[6]), sys.argv[7:]))"
 
 _SHORT_GRACE_GUARDIAN = r"""
@@ -500,7 +500,9 @@ def short_grace(tmp_path, monkeypatch):
     from modellab.datasets import spark_guardian
 
     guardian = Path(spark_guardian.__file__).resolve()
-    assert _GUARDIAN_ENTRY in guardian.read_text()
+    # The script's whole `__main__` block is this one statement, so the wrapper runs all
+    # that the script runs when started directly.
+    assert guardian.read_text().endswith(f'\nif __name__ == "__main__":\n    {_GUARDIAN_ENTRY}\n')
     assert spark_guardian.GRACE_SECONDS > 0.5
     script = tmp_path / "short-grace-guardian.py"
     script.write_text(_SHORT_GRACE_GUARDIAN.format(guardian=str(guardian), grace=0.5, entry=_GUARDIAN_ENTRY))
