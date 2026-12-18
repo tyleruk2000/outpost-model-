@@ -48,9 +48,9 @@ def test_a_check_lets_the_older_full_go_and_continue_matches_the_control(stopped
     key = checked.json()["check"]
     shown = post(lab, run_id, "preview", {"policy": LIMIT, "check": key}).json()
     assert shown["continuation"] == "verified" and ("checkpoint", 2) in removals(shown)
-    # "Keep starting save" now changes the plan: off, step 0 goes too.
+    # The starting save is always kept, even by a policy asking to drop it (decided 18 December 2026).
     loose = post(lab, run_id, "preview", {"policy": {**LIMIT, "keep_initial": False}, "check": key}).json()
-    assert ("checkpoint", 0) in removals(loose) and ("checkpoint", 0) not in removals(shown)
+    assert removals(loose) == removals(shown) and ("checkpoint", 0) not in removals(shown)
     proposed = post(lab, run_id, "propose", {"policy": LIMIT, "check": key}).json()
     assert removals(proposed["preview"]) == removals(shown)
     applied = post(lab, run_id, "apply", {"token": proposed["token"]})
