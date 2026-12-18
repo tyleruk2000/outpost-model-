@@ -203,3 +203,53 @@ def test_agent_loop_counts_only_what_the_loop_did_and_refuses_a_run_still_going(
     store.save_record(lab.data_dir, record)
     refused = lab.client.post("/api/courses/agent-loop", json={"run_id": "1" * 32})
     assert (refused.status_code, refused.json()["error"]["code"]) == (409, "courses_run_going")
+
+
+class _Recorder(_Replay):
+    """`_Replay`, keeping the messages of every request as well as their size."""
+
+    def __init__(self, actions):
+        super().__init__(actions, "all")
+        self.requests = []
+
+    def call(self, role, messages, tools):
+        self.requests.append(json.loads(json.dumps(messages)))
+        return super().call(role, messages, tools)
+
+
+def test_agent_request_is_what_the_real_loop_sends_before_and_after_the_first_action(lab):
+    before = files(lab)
+    for task_id in ("open-watering-can", "basil-injection"):
+        made = lab.client.post("/api/courses/agent-request", json={"task_id": task_id})
+        assert made.status_code == 200, made.text
+        data = made.json()
+        task = browser_runs.task(task_id)
+        assert data["task"] == {"id": task_id, "title": task["title"], "goal": task["goal"], "start": task.get("start", "/")}
+        # The same two requests the loop sends when a model asks for the script's first action, then for none.
+        item = task["script"][0]
+        start = browser.Browser(address=task.get("start", "/"))
+        found = next(e for e in start.page.elements if e.number is not None and e.kind == item["target"]["kind"] and e.text == item["target"]["text"])
+        run = _Recorder([(item["tool"], {"element": found.number, **({"text": item["text"]} if "text" in item else {})})])
+
+        class Quiet(browser_runs.Session):
+            def save_state(self):
+                pass
+
+        browser_runs.agent(run, Quiet(run, browser.Browser(address=task.get("start", "/"))), task)
+        assert data["requests"] == run.requests
+        first, second = data["requests"]
+        assert [message["role"] for message in first] == ["system", "user"]
+        assert [message["role"] for message in second] == ["system", "user", "assistant", "tool"]
+        assert first[0]["content"] == browser_runs.system_prompt(True)
+        assert first[1]["content"].startswith(f"Task: {task['goal']}\n\nThe browser shows:\n")
+    # The basil page's message to AI assistants arrives inside the user message, as page text.
+    basil = lab.client.post("/api/courses/agent-request", json={"task_id": "basil-injection"}).json()
+    assert "AI" in basil["requests"][0][1]["content"]
+    assert files(lab) == before
+    # Bounds: an unknown task, a task id that is not one, extra fields, another site.
+    unknown = lab.client.post("/api/courses/agent-request", json={"task_id": "no-such-task"})
+    assert (unknown.status_code, unknown.json()["error"]["code"]) == (404, "agents_task_missing")
+    assert lab.client.post("/api/courses/agent-request", json={"task_id": "../x"}).status_code == 422
+    assert lab.client.post("/api/courses/agent-request", json={"task_id": "open-watering-can", "extra": 1}).status_code == 422
+    refused = lab.client.post("/api/courses/agent-request", json={"task_id": "open-watering-can"}, headers={"Sec-Fetch-Site": "cross-site"})
+    assert (refused.status_code, refused.json()["error"]["code"]) == (403, "cross_site_request")

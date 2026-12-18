@@ -14,7 +14,7 @@ import { findSearch } from "./assistantData";
 import { idfOf, idfWord } from "./widgets/WordScores";
 
 /** Computations read from the newest run rather than the tokeniser. */
-const RUN_KINDS = new Set<Compute["kind"]>(["context-length", "ln-v-minus-val", "val-train-gap", "chance-from-val", "out-of-window", "embedding-width", "lr-peak-step"]);
+const RUN_KINDS = new Set<Compute["kind"]>(["context-length", "ln-v-minus-val", "val-train-gap", "chance-from-val", "out-of-window", "embedding-width", "lr-peak-step", "batch-predictions", "vocab-size"]);
 
 export type Need = "tokeniser" | "run";
 
@@ -48,6 +48,17 @@ export async function computeAnswer(compute: Compute, lab: CourseLab, signal?: A
     if (compute.kind === "out-of-window") {
       const total = (await allTokens(run, compute.text, signal)).tokens.length;
       return { value: Math.max(0, total - contextLength(run)), source: `${source}: the text is ${total.toLocaleString("en-GB")} tokens and its context ${contextLength(run).toLocaleString("en-GB")}` };
+    }
+    if (compute.kind === "vocab-size") {
+      // One chance per entry of the model's own tokeniser: another tokeniser's V would be another model's count.
+      if (!tokeniser || tokeniser.id !== run.config.tokeniser_id) throw new Error("Your newest model's own tokeniser is not in the lab, so its vocabulary cannot be read.");
+      return { value: tokeniser.vocab_size, source: `${source}, which reads your ${TOKENISER_TYPES[tokeniser.type] ?? tokeniser.type} tokeniser with a vocabulary of ${tokeniser.vocab_size.toLocaleString("en-GB")}` };
+    }
+    if (compute.kind === "batch-predictions") {
+      const trained = trainingRun(lab)!;
+      const batch = Number(trained.config.batch_size), context = contextLength(trained);
+      if (!Number.isInteger(batch) || batch < 1) throw new Error("Your run does not record its batch size.");
+      return { value: batch * context, source: `your newest run trained from scratch: batches of ${batch.toLocaleString("en-GB")} windows of ${context.toLocaleString("en-GB")} tokens` };
     }
     if (compute.kind === "lr-peak-step") {
       const trained = trainingRun(lab)!;

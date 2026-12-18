@@ -323,6 +323,22 @@ export const coursesControls = {
     connectsOut: false,
     source: "web/src/features/courses/widgets/AgentLoop.tsx Stepper; server/modellab/courses/agents.py agent_loop",
   },
+  "courses.draws.draw": {
+    kind: "action",
+    label: "Draw 100 tokens",
+    does: "Draws 100 tokens in your browser, each in proportion to your model's chances shown here, as the lab's sampler picks at temperature 1, and sets how often each was drawn beside its chance. Nothing is sent to the lab or saved. Completes the step in your course progress.",
+    undo: "Nothing to undo: press again for a new 100.",
+    connectsOut: false,
+    source: "web/src/features/courses/widgets/Draws.tsx draw; server/modellab/model/sampling.py sample",
+  },
+  "courses.writing.turn": {
+    kind: "action",
+    label: "Take one turn",
+    does: "Sends the token IDs so far to your newest model, shows its five likeliest next tokens, picks the likeliest, as the lab does at temperature 0, and adds it to the end. Nothing is saved. The turn that brings you to the number the step asks for completes the step in your course progress.",
+    undo: "Nothing to undo: leave the step and come back to start again.",
+    connectsOut: false,
+    source: "web/src/features/courses/widgets/Loop.tsx Turns; server/modellab/inspect/service.py inspect",
+  },
   "courses.loop.next": {
     kind: "action",
     label: "Next action",

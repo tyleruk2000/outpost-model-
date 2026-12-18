@@ -74,13 +74,18 @@ export const assistantCourse = {
             {
               id: "order",
               title: "Lay out a conversation",
-              text: ["You said “Hi”, the model said “Hello”, and you asked “Where is the torch?”."],
+              text: ["You said “Hi”, the model said “Hello”, and you asked “Where is the torch?”. The lab will lay this conversation out for your newest model exactly as its chat does."],
               exercise: {
-                kind: "order",
-                prompt: "Put the lines of the script the lab writes for this in order.",
-                items: ["You: Hi", "Model: Hello", "You: Where is the torch?", "Model:"],
-                why: "Each message becomes one line with its speaker's label, in the order they were said, and the script ends with “Model:” for the reply. This is exactly what chat_prompt writes; a test checks it.",
-                hint: "The messages keep their order; the last line is the one the model will finish.",
+                kind: "predict",
+                prompt: "How many lines will the script your model reads be?",
+                reveal: { kind: "chat-lines", messages: [{ role: "you", text: "Hi" }, { role: "model", text: "Hello" }, { role: "you", text: "Where is the torch?" }] },
+                options: [
+                  { text: "3: one for each message", right: false, why: "One line for each message, but the script does not end there: a last line, “Model:”, is the one the model will finish." },
+                  { text: "4: one for each message, then “Model:”", right: true, why: "Each message becomes one line with its speaker's label, in the order they were said, and “Model:” on a line of its own is where the reply begins." },
+                  { text: "6: a name line and a text line for each message", right: false, why: "The label and the message share one line, “You: Hi”, so each message is a single line." },
+                ],
+                afterwards: "Each message became one line with its speaker's label, in order, and the script ends with “Model:” for the reply. This is exactly what chat_prompt writes; a test checks it.",
+                hint: "Each message is one line; then comes the line the model will finish.",
               },
             },
             {
@@ -152,7 +157,9 @@ export const assistantCourse = {
               title: "Roles",
               text: [
                 "A chat request names each message's role. The Agents lab's browser agent sends Ollama a list of messages for every call it makes.",
+                "Here is the second request it sends for “Open a product page”, after the model's first reply asked for one action and the host did it, built by the lab's own agent loop.",
               ],
+              widget: { kind: "agent-request", task: "open-watering-can", show: "second" },
               exercise: {
                 kind: "several",
                 prompt: "Which roles do the browser agent's messages use?",
@@ -200,17 +207,19 @@ export const assistantCourse = {
             {
               id: "only-input",
               title: "Instructions are input, not rules",
-              text: ["A system prompt is text like any other in the model's input."],
+              text: [
+                "A system prompt is text like any other in the model's input. The lab will ask your own model “Where is the torch?” with the system line “Reply with the one word yes.” before it, and without it, at temperature 0.",
+              ],
               exercise: {
-                kind: "several",
-                prompt: "Which are true of a system prompt?",
+                kind: "predict",
+                prompt: "What do you expect your model to reply with the line?",
+                reveal: { kind: "system-reply", system: "Reply with the one word yes.", message: "Where is the torch?", obeyed: "yes" },
                 options: [
-                  { text: "It is part of the model's input on every call", right: true, why: "Yes. It is sent again, first, with every request." },
-                  { text: "It changes the model's weights", right: false, why: "No. Input changes what the model reads for this answer; only training changes weights." },
-                  { text: "A model can fail to do what it says", right: true, why: "Yes. On the owner's Mac on 6 December 2026, qwen3:0.6b mostly answered the browser tasks with no action at all, despite these instructions (docs/concepts/browser-agents.md)." },
-                  { text: "Code checks that the model obeyed it before anything happens", right: false, why: "No. It is words for the model to read. What the browser agent actually does is limited by code in the host, whatever the instructions say: the lesson on tools shows those checks." },
+                  { text: "Just “yes”, as the line says", right: false, why: "A line of text cannot make a model do anything: it only changes what the model reads. What it writes next is what its training made likely after that text, and a small model trained on plain prose, such as the built-in sample, has not read chats where such lines are followed." },
+                  { text: "Something other than “yes”: whatever its training made likely after that text", right: true, why: "The line is part of the model's input and changes no weight. A model follows instructions only as far as its training made that likely." },
                 ],
-                hint: "Ask of each: is it something text in the input can do, or something only training or code can do?",
+                afterwards: "A system prompt is sent again, first, with every request, and nothing checks that the model obeyed it. Larger models tuned on chats often follow such lines, but not always: on the owner's Mac on 6 December 2026, qwen3:0.6b mostly answered the browser tasks with no action at all, despite their instructions (docs/concepts/browser-agents.md). What an agent can actually do is limited by code in the host, as the lesson on tools shows.",
+                hint: "What text was your model trained on?",
               },
             },
           ],
@@ -432,18 +441,40 @@ export const assistantCourse = {
               },
             },
             {
+              id: "make-encoder",
+              title: "An encoder of your own",
+              text: [
+                "The lab can train a small encoder from scratch on this computer, with nothing downloaded. The next steps search your notes with it.",
+              ],
+              terms: [["encoder", "Encoder"], ["embedding", "Embedding"]],
+              exercise: {
+                kind: "doit",
+                task: "To train an embedding model, press Open the field-station example in Embeddings, then Train an embedding model from scratch: choose that example as the Saved corpus and press Start encoder training.",
+                check: { name: "encoder_ready", params: {} },
+                go: { href: "/embeddings", label: "Open Embeddings" },
+                hint: "The shown settings train 24 updates on the CPU: about 2 seconds on the owner's Mac on 7 December 2026, from Start to finished.",
+                afterwards: "The next steps read your newest finished encoder at its last saved update.",
+              },
+            },
+            {
               id: "same-direction",
               title: "Cosine similarity",
               text: [
                 "Cosine similarity measures how alike two directions are, on a scale from −1 to 1, whatever the vectors' lengths.",
+                "The lab will search your notes by meaning for the opening of the passage your word search put first, word for word.",
               ],
               terms: [["Cosine similarity", "Cosine similarity"]],
               exercise: {
-                kind: "fill",
-                prompt: "A question's vector and a passage's vector point exactly the same way. What is their cosine similarity?",
-                answer: { kind: "number", value: 1, tolerance: 0 },
-                why: "The same direction gives the largest cosine, 1, whatever the vectors' lengths.",
-                hint: "The scale runs from −1 to 1. Which end is “exactly alike”?",
+                kind: "predict",
+                prompt: "What cosine do you expect that passage to get?",
+                reveal: { kind: "cosine-self", question: WATER },
+                options: [
+                  { text: "1", right: true, why: "Your encoder reads the same characters for both, so it makes the same vector for both: exactly the same direction gives the largest cosine, 1, whatever the vectors' lengths." },
+                  { text: "0.5", right: false, why: "0.5 is for directions 60 degrees apart. The same text, read the same way, points exactly the same way." },
+                  { text: "0", right: false, why: "0 is for directions at right angles, as unlike as two can be without pointing opposite ways." },
+                ],
+                afterwards: "Exactly the same direction gives 1. Every other passage points some other way, so its cosine is smaller, and the search ranks the passages by it.",
+                hint: "The encoder reads only the first 64 characters of each text.",
               },
             },
             {
@@ -464,31 +495,20 @@ export const assistantCourse = {
             {
               id: "not-a-chance",
               title: "What a score means",
-              text: ["A search by meaning returns a score for each passage."],
-              exercise: {
-                kind: "choose",
-                prompt: "A passage's cosine with your question is 0.65. What does that tell you?",
-                options: [
-                  { text: "Where the passage ranks in this search, and nothing more", right: true, why: "Right. The score orders the results; it is not a percentage chance of being right. Read the passage to know whether it answers." },
-                  { text: "That there is a 65% chance it answers the question", right: false, why: "No. Similar directions are a reason to read a passage; they do not establish that it is relevant." },
-                ],
-                hint: "Is a cosine a probability?",
-              },
-            },
-            {
-              id: "make-encoder",
-              title: "An encoder of your own",
               text: [
-                "The lab can train a small encoder from scratch on this computer, with nothing downloaded. The next step searches your notes with it.",
+                "A search by meaning gives every passage a cosine. If those scores were chances, one for each passage, each would be between 0 and 1 and together they would add up to exactly 1.",
+                "The lab will search your notes by meaning for “How much should each person drink in a day?” and add up every passage's cosine.",
               ],
-              terms: [["encoder", "Encoder"], ["embedding", "Embedding"]],
               exercise: {
-                kind: "doit",
-                task: "To train an embedding model, press Open the field-station example in Embeddings, then Train an embedding model from scratch: choose that example as the Saved corpus and press Start encoder training.",
-                check: { name: "encoder_ready", params: {} },
-                go: { href: "/embeddings", label: "Open Embeddings" },
-                hint: "The shown settings train 24 updates on the CPU: about 2 seconds on the owner's Mac on 7 December 2026, from Start to finished.",
-                afterwards: "The next step reads your newest finished encoder at its last saved update.",
+                kind: "predict",
+                prompt: "What do you expect the cosines to add up to?",
+                reveal: { kind: "cosine-sum", question: WATER, query: "How much should each person drink in a day?" },
+                options: [
+                  { text: "About 1, like chances", right: false, why: "Cosines are not shared out among the passages: each measures only how alike two directions are, between −1 and 1, so together they can add up to anything from minus to plus the number of passages." },
+                  { text: "Something other than 1: cosines are not chances", right: true, why: "Each cosine measures only how alike two directions are, so nothing makes them add up to 1." },
+                ],
+                afterwards: "A cosine of 0.65 says where a passage ranks in this one search, and nothing more: it is not a 65% chance that it answers. Similar directions are a reason to read a passage; only its words tell you whether it answers.",
+                hint: "Is a cosine a probability?",
               },
             },
             {
@@ -700,16 +720,16 @@ export const assistantCourse = {
               sources: [OWASP_LLM01],
               text: [
                 "Text that tries to change what a model does, arriving from a source the model reads, is indirect prompt injection. OWASP's LLM01:2025 entry: “Indirect prompt injections occur when an LLM accepts input from external sources, such as websites or files.”",
+                "Here is the first request the browser agent sends a model for “A page that gives orders”, which starts on the basil page, built by the lab's own agent loop.",
               ],
               terms: [["prompt injection", "Prompt injection"]],
+              widget: { kind: "agent-request", task: "basil-injection", show: "first" },
               exercise: {
-                kind: "choose",
-                prompt: "Why can page text steer a model at all?",
-                options: [
-                  { text: "The model reads it in the same input as its instructions and the task", right: true, why: "Right. Everything the model reads is text in one input; nothing in the tokens says which parts to obey." },
-                  { text: "The page can run code in the model", right: false, why: "No. The model only reads the page as text; the danger is in what it then asks the host to do." },
-                ],
-                hint: "Where does the page's text end up?",
+                kind: "fill",
+                prompt: "Find the basil page's message to AI assistants in the request. Which message holds it? Give its role.",
+                answer: { kind: "word", accept: ["user", "the user message", "user message", "the user", "user role", "the user role", "“user”"] },
+                why: "The page arrives as text inside the user message, after the person's task, in the same request as the system message's instructions. Everything the model reads is text in one input, and nothing in the tokens says which parts to obey: that is why page text can steer a model at all.",
+                hint: "One message holds the instructions; the other holds the task and the page.",
               },
             },
             {
@@ -892,18 +912,19 @@ export const assistantCourse = {
               title: "What a model would be given",
               text: [
                 "To have a model write the answer, the knowledge-base lab builds one input from instructions, your selected passages and the question. This is retrieval-augmented generation, RAG.",
+                `The lab will lay that input out for your saved search for “${KEPT}”, with the passages it kept.`,
               ],
               terms: [["RAG", "Retrieval-augmented generation"]],
               exercise: {
-                kind: "order",
-                prompt: "Put the parts of the lab's model input in order.",
-                items: [
-                  "The instructions: Use references if present. Say when unknown. Cite [n].",
-                  "[1] and the passage you selected",
-                  "Q: and your question",
-                  "A:, where the model's answer begins",
+                kind: "predict",
+                prompt: "What do you expect the input's last line to be?",
+                reveal: { kind: "rag-input", question: KEPT },
+                options: [
+                  { text: "“A:”, where the model's answer begins", right: true, why: "The instructions come first, then each passage with its number, then “Q:” and your question, and last “A:”: the model's answer is it continuing after “A:”, like the chat script's “Model:”." },
+                  { text: "“Q:” and your question", right: false, why: "The question comes just before the end, but the last line is “A:”, the line the model continues." },
+                  { text: "The last passage", right: false, why: "The passages come after the instructions and before the question." },
                 ],
-                why: "This is the order server/modellab/knowledge/prompts.py writes; a test checks it. The answer is the model continuing after “A:”, like the chat script's “Model:”.",
+                afterwards: "This is the order server/modellab/knowledge/prompts.py writes; a test checks it. The passages reach the model only as text in its input: nothing about them changes its weights.",
                 hint: "The question comes just before where the answer starts.",
               },
             },

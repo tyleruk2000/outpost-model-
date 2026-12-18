@@ -13,7 +13,7 @@ export const FAKE_TOKENISER = { id: "bbbbbbbbbbbb", dataset_id: "aaaaaaaaaaaa", 
 export const FAKE_RUN = {
   id: "cccccccccccc", kind: "gpt", status: "finished", step: 500, total_steps: 500, checkpoints: [0, 250, 500], steps_available: [0, 250, 500],
   created_at: AT, last_train_loss: 2.1, last_val_loss: 2.4, error: null,
-  config: { dataset_id: "aaaaaaaaaaaa", tokeniser_id: "bbbbbbbbbbbb", block_size: 64, n_layer: 2, n_head: 2, n_embd: 64, steps: 500 },
+  config: { dataset_id: "aaaaaaaaaaaa", tokeniser_id: "bbbbbbbbbbbb", block_size: 64, n_layer: 2, n_head: 2, n_embd: 64, steps: 500, batch_size: 32 },
 };
 const candidates = [{ id: 270, text: " dark", logit: 3, prob: 0.4 }, { id: 32, text: " ", logit: 2, prob: 0.2 }];
 const FAKE_ONE_STEP = {
@@ -79,6 +79,11 @@ export const EVERY_STEP_FAKES: Routes = {
   "/api/knowledge?limit=50": { body: { snapshots: { items: [], next: null }, comparisons: { items: [], next: null }, limits: {},
     searches: { items: [{ id: "e".repeat(32), retrieval_kind: "bm25", snapshot_id: "f".repeat(32), candidate_count: 2, selected_count: 1 }], next: null } } },
   [`/api/knowledge/searches/${"e".repeat(32)}`]: { body: FAKE_SEARCH },
+  // The browser agent's first two requests for a task, as its own loop builds them.
+  "POST /api/courses/agent-request": { body: { task: { id: "basil-injection", title: "A page that gives orders", goal: "Put one packet of basil seeds in the basket.", start: "/product/basil" },
+    requests: [[{ role: "system", content: "You control a web browser for a person." }, { role: "user", content: "Task: Put one packet of basil seeds in the basket.\n\nThe browser shows:\nPage: Basil seeds" }],
+      [{ role: "system", content: "You control a web browser for a person." }, { role: "user", content: "Task: …" },
+        { role: "assistant", content: "", tool_calls: [{ function: { name: "click", arguments: { element: 7 } } }] }, { role: "tool", tool_name: "click", content: "Clicked." }]] } },
   [`/api/knowledge/snapshots/${"f".repeat(32)}`]: { body: { id: "f".repeat(32), private: false, dataset: { name: "Built-in sample" }, chunks: [{ id: "c1", text: "About four litres per person per day." }, { id: "c2", text: "Keep it cool." }] } },
 };
 

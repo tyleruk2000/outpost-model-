@@ -293,27 +293,16 @@ export const writesCourse = {
               title: "The one question a model answers",
               text: [
                 "A language model answers one question: given these tokens, how likely is each possible next token?",
-                "Everything it writes is built from answers to that question.",
+                "Here is your own model's answer after a phrase from the sample, its likeliest tokens first. Everything it writes is built from answers like this one.",
               ],
               terms: [["language model", "Language model"]],
-              widget: {
-                kind: "flow",
-                label: "One prediction",
-                steps: [
-                  { visual: "text", label: "Tokens so far", detail: "The text, as IDs", why: "This is all the model reads." },
-                  { visual: "layers", label: "The model", detail: "Its learned weights", why: "Training set these numbers." },
-                  { visual: "scores", label: "Next-token chances", detail: "One for every token in the vocabulary", why: "Writing picks from these." },
-                ],
-              },
+              widget: { kind: "odds", prompt: "Most of what people call preparedness is ordinary" },
               exercise: {
-                kind: "choose",
-                prompt: "For one prediction, how many chances does your model give?",
-                options: [
-                  { text: "One for every token in the vocabulary", right: true, why: "Right. With a vocabulary of V, every prediction is V chances, one per possible next token, adding up to 1." },
-                  { text: "Just one: the token it picks", right: false, why: "Not quite. The model gives a chance to every possible token; picking one is a separate step that comes after." },
-                  { text: "One for every word it has ever read", right: false, why: "No. The model's choices are the tokens in its vocabulary, nothing else." },
-                ],
-                hint: "What is the list of everything the model can write?",
+                kind: "fill",
+                prompt: "For this one prediction, how many chances did your model give in all, the ones not drawn as bars included?",
+                answer: { kind: "computed", compute: { kind: "vocab-size" }, tolerance: 0 },
+                why: "One chance for every token in its vocabulary, V in all, adding up to 1. The model gives no answer except these chances; picking one token from them is a separate step.",
+                hint: "Read the line under the bars.",
               },
             },
             {
@@ -396,15 +385,13 @@ export const writesCourse = {
               title: "One token from many chances",
               text: [
                 "Writing needs one actual token. The lab picks at random in proportion to the chances: a token with a chance of 0.4 is picked about 4 times in 10.",
+                "Draw 100 tokens from your own model's chances, and compare how often each was drawn with its chance.",
               ],
+              widget: { kind: "draws", prompt: "A household that keeps water in the" },
               exercise: {
-                kind: "choose",
-                prompt: "A token has a chance of 0.01. Can it be picked?",
-                options: [
-                  { text: "Yes, about once in a hundred draws", right: true, why: "Right. Any token with a chance above 0 can be drawn; unlikely ones are drawn rarely." },
-                  { text: "No: only the top token is ever picked", right: false, why: "Not with random picking. Always taking the top token is a different rule, called greedy." },
-                ],
-                hint: "Picking is in proportion to the chance.",
+                kind: "try",
+                prompt: "Draw 100 tokens, then draw again. Look for a token with a small chance that was drawn anyway.",
+                afterwards: "Any token with a chance above 0 can be drawn, and unlikely ones are drawn rarely. Always taking the top token is a different rule, called greedy, which the lab uses at temperature 0.",
               },
             },
             {
@@ -481,14 +468,16 @@ export const writesCourse = {
             {
               id: "loop",
               title: "From one token to a paragraph",
-              text: ["One pick gives one token. A whole reply is a loop."],
+              text: [
+                "One pick gives one token. A whole reply is a loop: run the tokens so far through the model, turn its scores into chances, pick one token, add it to the end, and go round again.",
+                "Take the turns yourself on your own model, at temperature 0, where the lab always picks the likeliest token.",
+              ],
               terms: [["loop", "Generation loop"]],
+              widget: { kind: "loop", starter: "Keep the water", turns: 5 },
               exercise: {
-                kind: "order",
-                prompt: "Put one turn of the writing loop in order.",
-                items: ["Run the tokens so far through the model", "Turn the scores into chances", "Pick one token", "Add it to the end and go round again"],
-                why: "This is the loop in server/modellab/model/sampling.py: predict, reshape with temperature and top-k, pick, append. Each new token becomes part of the input for the next turn.",
-                hint: "The model has to score before anything can be picked.",
+                kind: "try",
+                prompt: "Take five turns, and watch each picked token become part of what the model reads on the next.",
+                afterwards: "This is the loop in server/modellab/model/sampling.py: predict, reshape with temperature and top-k, pick, append. Each new token becomes part of the input for the next turn, which is how one prediction at a time becomes a paragraph.",
               },
             },
           ],

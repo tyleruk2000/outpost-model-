@@ -37,6 +37,9 @@ import { MeaningVsWords } from "./MeaningVsWords";
 import { AgentLoop } from "./AgentLoop";
 import { AgentTryWidget } from "./AgentTry";
 import { AgentInjection } from "./AgentInjection";
+import { AgentRequest } from "./AgentRequest";
+import { DrawsWidget } from "./Draws";
+import { LoopWidget } from "./Loop";
 
 export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: {
   widget: Widget; lab: CourseLab | undefined; labState: { pending: boolean; error: unknown; retry: () => void };
@@ -60,6 +63,7 @@ export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: 
     case "agent-loop": return <AgentLoop task={widget.task} predictions={widget.predictions} onRan={onRan} />;
     case "agent-try": return <AgentTryWidget page={widget.page} onRan={onRan} />;
     case "agent-injection": return <AgentInjection onRan={onRan} />;
+    case "agent-request": return <AgentRequest task={widget.task} show={widget.show} />;
     case "word-scores": return <WordScoresWidget question={widget.question} showIdf={widget.show === "idf"} onRan={onRan} />;
     default: break;
   }
@@ -69,6 +73,8 @@ export function CourseWidget({ widget, lab, labState, where, makeHref, onRan }: 
     case "lab-facts": return <LabFacts lab={lab} />;
     case "encode": return lab.tokeniser ? <Encode tokeniser={lab.tokeniser} text={widget.text} /> : <Missing need="tokeniser" makeHref={makeHref.tokeniser} lab={lab} />;
     case "odds": return lab.run ? <OddsWidget run={lab.run} prompt={widget.prompt} {...(widget.temperatures ? { temperatures: widget.temperatures } : {})} {...(widget.topKs ? { topKs: widget.topKs } : {})} scores={widget.scores === true} /> : <Missing need="run" makeHref={makeHref.run} />;
+    case "draws": return lab.run ? <DrawsWidget run={lab.run} prompt={widget.prompt} onRan={onRan} /> : <Missing need="run" makeHref={makeHref.run} />;
+    case "loop": return lab.run ? <LoopWidget run={lab.run} starter={widget.starter} turns={widget.turns} onRan={onRan} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "continue": return lab.run ? <Continue run={lab.run} starter={widget.starter} temperatures={widget.temperatures} onRan={onRan} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "loss": return trainingRun(lab) ? <Loss lab={lab} run={trainingRun(lab)!} /> : <Missing need="run" makeHref={makeHref.run} />;
     case "run-link": return trainingRun(lab) ? <RunLink run={trainingRun(lab)!} view={widget.view} label={widget.label} /> : <Missing need="run" makeHref={makeHref.run} />;

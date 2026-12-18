@@ -18,9 +18,11 @@ import { firstLossData, firstLossView } from "./learnsReveals";
 import { firstBatchLossData, firstBatchLossView, systemChangeData, systemChangeView, treeData, treeView, runsLowerData, runsLowerView, splitCountsData, splitCountsView, updateAfterData, updateAfterView, weightMovesData, weightMovesView, windowEndsData, windowEndsView } from "./handsonReveals";
 import { assistantRevealData, assistantRevealView, wordQueryView } from "../assistantReveals";
 import { Missing } from "./Fill";
+import { liveRevealData, liveRevealView } from "./liveReveals";
 import { Feedback, Hint, type ExerciseContext } from "./shared";
 
-const needOf = (reveal: Reveal) => reveal.kind === "token-count" ? "tokeniser" as const : reveal.kind === "rarest-term" || reveal.kind === "word-query" || reveal.kind === "tree" ? null : "run" as const;
+const needOf = (reveal: Reveal) => reveal.kind === "token-count" ? "tokeniser" as const
+  : reveal.kind === "rarest-term" || reveal.kind === "word-query" || reveal.kind === "tree" || reveal.kind === "cosine-self" || reveal.kind === "cosine-sum" || reveal.kind === "rag-input" ? null : "run" as const;
 const typed = (reveal: Reveal) => reveal.kind === "next-token" || reveal.kind === "rarest-term" ? "text" as const : "number" as const;
 
 export function Predict({ reveal, options, lab, makeHref, context }: {
@@ -89,6 +91,11 @@ function Revealed({ reveal, lab, committed, options, context }: {
         case "runs-lower": return runsLowerData(lab, client);
         case "tree": return treeData(client);
         case "system-change": return systemChangeData(lab, reveal, signal);
+        case "chat-lines":
+        case "system-reply":
+        case "cosine-self":
+        case "cosine-sum":
+        case "rag-input": return liveRevealData(reveal, lab, signal);
         default: throw new Error(`This lab cannot run the reveal “${(reveal as Reveal).kind}” yet.`);
       }
     },
@@ -179,6 +186,9 @@ function Revealed({ reveal, lab, committed, options, context }: {
       committed.picked !== null ? context.gloss(`option.${committed.picked}.why`) : null));
   } else if (data.kind === "first-batch-loss") {
     ({ title, body } = firstBatchLossView(data, options && committed.picked !== null ? options[committed.picked] : undefined,
+      committed.picked !== null ? context.gloss(`option.${committed.picked}.why`) : null));
+  } else if (data.kind === "chat-lines" || data.kind === "system-reply" || data.kind === "cosine-self" || data.kind === "cosine-sum" || data.kind === "rag-input") {
+    ({ title, body } = liveRevealView(data, options && committed.picked !== null ? options[committed.picked] : undefined,
       committed.picked !== null ? context.gloss(`option.${committed.picked}.why`) : null));
   } else if (data.kind === "window-ends" || data.kind === "update-after") {
     const picked = options && committed.picked !== null ? options[committed.picked] : undefined;

@@ -102,7 +102,7 @@
      "steps": [
       {
        "id": "one-question",
-       "kind": "choose",
+       "kind": "fill",
        "check": null
       },
       {
@@ -133,7 +133,7 @@
      "steps": [
       {
        "id": "draw",
-       "kind": "choose",
+       "kind": "try",
        "check": null
       },
       {
@@ -158,7 +158,7 @@
       },
       {
        "id": "loop",
-       "kind": "order",
+       "kind": "try",
        "check": null
       }
      ]
@@ -557,7 +557,7 @@
       },
       {
        "id": "order",
-       "kind": "order",
+       "kind": "predict",
        "check": null
       },
       {
@@ -592,7 +592,7 @@
       },
       {
        "id": "only-input",
-       "kind": "several",
+       "kind": "predict",
        "check": null
       }
      ]
@@ -672,8 +672,16 @@
        "check": null
       },
       {
+       "id": "make-encoder",
+       "kind": "doit",
+       "check": {
+        "name": "encoder_ready",
+        "params": {}
+       }
+      },
+      {
        "id": "same-direction",
-       "kind": "fill",
+       "kind": "predict",
        "check": null
       },
       {
@@ -683,16 +691,8 @@
       },
       {
        "id": "not-a-chance",
-       "kind": "choose",
+       "kind": "predict",
        "check": null
-      },
-      {
-       "id": "make-encoder",
-       "kind": "doit",
-       "check": {
-        "name": "encoder_ready",
-        "params": {}
-       }
       },
       {
        "id": "side-by-side",
@@ -773,7 +773,7 @@
       },
       {
        "id": "injection",
-       "kind": "choose",
+       "kind": "fill",
        "check": null
       },
       {
@@ -865,7 +865,7 @@
       },
       {
        "id": "rag-input",
-       "kind": "order",
+       "kind": "predict",
        "check": null
       },
       {

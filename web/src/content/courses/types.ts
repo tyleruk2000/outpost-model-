@@ -58,7 +58,11 @@ export type Compute =
   /** r × (inputs + outputs) for the adapted layer the newest model tree (or the recorded one) draws: the numbers B and A hold. */
   | { kind: "adapter-numbers" }
   /** The IDF of the word of the saved word search's `question` that the most passages hold (`widgets/WordScores.tsx` `idfWord`), from that search's counts. */
-  | { kind: "bm25-idf"; question: string };
+  | { kind: "bm25-idf"; question: string }
+  /** V of the newest run's own tokeniser: one chance per entry in every prediction its model makes. */
+  | { kind: "vocab-size" }
+  /** Next-token predictions one update of the newest run trained from scratch scores: its batch size × its context length. */
+  | { kind: "batch-predictions" };
 
 export type Answer =
   | { kind: "number"; value: number; tolerance: number; unit?: string; fact?: FactId }
@@ -104,7 +108,17 @@ export type Reveal =
   /** What the newest model tree (or, with none, the recorded one) measured: how many numbers the fine-tune changed, the merge's loss, the quantised files' sizes, or which model scored lowest; the person chooses or types a percentage. */
   | { kind: "tree"; ask: "changed" | "merge" | "quant" | "lowest" }
   /** The newest run's chat script for `message` with the system line `before`, then `after` (`POST /api/courses/chat-script`): which tokens changed; the person chooses. */
-  | { kind: "system-change"; before: string; after: string; message: string };
+  | { kind: "system-change"; before: string; after: string; message: string }
+  /** The exact script the lab's chat gives the newest run for these messages, line by line; the person chooses which line it ends with. */
+  | { kind: "chat-lines"; messages: readonly { role: "you" | "model"; text: string }[] }
+  /** The newest run's reply to `message` at temperature 0 with the system line `system` before it, and without it (`POST /api/courses/chat-reply`); the person chooses. `obeyed` is the reply that would follow the line. */
+  | { kind: "system-reply"; system: string; message: string; obeyed: string }
+  /** The opening of the passage the saved word search for `question` ranked first, searched for by meaning with the newest scratch encoder: that passage's cosine with it; the person chooses. */
+  | { kind: "cosine-self"; question: string }
+  /** `query` searched by meaning on the snapshot the saved search for `question` used: what every passage's cosine adds up to, the lowest and the highest; the person chooses. */
+  | { kind: "cosine-sum"; question: string; query: string }
+  /** The knowledge-base lab's model input for the saved word search for `question` (`POST /api/courses/rag-input`): its instructions, kept passages and question; the person chooses its last line. */
+  | { kind: "rag-input"; question: string };
 
 export type Exercise =
   | { kind: "choose"; prompt: string; options: readonly Option[]; hint: string }
@@ -192,7 +206,13 @@ export type Widget =
   /** A tool request the person writes, checked by the browser host's own checks on a fresh, unsaved copy of the shop's `page`. */
   | { kind: "agent-try"; page: string }
   /** The basil page's message to AI assistants: predict what stops it, then the host checks the message's orders on an unsaved copy of the shop. */
-  | { kind: "agent-injection" };
+  | { kind: "agent-injection" }
+  /** 100 tokens drawn in the browser, in proportion to the newest run's chances after `prompt`, counted beside those chances. */
+  | { kind: "draws"; prompt: string }
+  /** The writing loop on the newest run, one turn per press at temperature 0: the tokens so far, their chances, the pick, the append. */
+  | { kind: "loop"; starter: string; turns: number }
+  /** The browser agent's own loop for `task` (`POST /api/courses/agent-request`): its first request (`first`), or its second, after the first action (`second`), message by message with each role. */
+  | { kind: "agent-request"; task: string; show: "first" | "second" };
 
 /** An outside document a step quotes or relies on, linked from the step. */
 export interface Source {
