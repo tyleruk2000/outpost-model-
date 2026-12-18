@@ -7,13 +7,17 @@ with --no-start on a small fixture data folder in a temporary directory, never o
 import hashlib
 import json
 import os
+import shutil
 import socket
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
 
+from conftest import running_lab
 from modellab import retention_admission
+from modellab.downloads import service as downloads
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT = REPO / "scripts" / "retention-tryout.sh"
@@ -198,3 +202,142 @@ def test_a_copy_named_inside_the_source_in_other_letter_case_is_refused(tmp_path
     done = tryout(data, tmp_path / "real-data" / "inside")
     assert done.returncode != 0 and "inside" in done.stderr
     assert tree(data) == before
+
+
+# ---------------------------------------------------------------- free space on another volume
+
+
+@pytest.fixture(scope="module")
+def small_volume(tmp_path_factory):
+    """An 8 MB APFS volume of its own, from a disk image in a temporary folder."""
+    if shutil.which("hdiutil") is None:
+        pytest.skip("A small separate volume is made with macOS's hdiutil, which this machine lacks. "
+                    "Elsewhere the script checks free space for every copy, because cp makes no clones there.")
+    folder = tmp_path_factory.mktemp("volume")
+    image, mount = folder / "small.dmg", folder / "mount"
+    for command in (["hdiutil", "create", "-size", "8m", "-fs", "APFS", "-volname", "tryout", "-layout", "NONE",
+                     "-quiet", str(image)],
+                    ["hdiutil", "attach", "-nobrowse", "-mountpoint", str(mount), "-quiet", str(image)]):
+        made = subprocess.run(command, capture_output=True, text=True, timeout=180)
+        if made.returncode != 0:
+            pytest.skip(f"hdiutil could not make a small volume here: {made.stderr.strip()}")
+    try:
+        assert os.stat(mount).st_dev != os.stat(folder).st_dev
+        yield mount
+    finally:
+        subprocess.run(["hdiutil", "detach", "-force", "-quiet", str(mount)], capture_output=True, timeout=180)
+
+
+def test_a_copy_onto_another_volume_without_room_is_refused_before_copying(source, small_volume):
+    # On a Mac, cp -c clones only within one volume; onto another it copies every byte,
+    # so the copy could fill that disk. The script must measure first.
+    (source / "runs" / RUN / "checkpoints" / "step_9.pt").write_bytes(os.urandom(12 * 1024**2))
+    before = tree(source)
+    copy = small_volume / "tryout-big"
+    done = tryout(source, copy)
+    assert done.returncode != 0 and "needs about" in done.stderr, done.stderr
+    assert not copy.exists()
+    assert tree(source) == before
+
+
+def test_a_copy_onto_another_volume_with_room_is_made(source, small_volume):
+    copy = small_volume / "tryout-fits"
+    try:
+        done = tryout(source, copy)
+        assert done.returncode == 0, done.stderr
+        assert (copy / "runs" / RUN / "checkpoints" / "step_0.pt").read_bytes() == (
+            source / "runs" / RUN / "checkpoints" / "step_0.pt").read_bytes()
+    finally:
+        shutil.rmtree(copy, ignore_errors=True)
+
+
+# ---------------------------------------------------------------- downloads never start by themselves
+
+FAR = "https://downloads.example.test/weights.bin"
+
+
+def left_download(data: Path, state: str) -> str:
+    """A download the person started in the real lab, left in `state` as the lab records it."""
+    service = downloads.open_service(data, None, reserve_bytes=0, free_bytes=lambda path: 10**12)
+    try:
+        download_id = service.start(FAR, "Weights", "weights.bin", expected_bytes=1000)["id"]
+        if state == "paused":
+            service.pause(download_id)
+    finally:
+        downloads.close_service(data)
+    return download_id
+
+
+def record(data: Path, download_id: str) -> dict:
+    return json.loads((data / "downloads" / f"{download_id}.json").read_text())
+
+
+def test_downloads_left_to_carry_on_are_paused_in_the_copy_and_the_source_is_unchanged(source, tmp_path):
+    left = {state: left_download(source, "paused" if state == "paused" else "queued")
+            for state in ("queued", "running", "verifying", "paused")}
+    for state in ("running", "verifying"):
+        # As the lab leaves them when it stops mid-transfer (set last: opening the
+        # download manager again would queue them).
+        path = source / "downloads" / f"{left[state]}.json"
+        path.write_text(json.dumps({**json.loads(path.read_text()), "state": state}))
+    before = tree(source)
+    copy = tmp_path / "tryout"
+    done = tryout(source, copy)
+    assert done.returncode == 0, done.stderr
+    assert tree(source) == before
+    for state, download_id in left.items():
+        assert record(source, download_id)["state"] == state
+        copied = record(copy, download_id)
+        assert copied["state"] == "paused" and copied["next_attempt_at"] is None
+        if state != "paused":
+            assert copied["events"][-1]["state"] == "paused"
+            assert "try-out copy" in copied["events"][-1]["detail"]
+    assert "Paused 3 unfinished downloads in the copy" in done.stdout
+
+
+class Outbound:
+    """Every host the lab tries to look up or connect to; none is reached."""
+
+    def __init__(self, monkeypatch):
+        self.hosts = []
+        lookup, connect = socket.getaddrinfo, socket.create_connection
+
+        def spy_lookup(host, *args, **kwargs):
+            if host not in ("127.0.0.1", "localhost", "::1", "testserver"):
+                self.hosts.append(host)
+                raise socket.gaierror("Outbound lookups are refused in this test.")
+            return lookup(host, *args, **kwargs)
+
+        def spy_connect(address, *args, **kwargs):
+            if address[0] not in ("127.0.0.1", "localhost", "::1"):
+                self.hosts.append(address[0])
+                raise OSError("Outbound connections are refused in this test.")
+            return connect(address, *args, **kwargs)
+
+        monkeypatch.setattr(socket, "getaddrinfo", spy_lookup)
+        monkeypatch.setattr(socket, "create_connection", spy_connect)
+
+
+def test_starting_the_tryout_lab_makes_no_outbound_request(source, tmp_path, monkeypatch):
+    download_id = left_download(source, "queued")
+    outbound = Outbound(monkeypatch)
+    # The control: the same folder copied plainly starts the queued download at once.
+    control = tmp_path / "plain-copy"
+    shutil.copytree(source, control, symlinks=True)
+    began = time.monotonic()
+    with running_lab(control):
+        deadline = began + 30
+        while not outbound.hosts and time.monotonic() < deadline:
+            time.sleep(0.05)
+    took = time.monotonic() - began
+    assert outbound.hosts and outbound.hosts[0] == "downloads.example.test"
+    outbound.hosts.clear()
+    copy = tmp_path / "tryout"
+    done = tryout(source, copy)
+    assert done.returncode == 0, done.stderr
+    with running_lab(copy) as lab:
+        time.sleep(max(2.0, 3 * took))
+        shown = lab.client.get(f"/api/downloads/{download_id}")
+        assert shown.status_code == 200, shown.text
+        assert shown.json()["download"]["state"] == "paused"
+    assert outbound.hosts == []

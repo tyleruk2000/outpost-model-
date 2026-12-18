@@ -182,12 +182,16 @@ PORT=18330 scripts/retention-tryout.sh
 ```
 
 It reads the repository's `data` folder (or the folder you name after it) and changes
-nothing there. It copies it into a new folder in the temporary directory; on a Mac the
-copy is made of clones, which share the original's space until one side changes. It
+nothing there. It copies it into a new folder in the temporary directory; on a Mac, when
+the copy is on the same volume as the data folder, it is made of clones, which share the
+original's space until one side changes. Anywhere else the copy takes the full size, so
+the script first checks there is room for it and stops if there is not. It
 leaves out `access-token` and any enrolment, removes the archive folder and named storage
 locations from the copy's `settings.json`, and leaves out any link that points outside the
 copy (such as a downloads folder kept on another drive), so the copy cannot reach files
-kept outside it. It enrols the copy and starts a lab on it at `http://127.0.0.1:18330`. It refuses ports 8321
+kept outside it. A download left unfinished (queued, or cut off mid-transfer) would carry
+on when a lab starts, so the copy's are paused: the try-out lab starts no download by
+itself, and you can resume one there if you want it. It enrols the copy and starts a lab on it at `http://127.0.0.1:18330`. It refuses ports 8321
 and 8399, a port already in use, and a destination that already exists. Add `--no-start`
 to make the copy without starting it; the script prints the command that starts it.
 
