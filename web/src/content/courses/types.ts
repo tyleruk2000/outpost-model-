@@ -59,7 +59,7 @@ export type Compute =
   | { kind: "adapter-numbers" }
   /** The IDF of the word of the saved word search's `question` that the most passages hold (`widgets/WordScores.tsx` `idfWord`), from that search's counts. */
   | { kind: "bm25-idf"; question: string }
-  /** V, the number of entries in the person's tokeniser: one chance each in every prediction. */
+  /** V of the newest run's own tokeniser: one chance per entry in every prediction its model makes. */
   | { kind: "vocab-size" }
   /** Next-token predictions one update of the newest run trained from scratch scores: its batch size × its context length. */
   | { kind: "batch-predictions" };
