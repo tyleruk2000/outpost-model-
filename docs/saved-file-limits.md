@@ -46,7 +46,11 @@ A file is always kept when it is:
 
 - the newest save, or the newest full checkpoint (training continues from it);
 - a full checkpoint, until **Check continued training** has proved the newest one;
-- the starting save, while **Keep the starting save** is on;
+- the starting save (step 0, the model before its first training update), always. Lessons read it: the
+  first-batch lesson takes the first update again from it, and before-and-after comparisons score it
+  against a later step. The removal step itself refuses any step 0 (`retention_retire.Approval`), so the
+  panel never offers it. A limit recorded by an earlier version of the lab that asked to remove it still
+  works and keeps it, and the panel says so;
 - the final checkpoint of a finished run, while **Keep the final full checkpoint** is on;
 - open in the lab right now, or protected by a browser tab (**Protect these saved steps**);
 - a file the lab has no record of writing, a file it cannot measure, or a file in storage that is being moved, archived or disconnected.
@@ -58,7 +62,7 @@ how many bytes, and keeps them.
 
 The run above was stopped at step 71. It held a full checkpoint at steps 0, 20, 40,
 60 and 71 and a snapshot at 10, 30, 50 and 70: 2,176,441 bytes in 9 files. With a
-limit of 1,000,000 bytes and both keep choices on:
+limit of 1,000,000 bytes and **Keep the final full checkpoint** on:
 
 1. Without a check, every full checkpoint is kept (1,669,501 bytes, already over the
    limit), so only snapshots could go.

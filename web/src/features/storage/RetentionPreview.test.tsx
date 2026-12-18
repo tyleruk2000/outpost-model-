@@ -91,6 +91,29 @@ describe("Saved files and their limit", () => {
     expect(panel.queryByRole("textbox", { name: "Proposed limit in bytes" })).toBeNull();
   });
 
+  it("states that the starting save is always kept, offers no switch for it and always asks to keep it", async () => {
+    const requests = show();
+    const { user, panel } = await openPanel();
+    expect(panel.queryByRole("checkbox", { name: /starting save/i })).toBeNull();
+    expect(panel.getByText(/The starting save \(step 0, the model before its first training update\) is always kept/)).toBeVisible();
+    await user.type(panel.getByRole("textbox", { name: "Proposed limit in bytes" }), "280000");
+    await user.click(panel.getByRole("button", { name: "Preview this limit" }));
+    await panel.findByText("Previewed limit 280,000 bytes.");
+    const [, body] = posts(requests).at(-1)!;
+    expect(body.policy).toEqual({ version: 1, mode: "limit_bytes", limit_bytes: 280_000, keep_initial: true, keep_final: true });
+    const table = within(panel.getByRole("region", { name: "Saved files" }));
+    expect(table.getByRole("cell", { name: /The starting save, which is always kept/ })).toBeVisible();
+    expectEveryControlExplained();
+  });
+
+  it("says a recorded limit that asked to remove the starting save keeps it anyway", async () => {
+    // A policy file from an earlier version of the lab, or written by hand.
+    const recorded = { version: 1 as const, mode: "limit_bytes" as const, limit_bytes: 280_000, keep_initial: false, keep_final: true };
+    show({ [`POST ${base}/preview`]: { body: view(undefined, { recorded_policy: recorded, policy_status: "recorded" }) } });
+    const { panel } = await openPanel();
+    expect(panel.getByText(/This run’s recorded limit asks to remove the starting save\. The lab keeps it anyway/)).toBeVisible();
+  });
+
   it("previews, checks, names exactly what will go, then removes it and shows the measured result", async () => {
     const applied = { policy: { version: 1, mode: "limit_bytes", limit_bytes: 280_000, keep_initial: true, keep_final: true },
       removed: [{ format: "snapshot", step: 2, bytes: 66_355 }], removed_bytes: 66_355, not_removed: [], stopped: null };
