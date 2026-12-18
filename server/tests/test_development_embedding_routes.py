@@ -207,7 +207,7 @@ _STAND_IN = (
 def _stand_in(profile_argv, *paths, env=None):
     import subprocess
 
-    return subprocess.run([*profile_argv, "/usr/bin/python3", "-I", "-B", "-c", _STAND_IN, *map(str, paths)],
+    return subprocess.run([*profile_argv, sys.executable, "-I", "-B", "-c", _STAND_IN, *map(str, paths)],
                           capture_output=True, text=True, timeout=60, env=env)
 
 
