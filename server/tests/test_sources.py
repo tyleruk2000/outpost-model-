@@ -698,11 +698,14 @@ def test_a_dataset_from_an_address_builds_in_the_background(lab, allow_web):
 
 
 def test_the_route_answers_at_once_and_lists_the_dataset_as_building(lab, allow_web, monkeypatch):
-    monkeypatch.setattr(fetching, "LONGEST_SECONDS", 1.0)
+    # The fetch cannot end before this limit, so an answer inside it did not wait for the fetch.
+    # The limit leaves room for a slow shared runner (a fixed half second failed there at 0.53 s).
+    limit = 3.0
+    monkeypatch.setattr(fetching, "LONGEST_SECONDS", limit)
     started = time.monotonic()
     r = lab.client.post("/api/datasets", json={"name": "slow", "sources": [{"type": "url", "url": f"{allow_web.base}/slow"}]})
     assert r.status_code == 200 and r.json()["status"] == "building"
-    assert time.monotonic() - started < 0.5
+    assert time.monotonic() - started < limit
     assert lab.client.get("/api/datasets").json()[0]["status"] == "building"
     # Nothing can use it until it is ready.
     r = lab.client.post("/api/tokenisers", json={"dataset_id": r.json()["id"], "type": "char"})
