@@ -341,7 +341,9 @@ the task's first scripted action and then for none, and returns the two requests
 sent (every message with its role); no model is called and nothing is saved.
 `POST /api/courses/chat-reply` has a run answer one message with a system line before it,
 at temperature 0, for at most 40 tokens, by the chat API's path (`chat.routes.prepare_chat`,
-`reply_steps`); a run trained on private data needs `confirm_private`, and nothing is saved.
+`reply_steps`), with its context length and the script's and system line's token counts so
+the course can say when the line was cut off the front of what the model read; a run
+trained on private data needs `confirm_private`, and nothing is saved.
 `POST /api/courses/rag-input` lays a saved word search's question and kept passages out as
 the knowledge-base lab's model input (`knowledge.prompts.assemble_text`) without a model;
 a private snapshot or search needs `confirm_private`. `meaning-scores` also sums every

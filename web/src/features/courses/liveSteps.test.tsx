@@ -133,21 +133,41 @@ describe("reveals read from the learner's own lab", () => {
     lab({ "POST /api/courses/chat-reply": init => {
       const body = JSON.parse(String(init!.body));
       asked.push(body);
-      return { body: { prompt: `${body.system ? `${body.system}\n` : ""}You: Where is the torch?\nModel:`, reply: body.system ? "by the door" : "in the cupboard", tokens: 3, ended: "line", limit: 40 } };
+      return { body: { prompt: `${body.system ? `${body.system}\n` : ""}You: Where is the torch?\nModel:`, reply: body.system ? "by the door" : "in the cupboard", tokens: 3, ended: "line", limit: 40,
+        window: 64, total: body.system ? 31 : 21, system_tokens: body.system ? 10 : 0 } };
     } });
     open(`${ASSISTANT}/conversations-as-text?step=9`);
-    await predict(/^Whatever its training makes likely/);
+    await predict(/^Something other than “yes”/);
     expect(await screen.findByRole("group", { name: /Your prediction matches: your model did not reply as the line says/ })).toBeVisible();
     expect(screen.getByText("by the door")).toBeVisible();
     expect(screen.getByText("in the cupboard")).toBeVisible();
+    expect(screen.getByText(/the line changed what your model read, so it changed what it wrote, but not into what the line asks for\./)).toBeVisible();
+    expect(screen.getByText(/It read the whole script, the line included, for every token of its reply\./)).toBeVisible();
     expect(asked.map(body => body.system).sort()).toEqual(["", "Reply with the one word yes."]);
   });
 
-  it("says when a reply does follow the line", async () => {
-    lab({ "POST /api/courses/chat-reply": () => ({ body: { prompt: "x", reply: "Yes.", tokens: 2, ended: "line", limit: 40 } }) });
+  it("says when a reply does follow the line, without saying it does not", async () => {
+    lab({ "POST /api/courses/chat-reply": init => ({ body: { prompt: "x", reply: JSON.parse(String(init!.body)).system ? "Yes." : "No.", tokens: 2, ended: "line", limit: 40, window: 64, total: 20, system_tokens: 8 } }) });
     open(`${ASSISTANT}/conversations-as-text?step=9`);
-    await predict(/^Whatever its training makes likely/);
+    await predict(/^Something other than “yes”/);
     expect(await screen.findByRole("group", { name: /Your prediction does not match: your model replied “Yes\.”/ })).toBeVisible();
+    expect(screen.queryByText(/not into what the line asks for/)).toBeNull();
+  });
+
+  it("says when the line was cut off the front of what a small model reads", async () => {
+    lab({ "POST /api/courses/chat-reply": () => ({ body: { prompt: "x", reply: "  ", tokens: 40, ended: "limit", limit: 40, window: 16, total: 60, system_tokens: 29 } }) });
+    open(`${ASSISTANT}/conversations-as-text?step=9`);
+    await predict(/^Something other than “yes”/);
+    expect(await screen.findByText(/Your model reads at most 16 tokens and the script with the line is 60, so the line was cut off the front before it wrote anything: it never read the line, and these replies cannot show what the line does\./)).toBeVisible();
+    expect(screen.getAllByText("(only spaces: 2)")).toHaveLength(2);
+  });
+
+  it("says in words why it does not have a model trained on private data write", async () => {
+    lab({ "POST /api/courses/chat-reply": { status: 403, body: { error: { code: "private_training_data", message: "This model was trained on private data.", hint: "Set confirm_private to true to continue with this model." } } } });
+    open(`${ASSISTANT}/conversations-as-text?step=9`);
+    await predict(/^Something other than “yes”/);
+    expect(await screen.findByText(/Your newest model was trained on private data, so this step does not have it write\./)).toBeVisible();
+    expect(screen.queryByText(/confirm_private/)).toBeNull();
   });
 
   const encoderRun = { id: "e1e1e1e1e1e1", kind: "embedding", status: "finished", step: 24, total_steps: 24, checkpoints: [24], steps_available: [24], created_at: "2026-12-06T10:00:00+00:00", config: {} };

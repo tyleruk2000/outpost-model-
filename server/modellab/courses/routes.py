@@ -148,16 +148,23 @@ def chat_reply(body: ReplyRequest, request: Request) -> dict:
     system line, `reply_steps`, `reply_of`), ending at the first new line or after
     `REPLY_TOKENS` tokens. A run trained on private data needs `confirm_private`, as its
     chat does. Writes nothing: the model is only read.
+
+    With the reply come `window`, the most tokens the model reads (its context length),
+    `total`, the script's tokens, and `system_tokens`, the system line's: the model reads
+    only the last `window` tokens (`chat.routes.context`), so a script longer than its
+    window loses the line from the front, and every token of the reply pushes one more off.
     """
     if not body.confirm_private:
         run = RunStore(request.app.state.data_dir).get(body.run_id, measure=False)
         require_private_training_confirmation(run.config)
     options = GenerateOptions(run_id=body.run_id, max_new_tokens=REPLY_TOKENS, temperature=0, seed=0, confirm_private=body.confirm_private)
-    adapter, prompt, ids, _ = prepare_chat(request, options, [Message(role="you", text=body.message)], [body.system])
+    adapter, prompt, ids, segments = prepare_chat(request, options, [Message(role="you", text=body.message)], [body.system])
     new_ids = [step["token"]["id"] for step in reply_steps(adapter, ids, options)]
     reply, reply_ids = reply_of(adapter.tokeniser, new_ids)
     return {"run_id": body.run_id, "prompt": prompt, "reply": reply, "tokens": len(reply_ids),
-            "ended": "line" if len(reply_ids) < len(new_ids) else "limit", "limit": REPLY_TOKENS}
+            "ended": "line" if len(reply_ids) < len(new_ids) else "limit", "limit": REPLY_TOKENS,
+            "window": adapter.describe()["block_size"], "total": len(ids),
+            "system_tokens": sum(segment["tokens"] for segment in segments if segment["kind"] == "system")}
 
 
 class RagRequest(BaseModel):

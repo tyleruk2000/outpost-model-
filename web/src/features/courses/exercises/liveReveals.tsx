@@ -7,7 +7,7 @@
  * (`POST /api/courses/rag-input`). Each says, in words, what the lab still needs.
  */
 import type { ReactNode } from "react";
-import { api } from "../../../api/client";
+import { api, ApiError } from "../../../api/client";
 import type { RunInfo } from "../../../api/types";
 import type { Option, Reveal } from "../../../content/courses/types";
 import { findSearch } from "../assistantData";
@@ -19,7 +19,8 @@ type Of<K extends Reveal["kind"]> = Extract<Reveal, { kind: K }>;
 
 export interface ChatLines { kind: "chat-lines"; prompt: string }
 export interface SystemReply { kind: "system-reply"; obeyed: string; withLine: Reply; without: Reply }
-interface Reply { prompt: string; reply: string; tokens: number; ended: "line" | "limit"; limit: number }
+/** `window`: the most tokens the model reads; `total`: the script's tokens; `system_tokens`: the system line's. */
+interface Reply { prompt: string; reply: string; tokens: number; ended: "line" | "limit"; limit: number; window: number; total: number; system_tokens: number }
 export interface CosineSelf { kind: "cosine-self"; position: number; opening: string; scores: MeaningScores; updates: number }
 export interface CosineSum { kind: "cosine-sum"; query: string; scores: MeaningScores & { every_cosine: EveryCosine }; updates: number }
 interface EveryCosine { ranked: number; sum: number; lowest: number | null; highest: number | null; below_zero: number }
@@ -48,8 +49,14 @@ export async function liveRevealData(reveal: Of<LiveReveal["kind"]>, lab: Course
     }
     case "system-reply": {
       const ask = (system: string) => api.post<Reply>("/api/courses/chat-reply", { run_id: lab.run!.id, system, message: reveal.message }, { signal });
-      const [withLine, without] = await Promise.all([ask(reveal.system), ask("")]);
-      return { kind: "system-reply", obeyed: reveal.obeyed, withLine, without };
+      try {
+        const [withLine, without] = await Promise.all([ask(reveal.system), ask("")]);
+        return { kind: "system-reply", obeyed: reveal.obeyed, withLine, without };
+      } catch (error) {
+        if (error instanceof ApiError && error.code === "private_training_data")
+          throw new Error("Your newest model was trained on private data, so this step does not have it write. Chat can ask it, after you confirm private data there.");
+        throw error;
+      }
     }
     case "cosine-self": {
       const { search, snapshot, encoder } = await searchAndEncoder(reveal.question, signal);
@@ -78,6 +85,22 @@ const visible = (text: string) => text.split("\n").map((line, index, all) => ind
 const three = (value: number) => value.toFixed(3).replace("-", "−");
 /** A reply as the lab's chat would show it: tidied for comparing, so “Yes.” and “yes” count as the same. */
 const tidy = (text: string) => text.trim().toLocaleLowerCase("en-GB").replace(/[.!]+$/, "");
+/** A reply as words on the page: an empty one, or one of spaces alone, said in words rather than shown blank. */
+const said = (reply: string) => reply === "" ? "(nothing before its first new line)" : reply.trim() === "" ? `(only spaces: ${reply.length})` : reply;
+
+/**
+ * How much of the system line the model read: it reads only the last `window` tokens
+ * (`chat.routes.context`), so a longer script loses its front, and each token of the
+ * reply pushes one more off once the window is full.
+ */
+function lineRead({ window, total, system_tokens: line, tokens }: Reply): string {
+  const cut = Math.max(0, total - window);
+  const size = `Your model reads at most ${window.toLocaleString("en-GB")} tokens and the script with the line is ${total.toLocaleString("en-GB")}`;
+  if (cut >= line) return `${size}, so the line was cut off the front before it wrote anything: it never read the line, and these replies cannot show what the line does.`;
+  if (cut > 0) return `${size}, so the first ${cut.toLocaleString("en-GB")} of the line's ${line.toLocaleString("en-GB")} tokens were cut off the front before it wrote anything, and each token it wrote pushed one more off.`;
+  if (total + tokens - 1 > window) return `The whole script, ${total.toLocaleString("en-GB")} tokens, fitted in the ${window.toLocaleString("en-GB")} your model reads, but once the window was full each token it wrote pushed one more off the front, so its later tokens were written with less of the line.`;
+  return "It read the whole script, the line included, for every token of its reply.";
+}
 
 export function liveRevealView(data: LiveReveal, picked: Option | undefined, why: ReactNode): { title: string; body: ReactNode } {
   const chose = picked ? <p>You predicted “{picked.text}”.</p> : null;
@@ -100,12 +123,14 @@ export function liveRevealView(data: LiveReveal, picked: Option | undefined, why
       return {
         title: `${verdict(picked, picked ? picked.right !== obeyed : false)}${obeyed ? `your model replied “${data.withLine.reply}”` : "your model did not reply as the line says"}`,
         body: <>{chose}
-          <p>With the line, your model wrote: <q>{data.withLine.reply || "(nothing before its first new line)"}</q></p>
-          <p>Without it: <q>{data.without.reply || "(nothing before its first new line)"}</q></p>
-          <p>{same ? "The two replies are the same: the extra line made no difference to what it wrote." : "The two replies differ: the line changed what your model read, so it changed what it wrote, but not into what the line asks for."}
-            {obeyed ? " Here the reply matches the line. Training on text where such lines are followed is what makes a model likely to follow them; reading the line is not." : ""}</p>
+          <p>With the line, your model wrote: <q>{said(data.withLine.reply)}</q></p>
+          <p>Without it: <q>{said(data.without.reply)}</q></p>
+          <p>{same ? "The two replies are the same: with this model, the line made no difference to what it wrote."
+            : `The two replies differ: the line changed what your model read, so it changed what it wrote${obeyed ? "" : ", but not into what the line asks for"}.`}
+            {obeyed ? " Here the reply is what the line asks for, because the model's training made that reply likely after this text; the line itself enforces nothing." : ""}</p>
+          <p>{lineRead(data.withLine)}</p>
           <pre className="course-pre">{visible(data.withLine.prompt)}</pre>
-          <p className="course-feedback__source">Written at temperature 0 (the likeliest token each time) by your newest model at its latest saved step, up to its first new line or {data.withLine.limit} tokens, by the path the lab's chat API takes; the script above is what it read with the line. Nothing is saved.</p>
+          <p className="course-feedback__source">Written at temperature 0 (the likeliest token each time) by your newest model at its latest saved step, up to its first new line or {data.withLine.limit} tokens, by the path the lab's chat API takes; the script above is what it was given with the line. Nothing is saved.</p>
           {picked && !obeyed && <p>{why}</p>}
         </>,
       };

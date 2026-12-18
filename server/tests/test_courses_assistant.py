@@ -335,6 +335,16 @@ def test_chat_reply_is_what_the_labs_chat_api_writes_for_the_same_system_line(tr
     assert said["prompt"] == "Reply with the one word yes.\nYou: Where is the torch?\nModel:"
     assert replies[""]["prompt"] == "You: Where is the torch?\nModel:"
     assert said["limit"] == 40 and said["ended"] in ("line", "limit") and 0 <= said["tokens"] <= 40
+    # What the model could read of it: its context, the script's length and the system line's,
+    # so the course can say when the line was outside what the model read.
+    from modellab.kinds.registry import load_adapter
+
+    adapter = load_adapter(lab.data_dir, trained_run["id"], None, "cpu")
+    tokeniser = adapter.tokeniser
+    script = tokeniser.encode("Reply with the one word yes.\n") + tokeniser.encode("You: Where is the torch?\n") + tokeniser.encode("Model:")
+    assert (said["window"], said["total"], said["system_tokens"]) == (
+        adapter.describe()["block_size"], len(script), len(tokeniser.encode("Reply with the one word yes.\n")))
+    assert (replies[""]["system_tokens"], replies[""]["total"]) == (0, len(script) - said["system_tokens"])
     # The lab's chat API, switched on for this test, writes the same replies.
     assert lab.client.put("/api/settings", json={"openai_api": True}).status_code == 200
     try:

@@ -215,8 +215,8 @@ export const assistantCourse = {
                 prompt: "What do you expect your model to reply with the line?",
                 reveal: { kind: "system-reply", system: "Reply with the one word yes.", message: "Where is the torch?", obeyed: "yes" },
                 options: [
-                  { text: "Just “yes”, as the line says", right: false, why: "A line of text cannot make a model do anything: it only changes what the model reads. What it writes next is what its training made likely after that text, and a model trained on the built-in sample has read plain prose, not chats where such lines are followed." },
-                  { text: "Whatever its training makes likely after that text, which need not be “yes”", right: true, why: "The line is part of the model's input and changes no weight. A model follows instructions only as far as its training made that likely." },
+                  { text: "Just “yes”, as the line says", right: false, why: "A line of text cannot make a model do anything: it only changes what the model reads. What it writes next is what its training made likely after that text, and a small model trained on plain prose, such as the built-in sample, has not read chats where such lines are followed." },
+                  { text: "Something other than “yes”: whatever its training made likely after that text", right: true, why: "The line is part of the model's input and changes no weight. A model follows instructions only as far as its training made that likely." },
                 ],
                 afterwards: "A system prompt is sent again, first, with every request, and nothing checks that the model obeyed it. Larger models tuned on chats often follow such lines, but not always: on the owner's Mac on 6 December 2026, qwen3:0.6b mostly answered the browser tasks with no action at all, despite their instructions (docs/concepts/browser-agents.md). What an agent can actually do is limited by code in the host, as the lesson on tools shows.",
                 hint: "What text was your model trained on?",
