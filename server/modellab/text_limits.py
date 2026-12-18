@@ -69,6 +69,15 @@ DATASET_NAME = TextLimit(400, 100)
 # The prompt of the training lesson's comparison (`inspect/training_lesson.py`).
 TRAINING_LESSON_PROMPT = TextLimit(1024)
 
+# Text pasted as a dataset source (`datasets/sources.py TextSource`): 50 MB once stored
+# as UTF-8, the same as the largest upload (`sources.MAX_BYTES` is defined from this).
+PASTED_TEXT = TextLimit(50_000_000)
+# The title of pasted text: 200 characters; 800 bytes holds any 200.
+PASTED_TITLE = TextLimit(800, 200)
+# One ZIM article title, or a title prefix (`datasets/sources.py ZimSource`,
+# `datasets/outpost.py read_zim`): 512 characters; 2,048 bytes holds any 512.
+ZIM_TITLE = TextLimit(2048, 512)
+
 # Text read by a scratch encoder (`embeddings/scratch_inspect.py TextInput`).
 ENCODER_TEXT = TextLimit(1024)
 # An exact lookup in a passage bundle (`embeddings/routes.py`).
@@ -84,7 +93,15 @@ FIELDS: dict[str, TextLimit] = {
     "tokeniser_text": TOKENISER_TEXT,
     "dataset_name": DATASET_NAME,
     "training_lesson_prompt": TRAINING_LESSON_PROMPT,
+    "pasted_text": PASTED_TEXT,
+    "pasted_title": PASTED_TITLE,
+    "zim_title": ZIM_TITLE,
 }
+
+
+def fits(text: str, limit: TextLimit) -> bool:
+    """Whether `text` is within `limit`: its UTF-8 bytes, and its characters where counted."""
+    return within_bytes(text, limit.bytes) and (limit.characters is None or len(text) <= limit.characters)
 
 
 def advertised() -> dict:

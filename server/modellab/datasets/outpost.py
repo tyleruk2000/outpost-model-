@@ -19,6 +19,7 @@ from contextlib import ExitStack, closing, contextmanager
 from pathlib import Path, PurePosixPath
 
 from modellab.datasets.extract import Unreadable, extract, kind_for_name
+from modellab.datasets.limits import ZIM_ARTICLE_COUNT, zim_selection_problem
 from modellab.datasets.sources import MAX_BYTES, max_dataset_bytes
 from modellab.errors import LabError
 
@@ -27,7 +28,7 @@ MAX_ENTRIES = 50_000
 MAX_DATABASE_BYTES = 512 * 1024**2
 MAX_MAP_BYTES = 16 * 1024**2
 MAX_DEPTH = 64
-MAX_ARTICLES = 2000
+MAX_ARTICLES = ZIM_ARTICLE_COUNT.maximum  # also the most a title prefix may match
 MAX_LISTING = 256 * 1024**2
 MAX_LINE = 16 * 1024
 ORIGINAL_SUFFIXES = {".md", ".txt", ".html", ".htm", ".epub", ".pdf", ".docx", ".odt"}
@@ -372,15 +373,9 @@ def read_outpost(path: Path, *, notes_export: str | None = None, byte_limit: int
 
 
 def _selection(count, prefix, titles):
-    if sum(value is not None for value in (count, prefix, titles)) != 1:
-        raise _invalid("Choose exactly one article count, title prefix or list of article titles.")
-    if count is not None and (type(count) is not int or not 1 <= count <= MAX_ARTICLES):
-        raise _invalid(f"Choose between 1 and {MAX_ARTICLES} articles.")
-    if titles is not None and (not isinstance(titles, list) or not 1 <= len(titles) <= MAX_ARTICLES):
-        raise _invalid(f"Choose between 1 and {MAX_ARTICLES} article titles.")
-    for text in [prefix] if prefix is not None else titles or []:
-        if not isinstance(text, str) or not text.strip() or len(text) > 512 or not text.isprintable():
-            raise _invalid("Choose a readable article title or title prefix of at most 512 characters.")
+    # The same check as the request's (`sources.py ZimSource`), again for a direct call.
+    if problem := zim_selection_problem(count, prefix, titles):
+        raise _invalid(problem)
 
 
 @contextmanager

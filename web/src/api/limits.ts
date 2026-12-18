@@ -44,6 +44,13 @@ export interface TextLimit {
   characters: number | null;
 }
 
+/** A whole number from `minimum` to `maximum`; `suggested`: what the form offers first (the route has no default). */
+export interface CountLimit {
+  minimum: number;
+  maximum: number;
+  suggested: number | null;
+}
+
 export interface Limits {
   generation: {
     gpt: GenerationLimits;
@@ -62,6 +69,14 @@ export interface Limits {
     tokeniser_text: TextLimit;
     dataset_name: TextLimit;
     training_lesson_prompt: TextLimit;
+    pasted_text: TextLimit;
+    pasted_title: TextLimit;
+    zim_title: TextLimit;
+  };
+  /** How many ZIM articles a dataset source may ask for (`server/modellab/datasets/limits.py`). */
+  datasets: {
+    zim_article_count: CountLimit;
+    zim_title_count: CountLimit;
   };
 }
 

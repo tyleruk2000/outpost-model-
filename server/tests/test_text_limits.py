@@ -90,3 +90,43 @@ def test_the_training_lesson_prompt_limit_is_the_shared_one():
     from modellab.inspect import training_lesson
     assert training_lesson.MAX_PROMPT_BYTES == text_limits.TRAINING_LESSON_PROMPT.bytes == 1024
     assert text_limits.advertised()["training_lesson_prompt"] == {"bytes": 1024, "characters": None}
+
+
+def test_pasted_text_and_its_title_have_advertised_limits(lab):
+    from modellab.datasets import sources
+    advertised = lab.client.get("/api/limits").json()["text"]
+    assert advertised["pasted_text"] == {"bytes": 50_000_000, "characters": None}
+    # The pasted text limit is the upload limit, defined once.
+    assert sources.MAX_BYTES == text_limits.PASTED_TEXT.bytes
+    title = advertised["pasted_title"]
+    assert title == {"bytes": text_limits.PASTED_TITLE.bytes, "characters": 200}
+    # Counted in characters (code points), as the page counts them: 200 emoji fit.
+    assert sources.TextSource(type="text", title=EMOJI * title["characters"], text="a").title
+    with pytest.raises(ValidationError):
+        sources.TextSource(type="text", title="a" * (title["characters"] + 1), text="a")
+
+
+def test_zim_titles_and_counts_are_defined_once_and_advertised(lab):
+    from modellab.datasets import limits as dataset_limits
+    from modellab.datasets import outpost, sources
+    body = lab.client.get("/api/limits").json()
+    assert body["text"]["zim_title"] == {"bytes": text_limits.ZIM_TITLE.bytes, "characters": 512}
+    assert body["datasets"] == {
+        "zim_article_count": {"minimum": 1, "maximum": 2000, "suggested": 100},
+        "zim_title_count": {"minimum": 1, "maximum": 2000, "suggested": None},
+    }
+    assert outpost.MAX_ARTICLES == dataset_limits.ZIM_ARTICLE_COUNT.maximum
+    longest = text_limits.ZIM_TITLE.characters
+
+    def zim(**selection):
+        return sources.ZimSource(type="zim", path="/a.zim", **selection)
+
+    assert zim(title_prefix=EMOJI * longest).title_prefix
+    assert zim(titles=[EMOJI * longest] * 2000).titles
+    assert zim(article_count=2000).article_count == 2000
+    for selection in ({"title_prefix": "a" * (longest + 1)}, {"titles": ["a" * (longest + 1)]},
+                      {"titles": ["a"] * 2001}, {"article_count": 2001}, {"article_count": 0},
+                      # read_zim refuses these when the build runs; the request is refused first.
+                      {"title_prefix": " "}, {"titles": ["no break"]}):
+        with pytest.raises(ValidationError):
+            zim(**selection)

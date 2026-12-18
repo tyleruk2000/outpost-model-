@@ -184,6 +184,30 @@
   "training_lesson_prompt": {
    "bytes": 1024,
    "characters": null
+  },
+  "pasted_text": {
+   "bytes": 50000000,
+   "characters": null
+  },
+  "pasted_title": {
+   "bytes": 800,
+   "characters": 200
+  },
+  "zim_title": {
+   "bytes": 2048,
+   "characters": 512
+  }
+ },
+ "datasets": {
+  "zim_article_count": {
+   "minimum": 1,
+   "maximum": 2000,
+   "suggested": 100
+  },
+  "zim_title_count": {
+   "minimum": 1,
+   "maximum": 2000,
+   "suggested": null
   }
  }
 }
