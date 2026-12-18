@@ -17,12 +17,17 @@ export const DRAWS = 100;
 /** The row that stands for every token outside the likeliest the lab sends. */
 const REST = -1;
 
-/** `count` draws from `chances` (with the rest, 1 minus their sum, as one more outcome), using `random` for each. */
-export function draw(chances: readonly Candidate[], count: number, random: () => number = Math.random): Map<number, number> {
+/**
+ * `count` draws from `chances` (with the rest, 1 minus their sum, as one more outcome), using
+ * `random` for each. `whole`: the chances are every token's, so the rest is only rounding
+ * (each chance comes to four decimal places) and every draw goes to one of them.
+ */
+export function draw(chances: readonly Candidate[], count: number, random: () => number = Math.random, whole = false): Map<number, number> {
   const tally = new Map<number, number>();
+  const total = whole ? chances.reduce((sum, candidate) => sum + candidate.prob, 0) : 1;
   for (let index = 0; index < count; index += 1) {
-    let left = random();
-    let picked = REST;
+    let left = random() * total;
+    let picked = whole && chances.length > 0 ? chances.at(-1)!.id : REST;
     for (const candidate of chances) {
       if (left < candidate.prob) { picked = candidate.id; break; }
       left -= candidate.prob;
@@ -48,10 +53,12 @@ export function DrawsWidget({ run, prompt, onRan }: { run: RunInfo; prompt: stri
   // The token with the smallest chance that was drawn at least once.
   const rarest = tally ? rows.filter(row => row.key !== REST && drawn(row.key) > 0).sort((a, b) => a.chance - b.chance)[0] : undefined;
   return <figure className="course-widget course-odds">
-    <figcaption>Your model's chances for the next token after {shownToken(prompt)}: its {chances.length} likeliest, and the other {others.toLocaleString("en-GB")} of its {v.toLocaleString("en-GB")} tokens together. {savedAt(run)}</figcaption>
+    <figcaption>Your model's chances for the next token after {shownToken(prompt)}: {others > 0
+      ? `its ${chances.length} likeliest, and the other ${others.toLocaleString("en-GB")} of its ${v.toLocaleString("en-GB")} tokens together.`
+      : `every one of its ${v.toLocaleString("en-GB")} tokens.`} {savedAt(run)}</figcaption>
     <div className="course-exercise__actions">
       <Explained action="courses.draws.draw">
-        {control => <button {...control} type="button" className="button button--primary" onClick={() => { setTally(draw(chances, DRAWS)); setPresses(count => count + 1); onRan(); }}>
+        {control => <button {...control} type="button" className="button button--primary" onClick={() => { setTally(draw(chances, DRAWS, Math.random, others <= 0)); setPresses(count => count + 1); onRan(); }}>
           {presses === 0 ? `Draw ${DRAWS} tokens` : `Draw ${DRAWS} more`}</button>}
       </Explained>
     </div>

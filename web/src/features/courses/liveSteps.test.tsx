@@ -53,6 +53,17 @@ describe("drawing tokens in proportion to their chances", () => {
     expect([...tally.entries()].sort()).toEqual([[-1, 2], [270, 2], [32, 1], [99, 1]].sort());
   });
 
+  it("draws only the listed tokens when they are the whole vocabulary, whatever rounding left over", async () => {
+    // Every token listed, but the chances, rounded, add up to 0.61: no draw may go to a row that is not there.
+    lab({ "POST /api/inspect": { body: { tokens: [{ id: 75, text: "K" }], arch: { vocab_size: 3, block_size: 64 }, truncated: false, unknown: [], position: 0, odds: { raw: candidates, adjusted: candidates } } } });
+    open(`${WRITES}/sampling?step=1`);
+    const user = userEvent.setup();
+    for (let press = 0; press < 3; press += 1) await user.click(await screen.findByRole("button", { name: press === 0 ? "Draw 100 tokens" : "Draw 100 more" }));
+    expect(await screen.findByText(/^Draw 3: /)).toBeVisible();
+    expect(screen.queryByText(/went to the other tokens together/)).toBeNull();
+    expect(screen.queryByText(/the other 0/)).toBeNull();
+  });
+
   it("draws 100 when pressed and counts them beside the chances", async () => {
     lab({ "POST /api/inspect": { body: { tokens: [{ id: 75, text: "K" }], arch: { vocab_size: 300, block_size: 64 }, truncated: false, unknown: [], position: 0, odds: { raw: candidates, adjusted: candidates } } } });
     open(`${WRITES}/sampling?step=1`);
