@@ -95,6 +95,14 @@ limit of 1,000,000 bytes and both keep choices on:
    before removal. A removed file cannot be brought back.
 6. **Turn the limit off** records Keep all, after the same confirmation. Nothing is removed.
 
+![The saved files of a stopped run: seven bars in step order, three dashed for removal, and the kept bytes against a 600,000-byte limit](screenshots/saved-file-limits-picture-light.png)
+
+The picture above is the run from "Try it on a disposable copy" below, previewed with a
+limit of 600,000 bytes after a passed check. The question below names the same three
+files before anything is removed.
+
+![The question "Remove 3 files, 330,694 bytes?" naming snapshot 2, full checkpoint 4 and snapshot 6, with Confirm and apply and Keep the files](screenshots/saved-file-limits-question-light.png)
+
 ## What it never does
 
 These are the owner's decisions of 6 December 2026:
