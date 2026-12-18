@@ -3,6 +3,7 @@
 import hashlib
 import os
 import re
+import time
 from collections import Counter
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, field
@@ -379,14 +380,37 @@ _CHILD_STATUSES = {
 }
 
 
+# The lab has two shared dataset readers (`builds.read_split_in_child`); a search and a
+# sample can hold both. A preview or a save waits for one this long, a little at a time,
+# before it is refused.
+BUSY_RETRY_SECONDS: tuple[float, ...] = (0.25, 0.5, 1.0, 2.0)
+
+
+def _read_waiting_for_a_reader(options: dict, check_stop) -> dict:
+    for delay in (*BUSY_RETRY_SECONDS, None):
+        try:
+            return builds.read_split_in_child(_read, options, busy_code="knowledge_read_busy", check_stop=check_stop)
+        except LabError as error:
+            if error.code != "knowledge_read_busy":
+                raise
+            if delay is None:
+                waited = sum(BUSY_RETRY_SECONDS)
+                raise LabError("knowledge_read_busy",
+                               "Two other requests are reading dataset text, such as a search or a sample, "
+                               f"and neither finished in the {waited:g} seconds this waited.",
+                               "Preview again when they finish.", 409) from None
+            check_stop()
+            time.sleep(delay)
+            check_stop()
+    raise AssertionError("unreachable")
+
+
 def read_snapshot(data_dir: Path, selection: PreviewRequest, *, check_stop) -> Snapshot:
     """Read a complete set of verified source records and prepare its immutable chunks."""
     try:
-        result = builds.read_split_in_child(
-            _read, {"directory": str(data_dir / "datasets" / selection.dataset_id),
-                    "dataset_id": selection.dataset_id, "confirm_private": selection.confirm_private},
-            busy_code="knowledge_read_busy", check_stop=check_stop,
-        )
+        result = _read_waiting_for_a_reader(
+            {"directory": str(data_dir / "datasets" / selection.dataset_id),
+             "dataset_id": selection.dataset_id, "confirm_private": selection.confirm_private}, check_stop)
     except LabError as error:
         # The shared child protocol marshals the code, message and hint.
         if error.code == "dataset_failed":

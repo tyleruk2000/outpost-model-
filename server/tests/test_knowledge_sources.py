@@ -258,3 +258,46 @@ def test_historical_asymmetric_export_reimport_checks_internal_split_joins(lab, 
     assert evidence["records"][0]["text"].encode() == actual
     assert len([row for row in evidence["records"] if row["split"] == "val"]) == 2
     assert evidence["totals"]["separator_characters"] == 2
+
+
+def test_a_preview_waits_for_a_dataset_reader_while_two_others_are_reading(lab, monkeypatch):
+    # The two shared dataset readers can both be busy (a search and a sample): the
+    # preview waits briefly for one instead of being refused at once.
+    from modellab.datasets import builds
+    from modellab.knowledge import source
+    saved_dataset(lab.data_dir, [("one.txt", 0, "Plain text.")], [("two.txt", 0, "More text.")])
+    monkeypatch.setattr(source, "BUSY_RETRY_SECONDS", (0.01, 0.01, 0.01))
+    for _ in range(2):
+        assert builds._split_readers.acquire(blocking=False)
+    released = []
+
+    def release_one(seconds):
+        if not released:
+            builds._split_readers.release()
+            released.append(True)
+
+    monkeypatch.setattr(source.time, "sleep", release_one)
+    try:
+        response = preview(lab)
+    finally:
+        builds._split_readers.release()
+    assert response.status_code == 200, response.text
+    assert released
+
+
+def test_a_preview_still_refused_after_its_waits_says_what_is_busy(lab, monkeypatch):
+    from modellab.datasets import builds
+    from modellab.knowledge import source
+    saved_dataset(lab.data_dir, [("one.txt", 0, "Plain text.")], [("two.txt", 0, "More text.")])
+    monkeypatch.setattr(source, "BUSY_RETRY_SECONDS", (0.01, 0.01))
+    for _ in range(2):
+        assert builds._split_readers.acquire(blocking=False)
+    try:
+        response = preview(lab)
+    finally:
+        builds._split_readers.release()
+        builds._split_readers.release()
+    assert response.status_code == 409
+    error = response.json()["error"]
+    assert error["code"] == "knowledge_read_busy"
+    assert "Preview again" in error["hint"]
