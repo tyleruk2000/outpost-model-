@@ -80,7 +80,7 @@ test("reads the same authored text from token cuts through an exact run evaluati
   await expect(bpeArm.getByRole("option", { name: /overlaps the selected source bytes/ })).toHaveCount(overlaps.length);
   const paired = page.getByRole("table", { name: "Pieces at the selected source bytes" });
   for (const piece of overlaps) {
-    await expect(paired.getByRole("row", { name: new RegExp(`Byte-pair ${bytePair.id} ${piece.id} ${piece.byte_start} to ${piece.byte_end}`) })).toBeVisible();
+    await expect(paired.getByRole("row", { name: new RegExp(`Byte-pair .*${bytePair.id.slice(0, 6)} ${piece.id} ${piece.byte_start} to ${piece.byte_end}`) })).toBeVisible();
   }
   await expect(page.getByRole("region", { name: "Shared source selection" })).toContainText("🙂");
   expect(posts).toEqual(["/api/tokenisers/compare"]);

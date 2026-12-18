@@ -32,6 +32,9 @@ it("shows only the calculation for the current selection, with all inputs and th
   await userEvent.click(screen.getByRole("button", { name: "Calculate" }));
   expect(await screen.findByText(/Only the last 2 tokens/)).toBeVisible();
   expect(screen.getByRole("list", { name: "Retained prompt tokens" })).toBeVisible();
+  const result = screen.getByRole("region", { name: "Measured neuron calculation" });
+  expect(result).toHaveTextContent("Run abcdef · saved step 8 · layer 0 · neuron 0.");
+  expect(result).not.toHaveTextContent(run.id);
   await userEvent.click(screen.getByText(/Inspect all 2 inputs/));
   const table = screen.getByRole("table", { name: /All inputs/ });
   expect(within(table).getAllByRole("row")).toHaveLength(3);
