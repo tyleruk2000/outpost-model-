@@ -7,7 +7,7 @@ marked *(setting)*.
 
 ### Ablation (switching parts off)
 
-An experiment that changes or removes a model component and measures what changes in its output. A changed prediction shows the effect of that particular intervention, not a complete explanation of what the component means. See [attribution and ablation](concepts/attribution-and-ablation.md).
+An experiment that changes or removes a model component and measures what changes in its output. A changed prediction shows the effect of that particular intervention, not a complete explanation of what the component means. See [attribution and ablation](concepts/attribution-and-ablation.md). Google's Machine Learning Glossary describes the removal kind, measured by how well the model then performs ("ablation", <https://developers.google.com/machine-learning/glossary>, read 18 December 2026): "A technique for evaluating the importance of a feature or component by temporarily removing it from a model."
 
 ### Accessibility tree (ARIA snapshot)
 
@@ -251,9 +251,9 @@ Source: the OpenAI API reference, Chat Completions
 
 ### Chat template
 
-A rule that converts a list of messages and roles into the sequence of text or tokens a particular model expects. The lab can read a supported conversation column as text when building a dataset.
+The format a particular chat model expects a conversation in: the list of messages, each with a role and its content, is converted into one sequence of text or tokens, often with control tokens between turns. Different models use different formats. The lab can read a supported conversation column as text when building a dataset.
 Source: Hugging Face Transformers, chat templates
-(https://huggingface.co/docs/transformers/chat_templating).
+(https://huggingface.co/docs/transformers/chat_templating, read 18 December 2026): "Chat models come with **chat templates**, which indicate how they expect chats to be formatted"; "different models may use different formats or control tokens".
 
 ### Checkout
 
@@ -265,7 +265,9 @@ as well as access to the data files named in the example. See
 ### Checkpoint
 
 A saved copy of a run at one step: the weights, the optimiser's running averages and
-where the random batches had got to. Explore and Chat open checkpoints. See
+where the random batches had got to. Explore and Chat open checkpoints. In general
+(Google's Machine Learning Glossary, "checkpoint", <https://developers.google.com/machine-learning/glossary>, read 18 December 2026): "Data that captures the
+state of a model's parameters either during training or after training is completed." See
 [loss and gradients](concepts/loss-and-gradients.md).
 
 ### Checkpoint retention policy (retention policy, save_total_limit, saved-file limit)
@@ -338,9 +340,12 @@ Downloads at once, from 1 to 8, default 2. Source: the aria2c manual
 
 ### Configuration (configurations)
 
-One version of a dataset on the Hugging Face Hub, such as one language of a
-multilingual corpus; each has its own columns and splits. A Hub source names one.
-Source: the Hugging Face Datasets documentation, on loading a dataset's configurations.
+One of the sub-datasets a dataset on the Hugging Face Hub can contain, such as one
+language of a multilingual corpus; also called a subset. A Hub source names one.
+Source: the Hugging Face Datasets documentation, "Load a dataset from the Hub"
+(<https://huggingface.co/docs/datasets/load_hub>, read 18 December 2026): "These sub-datasets are known
+as *configurations* or *subsets*, and you must explicitly select one when loading the
+dataset."
 
 ### Container
 
@@ -359,7 +364,8 @@ it: it cuts the oldest tokens. See [context](concepts/context.md). Source: Anthr
 
 ### Context length (`block_size`, context, context window)
 
-*(setting)* The most tokens a model reads in one input. The scratch GPT has one
+*(setting)* The most tokens a model reads in one input (Google's Machine Learning
+Glossary, "context window": "The number of tokens a model can process in a given prompt"; <https://developers.google.com/machine-learning/glossary>, read 18 December 2026). The scratch GPT has one
 position embedding per position. Its longer inputs keep the last `block_size`
 tokens: in Chat,
 the start of a long conversation is dropped, and the bar above it shows what. The
@@ -397,8 +403,8 @@ positions. See
 
 ### CSV (comma-separated values)
 
-A text table with named columns and a row for each record. The dataset reader takes the values from the column you select.
-Source: RFC 4180, Common Format and MIME Type for Comma-Separated Values (CSV) Files.
+A text table with one line for each record and its values separated by commas; a first line naming the columns is optional in the format. The dataset reader needs that first line: it takes the values from the column you select, and refuses a file whose chosen column is missing (`server/modellab/datasets/formats.py`).
+Source: RFC 4180, Common Format and MIME Type for Comma-Separated Values (CSV) Files (<https://www.rfc-editor.org/rfc/rfc4180>, read 18 December 2026): "Each record is located on a separate line, delimited by a line break (CRLF)"; "There maybe an optional header line appearing as the first line of the file".
 
 ### CUDA
 
@@ -456,7 +462,7 @@ optimiser's running averages. See [the optimiser](concepts/optimiser-and-learnin
 ### Deduplication
 
 Detecting and removing repeated material. The lab can check for exact or near-duplicate passages when you choose those cleaning steps. The cleaning counts show how many passages each selected step kept.
-Source: Lee and others, "Deduplicating Training Data Makes Language Models Better" (ACL 2022).
+Source: Katherine Lee and others, "Deduplicating Training Data Makes Language Models Better" (ACL 2022; <https://aclanthology.org/2022.acl-long.577/>, read 18 December 2026): "existing language modeling datasets contain many near-duplicate examples and long repetitive substrings"; "We develop two tools that allow us to deduplicate training datasets".
 
 ### Delta Lake
 
@@ -821,7 +827,10 @@ The program that runs Java-compatible code. Spark’s execution engine uses a JV
 ### Key-value cache (KV cache)
 
 The keys and values attention made for earlier tokens, kept between generation steps so
-each step only runs the new token. See [the key-value cache](concepts/kv-cache.md).
+they are not computed again; in the lab each step then runs only the new token. See
+[the key-value cache](concepts/kv-cache.md). Source: Hugging Face Transformers, cache
+strategies (<https://huggingface.co/docs/transformers/kv_cache>, read 18 December 2026): "A KV *cache*
+stores these calculations so they can be reused without recomputing them."
 
 ### Kibibyte (KiB)
 
@@ -885,7 +894,9 @@ into, so a dataset with a script and no conversion cannot be used.
 
 A scale on which equal distances represent equal ratios. On a word-frequency
 plot with logarithmic axes, moving one rank to twice that rank covers the same
-horizontal distance wherever you start.
+horizontal distance wherever you start. Source: Wikipedia, "Logarithmic scale"
+(<https://en.wikipedia.org/wiki/Logarithmic_scale>, read 18 December 2026): "Equally spaced values on a
+logarithmic scale have exponents that increment uniformly."
 
 ### Logical bytes
 
@@ -894,7 +905,10 @@ The number of bytes that the batch builder asks for when reading token windows f
 ### Logit
 
 The model's raw score for one token as the next token; softmax turns a row of logits
-into probabilities. See [sampling](concepts/sampling.md).
+into probabilities. See [sampling](concepts/sampling.md). In general (Google's Machine
+Learning Glossary, "logits", <https://developers.google.com/machine-learning/glossary>,
+read 18 December 2026): "The vector of raw (non-normalized) predictions that a classification model
+generates", which "typically become an input to the softmax function".
 
 ### Logit lens
 
@@ -931,8 +945,8 @@ settings and frozen tokeniser identity. Its raw JSON shows that summary.
 
 ### MCP (Model Context Protocol)
 
-A protocol through which applications can discover and call tools. Tool results can be supplied to a model as input; calling a tool does not train the model. See [the learning path](learning-path.md).
-Source: the Model Context Protocol specification (modelcontextprotocol.io). Its introduction (<https://modelcontextprotocol.io/docs/getting-started/intro>, read 6 December 2026): "MCP (Model Context Protocol) is an open-source standard for connecting AI applications to external systems." See [what runs this in real work](concepts/what-runs-this-in-real-work.md#6-the-tool-protocol-mcp).
+A protocol through which an application (an MCP client) can list the tools a server offers and call them. Tool results can be supplied to a model as input; calling a tool does not train the model. See [the learning path](learning-path.md).
+Source: the Model Context Protocol specification, Tools (<https://modelcontextprotocol.io/specification/2025-06-18/server/tools>, read 18 December 2026): "To discover available tools, clients send a `tools/list` request"; "To invoke a tool, clients send a `tools/call` request". Its introduction (<https://modelcontextprotocol.io/docs/getting-started/intro>, read 6 December 2026 and again on 18 December 2026): "MCP (Model Context Protocol) is an open-source standard for connecting AI applications to external systems." See [what runs this in real work](concepts/what-runs-this-in-real-work.md#6-the-tool-protocol-mcp).
 
 ### Medallion architecture
 
@@ -1141,7 +1155,8 @@ stops falling or rises. See [loss and gradients](concepts/loss-and-gradients.md)
 ### Parameter (weight)
 
 One adjustable number inside a model. Examples include a weight that multiplies
-an input and a bias that adds an offset. Informally, “weights” can refer to all
+an input and a bias that adds an offset (Google's Machine Learning Glossary,
+"parameter": "The weights and biases that a model learns during training"; <https://developers.google.com/machine-learning/glossary>, read 18 December 2026). Informally, “weights” can refer to all
 of a model's parameters. **Unique parameters** counts a shared weight table once,
 even when several parts of the model use it. See [parameters](concepts/parameters.md).
 
@@ -1162,8 +1177,8 @@ Adapting a model by updating a smaller set of parameters than full fine-tuning w
 
 ### Parquet
 
-A columnar file format for tables. Values belonging to one column are stored together within each group of rows. A reader can select the columns it needs. The lab uses rows for passages of training and validation text.
-Source: the Apache Parquet file format documentation (parquet.apache.org).
+A column-oriented file format for tables. A file is split into groups of rows, and within each group the values of one column are stored together as a column chunk. A reader reads the file's metadata first to find the column chunks it needs. The lab uses rows for passages of training and validation text.
+Source: the Apache Parquet documentation, read 18 December 2026: "Apache Parquet is an open source, column-oriented data file format designed for efficient data storage and retrieval" (<https://parquet.apache.org/docs/overview/>); its file-format page lays a file out as row groups of column chunks and says "Readers are expected to first read the file metadata to find all the column chunks they are interested in" (<https://parquet.apache.org/docs/file-format/>).
 
 ### Partial file
 
@@ -1231,7 +1246,9 @@ GPT-2's training data (https://arxiv.org/abs/2012.07805, read 6 December 2026).
 ### Profiling
 
 Measuring where a program spends its time, part by part, instead of only how long it
-takes in total. In the lab, Measure training phases (`measure_phases`) profiles a GPT
+takes in total. Python's documentation describes a statistical profiler as one that
+"periodically samples the effective instruction pointer, and deduces where time is being
+spent" (<https://docs.python.org/3/library/profile.html>, read 18 December 2026). In the lab, Measure training phases (`measure_phases`) profiles a GPT
 run: it times each step's data, transfer, forward, backward, optimiser, evaluation and
 saving phases and shows them on the run's page. See
 [storage and timing](storage-and-timing.md).
@@ -1243,8 +1260,10 @@ next. In this lab a prompt longer than the model's context length is cut to its 
 tokens (`server/modellab/inspect/service.py` `resolve_prompt`); in the model microscope
 it is the text in "Text for the model", turned into token IDs by the run's tokeniser.
 Source: Hugging Face Transformers documentation, "Text generation"
-(https://huggingface.co/docs/transformers/llm_tutorial): "A LLM is trained to generate
-the next word (token) given some initial text (prompt)".
+(https://huggingface.co/docs/transformers/llm_tutorial, rechecked 18 December 2026): "A LLM is trained to
+generate the next word (token) given some initial text (prompt) along with its own
+generated outputs up to a predefined length or when it reaches an end-of-sequence (`EOS`)
+token."
 
 ### Prompt chaining (gate)
 
@@ -1478,8 +1497,8 @@ Testing a model on the job an application needs it to perform, using suitable ex
 
 ### Spark (Apache Spark)
 
-An open-source engine for data processing, including table operations. It can execute locally or across a cluster. Using Spark to prepare examples does not itself train a language model. See [data platforms](real-world/data-platforms.md).
-Source: the Apache Spark documentation (spark.apache.org).
+An open-source engine for large-scale data processing, including SQL queries over structured data such as tables. It can run on one machine or across a cluster. Using Spark to prepare examples does not itself train a language model. See [data platforms](real-world/data-platforms.md).
+Source: the Apache Spark documentation (<https://spark.apache.org/docs/latest/>, read 18 December 2026): "Apache Spark is a unified analytics engine for large-scale data processing"; "It's easy to run locally on one machine"; Spark SQL is "for SQL and structured data processing". Its home page (<https://spark.apache.org/>) gives the licence, the Apache License, Version 2.0.
 
 ### Spark execution plan
 
@@ -1518,7 +1537,11 @@ A positive number used to divide scores before softmax: below 1 sharpens the
 shares and above 1 flattens them. GPT generation also offers 0 as a separate
 greedy choice that takes the highest score directly. Scratch encoder training
 accepts 0.05 through 1, always positive. See [sampling](concepts/sampling.md)
-and [encoder training](embedding-training.md).
+and [encoder training](embedding-training.md). The division is the lab's
+(`server/modellab/model/sampling.py` `adjust`); in general (Google's Machine Learning
+Glossary, "temperature", <https://developers.google.com/machine-learning/glossary>, read 18 December 2026):
+"Higher temperatures result in more random output, while lower temperatures result in
+less random output."
 
 ### Tensor
 
@@ -1631,8 +1654,11 @@ trains a narrower or otherwise changed copy says so.
 
 ### Token
 
-One piece of text as the model sees it: a character, a byte, or a run of bytes that
-often go together. See [tokens](concepts/tokens.md).
+One piece of text as the model sees it: a character, a byte, a run of bytes that
+often go together, or (with a word tokeniser) a whole word. See [tokens](concepts/tokens.md).
+Google's Machine Learning Glossary ("token", <https://developers.google.com/machine-learning/glossary>,
+read 18 December 2026): "In a language model, the atomic unit that the model is training on and making
+predictions on", typically a word, a character or a subword.
 
 ### Token budget
 
@@ -1670,7 +1696,10 @@ The loop at the heart of an agent: send the task and tool definitions, run any t
 ### Top-k
 
 Keeping only the `k` likeliest tokens before the pick; every other token's probability
-becomes 0. A `k` of 0 keeps them all. See [sampling](concepts/sampling.md).
+becomes 0. A `k` of 0 keeps them all (`server/modellab/model/sampling.py` `adjust`). See
+[sampling](concepts/sampling.md). Source: Hugging Face Transformers, `GenerationConfig`
+(<https://huggingface.co/docs/transformers/main_classes/text_generation>, read 18 December 2026), `top_k`:
+"The number of highest probability vocabulary tokens to keep for top-k-filtering."
 
 ### Total effect
 
@@ -1895,8 +1924,8 @@ How a durable workflow carries on: its code runs again from the top, and each st
 
 ### ZIM archive
 
-A file that packages a collection of articles for offline reading. The lab uses the separate zimdump program to read the articles you select.
-Source: the openZIM project's description of the ZIM file format (wiki.openzim.org).
+A file that stores website content, such as the articles of Wikipedia, for reading offline. The lab uses the separate zimdump program, from openZIM's zim-tools, to read the articles you select.
+Sources: Wikipedia, "ZIM (file format)" (<https://en.wikipedia.org/wiki/ZIM_(file_format)>, read 18 December 2026): "The ZIM file format is an open file format that stores website content for offline usage." The zim-tools README (<https://github.com/openzim/zim-tools>, read 18 December 2026): "`zimdump` inspects or dumps (part of) a ZIM file." The openZIM wiki refused automated reading that day, so it is not cited.
 
 ### Zipf plot (word frequency against rank)
 
@@ -2128,7 +2157,15 @@ See [document preparation](knowledge-base-lab.md#prepare-documents).
 
 Search that matches terms in the query to terms in indexed text, possibly
 after rules such as stemming. See [embeddings and search](real-world/search.md).
-Source: Manning, Raghavan and Schütze, Introduction to Information Retrieval (Cambridge University Press, 2008), chapters 1 and 2.
+Sources, read 18 December 2026: Wikipedia, "Inverted index" (<https://en.wikipedia.org/wiki/Inverted_index>):
+"an inverted index is a database index storing a mapping from content, such as words or
+numbers, to its locations", whose purpose "is to allow fast full-text searches";
+Wikipedia, "Stemming" (<https://en.wikipedia.org/wiki/Stemming>): "stemming is the process
+of reducing inflected (or sometimes derived) words to their word stem, base or root form",
+and "Stemmers can be used as elements in query systems such as Web search engines." The
+subject is taught at length in Manning, Raghavan and Schütze, *Introduction to Information
+Retrieval* (2008); its online chapters could not be opened that day, so it is not cited
+for these sentences.
 
 ### Mean reciprocal rank (MRR)
 
@@ -2757,10 +2794,13 @@ or no longer part of the current live running segment. See
 
 ### ZIP archive
 
-One file packaging other files, usually compressed to save space. Importing a ZIP
-opens the package so you can select its text files; it does not train a model.
-See [dataset ZIP imports](data-pipeline.md#import-a-notion-zip-or-another-local-text-archive).
-Source: PKWARE's ZIP file format specification, APPNOTE.TXT.
+A file that holds other files, each either stored as it is or compressed to take less
+space. Importing a ZIP opens the package so you can select its text files; it does not
+train a model. See [dataset ZIP imports](data-pipeline.md#import-a-notion-zip-or-another-local-text-archive).
+Source: PKWARE's ZIP file format specification, APPNOTE.TXT
+(<https://pkware.cachefly.net/webdocs/casestudies/APPNOTE.TXT>, read 18 December 2026): "ZIP files SHOULD
+contain at least one file and MAY contain multiple files"; "Data compression MAY be used
+to reduce the size of files placed into a ZIP file, but is not required."
 
 ### Breakpoint
 
