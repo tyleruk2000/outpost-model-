@@ -744,3 +744,17 @@ it.each([
   const box = screen.queryByRole("checkbox", { name: "I agree to use this saved model if it contains private training material." });
   expect(box !== null).toBe(offered);
 });
+
+it("names answer model runs the way the rest of the lab does, never an id twice", async () => {
+  const user = userEvent.setup();
+  mount({ "/api/runs?read_only=true": { body: [
+    { id: model.run_id, kind: "gpt", step: 2, checkpoints: [0, 2], config: { name: "Tiny" }, status: "finished" },
+    { id: "00a91ccc1234", kind: "gpt", step: 2, checkpoints: [2], config: {}, status: "finished" },
+    { id: "00b72ddd5678", kind: "gpt", step: 2, checkpoints: [2], config: { dataset_id: datasetId }, status: "finished" },
+  ] } }, "/knowledge");
+  await user.click(await screen.findByRole("button", { name: /Build model input stage/ }));
+  const picker = await screen.findByLabelText("Answer model run");
+  await within(picker).findByRole("option", { name: "Run 00a91c" });
+  expect(within(picker).getByRole("option", { name: `Tiny · ${model.run_id.slice(0, 6)}` })).toBeInTheDocument();
+  expect(await within(picker).findByRole("option", { name: "Falcon notes · 00b72d" })).toBeInTheDocument();
+});
