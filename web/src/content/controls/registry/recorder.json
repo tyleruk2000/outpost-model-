@@ -251,13 +251,21 @@
    "connectsOut": false,
    "source": "server/modellab/recorder/service.py cancel, _turn"
   },
+  "recorder.captures.ask_delete": {
+   "kind": "action",
+   "label": "Delete capture",
+   "does": "Asks the lab to list what deleting this capture would remove: its folder in the lab's data folder, with its files and size measured now. Nothing is deleted until you press Confirm deletion.",
+   "undo": "Keep it, or Escape, closes the question and changes nothing.",
+   "connectsOut": false,
+   "source": "web/src/features/recorder/CaptureDetail.tsx CaptureActions; server/modellab/deletion_kinds.py _capture_listing, _capture_working"
+  },
   "recorder.captures.delete": {
    "kind": "action",
    "label": "Confirm deletion",
-   "does": "Deletes the saved evidence for this capture: questions, passages, exchanges and answers. Allowed only after the session is stopped and every operation has settled. Source files, model weights and earlier exports stay.",
+   "does": "Deletes exactly the capture folder the list above shows: its questions, passages, exchanges and answers. The lab lists it again first and refuses if it changed since the list was made or the list is more than ten minutes old; the recorder then checks again that the session is stopped, every operation has settled and the capture store belongs to this lab. Source files, model weights and earlier exports stay.",
    "undo": "It cannot be undone. An export made earlier keeps a copy.",
    "connectsOut": false,
-   "source": "server/modellab/recorder/service.py delete"
+   "source": "web/src/features/recorder/CaptureDetail.tsx CaptureActions; server/modellab/deletion.py confirm; server/modellab/deletion_kinds.py _capture_delete; server/modellab/recorder/service.py RecorderService.delete"
   },
   "recorder.captures.export": {
    "kind": "action",

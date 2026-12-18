@@ -222,3 +222,36 @@ def test_a_confirmation_finishes_a_removal_cut_short_first_and_says_so(notes, mo
     done = deletion.confirm(state, "test-notes", "b2", deletion.preview(state, "test-notes", "b2")["token"])
     assert done["finished"] == [f"notes/{staged}"]
     assert os.listdir(data / "notes") == []
+
+
+def test_what_goes_outside_the_data_folder_is_shown_and_bound_by_the_token(notes):
+    """A kind whose deletion also removes files outside the data folder (a run's archive
+    copy, weights on a named location) says so in words; the token binds those words, and
+    a deletion with nothing left inside the data folder but something outside still runs."""
+    from dataclasses import replace
+
+    state, data, _ = notes
+    state.outside = ["Its saved steps in the archive folder"]
+    removed = []
+    deletion.register(replace(deletion.KINDS["test-notes"], name="test-outside",
+                              elsewhere=lambda state, item_id: list(state.outside),
+                              delete=lambda state, item_id, items: removed.append([i.id for i in items]) or {"note": "done"}))
+    try:
+        shown = deletion.preview(state, "test-outside", "a1")
+        assert shown["elsewhere"] == ["Its saved steps in the archive folder"]
+        state.outside = ["Its saved steps on the location “Disk”"]
+        with pytest.raises(LabError) as refused:
+            deletion.confirm(state, "test-outside", "a1", shown["token"])
+        assert refused.value.code == "deletion_preview_stale"
+        # Nothing inside the data folder, something outside: previewed and confirmed.
+        shown = deletion.preview(state, "test-outside", "zz")
+        assert shown["items"] == [] and shown["elsewhere"] == ["Its saved steps on the location “Disk”"]
+        done = deletion.confirm(state, "test-outside", "zz", shown["token"])
+        assert removed == [[]] and done["note"] == "done" and done["elsewhere"] == shown["elsewhere"]
+        state.outside = []
+        with pytest.raises(LabError) as missing:
+            deletion.preview(state, "test-outside", "zz")
+        assert missing.value.code == "deletion_not_found"
+    finally:
+        deletion.KINDS.pop("test-outside")
+    assert deletion.preview(state, "test-notes", "a1")["elsewhere"] == []

@@ -1002,12 +1002,6 @@ export interface SamplingPlan {
   summary: string | null;
 }
 
-/** `DELETE /api/runs/{id}`. */
-export interface RunDeleted {
-  id: string;
-  deleted: true;
-}
-
 // ---------------------------------------------------------------- live events (GET /api/events)
 
 export interface RunCheckpointEvent {

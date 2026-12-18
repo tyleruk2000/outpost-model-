@@ -1,6 +1,7 @@
 """One training step, taken apart: the sandbox step is the loop's own step, and its
 numbers add up."""
 
+from shared_deletion import delete_item
 import math
 import shutil
 import threading
@@ -503,7 +504,7 @@ def test_the_session_is_forgotten_when_its_run_is_continued_or_deleted(lab, ctx_
     wait_for_status(lab.client, stored.id, "finished", "failed")
 
     ok(lab, stored.id, step=1, steps=1)
-    assert lab.client.delete(f"/api/runs/{stored.id}").status_code == 200
+    assert delete_item(lab.client, "run", stored.id).status_code == 200
     assert one_step._session is None
 
 

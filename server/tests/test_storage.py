@@ -128,7 +128,7 @@ def test_deleting_a_tokeniser_checks_its_training_and_run_references(lab, monkey
     response = delete_item(lab.client, "tokeniser", tokeniser["id"])
     assert response.status_code == 409 and response.json()["error"]["code"] == "deletion_in_use"
     assert f"run {run.id}" in response.json()["error"]["message"]
-    assert lab.client.delete(f"/api/runs/{run.id}").status_code == 200
+    assert delete_item(lab.client, "run", run.id).status_code == 200
     response = delete_item(lab.client, "tokeniser", tokeniser["id"])
     assert response.status_code == 200 and [item["id"] for item in response.json()["deleted"]] == [tokeniser["id"]]
     assert not info_path.parent.exists()
@@ -292,7 +292,7 @@ def test_damaged_archive_record_names_the_affected_run_and_keeps_neighbours(lab)
         assert restarted.get(f"/api/runs/{neighbour.id}").status_code == 200
         for suffix in ("/archive", "/restore"):
             assert restarted.post(f"/api/runs/{run.id}" + suffix).json()["error"]["code"] == "archive_files"
-        assert restarted.delete(f"/api/runs/{run.id}").json()["error"]["code"] == "archive_files"
+        assert delete_item(restarted, "run", run.id).json()["error"]["code"] == "archive_files"
     assert journal.read_text() == "{"
 
 
@@ -590,7 +590,9 @@ def test_storage_accounts_for_every_byte_in_the_data_folder_once(lab, tmp_path):
                         # A held-back comparison and an export step's job folder.
                         (("qwen-evaluations", OWN_EVALUATION, "preparation.json"), 230),
                         (("qwen-evaluate-archive", OWN_EVALUATION, "operation.json"), 240),
-                        (("chat-export-jobs", "export-" + "c" * 32, "supervisor.json"), 250)):
+                        (("chat-export-jobs", "export-" + "c" * 32, "supervisor.json"), 250),
+                        # A saved recorder capture (deleted one at a time since 18 December 2026).
+                        (("captures", "session-1", "manifest.json"), 260)):
         path = lab.data_dir.joinpath(*place)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"x" * size)
@@ -628,3 +630,10 @@ def test_storage_accounts_for_every_byte_in_the_data_folder_once(lab, tmp_path):
                                                        "qwen-prepare-archive", "qwen-training-runs", "qwen-train-archive",
                                                        "qwen-evaluations", "qwen-evaluate-archive"})
     assert "chat-export-jobs" in {row["id"] for row in rest}
+    # A recorder capture is listed once more only as a deletable row, at its whole size.
+    captures = lab.client.get("/api/deletions/recorder-session").json()
+    assert [(row["id"], row["bytes"]) for row in captures] == [("session-1", 260)]
+    assert {row["id"]: row["bytes"] for row in rest}["captures"] == 260
+    # A run is a stored item of its own, deleted through the same preview.
+    assert lab.client.get(f"/api/deletions/run/{run.id}").json()["bytes"] == next(
+        item["bytes"] for item in items if item["id"] == run.id)

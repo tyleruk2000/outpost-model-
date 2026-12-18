@@ -1,7 +1,7 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { api } from "../../api/client";
+import { ConfirmDeletion, type DeletionResult, serverDeletion } from "../../components/ConfirmDeletion";
 import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { DataText, Facts, stateLabel } from "./Display";
@@ -117,28 +117,26 @@ function Inspector({ detail, live }: { detail: Detail; live: boolean }) {
   </>;
 }
 
+/** Export, or delete through the lab's shared deletion question (components/ConfirmDeletion;
+ * server: kind `recorder-session`, which keeps the recorder's own checks). */
 function CaptureActions({ sid, allowed, onDeleted }: { sid: string; allowed: boolean; onDeleted: (pending: boolean) => void }) {
-  const [confirm, setConfirm] = useState(false);
-  const opener = useRef<HTMLButtonElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
-  const remove = useMutation({ networkMode: "always", retry: false, mutationFn: () => api.delete<{ deleted: boolean; cleanup_pending: boolean }>(sessionPath(sid)),
-    onSuccess: answer => onDeleted(answer.cleanup_pending) });
-  useEffect(() => { if (confirm) title.current?.focus(); }, [confirm]);
-  const keep = () => { setConfirm(false); opener.current?.focus(); };
+  const route = serverDeletion("recorder-session", sid);
   return <section className="rec-section"><h3>Keep or remove this capture</h3>
     <p>The record can hold private questions, document passages, history, tool results and replies. Export contains the exact available body files, the manifest and saved Outpost observations.</p>
     {allowed ? <div className="rec-actions"><Explained action="recorder.captures.export">
       {control => <a className="button" {...control} href={sessionPath(sid) + "/export"} target="_blank" rel="noreferrer">Export exact capture</a>}
     </Explained>
-      <button ref={opener} className="button" aria-expanded={confirm} onClick={() => setConfirm(true)}>Delete capture</button></div>
+      <ConfirmDeletion level={4} title="Delete this saved capture?" load={route.load} confirm={route.confirm}
+        describe={() => <p>Deletion removes the saved evidence for session {sid}: its manifest, every recorded request and reply, its documents and the saved Outpost observations.</p>}
+        keeps={<p>Source files, model weights and earlier exports stay where they are.</p>}
+        opener={(open, busy) => <Explained action="recorder.captures.ask_delete">
+          {control => <button {...control} type="button" className="button" disabled={busy} onClick={open}>Delete capture</button>}
+        </Explained>}
+        deleteButton={(remove, disabled, pending) => <Explained action="recorder.captures.delete">
+          {control => <button {...control} type="button" className="button" disabled={disabled} onClick={remove}>{pending ? "Deleting…" : "Confirm deletion"}</button>}
+        </Explained>}
+        onDeleted={(_, result) => onDeleted(Boolean((result as DeletionResult | undefined)?.cleanup_pending))} /></div>
       : <p>Stop this instance and let all recorder operations and exchanges settle before exporting or deleting it.</p>}
-    {confirm && allowed && <div className="rec-experiment" onKeyDown={e => { if (e.key === "Escape" && !remove.isPending) keep(); }}>
-      <h4 ref={title} tabIndex={-1}>Delete this saved capture?</h4><p>Deletion removes the saved evidence for session {sid}. Source files, model weights and earlier exports stay where they are.</p>
-      <div className="rec-actions"><Explained action="recorder.captures.delete">
-        {control => <button className="button" {...control} disabled={remove.isPending} onClick={() => remove.mutate()}>Confirm deletion</button>}
-      </Explained>
-        <button className="button" data-no-explain="disclosure" disabled={remove.isPending} onClick={keep}>Keep capture</button></div></div>}
-    {remove.isError && <ErrorState error={remove.error} />}
   </section>;
 }
 

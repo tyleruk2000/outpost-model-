@@ -100,7 +100,7 @@ def _upload_lock(state, upload_id: str):
     return builds.unused_upload(state.data_dir, upload_id)
 
 
-def _upload_delete(state, items: list[Item]) -> None:
+def _upload_delete(state, upload_id: str, items: list[Item]) -> None:
     # The uploads' own receipted removal, finished at start-up (storage_routes.clear_interrupted_deletes),
     # as the removed direct DELETE route's was.
     from modellab.staged_delete import finish_delete, stage_delete
@@ -920,7 +920,7 @@ def _tokeniser_lock(state, tokeniser_id: str):
     return state.worker._changed
 
 
-def _tokeniser_delete(state, items: list[Item]) -> None:
+def _tokeniser_delete(state, tokeniser_id: str, items: list[Item]) -> None:
     from modellab.staged_delete import finish_delete, stage_delete
     from modellab.storage_routes import _item_folder
 
@@ -979,7 +979,7 @@ def _dataset_lock(state, dataset_id: str):
     return builds._builds_lock
 
 
-def _dataset_delete(state, items: list[Item]) -> None:
+def _dataset_delete(state, dataset_id: str, items: list[Item]) -> None:
     from modellab.datasets import store
 
     for item in items:
@@ -988,6 +988,101 @@ def _dataset_delete(state, items: list[Item]) -> None:
 
 register(Kind("dataset", "dataset", _dataset_listing, working=_dataset_working, lock=_dataset_lock,
               delete=_dataset_delete, staging=(("datasets",),)))
+
+
+# ---------------------------------------------------------------- recorder captures
+# captures/<session id>/ (recorder/capture.py, service.py): the manifest, every recorded
+# request and response body, the session's documents and the saved Outpost observations of
+# one recorder session. Nothing else in the lab reads a capture, and an export already made
+# is its own copy. Removal is the recorder's own (`RecorderService.delete`), which checks
+# again under the recorder's lock that the session is stopped, its work settled, the capture
+# store paired with this lab's runtime and nothing is exporting, and keeps every refusal the
+# removed `DELETE /api/recorder/sessions/<id>` had (`recorder_busy`, `recorder_evidence`).
+
+def _capture_place(state, sid: str) -> tuple[str, ...]:
+    root = state.recorder.runtime.capture_root
+    try:
+        return (*root.relative_to(state.data_dir).parts, sid)
+    except ValueError:
+        raise LabError("deletion_not_ours", "This capture is not kept inside the lab's data folder.",
+                       "The lab deletes only plain files and folders it made inside its data folder.", status=409) from None
+
+
+def _capture_listing(state, sid: str) -> list[Item]:
+    from modellab.recorder.capture import ID
+
+    if not ID.fullmatch(sid) or sid.startswith("."):
+        raise _unknown("saved capture", sid)
+    place = _capture_place(state, sid)
+    if not state.data_dir.joinpath(*place).exists() and not state.data_dir.joinpath(*place).is_symlink():
+        raise _unknown("saved capture", sid)
+    try:
+        record = state.recorder.store.get(sid)
+        name = (f"Saved capture {sid} with {record['metadata']['model']}, "
+                f"{str(record['created_at'])[:16].replace('T', ' ')}")
+    except (OSError, ValueError, KeyError, TypeError):
+        name = f"Saved capture {sid} (its manifest could not be read)"
+    return [Item("saved capture", sid, name, place)]
+
+
+def _capture_working(state, sid: str) -> str | None:
+    # Read only: the recorder's full check (`_stopped`) runs again at confirmation, under its lock.
+    recorder = state.recorder
+    with recorder._lock:
+        if recorder.handle and recorder.handle.session_id == sid:
+            return "This session is the running Outpost instance (stop the recorder first)"
+        if recorder._exporting or (recorder._thread is not None and recorder._thread.is_alive()):
+            return "A recorder operation is running"
+        if recorder.cleanup_error or recorder._lease():
+            return "The recorder has not finished stopping or cleaning up"
+        try:
+            if recorder._unsettled(recorder.store.get(sid)):
+                return "This capture still has unsettled work"
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+    return None
+
+
+def _capture_lock(state, sid: str):
+    return state.recorder._lock
+
+
+def _capture_delete(state, sid: str, items: list[Item]) -> dict:
+    try:
+        answer = state.recorder.delete(sid)
+    except FileNotFoundError:
+        raise LabError("recorder_missing", "The saved recorder evidence could not be found.", status=404) from None
+    except (ValueError, OSError) as error:
+        # As the recorder's own routes answer (recorder/routes.py RecorderRoute).
+        raise LabError("recorder_evidence", "The local recorder evidence could not be opened safely.",
+                       "Inspect the recorder folders before trying again.", status=409) from error
+    return {"cleanup_pending": bool(answer.get("cleanup_pending"))}
+
+
+def _capture_catalogue(state) -> list[dict]:
+    from modellab import deletion
+    from modellab.recorder.capture import ID
+
+    root = state.recorder.runtime.capture_root
+    rows = []
+    for path in sorted(root.iterdir()) if root.is_dir() and not root.is_symlink() else []:
+        if not ID.fullmatch(path.name) or not path.is_dir() or path.is_symlink():
+            continue
+        try:
+            item = deletion.measure(state.data_dir, _capture_listing(state, path.name)[0])
+        except LabError:
+            continue
+        if item is not None:
+            rows.append({"id": item.id, "name": item.name, "bytes": item.bytes, "used_by": []})
+    return rows
+
+
+register(Kind("recorder-session", "saved capture", _capture_listing, working=_capture_working, lock=_capture_lock,
+              delete=_capture_delete, catalogue=_capture_catalogue))
+
+
+# ---------------------------------------------------------------- training runs and their snapshots
+from modellab import deletion_run_kinds  # noqa: E402,F401
 
 
 # ---------------------------------------------------------------- model copies and the work made from them

@@ -9,6 +9,7 @@ lists the neurons most active at one token of a prompt.
 The builds here are small (a Tiny run, under 200 windows), so the file stays fast.
 """
 
+from shared_deletion import delete_item
 import os
 import threading
 import time
@@ -291,7 +292,7 @@ def test_an_index_from_another_version_is_not_built(lab, ctx_factory, monkeypatc
 def test_deleting_the_run_removes_the_index(lab, ctx_factory):
     run = train_by_hand(lab, ctx_factory)
     assert build_and_wait(lab, run.id)["state"] == "ready"
-    assert ok(lab.client.delete(f"/api/runs/{run.id}"))
+    assert ok(delete_item(lab.client, "run", run.id))
     assert not (lab.data_dir / "runs" / run.id).exists()
 
 
@@ -302,7 +303,7 @@ def test_deleting_snapshots_or_rewinding_removes_the_indexes_of_steps_that_are_g
     for step in (2, 4):
         assert build_and_wait(lab, run.id, step)["state"] == "ready"
     assert sorted(path.name for path in folder.glob("*.pt")) == ["step_2.pt", "step_4.pt"]
-    ok(lab.client.delete(f"/api/runs/{run.id}/snapshots"))
+    ok(delete_item(lab.client, "run-snapshots", run.id))
     assert [path.name for path in folder.glob("*.pt")] == ["step_4.pt"]
     # A rewind drops snapshots after the step it goes back to, and their indexes.
     store.snapshot_path(run.id, 6).parent.mkdir()
@@ -464,7 +465,7 @@ def test_deleting_the_run_during_a_build_ends_it_as_gone(lab, ctx_factory, monke
     run = train_by_hand(lab, ctx_factory)
     events = record_events(lab.app.state.bus)
     release = held_build(lab, monkeypatch, run.id)
-    ok(lab.client.delete(f"/api/runs/{run.id}"))
+    ok(delete_item(lab.client, "run", run.id))
     release.set()
     assert failure_of(events)["code"] == "checkpoint_not_found"
     assert not (lab.data_dir / "runs" / run.id).exists()
@@ -475,7 +476,7 @@ def test_a_run_deleted_as_the_index_is_written_is_gone_not_a_failure(lab, ctx_fa
     events = record_events(lab.app.state.bus)
     monkeypatch.setattr(neurons, "_step_exists", lambda store, job: True)  # noticed only by the save
     release = held_build(lab, monkeypatch, run.id)
-    ok(lab.client.delete(f"/api/runs/{run.id}"))
+    ok(delete_item(lab.client, "run", run.id))
     release.set()
     assert failure_of(events)["code"] == "checkpoint_not_found"
 
@@ -484,7 +485,7 @@ def test_deleting_the_snapshot_during_its_build_ends_it_as_gone(lab, ctx_factory
     run = train_by_hand(lab, ctx_factory, steps=4, checkpoint_interval=4, snapshot_interval=2)
     events = record_events(lab.app.state.bus)
     release = held_build(lab, monkeypatch, run.id, 2)
-    ok(lab.client.delete(f"/api/runs/{run.id}/snapshots"))
+    ok(delete_item(lab.client, "run-snapshots", run.id))
     release.set()
     assert failure_of(events)["code"] == "checkpoint_not_found"
     assert not list((lab.data_dir / "runs" / run.id).glob("neurons/*.pt"))

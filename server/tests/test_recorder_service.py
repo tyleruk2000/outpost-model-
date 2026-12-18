@@ -288,7 +288,7 @@ def test_history_exact_export_preview_and_deletion(recorder):
     settled(lab)
     session = f"{BASE}/sessions/{sid}"
     assert lab.client.get(session+"/export").status_code == 409
-    assert lab.client.delete(session).status_code == 409
+    assert delete_item(lab.client, "recorder-session", sid).status_code == 409
     row = detail(lab,sid)["capture"]["exchanges"][0]
     path = session + f"/exchanges/{row['id']}/response"
     preview = lab.client.get(path, params={"limit":8}).json()
@@ -306,8 +306,14 @@ def test_history_exact_export_preview_and_deletion(recorder):
         assert set(archive.namelist()) == {"manifest.json","session.json",row["id"]+".request",row["id"]+".response",
                                            row["turn_id"]+".outpost.json"}
         assert archive.read(row["id"]+".response") == SAMPLE
-    assert lab.client.delete(session).status_code == 200
+    assert delete_item(lab.client, "recorder-session", sid).status_code == 200
     assert lab.client.get(session).status_code == 404
+
+
+def delete_item(client, kind, item_id):
+    # Imported here: a subprocess loads this module by path, without the tests folder on its path.
+    from shared_deletion import delete_item as through_preview
+    return through_preview(client, kind, item_id)
 
 
 def reset(lab):
@@ -341,7 +347,7 @@ def test_foreign_store_pairing_blocks_deletion_and_reset_even_when_idle(lab):
     with other._locked():
         other._pair_store()
     store.create("foreign", {"model":"fixture:local","source_revision":"fixture"})
-    assert lab.client.delete(BASE+"/sessions/foreign").status_code == 409
+    assert delete_item(lab.client, "recorder-session", "foreign").status_code == 409
     assert reset(lab).status_code == 409
     assert store.get("foreign")["id"] == "foreign"
 
@@ -650,7 +656,7 @@ def test_failed_delete_keeps_original_session_and_all_bodies(recorder, monkeypat
     def failed(*args, **kwargs):
         raise OSError("Fixture could not rename the session.")
     monkeypatch.setattr(service.os,"rename",failed)
-    assert lab.client.delete(BASE+"/sessions/"+sid).status_code == 409
+    assert delete_item(lab.client, "recorder-session", sid).status_code == 409
     assert {p.name:p.read_bytes() for p in folder.iterdir()} == before
 
 
@@ -695,7 +701,7 @@ def test_unpaired_legacy_history_cannot_be_deleted_or_reset(lab):
     saved.create("old", {"model":"fixture:local","source_revision":"old"})
     assert lab.client.get(BASE+"/sessions/old").status_code == 200
     assert lab.client.get(BASE+"/sessions/old/export").status_code == 409
-    assert lab.client.delete(BASE+"/sessions/old").status_code == 409
+    assert delete_item(lab.client, "recorder-session", "old").status_code == 409
     assert reset(lab).status_code == 409
     assert saved.get("old")["id"] == "old"
 

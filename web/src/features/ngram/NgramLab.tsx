@@ -79,7 +79,7 @@ function SavedModel({ entry, limits, onDeleted }: { entry: ModelEntry; limits: L
         disabled={disabled} onClick={remove}>{pending ? "Deleting…" : "Confirm deletion"}</button>}</Explained>}
       onDeleted={() => onDeleted()} />
     {!("error" in entry) && <div className="context-help-row">
-      <p>The exported JSON keeps the table and tokeniser so you can repeat a lookup or draw in the terminal.</p>
+      <p>The exported JSON keeps the table and tokeniser so you can repeat a lookup or draw in the terminal. The lab cannot read an exported file back in; to use a model here again, keep its saved copy or fit it again.</p>
       <ContextHelp term="using the exported model">
         <p>Use the absolute path to your downloaded model, the exact prompt and candidate IDs shown on this page, and the same seed, temperature and candidate limit (top-k). For the same number of draws, pass <strong>New tokens</strong> as <code>--draws</code>.</p>
         <p>To repeat a held-back score, also give the absolute path to the original lab data folder. The command checks the original text, tokeniser and both encoded splits against the recorded fingerprints. It then computes the score using target IDs from the verified validation split.</p>

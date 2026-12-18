@@ -436,17 +436,11 @@
   color: var(--ink-2);
 }
 
-/* Deleting a run or its snapshots: asked first, in a panel under the buttons. */
+/* Deleting a run or its snapshots: each through the shared question (components/ConfirmDeletion). */
 
 .delete-run {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-}
-
-.delete-run__buttons {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--space-3);
 }
 
@@ -458,30 +452,6 @@
 
 .button--danger:hover {
   background: var(--status-danger-wash);
-}
-
-.delete-run__confirm {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  max-inline-size: var(--measure);
-  padding: var(--space-3) var(--space-4);
-  border: var(--line-width) solid var(--status-danger);
-  background: var(--status-danger-wash);
-  border-radius: var(--radius-sm);
-}
-
-.delete-run__confirm code {
-  overflow-wrap: anywhere;
-}
-
-.delete-run__title {
-  font-size: var(--text-md);
-  font-weight: var(--weight-bold);
-}
-
-.delete-run__done {
-  color: var(--ink-2);
 }
 
 /* Compare runs ---------------------------------------------------------------- */

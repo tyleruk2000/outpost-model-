@@ -1026,7 +1026,7 @@ Notes:
 | Test speed of {name} | `features/storage/LocationsPanel.tsx:111` | `POST …/benchmark` writes/reads a 256 MB file (`locations.py:25,386-407`) | Y (`:102`) | – | No / N | |
 | Forget {name} | `features/storage/LocationsPanel.tsx:113` | `DELETE /api/storage/locations/{id}` `locations.py:365` | P (notice after: "Its files are kept", `:70`) | N | No / N | effect stated only afterwards |
 | Archive / Restore | `features/storage/StorageItemRow.tsx:103` | `POST /api/runs/{id}/archive|restore` `storage_routes.py:125-132` | P (`ArchiveSetting.tsx:31`) | P (Restore is the reverse; not stated at button) | No / N | |
-| Confirm deletion | `features/storage/StorageItemRow.tsx:124` | `DELETE /api/{type}/{id}` for runs and uploads (`storage_routes.py`, run routes); tokenisers and datasets since 6 December 2026 through `/api/deletions/{kind}/{id}` | Y (`:119-122`) | Y ("permanently") | No / N | |
+| Confirm deletion | `features/storage/StorageItemRow.tsx:124` | Runs, uploads, tokenisers and datasets through `/api/deletions/{kind}/{id}` (runs since 18 December 2026, `deletion_run_kinds.py`; the others since 6 December 2026) | Y (`:119-122`) | Y ("permanently") | No / N | |
 | Preview this limit | `features/storage/RetentionPreview.tsx` (form) | preview only, `retention_preview_routes.py preview` | Y | – (nothing changes) | No / Y | |
 | Check continued training | `features/storage/RetentionPreview.tsx` | `POST …/retention/check` → `retention_check.py check`, `retention_continue.py verify` (fresh CPU process, read-only, proof held 60 s) | Y | Y (nothing changes) | No / Y | refused for finished, MPS/CUDA, training or unenrolled runs |
 | Check again, reading private text | `features/storage/RetentionPreview.tsx` | same, `confirm_private: true` | Y | Y | No / Y | shown only after the server refuses for private text |
@@ -1208,7 +1208,7 @@ Notes:
 | Ask Outpost | `features/recorder/RecorderQuestion.tsx:54` | `POST …/turns` `routes.py:149` | P | – | No (local Ollama) / P (`RecorderSetup.tsx:58`) | |
 | Test an empty library | `features/recorder/RecorderQuestion.tsx:59` | same, `use_library: true` | Y (`:58`) | – | No / N | |
 | Stop reply | `features/recorder/RecorderScreen.tsx:60` | `POST …/turns/{tid}/cancel` `routes.py:154` | Y (`:59`) | – | No / N | |
-| Confirm deletion (capture) | `features/recorder/CaptureDetail.tsx:131` | `DELETE /api/recorder/sessions/{sid}` `routes.py:179` | Y (`:130`) | N (no "cannot be undone") | No / N | |
+| Confirm deletion (capture) | `features/recorder/CaptureDetail.tsx` `CaptureActions` | Was `DELETE /api/recorder/sessions/{sid}`; since 18 December 2026 the shared preview and confirmation, `/api/deletions/recorder-session/{sid}` (`deletion_kinds.py`, same `RecorderService.delete`) | Y (the preview lists the capture folder, files and size) | Y (control help: "It cannot be undone") | No / N | |
 
 ### Excluded
 Navigation, tabs, disclosures, paging: 4 rows — `features/recorder/CaptureDetail.tsx:91` (evidence stage), `features/recorder/CaptureDetail.tsx:101` (pick exchange to view), `features/recorder/CaptureDetail.tsx:127` (Delete capture: opens confirmation), `features/recorder/CaptureDetail.tsx:132` (Keep capture).
@@ -1301,9 +1301,9 @@ Notes:
 | Continue from step N / Start again from step 0 | `RunHeader.tsx:97` (called `:134`) | `POST …/continue` (`queries.ts:66-68`) → `server/modellab/training/routes.py:245` `carry_on` → `worker.py:989` `start(resume=True)`: rows and snapshots after that checkpoint are dropped (`worker.py:995-997`) | P (label gives the step) | N (dropping later rows and snapshots is not stated) | No | n8 |
 | Delete the snapshots | `features/runs/DeleteRun.tsx:118` | opens the confirmation (`DeleteRun.tsx:124`) | Y | Y (confirm text `:197`) | No | opens a confirm step |
 | Delete this run | `features/runs/DeleteRun.tsx:129` | opens the confirmation (`:135`) | Y | Y (`:170`) | No | opens a confirm step |
-| Delete the run | `features/runs/DeleteRun.tsx:178` | `DELETE /api/runs/{id}` (`runs/queries.ts:48`) → `server/modellab/training/routes.py:308` → `worker.py:765` → `runs.py:1137` removes the folder and any archive copy | Y (`DeleteRun.tsx:160-170`, names folder, counts, size) | Y "It cannot be undone." (`:170`) | No (archive is a storage location) | |
+| Delete the run | `features/runs/DeleteRun.tsx` | Was `DELETE /api/runs/{id}`; since 18 December 2026 the shared preview and confirmation, `/api/deletions/run/{id}` (`deletion_run_kinds.py`) → `worker.py` `TrainingWorker.delete` → `runs.py` `RunStore.delete` removes the folder and any archive copy | Y (the preview lists the folder, files and size, and names any archive or named-location copy) | Y "It cannot be undone." (`:170`) | No (archive is a storage location) | |
 | Keep it | `features/runs/DeleteRun.tsx:181` | cancels the confirm, nothing sent (`DeleteRun.tsx:89`) | Y | – | No | cancel of an action |
-| Delete N snapshots | `features/runs/DeleteRun.tsx:214` | `DELETE /api/runs/{id}/snapshots` (`queries.ts:54`) → `routes.py:319` → `worker.py:774` | Y (`DeleteRun.tsx:195-211`, steps and estimated size) | Y (`:197`) | No | |
+| Delete N snapshots | `features/runs/DeleteRun.tsx` | Was `DELETE /api/runs/{id}/snapshots`; since 18 December 2026 `/api/deletions/run-snapshots/{id}` (`deletion_run_kinds.py`) → `worker.py` `TrainingWorker.delete_snapshots` | Y (the preview lists the steps, files and measured size) | Y (`:197`) | No | |
 | Keep them | `features/runs/DeleteRun.tsx:217` | cancels, nothing sent | Y | – | No | |
 | Compare saved steps | `features/runs/TrainingLessonResult.tsx:214` | `POST /api/runs/{id}/training-lesson` (`:137`) → `server/modellab/inspect/routes.py:205` → `training_lesson.py:321`; reads two checkpoints, writes nothing | P (heading `:189`, intro `:178`) | – | No | |
 | Cancel comparison | `features/runs/TrainingLessonResult.tsx:215` | aborts the request (`clear`) | Y | – | No | |

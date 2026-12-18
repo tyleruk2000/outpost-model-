@@ -1,7 +1,5 @@
 {
  "web/src/features/runs/ComparedPrompts.tsx :: ComparedArrayArm :: button :: Read array catalogue for {side}": { "count": 1, "reason": "disclosure", "why": "Opens the saved-array panel for that model in place. The panel lists the verified save's arrays from the server; nothing is written or changed." },
- "web/src/features/runs/DeleteRun.tsx :: DeleteRun :: button :: Keep it": { "count": 1, "reason": "disclosure", "why": "Closes the delete question without deleting anything and returns focus to Delete this run. Nothing is sent." },
- "web/src/features/runs/DeleteRun.tsx :: DeleteRun :: button :: Keep them": { "count": 1, "reason": "disclosure", "why": "Closes the snapshot delete question without deleting anything. Nothing is sent." },
  "web/src/features/runs/LayerStats.tsx :: LayerStats :: button :: Read the latest recorded evaluation": { "count": 1, "reason": "selection", "why": "Moves the page's selected step to the latest evaluation that recorded layer statistics. It reads records already loaded and changes nothing." },
  "web/src/features/runs/LayerStats.tsx :: LayerTable :: button :: {layer.name}": { "count": 1, "reason": "selection", "why": "Chooses which parameter tensor the charts above follow, from statistics already loaded." },
  "web/src/features/runs/OneStep.tsx :: Steps :: button :: Previous stage": { "count": 1, "reason": "navigation", "why": "Moves to the previous stage of the step already taken; nothing is computed again." },

@@ -335,22 +335,9 @@ def run_trained_on(run_id: str, request: Request) -> dict:
     return {"run_id": run.id, **provenance.check_trained_on(request.app.state.data_dir, run.config, run.step)}
 
 
-@router.delete("/api/runs/{run_id}")
-def delete_run(run_id: str, request: Request) -> dict:
-    """Delete the run's local folder and any files belonging to it on the connected archive.
-
-    Refused with `run_in_progress` while the run trains, and `run_queued` while it
-    waits in the queue.
-    """
-    _worker(request).delete(run_id)
-    return {"id": run_id, "deleted": True}
-
-
-@router.delete("/api/runs/{run_id}/snapshots")
-def delete_snapshots(run_id: str, request: Request) -> dict:
-    """Delete the run's snapshots and keep its checkpoints; returns the run as it now is."""
-    _worker(request).delete_snapshots(run_id)
-    return _run(request, run_id)
+# A run, or only its snapshots, is deleted through the shared preview and confirmation,
+# `/api/deletions/run/<id>` and `/api/deletions/run-snapshots/<id>` (deletion_run_kinds.py).
+# The direct DELETE routes here, which skipped the preview, were removed on 18 December 2026.
 
 
 # Guided experiments

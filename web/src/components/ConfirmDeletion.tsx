@@ -52,6 +52,9 @@ export interface DeletionPreview {
   used_by?: string[];
   /** Work running on it now, as a clause ("A search is reading it"); the delete is refused until it ends. */
   working?: string | null;
+  /** What the deletion also removes outside the lab's data folder, in words, not measured
+   * (a run's copy in the archive folder, its weights on a named location; server: `Kind.elsewhere`). */
+  elsewhere?: string[];
   token?: string;
 }
 
@@ -61,6 +64,8 @@ export interface DeletionResult {
   bytes?: number;
   /** Places of earlier confirmed removals, cut short, that this confirmation finished first (server: `deletion.sweep`). */
   finished?: string[];
+  /** A recorder capture taken out of the history whose files are not all removed yet (server: `RecorderService.delete`). */
+  cleanup_pending?: boolean;
 }
 
 /** The preview and confirmation routes of a kind registered with `modellab.deletion`. */
@@ -141,7 +146,8 @@ export function ConfirmDeletion(props: ConfirmDeletionProps) {
   };
   const preview = phase.at === "shown" ? phase.preview : null;
   const users = preview ? usersOf(preview) : [];
-  const empty = !preview || preview.items.length === 0;
+  const outside = preview?.elsewhere ?? [];
+  const empty = !preview || (preview.items.length === 0 && outside.length === 0);
   const blocked = empty || users.length > 0 || Boolean(preview?.working);
   const remove = () => {
     if (!preview || blocked || pending) return;
@@ -173,7 +179,7 @@ export function ConfirmDeletion(props: ConfirmDeletionProps) {
   const Heading = level === 4 ? "h4" : "h3";
   // Only a listing whose items say what uses each one has the "Still used by" column.
   const perItemUsers = preview?.items.some(item => item.used_by !== undefined) ?? false;
-  const heldBack = !preview ? null : preview.items.length === 0 ? (emptyText ?? "Nothing to delete: it is already gone.")
+  const heldBack = !preview ? null : empty ? (emptyText ?? "Nothing to delete: it is already gone.")
     : preview.working ? `${preview.working}, so this cannot be deleted now. Wait for that to finish, then preview again.`
     : users.length > 0 ? `Still used by ${users.join(", ")}. ${users.length === 1 ? "That record points" : "Those records point"} at what is listed and would break without it, so it cannot be deleted until ${users.length === 1 ? "that one is" : "those are"} deleted first. Or keep it.`
     : null;
@@ -234,6 +240,12 @@ export function ConfirmDeletion(props: ConfirmDeletionProps) {
               </table>
             </TableScroll>
           ) : null}
+          {outside.length > 0 ? <>
+            <p className="confirm-deletion__elsewhere-title" id={`${headingId}-elsewhere`}>Also deleted, outside the lab's data folder (not measured here):</p>
+            <ul className="confirm-deletion__elsewhere" aria-labelledby={`${headingId}-elsewhere`}>
+              {outside.map(words => <li key={words}>{words}</li>)}
+            </ul>
+          </> : null}
           {heldBack ? <p className="confirm-deletion__held" id={heldId} role="status">{heldBack}</p> : null}
           {keeps ? <div className="confirm-deletion__keeps">{keeps}</div> : null}
           {!blocked ? <p>It cannot be undone.</p> : null}
@@ -262,7 +274,9 @@ function defaultDone(preview: DeletionPreview, result: DeletionResult | unknown)
   const files = typeof reported.files === "number" ? reported.files : preview.files;
   const names = preview.items.map(item => item.name);
   const what = names.length <= 3 ? names.join(", ") : `${names.slice(0, 2).join(", ")} and ${formatCount(names.length - 2)} more`;
+  const outside = preview.elsewhere ?? [];
+  const also = outside.length === 0 ? "" : names.length === 0 ? outside.join("; ") : `, and ${outside.join("; ")}`;
   const finished = reported.finished?.length ?? 0;
   const earlier = finished === 0 ? "" : ` First, the lab finished ${formatCount(finished)} earlier ${finished === 1 ? "deletion" : "deletions"} that had been confirmed and then cut short.`;
-  return `Deleted ${what} (${sizeWords(files, bytes)}).${earlier}`;
+  return names.length === 0 ? `Deleted ${also}.${earlier}` : `Deleted ${what} (${sizeWords(files, bytes)})${also}.${earlier}`;
 }

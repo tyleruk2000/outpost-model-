@@ -121,6 +121,19 @@ it("talks to the shared deletion routes with the preview's token", async () => {
   await waitFor(() => expect(sent).toEqual([{ token: "1.abc" }]));
 });
 
+it("names what goes outside the data folder, and deletes even when nothing inside is listed", async () => {
+  // A run's copy in the archive folder or its weights on a named location (server: Kind.elsewhere).
+  const outside = { ...preview, items: [], files: 0, bytes: 0, elsewhere: ["3 snapshot files on the named location “Disk A”"] };
+  const { confirm } = draw({ load: async () => outside });
+  await userEvent.click(screen.getByRole("button", { name: "Delete this attempt" }));
+  const region = await screen.findByRole("region", { name: "Delete this practice attempt?" });
+  expect(within(region).getByRole("list", { name: /^Also deleted, outside the lab's data folder/ })).toHaveTextContent("3 snapshot files on the named location “Disk A”");
+  expect(region).not.toHaveTextContent("already gone");
+  await userEvent.click(within(region).getByRole("button", { name: "Delete what is listed" }));
+  expect(confirm).toHaveBeenCalledWith(outside);
+  expect(await screen.findByRole("status")).toHaveTextContent("Deleted 3 snapshot files on the named location “Disk A”.");
+});
+
 it("says when the confirmation finished an earlier removal that had been cut short", async () => {
   // The preview changes nothing; a confirmation finishes such removals first (server: deletion.confirm).
   draw({ confirm: async () => ({ files: 1, bytes: 2048, finished: ["knowledge_bases/practice/.deleting-confirmed-" + "a".repeat(32)] }) });
