@@ -7,7 +7,7 @@ marked *(setting)*.
 
 ### Ablation (switching parts off)
 
-An experiment that changes or removes a model component and measures what changes in its output. A changed prediction shows the effect of that particular intervention, not a complete explanation of what the component means. See [attribution and ablation](concepts/attribution-and-ablation.md). Google's Machine Learning Glossary describes the removal kind, measured by how well the model then performs ("ablation", <https://developers.google.com/machine-learning/glossary>, read 18 December 2026): "A technique for evaluating the importance of a feature or component by temporarily removing it from a model."
+An experiment that changes or removes a model component and measures what changes in its output. A changed prediction shows the effect of that particular intervention, not a complete explanation of what the component means. See [attribution and ablation](concepts/attribution-and-ablation.md). Google's Machine Learning Glossary describes a kind that removes a feature or component, retrains the model without it and compares how well the retrained model performs; the lab's ablations change a saved model without retraining it ("ablation", <https://developers.google.com/machine-learning/glossary>, read 18 December 2026): "A technique for evaluating the importance of a feature or component by temporarily removing it from a model."
 
 ### Accessibility tree (ARIA snapshot)
 
@@ -251,9 +251,9 @@ Source: the OpenAI API reference, Chat Completions
 
 ### Chat template
 
-The format a particular chat model expects a conversation in: the list of messages, each with a role and its content, is converted into one sequence of text or tokens, often with control tokens between turns. Different models use different formats. The lab can read a supported conversation column as text when building a dataset.
+The format a particular chat model expects a conversation in: the list of messages, each with a role and its content, is converted into one sequence of text or tokens, often with control tokens that let the model see the structure of the chat. Different models use different formats. The lab can read a supported conversation column as text when building a dataset.
 Source: Hugging Face Transformers, chat templates
-(https://huggingface.co/docs/transformers/chat_templating, read 18 December 2026): "Chat models come with **chat templates**, which indicate how they expect chats to be formatted"; "different models may use different formats or control tokens".
+(https://huggingface.co/docs/transformers/chat_templating, read 18 December 2026): "Chat models come with **chat templates**, which indicate how they expect chats to be formatted"; the messages are "converted to a token sequence, often with control tokens like `<|user|>` or `<|assistant|>` or `<|end_of_message|>`, which allow the model to see the chat structure"; "different models may use different formats or control tokens".
 
 ### Checkout
 
