@@ -266,8 +266,9 @@ for piece in vocabulary["pieces"][:5]:
 
 The answer has one entry per row of `tok_emb.weight`, in ID order: `id`, its
 `text`, its `kind` (`piece`, `unknown` for the tokeniser's unknown ID, or
-`partial_utf8` for a byte-pair token that is only part of a character) and, for a
-byte-pair tokeniser, `bytes_hex`, the token's bytes (otherwise `null`). `source`
+`partial_utf8` for a byte-pair token that is only part of a character) and
+`bytes_hex`, the token's bytes in hexadecimal, only for a `partial_utf8` token
+(otherwise `null`). `source`
 names the run, step, revision and format that were read. The Microscope's training
 debugger uses this request to name the IDs in a captured update. The server reads
 one saved model at a time, so while another read is working this request is
