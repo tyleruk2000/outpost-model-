@@ -8,8 +8,6 @@ import stat
 from dataclasses import dataclass
 from pathlib import Path
 
-import torch
-
 from modellab.errors import LabError
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -65,6 +63,8 @@ def torch_threads() -> int:
 
 def apply_torch_threads(threads: int) -> None:
     """Give PyTorch `threads` threads for its sums, and one for running work side by side."""
+    import torch  # here, not at the top: see `modellab/__main__.py` on spawned children
+
     torch.set_num_threads(threads)
     try:
         torch.set_num_interop_threads(1)
@@ -75,6 +75,8 @@ def apply_torch_threads(threads: int) -> None:
 
 def available_devices() -> list[str]:
     """Devices PyTorch can use here, best first; `cpu` is always last."""
+    import torch
+
     devices = []
     if torch.backends.mps.is_available():
         devices.append("mps")
