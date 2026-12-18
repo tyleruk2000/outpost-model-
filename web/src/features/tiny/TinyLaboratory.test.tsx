@@ -301,3 +301,18 @@ it("says that each Initialise with the recipe makes a new dataset and tokeniser,
   expect(within(note).getByRole("link", { name: "Datasets" })).toHaveAttribute("href", "/datasets");
   expect(within(note).getByRole("link", { name: "Tokenisers" })).toHaveAttribute("href", "/tokenisers");
 });
+
+it("names each lesson run by its text, tokeniser and saved steps, with a short id", async () => {
+  const id = "123456789abcdef0";
+  fakeFetch({
+    "/api/tiny-laboratory/runs": { body: { runs: [{ id, dataset: "Own text", dataset_id: "d", tokeniser_id: "t",
+      tokeniser_type: "char", horizon: 24, step: 3, status: "stopped", disk_bytes: 32, private: false, error: null, checkpoints: [0, 3] }], total_bytes: 32 } },
+    "/api/datasets": { body: [{ id: "d", name: "Own text", status: "ready" }] },
+    "/api/tokenisers": { body: [{ id: "abcdef0123456789", type: "char", dataset_id: "d", status: "ready", vocab_size: 19 }] },
+  });
+  renderWithApp(<TinyLaboratory />);
+  expect(await screen.findByRole("option", { name: "Own text · character tokeniser · saved to update 3 of 24 · 123456" })).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Training text"), { target: { value: "d" } });
+  expect(await screen.findByRole("option", { name: "Character · 19 entries · abcdef" })).toBeInTheDocument();
+  expect(screen.queryByText(/123456789abc/)).toBeNull();
+});
