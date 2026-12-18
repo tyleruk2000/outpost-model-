@@ -1917,9 +1917,9 @@ Notes:
 | Button | Where | What it does in the code (file:line) | Says what it will do | Says if undoable | Connects out? / stated | Notes |
 |---|---|---|---|---|---|---|
 | Export JSON | `features/knowledge/History.tsx:53` | public copy: POST `/{collection}/{id}/export` → `knowledge/routes.py:93` → `store.py:260`, then a browser download; private copy: opens the confirmation | P | – | No (a local download) | the script flagged it as a disclosure, but for a public copy it downloads at once |
-| Review deletion | `features/knowledge/History.tsx:55` | GET `/delete-preview` → `knowledge/routes.py:100`, lists dependants; opens the confirmation | Y | – | No | |
+| Review deletion | `features/knowledge/History.tsx:85` | GET `/api/deletions/knowledge-{snapshot,search,comparison}/{id}` → `deletion_evidence_kinds.py`, lists the cascade with sizes; opens the confirmation | Y | – | No | |
 | Export private JSON | `features/knowledge/History.tsx:59` | as Export JSON with `confirm_private` (`store.py:262`) | Y | Y | No | `History.tsx:58` says anyone with the file can read it |
-| Permanently delete listed copies | `features/knowledge/History.tsx:72` | POST `/delete` → `knowledge/routes.py:106` → `service.py:331` `store.delete` with cascade | Y | Y | No | `History.tsx:63-64` says "permanent", lists dependants, says datasets and checkpoints stay |
+| Permanently delete listed copies | `features/knowledge/History.tsx:89` | POST `/api/deletions/{kind}/{id}` with the preview's token → `deletion_evidence_kinds.py` → `store.delete` with the previewed cascade | Y | Y | No | `ConfirmDeletion` says "permanent", lists dependants, says datasets and models stay |
 | Reveal ranks and evaluate | `features/knowledge/SearchComparison.tsx:93` | client only: shows ranks and counts; the grading table is then hidden | P | N | No | there is no way back to blind grading short of reopening |
 | Stop | `features/knowledge/Work.tsx:42` | DELETE `/work/{id}` → `knowledge/routes.py:77` → `service.py:306` `cancel` | P | N | No | `Work.tsx:47` says after the fact that nothing was saved |
 | Reset 3D view | `features/knowledge/Projection.tsx:115` | client only: restores azimuth, elevation, zoom | Y | – | No | (stage 2 visual; listed here with the other client-only acts) |
