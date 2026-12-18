@@ -48,8 +48,8 @@ same file with the same size and modification and change times as when it was ha
 or else hashed again and still matching (`DownloadService.find_hub_file`,
 `builds._borrower`). A file whose plan named no SHA-256, whose bytes have changed or
 which has gone since, or whose folder is on a location that cannot be reached, is
-fetched as before. The file stays in Downloads, claimed while it is read so it cannot be
-removed meanwhile, and the dataset's origin note says how many files came from
+fetched as before. The file stays in Downloads (Remove there is refused while a dataset
+reads it), and the dataset's origin note says how many files came from
 Downloads and how many had changed or gone there.
 
 ## When a download is used
