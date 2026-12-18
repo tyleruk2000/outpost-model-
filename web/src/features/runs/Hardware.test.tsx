@@ -214,6 +214,20 @@ describe("Hardware section", () => {
     expect(latest).not.toHaveTextContent("step 31");
   });
 
+  it("for a run shorter than two seconds, draws its one processor reading and says why the start has none", async () => {
+    // The start sample has no processor share (it is measured since the reading before);
+    // the end sample, taken when the run ends, has one, and its folder size.
+    fakeFetch(routes([reading(0, 100, { run_bytes: 2e6, cpu_percent: null }), reading(24, 101, { run_bytes: 3e6 })],
+      run({ status: "finished", step: 24 })));
+    renderRun();
+    const section = await hardwareSection();
+    const processor = await section.findByRole("figure", { name: "Processor use (% of the whole machine) against step" });
+    expect(processor.querySelectorAll("circle.chart__dot")).toHaveLength(1);
+    expect(section.getByText(/A run shorter than two seconds/)).toHaveTextContent(
+      "A run shorter than two seconds has two samples: its start and its end. Processor use is measured since the sample before, so the first sample normally has none.");
+    expect(section.getByRole("figure", { name: "Run folder (MB) against step" })).toHaveTextContent("Run folder 3 at step 24");
+  });
+
   it("on Apple's GPU, draws its memory and says why how busy it was is not shown", async () => {
     fakeFetch(routes([reading(0, 100, { gpu: mps }), reading(10, 102, { gpu: { ...mps, allocated_bytes: 0.4 * GB } })]));
     renderRun();

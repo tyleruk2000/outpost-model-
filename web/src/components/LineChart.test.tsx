@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LineChart } from "./LineChart";
 
 const training = { name: "Training loss", points: [1, 2, 3, 4, 5].map((x) => ({ x, y: 4.6 - x * 0.3 })) };
@@ -12,6 +12,19 @@ describe("LineChart", () => {
     expect(container.querySelectorAll("path.chart__line")).toHaveLength(0);
     expect(container.querySelectorAll("circle.chart__dot")).toHaveLength(2);
     expect(screen.getByRole("img")).toHaveAccessibleName(/CPU/);
+  });
+  it("marks a series' only point with a dot, since a line needs two", () => {
+    const { container } = render(<LineChart series={[{ name: "Processor use", points: [{ x: 24, y: 1.6 }] }]} xLabel="Step" yLabel="CPU" />);
+    expect(container.querySelectorAll("circle.chart__dot")).toHaveLength(1);
+  });
+  it("draws two dots at the same step without a key clash", () => {
+    // A run's last hardware sample can share its step with the one before it.
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { container } = render(<LineChart series={[{ name: "Run folder", points: [{ x: 0, y: 1 }, { x: 24, y: 2 }, { x: 24, y: 3 }], dots: true }]}
+      xLabel="Step" yLabel="MB" />);
+    expect(container.querySelectorAll("circle.chart__dot")).toHaveLength(3);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
   it("draws one line per series", () => {
     const { container } = render(<LineChart series={[training, validation]} xLabel="Step" yLabel="Loss" />);
