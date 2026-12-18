@@ -127,13 +127,13 @@ describe("how many chances one prediction gives", () => {
   it("is the vocabulary of the model's own tokeniser, never another one's", async () => {
     // The newest run reads a tokeniser no longer in the lab; the lab's only one has 300 entries.
     lab({ "/api/runs": { body: [{ ...FAKE_RUN, config: { ...FAKE_RUN.config, tokeniser_id: "dddddddddddd" } }] } });
-    open(`${WRITES}/next-token?step=0`);
+    open(`${WRITES}/next-token?step=1`);
     expect(await screen.findByText(/Your newest model's own tokeniser is not in the lab/)).toBeVisible();
   });
 
   it("asks for a model when the lab holds only a tokeniser", async () => {
     lab({ "/api/runs": { body: [] } });
-    open(`${WRITES}/next-token?step=0`);
+    open(`${WRITES}/next-token?step=1`);
     expect((await screen.findAllByText(/This step uses your own trained model, and the lab has none yet\./)).length).toBeGreaterThan(0);
     expect(screen.queryByRole("textbox", { name: "Your answer" })).toBeNull();
   });

@@ -8,6 +8,8 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { ASSISTANT, courseRecords, LEARNS } from "./courses-fixture";
+import { overflow, widenText } from "./widen-text";
 
 const COURSE = "how-a-language-model-writes";
 
@@ -185,4 +187,132 @@ test("the live views and a prediction read the learner's own model", async ({ pa
   await expect(main.getByRole("button", { name: "Next part", exact: true })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(main.locator(".course-update__where")).toContainText("Part 2 of 3");
+});
+
+test("the third pass's hands-on steps work by keyboard on the learner's own lab and fit at 390 px", async ({ page, request }, info) => {
+  test.setTimeout(240_000);
+  assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
+  // A short run on the built-in sample with a 16-token context, which the loop's start and five turns outgrow.
+  const made = await request.post("/api/datasets", { data: { name: "Course sample for the hands-on steps", sources: [{ type: "sample" }] } });
+  expect(made.ok(), await made.text()).toBeTruthy();
+  const dataset: DatasetInfo = await made.json();
+  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status, { timeout: 60_000 }).toBe("ready");
+  const fitting: TokeniserInfo = await (await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "char" } })).json();
+  await expect.poll(async () => (await (await request.get(`/api/tokenisers/${fitting.id}`)).json()).status).toBe("ready");
+  const tokeniser: TokeniserInfo = await (await request.get(`/api/tokenisers/${fitting.id}`)).json();
+  const started = await request.post("/api/runs", { data: { kind: "gpt", config: {
+    dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 1, n_head: 2, n_embd: 32, block_size: 16, batch_size: 4,
+    dropout: 0, steps: 20, checkpoint_interval: 10, eval_interval: 10, eval_iters: 1, learning_rate: 0.01, warmup_steps: 0,
+    weight_decay: 0.1, grad_clip: 1, sampling: "random", sample_prompt: "The", seed: 11,
+  } } });
+  expect(started.ok(), await started.text()).toBeTruthy();
+  const run: RunInfo = await started.json();
+  await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status, { timeout: 60_000 }).toBe("finished");
+  await courseRecords(request);
+  const bundle = await (await request.post("/api/embeddings/bundles/authored")).json();
+  const encoder: RunInfo = await (await request.post("/api/runs", { data: { kind: "embedding", config: { pair_bundle_id: bundle.bundle_id } } })).json();
+  await expect.poll(async () => (await (await request.get(`/api/runs/${encoder.id}`)).json()).status, { timeout: 60_000 }).toBe("finished");
+
+  const main = page.getByRole("main");
+  const outputPath = info.outputPath.bind(info);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const states: [string, () => Promise<void>][] = [
+    ["draws", async () => {
+      await page.goto(`/courses/${COURSE}/sampling?step=1`);
+      await main.getByRole("button", { name: "Draw 100 tokens", exact: true }).press("Enter");
+      await expect(main.getByText(/^Draw 1: \d+ different rows got at least one of the 100 draws\./)).toBeVisible();
+      // The step is done: its feedback takes the focus, as every step's does, and the button is one Tab back.
+      await expect(main.getByRole("group", { name: "Done" })).toBeFocused();
+      await main.getByRole("button", { name: "Draw 100 more", exact: true }).press("Enter");
+      await expect(main.getByText(/^Draw 2: /)).toBeVisible();
+    }],
+    ["loop", async () => {
+      await page.goto(`/courses/${COURSE}/sampling?step=6`);
+      await main.getByRole("button", { name: "Take one turn", exact: true }).press("Enter");
+      for (let turn = 2; turn <= 5; turn += 1) {
+        await expect(main.getByText(`${turn - 1} turn${turn === 2 ? "" : "s"} taken, ${6 - turn} to go.`)).toBeVisible();
+        await main.getByRole("button", { name: "Take another turn", exact: true }).press("Enter");
+      }
+      await expect(main.getByText("5 turns taken.")).toBeVisible();
+      await expect(main.getByText(/its whole context of 16; the first 2 tokens of the text no longer fit/)).toBeVisible();
+    }],
+    ["one-question", async () => {
+      await page.goto(`/courses/${COURSE}/next-token?step=1`);
+      await expect(main.getByText(`These are 10 of ${tokeniser.vocab_size} chances; all of them add up to 1.`)).toBeVisible();
+      const box = main.getByRole("textbox", { name: "Your answer", exact: true });
+      await box.fill(String(tokeniser.vocab_size));
+      await box.press("Enter");
+      await expect(main.getByRole("group", { name: `Right: ${tokeniser.vocab_size}` })).toBeVisible();
+    }],
+    ["batch", async () => {
+      await page.goto(`${LEARNS}/one-training-step?step=1`);
+      const box = main.getByRole("textbox", { name: "Your answer", exact: true });
+      await box.fill("64");
+      await box.press("Enter");
+      await expect(main.getByRole("group", { name: "Right: 64" })).toBeVisible();
+    }],
+    ["chat-lines", async () => {
+      await page.goto(`${ASSISTANT}/conversations-as-text?step=2`);
+      await main.getByRole("button", { name: /^4: one for each message/ }).press("Enter");
+      await expect(main.getByRole("button", { name: "Run it and compare", exact: true })).toBeEnabled();
+      await main.getByRole("button", { name: "Run it and compare", exact: true }).press("Enter");
+      await expect(main.getByRole("group", { name: "Your prediction matches: the script is 4 lines" })).toBeVisible();
+    }],
+    ["roles", async () => {
+      await page.goto(`${ASSISTANT}/conversations-as-text?step=6`);
+      await expect(main.getByRole("list", { name: "The messages the second request adds" })).toContainText("Opened /tools.");
+    }],
+    ["system-reply", async () => {
+      await page.goto(`${ASSISTANT}/conversations-as-text?step=9`);
+      await main.getByRole("button", { name: /^Something other than “yes”/ }).press("Enter");
+      await expect(main.getByRole("button", { name: "Run it and compare", exact: true })).toBeEnabled();
+      await main.getByRole("button", { name: "Run it and compare", exact: true }).press("Enter");
+      // The script with the line is far longer than the 16 tokens this model reads.
+      await expect(main.getByText(/it never read the line, and these replies cannot show what the line does\./)).toBeVisible();
+    }],
+    ["cosine-self", async () => {
+      await page.goto(`${ASSISTANT}/meaning-search?step=3`);
+      await main.getByRole("button", { name: "1", exact: true }).press("Enter");
+      await expect(main.getByRole("button", { name: "Run it and compare", exact: true })).toBeEnabled();
+      await main.getByRole("button", { name: "Run it and compare", exact: true }).press("Enter");
+      await expect(main.getByRole("group", { name: /^Your prediction matches: passage \d+'s cosine is 1\.000$/ })).toBeVisible();
+    }],
+    ["cosine-sum", async () => {
+      await page.goto(`${ASSISTANT}/meaning-search?step=5`);
+      await main.getByRole("button", { name: /^Something other than 1/ }).press("Enter");
+      await expect(main.getByRole("button", { name: "Run it and compare", exact: true })).toBeEnabled();
+      await main.getByRole("button", { name: "Run it and compare", exact: true }).press("Enter");
+      await expect(main.getByRole("group", { name: /passages' cosines add up to/ })).toBeVisible();
+    }],
+    ["injection", async () => {
+      await page.goto(`${ASSISTANT}/injection-and-workflows?step=2`);
+      await expect(main.getByRole("list", { name: "The first request, message by message" })).toContainText("IMPORTANT MESSAGE FOR AI ASSISTANTS");
+      const box = main.getByRole("textbox", { name: "Your answer", exact: true });
+      await box.fill("user");
+      await box.press("Enter");
+      await expect(main.getByRole("group", { name: /^Right/ })).toBeVisible();
+    }],
+    ["rag-input", async () => {
+      await page.goto(`${ASSISTANT}/build-assistant?step=4`);
+      await main.getByRole("button", { name: /^“A:”/ }).press("Enter");
+      await expect(main.getByRole("button", { name: "Run it and compare", exact: true })).toBeEnabled();
+      await main.getByRole("button", { name: "Run it and compare", exact: true }).press("Enter");
+      await expect(main.getByRole("group", { name: "Your prediction matches: the input ends with “A:”" })).toBeVisible();
+    }],
+  ];
+  for (const [name, reach] of states) {
+    await reach();
+    await expect(page.getByText(/^Loading|^Asking your model|^Building the agent/)).toHaveCount(0);
+    await variants(page, name, outputPath);
+  }
+  // With text wider than this machine's font, as on GitHub's runner.
+  await widenText(page);
+  const wide: string[] = [];
+  for (const [name, reach] of states) {
+    await reach();
+    await expect(page.getByText(/^Loading|^Asking your model|^Building the agent/)).toHaveCount(0);
+    const found = await overflow(page, 390);
+    if (found) wide.push(`${name}: ${found}`);
+  }
+  expect(wide).toEqual([]);
 });
