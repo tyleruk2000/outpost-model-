@@ -203,6 +203,11 @@ it("preserves a manual model change while a fit is running", async () => {
   await userEvent.click(button("Fit counts"));
   await waitFor(() => expect(button("Fit counts")).toBeEnabled());
 });
+it("says beside the export that the lab cannot read an exported file back in", async () => {
+  mount({});
+  await screen.findByRole("button", { name: "Export model" });
+  expect(screen.getByText(/The lab cannot read an exported file back in/)).toBeVisible();
+});
 it("downloads validated bytes after an explicit retry of an export error", async () => {
   let tries = 0;
   const makeUrl = vi.fn().mockReturnValue("blob:export");
