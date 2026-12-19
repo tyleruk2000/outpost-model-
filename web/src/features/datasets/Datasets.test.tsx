@@ -251,7 +251,7 @@ describe("Dataset detail", () => {
     fakeFetch({ "/api/datasets/aaaaaaaaaaaa": { body: withRule }, "/api/source/dataset_split": { body: excerpt } });
     renderAt("/datasets/aaaaaaaaaaaa");
     expect(await screen.findByRole("heading", { level: 1, name: "Outpost docs" })).toBeInTheDocument();
-    expect(screen.getByText(/1,132/)).toBeInTheDocument();
+    expect(screen.getByText(/1,132/, { selector: ".num" })).toBeInTheDocument();
     expect(screen.getByText(/Outpost keeps your files\./)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("link", { name: "Statistics" }));
     const files = screen.getByRole("table", { name: "Files" });

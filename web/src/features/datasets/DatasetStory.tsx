@@ -34,7 +34,10 @@ export function DatasetStory({ dataset }: { dataset: DatasetInfo }) {
       { visual: "lookup", label: "Read", detail: fileCount, why: "" },
       { visual: "adjust", label: "Prepare", detail: steps == null ? "Cleaning history unavailable" : steps.length
         ? `${formatCount(steps.length)} recorded cleaning ${steps.length === 1 ? "step" : "steps"}` : "No optional cleaning", why: "" },
-      { visual: "split", label: "Split and save", detail: "Practice text and held-back text", why: "" },
+      { visual: "split", label: "Split and save", why: "",
+        detail: typeof dataset.train_chars === "number" && typeof dataset.val_chars === "number"
+          ? `${formatCount(dataset.train_chars)} practice and ${formatCount(dataset.val_chars)} held-back characters`
+          : "Practice text and held-back text" },
     ]} />
     <div><Link className="button" to={`/datasets/${encodeURIComponent(dataset.id)}?view=data`}>Read the saved text</Link></div>
     <details className="dataset-story__history">
