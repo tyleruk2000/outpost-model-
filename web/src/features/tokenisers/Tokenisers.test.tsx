@@ -69,6 +69,13 @@ describe("Tokenisers list", () => {
     expect(screen.getByText("Loading tokenisers…").closest("[role=status]")).toBeInTheDocument();
   });
 
+  it("opens with what a tokeniser is for, with a concrete example (lab-sf8.2)", () => {
+    fakeFetch({ ...excerpts, "/api/tokenisers": never, "/api/datasets": { body: [dataset] } });
+    renderAt("/tokenisers");
+    expect(screen.getByText(/^Turn a dataset’s writing/)).toHaveTextContent(
+      "Turn a dataset’s writing into the numbered pieces a model reads and writes. A chat app does the same to every message before its model sees it, and turns the reply’s numbers back into text.");
+  });
+
   it("says when there are none, and offers to make one", async () => {
     fakeFetch({ ...excerpts, "/api/tokenisers": { body: [] }, "/api/datasets": { body: [dataset] } });
     renderAt("/tokenisers");

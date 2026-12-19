@@ -96,7 +96,7 @@ export function DatasetList() {
     );
 
   return (
-    <Page title="Datasets" guide="datasets" lede="Collect examples before teaching a model to predict text." actions={draft ? null : <>
+    <Page title="Datasets" guide="datasets" lede="Collect the text a model learns from, such as a folder of your notes or a pasted article, and keep part of it back to check the model’s guesses." actions={draft ? null : <>
       {newButton}
       <button className="button" type="button" data-no-explain="disclosure" onClick={() => setDraft("sample")}>Try the built-in sample</button>
       <Explained action="datasets.list.import_zip">

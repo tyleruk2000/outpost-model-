@@ -122,7 +122,7 @@ export function TokeniserList() {
     );
 
   return (
-    <Page title="Tokenisers" guide="tokenisers" lede="Turn writing into numbered pieces for the model." actions={creating ? null : newButton(openButton)}>
+    <Page title="Tokenisers" guide="tokenisers" lede="Turn a dataset’s writing into the numbered pieces a model reads and writes. A chat app does the same to every message before its model sees it, and turns the reply’s numbers back into text." actions={creating ? null : newButton(openButton)}>
       <p><Link to="/learn/follow">Follow one example through the model</Link> · See why each stage exists, using the same saved inputs.</p>
       <p><Link to="/learn?lesson=text-and-tokenisation">Follow the guided tokeniser lesson</Link>
         {" · "}<Link to="/tokenisers/compare">Compare saved tokenisers</Link></p>
