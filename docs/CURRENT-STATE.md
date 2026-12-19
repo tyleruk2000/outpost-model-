@@ -1,6 +1,6 @@
 # Current state of the lab
 
-Where Model lab stands on 7 December 2026: what works, what has been measured, what
+Where Model lab stands on 19 December 2026: what works, what has been measured, what
 needs files or programs the lab does not ship with, and what is left. The
 [README](../README.md) describes each screen; the [learning path](learning-path.md)
 orders the ideas.
@@ -28,10 +28,17 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   counted and deleted per course under Storage, and cleared by Delete lab data. Each
   Learning path lesson links to the course lessons on the same ideas. The courses hold
   18 lessons and 128 steps (35, 41 and 52, counted from `web/src/content/courses/` on
-  7 December 2026). 82 steps are hands-on: a live view of the person's own lab, an
-  answer the lab works out from it, a prediction the lab then shows, a do-it the server
-  checks or a try-it. The other 46 are text with a quiz (choose, several, order, or a
-  fixed number or word): 9, 12 and 25. The menu
+  19 December 2026). 95 steps are hands-on (31, 30 and 34): a live view of the person's
+  own lab, an answer the lab works out from it, a prediction the lab then shows, a do-it
+  the server checks or a try-it. The other 33 are text with a quiz (choose, several,
+  order, or a fixed number or word) and no live view: 4, 11 and 18. Four read-only
+  endpoints serve the steps that need the lab's own code: `POST /api/courses/agent-request`
+  (the browser agent's first two requests, with a stand-in model on an unsaved shop),
+  `POST /api/courses/chat-reply` (one reply at temperature 0 by the chat API's path, with
+  the window and the script's and the system line's tokens), `POST /api/courses/rag-input`
+  (a saved search laid out as the answering model's input) and
+  `POST /api/courses/meaning-scores` (which now also gives the sum, lowest and highest of
+  every passage's cosine). The menu
   is grouped (Start, Make a model, Look closer, Build with models, Practise and
   reference, Lab) and folds behind a Menu button at 390 px; Train's tabs are in learner
   order. The short lesson run, Fine-tune a saved model and the Microscope choose the
@@ -61,6 +68,15 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   kind of model file: [which tool runs which model](which-tool-runs-which-model.md).
 - **Search.** Embeddings (a scratch encoder trained from nothing) and the Knowledge-base
   lab with word search, the scratch encoder and the lab's own GPT as the answer model.
+  With the lab's own GPT, two defaults adjust themselves and say so. A reply budget left
+  empty is lowered until the comparison fits the 600 million multiply-add limit, and the
+  value it was lowered from is recorded (`output_lowered_from`); a budget the person
+  types is still refused above the limit. A Context policy left at **Keep input through
+  output** that cannot fit (the question, or only the passages) falls back to **Keep
+  newest tokens when full**; the preview and the saved comparison record
+  `window_policy` and `window_policy_changed_from`, and the page says so before
+  Preview, in the reviewed input and on a reopened saved comparison. A policy the person
+  chose is never changed, and an Ollama answer model is not affected.
 - **Learn the notes or look them up.** Knowledge-base lab → **Learn or look up**
   (`/knowledge/learn-or-look-up`) trains a base GPT on practice text the lab writes, then
   asks seven fixed questions about five authored notes of four arms: a GPT trained on the
@@ -124,12 +140,17 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   ONNX comparisons, older development reports, chat model exports (one saved step's
   `chat-export` folder; a model imported into Ollama stays there), model trees and notes snapshots use it, and Storage lists them under **Other
   saved records**; so do one agents lab run (beside the run), saved n-gram models,
-  tokenisers and datasets. Datasets, tokenisers, n-gram models and temporary uploads have
-  no other way to be deleted: their older direct `DELETE` routes, which skipped the
-  preview, were removed on 6 December (uploads' after security review 5, when Storage's
-  upload row moved onto the preview too). Outpost chat and the lab folder on a storage
-  location use its page half. Storage's "Where the space goes" now adds up to the whole
-  data folder, each byte once (embedding corpora and n-gram models were left out).
+  tokenisers and datasets. Since 18 December so do runs and a run's snapshots (from the
+  run page or Storage, the preview naming in words any archive copy or weights kept at a
+  named location), recorder captures, Outpost chat case sets and comparisons, knowledge
+  evidence (document snapshots, search receipts and answer attempts) and one own Qwen
+  example set at a time; Storage lists each of these. None of them has another way to be
+  deleted: the older direct `DELETE` routes and the features' own previews, which
+  skipped or duplicated the shared one, were removed (datasets', tokenisers', n-gram
+  models' and uploads' on 6 December, the rest on 18 December). Delete lab data and
+  checkpoint retention keep their own protocols on purpose, and the lab folder on a
+  storage location uses the page half only. Storage's "Where the space goes" now adds up to
+  the whole data folder, each byte once (embedding corpora and n-gram models were left out).
 - **Other sites cannot use the lab through the browser.** Every response forbids
   framing (`X-Frame-Options: DENY`, `frame-ancestors 'none'` in a strict
   Content-Security-Policy that every screen passes unchanged); `/api` and `/v1`
@@ -141,7 +162,15 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
 - **A Hugging Face dataset from Downloads.** **Downloads and tasks** plans one split of a
   Hub dataset (its Parquet files, each with its size and published SHA-256, the licence,
   the total, and whether it fits) and starts the downloads only if the total is still the
-  one shown. Builds do not yet reuse these files; Datasets fetches its own copy.
+  one shown. A dataset made in Datasets from the same split reads a file downloaded
+  there where it is, instead of fetching it again, when the download is complete, at the
+  same address (which names the conversion's commit) and size, matched the SHA-256 its
+  plan named when it arrived, and is unchanged since it was hashed (or hashes the same
+  again). The file stays in Downloads, claimed while it is read so Remove is refused
+  meanwhile, and the dataset's note says how many files came from Downloads. A file
+  whose plan named no SHA-256, that has changed or gone, or whose drive cannot be
+  reached is fetched as before ([downloads and tasks](downloads-and-tasks.md#download-a-hugging-face-dataset-from-this-page)).
+  A split's rows are joined in order into one document, and the screen says so.
 - **Own chat examples for Qwen.** Train → Fine-tune → **Own chat examples for Qwen**
   checks pasted or uploaded examples line by line, shows their chat-template text and
   saves them, privately by default. Preparing them with the real tokeniser works only in
@@ -178,10 +207,13 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
 - **Every environment variable.** [Environment variables](environment-variables.md),
   generated from the code; a test fails when it is out of date.
 - **One set of limits.** `GET /api/limits` reports every sampling and text limit the
-  routes enforce, defined once in `server/modellab/generation_limits.py` and
-  `text_limits.py`; the web app's fields read them from there, count text in UTF-8 bytes
-  as the server does, and refuse an out-of-range value with a message rather than
-  clamping it.
+  routes enforce, defined once in `server/modellab/generation_limits.py`,
+  `text_limits.py` and `datasets/limits.py`; the web app's fields read them from there,
+  count text in UTF-8 bytes as the server does, and refuse an out-of-range value with a
+  message rather than clamping it. Its `datasets` key gives how many ZIM articles (1 to
+  2,000, 100 offered first) or exact titles (1 to 2,000) a source may ask for; a ZIM title
+  or prefix (512 characters), pasted text (50 MB) and its title (200 characters) are text
+  limits. The upload form still writes its 50 MB limit itself.
 
 ## What needs something more
 
@@ -231,11 +263,20 @@ the owner's Mac, not benchmarks.
 - The guided experiments' recorded results ([experiments](experiments.md)).
 - Every chat reply's speed is measured live from the server's step times; nothing about
   it is recorded in advance.
+- The server test suite, 18 December 2026, on a Mac shared with other work: the child
+  processes that read dataset files no longer import PyTorch
+  (`server/tests/test_child_imports.py` checks it), and importing such a child's module
+  took 0.28 to 0.41 seconds instead of 1.16 to 1.21. At two test workers the
+  token-frequency tests took 21 to 32 seconds (66.1 before) and the dataset export
+  tests 18 to 29 (88.9 before); the Spark tests, four of which now wait a shorter grace
+  before their stand-in worker is killed, took 29 to 41 (64.7 before).
 
 ## Teaching coverage
 
-Built from the code and from the coverage table of 5 December, updated for this week.
-**Browser** says whether the screen was looked at in a browser this week: the browser
+Built from the code and from the coverage table of 5 December, updated on 7 December;
+"this week" in the table means the week to 7 December. The teaching reviews of 18 and
+19 December are described below the table.
+**Browser** says whether the screen was looked at in a browser that week: the browser
 walk of 5 December ([settings inventory](settings-inventory.md#browser-walk-5-december-2026),
 which checked controls, help and layout, not the truth of the wording) or the beginner
 review of 6 December (eight areas, screenshots at 1440 and 390 px, each followed by an
@@ -261,12 +302,63 @@ the code and its tests, not seen.
 | Learning rate and batch size | Train fields with their help; **Learning-rate schedule, calculated from these settings** before Start; guided experiments; Runs learning-rate chart | The learning rate recorded at every step; the preview is calculated by the same `lr_at` the run uses | No guided experiment changes the batch size alone | Yes, beginner review (schedule chart) |
 | Generated text as the model learns | Runs, samples at each evaluation | One sample per evaluation from a fixed seed | — | Finished run page: yes; samples not named in the review report |
 
+On 18 and 19 December two teaching reviews walked screens state by state on a lab of
+their own and checked the text against the code, each followed by a second agent's
+review (records in the ledger):
+
+- **Learning and supporting pages** (learning path, Tiny laboratory, Follow one
+  example, Coding laboratory, Guides, Map, Settings, Storage, Downloads, Recorder,
+  Fine-tuning): 58 states, 36 met as they were, 9 fixed, 6 findings left open, 7 not
+  reached. Fixed: the learning path's "First time here?" block is shown in full on
+  lesson 1 only, and its first line says what the sixteen lessons are for; the Tiny
+  laboratory's update story names a space, a line break and the unknown token in words,
+  and Follow and the Tiny laboratory say where a training window starts in words; the
+  Map says what it is for first and lists its example patterns once. The snippets of
+  nineteen guides were run as written, which corrected a practice port in the Tiny
+  laboratory guide, one computer's own address printed in the Coding laboratory guide,
+  and where to run four snippets.
+- **Data and retrieval screens** (Datasets, Tokenisers, N-gram, Embeddings and scratch
+  encoders, Knowledge-base lab, Agents, Outpost chat): 30 states, 15 met, 11 fixed, 3
+  findings, all three then fixed in its review, 3 not reached (web and Hub sources
+  fetched live, a dataset caught while building, a walk through the whole saved-text
+  viewer). The new-dataset form lists its ten source types under three groups and folds
+  a folder's extra file types and table column into a disclosure whose closed summary
+  shows what is set inside; a failed build no longer shows the split panel; the
+  overview's "Split and save" step gives the saved character counts; Knowledge stage 3
+  opens with its facts, then three headed groups; Embeddings Inspect chooses the first
+  saved question and shows the measured result before the concept drawing; the Agents
+  lab shows what it is for and its loop drawing once, on Patterns and context, and each
+  waiting run's button shows its short id; Datasets, Tokenisers, N-gram and Classic
+  models open with a line on what each is for; a deleted Outpost chat case set or
+  comparison is not asked for again. Where the text means the one id a tokeniser gives to
+  anything outside its vocabulary it says "unknown token", the glossary's term, except
+  the Character tokeniser's "Unknown character".
+
 ## What is left
 
 - **Saved-file limits (checkpoint retention).** Storage has the **Saved files and
   their limit** panel: any data folder can preview a run's saved files and what a limit
   would remove. Removing them is off unless the owner enrols the data folder by hand
   ([saved-file limits](saved-file-limits.md)); no agent enrols the owner's.
+  `scripts/retention-tryout.sh [--no-start] [SOURCE [COPY]]` makes a disposable copy of a
+  data folder (the repository's `data` unless named), enrols only the copy and starts a
+  second lab on it, on port 18330 unless `PORT` names another; it refuses 8321, 8399 and
+  a port in use, and only reads the source. On a Mac the copy is made of clones when it
+  is on the same volume; anywhere else the script checks the free space first, because
+  the copy takes the full size. Downloads left queued, running or verifying in the copy
+  are paused, so the try-out lab fetches nothing by itself
+  ([try it on a disposable copy](saved-file-limits.md#try-it-on-a-disposable-copy)).
+  The starting save (step 0) is always kept: the **Keep the starting save** box is gone,
+  and a limit recorded earlier that asked to remove it keeps it, as the panel says (a
+  coordinator's decision of 18 December that the owner can reverse; for such recorded
+  limits a newer save can now be offered in its place, still previewed and confirmed).
+  A whole-feature review by a second agent on 18 December found no way to a wrong
+  deletion. It could not check on this Mac the Linux copying and measuring path (`cp`,
+  `du`, `df`) and ACLs, real MPS and CUDA runs, a drive unplugged mid-removal or a power
+  loss, and the five fixes the reviewer made were not reviewed again. Unplugging and
+  reconnecting a drive and a full disk were tried with stand-ins only; enrolling the
+  owner's data folder still waits for the full gates, browser checks and the owner's
+  fresh authorisation.
 - **Your own Qwen chat examples.** Checking, saving, preparing, training, the held-back
   comparison and the export are connected, behind the owner's switch in a practice lab.
   A stopped run cannot be continued (the saves are fixed by the chat lesson's recipe).
@@ -280,23 +372,31 @@ the code and its tests, not seen.
   only. A moved llama.cpp checkout keeps passing the toolchain check, but its reference
   reader must be rebuilt (its build records the old folder); it was rebuilt in
   `tools/llama.cpp` on 6 December and ran the reference check from the app the same day.
-- **Deletion, not done yet.** A confirmed removal cut short is finished at the next
-  start, or by the next confirmation (`deletion.sweep`); a preview changes nothing. Now on the shared preview and confirmation: one agents lab
+- **Deletion, what is left.** A confirmed removal cut short is finished at the next
+  start, or by the next confirmation (`deletion.sweep`); a preview changes nothing. Every
+  kind of saved record goes through the shared preview and confirmation: one agents lab
   run of any kind (kept while its batch goes, or while a durable copy names it), one
   notes snapshot (with only the page text no other snapshot keeps; kept while a dataset
   names it), n-gram models, tokenisers and datasets (each with its earlier refusals, now
-  as `deletion_busy` or `deletion_in_use`; their direct `DELETE` routes were removed on
-  6 December), temporary uploads, learn-or-look-up comparisons and chat model exports. Still on their own
-  routes: runs, their saved snapshots and recorder sessions are each deleted in one
-  request with no server preview (`DELETE /api/runs/{id}`, `/api/runs/{id}/snapshots`,
-  `/api/recorder/sessions/{sid}`), and knowledge evidence keeps its own preview. Delete lab data and retention
-  keep their own protocols on purpose. GPT-2 copies and preparations, the Qwen copy, and
-  own-example Qwen preparations and training runs are deleted one at a time on Storage,
-  under Other saved records (`deletion_model_kinds.py`, 6 December 2026, reviewed by a second agent on 7 December): each
-  is refused while a run or job is using the model slot or a saved record names it. A
-  GPT-2 copy made by earlier GPT-2 code says it can no longer be opened, and offers its
-  deletion on the fine-tune page. Qwen example sets cannot be deleted one at a time.
-  Downloads, including Hub ones, are removed from Downloads.
+  as `deletion_busy` or `deletion_in_use`), temporary uploads, learn-or-look-up
+  comparisons, chat model exports and, since 18 December (reviewed by second agents),
+  runs, a run's snapshots, recorder captures, Outpost chat case sets and comparisons,
+  knowledge evidence and own Qwen example sets (`deletion_run_kinds.py`,
+  `deletion_evidence_kinds.py`). A run keeps every refusal it had on its old route: it
+  is refused while it trains, prepares or waits in the queue, while its archive is moving
+  or not connected, or while another task reads or protects its saved steps; a run
+  folder replaced by a link is refused and not followed. An own example set is refused
+  while a preparation, training run or comparison names its examples, and while any read
+  of own examples is in progress, even one of another set. Deleting knowledge evidence does
+  not check whether other features refer to it, as before; whether it should is the
+  owner's question. Delete lab data and checkpoint retention keep their own protocols on
+  purpose. GPT-2 copies and preparations, the Qwen copy, and own-example Qwen
+  preparations and training runs are deleted one at a time on Storage, under Other saved
+  records (`deletion_model_kinds.py`, 6 December 2026, reviewed by a second agent on 7
+  December): each is refused while a run or job is using the model slot or a saved
+  record names it. A GPT-2 copy made by earlier GPT-2 code says it can no longer be
+  opened, and offers its deletion on the fine-tune page. Downloads, including Hub ones,
+  are removed from Downloads.
 - **Learn or look up on Qwen3-0.6B.** Built on 6 December 2026, then read by a second agent, who did not re-run a seed: the arms on
   the float Qwen3-0.6B bundle (base alone, a LoRA adapter trained on the notes, with
   retrieval, and after the change) run in a separate sandboxed child
@@ -309,10 +409,14 @@ the code and its tests, not seen.
 - **Courses, what is left.** Reviewed by two second agents (one each for the framework
   and for the content of courses 2 and 3) and reconciled on 6 December; two hands-on
   passes followed on 6 and 7 December (the first is not reviewed by a second agent; see
-  the ledger). 46 of the 128 steps are still text with a quiz: 9 of 35 in "How a
-  language model writes", 12 of 41 in "How a model learns" and 25 of 52 in "From model
-  to assistant", most of them in its first lesson (conversations as text), search by
-  meaning, and prompt injection and workflows. A build's do-its count only what was made
+  the ledger). A third, on 18 and 19 December, made thirteen more steps hands-on in two
+  parts, each reviewed by a second agent, who recomputed every number on a lab of their
+  own. 33 of the 128 steps are still text with a quiz: 4 of 35 in "How a language model
+  writes", 11 of 41 in "How a model learns" and 18 of 52 in "From model to assistant";
+  the reason each stays text is in the courses design
+  (`docs/superpowers/specs/2026-12-06-courses-design.md`, "Third hands-on pass").
+  The reply-budget step's 500 tokens are written in the course, not read from the
+  server's limit, and the writing it asks for cannot be cancelled once started. A build's do-its count only what was made
   since the lesson was first opened, less an hour, except course 3's build step that asks
   for a saved word search (a saved search has no time). The approval do-it in course 3's
   injection lesson passes on any passed browser-agent run the lab holds. A model run of
@@ -380,8 +484,14 @@ the code and its tests, not seen.
   before Stop, each screen says which save Stop keeps and how many completed updates are
   in no save.
 - **Sandbox file writes.** The embeddings rerun's sandbox blocks the network but not
-  file writes outside the job's folder (`lab-539`). The container image's missing files
-  (`lab-9bu`) were fixed on 6 December.
+  file writes outside the job's folder (`lab-539`). A profile that allows writes only
+  inside the job's folder and to `/dev/null` is built (`confined_profile` in
+  `server/modellab/embeddings/development_routes.py`) and tested with stand-in children,
+  but switched off (`_CONFINE_WRITES = False`): the real tools (MiniLM, node, Outpost) are
+  not on this Mac, so where their children write is not known. It can be switched on
+  after a real rerun under it on a Mac with the MiniLM files
+  (`MODELLAB_TEST_REAL_CONFINED_RERUN=1` with `MODELLAB_DEVELOPMENT_EVAL_CONFIG` runs that
+  test). The container image's missing files (`lab-9bu`) were fixed on 6 December.
 - **The owner's list of next projects, 6 December.** Built: thinking models, Outpost
   chat through the lab (the recorder's context view, case sets and model comparison),
   more data sources (Parquet and JSON tables, Notion export snapshots, the One format
@@ -394,17 +504,35 @@ the code and its tests, not seen.
   missing from data sources: a count of the bytes actually read from the drive (macOS
   gives no per-process disk counters; see [storage and timing](storage-and-timing.md)),
   and any live link to a notes service (an export is a snapshot, not a sync).
-- **From the beginner review**, proposed and not yet done: names instead of hex ids in run and tokeniser pickers; defining nats and perplexity
+- **From the beginner review**, proposed and not yet done: defining nats and perplexity
   where they first appear; plain decimals for learning rates; glossary links for the Tiny
-  form's terms; the Evaluate table at 390 px. Numbering: layers, blocks, heads, neurons, token
+  form's terms; the Evaluate table at 390 px; "token" for "piece" beyond Train, Runs and
+  the unknown token (other screens still say "piece" where they mean a token; whether to
+  change them all is the owner's question); and a few choices that still show a full id:
+  the N-gram lab's run choice for held-back scores shows only the run's id, and its model
+  choice and the training lesson's tokeniser choice end in the full id. Done on 18
+  December (`lab-sf8.22`, reviewed by a second agent): the Tiny laboratory's lesson-run
+  list and pinned readings, the neuron lesson, Compare's shared-bytes table, the
+  experiments' "Your runs" and Knowledge's model choices name runs and tokenisers with a
+  short id (`components/recordNames.ts`), as the other run and tokeniser pickers already
+  did; experiment summaries say which run is the changed one; a run's hardware charts
+  get one last sample when it ends; the Microscope debugger retries a busy vocabulary
+  read, and the prompt reader says its Layer and Head fields count from 0; Knowledge
+  lowers its default reply budget to fit (above), waits up to 3.75 seconds for a busy
+  dataset reader before refusing, and keeps a newly chosen snapshot in the address on
+  saved-evidence pages too. Numbering: layers, blocks, heads, neurons, token
   positions and batch rows count from 0 on every screen through one helper
   (`partNumbers.ts`, DESIGN.md); runs' saved gradients-by-layer labels (`block 1` for
   `blocks.0`) are kept on disk and converted when drawn. The browser agent's actions and a
   page's element numbers (`[3]`) are things in order and labels, not parts of a model,
   and count from 1.
-- **Not seen in a browser by anyone this week:** loading states (too quick to catch),
+- **Not seen in a browser by anyone in the week to 7 December:** loading states (too quick to catch),
   the access page in network mode, anything needing Docker, MiniLM or GPT-2 files, a
   download in progress, and most screens that need Ollama. The exceptions recorded in the
   ledger: own-example Qwen's prepare, train, compare and export steps on a temporary
   practice lab (7 December, above), and course 3's build with `qwen3:1.7b` taken by a
-  reviewer (6 December).
+  reviewer (6 December). The teaching reviews of 18 and 19 December did not reach these
+  either: continuing a Tiny model, running or debugging in the Coding laboratory (its
+  Docker image), a download's detail, the recorder's Prepare, GPT-2 before activation,
+  Settings' short test, the access page and signing out, web and Hub sources fetched live,
+  a dataset caught while building and the whole saved-text viewer.
