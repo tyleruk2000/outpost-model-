@@ -16,6 +16,36 @@ import { CHAT_HANDOFF_MS, type ChatDestination } from "./chatHandoff";
 import { OriginalReplyText } from "./OriginalReplyText";
 import "./ReplyWalkthrough.css";
 import { countNumber } from "../../components/partNumbers";
+import { tokeniserQuery, vocabQuery } from "../tokenisers/queries";
+
+/**
+ * The last input piece by name, and the IDs that are the unknown token. A character or
+ * word tokeniser gives ID 0 to anything its training text never contained
+ * (`tokenisers/char.py`, `word.py`): Chat's own "You:" and "Model:" labels can be such
+ * text. Read from the run's saved tokeniser; while it loads, or if it cannot be read,
+ * only the ID is shown.
+ */
+function InputPieces({ ids, prompt, tokeniserId }: { ids: readonly number[]; prompt: string | undefined; tokeniserId?: string }) {
+  const tokeniser = useQuery({ ...tokeniserQuery(tokeniserId ?? ""), enabled: !!tokeniserId });
+  const ready = tokeniser.data?.status === "ready";
+  const vocab = useQuery({ ...vocabQuery(tokeniserId ?? ""), enabled: !!tokeniserId && ready });
+  const type = tokeniser.data?.type;
+  const hasUnknown = ready && (type === "char" || type === "word");
+  const last = ids.at(-1);
+  const piece = vocab.data?.find(token => token.id === last)?.text;
+  const named = hasUnknown && last === 0 ? ", the unknown token" : piece !== undefined ? <>, the piece <code>{spokenText(piece)}</code></> : null;
+  const zeros = hasUnknown ? ids.filter(id => id === 0).length : 0;
+  const known = new Set(vocab.data?.map(token => token.text));
+  const missing = type === "char" && vocab.data && prompt ? [...new Set(prompt)].filter(character => !known.has(character)) : [];
+  const quoted = missing.map(character => spokenText(character));
+  const list = quoted.length > 1 ? `${quoted.slice(0, -1).join(", ")} or ${quoted.at(-1)}` : quoted[0];
+  return <>
+    <span className="reply-path__value" aria-label="Last retained token id">Last input id {last}{named}</span>
+    {zeros > 0 && <p>{formatCount(zeros)} of these {formatCount(ids.length)} IDs are 0, the unknown token.
+      {" "}{list ? `The tokeniser’s training text never contained ${list}, so each becomes ID 0, and to the model they all read the same.`
+        : "Each piece its training text never contained becomes ID 0, and to the model they all read the same."}</p>}
+  </>;
+}
 
 function vector(step?: TraceStep) {
   if (!step) return "Omitted in this model.";
@@ -50,8 +80,10 @@ export function MeasuredPath({ trace }: { trace: TraceResult }) {
 }
 
 export function ReplyWalkthrough({ reply, message, index, replyNumber, runId, checkpoint, confirmed, onChoose, experimentTemperature, onOpen,
-  focusRequest, claimFocus }: {
+  focusRequest, claimFocus, tokeniserId }: {
   reply: Reply; index: number; replyNumber: number; runId: string; checkpoint: number; confirmed: boolean;
+  /** The run's saved tokeniser, to name input pieces and the unknown token. */
+  tokeniserId?: string;
   message: string | null;
   onChoose: (index: number) => void;
   experimentTemperature?: number;
@@ -115,7 +147,7 @@ export function ReplyWalkthrough({ reply, message, index, replyNumber, runId, ch
     <ol className="reply-path__grid reply-path__stages" aria-label="Three stages of this decision">
       <li><h3>Read the input</h3><p>The words leading up to a reply give it context. Only the pieces inside the model’s window can affect this guess.</p>{ids ? <><p>{formatCount(ids.length)} tokens fit. {formatCount(total - ids.length)} earlier tokens fell outside the window.</p>
         <details><summary>Read the retained IDs</summary><p>Token IDs in this step’s input order</p><pre>{ids.join(" ")}</pre></details>
-        <span className="reply-path__value" aria-label="Last retained token id">Last input id {ids.at(-1)}</span></>
+        <InputPieces ids={ids} prompt={reply.prompt ?? undefined} tokeniserId={tokeniserId} /></>
         : <p>The original server did not record the exact input window.</p>}</li>
       <li><h3>Score the next piece</h3><p>Several pieces could come next. The layers give each one a score so their chances can be compared.</p>
         {draw && Number.isFinite(draw.logit) && Number.isFinite(draw.base_prob) && <p>For <code>{exactText(step.token.text)}</code> the score was {draw.logit.toPrecision(4)}. Its probability before the settings was {formatProbability(draw.base_prob)}.</p>}

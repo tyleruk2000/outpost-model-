@@ -292,6 +292,7 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
       {!plain && selection && selectedTurn?.role === "model" && !consent.blocked &&
         <ReplyWalkthrough key={`${key}/${selection.turn}/${selectedTurn.reply.seed}`}
           reply={selectedTurn.reply} index={selection.step} runId={run.id} checkpoint={step} confirmed={consent.confirmed}
+          tokeniserId={typeof run.config.tokeniser_id === "string" ? run.config.tokeniser_id : undefined}
           message={turns.slice(0, selection.turn).findLast(turn => turn.role === "you")?.text ?? null}
           replyNumber={replyCount(turns, selection.turn) + 1} onChoose={at => setChosen({ key, token: { turn: selection.turn, step: at } })}
           onOpen={(at, destination) => openDecision({ turn: selection.turn, step: at }, destination)}
