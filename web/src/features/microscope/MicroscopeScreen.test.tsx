@@ -714,6 +714,16 @@ describe("the microscope route", () => {
     expect(await screen.findByRole("link", { name: "Open tokeniser catalogue entry" })).toHaveAttribute("href", "/tokenisers/authored-tokeniser");
   });
 
+  it("names the recorded training text on the Saved text stage, from the run's own record", async () => {
+    setup(`${route}&step=0`, [run({ config: { trained_on: { dataset_id: "authored-data", dataset_name: "Radio notes", dataset_private: false,
+      text_sha256: { train: "a".repeat(64), val: "b".repeat(64) }, cleaning: [{ name: "strip", options: {} }, { name: "nfc", options: {} }],
+      sampling: "epochs" } } })]);
+    const lesson = await screen.findByRole("tabpanel", { name: "Saved text" });
+    expect(await within(lesson).findByText(/Trained on Radio notes/)).toHaveTextContent(
+      "Trained on Radio notes, made with 2 cleaning steps. The run recorded a fingerprint of its training and validation text, and drew its windows in passes over sequences that do not overlap, in a shuffled order.");
+    expect(within(lesson).getByRole("link", { name: "Read the text in its dataset" })).toHaveAttribute("href", "/datasets/authored-data");
+  });
+
   it("keeps the verified save while moving between stages, so quick key presses never meet a busy read", async () => {
     // The server holds one inspection at a time. A stage is a view of the same verified
     // save, so changing stage must not read the save again: a second read sent while the
