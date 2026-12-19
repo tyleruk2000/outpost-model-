@@ -26,7 +26,7 @@ describe("Map", () => {
     expect(within(diagram).getAllByRole("button")).toHaveLength(6);
     expect(within(diagram).getByRole("button", { pressed: true })).toHaveAccessibleName("Models");
     expect(screen.getByRole("link", { name: "Explore" })).toHaveAttribute("href", "/explore");
-    expect(screen.getByText(/Each block shows one part’s responsibility/)).toBeVisible();
+    expect(screen.getByText(/each do one job/)).toBeVisible();
     expect(screen.getByText(/change quickly/i)).toBeVisible();
     for (const [title, example, status, label, destination] of layers) {
       const button = within(diagram).getByRole("button", { name: title });
@@ -66,6 +66,12 @@ describe("Map", () => {
     expect(layer).toHaveFocus();
     expect(layer).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("region", { name: "Frontend" })).toBeVisible();
+  });
+
+  it("says first what the map is for: deciding where a change to an application belongs", () => {
+    renderWithApp(<MapScreen />);
+    expect(screen.getByText(/where a change belongs/)).toBeVisible();
+    expect(screen.queryByText(/check mark shows/)).not.toBeInTheDocument();
   });
 
   it("offers the two model jobs from the Models layer", () => {

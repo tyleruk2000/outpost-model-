@@ -25,6 +25,12 @@ beforeEach(() => {
 });
 
 describe("Map, Patterns tab", () => {
+  it("lists the example patterns once, in the page guide, not again above the table", () => {
+    show();
+    expect(screen.getAllByText(/look things up before answering/)).toHaveLength(1);
+    expect(screen.getByText(/the gaps are shown on purpose/)).toBeVisible();
+  });
+
   it("switches between the two views by links that keep the view in the address", () => {
     show("/map");
     const views = within(screen.getByRole("navigation", { name: "Map views" }));
