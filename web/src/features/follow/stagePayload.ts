@@ -60,9 +60,10 @@ export function stagePayload(lesson: Lesson, stage: number, datasetName?: string
   const start = row.stream_start;
   const token = `ID ${formatCount(inputId)} (${said(piece)})`;
   const expected = `ID ${formatCount(targetId)} (${said(answer)})`;
-  // An ID named from the window's own pieces where it occurs there; the stage below names the rest.
+  // An ID named from the window's own pieces, or from a calculated prediction's top candidates,
+  // which carry their pieces; the stage below names the rest from the verified vocabulary.
   const named = (id: number) => {
-    const known = row.pieces.find(entry => entry.id === id);
+    const known = row.pieces.find(entry => entry.id === id) ?? evaluation?.top.find(entry => entry.id === id);
     return `ID ${formatCount(id)}${known ? ` (${said(known)})` : ""}`;
   };
   const where = start == null ? "" : `; ${windowStart(start)}`;

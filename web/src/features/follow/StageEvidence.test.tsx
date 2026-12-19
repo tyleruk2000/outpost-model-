@@ -332,7 +332,9 @@ it("shows the calculated numbers once they exist, and before that the action tha
   expect(flow({ ...lesson, stage: 6 }).output).toContain("Calculate this prediction or capture an update to read it.");
   expect(flow({ ...lesson, stage: 6, prompt: promptAt(0) }).output).toContain("8 numbers: 0.125, -0.75, 0, …");
   expect(flow({ ...lesson, stage: 7, prompt: promptAt(0) }).output).toContain("Sum: 0.375, 0.5, 0, …");
-  expect(flow({ ...lesson, stage: 11, prompt: promptAt(0) }).output).toContain("Expected ID 2 (space): 4.0%; most likely ID 4: 82.7%");
+  // The calculated prediction names its top candidates, so the likeliest is named even outside the window.
+  expect(flow({ ...lesson, stage: 11, prompt: promptAt(0) }).output).toContain('Expected ID 2 (space): 4.0%; most likely ID 4 ("z"): 82.7%');
+  expect(flow({ ...lesson, stage: 10, prompt: promptAt(0) }).output).toContain('highest ID 4 ("z") at 2');
   expect(flow({ ...lesson, stage: 14 }).output).toContain("Capture one isolated update to record it.");
   // The recorded loss at the followed position and the batch mean, from the capture.
   const capture = lastPositionCapture(2, true);
