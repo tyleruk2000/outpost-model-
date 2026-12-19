@@ -146,7 +146,7 @@ describe("a lesson step", () => {
     const user = userEvent.setup();
     const { posts } = lab();
     open(`/courses/${COURSE}/text-to-tokens`);
-    const title = await screen.findByRole("heading", { name: "A model reads pieces, not words", level: 2 });
+    const title = await screen.findByRole("heading", { name: "A model reads tokens, not words", level: 2 });
     await waitFor(() => expect(title).toHaveFocus());
     await waitFor(() => expect(posts).toEqual([{ lesson: "text-to-tokens", step: "pieces", result: "seen" }]));
     expect(screen.getByRole("list", { name: "“the red hen” cut into 11 characters" })).toBeVisible();
@@ -163,7 +163,7 @@ describe("a lesson step", () => {
     await waitFor(() => expect(posts.at(-1)?.result).toBe("right"));
     // From the feedback, the next stop is the lesson's Next.
     await user.tab();
-    expect(screen.getByRole("link", { name: "Next step: Bigger pieces for common text" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Next step: Bigger tokens for common text" })).toHaveFocus();
     expectEveryControlExplained();
     await expectGlossaryAtFirstUseSoon();
   });
@@ -172,13 +172,13 @@ describe("a lesson step", () => {
     const user = userEvent.setup();
     const { posts } = lab();
     open(`/courses/${COURSE}/text-to-tokens?step=2`);
-    await screen.findByRole("heading", { name: "Bigger pieces for common text" });
+    await screen.findByRole("heading", { name: "Bigger tokens for common text" });
     const check = screen.getByRole("button", { name: "Check" });
     expect(check).toBeDisabled();
     await user.click(screen.getByRole("button", { name: /So the model knows what each word means/ }));
     await user.click(check);
     const feedback = await screen.findByRole("group", { name: "Not quite" });
-    expect(feedback).toHaveTextContent("joining pieces gives the model no meaning");
+    expect(feedback).toHaveTextContent("joining tokens gives the model no meaning");
     const right = screen.getByRole("button", { name: /So the same text takes fewer tokens/ });
     right.focus();
     await user.keyboard("{Enter}");
@@ -277,7 +277,7 @@ describe("a lesson step", () => {
     open(`/courses/${COURSE}/tokens-to-numbers?step=3`);
     const facts = await screen.findByRole("figure");
     expect(await within(facts).findByText(/byte-pair tokeniser, with a vocabulary of 300/)).toBeVisible();
-    expect(facts).toHaveTextContent("Your newest run reads a different tokeniser, so its IDs name other pieces.");
+    expect(facts).toHaveTextContent("Your newest run reads a different tokeniser, so its IDs name other tokens.");
   });
 
   it("says what a computed step needs when the lab has no tokeniser, with a link to the step that makes one", async () => {
@@ -339,7 +339,7 @@ describe("a lesson step", () => {
     await waitFor(() => expect(posts.map(post => post.result)).toEqual(["seen", "done"]));
   });
 
-  it("matches the start of a guess with its space, so a piece without the space is not called its start", async () => {
+  it("matches the start of a guess with its space, so a token without the space is not called its start", async () => {
     const user = userEvent.setup();
     const candidates = [{ id: 101, text: "e", logit: 3, prob: 0.05 }, { id: 32, text: " ", logit: 2, prob: 0.04 }, { id: 100, text: "d", logit: 1, prob: 0.03 }];
     lab({ "POST /api/inspect": { body: { tokens: [], arch: { vocab_size: 300, block_size: 64 }, truncated: false, unknown: [], position: 5, odds: { raw: candidates, adjusted: candidates } } } });
@@ -347,7 +347,7 @@ describe("a lesson step", () => {
     await screen.findByRole("heading", { name: "Your guess against your model's" });
     await user.type(screen.getByRole("textbox", { name: "Your prediction" }), " dark");
     await user.click(screen.getByRole("button", { name: "Run it and compare" }));
-    const reveal = await screen.findByRole("group", { name: "Your model's pieces are shorter than your guess" });
+    const reveal = await screen.findByRole("group", { name: "Your model's tokens are shorter than your guess" });
     expect(reveal).toHaveTextContent("the start of your guess, is its choice number 2, with 4.00%");
     expect(reveal).not.toHaveTextContent("“d”, the start of your guess");
   });
@@ -435,7 +435,7 @@ describe("review", () => {
     const lesson = FIRST_COURSE.sections[0]!.lessons[0]!;
     const { posts } = lab({}, { ...empty(), steps: { [`${lesson.id}/why-join`]: { done: false, missed: true, at: AT } }, updated_at: AT });
     open(`/courses/${COURSE}/review`);
-    expect(await screen.findByRole("heading", { name: "Bigger pieces for common text" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Bigger tokens for common text" })).toBeVisible();
     expect(screen.getByText(/Review 1 of 1/)).toBeVisible();
     await user.click(screen.getByRole("button", { name: /So the same text takes fewer tokens/ }));
     await user.click(screen.getByRole("button", { name: "Check" }));

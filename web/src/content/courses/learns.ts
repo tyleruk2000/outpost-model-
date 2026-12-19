@@ -579,13 +579,13 @@ export const learnsCourse = {
             },
             {
               id: "same-tokeniser",
-              title: "Same pieces, same numbers",
+              title: "Same tokens, same numbers",
               text: ["The fine-tune encodes the new text with the parent's own tokeniser."],
               exercise: {
                 kind: "choose",
                 prompt: "Why keep the parent's tokeniser?",
                 options: [
-                  { text: "So each token ID still names the same piece, and the learned rows keep their meaning", right: true, why: "Right. The model's embedding rows were learned for the parent's IDs; a new tokeniser would give those rows the wrong pieces. Characters the vocabulary lacks become its unknown ID." },
+                  { text: "So each token ID still names the same token, and the learned rows keep their meaning", right: true, why: "Right. The model's embedding rows were learned for the parent's IDs; a new tokeniser would give those rows the wrong tokens. Characters the vocabulary lacks become its unknown ID." },
                   { text: "Because fitting a tokeniser takes too long", right: false, why: "No. The reason is the meaning of the IDs, not the time." },
                 ],
                 hint: "What does an ID choose inside the model?",

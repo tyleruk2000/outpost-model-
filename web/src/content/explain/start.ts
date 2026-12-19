@@ -15,7 +15,7 @@ export const entries: Record<StartTopic, ExplainEntry> = {
     body: [
       "The screens follow the path text takes on its way to becoming a model, in order:",
       "1. **Datasets**: the sources of your text, the training split and the text held back for validation.",
-      "2. **Tokenisers**: the text cut into *tokens*, the pieces the model reads, each given a number (its id).",
+      "2. **Tokenisers**: the text cut into *tokens*, the pieces of text the model reads, each given a number (its id).",
       "3. **Train**: a model's settings, and a training run started from them.",
       "4. **Runs**: the measured loss during training and the checkpoints the run saves.",
       "5. **Explore**: one checkpoint opened up, a prompt followed through every layer to the next-token odds.",
@@ -114,7 +114,7 @@ export const entries: Record<StartTopic, ExplainEntry> = {
     body: [
       "A dataset is the text you have prepared for a model to practise predicting. Creating it reads and saves text; no model is trained by this step. The source records show where the text came from.",
       "Training text supplies practice examples that change the model’s weights, its adjustable numbers. Validation text is held back and used to check predictions without changing those weights. This helps compare performance on practice material with performance on the held-back material.",
-      "For a new document the lab normally holds back the last tenth of its characters for validation, rounding down. The preceding characters go into the training split. Each split joins the pieces from successive documents with a blank line. An export read back without further cleaning can retain its saved split boundaries.",
+      "For a new document the lab normally holds back the last tenth of its characters for validation, rounding down. The preceding characters go into the training split. Each split joins the tokens from successive documents with a blank line. An export read back without further cleaning can retain its saved split boundaries.",
       "Training uses the training split to update the weights. Validation measures how well those weights predict the next token on the held-back text. Repeated phrases can occur in both splits. A lower validation loss on a particular run tells you what happened on that text.",
       "To see what a small model learned, compare samples across saved steps. Look for punctuation, word endings or repeated phrases from the source. To test whether a passage is reproduced, prompt with its first words and compare the generated continuation with the original. Dataset size alone cannot establish that a model learned a fact.",
     ].join("\n\n"),
@@ -143,8 +143,8 @@ export const entries: Record<StartTopic, ExplainEntry> = {
   tokens_char: {
     title: "One token per character",
     body: [
-      "A tokeniser translates text into numbered pieces. A character tokeniser makes each character one piece: cat becomes c, a, t, each with its own number. A space is a character too. The model receives the numbers; decoding turns its output numbers back into text.",
-      "A model does not read letters; it reads numbers. A *tokeniser* cuts text into pieces called tokens and gives each distinct piece a number, its *id*. The character tokeniser is the simplest that works: every distinct character is a token.",
+      "A tokeniser translates text into numbered tokens. A character tokeniser makes each character one token: cat becomes c, a, t, each with its own number. A space is a character too. The model receives the numbers; decoding turns its output numbers back into text.",
+      "A model does not read letters; it reads numbers. A *tokeniser* cuts text into *tokens*, pieces of text such as words, parts of words or single characters, and gives each distinct token a number, its *id*. The character tokeniser is the simplest that works: every distinct character is a token.",
       "Training it just collects the characters in the dataset's training text and sorts them by Unicode code point, so digits sit together, then capitals, then lower-case letters. The first character gets id 1, the next id 2, and so on. Id 0 is kept for the *unknown token*, shown as `�`: any character never seen in training, such as an emoji typed into a prompt, or a character that only appears in the validation text.",
       "The model can also write `�` itself. Its output is a score for every id, 0 included, and nothing stops id 0 being drawn: training never shows it as the next token, so its probability is pushed down, but in an early checkpoint, or at a high temperature, it can still come up. The lab leaves it in rather than hiding it, because that is what the model really does.",
       "So the vocabulary size is the number of distinct characters plus one, from a few dozen for plain English prose to a couple of hundred once Markdown, accents and symbols come in, and a text of `T` characters becomes exactly `T` ids. The model has few ids to learn, but every word takes several tokens, so it has to learn spelling as well as language.",
@@ -155,20 +155,20 @@ export const entries: Record<StartTopic, ExplainEntry> = {
   tokens_word: {
     title: "One token per known word",
     body: [
-      "Whole-word uses one piece for a run of letters or numbers, including attached accents. Each space, punctuation mark or line break is its own piece. For example, `cat sat.` starts as four pieces: `cat`, a space, `sat` and a full stop.",
-      "Fitting counts pieces in up to the first million characters of the training split and saves the most frequent eligible pieces up to the vocabulary limit. The limit includes ID 0, and pieces larger than 256 UTF-8 bytes are excluded.",
-      "Encoding looks each piece up in the saved list. Any piece outside the vocabulary uses ID 0 and decodes as `�`. A model can read a known word in one position, while missing spellings all share that same unknown ID.",
+      "Whole-word uses one token for a run of letters or numbers, including attached accents. Each space, punctuation mark or line break is its own token. For example, `cat sat.` starts as four tokens: `cat`, a space, `sat` and a full stop.",
+      "Fitting counts tokens in up to the first million characters of the training split and saves the most frequent eligible tokens up to the vocabulary limit. The limit includes ID 0, and tokens larger than 256 UTF-8 bytes are excluded.",
+      "Encoding looks each token up in the saved list. Any token outside the vocabulary uses ID 0 and decodes as `�`. A model can read a known word in one position, while missing spellings all share that same unknown ID.",
     ].join("\n\n"),
     excerpt: "word_tokeniser",
   },
   tokens_bpe: {
     title: "Byte-pair encoding: learning which bytes go together",
     body: [
-      "Byte-pair encoding (BPE) is another way to choose pieces of text. It joins frequently occurring neighbouring pieces so a common word may take fewer tokens than its separate letters. A token is not necessarily a whole word.",
+      "Byte-pair encoding (BPE) is another way to choose pieces of text. It joins frequently occurring neighbouring tokens so a common word may take fewer tokens than its separate letters. A token is not necessarily a whole word.",
       "Byte-pair encoding (BPE) starts from bytes, not characters. Text is written as UTF-8, where each English letter is one byte and an accented letter or an emoji is two to four. The 256 possible bytes are ids 0 to 255, so BPE can represent any text at all and has no unknown token.",
       "Before counting, the text is cut into *chunks*: a run of non-space characters with at most one space in front (`\" the\"`, `\"cat,\"`), or a single whitespace character. Merges are learned only inside a chunk, so a token never spans two words.",
       "Training then repeats one step. Count every pair of neighbouring tokens in every chunk (a chunk that occurs 300 times counts 300 times). Take the most frequent pair; on a tie, the pair with the smaller ids. Give it the next free id, `256 + i` for merge number `i`, and replace the pair everywhere. Each step is a *merge*, and the list of merges, in the order they were learned, is the whole tokeniser.",
-      "It stops when it has `vocab_size - 256` merges, or earlier if no pair occurs twice, so the vocabulary can come out smaller than asked for. Common words end up as one token; rare words as a few pieces; anything unusual as single bytes. Sequences are shorter than with characters, at the price of more ids for the model to learn.",
+      "It stops when it has `vocab_size - 256` merges, or earlier if no pair occurs twice, so the vocabulary can come out smaller than asked for. Common words end up as one token; rare words as a few tokens; anything unusual as single bytes. Sequences are shorter than with characters, at the price of more ids for the model to learn.",
       "Try the merge replay: at 0 merges every byte is its own token; drag the slider and watch the earliest merges join frequent letter pairs and spaces, then whole common words.",
     ].join("\n\n"),
     excerpt: "bpe_train",
@@ -179,7 +179,7 @@ export const entries: Record<StartTopic, ExplainEntry> = {
       "To encode text, the tokeniser cuts it into the same chunks as training did and turns each chunk into its UTF-8 bytes. Then, in each chunk, it finds the pair of neighbours that was learned *earliest*, merges every occurrence of it, and repeats until no learned pair is left. That gives the same tokens as applying every merge in learned order, but only looks at the pairs actually present.",
       "Pairs are merged reading left to right, so in `a a a` the pair `a a` is merged once, giving `aa a`: the middle `a` cannot belong to two tokens.",
       "Decoding joins the tokens' bytes and only then reads them as UTF-8, because one character can be split across tokens. A token holding part of a character is not text on its own, so it is shown as `�` and drawn with a dashed border here.",
-      "Try a word that is not in the dataset: it falls apart into pieces that are.",
+      "Try a word that is not in the dataset: it falls apart into tokens that are.",
     ].join("\n\n"),
     excerpt: "bpe_encode",
   },

@@ -35,11 +35,11 @@ const patterns = new Map<string, RegExp>();
 /** Whether `text` uses `word` as a whole word, any case. Each word's pattern is made once, and only for
  * text that holds its letters at all: making the 55 first-use words' Unicode patterns for every string
  * of a step was most of the first lesson screen's drawing time (74 of 154 ms under the tests). */
-const usesWord = (word: string, text: string) => {
-  if (!text.toLowerCase().includes(word.toLowerCase())) return false;
+const wordAt = (word: string, text: string) => {
+  if (!text.toLowerCase().includes(word.toLowerCase())) return -1;
   let pattern = patterns.get(word);
   if (!pattern) patterns.set(word, pattern = new RegExp(`(?<![\\p{L}\\p{N}_-])${escape(word)}(?![\\p{L}\\p{N}_-])`, "iu"));
-  return pattern.test(text);
+  return text.search(pattern);
 };
 
 /**
@@ -51,13 +51,17 @@ export function termsByString(step: Step): Map<string, Terms> {
   const linked = new Set<string>();
   const result = new Map<string, Terms>();
   for (const { key, text } of strings) {
-    const here: (readonly [string, string])[] = [];
+    // When several words name one entry ("token", "tokens"), the one used first is linked.
+    const first = new Map<string, { word: string; term: string; at: number }>();
     for (const [word, term] of [...(step.terms ?? []), ...COMMON]) {
-      if (linked.has(term.toLowerCase()) || !usesWord(word, text)) continue;
-      linked.add(term.toLowerCase());
-      here.push([word, term]);
+      const entry = term.toLowerCase();
+      const at = linked.has(entry) ? -1 : wordAt(word, text);
+      if (at < 0) continue;
+      const found = first.get(entry);
+      if (!found || at < found.at) first.set(entry, { word, term, at });
     }
-    result.set(key, here);
+    for (const entry of first.keys()) linked.add(entry);
+    result.set(key, [...first.values()].map(({ word, term }) => [word, term] as const));
   }
   return result;
 }

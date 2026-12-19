@@ -65,7 +65,7 @@ export function TwoRuns({ runs, show }: { runs: readonly RunInfo[] | undefined; 
     </table>}
     {show === "curves" && <Curves losses={losses.map(query => query.data)} error={losses.find(query => query.isError)?.error} retry={() => losses.forEach(query => void query.refetch())} />}
     <figcaption>{differ.length === 0 ? "The two runs have the same settings." : `They differ in ${differ.length === 1 ? "one setting" : `${differ.length} settings`}: ${SETTINGS.filter(([key]) => differ.includes(key)).map(([, label]) => label.toLowerCase()).join(", ")}.`}
-      {differ.includes("tokeniser_id") ? " With different tokenisers each run predicts different pieces, and ln V differs, so their losses are not like for like." : differ.includes("dataset_id") ? " They trained and were measured on different text, so their losses are not like for like." : ""}</figcaption>
+      {differ.includes("tokeniser_id") ? " With different tokenisers each run predicts different tokens, and ln V differs, so their losses are not like for like." : differ.includes("dataset_id") ? " They trained and were measured on different text, so their losses are not like for like." : ""}</figcaption>
   </figure>;
 }
 

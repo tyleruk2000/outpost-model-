@@ -28,8 +28,8 @@ const TERMS = [["dataset", "Dataset"], ["tokeniser", "Tokeniser"], ["tokens", "T
 
 const pictures: FlowStep[] = [
   { visual: "text", label: "Dataset", detail: "Text to learn from", why: "" },
-  { visual: "pieces", label: "Tokeniser", detail: "Text cut into numbered pieces", why: "" },
-  { visual: "adjust", label: "Train", detail: "Practise predicting the next piece", why: "" },
+  { visual: "pieces", label: "Tokeniser", detail: "Text cut into numbered tokens", why: "" },
+  { visual: "adjust", label: "Train", detail: "Practise predicting the next token", why: "" },
   { visual: "record", label: "Run", detail: "Watch the errors fall", why: "" },
   { visual: "inspect", label: "Explore", detail: "Look inside the trained model", why: "" },
   { visual: "chat", label: "Chat", detail: "Read what it writes", why: "" },

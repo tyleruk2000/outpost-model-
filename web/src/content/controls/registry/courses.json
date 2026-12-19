@@ -83,7 +83,7 @@
   "courses.encode.text": {
    "kind": "setting",
    "label": "Text to cut into tokens",
-   "short": "Text your own tokeniser cuts into tokens a quarter of a second after you stop typing; each piece is shown with its ID.",
+   "short": "Text your own tokeniser cuts into tokens a quarter of a second after you stop typing; each token is shown with its ID.",
    "up": "Longer text makes more tokens; up to 200 characters here, and the tokeniser's own page takes more.",
    "down": "Empty text sends nothing and shows no tokens.",
    "defaultValue": "The step's example text",
@@ -146,8 +146,8 @@
   "courses.vocab.id": {
    "kind": "setting",
    "label": "Token ID to look up",
-   "short": "A token ID to find in your own tokeniser's vocabulary: the box shows the piece of text it names and, for a byte-pair join, the two pieces it joined.",
-   "up": "A higher ID names a piece learned later in fitting; past the last entry, V − 1, there is no ID and the box says so.",
+   "short": "A token ID to find in your own tokeniser's vocabulary: the box shows the piece of text it names and, for a byte-pair join, the two tokens it joined.",
+   "up": "A higher ID names a token learned later in fitting; past the last entry, V − 1, there is no ID and the box says so.",
    "down": "IDs below 256 in a byte-pair tokeniser are single bytes; 0 is the lowest ID.",
    "defaultValue": "The step's example ID",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: each step starts the box at an ID its question is about.",
