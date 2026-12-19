@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 
-// The lab's 600 million multiply-add limit on Chat and generation, on a real model whose
-// shape (the Medium preset's) passes it: Chat lowers its reply limit and says so, refuses
-// in place when not one token fits, and generation refuses with how many tokens fit.
-test("Chat lowers a reply limit past the multiply-add limit and refuses in place when nothing fits", async ({ page, request, context, baseURL }, info) => {
+// The lab's 600 million multiply-add limit on generation, on a real model whose shape (the
+// Medium preset's) passes it: generation refuses with how many tokens fit, and Explore shows
+// that in place; Chat keeps to no such limit, so a conversation past the context still replies.
+test("generation refuses past the multiply-add limit and Chat past the context still replies", async ({ page, request, context, baseURL }, info) => {
   test.setTimeout(120_000);
   page.setDefaultTimeout(20_000);
   assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
@@ -41,33 +41,40 @@ test("Chat lowers a reply limit past the multiply-add limit and refuses in place
   const error = (await refused.json()).error;
   expect(error.code).toBe("generation_work_limit");
   expect(error.message).toContain("more than the lab's limit of 600 million");
-  expect(error.hint).toMatch(/^Ask for at most \d+ new tokens/);
+  expect(error.hint).toMatch(/^Ask for at most \d+ new tokens?,/);
 
+  // Chat keeps to no multiply-add limit (owner's decision of 19 December 2026): a message
+  // longer than the 256-token context, which would need more than 600 million for even
+  // one token, still gets a reply.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/chat?run=${run.id}`);
   const message = page.getByRole("textbox", { name: "Your message" });
-  await message.fill("Where is the torch?");
-  await page.getByRole("button", { name: "Send", exact: true }).press("Enter");
-  const lowered = page.getByText(/The lab lowered this reply's limit from 100 to \d+ new tokens, the most that fit the lab's limit of 600 million estimated multiply-adds\./);
-  await expect(lowered).toBeVisible({ timeout: 60_000 });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  await page.screenshot({ path: info.outputPath("lowered-390.png") });
-
-  // A conversation longer than the context makes even one token pass the limit.
-  await page.getByRole("button", { name: "New conversation", exact: true }).press("Enter");
-  await page.getByRole("button", { name: "Clear the conversation", exact: true }).press("Enter");
   await message.fill("The torch is by the door. ".repeat(12));
   await page.getByRole("button", { name: "Send", exact: true }).press("Enter");
-  const alert = page.getByRole("alert");
-  await expect(alert).toContainText("Even one new token after this");
-  await expect(alert).toContainText("Start a new conversation or send a shorter message, or choose a smaller model.");
-  const retry = page.getByRole("button", { name: "Retry", exact: true });
-  await retry.focus();
-  await expect(retry).toBeFocused();
-  for (const width of [390, 1440]) {
-    await page.setViewportSize({ width, height: 844 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await page.screenshot({ path: info.outputPath(`refused-${width}.png`) });
-  }
+  await expect(page.getByText(/Ended at the new line in the last token|Stopped at the limit of 100 tokens before writing a new line/).first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: info.outputPath("chat-past-context-390.png") });
+  // Explore's step-through writes through generation: with the whole context full even one token
+  // passes the limit, and the refusal is shown in place with what to change.
+  await page.goto(`/explore?run=${run.id}&step=1`);
+  const promptTokens = page.getByRole("listbox", { name: "Tokens of the prompt" });
+  await expect(promptTokens.getByRole("option").first()).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("textbox", { name: "Prompt" }).fill("The torch is by the door. ".repeat(12));
+  await page.getByRole("button", { name: "Run the prompt", exact: true }).press("Enter");
+  await expect(promptTokens.getByRole("option")).toHaveCount(256, { timeout: 60_000 }) // Explore keeps the last 256, the context;
+  const panels = page.getByRole("navigation", { name: "Panels on this page" });
+  const toggle = panels.getByRole("button", { expanded: false });
+  if (await toggle.isVisible()) await toggle.press("Enter");
+  await panels.getByRole("link", { name: "Step through", exact: true }).press("Enter");
+  const stepThrough = page.getByRole("region", { name: "Step through" });
+  await stepThrough.getByRole("button", { name: "Next token", exact: true }).press("Enter");
+  const refusal = stepThrough.getByRole("alert");
+  await expect(refusal).toContainText("more than the lab's limit of 600 million");
+  await expect(refusal).toContainText("Not even one new token fits after this input: use a shorter input or a smaller model.");
+  await expect(refusal).toContainText("generation_work_limit");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await refusal.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: info.outputPath("step-through-refused-390.png") });
   expect(issues).toEqual([]);
 });
