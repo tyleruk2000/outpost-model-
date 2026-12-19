@@ -1460,12 +1460,6 @@ export interface ReplyGeneration {
 }
 
 export interface PromptEvent extends Partial<PromptContext> {
-  /** The reply limit used: the one asked for, or lower to keep within the lab's multiply-add limit (`chat/routes.py` `_fit_reply`). */
-  max_new_tokens?: number;
-  /** The limit asked for, when the lab lowered it; null when it did not. */
-  output_lowered_from?: number | null;
-  /** The estimated multiply-adds of the reply at that limit; null for a kind the lab does not estimate. */
-  estimated_multiply_adds?: number | null;
   generation?: ReplyGeneration;
   measurement?: ChatMeasurement;
   prompt: string;

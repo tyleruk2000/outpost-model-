@@ -36,10 +36,8 @@ export interface Reply {
   ids: number[] | null;
   /** The seed it was asked for with. */
   seed: number;
-  /** The limit it was written with: the one asked for, or the lower one the server used to keep within its multiply-add limit. */
+  /** The limit it was asked for with. */
   maxNewTokens: number;
-  /** The limit asked for, when the server lowered it (`chat/routes.py` `_fit_reply`). */
-  loweredFrom?: number | undefined;
   /** Why it failed, when it did. */
   error: unknown;
 }

@@ -667,33 +667,6 @@ describe("Chat", () => {
     await screen.findByText("Explore opened");
   });
 
-  it("says when the lab lowered a reply's limit to keep within its multiply-add limit", async () => {
-    fakeFetch(routes({ "POST /api/chat": () => streamResponse([
-      data({ prompt: "You: hi\nModel:", ids: [7, 8], max_new_tokens: 2, output_lowered_from: 100, estimated_multiply_adds: 590_000_000 }),
-      data(step(0, " un", 9)),
-      data(step(1, "done", 10)),
-      data({ done: true, text: "undone", ids: [9, 10], total_ms: 1 }),
-    ]) }));
-    renderAt(`/chat?run=${NEW}&step=100`);
-    await say("hi");
-    expect(await screen.findByText(/Stopped at the limit of 2 tokens before writing a new line/)).toBeInTheDocument();
-    expect(screen.getByText(/lab lowered this reply's limit from 100 to 2 new tokens/)).toHaveTextContent(
-      "the most that fit the lab's limit of 600 million estimated multiply-adds");
-  });
-
-  it("shows a refusal over the multiply-add limit in place, with what to change", async () => {
-    const refusal = { code: "generation_work_limit",
-      message: "Even one new token after this 300-token conversation needs about 1,800 million estimated multiply-adds on this model, more than the lab's limit of 600 million.",
-      hint: "Start a new conversation or send a shorter message, or choose a smaller model." };
-    fakeFetch(routes({ "POST /api/chat": { status: 413, body: { error: refusal } } }));
-    renderAt(`/chat?run=${NEW}`);
-    await say("hi");
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent(refusal.message);
-    expect(alert).toHaveTextContent(refusal.hint);
-    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
-  });
-
   it("shows a stream's error in place, keeps the conversation, and retries the reply", async () => {
     const requests: ChatRequest[] = [];
     let calls = 0;

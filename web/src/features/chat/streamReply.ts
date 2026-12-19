@@ -28,9 +28,8 @@ export async function streamReply(request: PreparedChatRequest, signal: AbortSig
   try {
     signal.throwIfAborted();
     const done = await chat(request, {
-      onPrompt: (prompt, promptIds, context, generation, measurement, limit) => {
-        if (!signal.aborted) patch(current => ({ ...current, prompt, promptIds, context, generation, measurement,
-          ...(limit ? { maxNewTokens: limit.maxNewTokens, loweredFrom: limit.loweredFrom } : {}) }));
+      onPrompt: (prompt, promptIds, context, generation, measurement) => {
+        if (!signal.aborted) patch(current => ({ ...current, prompt, promptIds, context, generation, measurement }));
       },
       onStep: ({ reply_prefix, measurement, ...step }) => {
         if (signal.aborted) return;

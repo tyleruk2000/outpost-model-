@@ -150,7 +150,6 @@ export function Transcript({ turns, plain, selection, onSelect, onRetry, onExpla
                   <span>
                     {summary(reply)}
                     {incomplete && !historical ? (inScript(reply) ? " This partial reply stays in the script." : " It is left out of the script.") : null}
-                    {reply.loweredFrom !== undefined ? ` The lab lowered this reply's limit from ${formatCount(reply.loweredFrom)} to ${formatCount(reply.maxNewTokens)} new ${reply.maxNewTokens === 1 ? "token" : "tokens"}, the most that fit the lab's limit of 600 million estimated multiply-adds.` : null}
                   </span>
                   {reply.steps.length > 0 && onExplain && <button type="button" className="button button--small" data-no-explain="view"
                     onClick={() => onExplain({ turn: index, step: 0 })}>Explain this reply</button>}

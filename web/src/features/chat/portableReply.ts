@@ -93,7 +93,7 @@ function measurement(value: unknown, limit: Limit): boolean {
 }
 
 function reply(value: unknown, limit: Limit): boolean {
-  return shape(value, "status generation stopReason prompt promptIds context steps text ids seed maxNewTokens loweredFrom error canonicalPrefix measureRequested measurement")
+  return shape(value, "status generation stopReason prompt promptIds context steps text ids seed maxNewTokens error canonicalPrefix measureRequested measurement")
     && choice(value.status, "done", "stopped", "failed") && optional(value.generation, item => generation(item, limit))
     && optional(value.stopReason, item => choice(item, "newline", "token_limit"))
     && nullable(value.prompt, text) && nullable(value.promptIds, ids) && nullable(value.context, context)
@@ -101,7 +101,6 @@ function reply(value: unknown, limit: Limit): boolean {
     && optional(value.canonicalPrefix, boolean) && (!value.canonicalPrefix || typeof value.text === "string")
     && optional(value.measureRequested, boolean) && optional(value.measurement, item => measurement(item, limit))
     && integer(value.seed) && withinReply(value.maxNewTokens, limit)
-    && optional(value.loweredFrom, item => withinReply(item, limit) && (item as number) > (value.maxNewTokens as number))
     && list(value.steps, value.maxNewTokens, event) && value.error === null;
 }
 
