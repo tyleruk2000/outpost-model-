@@ -345,7 +345,26 @@
 
 .checkpoints__links {
   display: flex;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+/* On a phone the links stack in their own column, so the ways to open a saved step
+   stay on screen beside its losses rather than off to the side. */
+@media (max-width: 34rem) {
+  .checkpoints-table .checkpoints__links {
+    flex-direction: column;
+  }
+
+  .checkpoints-table th,
+  .checkpoints-table td {
+    padding-inline: var(--space-2);
+  }
+
+  .table-scroll--sideways .checkpoints-table thead th,
+  .table-scroll--sideways .checkpoints-table .data-table__num {
+    white-space: normal;
+  }
 }
 
 /* A warning while the run trains (the disk running low) ------------------------------ */

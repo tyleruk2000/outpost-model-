@@ -65,7 +65,7 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
     <>
     {fresh}
     <TableScroll label="Checkpoints">
-      <table className="data-table">
+      <table className="data-table checkpoints-table">
         <caption className="visually-hidden">Checkpoints</caption>
         <thead>
           <tr>
