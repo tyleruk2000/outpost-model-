@@ -117,7 +117,7 @@ cd server
 PYTHONPATH=. uv run --offline --no-sync python ../examples/ngram_baseline.py
 ```
 
-For your own model, choose **Export model**. Substitute your downloaded filename, the exact prompt IDs, candidate ID and sampling settings from the page. This command inspects and continues the file's saved counts and frozen tokeniser.
+For your own model, choose **Export model**. Run the command below from `server/`, as above. Substitute your downloaded filename, the exact prompt IDs, candidate ID and sampling settings from the page. This command inspects and continues the file's saved counts and frozen tokeniser.
 
 ```sh
 PYTHONPATH=. uv run --offline --no-sync python ../examples/ngram_baseline.py \

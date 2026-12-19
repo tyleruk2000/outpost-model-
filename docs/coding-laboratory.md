@@ -4,13 +4,13 @@ Edit a real, one-head character language model and follow the code that runs. Th
 
 ## Open the editor
 
-Open **Coding laboratory** in Model lab to read and edit the example. Execution starts disabled. To run edited Python there, prepare the CPU image once on the lab computer with Docker running:
+Open **Coding laboratory** in Model lab to read and edit the example. Execution starts disabled. To run edited Python there, prepare the CPU image once on the lab computer with Docker running, from the Model lab checkout folder:
 
 ```sh
 scripts/prepare-coding-lab.sh
 ```
 
-Preparation downloads the locked Linux CPU packages to Docker’s local image store. Subsequent runs use the prepared image offline. Start the main app with execution enabled:
+Preparation downloads the locked Linux CPU packages to Docker’s local image store. Subsequent runs use the prepared image offline. From the same folder, start the main app with execution enabled:
 
 ```sh
 MODELLAB_CODING_RUNNER=1 scripts/start.sh
@@ -20,13 +20,13 @@ Open the main app at its printed `127.0.0.1` address. Enter the **Coding runner 
 
 ### Home-network access
 
-Enable execution separately for one exact app origin and the private IP addresses of the devices you trust to run Python. This example admits the Mac itself at its LAN address. Add another device’s actual private IP to the comma-separated peer list to grant it execution access.
+Enable execution separately for one exact app origin and the private IP addresses of the devices you trust to run Python. Replace `192.168.1.50` with the lab computer's own private address (on a Mac, System Settings → Network); this example admits only that computer. Add another device’s actual private IP to the comma-separated peer list to grant it execution access.
 
 ```sh
-MODELLAB_NETWORK=1 MODELLAB_BIND=0.0.0.0 MODELLAB_HOSTS=192.168.1.232 \
+MODELLAB_NETWORK=1 MODELLAB_BIND=0.0.0.0 MODELLAB_HOSTS=192.168.1.50 \
 MODELLAB_CODING_RUNNER=1 \
-MODELLAB_CODING_RUNNER_LAN_ORIGIN=http://192.168.1.232:8321 \
-MODELLAB_CODING_RUNNER_LAN_PEERS=192.168.1.232 scripts/start.sh
+MODELLAB_CODING_RUNNER_LAN_ORIGIN=http://192.168.1.50:8321 \
+MODELLAB_CODING_RUNNER_LAN_PEERS=192.168.1.50 scripts/start.sh
 ```
 
 Keep your usual network-mode shared roots and view-token settings. The independent runner key is required even with view authentication disabled. Plain HTTP exposes the key and source to anyone able to observe or change network traffic. Use the loopback address on a shared or untrusted network. The page holds its key in memory. A new launch prints a new key.
