@@ -91,7 +91,7 @@ function VectorGrid({ label, series, axis, start = 0, signed = true }: {
     <p>{label}. Rows from top to bottom: {rows.join(", ")}.</p>
     <Heatmap label={label} scale={signed ? "diverging" : "sequential"} onlyZeroNeutral
       values={series.map(([, values]) => [...values])} rowLabels={rows} colLabels={labels}
-      drawLabels={false} strongest={0} rowHeight={22} formatValue={exact} />
+      drawLabels={false} strongest={0} rowHeight={22} formatValue={exact} formatLegendValue={compact} />
   </div>;
 }
 
@@ -166,7 +166,7 @@ function ParameterMaps({ record, series, sharedScale = false }: {
         values={Array.from({ length: rows }, (_, index) => cells.slice(index * columns, (index + 1) * columns))}
         rowLabels={Array.from({ length: rows }, (_, index) => `Row ${row + index}`)}
         colLabels={Array.from({ length: columns }, (_, index) => `${shape.length === 1 ? "Index" : "Column"} ${column + index}`)}
-        drawLabels={false} strongest={0} rowHeight={22} formatValue={exact} />
+        drawLabels={false} strongest={0} rowHeight={22} formatValue={exact} formatLegendValue={compact} />
     </div>)}
   </div>;
 }
@@ -211,7 +211,7 @@ export function CaptureStageData({ record, index, pieces }: { record: CaptureRec
         <Heatmap label="Training loss by row and position" values={record.loss.per_position.map(row => [...row])}
           rowLabels={record.loss.per_position.map((_, index) => `Batch row ${index}`)}
           colLabels={(record.loss.per_position[0] ?? []).map((_, index) => `Position ${index}`)}
-          drawLabels={false} rowHeight={22} strongest={0} formatValue={exact} />
+          drawLabels={false} rowHeight={22} strongest={0} formatValue={exact} formatLegendValue={compact} />
       </>;
     case 5: {
       const { gradient } = record;
