@@ -125,14 +125,14 @@ Each stage's **Goes in / stage / Comes out** strip shows the selected example's 
 values; a value not recorded yet names the action that records it.
 Technical detail reveals actual tables and worked calculations; Developer links
 show where the Python runs and how to reproduce it from a terminal.
-Start in **Learn** with the actual training text and reveal its next piece.
+Start in **Learn** with the actual training text and reveal its next token.
 **Explore** connects the selected example to the model diagram; **Inspect** keeps
 the detailed numerical readers available. Switching modes does not run training.
 [Follow-one-example guide](docs/follow-one-example.md).
 
 ![Following one actual training example into attention arithmetic](docs/screenshots/follow-example-light.png)
 
-The loss stage connects the actual expected next piece to its predicted chance,
+The loss stage connects the actual expected next token to its predicted chance,
 its individual penalty and the captured batch average. These are separate
 measurements, rather than one unexplained loss number.
 
@@ -148,7 +148,7 @@ heatmaps, changes, gradients, attention, temporary activations and paired predic
 bars. Exact-value tables sit alongside the visuals. The planned update count is
 chosen before initialisation; step 0 is saved before learning and later steps
 come from real updates. Twenty short lessons follow the selected text position,
-from the original pieces through embedding lookup, attention, normalisation,
+from the original tokens through embedding lookup, attention, normalisation,
 predictions, loss and weight updates. Choose a lesson directly or replay the
 explanations; replaying does not repeat the update. Token-labelled attention tables and connection diagrams show who
 contributes to whom. Feed-forward nodes expose their recorded values; projection
@@ -173,7 +173,7 @@ The comparison shows how words, spaces and punctuation occupy the model's
 input positions.
 [Tiny laboratory guide](docs/tiny-laboratory.md).
 
-![Tiny Learn starts with an actual captured training window and its next piece](docs/screenshots/tiny-learn.png)
+![Tiny Learn starts with an actual captured training window and its next token](docs/screenshots/tiny-learn.png)
 
 ![The network before training, with actual saved connections and coefficients](docs/screenshots/tiny-starting-network.png)
 
@@ -277,7 +277,7 @@ position, read its exact text and see whether the model received it.
 [Narrow view](docs/screenshots/rag-passage-paths-390-light.png).
 
 **Chat → Explain this reply → Play back this reply** follows the actual recorded
-input, lookup, layer work, probabilities, draw and appended piece. Playback does
+input, lookup, layer work, probabilities, draw and appended token. Playback does
 not generate another answer. Exact retained IDs and server-decoded text stay
 attached to the original reply; unavailable or unverified details are labelled.
 [Reply playback guide](docs/follow-a-chat-decision.md).
@@ -312,7 +312,7 @@ owner switches on ([roadmap](#roadmap)).
    split.
 2. Open **Tokenisers → New tokeniser** and choose that dataset. Choose
    **Character** to reproduce the example below. Try **Byte-pair** to learn
-   common subword pieces and follow the merge replay.
+   common subword tokens and follow the merge replay.
 3. Open **Train**. Choose the dataset and tokeniser, select **Tiny** and
    **Start training**. The preset uses 500 updates. The time depends on the
    computer, tokeniser and settings. Before you start, **Learning-rate
@@ -346,8 +346,8 @@ exercises** for the deeper explanation. The main screens follow this sequence:
 ```mermaid
 flowchart LR
     accTitle: From example text to a model you can inspect
-    accDescr: Collect text in Datasets, turn it into numbered pieces in Tokenisers, train a model, then open its saved results in Explore or Chat.
-    D["Datasets: collect text"] --> T["Tokenisers: text into numbered pieces"]
+    accDescr: Collect text in Datasets, turn it into numbered tokens in Tokenisers, train a model, then open its saved results in Explore or Chat.
+    D["Datasets: collect text"] --> T["Tokenisers: text into numbered tokens"]
     T --> L["Train: predict, check, adjust"]
     L --> R["Runs: measurements and saved models"]
     R --> E["Explore: follow a calculation"]
@@ -357,13 +357,13 @@ flowchart LR
 | What you want to understand | Try this |
 | --- | --- |
 | What was actually saved? | Open a dataset's **View data** tab. Browse the training text and the held-back validation text. Choose **Show all saved text** to read both together for datasets up to 100,000 characters. |
-| Why are tokens sometimes letters? | Start with **Learning path → Text and tokenisation → Run lesson**. Follow the real pair counts and joins, then compare `hello` and `heloo` with Character and Byte-pair. On a saved tokeniser, edit **Try it**. Character tokenisers use individual characters; byte-pair tokenisers can join frequent pieces. **View dataset as tokens** uses that tokeniser on a page of the saved text. |
+| Why are tokens sometimes letters? | Start with **Learning path → Text and tokenisation → Run lesson**. Follow the real pair counts and joins, then compare `hello` and `heloo` with Character and Byte-pair. On a saved tokeniser, edit **Try it**. Character tokenisers use individual characters; byte-pair tokenisers can join frequent neighbouring tokens into longer ones. **View dataset as tokens** uses that tokeniser on a page of the saved text. |
 | What does “parameters” mean? | Read the definition beside the count on **Train**, then follow **What are parameters?** to a diagram showing how adjustable numbers change a calculation. The guide links to actual saved weights. |
 | What are layers, and what changes during training? | Open **Model microscope → Architecture** for a saved model. Follow its actual layers, open a component and inspect its named arrays. **Training data and targets** shows the real input/answer pairs. **Train** also has an illustrative preview before a model exists. |
 | Is training improving its predictions? | Open **Runs**, then choose an individual run. Its loss chart compares prediction penalties on practice text and held-back text. Read samples too; a lower loss does not establish factual accuracy. |
-| What actually changes during training? | Open **Train → Short training experiment**. Keep a saved dataset and its tokeniser fixed while a real CPU model makes 24 updates. Compare its actual saved starting weights with steps 12 and 24: identical input IDs, changed next-piece chances, one learned number, matched losses and recorded samples. |
+| What actually changes during training? | Open **Train → Short training experiment**. Keep a saved dataset and its tokeniser fixed while a real CPU model makes 24 updates. Compare its actual saved starting weights with steps 12 and 24: identical input IDs, changed next-token chances, one learned number, matched losses and recorded samples. |
 | How did that reply happen? | In **Chat**, send a message and choose **Explain this reply**. **Inside this reply** follows the retained input, scores and choice. Move between tokens, then choose **Calculate this token’s path** to reconstruct its internal calculation from the saved weights. |
-| Why does the same model answer differently? | In **Chat → Try a temperature experiment**, enter one message and choose **Run both replies**. The lab holds the saved model, message and seed fixed, then changes temperature. Compare the recorded first pieces and their own chances; **Explain this reply** opens the real decision inspector. |
+| Why does the same model answer differently? | In **Chat → Try a temperature experiment**, enter one message and choose **Run both replies**. The lab holds the saved model, message and seed fixed, then changes temperature. Compare the recorded first tokens and their own chances; **Explain this reply** opens the real decision inspector. |
 
 ### Follow each stage in the Model microscope
 
@@ -390,22 +390,22 @@ labelled Explore links to follow a prompt's calculation through the model.
 
 In **Model microscope → Training data and targets**, choose a readable text
 example, a verified saved token-stream window or the next batch from an eligible
-full save. Coloured input and target rows show the one-piece shift. Move between
-positions to see which earlier pieces are visible and which next piece supplies
+full save. Coloured input and target rows show the one-token shift. Move between
+positions to see which earlier tokens are visible and which next token supplies
 the expected answer. The source text itself supplies these answers.
 
-![Actual training input and target rows, with the visible prefix and expected next piece highlighted](docs/screenshots/training-targets-dark.png)
+![Actual training input and target rows, with the visible prefix and expected next token highlighted](docs/screenshots/training-targets-dark.png)
 
 This authored Character-tokeniser run has a saved batch of six rows by 32 input
 positions. The inspector displays four rows by 24 positions at once. At the
-selected third position, the visible pieces are `d`, `s` and a space; the next
-piece in this real stream is `f`, ID 22. Windows can start partway through a word.
+selected third position, the visible tokens are `d`, `s` and a space; the next
+token in this real stream is `f`, ID 22. Windows can start partway through a word.
 The view describes the actual causal-mask setting and provides exact ID tables.
 It reproduces an input from saved state without updating the model.
 
 The evidence labels distinguish a newly encoded excerpt from actual saved IDs
 and from a reproduced next batch. Missing historical inputs remain unavailable.
-Read [where the answers come from](docs/concepts/one-training-step.md#where-the-expected-next-piece-comes-from)
+Read [where the answers come from](docs/concepts/one-training-step.md#where-the-expected-next-token-comes-from)
 or run [the training-input terminal lesson](docs/inspect-training-inputs.md).
 [Light-theme view](docs/screenshots/training-targets-light.png).
 
@@ -463,8 +463,8 @@ this inspection. Attention alone is not an explanation of reasoning.
 The second programme recalculates softmax and checks causal rows from exported
 numbers after the server stops.
 
-To follow an existing Chat answer, select a piece under **Explain this reply**
-and choose **Open this piece in Explore**. Its original message, exact formatted
+To follow an existing Chat answer, select a token under **Explain this reply**
+and choose **Open this token in Explore**. Its original message, exact formatted
 prompt and complete reply stay visible. A deliberate calculation uses the saved
 revision and retained input IDs; it does not generate a replacement answer.
 Continue writing through a separately labelled action, or open deeper microscope
@@ -491,7 +491,7 @@ include concurrent work; they are not exclusive per-answer CPU or GPU readings.
 [Narrow dark view](docs/screenshots/chat-origin-390-dark.png) ·
 [Narrow light view](docs/screenshots/chat-origin-390-light.png).
 These captures use an authored practice model at its initial save. The selected
-piece is the second actual generated token; it was not added to that decision's
+token is the second one actually generated; it was not added to that decision's
 input. The recorded choice and a later inspection remain separate evidence.
 
 ### Read measurements around a saved model
@@ -553,7 +553,7 @@ exercise that reads actual embedding coordinates at steps 0, 12 and 24.
 
 **Model microscope → Embedding maps** projects the selected saves' actual token
 embedding tables into two or three dimensions. Rotate, pan, zoom, search for a
-piece or highlight groups. Open a point's original vector and full-dimensional
+token or highlight groups. Open a point's original vector and full-dimensional
 cosine neighbours, then follow its link to the same row in Saved tensors.
 
 ![Actual initial and final token embeddings from a three-update practice run, using shared 3D projection directions](docs/screenshots/embedding-map-3d-1440-dark.png)
@@ -623,14 +623,14 @@ server. [Light-theme view](docs/screenshots/saved-tensors-light.png).
 
 Choose two runs in **Runs → Compare selected** and verify their actual saved
 steps. Read the same written prompt through each model and see its actual
-pieces and next-token chances. A common chart needs the same frozen vocabulary
+tokens and next-token chances. A common chart needs the same frozen vocabulary
 and retained occurrence. Independently trained arrays have their own feature
 coordinates, so their values and distributions stay separately labelled.
-A decoder predicts a next piece. A retrieval encoder ranks passages for a question.
+A decoder predicts the next token. A retrieval encoder ranks passages for a question.
 
 **Check the same held-back targets** compares two saved causal GPTs on verified
-validation pieces and identical preceding IDs. The target table shows the
-actual next piece and each model’s penalty in nats. Check the source and context
+validation tokens and identical preceding IDs. The target table shows the
+actual next token and each model’s penalty in nats. Check the source and context
 before deciding what the result supports. [Run the same matched score from a terminal](docs/manual-training-requests.md#5-score-both-saves-on-the-same-held-back-targets).
 
 [Actual held-back comparison with the shared context and exact loss table](docs/screenshots/matched-held-back-comparison.png).
@@ -640,8 +640,8 @@ before deciding what the result supports. [Run the same matched score from a ter
 New GPT runs have **Save starting weights** checked on Train. Open the run's
 **Checkpoints** table and choose **step 0** to see the actual model before its
 first update, then compare a later saved step. The tokeniser already knows its
-pieces and IDs; the model's adjustable numbers have not yet practised predicting
-the next piece. [Follow initialisation and the first update](docs/concepts/one-training-step.md#before-training-an-existing-model-with-no-practice-yet).
+tokens and IDs; the model's adjustable numbers have not yet practised predicting
+the next token. [Follow initialisation and the first update](docs/concepts/one-training-step.md#before-training-an-existing-model-with-no-practice-yet).
 
 ![An ordinary run with actual starting weights at step 0 and later saves at steps 2 and 3](docs/screenshots/starting-checkpoint.png)
 
@@ -692,14 +692,14 @@ actual starting weights; later updates hold the weights after training.
 ```mermaid
 flowchart LR
     accTitle: From a question's characters to a passage score
-    accDescr: The saved encoder reads numbered pieces, calculates a row of values for each position, averages the real rows and normalises the result. It compares that vector with a passage vector calculated using the same saved weights.
-    T["Text → numbered pieces"] --> H["One layer → a row per position"]
+    accDescr: The saved encoder reads numbered tokens, calculates a row of values for each position, averages the real rows and normalises the result. It compares that vector with a passage vector calculated using the same saved weights.
+    T["Text → numbered tokens"] --> H["One layer → a row per position"]
     H --> M["Average real rows; leave padding out"]
     M --> V["Normalise → one vector"]
     V --> C["Compare with the passage's vector"]
 ```
 
-Choose a piece to inspect its attention weights. Choose a coordinate to follow
+Choose a token to inspect its attention weights. Choose a coordinate to follow
 the actual row values through their sum, average and normalisation. Adding
 padding repeats the calculation and reports the measured difference.
 
@@ -732,7 +732,7 @@ does not download packages or model files.
 Training adjusts MiniLM's existing weights. It still turns text into a search
 vector; it does not write a chat reply. Each full checkpoint keeps the weights,
 optimiser, random states and frozen input evidence needed to continue. Starting
-weights are saved at step zero. **Inspect** follows actual token pieces,
+weights are saved at step zero. **Inspect** follows actual WordPiece tokens,
 attention and layer values into the passage vector. **Evaluate** compares the
 same judged passages against step zero and lets you read the source text beside
 its rank. A changed score does not by itself establish better search.
@@ -746,7 +746,7 @@ same saved question. An export can pass the numeric checks and still change the
 order of close passages. Read the [adaptation and export guide](docs/embedding-training.md#check-the-exported-encoder-in-the-worker)
 and [offline setup and terminal commands](examples/embeddings/minilm/README.md#export-to-onnx-and-check-the-unchanged-worker).
 
-![MiniLM's inspection guide connects word pieces, six layers, averaging and search, explaining why each stage exists](docs/screenshots/minilm-search-vector.png)
+![MiniLM's inspection guide connects WordPiece tokens, six layers, averaging and search, explaining why each stage exists](docs/screenshots/minilm-search-vector.png)
 
 ### Follow a measured search result
 
@@ -857,12 +857,12 @@ for verification and deployment status.
 
 In **Learning path → Text and tokenisation**, run the small example and choose a
 bar in **Count pairs**. Its matching letters light up in the practice text.
-Step through the real joins: a connection diagram shows which pieces became one,
-and two charts show the text getting fewer pieces while the vocabulary gains entries.
+Step through the real joins: a connection diagram shows which tokens became one,
+and two charts show the text getting fewer tokens while the vocabulary gains entries.
 
 ![Recorded pair counts linked to exact practice text, with a join diagram and fitting charts](docs/screenshots/tokeniser-pair-counts.png)
 
-In **Vocabulary**, choose a finished piece. Follow its tree back to the original
+In **Vocabulary**, choose a finished token. Follow its tree back to the original
 bytes, or select a Character entry to highlight every occurrence in the source.
 Then try `hello heloo` in **Encode**. The new text supplies the letters; the fitted
 rules decide how to group them. Changing that input leaves the rules unchanged.
@@ -876,8 +876,8 @@ before-and-after or removed passage beside its counts.
 ![A selected cleaning rule, its recorded counts and the actual discarded text](docs/screenshots/dataset-selected-cleaning.png)
 
 On a saved tokeniser, choose **View dataset as tokens**, select a document
-excerpt and choose **Tokenise this excerpt**. Selecting a piece highlights the
-matching source text and shows its saved rule. Follow either smaller piece or
+excerpt and choose **Tokenise this excerpt**. Selecting a token highlights the
+matching source text and shows its saved rule. Follow either smaller token or
 find exact text matches in the current training split. **Use this excerpt in
 Try it** lets you change the spelling while keeping the vocabulary fixed.
 [See the saved-source inspector](docs/screenshots/tokeniser-saved-source.png).
@@ -890,7 +890,7 @@ no fitting record. The [tokens guide](docs/concepts/tokens.md)
 connects source preparation, fitting, new-input encoding and the matching
 tokeniser a saved model needs.
 
-The saved vocabulary also has a piece-length chart. Select a length to filter
+The saved vocabulary also has a token-length chart. Select a length to filter
 entries, then choose an ID to inspect the actual saved join and its operands.
 The chart counts vocabulary entries; a recorded pair count describes the
 merge when it was learned, not its frequency in today's dataset.
@@ -900,16 +900,16 @@ merge when it was learned, not its frequency in today's dataset.
 ### Compare the same text with two tokenisers
 
 Open **Tokenisers → Compare saved tokenisers**, choose two ready entries and
-submit one text. Select a piece to see its exact input bytes. Underlines mark
-overlapping pieces in the other tokeniser, and a table names their saved
+submit one text. Select a token to see its exact input bytes. Underlines mark
+overlapping tokens in the other tokeniser, and a table names their saved
 vocabularies, IDs and byte spans. Try adding one space, then compare the cuts
 again with the same saved rules.
 
-![The same submitted bytes shown as one Character piece and four Byte-pair pieces, with exact spans](docs/screenshots/same-source-bytes.png)
+![The same submitted bytes shown as one Character token and four Byte-pair tokens, with exact spans](docs/screenshots/same-source-bytes.png)
 
 In this authored example the smiley occupies bytes 8 to 12, with the end
 excluded. Character uses its unknown ID 0. Byte-pair keeps those four bytes in
-four pieces, so it can reconstruct the smiley. The example compares how each
+four tokens, so it can reconstruct the smiley. The example compares how each
 saved vocabulary represents the same text.
 
 [Compare saved tokenisers from a terminal](docs/compare-tokenisers.md), including
@@ -921,17 +921,17 @@ In a saved tokeniser, choose **Verify fitting text** to check the current traini
 text against the recorded fitting input. Older tokenisers can show that this
 evidence was unrecorded. [Read what each tokeniser fits](docs/concepts/tokens.md).
 
-### Count the pieces actually saved for training
+### Count the tokens actually saved for training
 
 **Model microscope → Token frequencies** counts the IDs in the run's verified
-training or validation stream. The bars show common and rare pieces; the
+training or validation stream. The bars show common and rare tokens; the
 searchable table includes every frozen vocabulary entry, including zero counts.
-Selecting a piece reveals its exact ID and bytes.
+Selecting a token reveals its exact ID and bytes.
 
 ![Actual BPE occurrence counts from an authored run's saved training input](docs/screenshots/token-frequencies-1440-dark.png)
 
 This example contains 1,423 saved IDs and 270 vocabulary entries. ID 257,
-the piece consisting of a space followed by `ab`, appears 1,336 times.
+the token consisting of a space followed by `ab`, appears 1,336 times.
 The two top charts label their separate scales. The lower chart counts how many
 vocabulary entries fall in each occurrence band; it is a different quantity.
 These are counts in one stored split, not probabilities for the next output or
@@ -958,8 +958,8 @@ datasets cannot supply those past measurements. [Read the build report and its s
 
 ![A saved build report for authored station notes with preparation stages, CPU and worker-memory observations, and saved record sizes](docs/screenshots/dataset-build-report.png)
 
-In **Train**, follow the configured practice batch from piece IDs through rows
-of features to next-piece scores. Change the context length to see how many
+In **Train**, follow the configured practice batch from token IDs through rows
+of features to next-token scores. Change the context length to see how many
 positions the model will read. **Start training** creates a run and opens its
 progress in Runs. [See the practice batch diagram](docs/screenshots/train-practice-batch.png).
 
@@ -995,8 +995,8 @@ unavailable. [Select a recorded loss](docs/screenshots/matching-loss-step.png) �
 
 The **Short training experiment** saves the actual starting model before any
 update, then saves steps 12 and 24. Compare the same prompt on two of those
-saved states. The aligned bars show how its next-piece probabilities changed;
-the weight view follows one adjustable number. The tokeniser's pieces and IDs
+saved states. The aligned bars show how its next-token probabilities changed;
+the weight view follows one adjustable number. The tokeniser's tokens and IDs
 stay fixed throughout the run.
 [See the setup and its visual stages](docs/screenshots/training-setup.png).
 
@@ -1012,8 +1012,8 @@ flowchart LR
     C --> R["Compare odds, weights, losses and samples"]
 ```
 
-Loss measures the probability assigned to the actual next pieces. It is not
-percent accuracy. A short run can keep the same favourite piece, produce
+Loss measures the probability assigned to the actual next tokens. It is not
+percent accuracy. A short run can keep the same favourite token, produce
 unreadable text or increase validation loss; the lesson displays those actual
 results. Read [one training step](docs/concepts/one-training-step.md) for why
 each stage exists and how to repeat the experiment with standard tools.
@@ -1022,7 +1022,7 @@ New full checkpoints from ordinary GPT runs record the CPU dropout state when
 dropout is active. **Continue** can restore that stream on a compatible CPU
 runtime. [Follow a training update from a saved checkpoint](docs/inspect-training-update.md).
 
-![The same real input compared at steps 0 and 24, with aligned next-piece chances, an actual changed weight, measured losses and saved samples](docs/screenshots/training-comparison.png)
+![The same real input compared at steps 0 and 24, with aligned next-token chances, an actual changed weight, measured losses and saved samples](docs/screenshots/training-comparison.png)
 
 This recorded lesson uses a small authored river notebook and a Character
 tokeniser. Its values belong to that run; your text can produce different
@@ -1032,18 +1032,18 @@ results. [View the comparison in the light theme](docs/screenshots/training-comp
 
 In **N-gram**, enter the beginning of some text and choose **Inspect counts**.
 Select a returned bar to follow the saved history, count and added share into
-its exact calculation. Try another bar to compare two pieces on the same row.
+its exact calculation. Try another bar to compare two tokens on the same row.
 Change the prompt ending to look up a different history.
 [Work through the counting lesson](docs/concepts/ngram-baseline.md).
 
 ![The real count for a selected N-gram token becomes a chance in three stages](docs/screenshots/ngram-count-teaching.png)
 
-### Compare two ways to choose the next piece
+### Compare two ways to choose the next token
 
 Chat’s temperature experiment sends two fresh requests with the same saved
 checkpoint and message. One picks the highest score; the other draws from the
 adjusted chances. It checks the recorded model identity and retained input before
-calling the first decisions comparable. Later pieces can diverge because each
+calling the first decisions comparable. Later tokens can diverge because each
 reply then reads its own earlier choices. Matching replies are also a valid result.
 
 ![Two real replies from the same saved model and message, with their first-choice probabilities](docs/screenshots/chat-temperature.png)
