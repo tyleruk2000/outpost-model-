@@ -47,6 +47,9 @@ class PromptRequest(Strict):
     model: ModelChoice
     generation: GenerationSettings = GenerationSettings()
     window_policy: Literal["require_fit", "take_suffix"] = "require_fit"
+    # True when the person left the policy at its default: a lab GPT whose context cannot
+    # hold the input then keeps the newest tokens, and the preview says so (native.py).
+    allow_policy_fallback: bool = False
     mode: Literal["with_without", "model_only"] = "with_without"
     confirm_private: bool = False
 

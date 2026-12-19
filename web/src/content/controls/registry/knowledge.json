@@ -579,8 +579,8 @@
      "Sends every chosen passage; the model reads only the last block_size tokens, so the start of the input (instructions and early passages) can drop out, and more drops out as the reply grows. It is refused if no chosen passage lies wholly inside the first window."
     ]
    ],
-   "defaultValue": "Keep input through output",
-   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the server's default is the same (server/modellab/knowledge/generation_types.py PromptRequest).",
+   "defaultValue": "Keep input through output; left at this default, Keep newest tokens when full if the question, labels and reply cannot fit the pinned model",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the server's default is the same (server/modellab/knowledge/generation_types.py PromptRequest). The fallback exists so a small-context run, such as a course's 64-token Tiny GPT, is not refused before it can answer: the page sends allow_policy_fallback only while this control is untouched, and the reviewed input says when the lab switched (native.py _prepare). A policy you choose is used as chosen.",
    "range": "These two, for the lab GPT only. Ollama inputs are sent whole; whether they fit is not verified.",
    "term": "Truncation",
    "notMeasured": "No experiment in the repository varies this setting. The input preview shows which passages fit the first window.",

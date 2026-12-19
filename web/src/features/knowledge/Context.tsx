@@ -24,6 +24,9 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
   const [capacity, setCapacity] = useState<number | null>(null);
   const [consentKey, setConsentKey] = useState("");
   const [policy, setPolicy] = useState<WindowPolicy>(initial?.arms[0]?.context.window_policy ?? "require_fit");
+  // Left at its default, the lab GPT's policy may fall back to keeping the newest tokens
+  // when the input cannot fit; a policy the person chose (or a reopened input) is sent as it is.
+  const [policyChosen, setPolicyChosen] = useState(Boolean(initial));
   const [mode, setMode] = useState<Mode>(initial?.mode ?? "with_without");
   const [settings, setSettings] = useState(initial ? {
     output: initial.generation.max_new_tokens == null ? "" : String(initial.generation.max_new_tokens),
@@ -66,7 +69,8 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
   const ids = { output: useId(), temperature: useId(), topK: useId(), seed: useId(), context: useId() };
   const groupIds = { who: useId(), how: useId(), check: useId() };
   const requested: PromptRequest | undefined = model && search ? { model, search_id: search.id, selected_chunk_ids: mode === "model_only" ? [] : chosen,
-    generation, window_policy: provider === "native" ? policy : "require_fit", mode: mode, confirm_private: consent } : undefined;
+    generation, window_policy: provider === "native" ? policy : "require_fit",
+    ...(provider === "native" && !policyChosen ? { allow_policy_fallback: true as const } : {}), mode: mode, confirm_private: consent } : undefined;
   const modelReady = model?.kind === provider && (provider === "native" || connection?.local_only_attested && selected);
   const valid = requested && current && (mode === "model_only" || chosen.length > 0) && modelReady && (!needsConsent || consent) &&
     firstProblem === null;
@@ -168,9 +172,10 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
           </Explained>
           {provider === "native" && <Explained id="knowledge.input.policy">
             {control => <label>Context policy<select {...control} value={policy} onChange={event => {
-              setPolicy(event.target.value === "take_suffix" ? "take_suffix" : "require_fit"); invalidate();
+              setPolicy(event.target.value === "take_suffix" ? "take_suffix" : "require_fit"); setPolicyChosen(true); invalidate();
             }}><option value="require_fit">Keep input through output</option><option value="take_suffix">Keep newest tokens when full</option></select></label>}
           </Explained>}
+          {provider === "native" && !policyChosen && <p className="section__note">Left at this default, the lab keeps the newest tokens instead if the input cannot fit this model, and says so after Preview.</p>}
           {provider === "ollama" && <Explained id="knowledge.input.num_ctx">
             {control => <><label>Configured context (tokens)<input {...control} type="number" min={bounds ? Number(bounds.num_ctx.minimum) : undefined}
               max={bounds?.num_ctx.maximum == null ? undefined : Number(bounds.num_ctx.maximum)}
@@ -256,6 +261,9 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
       {reviewed.output_lowered_from != null && <p className="note">The default for this model is {reviewed.output_lowered_from} new tokens (a quarter of its context, at most 256).
         At {reviewed.output_lowered_from} this experiment would pass the lab's limit of 600 million estimated multiply-adds, so the lab lowered it to {reviewed.generation.max_new_tokens}, which fits.
         Enter a New token budget to choose your own.</p>}
+      {reviewed.window_policy_changed_from === "require_fit" && <p className="note">Keep input through output could not fit: this model reads {reviewed.arms[0]?.context.capacity} tokens,
+        fewer than the instructions, question, labels and reply need. The lab used Keep newest tokens when full instead, so the earliest input tokens drop out of the window,
+        and the saved attempt records that policy. Choose a context policy yourself to have it used as chosen.</p>}
       <PromptEvidence key={reviewed.digest} preview={reviewed} level={level} inspected={inspected} search={search} onInspect={onInspect} />
     </section>}
   </div>;

@@ -188,6 +188,32 @@ def test_the_default_reply_budget_shrinks_to_fit_the_work_limit_and_says_so(nati
         native_preview(folder, model, "Servers?", [], GenerationSettings(max_new_tokens=64), "require_fit", True, "model_only")
 
 
+def test_a_default_policy_that_cannot_fit_keeps_the_newest_tokens_and_says_so(native_case, monkeypatch):
+    # A small-context lab GPT refuses Keep input through output when the question, labels
+    # and reply do not fit. Left at its default, the policy falls back to Keep newest tokens
+    # when full, and the preview records both what was asked for and what was used.
+    from modellab.knowledge import native
+    folder, model = native_case
+    # The work limit is checked elsewhere; here a long reply only has to overflow 256 tokens.
+    monkeypatch.setattr(native, "forward_macs", lambda build, window: 1)
+    chunks = [{"id": "a" * 32, "text": "Falcon has 3 servers."}]
+    settings = GenerationSettings(max_new_tokens=200)
+    with pytest.raises(LabError, match="do not fit"):
+        native_preview(folder, model, "Servers?", chunks, settings, "require_fit", True, "with_without")
+    preview = native_preview(folder, model, "Servers?", chunks, settings, "require_fit", True, "with_without",
+                             policy_fallback=True)
+    assert preview["window_policy"] == "take_suffix"
+    assert preview["window_policy_changed_from"] == "require_fit"
+    assert [arm["context"]["window_policy"] for arm in preview["arms"]] == ["take_suffix", "take_suffix"]
+    result = native_generate(folder, model, "Servers?", chunks, GenerationSettings(max_new_tokens=200), "require_fit",
+                             True, "with_without", preview["digest"], policy_fallback=True)
+    assert result["preview"] == preview
+    fits = native_preview(folder, model, "Servers?", chunks, GenerationSettings(max_new_tokens=8), "require_fit", True,
+                          "with_without", policy_fallback=True)
+    assert fits["window_policy"] == "require_fit"
+    assert fits["window_policy_changed_from"] is None
+
+
 def test_a_lowered_default_fits_even_where_the_estimate_is_not_monotonic(native_case, monkeypatch):
     # With Keep input through output, a smaller reply leaves room for a passage that a
     # larger one pushes out, so the estimate does not grow steadily with the budget:

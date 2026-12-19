@@ -100,6 +100,8 @@ export type Mode = "with_without" | "model_only";
 export interface PromptRequest {
   search_id: string; selected_chunk_ids: string[]; model: Model; generation: Generation;
   window_policy: WindowPolicy; mode: Mode; confirm_private: boolean;
+  /** Sent when the person left Context policy at its default (server/modellab/knowledge/native.py _prepare). */
+  allow_policy_fallback?: true;
 }
 export type ArmName = "without_passages" | "with_passages";
 export interface SourceCopy { id: string; text: string }
@@ -123,6 +125,8 @@ export interface PromptPreview {
   arms: PromptArm[]; weights_change: false; snapshot_id: string; snapshot_digest: string;
   /** The default reply budget the lab GPT lowered to fit the work limit (server/modellab/knowledge/native.py _prepare), or null. */
   output_lowered_from?: number | null;
+  /** The lab GPT's policy actually used, and the default it replaced when that could not fit, or null. */
+  window_policy?: WindowPolicy; window_policy_changed_from?: WindowPolicy | null;
   search_id: string; search_digest: string; selected_chunk_ids: string[]; source_map: SourceCopy[];
   private: true; privacy_reason: string; digest: string; provider_preview_digest: string | null;
 }

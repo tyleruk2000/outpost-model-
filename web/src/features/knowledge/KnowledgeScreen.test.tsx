@@ -180,6 +180,33 @@ it("lays out Build model input as the saved evidence, then who answers, how, and
   expectEveryControlExplained();
 });
 
+it("lets a small lab GPT keep the newest tokens when the default policy cannot fit, says so, and sends a chosen policy as chosen", async () => {
+  const user = userEvent.setup();
+  const used = { ...preview, window_policy: "take_suffix", window_policy_changed_from: "require_fit",
+    arms: preview.arms.map(arm => ({ ...arm, context: { ...arm.context, capacity: 64, window_policy: "take_suffix" } })) };
+  const net = mount({
+    ["POST " + base + "/models/pin"]: { body: { ...model, revision: digest, architecture: { block_size: 64 } } },
+    ["POST " + base + "/prompt-preview"]: { body: used },
+  }, "/knowledge/searches/" + ids.search);
+  await user.click(await screen.findByRole("button", { name: /Build model input stage/ }));
+  await user.selectOptions(await screen.findByLabelText("Answer model run"), model.run_id);
+  await user.selectOptions(screen.getByLabelText("Answer model saved step"), "0");
+  await user.click(button("Pin answer model"));
+  // Said beside the control, before anything is pressed.
+  expect(screen.getByText(/^Left at this default/)).toHaveTextContent(
+    "Left at this default, the lab keeps the newest tokens instead if the input cannot fit this model, and says so after Preview.");
+  await user.click(button("Preview model input"));
+  const reviewed = await screen.findByRole("region", { name: "Reviewed model input" });
+  expect(reviewed).toHaveTextContent("Keep input through output could not fit: this model reads 64 tokens, fewer than the instructions, question, labels and reply need. The lab used Keep newest tokens when full instead, so the earliest input tokens drop out of the window, and the saved attempt records that policy. Choose a context policy yourself to have it used as chosen.");
+  const previews = () => net.mock.calls.filter(([url, init]) => url === base + "/prompt-preview" && init?.method === "POST");
+  expect(requestBody(previews()[0]?.[1])).toMatchObject({ window_policy: "require_fit", allow_policy_fallback: true });
+  await user.selectOptions(screen.getByLabelText("Context policy"), "require_fit");
+  expect(screen.queryByText(/^Left at this default/)).toBeNull();
+  await user.click(button("Preview model input"));
+  await waitFor(() => expect(previews()).toHaveLength(2));
+  expect(requestBody(previews()[1]?.[1])).not.toHaveProperty("allow_policy_fallback");
+});
+
 it("opens with the encoder chosen in Embeddings ready to pin under Find passages, and says what to prepare first", async () => {
   const user = userEvent.setup();
   const encoder = "b".repeat(12);
