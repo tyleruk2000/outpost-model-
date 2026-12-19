@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { formatValue } from "../../components/chart";
 import { windowStart } from "../../components/format";
 import { Explained } from "../../components/ControlHelp";
@@ -53,6 +54,12 @@ function lookupCell(trace: Trace, name: string, position: number, current: numbe
   return row * columns + current % columns;
 }
 
+const READING_MODES: Record<string, ReadingMode> = { explore: "Explore", inspect: "Inspect" };
+/** The mode named in the address, or Learn for none or one this screen does not have. */
+function readingModeFrom(value: string | null): ReadingMode {
+  return (value !== null && READING_MODES[value]) || "Learn";
+}
+
 export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace; depth: Depth; onPositionChange?: (position: number) => void }) {
   const names = Object.keys(trace.parameters);
   const forward: Record<string, Tensor> = {
@@ -61,12 +68,28 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
     ...(trace.after_probabilities ? { after_probabilities: trace.after_probabilities } : {}),
   };
   const initialParameter = trace.parameters["tok_emb.weight"] ? "tok_emb.weight" : names[0] ?? "";
-  const [mode, setMode] = useState<ReadingMode>("Learn");
+  // The reading mode and the followed position live in the address (?mode=, ?position=) beside the
+  // run and step, so a reload or a shared link reopens the same reading. Switching only changes the
+  // address: the trace is already loaded, and nothing is recalculated.
+  const [params, setParams] = useSearchParams();
+  const mode = readingModeFrom(params.get("mode"));
+  const positionText = params.get("position");
+  const requested = positionText !== null && /^\d+$/.test(positionText) ? Number(positionText) : 0;
+  const position = trace.inputs && requested < trace.inputs.length ? requested : 0;
+  const setMode = useCallback((next: ReadingMode) => setParams(previous => {
+    const address = new URLSearchParams(previous);
+    if (next === "Learn") address.delete("mode"); else address.set("mode", next.toLowerCase());
+    return address;
+  }, { replace: true }), [setParams]);
+  const changePosition = useCallback((next: number) => setParams(previous => {
+    const address = new URLSearchParams(previous);
+    if (next === 0) address.delete("position"); else address.set("position", String(next));
+    return address;
+  }, { replace: true }), [setParams]);
   const [lesson, setLesson] = useState<{ chapter: number; array?: string }>({ chapter: 0 });
   const { chapter } = lesson;
   const [feature, setFeature] = useState(0), [keyPosition, setKeyPosition] = useState(0);
   const [pin, setPin] = useState<{position:number; label:string; facts:string} | null>(null);
-  const [position, changePosition] = useState(0);
   const example = useRef<HTMLDivElement>(null);
   const focusPosition = useRef(false);
   useEffect(() => { onPositionChange?.(position); }, [position, onPositionChange]);
@@ -81,7 +104,7 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
   const [node, setNode] = useState<NodeId | null>(initialParameter === "tok_emb.weight" ? "token" : initialParameter === "pos_emb.weight" ? "position" : null);
   const [parameterName, setParameterName] = useState(initialParameter);
   const [activation, setActivation] = useState(Object.keys(forward)[0] ?? "");
-  const [cell, setCell] = useState(() => lookupCell(trace, initialParameter, 0, 0) ?? 0);
+  const [cell, setCell] = useState(() => lookupCell(trace, initialParameter, position, 0) ?? 0);
   const inspector = useRef<HTMLElement>(null);
   const focusInspector = useRef(false);
   const hasExample = !!(trace.inputs && trace.targets);

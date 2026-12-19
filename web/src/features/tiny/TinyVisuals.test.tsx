@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
+import { useLocation } from "react-router";
 import { renderWithApp } from "../../test/render";
 import { expectEveryControlExplained } from "../../test/explained";
 import { TinyEvidence } from "./TinyEvidence";
@@ -229,4 +230,27 @@ it("pins a prediction with each ID's token, a rounded chance and short revisions
   expect(pinned).toHaveTextContent("Before revision eeeeee. Saved revision ffffff.");
   expect(pinned).not.toHaveTextContent("0123456789abcdef");
   expect(pinned).not.toHaveTextContent("876543211");
+});
+
+it("keeps the reading mode and the followed position in the address, so a reload or a shared link returns to them", () => {
+  function Address() { return <output data-testid="address">{useLocation().search}</output>; }
+  const first = renderWithApp(<><TinyEvidence trace={captured} depth="Beginner" /><Address /></>, { path: "/tiny-laboratory?run=tiny&step=1" });
+  expect(screen.getByRole("button", { name: "Learn" })).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(screen.getByRole("button", { name: "Explore" }));
+  expect(screen.getByTestId("address")).toHaveTextContent("?run=tiny&step=1&mode=explore");
+  fireEvent.click(screen.getByRole("button", { name: "Learn" }));
+  expect(screen.getByTestId("address").textContent).toBe("?run=tiny&step=1");
+  first.unmount();
+  renderWithApp(<><TinyEvidence trace={captured} depth="Beginner" /><Address /></>, { path: "/tiny-laboratory?run=tiny&step=1&mode=inspect&position=1" });
+  expect(screen.getByRole("button", { name: "Inspect" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("region", { name: "Inspect complete arrays" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Learn" }));
+  expect(screen.getByTestId("address").textContent).toBe("?run=tiny&step=1&position=1");
+  expect(screen.getByText(/We follow position 1\./)).toBeVisible();
+});
+
+it("ignores a mode or position in the address that this trace cannot show", () => {
+  renderWithApp(<TinyEvidence trace={captured} depth="Beginner" />, { path: "/tiny-laboratory?mode=wrong&position=9" });
+  expect(screen.getByRole("button", { name: "Learn" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText(/We follow position 0\./)).toBeVisible();
 });

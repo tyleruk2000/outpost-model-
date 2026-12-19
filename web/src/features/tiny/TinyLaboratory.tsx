@@ -361,6 +361,7 @@ export default function TinyLaboratory() {
     const next = new URLSearchParams(previous);
     if (value) next.set("run", value); else next.delete("run");
     next.delete("step");
+    next.delete("position");
     return next;
   }, {replace: true});
   // The chosen saved step joins the run in the address, so a reload keeps the learner's place.
@@ -369,6 +370,8 @@ export default function TinyLaboratory() {
   const setStep = useCallback((value: number | null) => setParams(previous => {
     const next = new URLSearchParams(previous);
     if (value === null) next.delete("step"); else next.set("step", String(value));
+    // Another saved step is another example, so the followed position starts again.
+    if (next.get("step") !== previous.get("step")) next.delete("position");
     return next;
   }, {replace: true}), [setParams]);
   const [depth, setDepth] = useState<Depth>("Beginner");
