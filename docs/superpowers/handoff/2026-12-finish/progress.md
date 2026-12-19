@@ -25,8 +25,10 @@ taken for them are listed below so they can be reversed.
 - **GitHub:** the push of 5572a4db (18 December, before this run's work) failed its
   Server job on one timing test, fixed in 08b5521f. The push of 08a807e7 (19 December,
   ten merges) passed all three jobs (run 50419029131), the first green run on Linux
-  since 7 December. For the push of this final
-  state, look there.
+  since 7 December. The push of e85b12d0 (eleven merges) then failed End to end on one
+  test, `ngram.spec.ts`: after a saved count model was deleted, focus was on nothing. That
+  is a race the slower runner exposed, fixed in the commit after this ledger entry was
+  first written (see "Not reviewed" below). For the pushes after that, look there.
 - **Last full gate runs on the owner's Mac, 19 December 2026, at fc5efe27:**
   server 6,739 passed, 38 skipped (4 minutes 36 seconds); web 2,939 passed in 239 files,
   typecheck and build passed; end to end 191 tests, 181 passed and 10 skipped without
@@ -80,7 +82,11 @@ in the repository; the counts and what was left are in `docs/CURRENT-STATE.md`,
   allowlist reason); e3fd5490 (nine tests that compared the metrics route's whole reply
   now state what the run reported saving); 909f3532 (a test-only variable described;
   the Chat context spec counts the walkthrough's one read of the tokeniser's vocabulary
-  separately, a judgement that the read is wanted). 055cf70b (Outpost chat no longer asks for a deleted case set) was
+  separately, a judgement that the read is wanted); and the N-gram lab's focus after a
+  deletion (`NgramLab.tsx`: the saved-model choice takes focus once the deleted model
+  has left the screen, not on the next frame). That last fix could not be made to fail
+  first in the unit harness, which redraws in one step; the end-to-end spec passed three
+  times on the Mac after it. 055cf70b (Outpost chat no longer asks for a deleted case set) was
   read by the data-screens reviewer, who kept it in place of the branch's own fix.
 - **Every reviewer's own fix commits** (the "Second review" column above). Each was
   written test-first and its tests pass, but no third agent read them.

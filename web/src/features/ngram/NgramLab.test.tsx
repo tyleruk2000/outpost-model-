@@ -84,6 +84,25 @@ it("reads metadata only on entry and selection, names a damaged file, reloads it
   expect(deleted).toBe(true);
   await waitFor(() => expect(select).toHaveFocus());
 });
+it("keeps focus on the saved-model choice once a deletion has settled", async () => {
+  // On a slow shared runner the deletion question took focus for its closing line after the
+  // choice had it, and was then removed with the model, leaving focus on nothing. This harness
+  // redraws in one step, so it checks the settled state; the end-to-end n-gram spec checks the browser.
+  let deleted = false;
+  mount({ [base]: () => ({ body: { models: deleted ? [model] : [model, damaged], limits } }),
+    ["/api/deletions/ngram-model/" + other]: { body: { items: [{ id: other, kind: "n-gram model", name: "Saved n-gram model (its header could not be read)",
+      path: `ngram/${other}.json`, files: 1, bytes: 15 }], files: 1, bytes: 15, used_by: [], working: null, token: "1.n", finished: [] } },
+    ["POST /api/deletions/ngram-model/" + other]: () => { deleted = true; return { body: { deleted: [], files: 1, bytes: 15 } }; } });
+  const select = await screen.findByLabelText("Saved model");
+  await userEvent.selectOptions(select, other);
+  await userEvent.click(button("Delete model"));
+  await userEvent.click(button("Confirm deletion"));
+  expect(await screen.findByText("Saved model deleted.")).toBeVisible();
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Delete model" })).toBeNull());
+  await waitFor(() => expect(select).toHaveFocus());
+  await new Promise(resolve => setTimeout(resolve, 50));
+  expect(select).toHaveFocus();
+});
 it("looks up an off-chart zero count only when requested, with a retained history and readable arithmetic", async () => {
   const calls: unknown[] = [];
   mount({ ["POST " + path + "/inspect"]: init => { calls.push(getBody(init)); return { body: inspection }; } });

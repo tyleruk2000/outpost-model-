@@ -107,9 +107,18 @@ export function NgramLab() {
   const selected = data?.models.find(m => m.id === modelId);
   const [notice, setNotice] = useState("");
   const select = (id: string) => { setNotice(""); void navigate(id ? "/ngram/" + encodeURIComponent(id) : "/ngram"); };
+  // After a deletion the choice takes focus once the deleted model has left the screen, not on
+  // the next frame: the deletion question focuses its own closing line when it redraws, and is
+  // then removed with the model, which on a slow machine left focus on nothing.
+  const focusAfterRemoval = useRef(false);
+  useEffect(() => {
+    if (!focusAfterRemoval.current || modelId) return;
+    focusAfterRemoval.current = false;
+    picker.current?.focus();
+  });
   const removed = () => {
+    focusAfterRemoval.current = true;
     select(""); setNotice("Saved model deleted."); void catalogue.refetch();
-    requestAnimationFrame(() => picker.current?.focus());
   };
   const saved = async (id: string) => {
     await catalogue.refetch();
