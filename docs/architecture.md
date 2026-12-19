@@ -452,15 +452,13 @@ The essentials of the main requests and answers:
   `{role: "you" | "model", text}` ending with yours. Native Chat offers optional
   `inspect_reply` for the revision and draw evidence and `measure_inference` for
   process-scoped measurements. Both are off by default at the API.
-- On the lab's own GPT both keep to the 600 million estimated multiply-add limit
-  (`MAX_MACS`), estimated before the stream as the sampler runs (`step_macs`).
-  `POST /api/generate` refuses a request over it with HTTP 413 and
-  `generation_work_limit`, whose hint says how many new tokens fit. `POST /api/chat`
-  lowers `max_new_tokens` to the most that fit and reports `max_new_tokens`,
-  `output_lowered_from` and `estimated_multiply_adds` in its first event; it refuses
-  with the same code only when not one token fits, or when a `forced` step would
-  fall past the lowered limit. `POST /v1/chat/completions` and
-  `POST /api/courses/chat-reply` do not apply the limit.
+- On the lab's own GPT, `POST /api/generate` keeps to the 600 million estimated
+  multiply-add limit (`MAX_MACS`), estimated before the stream as the sampler runs
+  (`step_macs`), and refuses a request over it with HTTP 413 and
+  `generation_work_limit`, whose hint says how many new tokens fit. `POST /api/chat`,
+  `POST /v1/chat/completions` and `POST /api/courses/chat-reply` do not apply the
+  limit: a chat reply's maximum is a ceiling that ends at its first line break, and a
+  long conversation would otherwise stop working on larger models.
 - **`POST /api/chat/inspect-token`** checks `run_id`, `step`, `revision`, the exact
   retained `ids` and current `confirm_private` before returning a reconstruction.
   **`POST /api/chat/check-point`** checks the same inputs and returns decoded
@@ -502,9 +500,8 @@ every 15 seconds when nothing happens:
 `text/event-stream`: one event per generated token (`index`, `token`, `candidates`, `ms`,
 `cache_used`, `computed_positions`, `reused_positions`), then
 `{"done": true, "text", "total_ms"}`. Raw generation also records whether the
-model was ablated. Chat’s first event contains the script, IDs, segments,
-initial context window and the reply limit used (`max_new_tokens`,
-`output_lowered_from`, `estimated_multiply_adds`). Each Chat token includes the `reply_prefix`, decoded
+model was ablated. Chat’s first event contains the script, IDs, segments and
+initial context window. Each Chat token includes the `reply_prefix`, decoded
 by the tokeniser from all generated IDs so far and formatted as the displayed
 reply. Incomplete UTF-8 uses a replacement character until another ID completes
 it. The final event includes the reply IDs. Chat ends at a newline if one is

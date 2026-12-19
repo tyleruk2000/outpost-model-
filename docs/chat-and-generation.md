@@ -41,20 +41,18 @@ budget can stop a reply even if most of the context window is free. A longer
 reply can keep writing while the window slides. One limit controls work for a
 reply and the other controls how much goes into each prediction.
 
-On the lab's own GPT one request may also need at most **600 million estimated
-multiply-adds**, the limit the microscope, Runs scoring and the Knowledge lab
-already keep to. The server estimates a request before the model writes anything,
-step by step as the sampler will run it (`server/modellab/inspect/model_prompt_forward.py`
+On the lab's own GPT, `POST /api/generate` (Explore and the lessons that have a model
+write) keeps to a second limit: one request may need at most **600 million estimated
+multiply-adds**, the limit the microscope, Runs scoring and the Knowledge lab already
+keep to. The server estimates a request before the model writes anything, step by step
+as the sampler will run it (`server/modellab/inspect/model_prompt_forward.py`
 `step_macs`): while the text fits the context and the key-value cache is on, a step
 runs only its new token; without the cache, with parts switched off, or once the text
-is longer than the context, every step runs the whole window. So a long conversation
-on a large model costs far more per token than a short one. Chat treats its maximum as
-a ceiling: when the reply would pass the limit, the server lowers the maximum to the
-most tokens that fit, and the transcript says so under the reply. When not even one
-token fits, Chat refuses the reply; a new conversation, a shorter message or a smaller
-model helps. `POST /api/generate` (Explore and the lessons that have a model write)
-asks for an exact number of tokens, so it refuses a request over the limit and says
-how many tokens would fit. Models of other kinds are not estimated.
+is longer than the context, every step runs the whole window. A request over the limit
+is refused before it starts, and the message says how many tokens would fit. Chat keeps
+to no such limit: its maximum is only a ceiling, since a reply ends at its first line
+break, and a long conversation would otherwise stop working on larger models, so a long
+reply is slower instead. Models of other kinds are not estimated.
 
 Open **Explore context** beside the conversation to inspect the selected reply.
 Its exact script shows what the app assembled before generation. Its token view
