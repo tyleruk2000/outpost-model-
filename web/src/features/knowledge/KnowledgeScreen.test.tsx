@@ -157,6 +157,29 @@ it("says why a passage must fit a small answer model's window as soon as the mod
     "With a character tokeniser one token is one character, so the passage, the question and the labels around them must fit in 64 characters. Prepare with “Use short passages for small models”, set Top passages to 1, keep the question to a few words and choose Keep newest tokens when full.");
 });
 
+it("lays out Build model input as the saved evidence, then who answers, how, and check and generate (lab-12e item 8)", async () => {
+  const user = userEvent.setup();
+  mount({}, "/knowledge/searches/" + ids.search);
+  await user.click(await screen.findByRole("button", { name: /Build model input stage/ }));
+  const panel = screen.getByRole("heading", { name: "Build model input", level: 2 }).closest("section")!;
+  const evidence = within(panel).getByRole("group", { name: "What this input starts from" });
+  expect(evidence).toHaveTextContent(search.question);
+  const groups = within(panel).getAllByRole("heading", { level: 3 }).map(heading => heading.textContent);
+  expect(groups).toEqual(["1. Who answers", "2. How it answers", "3. Check and generate"]);
+  const who = within(panel).getByRole("region", { name: "1. Who answers" });
+  expect(within(who).getByLabelText("Answer provider")).toBeInTheDocument();
+  expect(within(who).getByLabelText("Answer model run")).toBeInTheDocument();
+  const how = within(panel).getByRole("region", { name: "2. How it answers" });
+  for (const label of ["Answer experiment", "New token budget", "Context policy", "Temperature", "Sampling top-k", "Seed"])
+    expect(within(how).getByLabelText(label)).toBeInTheDocument();
+  const check = within(panel).getByRole("region", { name: "3. Check and generate" });
+  expect(within(check).getByRole("list", { name: "Preview and generate" })).toBeInTheDocument();
+  // The stage summary already says both inputs share the question; the panel does not repeat it.
+  expect(screen.getAllByText(/puts the same question/)).toHaveLength(1);
+  expect(within(panel).getByText(/Passages are supplied as text/)).toBeVisible();
+  expectEveryControlExplained();
+});
+
 it("opens with the encoder chosen in Embeddings ready to pin under Find passages, and says what to prepare first", async () => {
   const user = userEvent.setup();
   const encoder = "b".repeat(12);

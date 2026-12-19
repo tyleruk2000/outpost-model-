@@ -64,6 +64,7 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
   } : null;
   const firstProblem = problems ? Object.values(problems).find(problem => problem !== null) ?? null : "Waiting for the server's limits on these settings.";
   const ids = { output: useId(), temperature: useId(), topK: useId(), seed: useId(), context: useId() };
+  const groupIds = { who: useId(), how: useId(), check: useId() };
   const requested: PromptRequest | undefined = model && search ? { model, search_id: search.id, selected_chunk_ids: mode === "model_only" ? [] : chosen,
     generation, window_policy: provider === "native" ? policy : "require_fit", mode: mode, confirm_private: consent } : undefined;
   const modelReady = model?.kind === provider && (provider === "native" || connection?.local_only_attested && selected);
@@ -87,12 +88,18 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
   const set = (key: keyof typeof defaults, value: string) => { setSettings(old => ({ ...old, [key]: value })); invalidate(); };
   const agree = (event: ChangeEvent<HTMLInputElement>) => { setConsentKey(event.target.checked ? consentIdentity : ""); invalidate(); };
 
+  // Laid out as the evidence, then three groups in the order a learner uses them (lab-12e item 8).
   return <div className="kb-stack">
     <section className="kb-panel">
       <h2>Build model input</h2>
-      <p>The lab puts the same question and instructions in both inputs and adds chosen passages to the RAG input. Passages are supplied as text. They cannot enable tools or change the sources this app reads.</p>
       {!current && <Empty title="Run a search for this setup first" hint="Both answer methods use the exact question from a saved search." />}
-      {current && search && <p className="kb-wrap"><strong>Saved question</strong> {search.question} · {chosen.length} chosen {chosen.length === 1 ? "passage" : "passages"}</p>}
+      {current && search && <dl className="kb-status kb-wrap" role="group" aria-label="What this input starts from">
+        <div><dt>Saved question</dt><dd>{search.question}</dd></div>
+        <div><dt>Chosen passages</dt><dd>{chosen.length}</dd></div>
+      </dl>}
+      <p className="section__note">Passages are supplied as text. They cannot enable tools or change the sources this app reads.</p>
+      <section className="kb-stack kb-input-group" aria-labelledby={groupIds.who}>
+      <h3 id={groupIds.who}>1. Who answers</h3>
       <Explained id="knowledge.input.provider">
         {control => <label className="kb-single-field">Answer provider<select {...control} value={provider} disabled={locked} onChange={event => {
           setProvider(event.target.value === "ollama" ? "ollama" : "native"); setPrivateModel(false); setCapacity(null); useModel(null);
@@ -137,10 +144,13 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
             "Model-reported context unavailable" : `Model reports ${selected.context_length} context tokens`}. The configured context below is separate.</p>}
         </>}
       </>}
+      </section>
       <form className="kb-stack" onSubmit={event => {
         event.preventDefault();
         if (valid && requested && !locked) { generate.reset(); preview.mutate({ body: requested, revision }); }
       }}>
+        <section className="kb-stack kb-input-group" aria-labelledby={groupIds.how}>
+        <h3 id={groupIds.how}>2. How it answers</h3>
         <fieldset className="kb-fields" disabled={locked}>
           <Explained id="knowledge.input.mode">
             {control => <label>Answer experiment<select {...control} value={mode} onChange={event => {
@@ -199,6 +209,9 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
               <p className="section__note">At temperature 0 (or anything below {greedyBelow}) the lab GPT always takes the likeliest token, so the seed changes nothing. Raise the temperature to see different seeds give different answers.</p>}
           </fieldset>
         </details>
+        </section>
+        <section className="kb-stack kb-input-group" aria-labelledby={groupIds.check}>
+        <h3 id={groupIds.check}>3. Check and generate</h3>
         {needsConsent && (provider === "ollama" ? <Explained id="knowledge.input.consent_ollama">
           {control => <label className="kb-check"><input {...control} type="checkbox" disabled={locked} checked={consent} onChange={agree} />
             I agree to send the question and selected passages to this local Ollama service when I generate.</label>}
@@ -229,6 +242,7 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
               "Preview this input first."}</p>}
           </li>
         </ol>
+        </section>
       </form>
       {preview.isPending && <Loading label="Checking the exact model input" />}
       {generate.isPending && <Loading label="Starting generation" />}
