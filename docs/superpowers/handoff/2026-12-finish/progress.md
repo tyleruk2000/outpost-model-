@@ -34,7 +34,8 @@ taken for them are listed below so they can be reversed.
   one test (run 50432550881): after a document snapshot was deleted from its own address,
   the Knowledge lab drew the line saying what went twice, once on the page being left
   and once on the page arrived at, and the test held the first while focus was on the
-  second. Fixed in the commit after it (see "Not reviewed" below).
+  second. Fixed in bb7fef28 (see "Not reviewed" below), whose push passed all three
+  jobs (run 50467182092).
 - **Last full gate runs on the owner's Mac, 19 December 2026, at fc5efe27:**
   server 6,739 passed, 38 skipped (4 minutes 36 seconds); web 2,939 passed in 239 files
   (2,940 with the N-gram focus test added after that run),
@@ -183,8 +184,10 @@ Items 1 to 8 of the list of 7 December below still stand. Added by this run:
     not, as before)?
 14. **Should the 600-million multiply-add limit also apply to `/api/chat` and
     `/api/generate`** on the lab's own runs?
-15. **Install Playwright's pinned browser on the Mac, or move the pin** to the installed
-    one.
+15. **Playwright's pinned browser:** answered on 19 December ("install the pinned
+    browser"); build 1243 is installed on the Mac and local end-to-end runs need no
+    temporary config. The owner also answered items 12 ("token everywhere"), 13 ("check
+    and refuse") and 14 ("yes, same limit") that day; that work is recorded when merged.
 16. **Close the teaching epics?** lab-sf8, lab-sf8.2, lab-sf8.12, lab-sf8.13,
     lab-sf8.13.10, lab-sf8.13.10.2, lab-3uy, lab-djc, lab-lsz and lab-g3c each ask for
     the owner's own reading of the screens ("comprehension feedback"). Three review
