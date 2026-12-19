@@ -48,6 +48,12 @@ function FolderFields({ network, roots, extensions, setExtensions, onReady }: {
   const canAdd = /^\.[a-z0-9_+-]{1,16}$/.test(normalised) && !extensions.includes(normalised);
   const removeExtension = useExplained("datasets.source.remove_extension", "action");
   const addExtension = () => { if (canAdd) { setExtensions([...extensions, normalised]); setExtra(""); } };
+  const [column, setColumn] = useState("");
+  const inside = [
+    ...(extensions.length ? [`${formatCount(extensions.length)} extra file ${extensions.length === 1 ? "type" : "types"}`] : []),
+    ...(column ? [`column “${column}”`] : []),
+    ...(extra.trim() ? [`“${extra.trim()}” typed, not added`] : []),
+  ];
   return <>
     <Explained id="datasets.source.location">
       {control => <label className="field"><span className="field__label">Source location</span>
@@ -99,9 +105,12 @@ function FolderFields({ network, roots, extensions, setExtensions, onReady }: {
       The lab reads Markdown, plain text, HTML, PDF, EPUB, DOCX, ODT, Org, reStructuredText, TeX, and the tables CSV, JSON lines, JSON and Parquet under this folder.
     </p>
     {/* Optional depth (lab-12e item 8): most folders need neither, so they wait one step away. */}
-    <details className="source-more">
-      <summary>More file types and a table column{extensions.length > 0 &&
-        ` (${formatCount(extensions.length)} extra file ${extensions.length === 1 ? "type" : "types"})`}</summary>
+    {/* Closed, the summary still names what is set inside: added types, a column, a type typed but not added. */}
+    <details className="source-more" onInput={event => {
+      const input = event.target;
+      if (input instanceof HTMLInputElement && input.name === "column") setColumn(input.value.trim());
+    }}>
+      <summary>More file types and a table column{inside.length > 0 && ` (${inside.join("; ")})`}</summary>
       <div className="form-panel__form">
     <Explained id="datasets.source.extension">
       {control => <label className="field"><span className="field__label">Extra extension</span>

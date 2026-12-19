@@ -829,6 +829,22 @@ describe("A compact new-dataset form (lab-12e item 8)", () => {
     ] }]);
   });
 
+  it("names in the closed summary a table column chosen and an extension typed but not added", async () => {
+    const user = userEvent.setup();
+    open();
+    await screen.findByDisplayValue("/home/me/outpost/docs");
+    const more = screen.getByText(/^More file types and a table column/, { selector: "summary" });
+    await user.click(more);
+    await user.type(screen.getByLabelText("CSV column or JSON-lines field (optional)"), "body");
+    await user.type(screen.getByLabelText("Extra extension"), ".py");
+    await user.click(more);
+    expect(more.closest("details")).not.toHaveAttribute("open");
+    expect(more).toHaveTextContent("More file types and a table column (column “body”; “.py” typed, not added)");
+    await user.click(more);
+    await user.click(button("Add extension"));
+    expect(more).toHaveTextContent("More file types and a table column (1 extra file type; column “body”)");
+  });
+
   it("shows the draft list before the name and settings, so what was added comes first", async () => {
     open();
     const draft = screen.getByRole("heading", { name: "Sources in reading order" });
