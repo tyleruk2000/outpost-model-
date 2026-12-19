@@ -4,7 +4,7 @@ import { FIRST_USE_TERMS } from "../content/firstUseTerms";
 import { Link } from "react-router";
 import { learningSteps, type LearningStep, type LearningTopic } from "../content/learning";
 import "./LearningGuide.css";
-import { LearningFlow } from "./LearningFlow";
+import { LearningFlow, type FlowStep } from "./LearningFlow";
 import { firstActions, introductions, learningFlows } from "../content/learningFlows";
 import { guideForScreen } from "../features/guides/guideSlugs";
 
@@ -37,12 +37,13 @@ const GUIDE_TERMS = FIRST_USE_TERMS.flatMap(({ term, words }) => words.map(word 
 export function LearningGuide({ topic }: { topic: LearningTopic }) {
   const guide: LearningStep = learningSteps[topic];
   const title = useId();
+  const flow: readonly FlowStep[] | undefined = (learningFlows as Partial<Record<LearningTopic, readonly FlowStep[]>>)[topic];
   const overview = <div className="learning-guide__overview">
     <div className="learning-guide__intro">
       <h2 id={title}>{guide.title}</h2>
       <p><GlossedText text={introductions[topic] ?? guide.what} terms={GUIDE_TERMS} /></p>
     </div>
-    <LearningFlow label="Follow the steps" steps={learningFlows[topic]} />
+    {flow && <LearningFlow label="Follow the steps" steps={flow} />}
   </div>;
   const action = <p className="learning-guide__action"><strong>Try this first.</strong> <GlossedText text={firstActions[topic]} terms={GUIDE_TERMS} /></p>;
   const example = <div className="learning-guide__detail">

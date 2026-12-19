@@ -74,6 +74,14 @@ describe("Map", () => {
     expect(screen.queryByText(/check mark shows/)).not.toBeInTheDocument();
   });
 
+  it.each(["/map", "/map?view=patterns"])("draws no box row of page vocabulary above the real diagram or table on %s", path => {
+    // The layer diagram and the pattern table below are the pictures; a "Question → Application
+    // → Response" or "Choose → Read → Open" row only repeated their words.
+    renderWithApp(<MapScreen />, { path });
+    expect(screen.queryByRole("figure", { name: "Follow the steps" })).not.toBeInTheDocument();
+    expect(screen.getByText(/Try this first\./)).toBeVisible();
+  });
+
   it("offers the two model jobs from the Models layer", () => {
     renderWithApp(<MapScreen />);
     const detail = within(screen.getByRole("region", { name: "Models" }));
