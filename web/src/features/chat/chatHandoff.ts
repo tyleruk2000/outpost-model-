@@ -214,7 +214,7 @@ export function openChatHandoff({ runId, step, turns, selected, consent, destina
   destination?: ChatDestination; imported?: boolean;
 }): { key: string } | { error: string } {
   const chosen = turns[selected.turn];
-  if (chosen?.role !== "model" || !chosen.reply.steps[selected.step]) return { error: "There is no recorded choice for this piece." };
+  if (chosen?.role !== "model" || !chosen.reply.steps[selected.step]) return { error: "There is no recorded choice for this token." };
   const copied = copyTranscript(turns, selected.turn);
   if (!copied) return { error: "This conversation is too large to keep for a microscope visit. A shorter conversation will fit." };
   const turn = copied[selected.turn];

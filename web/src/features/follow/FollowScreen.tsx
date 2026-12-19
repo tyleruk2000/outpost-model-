@@ -195,7 +195,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
     });
   }
   async function generate(value: Lesson) {
-    await action("Generating three pieces from the named saved model", async signal => {
+    await action("Generating three tokens from the named saved model", async signal => {
       const result = await generatePrompt(value.observation.selection, {
         input: { kind: "ids", ids: value.targets.rows[value.row]!.inputs, tokeniser_sha256: value.targets.tokeniser.sha256 },
         settings: { mode: "greedy", steps: 3 }, window_policy: "require_fit",
@@ -231,7 +231,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
   const captureAvailable = !!lesson && lesson.stage >= 6 && lesson.stage <= 16 && !captureUnavailable;
   return <Page title="Follow one example" lede="Keep the same real training example in view: where its numbers came from, what each operation does, and what learning changes.">
     {!lesson && <>
-      <p className="follow-intro">You will take one short passage the model practised on and follow it through 18 stages: text becomes token IDs, each ID becomes a list of numbers (a vector), the model scores every possible next piece, the chance it gave the right answer becomes a loss, and one training update changes the weights of a temporary copy. Every number shown is read from your saved model and its training data, or calculated from them.</p>
+      <p className="follow-intro">You will take one short passage the model practised on and follow it through 18 stages: text becomes token IDs, each ID becomes a list of numbers (a vector), the model scores every possible next token, the chance it gave the right answer becomes a loss, and one training update changes the weights of a temporary copy. Every number shown is read from your saved model and its training data, or calculated from them.</p>
       <p>Pick a saved model. The lab checks its exact saved file and training inputs. This temporary lesson lasts 15 minutes; reload ends it without deleting your saved models.</p>
       {runs.isPending ? <Loading label="Loading saved models" /> : runs.isError ? <ErrorState error={runs.error} />
         : !runs.data?.some(value => value.kind === "gpt" && savedSteps(value).length) ? <Empty title="No saved model yet" hint="Initialise a tiny model to see its numbers before any training."
@@ -250,14 +250,14 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
               <option value="next_batch">Recreate the next training batch</option>
             </select>
             <p id={`${help}-example-hint`} className="field__help">{mode === "stream_window"
-              ? "Read one stretch of the text used for practice, up to 24 input pieces."
+              ? "Read one stretch of the text used for practice, up to 24 input tokens."
               : "The lab recreates the next batch from the checkpoint’s saved position in training. A batch is a group of passages used for one update. No training starts here."}</p>
             <ControlHelp {...explain.example.help} />
           </div>
           {mode === "stream_window" && <div className="field"><label htmlFor={`${help}-start`}>Start at token</label>
             <input id={`${help}-start`} data-explain="follow.setup.start" aria-describedby={`${explain.start.help.describedId} ${help}-start-hint`} disabled={!!busy} type="number"
               min={0} max={8388608} step={1} required value={offset} onChange={event => setOffset(event.target.value)} />
-            <p id={`${help}-start-hint`} className="field__help">0 starts at the first piece. 1 skips one piece. Each piece can be a letter, word, space or other token.</p>
+            <p id={`${help}-start-hint`} className="field__help">0 starts at the first token. 1 skips one token. Each token can be a letter, word, space or other piece of text.</p>
             <ControlHelp {...explain.start.help} />
           </div>}
           {consent.notice}<button className="button button--primary" data-action="follow.setup.begin" aria-describedby={explain.begin.help.describedId} disabled={!permitted || !!busy}>Follow this example</button>
@@ -293,7 +293,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
         <Explained id="follow.lesson.position">{control => <label>Prediction position <select {...control} disabled={!!busy} value={lesson.position} onChange={event => selectLessonInput({ position: Number(event.target.value) })}>
           {lesson.targets.rows[lesson.row]!.inputs.map((id, i) => {
             const piece = lesson.targets.rows[lesson.row]!.pieces[i];
-            return <option key={i} value={i}>{partNumber(i)} · {piece ? pieceName(piece) : "piece"} · ID {id}</option>;
+            return <option key={i} value={i}>{partNumber(i)} · {piece ? pieceName(piece) : "token"} · ID {id}</option>;
           })}</select></label>}</Explained>
       </div>
       <div className="follow-workspace"><nav aria-label="Follow the data stages"><ol className="follow-stations">
@@ -308,7 +308,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
           <p><strong>What changes? </strong>{current.change}</p>
           {lesson.capture && <p><strong>Displayed recording:</strong> layer {partNumber(lesson.capture.record.probe.layer)}, head {partNumber(lesson.capture.record.probe.head)}, position {partNumber(lesson.capture.record.probe.position)}, weight <code>{lesson.capture.record.probe.name}</code>, row {lesson.capture.record.probe.row}, column {lesson.capture.record.probe.column}. Draft controls below affect only the next capture.</p>}
           {readingMode === "Explore" && lesson.stage !== 5 && <ArchitectureEvidence manifest={lesson.observation.manifest} inputIds={row!.inputs} technical={false} />}
-          {lesson.stage===0 && readingMode==="Learn" && <button className="button" type="button" data-no-explain="navigation" onClick={()=>visit(6)}>Follow this piece into its embedding</button>}
+          {lesson.stage===0 && readingMode==="Learn" && <button className="button" type="button" data-no-explain="navigation" onClick={()=>visit(6)}>Follow this token into its embedding</button>}
           <StageEvidence lesson={readingMode === "Inspect" ? {...lesson, depth:"technical"} : lesson}
             datasetName={dataset.data?.id === lesson.targets.dataset?.id ? dataset.data?.name : undefined} />
           {readingMode === "Learn" && <button className="button" type="button" data-no-explain="view" onClick={() => changeLesson({readingMode:"Inspect"})}>How was this calculated?</button>}
@@ -325,7 +325,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
               onClick={() => void calculate(lesson)}>Calculate this prediction</button>}
             {captureAvailable && <button className="button" disabled={!!busy} data-action="follow.lesson.capture" aria-describedby={`${explain.capture.help.describedId} ${help}-capture`}
               onClick={() => void capture(lesson)}>{lesson.capture ? "Replace recording with selected probe" : "Capture one isolated update"}</button>}
-            {lesson.stage === 17 && <button className="button" disabled={!!busy} data-action="follow.lesson.generate" aria-describedby={explain.generate.help.describedId} onClick={() => void generate(lesson)}>Generate three pieces</button>}
+            {lesson.stage === 17 && <button className="button" disabled={!!busy} data-action="follow.lesson.generate" aria-describedby={explain.generate.help.describedId} onClick={() => void generate(lesson)}>Generate three tokens</button>}
           </div>
           {predictionAvailable && <ControlHelp {...explain.calculate.help} />}
           {captureAvailable && <ControlHelp {...explain.capture.help} />}

@@ -224,7 +224,7 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
     await expect(path.getByRole("combobox", { name: "Calculation", exact: true })).toBeVisible();
     await path.getByRole("button", { name: "Next calculation" }).press("Enter");
     await expect(path.getByRole("combobox", { name: "Calculation", exact: true })).toHaveValue("1");
-    await path.getByRole("button", { name: "Open this piece in Explore", exact: true }).press("Enter");
+    await path.getByRole("button", { name: "Open this token in Explore", exact: true }).press("Enter");
     await expect(page.getByLabel("Exact original message")).toHaveJSProperty("textContent", "  hello  ");
     await expect(page.getByLabel("Exact formatted prompt")).toContainText("hello");
     const originalReply = await page.getByLabel("Exact reply text").textContent();
@@ -239,7 +239,7 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
     expect(new URL(page.url()).searchParams.has("text")).toBe(false);
     expect(new URL(page.url()).searchParams.has("ids")).toBe(false);
     await page.goBack();
-    await expect(page.getByRole("link", { name: "Open this piece in Explore" })).toBeFocused();
+    await expect(page.getByRole("link", { name: "Open this token in Explore" })).toBeFocused();
     await page.getByText("Save reply as JSON", { exact: true }).press("Enter");
     await page.getByRole("checkbox", { name: "I understand this file contains the conversation" }).check();
     const downloading = page.waitForEvent("download");

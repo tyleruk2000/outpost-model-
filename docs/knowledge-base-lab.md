@@ -199,14 +199,14 @@ experiment available.
 ## Compare retrieval methods
 
 **Local base MiniLM** uses the pinned original pretrained model, in a separate
-Python environment. Its WordPiece tokeniser can use several pieces for one word.
+Python environment. Its WordPiece tokeniser can use several tokens for one word.
 Each stretch has at most 256 positions, including two markers. Inspect a
 stretch for the actual token IDs and mask. The search averages the final hidden
 rows wherever the mask is 1 and divides by the length of that mean vector.
 For several stretches, it weights each stretch's unit vector by its content
-piece count, adds them, then normalises again. It saves the 384 coordinates,
+token count, adds them, then normalises again. It saves the 384 coordinates,
 per-stretch means and norms, and exact asset and tokeniser identities.
-An input with no content pieces stays unranked.
+An input with no content tokens stays unranked.
 
 The scratch encoder and MiniLM use different weights, tokenisers, input
 policies and vector widths. Their maps have separate axes. Compare the rank
@@ -365,7 +365,7 @@ does not measure electricity consumption or assign a monetary charge.
 
 | What to inspect | Native GPT | Installed Ollama |
 | --- | --- | --- |
-| Exact prepared input | Full text, saved tokeniser pieces and IDs, included whole passages, omitted passages, and the computed first window. | The chat messages, roles, options and model tag prepared for the daemon. |
+| Exact prepared input | Full text, saved tokeniser tokens and IDs, included whole passages, omitted passages, and the computed first window. | The chat messages, roles, options and model tag prepared for the daemon. |
 | What fits | In `require_fit`, input tokens plus the requested output allowance must fit the saved context. The app tries whole passages in the selected order. If none fits, shorten the selection or use a larger context. | Configured context is a request setting. A model can advertise a different maximum. Returned input count, when present, is the daemon's report. The lab leaves actual fit unverified. |
 | What can be read back | Original output IDs, emitted text and recorded token decision evidence. | Returned text and any separate thinking, stop reason and counters supplied by the runtime. Internal token IDs, weights, probabilities and attention are unavailable here. |
 

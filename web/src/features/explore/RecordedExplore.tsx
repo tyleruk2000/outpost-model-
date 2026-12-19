@@ -70,7 +70,7 @@ function RecordedContinuation({ receipt }: { receipt: ChatHandoff }) {
   const revision = receipt.point.revision;
   return <section className="section recorded-chat" aria-label="Continue from the recorded token">
     <h2 className="section__title">Continue from the recorded token</h2>
-    <p>The continuation starts with the selected piece included in the input. It is a new branch of writing. The saved reply stays above.</p>
+    <p>The continuation starts with the selected token included in the input. It is a new branch of writing. The saved reply stays above.</p>
     {!ids || !revision ? <p>The exact starting input is unavailable.</p>
       : !requested ? <Explained action="explore.recorded.check">
         {control => <div><button {...control} type="button" className="button" onClick={() => setRequested(true)}>Check the starting input</button></div>}
@@ -105,7 +105,7 @@ function Active({ receipt, panel }: { receipt: ChatHandoff; panel: string | null
   return <RecordedChatConsent receipt={receipt} run={run}>
     <RecordedChatEvidence point={point} imported={receipt.imported} actions={<>
       <Link className="button" to={chatReturnPath(receipt.key)} onClick={pause}>Return to recorded reply</Link>
-      <Link className="button" to={microscopeChatPath(receipt.key)} onClick={pause}>Open this piece in the model microscope</Link>
+      <Link className="button" to={microscopeChatPath(receipt.key)} onClick={pause}>Open this token in the model microscope</Link>
       {panel === "playback" ? <Link className="button" to={exploreChatPath(receipt.key)} onClick={pause}>Review recorded details</Link>
         : <Link className="button" to={playbackChatPath(receipt.key)}>Play back this reply</Link>}
       <Link className="button" to="/explore" replace onClick={() => revokeChatHandoff(receipt)}>Leave recorded reply</Link>

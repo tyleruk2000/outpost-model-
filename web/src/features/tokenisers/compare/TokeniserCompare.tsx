@@ -126,7 +126,7 @@ function ComparisonForm({ options, first }: { options: TokeniserInfo[]; first: s
         </label>}
       </Explained>
       <p id={`${id}-limit`} className="section__note">
-        This comparison accepts up to {MAX_CODE_POINTS} code points and {MAX_UTF8_BYTES} UTF-8 bytes to keep both encodings and their piece lists quick to inspect.
+        This comparison accepts up to {MAX_CODE_POINTS} code points and {MAX_UTF8_BYTES} UTF-8 bytes to keep both encodings and their token lists quick to inspect.
       </p>
       <div className="tokeniser-compare__submit">
         <Explained action="tokenisers.compare.run">
@@ -136,7 +136,7 @@ function ComparisonForm({ options, first }: { options: TokeniserInfo[]; first: s
           {formatCount(codePoints)} {codePoints === 1 ? "code point" : "code points"} · {formatCount(bytes)} UTF-8 {bytes === 1 ? "byte" : "bytes"}
         </span>
       </div>
-      {codePoints === 0 && <p className="section__note">Type some text to compare: an empty text has no pieces to cut.</p>}
+      {codePoints === 0 && <p className="section__note">Type some text to compare: an empty text has no tokens to cut.</p>}
       {sameTwice && <p className="tokeniser-compare__invalid">Choose two different tokenisers: the same one twice cuts the text identically on both sides.</p>}
       {!withinLimit && <p className="tokeniser-compare__invalid">Shorten your text to compare.</p>}
       {!validUnicode && <p className="tokeniser-compare__invalid">Use valid Unicode text to compare.</p>}
@@ -161,7 +161,7 @@ export function TokeniserCompare() {
     (entry.type === "char" || entry.type === "word" || entry.type === "bpe")) ?? [];
   return <Page title="Compare saved tokenisers" lede="See how two fitted vocabularies cut the same submitted text."
     actions={<Link className="button" to="/tokenisers">Back to tokenisers</Link>}>
-    <p className="tokeniser-compare__intro">Two tokenisers can cut the same sentence into different pieces, with different ID numbers and a different count of pieces. <strong>To start:</strong> choose two tokenisers, type a short sentence and press Compare. Choosing a piece on one side underlines the pieces on the other side that cover the same part of the text.</p>
+    <p className="tokeniser-compare__intro">Two tokenisers can cut the same sentence into different tokens, with different ID numbers and a different count of tokens. <strong>To start:</strong> choose two tokenisers, type a short sentence and press Compare. Choosing a token on one side underlines the tokens on the other side that cover the same part of the text.</p>
     <p><Link to={guideHref("docs/compare-tokenisers.md")}>Compare from a terminal</Link></p>
     {catalogue.isPending ? <Loading label="Loading saved tokenisers" /> :
       catalogue.isError ? <ErrorState error={catalogue.error} retry={() => void catalogue.refetch()} /> :

@@ -19,7 +19,7 @@ import { OtherTokenisers } from "./OtherTokenisers";
 const methods = [
   { type: "char", why: "Use it to trace spelling in a small model. It reads each character in its own position. Unseen characters use the unknown ID." },
   { type: "word", why: "Known words occupy one position each. Spaces and punctuation stay separate. The unfamiliar spelling heloo uses the unknown token � here." },
-  { type: "bpe", why: "Many language models use pieces smaller than words. Byte-pair joins frequent neighbours to save positions and keeps the bytes it needs to spell new words." },
+  { type: "bpe", why: "Many language models use tokens smaller than words. Byte-pair joins frequent neighbours to save positions and keeps the bytes it needs to spell new words." },
 ] as const;
 
 export interface NewTokeniserFormProps {
@@ -143,7 +143,7 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
                     onChange={() => { setType(method.type); edited(); }} />
                   <strong>{label}</strong>
                 </label>
-                <TokenStrip tokens={pieces} label={`${label} example pieces`} showIds={false}
+                <TokenStrip tokens={pieces} label={`${label} example tokens`} showIds={false}
                   marks={method.type === "word" ? { 2: "unknown" } : undefined} />
                 <p className="choice__help" id={`${titleId}-${method.type}-why`}><strong>{pieces.length} tokens.</strong> {method.why}</p>
               </div>;
@@ -151,7 +151,7 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
           </div>
           <p className="section__note">The example uses three lines of <code>hello</code> followed by <code>help help</code> from the guided lesson. Your tokeniser learns its own vocabulary from the selected dataset’s training split.</p>
         </fieldset>
-        <p className="section__note"><strong>Using a pretrained model?</strong> Keep the tokeniser supplied with it. Its splitting rules and the pieces assigned to its IDs must match the model’s weights.</p>
+        <p className="section__note"><strong>Using a pretrained model?</strong> Keep the tokeniser supplied with it. Its splitting rules and the tokens assigned to its IDs must match the model’s weights.</p>
         <OtherTokenisers />
         {type !== "char" ? (
           <Explained id={type === "word" ? "tokenisers.new.word_vocab_size" : "tokenisers.new.bpe_vocab_size"}>
@@ -165,7 +165,7 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
               <span className="field__help" id={sizeHelpId}>
                 {type === "bpe"
                   ? `Choose ${formatCount(limits.min)} to ${formatCount(limits.max)} entries. The 256 bytes come first, plus one entry per learned merge. Fitting may stop sooner if no pair occurs twice.`
-                  : `Choose ${formatCount(limits.min)} to ${formatCount(limits.max)} entries, including the unknown ID. The remaining entries go to the most frequent eligible pieces from the fitting text.`}
+                  : `Choose ${formatCount(limits.min)} to ${formatCount(limits.max)} entries, including the unknown ID. The remaining entries go to the most frequent eligible tokens from the fitting text.`}
               </span>
             </div>}
           </Explained>

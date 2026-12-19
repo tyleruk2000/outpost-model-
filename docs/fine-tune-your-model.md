@@ -48,13 +48,13 @@ a saved checkpoint in Runs. The latter keeps that exact step selected.
 
 Choose an exact saved model step and a ready dataset. Preparing the preview
 encodes the new text and reads the selected saved identity. It does not update
-weights or generate a reply. Check the input/next-piece pairs, training and
+weights or generate a reply. Check the input/next-token pairs, training and
 validation token counts, and unknown-token count.
 
 Use **Preview new text** to make this preparation. Merely opening the page or
 changing the selectors does not train the model.
 
-![Actual original-dictionary coverage and next-piece IDs before a new child run](screenshots/native-fine-tuning-preview.png)
+![Actual original-dictionary coverage and next-token IDs before a new child run](screenshots/native-fine-tuning-preview.png)
 
 This disposable example has 270 unknown IDs among 2,700 training tokens. The
 table shows the actual original dictionary's unknown token instead of silently
@@ -159,9 +159,9 @@ records is refused. Missing earlier training records mean overlap is unknown.
 
 The dictionary and token IDs stay fixed. Each document ends with the original
 end-of-sequence ID. Windows contain at most 64 positions; adjacent windows share
-one boundary token so next-piece targets are not lost at the boundary. Padding
+one boundary token so next-token targets are not lost at the boundary. Padding
 positions are excluded from the training targets. The displayed input and label
-rows show what the next-piece objective actually uses.
+rows show what the next-token objective actually uses.
 
 This recipe uses CPU FP32, four windows per batch and rank-4 LoRA on the GPT-2
 attention projection named `c_attn`. The original weights stay frozen. Step zero
@@ -191,7 +191,7 @@ committed adapter, optimiser, random state and data position. It keeps the
 original goal, dataset and settings. Selecting an earlier save for comparison
 does not change where Continue resumes. A new dataset requires a new child.
 
-A comparison measures the same held-back next-piece targets in both saves. Its
+A comparison measures the same held-back next-token targets in both saves. Its
 probability table uses the union of the two states' top eight next-token IDs;
 each row compares the same original token. The probability calculation uses
 64-bit softmax on the measured 32-bit scores and stores 32-bit probabilities.
@@ -290,7 +290,7 @@ ability to answer questions.
 The browser example below uses a separate, much smaller authored model with
 3,480 parameters and three updates. Its two loss values are close; the screen
 shows the actual measurements without presenting them as a general improvement
-in writing. The probability rows describe the next piece after the fixed prompt,
+in writing. The probability rows describe the next token after the fixed prompt,
 not a generated answer.
 
 ![Actual saved-state comparison in the isolated local GPT-2 lab](screenshots/local-gpt2-comparison-light.png)

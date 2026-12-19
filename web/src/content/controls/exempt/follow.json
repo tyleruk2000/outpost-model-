@@ -4,7 +4,7 @@
   "reason": "navigation",
   "why": "Moves the lesson to that stage and focuses its heading. It reads, saves and starts nothing."
  },
- "web/src/features/follow/FollowScreen.tsx :: FollowWorkspace :: button :: Follow this piece into its embedding": {
+ "web/src/features/follow/FollowScreen.tsx :: FollowWorkspace :: button :: Follow this token into its embedding": {
   "count": 1,
   "reason": "navigation",
   "why": "Moves the lesson to the embedding stage. It reads, saves and starts nothing."

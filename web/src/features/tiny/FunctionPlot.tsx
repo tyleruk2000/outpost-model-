@@ -20,7 +20,7 @@ export function FunctionPlot({ kind, input, output }: {kind:"loss" | "gelu"; inp
   const bottom = Math.min(0,output,...points.map(p=>p.y)), top = Math.max(output,...points.map(p=>p.y));
   const px = (x:number) => 52 + 276*(x-left)/(right-left);
   const py = (y:number) => 111 - 94*(y-bottom)/(top-bottom || 1);
-  return <figure className="tiny-function"><figcaption id={id}>{loss ? "Loss against the expected piece’s probability" : "GELU for the selected neuron"}</figcaption>
+  return <figure className="tiny-function"><figcaption id={id}>{loss ? "Loss against the expected token’s probability" : "GELU for the selected neuron"}</figcaption>
     <svg viewBox="0 0 350 145" role="img" aria-labelledby={id}>
       <path d="M 52 13 V 111 H 330" fill="none" stroke="var(--ink-2)"/>
       <polyline points={points.map(p=>`${px(p.x)},${py(p.y)}`).join(" ")} fill="none" stroke="var(--ink-2)" strokeWidth="2"/>

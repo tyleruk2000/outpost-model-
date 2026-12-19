@@ -4,7 +4,7 @@
  "web/src/features/datasets/DatasetList.tsx :: DatasetList :: button :: New dataset": { "count": 1, "reason": "disclosure", "why": "Opens the empty new dataset form; nothing is sent until Make dataset." },
  "web/src/features/datasets/DatasetList.tsx :: DatasetList :: button :: Try the built-in sample": { "count": 1, "reason": "disclosure", "why": "Opens the new dataset form with the built-in sample already added; nothing is sent until Make dataset." },
  "web/src/features/datasets/DatasetOrigins.tsx :: VisitedPages :: button :: Show more pages": { "count": 1, "reason": "paging", "why": "Shows 25 more of the visited pages already loaded with the dataset." },
- "web/src/features/datasets/DataViewer.tsx :: PageEncoding :: button :: Read selected source piece": { "count": 1, "reason": "navigation", "why": "Moves focus to the piece inspector, which already shows the chosen piece." },
+ "web/src/features/datasets/DataViewer.tsx :: PageEncoding :: button :: Read selected source token": { "count": 1, "reason": "navigation", "why": "Moves focus to the token inspector, which already shows the chosen token." },
  "web/src/features/datasets/DataViewer.tsx :: SplitPages :: button :: Previous page": { "count": 1, "reason": "paging", "why": "Reads the previous 512-character page of the same split from the lab's server; read only." },
  "web/src/features/datasets/DataViewer.tsx :: SplitPages :: button :: Next page": { "count": 1, "reason": "paging", "why": "Reads the next 512-character page of the same split from the lab's server; read only." },
  "web/src/features/datasets/DataViewer.tsx :: SplitPages :: button :: Back to first page": { "count": 1, "reason": "paging", "why": "Reads the first page of the split again after an error; read only." },

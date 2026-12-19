@@ -181,7 +181,7 @@ it("starts a captured update at the text and keeps the selected occurrence and p
   fireEvent.click(screen.getByRole("button",{name:"Position 0, token 0"}));
   for (const name of ["Explore","Inspect","Learn"]) fireEvent.click(screen.getByRole("button",{name}));
   expect(screen.getByLabelText("Pinned Tiny reading")).toHaveTextContent("position 1");
-  expect(screen.getByLabelText("Selected piece")).toHaveTextContent("a");
+  expect(screen.getByLabelText("Selected token")).toHaveTextContent("a");
 });
 
 it.each([

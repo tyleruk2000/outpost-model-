@@ -116,7 +116,7 @@ export const assistantCourse = {
                 reveal: { kind: "system-change", before: "Answer in one short sentence.", after: "You are a careful guide.", message: "Where is the torch?" },
                 options: [
                   { text: "Only the system line's tokens; the rest keep their IDs", right: true, why: "The lab encodes each line of the script on its own, so the message's tokens do not depend on the line above them; they only move to a new place." },
-                  { text: "Every token's ID changes", right: false, why: "An ID names a piece of text in the tokeniser's vocabulary; the same piece gets the same ID wherever it stands." },
+                  { text: "Every token's ID changes", right: false, why: "An ID names a piece of text in the tokeniser's vocabulary; the same token gets the same ID wherever it stands." },
                   { text: "None: the system line is not part of what the model reads", right: false, why: "It is: the system line is text at the start of the script, read like any other." },
                 ],
                 afterwards: "A system line is just more text in front of the conversation: the model reads it, and it takes up part of the context, but nothing makes the model obey it.",

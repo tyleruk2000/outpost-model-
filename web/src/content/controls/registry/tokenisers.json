@@ -21,7 +21,7 @@
   "tokenisers.new.type": {
    "kind": "setting",
    "label": "Tokeniser type",
-   "short": "Chooses how text is cut into numbered pieces: one ID per character, one per whole word or separator, or byte pieces joined by learnt merge rules.",
+   "short": "Chooses how text is cut into numbered tokens: one ID per character, one per whole word or separator, or byte tokens joined by learnt merge rules.",
    "choices": [
     [
      "Character",
@@ -29,7 +29,7 @@
     ],
     [
      "Whole-word",
-     "Keeps the most frequent words, spaces and punctuation pieces up to the maximum size (ID 0 is the unknown token). Any word not kept becomes ID 0 when text is encoded."
+     "Keeps the most frequent words, spaces and punctuation tokens up to the maximum size (ID 0 is the unknown token). Any word not kept becomes ID 0 when text is encoded."
     ],
     [
      "Byte-pair",
@@ -50,8 +50,8 @@
    "kind": "setting",
    "label": "Vocabulary size",
    "short": "The number of byte-pair entries to fit: the 256 byte values plus one learnt merge rule for each entry above 256.",
-   "up": "More merges: frequent words and word parts become single pieces, so the same text takes fewer tokens. Fitting counts pairs once per merge, so it takes longer. Each vocabulary entry becomes one row of a GPT's token embedding and one output score at every prediction, so a model trained with this tokeniser has more weights and more scores to compute (server/modellab/model/gpt.py).",
-   "down": "Fewer merges: more text is spelt out in short pieces or single bytes, so the same text takes more tokens, and a model sees less text in each context window.",
+   "up": "More merges: frequent words and word parts become single tokens, so the same text takes fewer tokens. Fitting counts pairs once per merge, so it takes longer. Each vocabulary entry becomes one row of a GPT's token embedding and one output score at every prediction, so a model trained with this tokeniser has more weights and more scores to compute (server/modellab/model/gpt.py).",
+   "down": "Fewer merges: more text is spelt out in short tokens or single bytes, so the same text takes more tokens, and a model sees less text in each context window.",
    "defaultValue": "1,024",
    "defaultWhy": "The server's refusal says \"1,024 suits a small dataset\" (server/modellab/tokenisers/bpe.py check_vocab_size); it gives no measurement for that.",
    "range": "Whole numbers from 257 (one merge) to 8,192. Outside that, or a fraction, the browser stops Make tokeniser with its own message and nothing is sent; the server refuses the same (bpe.py check_vocab_size). Fitting stops early, with fewer entries than asked, when no neighbouring pair occurs at least twice.",
@@ -62,12 +62,12 @@
   "tokenisers.new.word_vocab_size": {
    "kind": "setting",
    "label": "Maximum vocabulary size",
-   "short": "The most whole-word entries to keep, including ID 0 for the unknown token; the rest go to the most frequent pieces in the fitting text.",
+   "short": "The most whole-word entries to keep, including ID 0 for the unknown token; the rest go to the most frequent tokens in the fitting text.",
    "up": "More of the rarer words get their own ID, so fewer words become the unknown token. Each vocabulary entry becomes one row of a GPT's token embedding and one output score at every prediction, so a model trained with this tokeniser has more weights and more scores to compute (server/modellab/model/gpt.py).",
    "down": "More words become the unknown token (ID 0), and that information is lost: decoding shows the replacement character � in their place.",
    "defaultValue": "1,024",
    "defaultWhy": "The code records no reason for this default.",
-   "range": "Whole numbers from 2 (one piece and the unknown ID) to 8,192. Outside that, or a fraction, the browser stops Make tokeniser with its own message and nothing is sent; the server refuses the same (server/modellab/tokenisers/word.py check_vocab_size). If the fitting text has fewer distinct pieces, the vocabulary is smaller. Equal counts are broken by Unicode order.",
+   "range": "Whole numbers from 2 (one token and the unknown ID) to 8,192. Outside that, or a fraction, the browser stops Make tokeniser with its own message and nothing is sent; the server refuses the same (server/modellab/tokenisers/word.py check_vocab_size). If the fitting text has fewer distinct tokens, the vocabulary is smaller. Equal counts are broken by Unicode order.",
    "term": "Whole-word tokeniser",
    "notMeasured": "No experiment measures this setting.",
    "source": "server/modellab/tokenisers/word.py WordTokeniser.fit_with_boundary; server/modellab/tokenisers/store.py create_tokeniser"
@@ -92,9 +92,9 @@
   "tokenisers.detail.text": {
    "kind": "setting",
    "label": "Text to tokenise",
-   "short": "Text to cut into pieces with this saved tokeniser: a quarter of a second after you stop typing, the lab's server encodes it and the page shows each piece with its ID.",
-   "up": "Longer text gives more pieces and a steadier characters-per-token figure. The form and the server set no length limit.",
-   "down": "Shorter text gives fewer pieces; an empty box sends nothing.",
+   "short": "Text to cut into tokens with this saved tokeniser: a quarter of a second after you stop typing, the lab's server encodes it and the page shows each token with its ID.",
+   "up": "Longer text gives more tokens and a steadier characters-per-token figure. The form and the server set no length limit.",
+   "down": "Shorter text gives fewer tokens; an empty box sends nothing.",
    "defaultValue": "The first plain sentence of the dataset's preview, or \"The quick brown fox jumps over the lazy dog.\"",
    "defaultWhy": "The code says it is there \"so it is never blank\", and uses the fixed sentence when the dataset is private, unusable or has no sentence to offer (web/src/features/tokenisers/sampleText.ts, TokeniserDetail.tsx).",
    "range": "Up to 65,536 UTF-8 bytes; the count below the box is in bytes. Longer text is not sent: the box says by how much it is over and shows no tokens, and the server refuses it too (TOKENISER_TEXT in server/modellab/text_limits.py). Typing never refits the tokeniser and never asks a model for anything.",
@@ -137,7 +137,7 @@
    "kind": "setting",
    "label": "Merges used",
    "short": "How many of the saved merge rules, in the order they were learnt, are applied in this page to the text in Try it.",
-   "up": "More rules applied: wherever a rule's pair occurs in your text, two pieces join into one, so the text takes fewer tokens or, if the pair is absent, the same number, up to the tokenisation the saved tokeniser gives.",
+   "up": "More rules applied: wherever a rule's pair occurs in your text, two tokens join into one, so the text takes fewer tokens or, if the pair is absent, the same number, up to the tokenisation the saved tokeniser gives.",
    "down": "Fewer rules: at 0, every byte is its own token, IDs 0 to 255.",
    "defaultValue": "0",
    "defaultWhy": "The code records no reason for this default.",
@@ -174,7 +174,7 @@
   "tokenisers.detail.find_in_split": {
    "kind": "action",
    "label": "Find this text in the current training split",
-   "does": "Asks the lab's server to search the dataset's training split, as it is saved now, for this piece's exact text (case matters) and shows the first part of the matches.",
+   "does": "Asks the lab's server to search the dataset's training split, as it is saved now, for this token's exact text (case matters) and shows the first part of the matches.",
    "undo": "It only reads; nothing is changed.",
    "connectsOut": false,
    "source": "web/src/features/tokenisers/queries.ts originOccurrenceQuery; server/modellab/datasets/search.py"
@@ -189,9 +189,9 @@
   },
   "tokenisers.detail.reload": {
    "kind": "action",
-   "label": "Reload saved pieces",
-   "does": "Clears the chosen piece and reads the tokeniser's vocabulary, merges and the Try it encoding again from the lab's server, after the saved tokeniser changed.",
-   "undo": "It only reads; choose the piece again.",
+   "label": "Reload saved tokens",
+   "does": "Clears the chosen token and reads the tokeniser's vocabulary, merges and the Try it encoding again from the lab's server, after the saved tokeniser changed.",
+   "undo": "It only reads; choose the token again.",
    "connectsOut": false,
    "source": "web/src/features/tokenisers/TokeniserDetail.tsx Workbench"
   },
@@ -202,7 +202,7 @@
    "choices": [
     [
      "Choose a token (click, Enter or Space)",
-     "Shows the matching characters of your text, the saved vocabulary entry for its ID and, for a byte-pair tokeniser, the rule that joined its left and right pieces. It replaces a piece chosen in the saved text or the vocabulary, and adds the button Read selected new-text piece."
+     "Shows the matching characters of your text, the saved vocabulary entry for its ID and, for a byte-pair tokeniser, the rule that joined its left and right tokens. It replaces a token chosen in the saved text or the vocabulary, and adds the button Read selected new-text token."
     ],
     [
      "Arrow keys, Home and End",
@@ -237,7 +237,7 @@
   "tokenisers.compare.b": {
    "kind": "setting",
    "label": "Tokeniser B",
-   "short": "The second saved tokeniser, set beside the first so the two cuts of the same bytes can be compared piece by piece.",
+   "short": "The second saved tokeniser, set beside the first so the two cuts of the same bytes can be compared token by token.",
    "choices": [
     [
      "A ready tokeniser",
@@ -254,9 +254,9 @@
   "tokenisers.compare.text": {
    "kind": "setting",
    "label": "Text to compare",
-   "short": "The exact text both tokenisers encode; the result lines up their pieces by UTF-8 byte range.",
-   "up": "More text gives more pieces to compare, up to the limit.",
-   "down": "Less text gives fewer pieces. Empty text is accepted and gives no pieces.",
+   "short": "The exact text both tokenisers encode; the result lines up their tokens by UTF-8 byte range.",
+   "up": "More text gives more tokens to compare, up to the limit.",
+   "down": "Less text gives fewer tokens. Empty text is accepted and gives no tokens.",
    "defaultValue": "Empty",
    "defaultWhy": "The code records no reason for this default.",
    "range": "From 1 to 120 code points and up to 480 UTF-8 bytes, and valid Unicode. The form disables Compare outside that, and for empty text, saying why; the server accepts empty text but refuses text over the limit (tokeniser_compare_text_too_large) and refuses a request body over 4,096 bytes.",
@@ -267,7 +267,7 @@
   "tokenisers.compare.run": {
    "kind": "action",
    "label": "Compare",
-   "does": "Sends the text and the two choices to the lab's server, which encodes the text with both saved tokenisers and returns their pieces. Only one comparison runs at a time.",
+   "does": "Sends the text and the two choices to the lab's server, which encodes the text with both saved tokenisers and returns their tokens. Only one comparison runs at a time.",
    "undo": "It only reads; nothing is saved.",
    "connectsOut": false,
    "source": "web/src/features/tokenisers/compare/compareApi.ts; server/modellab/tokenisers/compare.py"
@@ -282,23 +282,23 @@
   },
   "tokenisers.compare.piece": {
    "kind": "setting",
-   "label": "Pieces from tokeniser",
-   "short": "Chooses one piece from tokeniser A or B, shows its ID and input bytes, and underlines the other tokeniser's pieces that touch the same bytes.",
+   "label": "Tokens from tokeniser",
+   "short": "Chooses one token from tokeniser A or B, shows its ID and input bytes, and underlines the other tokeniser's tokens that touch the same bytes.",
    "choices": [
     [
-     "Choose a piece (click, Enter or Space)",
-     "Shows the piece's ID, input byte span, bytes in hex and text under Selected piece, underlines the other side's pieces that overlap those bytes, and lists both sides' pieces there under Same bytes, different cuts. One piece is chosen at a time across A and B."
+     "Choose a token (click, Enter or Space)",
+     "Shows the token's ID, input byte span, bytes in hex and text under Selected token, underlines the other side's tokens that overlap those bytes, and lists both sides' tokens there under Same bytes, different cuts. One token is chosen at a time across A and B."
     ],
     [
      "Arrow keys, Home and End",
-     "Move between pieces; nothing is chosen until Enter or Space."
+     "Move between tokens; nothing is chosen until Enter or Space."
     ]
    ],
    "defaultValue": "Nothing chosen",
-   "defaultWhy": "The code records no reason for this default. Observed, not a reason: a new comparison is drawn with no piece chosen (web/src/features/tokenisers/compare/CompareResults.tsx CompareResults).",
-   "range": "Every piece of either side's result. Empty input has no pieces, so there is nothing to choose. Choosing sends nothing to the server: the comparison already returned holds the byte spans.",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: a new comparison is drawn with no token chosen (web/src/features/tokenisers/compare/CompareResults.tsx CompareResults).",
+   "range": "Every token of either side's result. Empty input has no tokens, so there is nothing to choose. Choosing sends nothing to the server: the comparison already returned holds the byte spans.",
    "term": null,
-   "noTermReason": "A choice of which piece to inspect; it has no wider name.",
+   "noTermReason": "A choice of which token to inspect; it has no wider name.",
    "notMeasured": "A choice of what to show, not an amount.",
    "source": "web/src/features/tokenisers/compare/CompareResults.tsx CompareResults, ComparedTokeniser, SharedBytes"
   }

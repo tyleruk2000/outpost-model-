@@ -49,7 +49,7 @@ describe("Learn mode of a saved model", () => {
   const example = (title: string) => screen.getByRole("region", { name: `${title} in this save` });
   const chips = (title: string) => within(example(title)).getAllByRole("listitem").map(item => item.textContent);
 
-  it("ties each stage to the selected piece's own numbers", () => {
+  it("ties each stage to the selected token's own numbers", () => {
     const { rerender } = view(observation(), "tokeniser");
     const again = (stage: Parameters<typeof SavedModelLesson>[0]["stage"]) => rerender(<MemoryRouter>
       <SavedModelLesson manifest={manifest} mode="Learn" stage={stage} prompt={observation()} /></MemoryRouter>);
@@ -63,12 +63,12 @@ describe("Learn mode of a saved model", () => {
     again("predictions");
     expect(chips("Predictions")).toEqual(["n60% chance", "a25% chance"]);
     again("loss");
-    expect(chips("Loss")).toEqual(["“n”the real next piece", "0.6the chance it got", "0.51083 nats−ln(0.6), its loss"]);
+    expect(chips("Loss")).toEqual(["“n”the real next token", "0.6the chance it got", "0.51083 nats−ln(0.6), its loss"]);
     again("gradients");
     expect(within(example("Gradients")).getByText(/Your text only reads the weights, so it makes no gradients/)).toBeVisible();
   });
 
-  it("uses the save's own settings when no piece is selected, and offers the prompt inspector", () => {
+  it("uses the save's own settings when no token is selected, and offers the prompt inspector", () => {
     view(undefined, "embeddings");
     expect(chips("Embeddings")).toEqual(["30 × 32token table: one row of 32 numbers per ID", "64 × 32position table: one row per position"]);
     expect(screen.getByRole("link", { name: "Follow your own text through every stage" }))
@@ -77,25 +77,25 @@ describe("Learn mode of a saved model", () => {
 
   it("shows the save's training plan and update for the later stages", () => {
     const { rerender } = view(undefined, "text");
-    expect(chips("Saved text")).toEqual(["4windows of training text per update", "64pieces per window", "120updates in the run's plan"]);
+    expect(chips("Saved text")).toEqual(["4windows of training text per update", "64tokens per window", "120updates in the run's plan"]);
     rerender(<MemoryRouter><SavedModelLesson manifest={manifest} mode="Learn" stage="update" /></MemoryRouter>);
     expect(chips("Weight update")).toEqual(["0.0003base learning rate", "AdamWthe optimiser", "120 of 120updates done at this save"]);
   });
 
-  it("says when a long input kept only its last pieces", () => {
+  it("says when a long input kept only its last tokens", () => {
     const cropped = observation();
     cropped.input = { ...cropped.input, first: 5, total: 8, inspector_crop: 5 };
     const { rerender } = view(cropped, "text");
-    expect(chips("Saved text")).toEqual(["hen" + "the last 3 of your text's 8 pieces"]);
+    expect(chips("Saved text")).toEqual(["hen" + "the last 3 of your text's 8 tokens"]);
     rerender(<MemoryRouter><SavedModelLesson manifest={manifest} mode="Learn" stage="tokeniser" prompt={cropped} /></MemoryRouter>);
     expect(within(example("Tokeniser")).getByText(
-      "The character tokeniser cut your text into 8 pieces. The model reads the last 3, numbered from 0.")).toBeVisible();
+      "The character tokeniser cut your text into 8 tokens. The model reads the last 3, numbered from 0.")).toBeVisible();
   });
 
-  it("says when the selected piece has no real next piece to score", () => {
+  it("says when the selected token has no real next token to score", () => {
     const last = observation();
     last.input = { ...last.input, position: 2 };
     view(last, "loss");
-    expect(within(example("Loss")).getByText(/Position 2 is the last piece of your text/)).toBeVisible();
+    expect(within(example("Loss")).getByText(/Position 2 is the last token of your text/)).toBeVisible();
   });
 });

@@ -787,7 +787,7 @@ def _capture_state(checked, manifest: Manifest, selected: _Selection) -> None:
     arch, settings = manifest.architecture, manifest.settings
     for name, actual, limit in (
         ("parameters", arch.parameter_count, MAX_PARAMETERS),
-        ("vocabulary pieces", arch.vocab_size, MAX_VOCAB),
+        ("vocabulary tokens", arch.vocab_size, MAX_VOCAB),
         ("layers", arch.n_layer, MAX_LAYERS),
         ("attention heads", arch.n_head, MAX_HEADS),
         ("features", arch.n_embd, MAX_WIDTH),

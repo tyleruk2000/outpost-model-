@@ -19,7 +19,7 @@ export function PipelineShards({ stage }: { stage: ShardsStage }) {
       {example?.ids.length ? (
         <>
           {example.texts === null ? <p>The tokeniser is unavailable. The bytes and ids can still be read.</p> : null}
-          <p className="section__note">These are the first {formatCount(example.ids.length)} IDs read from this file. Each row shows the stored bytes in hexadecimal, the number they represent, and the piece named by that ID in this tokeniser when available.</p>
+          <p className="section__note">These are the first {formatCount(example.ids.length)} IDs read from this file. Each row shows the stored bytes in hexadecimal, the number they represent, and the token named by that ID in this tokeniser when available.</p>
           <TableScroll label={`Stored bytes in ${example.file}`}><table className="data-table pipeline__bytes">
             <caption>Start of <code>{example.file}</code></caption>
             <thead><tr><th scope="col">Bytes (hex)</th><th scope="col">Token id</th><th scope="col">Token text</th></tr></thead>

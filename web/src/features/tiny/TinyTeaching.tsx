@@ -33,18 +33,18 @@ export function LearningStory({ trace, position }: { trace: Trace; position: num
   const highest = choices.length ? choices.indexOf(Math.max(...choices)) : undefined;
   return <section className="tiny-example tiny-story" aria-label="What happened in this learning step">
     <h4>What did the model practise, and what changed?</h4>
-    <p>We follow position {partNumber(position)}. The answer comes from the next piece of the original text. Choose a different input position in Training example to follow that prediction.</p>
+    <p>We follow position {partNumber(position)}. The answer comes from the next token of the original text. Choose a different input position in Training example to follow that prediction.</p>
     <ol className="tiny-story-steps">
-      <li><strong>1 · Read the text so far</strong><span>{trace.inputs.slice(0, position + 1).map((id, i) => <code key={i}>{pieceWords(trace.vocabulary ?? [], id)} </code>)}</span><small>Later pieces are hidden from this prediction.</small></li>
-      <li><strong>2 · Expected next piece</strong><span>{pieceWords(trace.vocabulary ?? [], target)}</span><small>Token ID {target}. This is the answer supplied by the dataset.</small></li>
-      <li><strong>3 · Guess before learning</strong><span>{before === undefined ? "Not recorded" : percentage(before)}</span><small>Probability assigned to that correct next piece. {highest !== undefined && <>Highest-scored piece: {pieceWords(trace.vocabulary ?? [], highest)} ({percentage(choices[highest]!)}). This is a prediction ranking, not a sampled reply.</>}</small></li>
+      <li><strong>1 · Read the text so far</strong><span>{trace.inputs.slice(0, position + 1).map((id, i) => <code key={i}>{pieceWords(trace.vocabulary ?? [], id)} </code>)}</span><small>Later tokens are hidden from this prediction.</small></li>
+      <li><strong>2 · Expected next token</strong><span>{pieceWords(trace.vocabulary ?? [], target)}</span><small>Token ID {target}. This is the answer supplied by the dataset.</small></li>
+      <li><strong>3 · Guess before learning</strong><span>{before === undefined ? "Not recorded" : percentage(before)}</span><small>Probability assigned to that correct next token. {highest !== undefined && <>Highest-scored token: {pieceWords(trace.vocabulary ?? [], highest)} ({percentage(choices[highest]!)}). This is a prediction ranking, not a sampled reply.</>}</small></li>
       <li><strong>4 · Measure the error</strong>
         <span>Position {partNumber(position)} loss {positionLoss === undefined ? "unavailable" : `${rounded(positionLoss)} nats`}</span>
         {trace.loss !== undefined && <span>Batch mean {rounded(trace.loss)} nats over all {trace.targets.length} input {trace.targets.length === 1 ? "position" : "positions"}</span>}
         {before !== undefined && before > 0 && <span>Check by hand: −ln({Number(before.toPrecision(4))}) ≈ {(-Math.log(before)).toFixed(3)}, minus the natural logarithm of the chance in step 3.</span>}
-        <small>The loss grows when the model gives the expected piece a smaller chance. The update uses the average over all input positions.</small>
+        <small>The loss grows when the model gives the expected token a smaller chance. The update uses the average over all input positions.</small>
       </li>
-      <li><strong>5 · Adjust stored numbers</strong><span>{changed >= 0 ? <>{roundedPair(parameter!.before![changed]!, parameter!.after[changed]!).join(" → ")}</> : "Inspect Weights below"}</span><small>{changed >= 0 ? `Token-table row ${tokenRow}, column ${changed % embeddingWidth}: one weight for the selected input piece. This cell is not the only reason predictions change.` : "No change was recorded in this input piece’s embedding row. Other weights can still change."}</small></li>
+      <li><strong>5 · Adjust stored numbers</strong><span>{changed >= 0 ? <>{roundedPair(parameter!.before![changed]!, parameter!.after[changed]!).join(" → ")}</> : "Inspect Weights below"}</span><small>{changed >= 0 ? `Token-table row ${tokenRow}, column ${changed % embeddingWidth}: one weight for the selected input token. This cell is not the only reason predictions change.` : "No change was recorded in this input token’s embedding row. Other weights can still change."}</small></li>
       <li><strong>6 · Try the same text again</strong><span>{after === undefined ? "Not recorded" : percentage(after)}</span><small>Probability of the same correct answer after this update. A single answer can get worse even when the average improves.</small></li>
     </ol>
     <details className="tiny-detail"><summary>Which saved model does this evidence belong to?</summary><p>Before update: <code>{trace.source_revision ?? "Not recorded"}</code>. After update: <code>{trace.revision}</code>. Run: <code>{trace.run_id}</code>.</p></details>
@@ -53,11 +53,11 @@ export function LearningStory({ trace, position }: { trace: Trace; position: num
 }
 
 const explanations: Record<string, [string, string, string]> = {
-  token_embedding: ["Which stored numbers represent this text piece?", "Use the token ID as a row number in the token table.", "Add position information so order is available."],
-  position_embedding: ["Where is this piece in the sequence?", "Look up the learned row for this position, independently of the token’s identity.", "Add it to the token embedding."],
+  token_embedding: ["Which stored numbers represent this text token?", "Use the token ID as a row number in the token table.", "Add position information so order is available."],
+  position_embedding: ["Where is this token in the sequence?", "Look up the learned row for this position, independently of the token’s identity.", "Add it to the token embedding."],
   block_input: ["What enters the Transformer block?", "Add the token and position vectors, one number at a time.", "Normalise these numbers before calculating attention."],
   attention_input: ["What numbers will attention work with?", "Layer normalisation rescales each position’s vector using its mean, variance and learned scale and bias.", "Create queries, keys and values using three learned projections."],
-  queries_keys_values: ["How can this piece gather information from earlier pieces?", "Multiply this position’s normalised vector by learned weights to produce Query, Key and Value vectors.", "Compare a query with the allowed keys, then use the resulting proportions to mix their values."],
+  queries_keys_values: ["How can this token gather information from earlier tokens?", "Multiply this position’s normalised vector by learned weights to produce Query, Key and Value vectors.", "Compare a query with the allowed keys, then use the resulting proportions to mix their values."],
   weighted_values: ["What information did attention gather?", "Multiply each allowed position’s value vector by its attention proportion, then add the vectors.", "Project the mixture back into the block’s working vector."],
   attention_output: ["How does gathered information rejoin the model?", "A learned projection transforms the mixed values.", "Add this result to the vector that entered the block: a residual connection."],
   stream_after_attention: ["What has attention added?", "Add the attention output to the incoming vector, retaining a direct path for the earlier information.", "Normalise before the feed-forward network."],
@@ -67,11 +67,11 @@ const explanations: Record<string, [string, string, string]> = {
   mlp_output: ["What does the feed-forward network return?", "Multiply the GELU outputs by learned weights and add the output bias.", "Add this result to the stream after attention."],
   block_output: ["What leaves this Transformer block?", "Add the feed-forward output to the vector saved after attention.", "The final normalisation prepares these numbers for prediction."],
   final_normalised_stream: ["What numbers are ready to make a prediction?", "Apply the final learned normalisation to the block’s output.", "Compare with the shared token table to score every possible next token."],
-  logits: ["How does the model score possible next pieces?", "Take a weighted sum of the final vector for every vocabulary entry. These raw scores are logits, not probabilities.", "Softmax converts all scores into probabilities that sum to one."],
-  probabilities: ["How likely is each next piece according to this model?", "Softmax exponentiates scores after a numerical stabilisation, then divides each by their total.", "Training compares the correct token’s probability with its target. Generation chooses a token according to its sampling settings."],
+  logits: ["How does the model score possible next tokens?", "Take a weighted sum of the final vector for every vocabulary entry. These raw scores are logits, not probabilities.", "Softmax converts all scores into probabilities that sum to one."],
+  probabilities: ["How likely is each next token according to this model?", "Softmax exponentiates scores after a numerical stabilisation, then divides each by their total.", "Training compares the correct token’s probability with its target. Generation chooses a token according to its sampling settings."],
   after_logits: ["Did the raw scores change after learning?", "Run the same input through the newly updated model and save its scores.", "Convert these scores into probabilities for the before-and-after comparison."],
   after_probabilities: ["Did the same answer become more likely?", "Run the same input after the update and convert its scores to probabilities.", "Compare with the pre-update probabilities; this check does not update weights."],
-  attention: ["Which earlier pieces contribute to each position?", "Compare queries and keys, block future positions, then apply softmax across each row.", "Use these proportions to combine value vectors."],
+  attention: ["Which earlier tokens contribute to each position?", "Compare queries and keys, block future positions, then apply softmax across each row.", "Use these proportions to combine value vectors."],
   scaled_scores: ["How compatible are this query and each key?", "Take their dot product and divide by the square root of the head width.", "Mask future positions before converting scores into attention proportions."],
   excluded: ["Which positions must remain hidden?", "Mark future positions as blocked so the model cannot copy the answer from later text.", "The masked positions receive zero attention."],
 };

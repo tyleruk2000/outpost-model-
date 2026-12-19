@@ -128,7 +128,7 @@ export const followControls = {
     kind: "setting",
     label: "Prediction position",
     short: "Which input token the stages follow: the model predicts the next token from this position. Changing it sets aside the current recording.",
-    choices: [["A position", "Counted from 0, like the position buttons above it and the Microscope, with its piece and input ID. Calculations and the next recording use this position."]],
+    choices: [["A position", "Counted from 0, like the position buttons above it and the Microscope, with its token and input ID. Calculations and the next recording use this position."]],
     defaultValue: "0, the first position",
     defaultWhy: NO_REASON,
     range: "The positions of the chosen row, from 0. A new position moves the current recording to Previous recording, clears the prediction, and resets the layer, head, weight tensor, row and column chosen for the next recording.",
@@ -154,7 +154,7 @@ export const followControls = {
   },
   "follow.lesson.generate": {
     kind: "action",
-    label: "Generate three pieces",
+    label: "Generate three tokens",
     does: "Continues this input by three tokens with the saved weights, always taking the highest-scoring token. The weights do not change.",
     undo: "Nothing to undo: it changes no saved file.",
     connectsOut: false,

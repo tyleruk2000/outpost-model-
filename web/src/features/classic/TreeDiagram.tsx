@@ -3,7 +3,7 @@ import { figure, percent, type TreeNode } from "./api";
 import { formatCount } from "../../components/format";
 
 /** Short names for the five columns, to fit inside a drawn box. */
-export const SHORT_FEATURES = ["pieces since word start", "previous piece's length", "previous starts a word", "previous ends in a letter", "previous ends in punctuation"];
+export const SHORT_FEATURES = ["tokens since word start", "previous token's length", "previous starts a word", "previous ends in a letter", "previous ends in punctuation"];
 /** Columns that are only ever 0 or 1: a cut between them asks "is it 0?". */
 const YES_NO = new Set([2, 3, 4]);
 

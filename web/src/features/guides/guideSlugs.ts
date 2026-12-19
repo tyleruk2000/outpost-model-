@@ -9,7 +9,7 @@ export function guideHref(sourcePath: string, anchor?: string): string {
 
 export const guideForScreen = {
   datasets: guideHref("docs/walkthrough.md", "1-datasets-the-text-to-learn-from"),
-  tokenisers: guideHref("docs/walkthrough.md", "2-tokenisers-cutting-the-text-into-numbered-pieces"),
+  tokenisers: guideHref("docs/walkthrough.md", "2-tokenisers-cutting-the-text-into-numbered-tokens"),
   train: guideHref("docs/walkthrough.md", "3-train-the-models-settings"),
   runs: guideHref("docs/walkthrough.md", "4-runs-watching-it-learn"),
   explore: guideHref("docs/walkthrough.md", "5-explore-inside-one-checkpoint"),

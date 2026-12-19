@@ -186,7 +186,7 @@ FIELDS: list[dict] = [
     ),
     _field(
         "tokeniser_id", "Tokeniser", "text", None, None, None,
-        "How the text is cut into tokens, the pieces the model reads and predicts one at "
+        "How the text is cut into tokens, which the model reads and predicts one at "
         "a time. Its vocabulary size is the number of different tokens.",
         "A character tokeniser has a tiny vocabulary: each token says little, so a word "
         "takes many tokens and fills up the context quickly.",

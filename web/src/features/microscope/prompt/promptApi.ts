@@ -304,7 +304,7 @@ export const generatePrompt: GeneratePrompt = async (source, body, signal) => {
         (body.input.supplied_window &&
           (result.input.first !== body.input.supplied_window.first || result.input.total !== body.input.supplied_window.total)) ||
         !result.input.ids.every((id, index) => body.input.kind === "ids" && body.input.ids[index] === id)))) {
-    throw identityMismatch("The generated pieces could not be verified against this saved input.");
+    throw identityMismatch("The generated tokens could not be verified against this saved input.");
   }
   return result;
 };

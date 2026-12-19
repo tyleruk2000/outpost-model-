@@ -102,13 +102,13 @@ In the measured CPU run, there were 275 vocabulary entries and 36,320 trainable
 parameters. Over 24 updates, mean validation loss on the 22 held-out targets
 moved from **5.563 to 3.177 nats**. `metrics.json` records the actual values,
 configuration and versions from your run. The new inspection process prints
-the actual prompt pieces and IDs, the leading logits and probabilities before
+the actual prompt tokens and IDs, the leading logits and probabilities before
 sampling, the generated IDs and text, and the stop reason.
 
-For the measured prompt, `Rain` ended in a learned `in` piece and the space
+For the measured prompt, `Rain` ended in a learned `in` token and the space
 before `the` was included in `Ġthe`. Here `Ġ` is a tokeniser display mark for
 the space byte. The highest next candidate was `Ġthe` at probability 0.06386.
-Greedy generation selected that piece, then seven space tokens, and stopped
+Greedy generation selected that token, then seven space tokens, and stopped
 at its eight-token budget. It can end sooner if it selects the model’s end
 token. The run learned from three short training documents. The validation
 loss above separately measures its predictions on the fourth document.
@@ -150,7 +150,7 @@ For the measured run, 1,024 LoRA parameters were eligible for training out of
 same. Validation loss over
 28 targets in the separately held-out adaptation document moved from
 **4.560 to 4.183 nats**. The base and adapted models tokenised `The blue`
-identically. The top next piece `d` increased from 0.00952 to 0.05128 probability
+identically. The top next token `d` increased from 0.00952 to 0.05128 probability
 and the greedy continuation stayed `"ds the the    "`. A change in probability
 can leave the top choice unchanged. The example checks that the adapter learns
 and reloads. The text is still an unreliable continuation.

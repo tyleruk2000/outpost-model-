@@ -67,7 +67,7 @@ test("chooses a tokeniser beside real, separate examples of the three cuts", asy
     await opener.press("Enter");
     await form.getByRole("radio", { name: label, exact: true }).press("Space");
     if (size !== null) await form.getByRole("spinbutton").fill(String(size));
-    const items = form.getByRole("list", { name: `${label} example pieces` }).getByRole("listitem");
+    const items = form.getByRole("list", { name: `${label} example tokens` }).getByRole("listitem");
     // Keep a copy of what the browser shows before the selected fit closes its form.
     const displayed = await items.locator(".token__tip > span").allTextContents();
     const posted = page.waitForResponse(response => response.url().endsWith("/api/tokenisers") && response.request().method() === "POST");

@@ -18,7 +18,7 @@ import { FACTS } from "./facts";
 import { COURSES } from "./index";
 import { courseManifest } from "./manifest";
 import { lessonsOf, type Exercise } from "./types";
-import { stepStrings } from "./strings";
+import { stepStrings, termsByString } from "./strings";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "../../../..");
@@ -201,5 +201,15 @@ describe("course content", () => {
     const generated = `${JSON.stringify(courseManifest(), null, 1)}\n`;
     if (process.env.UPDATE_COURSE_MANIFEST) fs.writeFileSync(MANIFEST, generated);
     expect(fs.existsSync(MANIFEST) ? fs.readFileSync(MANIFEST, "utf8") : "").toBe(generated);
+  });
+});
+
+describe("first-use glossary links", () => {
+  it("links whichever word for an entry comes first, so a plural before its singular is the one linked", () => {
+    const step = { id: "probe", title: "Probe", text: ["Text is cut into tokens, one token per character.", "A token again."] };
+    const terms = termsByString(step);
+    expect(terms.get("text.0")).toContainEqual(["tokens", "Token"]);
+    expect(terms.get("text.0")).not.toContainEqual(["token", "Token"]);
+    expect(terms.get("text.1")).not.toContainEqual(["token", "Token"]);
   });
 });

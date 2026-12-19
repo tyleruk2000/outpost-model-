@@ -43,8 +43,8 @@ flowchart LR
 
 | Part | Input | Result | Why it exists |
 | --- | --- | --- | --- |
-| Tokeniser | Text | Pieces and their IDs | Gives a model consistent numbered inputs. |
-| Token embedding table inside GPT | One token ID | A row of adjustable numbers | Supplies the starting representation for that piece. |
+| Tokeniser | Text | Tokens and their IDs | Gives a model consistent numbered inputs. |
+| Token embedding table inside GPT | One token ID | A row of adjustable numbers | Supplies the starting representation for that token. |
 | Passage encoder | A whole passage's token IDs | A vector representing the passage | Gives search a numerical representation to compare with a compatible query vector. |
 | Search evaluation | Ranked passage IDs and relevance grades | Measurements of which useful passages were found | Checks whether the matching method helped on these questions. |
 
@@ -55,13 +55,13 @@ passages and questions that an encoder can later learn from and search.
 
 ### Why prepare search data separately from a text dataset?
 
-The two experiments give a model different jobs. The next piece is already
+The two experiments give a model different jobs. The next token is already
 present in ordinary training text. A search question needs a separate record
 of which passages help answer it.
 
 | Lab experiment | What supplies the example? | What supplies the target? |
 | --- | --- | --- |
-| Train GPT to predict the next piece | A stretch of tokenised text | The actual next piece in that text. |
+| Train GPT to predict the next token | A stretch of tokenised text | The actual next token in that text. |
 | Train an encoder for search | A query and candidate passages | The recorded useful passages, with usable unrelated alternatives. |
 
 The same original documents can support both jobs. Preparing a library for

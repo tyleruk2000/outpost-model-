@@ -167,6 +167,8 @@ describe("the microscope route", () => {
     expect(router.state.location.search).toBe(`?run=${id}&step=3&format=snapshot&view=architecture`);
 
     expect(screen.getByText(/How this model is built: its layers and parts/)).toBeVisible();
+    // The map opens part by part, not one token at a time.
+    expect(screen.getByText(/How this model is built/)).toHaveTextContent(/a map you can open piece by piece\.$/);
     await user.click(screen.getByRole("link", { name: "Model stages" }));
     expect(router.state.location.search).toBe(`?run=${id}&step=3&format=snapshot`);
     await user.selectOptions(secondary(), "0");
@@ -1177,7 +1179,7 @@ it("presents the same verified save in all reading modes without another model-s
   const user = userEvent.setup();
   const {fetch} = setup(`${route}&step=3`,[run()]);
   await screen.findByRole("heading",{name:/saved step 3/i});
-  expect(screen.getByRole("figure",{name:"From a text piece to numbers the network can use"})).toHaveTextContent("16 numbers");
+  expect(screen.getByRole("figure",{name:"From a token to numbers the network can use"})).toHaveTextContent("16 numbers");
   const count = () => fetch.mock.calls.filter(([,init])=>init?.method==="POST").length;
   const before=count();
   for (const name of ["Explore","Inspect"]) await user.click(screen.getByRole("button",{name}));

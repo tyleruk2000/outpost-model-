@@ -71,18 +71,18 @@ beforeEach(() => {
 });
 
 describe("the captured training debugger", () => {
-  it("names the piece behind each scored ID with the save's own vocabulary", async () => {
+  it("names the token behind each scored ID with the save's own vocabulary", async () => {
     const user = userEvent.setup();
     const pieces = [{ id: 0, text: "a", kind: "piece", bytes_hex: null }, { id: 1, text: " ", kind: "piece", bytes_hex: null }];
     const { fetch } = setup({ "POST /api/model-tensors/vocabulary": { body: {
       source: { run_id: source.runId, step: source.step, revision: source.revision, format: "checkpoint" }, pieces } } });
     await user.click(await screen.findByRole("button", { name: "Capture next update" }));
     await user.click(await screen.findByRole("button", { name: "Score the next token" }));
-    expect(screen.getByText(/The target is ID/)).toHaveTextContent("The target is ID 1, the piece “␣”. Its probability is 0.73106.");
+    expect(screen.getByText(/The target is ID/)).toHaveTextContent("The target is ID 1, the token “␣”. Its probability is 0.73106.");
     const bars = screen.getByRole("list", { name: "Top recorded training probabilities" });
     expect(within(bars).getAllByRole("listitem").map(item => item.textContent))
       .toEqual(["ID 1 · ␣ · target0.73106", "ID 0 · a0.26894"]);
-    expect(within(bars).getByRole("meter", { name: "Probability for ID 1, piece ␣" })).toBeVisible();
+    expect(within(bars).getByRole("meter", { name: "Probability for ID 1, token ␣" })).toBeVisible();
     const call = fetch.mock.calls.find(([url]) => url === "/api/model-tensors/vocabulary");
     expect(JSON.parse(String(call?.[1]?.body))).toEqual({ primary: expectedSource });
   });
@@ -97,7 +97,7 @@ describe("the captured training debugger", () => {
     await user.click(await screen.findByRole("button", { name: "Capture next update" }));
     await user.click(await screen.findByRole("button", { name: "Score the next token" }, { timeout: 4_000 }));
     expect(reads).toBe(3);
-    expect(screen.getByText(/The target is ID/)).toHaveTextContent("The target is ID 1, the piece “␣”.");
+    expect(screen.getByText(/The target is ID/)).toHaveTextContent("The target is ID 1, the token “␣”.");
   });
 
   it("starts on explicit action and presents nine offline frames with an unchanged checksum", async () => {

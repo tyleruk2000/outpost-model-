@@ -2,7 +2,7 @@
 
 Open **Learning path → Follow one real example through the model**. Choose a
 saved GPT and a saved step. The lesson keeps one verified window of training
-pieces in view as you move through eighteen stages. **Next stage** reads the
+tokens in view as you move through eighteen stages. **Next stage** reads the
 lesson; it does not train a model or generate another reply.
 
 ## What is going into the model?
@@ -10,7 +10,7 @@ lesson; it does not train a model or generate another reply.
 The training text stays in dataset files. It is converted into a stream of
 numbers using the saved tokeniser. Those IDs select rows of the embedding table.
 The rows contain adjustable numbers, initially random in this native GPT. The
-model then performs calculations on these numbers to predict the next piece.
+model then performs calculations on these numbers to predict the next token.
 Training adjusts the reusable numbers; it does not insert the original document
 into a named slot inside the model.
 
@@ -22,7 +22,7 @@ flowchart LR
     D --> E[Embedding lookup and position]
     E --> F[Transformer calculations]
     F --> G[Scores and probabilities]
-    G --> H[Compare with the actual next piece]
+    G --> H[Compare with the actual next token]
     H --> I[Gradients and AdamW]
     I --> J[Changed numerical weights]
 ```
@@ -39,7 +39,7 @@ meaning. An embedding is a row of model weights selected by that address.
 | Choose a short passage from training text | Reads IDs at your selected offset in the same verified training split | It is not necessarily the batch the run would choose next |
 | Calculate this prediction | Runs evaluation on the displayed input window using the pinned saved weights | It does not update weights; training dropout is disabled |
 | Capture one isolated update | Performs a real temporary CPU training update and records selected values | It leaves the original run unchanged and does not save the temporary result as a checkpoint |
-| Generate three pieces | Uses the explicitly named saved checkpoint to choose and append three actual tokens | It does not generate from the discarded post-update capture |
+| Generate three tokens | Uses the explicitly named saved checkpoint to choose and append three actual tokens | It does not generate from the discarded post-update capture |
 
 A chosen-window capture uses one row rather than the original saved batch size.
 Its record names this override and preserves the original settings. It uses the
@@ -50,7 +50,7 @@ experiment in the [Tiny laboratory](tiny-laboratory.md).
 ## How to read the arithmetic
 
 **Start at token** chooses where the input window begins in the saved training
-IDs: 0 means the first piece, 1 means the second. It counts token pieces, not
+IDs: 0 means the first token, 1 means the second. It counts tokens, not
 words or characters. The displayed input and target rows let you check the
 actual text at that location before calculating anything.
 

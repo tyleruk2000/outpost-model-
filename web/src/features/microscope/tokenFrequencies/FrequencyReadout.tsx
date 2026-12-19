@@ -90,10 +90,10 @@ function SelectedPiece({ entry, total }: { entry: Entry; total: number }) {
   return <div className="token-frequency-piece" aria-live="polite">
     <h3>Selected vocabulary ID {formatCount(entry.id)}</h3>
     <p>{formatCount(entry.count)} out of {formatCount(total)} stored IDs</p>
-    <p>{entry.unknown ? "The frozen tokeniser uses this ID for a piece missing from its vocabulary."
-      : <> {entry.partial ? "Text preview" : "Piece"} <code>{exactText(entry.label)}</code></>}</p>
+    <p>{entry.unknown ? "The frozen tokeniser uses this ID for a token missing from its vocabulary."
+      : <> {entry.partial ? "Text preview" : "Token"} <code>{exactText(entry.label)}</code></>}</p>
     {entry.encoded !== undefined && <p>UTF-8 bytes <code>{byteHex(bytesOf(entry.encoded))}</code></p>}
-    {entry.partial && <p>This piece cannot be decoded as complete UTF-8 on its own. A piece can start or end inside a
+    {entry.partial && <p>This token cannot be decoded as complete UTF-8 on its own. A token can start or end inside a
       Unicode code point. Some base bytes never occur in valid UTF-8 text.</p>}
   </div>;
 }
@@ -132,11 +132,11 @@ export function FrequencyReadout({ result }: { result: FrequencyResult }) {
     </header>
     {total === 0 ? <p>The verified split contains no token IDs.</p> : <>
       <div className="token-frequency-charts">
-        <Bars title="Most common pieces" entries={most} largest={most[0]!.count} selected={selected} select={selectBar} />
-        <Bars title="Least common observed pieces" entries={least} largest={most[0]!.count} selected={selected} select={selectBar} />
+        <Bars title="Most common tokens" entries={most} largest={most[0]!.count} selected={selected} select={selectBar} />
+        <Bars title="Least common observed tokens" entries={least} largest={most[0]!.count} selected={selected} select={selectBar} />
       </div>
-      <p className="token-frequency-note">Both charts share one scale: a full bar is the most common piece, {occurrences(most[0]!.count)}.
-        {" "}Short bars in the second chart are pieces that appear rarely in this split{result.split === "train" ? ", so few training targets ask for them" : ""}.</p>
+      <p className="token-frequency-note">Both charts share one scale: a full bar is the most common token, {occurrences(most[0]!.count)}.
+        {" "}Short bars in the second chart are tokens that appear rarely in this split{result.split === "train" ? ", so few training targets ask for them" : ""}.</p>
     </>}
     <OccurrenceBands entries={entries} />
     {chosen && <SelectedPiece entry={chosen} total={total} />}
@@ -155,7 +155,7 @@ export function FrequencyReadout({ result }: { result: FrequencyResult }) {
     {shown.length > 0 ? <TableScroll label="Frozen vocabulary count table">
       <table className="data-table">
         <caption className="visually-hidden">Frozen vocabulary counts</caption>
-        <thead><tr><th scope="col">ID</th><th scope="col">Piece</th><th scope="col">Occurrences</th><th scope="col">Share of stored IDs</th></tr></thead>
+        <thead><tr><th scope="col">ID</th><th scope="col">Token</th><th scope="col">Occurrences</th><th scope="col">Share of stored IDs</th></tr></thead>
         <tbody>{shown.map(entry => <tr key={entry.id}>
           <td><button className="button button--small" type="button" data-no-explain="selection" aria-label={`Inspect vocabulary ID ${entry.id}`}
             aria-pressed={entry.id === selected} onClick={() => setSelected(entry.id)}>{entry.id}</button></td>

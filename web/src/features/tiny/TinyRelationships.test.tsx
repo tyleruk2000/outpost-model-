@@ -31,7 +31,7 @@ it("selects an actual feed-forward value by keyboard", () => {
 
 it("does not turn a missing input position into a vocabulary ID", () => {
   renderWithApp(<AttentionRelationships trace={{...trace,inputs:undefined}} tensor={{shape:[1,1,2,2],values:[1,0,.25,.75]}} query={1} selectedKey={0} select={()=>{}}/>);
-  expect(screen.getByRole("heading",{name:/Which pieces contribute information to Piece unavailable/})).toBeVisible();
+  expect(screen.getByRole("heading",{name:/Which tokens contribute information to Token unavailable/})).toBeVisible();
 });
 
 it("shows the network before training and reads saved coefficients without inventing activations", () => {

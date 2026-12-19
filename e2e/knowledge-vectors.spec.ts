@@ -300,7 +300,7 @@ test("compares real BM25, scratch and MiniLM ranks and rotates the MiniLM map by
   await expect(page.getByRole("table", { name: "Three-axis coordinates" }).getByRole("row", { name: /^Question / }).getByRole("cell").nth(2))
     .toHaveText(String(mini.projection_space.query.coordinates[2]));
   await page.getByText("Question WordPiece input", { exact: true }).press("Enter");
-  const pieces = page.getByRole("table", { name: "Question stretch pieces and mask" });
+  const pieces = page.getByRole("table", { name: "Question stretch tokens and mask" });
   const stretch = mini.minilm_query.stretches[0]!;
   await expect(pieces.getByRole("row").nth(1).getByRole("cell")).toHaveText(["[CLS]", String(stretch.input_ids[0]), String(stretch.attention_mask[0])]);
   const theme = page.getByRole("group", { name: "Theme" });

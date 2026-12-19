@@ -23,11 +23,11 @@ function Decisions({ result }: { result: PromptGeneration }) {
   const pieces = result.steps.map(entry => entry.token);
   const settings = result.settings;
   return <div className="prompt-evidence">
-    <h4>Pieces actually generated</h4>
+    <h4>Tokens actually generated</h4>
     <p>{settings.mode === "greedy" ? "Highest score" :
       `Seed ${settings.seed} · temperature ${settings.temperature} · top-k ${settings.top_k ?? "all IDs"}`} · {settings.steps}
-      {settings.steps === 1 ? " requested piece" : " requested pieces"}.</p>
-    <TokenStrip tokens={pieces} {...piecesForStrip(pieces, true)} label="Generated pieces" selected={index} onSelect={setIndex} explain="microscope.generate.piece" />
+      {settings.steps === 1 ? " requested token" : " requested tokens"}.</p>
+    <TokenStrip tokens={pieces} {...piecesForStrip(pieces, true)} label="Generated tokens" selected={index} onSelect={setIndex} explain="microscope.generate.piece" />
     <p>Choice {index + 1} read {step.ids.length} tokens from positions {step.first}–{step.total - 1}.
       It selected <code>{visibleText(step.token.text)}</code> · ID {step.token.id}
       {pieceKind(step.token) && ` · ${pieceKind(step.token).toLowerCase()}`}.</p>
@@ -116,7 +116,7 @@ export function PromptGenerate({ source, observation, generate = generatePrompt,
 
   return <section className="prompt-evidence" aria-labelledby={title}>
     <h3 id={title}>Write from this input</h3>
-    <p>Generation reads the last position of the retained input. Each chosen piece becomes part of the next input.
+    <p>Generation reads the last position of the retained input. Each chosen token becomes part of the next input.
       A seeded draw starts a new random sequence each time you ask.</p>
     <details>
       <summary>How a seeded draw changes the chances</summary>
@@ -134,7 +134,7 @@ export function PromptGenerate({ source, observation, generate = generatePrompt,
           </label>}
         </Explained>
         <Explained id="microscope.generate.steps">
-          {control => <label className="field"><span className="field__label">Pieces to generate</span>
+          {control => <label className="field"><span className="field__label">Tokens to generate</span>
             <input {...control} className="field__input" type="number" min={Number(sample.max_new_tokens.minimum)} max={Number(sample.max_new_tokens.maximum)} value={steps} required disabled={running}
               onChange={event => setSteps(event.target.valueAsNumber)} />
           </label>}
@@ -164,7 +164,7 @@ export function PromptGenerate({ source, observation, generate = generatePrompt,
       </div>}</WithLimits>
       <div className="prompt-actions">
         <Explained action="microscope.generate.run">
-          {control => <button {...control} type="submit" className="button" disabled={running || !sampleLimits || seedProblem !== null}>{result ? "Continue from these pieces" : "Generate pieces"}</button>}
+          {control => <button {...control} type="submit" className="button" disabled={running || !sampleLimits || seedProblem !== null}>{result ? "Continue from these tokens" : "Generate tokens"}</button>}
         </Explained>
         {running && <Explained action="microscope.generate.stop">
           {control => <button {...control} type="button" className="button" onClick={stop}>Stop generation</button>}

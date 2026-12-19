@@ -36,7 +36,7 @@ function view(selection = pinned, reopen = vi.fn(), onPrivateRefusal = vi.fn()) 
 }
 
 describe("training data and targets", () => {
-  it("reads explicitly, steps through real piece positions by keyboard and shows exact IDs", async () => {
+  it("reads explicitly, steps through real token positions by keyboard and shows exact IDs", async () => {
     const fetch = fakeFetch({ [`POST ${path}`]: { body: sample } });
     const user = userEvent.setup();
     render(view());
@@ -53,7 +53,7 @@ describe("training data and targets", () => {
     await user.keyboard("{ArrowRight}");
     expect(screen.getByRole("button", { name: "Prediction at position 1" })).toHaveFocus();
     expect(screen.getByText("Position 1 can read input positions 0–1.")).toBeVisible();
-    expect(screen.getByText(/Expected next piece for position 1/)).toHaveTextContent("c");
+    expect(screen.getByText(/Expected next token for position 1/)).toHaveTextContent("c");
     await user.click(screen.getByText("Exact IDs and shapes"));
     const exact = screen.getByRole("table", { name: "Exact input and target IDs" });
     expect(exact).toBeVisible();

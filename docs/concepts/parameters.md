@@ -3,7 +3,7 @@
 ## The idea
 
 A **parameter** is one adjustable number inside a model. The model uses these numbers
-to turn pieces of input text into guesses about the next piece. During training it
+to turn pieces of input text into guesses about the next token. During training it
 practises on example text and adjusts the numbers based on how well it guessed. A
 saved model uses those learned values when it makes a new prediction.
 

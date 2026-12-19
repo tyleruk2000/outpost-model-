@@ -54,7 +54,7 @@ describe("exact token frequencies", () => {
     expect(fetch).not.toHaveBeenCalled();
 
     await count(user);
-    const most = await screen.findByRole("region", { name: "Most common pieces" });
+    const most = await screen.findByRole("region", { name: "Most common tokens" });
     expect(screen.getByText("6 stored token IDs")).toBeVisible();
     const first = within(most).getAllByRole("button")[0]!;
     expect(first).toHaveAccessibleName(/ID 2.*3 occurrences/i);
@@ -63,10 +63,10 @@ describe("exact token frequencies", () => {
     expect(screen.getByRole("heading", { name: "Selected vocabulary ID 2" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Inspect vocabulary ID 2" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("3 out of 6 stored IDs")).toBeVisible();
-    const least = screen.getByRole("region", { name: "Least common observed pieces" });
+    const least = screen.getByRole("region", { name: "Least common observed tokens" });
     expect(within(least).getAllByRole("button")[0]).toHaveAccessibleName(/ID 3.*1 occurrence/i);
     expect(within(least).getAllByRole("button")).toHaveLength(3);
-    expect(screen.getByText(/Both charts share one scale: a full bar is the most common piece, 3 occurrences\./))
+    expect(screen.getByText(/Both charts share one scale: a full bar is the most common token, 3 occurrences\./))
       .toHaveTextContent("appear rarely in this split, so few training targets ask for them.");
     const fill = (region: HTMLElement) => region.querySelector<HTMLElement>(".token-frequency-bar__track > span")!.style.inlineSize;
     expect(fill(most)).toBe("100%");
@@ -85,7 +85,7 @@ describe("exact token frequencies", () => {
     expect(JSON.parse(String(fetch.mock.calls[2]?.[1]?.body))).toEqual({ source: requestSource, split: "train", scope: "exact", token });
   });
 
-  it("finds a piece whatever its capitals, as the tensor search does (lab-06k)", async () => {
+  it("finds a token whatever its capitals, as the tensor search does (lab-06k)", async () => {
     const user = userEvent.setup();
     setup({ primary }, { [`POST ${base}/result`]: { body: {
       ...result, vocabulary: { ...result.vocabulary, pieces: ["�", "The", "the", "z", "w", " "] } } } });
@@ -107,7 +107,7 @@ describe("exact token frequencies", () => {
     expect(await screen.findByText("The verified split contains no token IDs.")).toBeVisible();
     const table = screen.getByRole("table", { name: "Frozen vocabulary counts" });
     expect(within(table).getAllByRole("row")).toHaveLength(7);
-    expect(screen.queryByRole("region", { name: "Most common pieces" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Most common tokens" })).not.toBeInTheDocument();
     expect(within(table).getAllByRole("cell", { name: "No relative frequency" })).toHaveLength(6);
   });
 
@@ -118,10 +118,10 @@ describe("exact token frequencies", () => {
         vocabulary: { ...result.vocabulary, type: "word", pieces: ["�", "red"] } },
     } });
     await count(user);
-    const most = await screen.findByRole("region", { name: "Most common pieces" });
+    const most = await screen.findByRole("region", { name: "Most common tokens" });
     expect(within(most).getByRole("button", { name: /ID 1, red, 2 occurrences/ })).toBeVisible();
     await user.click(within(most).getByRole("button", { name: /ID 0, Unknown token/ }));
-    expect(screen.getByText(/uses this ID for a piece missing from its vocabulary/)).toBeVisible();
+    expect(screen.getByText(/uses this ID for a token missing from its vocabulary/)).toBeVisible();
   });
 
   it("paginates frozen BPE IDs, preserves partial bytes and searches unused entries", async () => {
@@ -137,7 +137,7 @@ describe("exact token frequencies", () => {
     expect(screen.getByText("Page 1 of 13")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Next entries" }));
     expect(screen.getByText("Page 2 of 13")).toBeVisible();
-    const most = screen.getByRole("region", { name: "Most common pieces" });
+    const most = screen.getByRole("region", { name: "Most common tokens" });
     await user.click(within(most).getByRole("button", { name: /ID 256/ }));
     expect(screen.getByText("Page 13 of 13")).toBeVisible();
     expect(screen.getByText("61 C3", { exact: false })).toBeVisible();
@@ -193,7 +193,7 @@ describe("exact token frequencies", () => {
   });
 });
 
-it("does not call validation pieces training targets", () => {
+it("does not call validation tokens training targets", () => {
   render(<FrequencyReadout result={{ ...result, split: "val" } as unknown as FrequencyResult} />);
   const note = screen.getByText(/Both charts share one scale/);
   expect(note).toHaveTextContent("appear rarely in this split.");

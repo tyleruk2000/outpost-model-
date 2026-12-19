@@ -98,7 +98,7 @@ describe("the token ID lookup in a lab with several tokenisers", () => {
     const figure = box.closest("figure")!;
     await waitFor(() => expect(figure.querySelector(".course-vocab__answer")).toHaveTextContent(/^ID 260 is “j260”, join number 5/));
     expect(figure).toHaveTextContent("Read from your byte-pair tokeniser, with a vocabulary of 300.");
-    expect(figure).toHaveTextContent("Your newest run reads a different tokeniser, so its IDs name other pieces.");
+    expect(figure).toHaveTextContent("Your newest run reads a different tokeniser, so its IDs name other tokens.");
   });
 
   it("with only a character tokeniser, says the lesson needs a byte-pair one instead of looking 260 up in it", async () => {

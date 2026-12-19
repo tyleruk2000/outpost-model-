@@ -62,7 +62,7 @@ _MESSAGES = {
     "token_frequency_limit": ("The recorded split exceeds this count's limits.",
                               "Choose a save with a smaller split or vocabulary."),
     "token_frequency_output_limit": ("The frozen vocabulary exceeds the complete result size limit.",
-                                     "Choose a save with fewer or shorter vocabulary pieces."),
+                                     "Choose a save with fewer or shorter vocabulary tokens."),
     "token_frequency_timeout": ("The saved input check took too long.", "Try again or choose a smaller saved split."),
     "model_state_busy": ("Another saved model observation is using the reader.", "Try counting again when it finishes."),
     "target_text_busy": ("The prepared text reader is busy.", "Try counting again when it finishes."),

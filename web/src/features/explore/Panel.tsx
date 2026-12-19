@@ -38,7 +38,7 @@ const FIRST_LOOK_TERMS = [
 ] as const;
 
 const FIRST_LOOK: Record<Section, string> = {
-  tokens: "A token is a piece of text; its ID is its vocabulary number, not a score. Try selecting a different piece in the prompt strip to follow that position through the panels.",
+  tokens: "A token is a piece of text; its ID is its vocabulary number, not a score. Try selecting a different token in the prompt strip to follow that position through the panels.",
   embeddings: "An embedding is a learned list of numbers for a token; position embeddings, when enabled, add information about where it occurs. Select two tokens and compare their vectors. Nearby vectors need not mean the same thing.",
   attention: "An attention head mixes information from positions the selected token can read. Select an earlier prompt token and compare which positions receive weight. A high weight is not proof of understanding or the whole cause of a prediction.",
   layers: "A layer is a processing stage. Each stage updates the stream. With residual connections on it adds its output, and with them off it replaces the previous vector. Select a different prompt token and compare the guesses after each stage; intermediate guesses are a diagnostic, not separate generated answers.",

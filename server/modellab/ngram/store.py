@@ -67,7 +67,7 @@ def checked_tokeniser(raw: bytes) -> Tokeniser:
         tokeniser = WordTokeniser.from_json(data)
         sizes = [len(piece.encode("utf-8")) for piece in tokeniser.pieces]
         _check(tokeniser.vocab_size <= limits.MAX_VOCAB and max(sizes, default=0) <= limits.MAX_PIECE_BYTES
-               and sum(sizes) <= limits.MAX_EXPANDED_BYTES, "Whole-word pieces exceed this lesson's limits.")
+               and sum(sizes) <= limits.MAX_EXPANDED_BYTES, "Whole-word tokens exceed this lesson's limits.")
         return tokeniser
     if _fields(data, {"type", "chars"}) and data["type"] == "char":
         chars = data["chars"]

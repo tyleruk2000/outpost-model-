@@ -455,7 +455,7 @@ The essentials of the main requests and answers:
 - **`POST /api/chat/inspect-token`** checks `run_id`, `step`, `revision`, the exact
   retained `ids` and current `confirm_private` before returning a reconstruction.
   **`POST /api/chat/check-point`** checks the same inputs and returns decoded
-  starting text, token pieces and architecture for a deliberate continuation.
+  starting text, tokens and architecture for a deliberate continuation.
 
 Set `"private": true` in `POST /api/datasets` to mark a dataset as private. A run
 records the dataset's flag as `config.trained_on.dataset_private`, along with its name

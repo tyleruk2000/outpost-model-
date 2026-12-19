@@ -60,7 +60,7 @@ function observed(paired: boolean) {
 }
 
 describe("saved tensor panel", () => {
-  it("names each token-table row with the piece the server sends with the window", async () => {
+  it("names each token-table row with the token the server sends with the window", async () => {
     const user = userEvent.setup();
     const row_pieces = [{ id: 0, text: "a", kind: "piece", bytes_hex: null }, { id: 1, text: " ", kind: "piece", bytes_hex: null }];
     const { fetch } = setup({ primary }, { [`POST ${base}/window`]: { body: { ...observed(false), row_pieces } } });
@@ -71,16 +71,16 @@ describe("saved tensor panel", () => {
     a.focus();
     await user.keyboard("{ArrowDown}{Enter}");
     expect(within(screen.getByRole("region", { name: "A · saved step 0" })).getByRole("status")).toHaveTextContent("Row 1 (␣), column 0 = 2");
-    expect(screen.getByText(/Row 1 is the learned vector for token ID 1, the piece “␣”\./)).toBeVisible();
+    expect(screen.getByText(/Row 1 is the learned vector for token ID 1, the token “␣”\./)).toBeVisible();
     expect(cellMeaning({ ...observed(false), row_pieces: [{ id: 0, text: "\ufffd", kind: "unknown", bytes_hex: null }] } as never,
       { row: 0, col: 0 })).toMatch(/^Row 0 is the learned vector for token ID 0, the unknown token, used for anything outside the vocabulary\./);
     await user.click(screen.getByText("Exact window values"));
     const table = await screen.findByRole("table", { name: "Exact window values" });
-    expect(within(table).getAllByRole("columnheader").map(header => header.textContent)).toEqual(["Row", "Piece", "Column", "Value"]);
+    expect(within(table).getAllByRole("columnheader").map(header => header.textContent)).toEqual(["Row", "Token", "Column", "Value"]);
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps the numbers alone when the window carries no pieces", async () => {
+  it("keeps the numbers alone when the window carries no tokens", async () => {
     const user = userEvent.setup();
     setup({ primary }, { [`POST ${base}/window`]: { body: observed(false) } });
     await user.click(await screen.findByRole("button", { name: "Show values" }));
@@ -122,7 +122,7 @@ describe("saved tensor panel", () => {
     expect(within(screen.getByRole("region", { name: "A · saved step 0" })).getByRole("status")).toHaveTextContent("Row 1, column 0 = 2");
     expect(within(screen.getByRole("region", { name: "B · saved step 3" })).getByRole("status")).toHaveTextContent("Row 1, column 0 = 1");
     expect(screen.getByText(/Row 1 is the learned vector for token ID 1\. Column 0 is one of its 2 features/))
-      .toHaveTextContent("The same table is saved as head.weight, so it also scores token ID 1 as a possible next piece.");
+      .toHaveTextContent("The same table is saved as head.weight, so it also scores token ID 1 as a possible next token.");
     expect(within(table).getByRole("cell", { name: "-3" })).toBeVisible();
     expect(within(table).getAllByRole("columnheader").map(header => header.textContent))
       .toEqual(["Row", "Column", "A", "B", "B − A"]);

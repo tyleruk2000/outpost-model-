@@ -19,8 +19,8 @@ export function HistoricalChat({ receipt, run }: { receipt: ChatHandoff; run?: R
   useLayoutEffect(() => { resume.current?.focus(); }, [receipt.key]);
   return <RecordedChatConsent receipt={receipt} run={run}>
     <RecordedChatEvidence point={receipt.point} historical imported={receipt.imported} actions={<>
-      <Link ref={receipt.destination === "microscope" ? resume : undefined} className="button" to={microscopeChatPath(receipt.key)}>Open this piece in the model microscope</Link>
-      <Link ref={receipt.destination === "explore" ? resume : undefined} className="button" to={exploreChatPath(receipt.key)}>Open this piece in Explore</Link>
+      <Link ref={receipt.destination === "microscope" ? resume : undefined} className="button" to={microscopeChatPath(receipt.key)}>Open this token in the model microscope</Link>
+      <Link ref={receipt.destination === "explore" ? resume : undefined} className="button" to={exploreChatPath(receipt.key)}>Open this token in Explore</Link>
       <Link ref={receipt.destination === "playback" ? resume : undefined} className="button" to={playbackChatPath(receipt.key)}>Play back this reply</Link>
       {receipt.destination === "continue" && <Link ref={resume} className="button" to={exploreChatPath(receipt.key, true)}>Continue this text in Explore</Link>}
       <Link className="button" to="/chat" onClick={clearChatHandoff}>Start a new conversation</Link>

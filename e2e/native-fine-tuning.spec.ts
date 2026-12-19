@@ -27,10 +27,10 @@ test('real native child keeps the parent, shows actual original IDs and compares
  const previewButton=page.getByRole('button',{name:'Preview new text',exact:true});await expect(previewButton).toBeEnabled();expect(writes).toEqual([]);
  const previewResponse=page.waitForResponse(r=>r.url().endsWith('/api/fine-tuning/native/preview'));
  await previewButton.press('Enter');const preview:NativePreview=await(await previewResponse).json();expect(preview.available).toBe(true);
- const table=page.getByRole('table',{name:'Training input and next pieces'});
+ const table=page.getByRole('table',{name:'Training input and next tokens'});
  await expect(table).toBeVisible();
  for(const pair of preview.split_preview.train.first_pairs){const cells=table.locator('tbody tr').nth(pair.position);await expect(cells.locator('td').nth(0)).toHaveText(String(pair.input.id));await expect(cells.locator('td').nth(2)).toHaveText(String(pair.target.id));}
- await expect(page.getByText(`${preview.split_preview.train.tokens} tokens · ${preview.split_preview.train.unknown_tokens} unknown · ${preview.split_preview.train.known_target_tokens} known next-piece targets.`)).toBeVisible();
+ await expect(page.getByText(`${preview.split_preview.train.tokens} tokens · ${preview.split_preview.train.unknown_tokens} unknown · ${preview.split_preview.train.known_target_tokens} known next-token targets.`)).toBeVisible();
  for(const width of [1440,390])for(const theme of ['Light','Dark']){await page.setViewportSize({width,height:1000});await page.getByRole('button',{name:theme,exact:true}).press('Enter');await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:info.outputPath(`preview-${width}-${theme}.png`),fullPage:true});}
  await page.getByLabel('Updates',{exact:true}).fill('4');
  const startResponse=page.waitForResponse(r=>r.url().endsWith('/api/fine-tuning/native/runs'));await page.getByRole('button',{name:'Start new learning run',exact:true}).press('Enter');const child:RunInfo=await(await startResponse).json();

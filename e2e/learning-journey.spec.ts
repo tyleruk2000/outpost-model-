@@ -110,7 +110,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
     await expect(page.getByText("Ready", { exact: true })).toBeVisible();
   });
 
-  await test.step("build the default byte-pair tokeniser and inspect encoded pieces", async () => {
+  await test.step("build the default byte-pair tokeniser and inspect encoded tokens", async () => {
     await mainNav(page).getByRole("link", { name: "Tokenisers" }).click();
     await page.getByRole("button", { name: "New tokeniser" }).first().click();
     await page.getByRole("combobox", { name: "Dataset" }).selectOption(datasetId);
@@ -373,7 +373,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
         expect(requests[1]).toEqual({ ...requests[0], temperature: 1.5 });
         expect(warm!.prompt.generation?.revision).toBe(zero!.prompt.generation?.revision);
         expect(warm!.prompt.ids).toEqual(zero!.prompt.ids);
-        const verdict = zero!.first.token.id === warm!.first.token.id ? "Same first piece" : "Different first pieces";
+        const verdict = zero!.first.token.id === warm!.first.token.id ? "Same first token" : "Different first tokens";
         await expect(lesson.getByRole("heading", { name: verdict, exact: true })).toBeVisible();
         for (const [temperature, stream] of [[0, zero!], [1.5, warm!]] as const) {
           const card = lesson.getByRole("region", { name: `Temperature ${temperature}`, exact: true });

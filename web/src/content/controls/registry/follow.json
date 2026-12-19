@@ -137,7 +137,7 @@
    "choices": [
     [
      "A position",
-     "Counted from 0, like the position buttons above it and the Microscope, with its piece and input ID. Calculations and the next recording use this position."
+     "Counted from 0, like the position buttons above it and the Microscope, with its token and input ID. Calculations and the next recording use this position."
     ]
    ],
    "defaultValue": "0, the first position",
@@ -165,7 +165,7 @@
   },
   "follow.lesson.generate": {
    "kind": "action",
-   "label": "Generate three pieces",
+   "label": "Generate three tokens",
    "does": "Continues this input by three tokens with the saved weights, always taking the highest-scoring token. The weights do not change.",
    "undo": "Nothing to undo: it changes no saved file.",
    "connectsOut": false,

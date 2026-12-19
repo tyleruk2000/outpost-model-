@@ -4,30 +4,30 @@ A reply is made one token at a time. The model reads the conversation it can
 currently fit, calculates a score for each possible next token, and selects one.
 That selected token becomes part of the input for the next decision.
 
-In Chat, open **Explain this reply** and select a piece. The original message,
+In Chat, open **Explain this reply** and select a token. The original message,
 formatted prompt and reply keep their spaces and line breaks beside the
-selected choice. Choose **Play back this reply** to follow its recorded pieces
-in Explore. **Open this piece in Explore** goes straight to one choice and its
-details. **Open this piece in the model microscope** opens the saved model.
+selected choice. Choose **Play back this reply** to follow its recorded tokens
+in Explore. **Open this token in Explore** goes straight to one choice and its
+details. **Open this token in the model microscope** opens the saved model.
 Each view keeps the same recorded decision and the exact IDs it read.
 
 Choose **Calculate this token’s path** in Explore or **Calculate recorded input**
 in the microscope for a fresh CPU calculation. The server checks the saved
 revision and current private-data permission for each request. In the
 microscope you can also choose a compatible saved step from the same run as
-comparison B. **Continue this text in Explore** uses the selected piece in a
+comparison B. **Continue this text in Explore** uses the selected token in a
 new continuation. After checking its starting IDs, choose **Next token** or
 **Run 20** to generate explicitly.
 
 ```mermaid
 flowchart TD
   accTitle: The input belongs to one particular decision
-  accDescr: Conversation tokens and the earlier generated pieces form the next input. Only the retained window reaches the model. The selected output piece joins the input of the following decision.
+  accDescr: Conversation tokens and the earlier generated tokens form the next input. Only the retained window reaches the model. The selected output token joins the input of the following decision.
   C["Conversation token IDs"] --> W["Keep the input that fits this model"]
-  E["Pieces already generated"] --> W
+  E["Tokens already generated"] --> W
   W --> M["Read this exact saved model"]
   M --> P["Scores, probabilities and the selection rule"]
-  P --> T["Select one new piece"]
+  P --> T["Select one new token"]
   T --> E
 ```
 
@@ -35,7 +35,7 @@ flowchart TD
 
 Choose **Play** to move through the input IDs, the embedding lookup, the
 recorded work in the layers, the candidate scores and chances, the random
-draw and the chosen piece. The last phase shows where that piece became part
+draw and the chosen token. The last phase shows where that token became part
 of the next recorded input. Pick a phase or a different token to pause. **Stop
 playback** returns to the input phase for the selected token. **Manual mode**
 lets you step at your own pace and is selected when your system requests
@@ -49,7 +49,7 @@ outside the list. Older records may have no outside-list total. The exact
 tables show the available numbers as stored.
 
 A byte-pair token can hold just part of a character. The append phase shows the
-chosen piece and the server's cumulative decoded text if a snapshot was kept
+chosen token and the server's cumulative decoded text if a snapshot was kept
 for that choice. Step snapshots have a size limit. The original displayed
 reply and formatted prompt stay visible when a snapshot is unavailable.
 
@@ -59,10 +59,10 @@ new CPU calculation uses the exact input window and checks the saved revision.
 When you open the microscope from playback and go Back, Explore returns to the
 input phase for the token you selected.
 
-## Why does the input change with every piece?
+## Why does the input change with every token?
 
-Suppose a reply has already generated three pieces. To explain its fourth
-choice, use the conversation plus those first three pieces. The fourth piece
+Suppose a reply has already generated three tokens. To explain its fourth
+choice, use the conversation plus those first three tokens. The fourth token
 is the answer being selected; putting it into the input would ask a different
 question.
 
@@ -119,7 +119,7 @@ of sentences that this view simply looks up.
 ## Returning to the conversation
 
 The linked Chat, Explore and microscope views keep one bounded receipt in this
-browser tab for 15 minutes. It preserves the conversation and selected piece
+browser tab for 15 minutes. It preserves the conversation and selected token
 for the return journey. Reloading,
 expiry, withdrawing private-data permission or leaving the linked flow clears
 the receipt. An oversized conversation is refused without cutting it down or
@@ -144,7 +144,7 @@ and claimed decision can be read even when the original saved model is gone.
 To calculate a path from its input, open Explore or the microscope and check
 the saved revision. A private saved model requires separate current permission.
 
-The server decodes the generated IDs together as they arrive. Byte-pair pieces
+The server decodes the generated IDs together as they arrive. Byte-pair tokens
 can split a UTF-8 character, so a prefix can show � until a later ID completes
 that character. After Stop, the reply and its receipt both keep the last prefix
 that arrived. A partial reply from an older stream keeps the text it displayed
@@ -157,7 +157,7 @@ replies** before you send a message. In the reply, open **Native inference
 measurements**. Run twice with the same saved model and read the recorded
 model load outcome. A cached load reuses the saved weights already in memory.
 First-token and later-token timing use elapsed wall time. The elapsed
-reply-work interval includes other server time such as waiting between pieces.
+reply-work interval includes other server time such as waiting between tokens.
 It ends before sending the final event.
 
 **Process CPU time** adds the CPU time used by the lab server during the

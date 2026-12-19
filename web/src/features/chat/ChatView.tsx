@@ -211,7 +211,7 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
             onValidityChange={setSettingsValid}
           />
           </div>
-          <p className="field__help">A reply stops after the maximum new tokens ({formatLimit(generation.gpt.max_new_tokens.default ?? 0)} unless you change it; the server takes up to {formatLimit(generation.gpt.max_new_tokens.maximum ?? 0)}), which keeps a model that never writes a new line from running endlessly. With a character tokeniser, a token is one character, not a word; byte-pair tokens can hold shorter or longer pieces. Stop ends a reply sooner.</p>
+          <p className="field__help">A reply stops after the maximum new tokens ({formatLimit(generation.gpt.max_new_tokens.default ?? 0)} unless you change it; the server takes up to {formatLimit(generation.gpt.max_new_tokens.maximum ?? 0)}), which keeps a model that never writes a new line from running endlessly. With a character tokeniser, a token is one character, not a word; byte-pair tokens can be shorter or longer. Stop ends a reply sooner.</p>
           </>}</WithLimits>
           <Explained id="chat.view.measure">
             {control => <label className="choice"><input {...control} type="checkbox" checked={chosenSettings.measureInference ?? false}
@@ -241,7 +241,7 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
         <p>To keep a reply first, open it in Explore, the model microscope or playback and use Download reply JSON there. The reply settings are kept either way.</p>
       </AskFirst> : null}
 
-      <p className="note">This tiny model continues text; it is not a reliable assistant, and chatting does not train it. Replies stop at a new line or after the maximum new tokens in the reply settings (text pieces, not words); you can stop sooner.
+      <p className="note">This tiny model continues text; it is not a reliable assistant, and chatting does not train it. Replies stop at a new line or after the maximum new tokens in the reply settings (tokens, not words); you can stop sooner.
         {" "}It writes what tended to follow text like yours in its training text, so after a short run a reply can read as scrambled letters, not an answer: "You:" and "Model:" are just more text to it.</p>
 
       {consent.notice}

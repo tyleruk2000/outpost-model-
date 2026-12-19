@@ -27,11 +27,11 @@ FEATURES = (
     "previous_ends_punctuation",
 )
 FEATURE_LABELS = {
-    "since_word_start": "Pieces since the last word start",
-    "previous_length": "Characters in the previous piece",
-    "previous_starts_word": "Previous piece starts a word",
-    "previous_ends_letter": "Previous piece ends in a letter",
-    "previous_ends_punctuation": "Previous piece ends in punctuation",
+    "since_word_start": "Tokens since the last word start",
+    "previous_length": "Characters in the previous token",
+    "previous_starts_word": "Previous token starts a word",
+    "previous_ends_letter": "Previous token ends in a letter",
+    "previous_ends_punctuation": "Previous token ends in punctuation",
 }
 # A run of pieces without a word start (a long number, a URL) would otherwise give a
 # column with a few huge values; past 20 the exact count says little more.

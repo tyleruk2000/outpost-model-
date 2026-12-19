@@ -288,7 +288,7 @@ function Architecture({ model, pair, actions }: { model: ArchitectureModel; pair
     </div>
     <details className="architecture-help">
       <summary>How to read this build</summary>
-      <p>Each dimension describes a complete input without a cache. B is the number of sequences. T is the number of pieces in each sequence, up to {shape.block_size}. Each array shape gives the number of positions along each of its axes.</p>
+      <p>Each dimension describes a complete input without a cache. B is the number of sequences. T is the number of tokens in each sequence, up to {shape.block_size}. Each array shape gives the number of positions along each of its axes.</p>
       <p>The model uses the same structure before training, during training and at inference. Training can change the weights. Inference uses those saved weights to calculate temporary values for a new input.</p>
       <p>Weight data counts each stored array once. The saved file also holds settings and can contain training state. Temporary values use additional memory when the model runs.</p>
       <ul>
@@ -354,7 +354,7 @@ export function ArchitecturePanel({ onReopen, onPrivateRefusal, trail }: Actions
   return <section className="architecture-panel" aria-labelledby={id}>
     <div className="architecture-panel__intro">
       <h2 id={id}>Model architecture</h2>
-      <p>Follow the numbered pieces through the saved GPT build to one score per vocabulary entry.</p>
+      <p>Follow the numbered tokens through the saved GPT build to one score per vocabulary entry.</p>
     </div>
     {pair ? <ComponentTrailContext.Provider value={trail ?? {}}><VerifiedArchitecture key={JSON.stringify([pair.primary, pair.comparison])} pair={pair}
       onReopen={onReopen} onPrivateRefusal={onPrivateRefusal} /></ComponentTrailContext.Provider>

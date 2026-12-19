@@ -27,7 +27,7 @@ function SelectedInput({ pick, span, dataset, followingRule }: {
 }) {
   const source = pick.kind === "source";
   const label = source ? "Selected in the saved excerpt" : "Selected in new text";
-  const title = followingRule ? `Original selected piece, ID ${pick.token.id}` : label;
+  const title = followingRule ? `Original selected token, ID ${pick.token.id}` : label;
   if (!span) return <p className="section__note">{title}. An exact position could not be verified.</p>;
   const { characterStart: start, characterEnd: end, byteStart, byteEnd, enclosingByteStart, partial } = span;
   const chars = Array.from(pick.encoded.text);
@@ -162,17 +162,17 @@ function BpeRule({ token, graph, follow }: { token: Token; graph: RuleIndex; fol
       <p className="section__note">Hexadecimal uses the digits 0–9 and the letters a–f. For example, <code>20</code> means 32, the byte for an ordinary space.</p>
     </details>
     {rule ? <>
-      <p className="section__note">This rule joined the left and right pieces, in that order.</p>
-      <div className="piece-origin__operands" aria-label="Ordered pieces">
-        <div><span className="piece-origin__edge"><span aria-hidden="true">↙</span> Left piece</span>
+      <p className="section__note">This rule joined the left and right tokens, in that order.</p>
+      <div className="piece-origin__operands" aria-label="Ordered tokens">
+        <div><span className="piece-origin__edge"><span aria-hidden="true">↙</span> Left token</span>
           {shared ? <span className="piece-origin__edge-id">ID {rule.left.id}</span>
-            : <button className="button button--small" type="button" data-no-explain="navigation" onClick={() => follow(rule.left)} aria-label={`Follow left piece, ID ${rule.left.id}`}>
+            : <button className="button button--small" type="button" data-no-explain="navigation" onClick={() => follow(rule.left)} aria-label={`Follow left token, ID ${rule.left.id}`}>
               <code>{exactText(pieceCaption(rule.left.text))}</code> <span>ID {rule.left.id}</span>
             </button>}
         </div>
-        <div><span className="piece-origin__edge"><span aria-hidden="true">↘</span> Right piece</span>
+        <div><span className="piece-origin__edge"><span aria-hidden="true">↘</span> Right token</span>
           {shared ? <span className="piece-origin__edge-id">ID {rule.right.id}</span>
-            : <button className="button button--small" type="button" data-no-explain="navigation" onClick={() => follow(rule.right)} aria-label={`Follow right piece, ID ${rule.right.id}`}>
+            : <button className="button button--small" type="button" data-no-explain="navigation" onClick={() => follow(rule.right)} aria-label={`Follow right token, ID ${rule.right.id}`}>
               <code>{exactText(pieceCaption(rule.right.text))}</code> <span>ID {rule.right.id}</span>
             </button>}
         </div>
@@ -221,16 +221,16 @@ function PieceDetails({ tokeniser, dataset, sourceAvailable, pick, token: picked
         ? "This exact character has this ID in the saved lookup."
         : "The saved lookup uses ID 0 for a character it cannot find."}</p>}
       {type === "word" && <p>{known
-        ? "This exact piece has this ID in the saved lookup."
-        : "The saved lookup uses ID 0 for a piece missing from the vocabulary."}</p>}
+        ? "This exact token has this ID in the saved lookup."
+        : "The saved lookup uses ID 0 for a token missing from the vocabulary."}</p>}
       {type === "bpe" && graph && <BpeRule token={token} graph={graph} follow={child => move({ token: child, parent: path })} />}
     </div>
     {query !== null && sourceAvailable
       ? <OccurrenceSearch key={token.id} datasetId={tokeniser.dataset_id} dataset={dataset} query={query} />
       : <p className="section__note">{query !== null ? "The linked dataset is unavailable for text search." :
-        !known ? (type === "word" ? "The unknown ID stands in for different pieces." : "The unknown ID stands in for different characters.") :
+        !known ? (type === "word" ? "The unknown ID stands in for different tokens." : "The unknown ID stands in for different characters.") :
         partial ? "These bytes form only part of a character. Literal search needs complete text." :
-        "Literal search needs a complete piece of at most 200 characters."}</p>}
+        "Literal search needs a complete token of at most 200 characters."}</p>}
   </>;
 }
 
@@ -252,19 +252,19 @@ export function TokeniserOrigin({ tokeniser, dataset, sourceAvailable, headingRe
   const title = useId();
   let body;
   if (mismatch) body = <div className="piece-origin__actions">
-    <p role="alert">The saved tokeniser changed. Read this piece again.</p>
+    <p role="alert">The saved tokeniser changed. Read this token again.</p>
     <Explained action="tokenisers.detail.reload">
-      {control => <button {...control} type="button" className="button button--small" onClick={onReload}>Reload saved pieces</button>}
+      {control => <button {...control} type="button" className="button button--small" onClick={onReload}>Reload saved tokens</button>}
     </Explained>
   </div>;
-  else if (!selection) body = <p className="section__note">Choose a piece in the saved text, in Try it or in the vocabulary to see its saved ID here.</p>;
+  else if (!selection) body = <p className="section__note">Choose a token in the saved text, in Try it or in the vocabulary to see its saved ID here.</p>;
   else if (error) body = <ErrorState error={error} retry={onReload} />;
-  else if (pending) body = <Loading label="Reading the saved piece" />;
+  else if (pending) body = <Loading label="Reading the saved token" />;
   else if (token) body = <PieceDetails key={selection.serial} tokeniser={tokeniser} dataset={dataset} sourceAvailable={sourceAvailable}
     pick={selection.pick} token={token} span={span} graph={graph} />;
   else body = <p role="status">This ID has no matching entry in the saved vocabulary.</p>;
   return <section className="section piece-origin" aria-labelledby={title}>
-    <h2 className="section__title" tabIndex={-1} id={title} ref={headingRef}>Inspect a piece</h2>
+    <h2 className="section__title" tabIndex={-1} id={title} ref={headingRef}>Inspect a token</h2>
     {body}
   </section>;
 }

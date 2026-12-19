@@ -47,8 +47,8 @@ function InputPieces({ ids, prompt, tokeniserId }: { ids: readonly number[]; pro
     <span className="reply-path__value" aria-label="Last retained token id">Last input id {last}{named}</span>
     {zeros > 0 && <p>{formatCount(zeros)} of these {formatCount(ids.length)} IDs are 0, the unknown token.
       {" "}{list ? `The tokeniser’s training text never contained ${list}, so each becomes ID 0, and to the model they all read the same.`
-        : type === "word" ? "Each piece outside the tokeniser’s vocabulary becomes ID 0, and to the model they all read the same."
-        : "Each piece its training text never contained becomes ID 0, and to the model they all read the same."}</p>}
+        : type === "word" ? "Each token outside the tokeniser’s vocabulary becomes ID 0, and to the model they all read the same."
+        : "Each token its training text never contained becomes ID 0, and to the model they all read the same."}</p>}
   </>;
 }
 
@@ -136,10 +136,10 @@ export function ReplyWalkthrough({ reply, message, index, replyNumber, runId, ch
         {control => <button className="button button--primary" type="button" {...control} onClick={() => onOpen(index, "playback")}>Play back this reply</button>}
       </Explained>
       <Explained action="chat.walkthrough.microscope">
-        {control => <button className="button" type="button" {...control} onClick={() => onOpen(index, "microscope")}>Open this piece in the model microscope</button>}
+        {control => <button className="button" type="button" {...control} onClick={() => onOpen(index, "microscope")}>Open this token in the model microscope</button>}
       </Explained>
       <Explained action="chat.walkthrough.explore">
-        {control => <button className="button" type="button" {...control} onClick={() => onOpen(index, "explore")}>Open this piece in Explore</button>}
+        {control => <button className="button" type="button" {...control} onClick={() => onOpen(index, "explore")}>Open this token in Explore</button>}
       </Explained>
       <Link to={guideHref("docs/follow-a-chat-decision.md")}>Guide to this Chat decision</Link>
     </div>
@@ -150,14 +150,14 @@ export function ReplyWalkthrough({ reply, message, index, replyNumber, runId, ch
     <OriginalReplyText message={message} prompt={reply.prompt} reply={replyText(reply)} status={reply.status}
       canonical={reply.canonicalPrefix === true} />
     <ol className="reply-path__grid reply-path__stages" aria-label="Three stages of this decision">
-      <li><h3>Read the input</h3><p>The words leading up to a reply give it context. Only the pieces inside the model’s window can affect this guess.</p>{ids ? <><p>{formatCount(ids.length)} tokens fit. {formatCount(total - ids.length)} earlier tokens fell outside the window.</p>
+      <li><h3>Read the input</h3><p>The words leading up to a reply give it context. Only the tokens inside the model’s window can affect this guess.</p>{ids ? <><p>{formatCount(ids.length)} tokens fit. {formatCount(total - ids.length)} earlier tokens fell outside the window.</p>
         <details><summary>Read the retained IDs</summary><p>Token IDs in this step’s input order</p><pre>{ids.join(" ")}</pre></details>
         <InputPieces ids={ids} prompt={reply.prompt ?? undefined} tokeniserId={tokeniserId} /></>
         : <p>The original server did not record the exact input window.</p>}</li>
-      <li><h3>Score the next piece</h3><p>Several pieces could come next. The layers give each one a score so their chances can be compared.</p>
+      <li><h3>Score the next token</h3><p>Several tokens could come next. The layers give each one a score so their chances can be compared.</p>
         {draw && Number.isFinite(draw.logit) && Number.isFinite(draw.base_prob) && <p>For <code>{exactText(step.token.text)}</code> the score was {draw.logit.toPrecision(4)}. Its probability before the settings was {formatProbability(draw.base_prob)}.</p>}
         {record && <p>Temperature {record.temperature} · {record.top_k ? `keep the top ${record.top_k}` : "keep all candidates"}.</p>}</li>
-      <li><h3>Choose and append</h3><p>Choosing one piece turns the possible endings into the next part of this reply. Added <code>{spokenText(step.token.text)}</code>, id {step.token.id}. If the reply continues, the next step reads it too.</p>
+      <li><h3>Choose and append</h3><p>Choosing one token turns the possible endings into the next part of this reply. Added <code>{spokenText(step.token.text)}</code>, id {step.token.id}. If the reply continues, the next step reads it too.</p>
         {draw && Number.isFinite(draw.prob) && <p>{draw.forced ? "This step used a forced token." : `Its chance after the settings was ${formatProbability(draw.prob)}.`}</p>}
         {index === reply.steps.length - 1 && <p>{end}</p>}</li>
     </ol>

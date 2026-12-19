@@ -90,7 +90,7 @@ export function Transcript({ turns, plain, selection, onSelect, onRetry, onExpla
     return (
       <>
         {live}
-        <p className="chat-transcript__empty">Write a message below. The reply appears as it is generated. Inspect reply tokens shows its text pieces and their alternatives; the first reply on this page turns it on.</p>
+        <p className="chat-transcript__empty">Write a message below. The reply appears as it is generated. Inspect reply tokens shows its text tokens and their alternatives; the first reply on this page turns it on.</p>
       </>
     );
   }

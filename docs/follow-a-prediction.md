@@ -10,14 +10,14 @@ The inspector uses a temporary CPU copy and displays actual results.
 
 ```mermaid
 flowchart LR
-  accTitle: From text to a possible next piece
+  accTitle: From text to a possible next token
   accDescr: The frozen tokeniser chooses IDs. IDs look up rows in the saved model. Layers calculate temporary representations. The output layer scores every vocabulary entry. Softmax converts scores to chances; a separate choice generates a token.
   T["Your text"] --> I["Frozen tokeniser: IDs"]
   I --> E["Embedding lookup: saved numerical rows"]
   E --> L["Layers: calculate temporary representations"]
   L --> S["Output scores: one per vocabulary entry"]
   S --> P["Softmax: turn scores into chances"]
-  P --> C["Explicit generation: choose one piece"]
+  P --> C["Explicit generation: choose one token"]
 ```
 
 ## Start with the untrained model
@@ -27,12 +27,12 @@ normalisation scales and some biases have their own initial values. The model
 can already calculate a prediction because its structure and numbers exist.
 Those numbers have not yet been adjusted by training on your examples.
 
-Its chances need not be equal. A random network can favour one piece over
+Its chances need not be equal. A random network can favour one token over
 another. Compare the same input with a later save to see the actual change.
 An older run with no saved zero cannot reconstruct its original initial state.
 
 The dataset enters training through repeated input-and-answer examples.
-Predictions are compared with the real next pieces, producing a loss. Gradients
+Predictions are compared with the real next tokens, producing a loss. Gradients
 and the optimiser then change weights. Inference follows the forward route
 using the weights that already exist; it does not repeat that learning update.
 
@@ -40,7 +40,7 @@ using the weights that already exist; it does not repeat that learning update.
 flowchart TD
   accTitle: Training changes weights; inference uses them
   accDescr: Training compares a prediction with the expected next token, then changes weights. Inference calculates with the selected saved weights and does not run this update.
-  D["Training text: inputs and real next pieces"] --> F["Forward calculation"]
+  D["Training text: inputs and real next tokens"] --> F["Forward calculation"]
   W["Current weights"] --> F
   F --> P["Predictions"]
   P --> L["Compare with answers: loss"]
@@ -59,7 +59,7 @@ to inspect one captured weight update.
 
 | View | What are the numbers? | Why inspect it? | What it cannot establish |
 | --- | --- | --- | --- |
-| Predictions | One score and normalised chance per vocabulary entry, at the selected input position. | See which piece the model expects next, before choosing it. | A high chance does not make a statement true. |
+| Predictions | One score and normalised chance per vocabulary entry, at the selected input position. | See which token the model expects next, before choosing it. | A high chance does not make a statement true. |
 | Attention | How strongly one selected head mixes each visible position's value into a query position. | See which earlier positions contribute to that mixing operation. | Attention alone does not explain the model's reasoning or prove a cause. |
 | Activations | Temporary values calculated from this input and these weights. | Follow how a token's numerical representation changes through layers. | A large activation is not automatically a human-readable concept. |
 | Embedding lookup | The saved token row, optional position row and their combined input. | Connect an ID to the actual numbers entering the layers. | The ID number itself is not a meaning or an importance score. |
@@ -76,12 +76,12 @@ An entry outside one side's top list can still have a nonzero chance there.
 The raw view retains the complete numerical arrays.
 
 **Follow the input** inspects chances. It has not generated a reply. Explicit generation
-then chooses pieces: greedy chooses a highest-scoring piece; sampling makes a
+then chooses tokens: greedy chooses a highest-scoring token; sampling makes a
 seeded draw from the adjusted distribution. Temperature and top-k change that
 choice distribution, not the stored weights. Inspect the base and adjusted
 chances separately.
 
-Each generated piece is appended to the IDs already present. The next forward
+Each generated token is appended to the IDs already present. The next forward
 calculation reads that sequence. Once it exceeds the model's context window,
 the calculation retains its last window and reports which positions were kept.
 The model does not read an unlimited conversation at once.
@@ -131,7 +131,7 @@ used by the browser. The server opens saved weights and runs the model on CPU;
 the client prints and saves the returned evidence. It does not train anything.
 
 It compares actual steps 0 and 24, reads one attention head and one activation
-window, then explicitly generates two greedy pieces. It writes
+window, then explicitly generates two greedy tokens. It writes
 `saved-prompt-evidence.json` in the practice folder, replacing that file if it
 already exists. Private practice text and numerical evidence stay in that folder.
 
@@ -279,7 +279,7 @@ model can interpret these IDs or weights interchangeably.
 
 This inspector supports bounded native GPT models, short inputs and a selected
 layer/head or feature window. Each explicit generation request is limited to
-eight pieces so it can retain full per-piece evidence; this is a microscope
+eight tokens so it can retain full per-token evidence; this is a microscope
 work limit, not a rule that ordinary chat answers must contain eight tokens.
 Larger or unsupported sources explain why they cannot be inspected here.
 

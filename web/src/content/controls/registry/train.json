@@ -99,7 +99,7 @@
   "train.gpt.tokeniser_id": {
    "kind": "setting",
    "label": "Tokeniser",
-   "short": "Turns the text into numbered tokens, the pieces the model reads and predicts. Its vocabulary sets the size of the token table and the scores.",
+   "short": "Turns the text into numbered tokens, which the model reads and predicts. Its vocabulary sets the size of the token table and the scores.",
    "choices": [
     [
      "Character",
@@ -1256,7 +1256,7 @@
    "choices": [
     [
      "A byte-pair tokeniser",
-     "The variant reads learned pieces, often several characters each."
+     "The variant reads learned tokens, often several characters each."
     ]
    ],
    "defaultValue": "The first ready byte-pair tokeniser, newest first",
@@ -1331,7 +1331,7 @@
     ],
     [
      "Byte-pair",
-     "Learned pieces, so each window covers more text."
+     "Learned tokens, so each window covers more text."
     ]
    ],
    "defaultValue": "The chosen dataset's newest ready tokeniser, unless a link chose one",

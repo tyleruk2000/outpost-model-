@@ -153,7 +153,7 @@ test("reads exact native and imported replies, expiry and differently configured
   // Opening the explanation moves focus to its heading. Wait for that, as a keyboard
   // user would, before the next key press.
   await expect(main.getByRole("region", { name: "Inside this reply" }).getByRole("heading", { name: "Inside this reply" })).toBeFocused();
-  await main.getByRole("button", { name: "Open this piece in Explore", exact: true }).press("Enter");
+  await main.getByRole("button", { name: "Open this token in Explore", exact: true }).press("Enter");
   const recorded = main.getByRole("region", { name: "Recorded reply", exact: true });
   await expect(main.getByLabel("Exact original message")).toHaveJSProperty("textContent", message);
   await expect(main.getByLabel("Exact formatted prompt")).toHaveJSProperty("textContent", prompt.prompt);
@@ -163,7 +163,7 @@ test("reads exact native and imported replies, expiry and differently configured
   await expect(recorded.getByLabel("Exact retained input IDs")).toHaveText(prompt.ids.slice(-prompt.window).join(" "));
   await capture("exact-original-reply", recorded);
   await page.goBack();
-  await expect(main.getByRole("link", { name: "Open this piece in Explore" })).toBeFocused();
+  await expect(main.getByRole("link", { name: "Open this token in Explore" })).toBeFocused();
   await main.getByText("Save reply as JSON", { exact: true }).press("Enter");
   await main.getByRole("checkbox", { name: "I understand this file contains the conversation" }).check();
   const downloading = page.waitForEvent("download");

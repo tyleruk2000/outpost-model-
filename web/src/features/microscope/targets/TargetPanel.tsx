@@ -24,18 +24,18 @@ function Lesson() {
   return <details className="targets-disclosure targets-lesson">
     <summary>Why the answer is already in the text</summary>
     <p>The prepared writing supplies both the inputs and their expected answers. For T inputs, the loader takes T + 1
-      pieces. X starts at the first piece and Y starts one piece later, so even the final input has a target.
+      tokens. X starts at the first token and Y starts one token later, so even the final input has a target.
       This is self-supervised learning.</p>
     <dl>
-      <dt>Before training</dt><dd>The saved tokeniser cuts the prepared split into pieces and gives each piece its ID.</dd>
-      <dt>During training</dt><dd>The loader puts B rows of T IDs into one batch. The model predicts the next piece at each
+      <dt>Before training</dt><dd>The saved tokeniser cuts the prepared split into tokens and gives each token its ID.</dd>
+      <dt>During training</dt><dd>The loader puts B rows of T IDs into one batch. The model predicts the next token at each
         position and the real successor supplies the answer used to measure the loss.</dd>
-      <dt>At inference</dt><dd>The model uses input pieces to generate a response. Generating only needs the inputs.</dd>
+      <dt>At inference</dt><dd>The model uses input tokens to generate a response. Generating only needs the inputs.</dd>
     </dl>
     <p>You can run the loader yourself. Use the saved split IDs, the recorded batch and window sizes and the saved generator.
       Pass deliberate split starts to <code>get_batch</code> to choose your own windows.</p>
     <ul>
-      <li><Link to={guideHref(lesson, "where-the-expected-next-piece-comes-from")}>Where the expected next piece comes from</Link></li>
+      <li><Link to={guideHref(lesson, "where-the-expected-next-piece-comes-from")}>Where the expected next token comes from</Link></li>
       <li><Link to="/train/lesson">Run the short training experiment</Link></li>
       <li><Link to="/guides/source/server/modellab/training/loop.py">Read the loader and its batch function</Link></li>
       <li><Link to={guideHref("docs/inspect-training-inputs.md")}>Read training inputs from a terminal</Link></li>
@@ -126,7 +126,7 @@ function Workspace({ selection, onReopen, onPrivateRefusal }: PanelProps & { sel
   return <section className="targets-panel" aria-labelledby="targets-title">
     <header>
       <h2 id="targets-title">Training data and targets</h2>
-      <p>Follow stored pieces into a model input and its expected next piece.</p>
+      <p>Follow stored tokens into a model input and its expected next token.</p>
     </header>
     <form className="targets-form" onSubmit={submit}>
       <Explained id="microscope.targets.data">
@@ -216,13 +216,13 @@ function Workspace({ selection, onReopen, onPrivateRefusal }: PanelProps & { sel
       <summary>Read limits</summary>
       <p>Each read checks one prepared split. Limits include a 4 MiB dataset catalogue, 16 MiB of text,
         32 MiB of prepared files, 262,144 records and 8 MiB per expanded row group or selected column.
-        A verified stream also checks up to 8,388,608 saved IDs before showing the selected pieces.
+        A verified stream also checks up to 8,388,608 saved IDs before showing the selected tokens.
         Reproducing the next batch supports up to 65,536 batch rows and up to 1,048,576 windows in a shuffled pass.</p>
     </details>
     {busy && <Loading label="Checking recorded input files" />}
     {failure && (changedPrivate
       ? <div className="targets-private">
-        <p>The current dataset contains private text. This read can show its actual writing and encoded pieces.</p>
+        <p>The current dataset contains private text. This read can show its actual writing and encoded tokens.</p>
         <Explained action="microscope.targets.private">
           {control => <button {...control} className="button" type="button" onClick={() => void load(failure.query, true)}>Read the current private data</button>}
         </Explained>

@@ -167,7 +167,7 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 
 ### Context budget
 
-**Runs here.** A model can read only so much text at once (counted in tokens, the pieces it reads), so you decide what fits: instructions, passages, the question and room for the reply.
+**Runs here.** A model can read only so much text at once (counted in tokens), so you decide what fits: instructions, passages, the question and room for the reply.
 
 - Real-world name: Context window.
 - Where: Knowledge-base lab (`/knowledge`), What Outpost put in a model’s context (`/recorder?view=captures`).

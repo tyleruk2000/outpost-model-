@@ -225,8 +225,8 @@ function InputArm({ arm, preview, level, inspected, search, results, onInspect }
         <td>{item.token_start}</td><td>{item.token_end}</td><td>{item.first_window === "full" ? "Fully visible" : item.first_window === "partial" ? "Partly visible" : "Outside window"}</td></tr>)}
     </Table>}
     {level !== "Beginner" && !!arm.pieces?.length && <div className="kb-stack">
-      <p className="section__note">Text segments use character offsets. Token pieces use UTF-8 byte offsets and can cross segment boundaries.</p>
-      <div className="kb-piece-list" role="group" aria-label="Exact input token pieces">
+      <p className="section__note">Text segments use character offsets. Tokens use UTF-8 byte offsets and can cross segment boundaries.</p>
+      <div className="kb-piece-list" role="group" aria-label="Exact input tokens">
         {arm.pieces.slice(page * piecePageSize, (page + 1) * piecePageSize).map((item, i) => {
           const index = i + page * piecePageSize;
           const inSegment = range && item.byte_start < range.end && item.byte_end > range.start;
@@ -237,7 +237,7 @@ function InputArm({ arm, preview, level, inspected, search, results, onInspect }
       <div className="kb-actions"><button type="button" className="button button--small" data-no-explain="paging" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous tokens</button>
         <span>{page * piecePageSize + 1}–{Math.min((page + 1) * piecePageSize, arm.pieces.length)} of {arm.pieces.length}</span>
         <button type="button" className="button button--small" data-no-explain="paging" disabled={(page + 1) * piecePageSize >= arm.pieces.length} onClick={() => setPage(page + 1)}>Next tokens</button></div>
-      <Table label="Exact token pieces and byte spans" headings={["Position", "ID", "Piece", "Byte start", "Byte end", "Kind", "First window"]}>
+      <Table label="Exact tokens and byte spans" headings={["Position", "ID", "Token", "Byte start", "Byte end", "Kind", "First window"]}>
         {arm.pieces.slice(page * piecePageSize, (page + 1) * piecePageSize).map((item, i) => {
           const index = i + page * piecePageSize;
           return <tr key={index} data-selected={piece === index}><th scope="row">{index + 1}</th>

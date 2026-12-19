@@ -72,12 +72,12 @@ function ReplyArm({ arm, request, selected, onExplain }: {
       <p>{request.temperature === 0 ? "Pick the highest score" : "Draw from the adjusted chances"}</p>
       <ul className="temperature-experiment__settings" aria-label="Settings for this reply">
         <li>Seed {record?.seed ?? request.seed}{record?.seed == null ? " (requested)" : record.seed !== request.seed ? ` (requested ${request.seed})` : ""}</li>
-        <li>{record?.max_new_tokens ?? request.max_new_tokens} new pieces{record?.max_new_tokens == null ? " (requested)" : record.max_new_tokens !== request.max_new_tokens ? ` (requested ${request.max_new_tokens})` : ""}</li>
+        <li>{record?.max_new_tokens ?? request.max_new_tokens} new tokens{record?.max_new_tokens == null ? " (requested)" : record.max_new_tokens !== request.max_new_tokens ? ` (requested ${request.max_new_tokens})` : ""}</li>
         {record?.temperature !== undefined && record.temperature !== request.temperature && <li>Recorded temperature {record.temperature}</li>}
       </ul>
     </header>
     <div className="temperature-experiment__decision">
-      <p className="temperature-experiment__label">First chosen piece</p>
+      <p className="temperature-experiment__label">First chosen token</p>
       {first ? <>
         <p className="temperature-experiment__piece">
           <code>{exactText(first.token.text)}</code><span>ID {first.token.id}</span>
@@ -86,8 +86,8 @@ function ReplyArm({ arm, request, selected, onExplain }: {
           <Chance label="Chance before settings" value={first.sampling_evidence?.base_prob} />
           <Chance label="Chance after settings" value={first.sampling_evidence?.prob} />
         </dl>
-        {first.token.text.includes("\uFFFD") && <p className="field__help">A piece can contain only part of a character. The server decodes the pieces together for the finished reply.</p>}
-      </> : <p>{reply.status === "streaming" ? "No first piece recorded yet." : "No first piece recorded."}</p>}
+        {first.token.text.includes("\uFFFD") && <p className="field__help">A token can contain only part of a character. The server decodes the tokens together for the finished reply.</p>}
+      </> : <p>{reply.status === "streaming" ? "No first token recorded yet." : "No first token recorded."}</p>}
     </div>
     <div className="temperature-experiment__reply">
       <p className="temperature-experiment__label">Reply</p>
@@ -120,7 +120,7 @@ function Comparison({ pair, running }: { pair: Pair; running: boolean }) {
   </>;
   if (state === "missing_evidence") return running ? <>
     <h3>Waiting for both first decisions</h3>
-    <p>Each reply needs a first piece and a record of the input and settings used to choose it.</p>
+    <p>Each reply needs a first token and a record of the input and settings used to choose it.</p>
   </> : <>
     <h3>Comparison unavailable</h3>
     <p>The two recorded replies do not supply all the evidence needed to check their starting conditions.</p>
@@ -128,12 +128,12 @@ function Comparison({ pair, running }: { pair: Pair; running: boolean }) {
 
   const same = first.steps[0]?.token.id === second.steps[0]?.token.id;
   return <>
-    <h3>{same ? "Same first piece" : "Different first pieces"}</h3>
+    <h3>{same ? "Same first token" : "Different first tokens"}</h3>
     <p>Both first decisions used the same saved model and the same tokens in its input window. Only the requested temperature changed.</p>
-    <p>Each card’s chances describe its own chosen piece. {same
+    <p>Each card’s chances describe its own chosen token. {same
       ? "The choices can match even when their chances change."
-      : "If a reply continues, its chosen piece becomes part of the next input. Later chances can reflect both temperature and which pieces the reply has added."}</p>
-    {same && laterDifference(first.steps, second.steps) && <p>A later recorded piece differs. When decoding continues, each reply reads its own chosen piece. From there, the chances can reflect both the temperature and the changed input.</p>}
+      : "If a reply continues, its chosen token becomes part of the next input. Later chances can reflect both temperature and which tokens the reply has added."}</p>
+    {same && laterDifference(first.steps, second.steps) && <p>A later recorded token differs. When decoding continues, each reply reads its own chosen token. From there, the chances can reflect both the temperature and the changed input.</p>}
   </>;
 }
 
@@ -229,13 +229,13 @@ export function TemperatureExperiment({ runId, checkpoint, consent }: Temperatur
       <summary id={title}>Try a temperature experiment</summary>
       <div className="temperature-experiment__body">
         <header className="temperature-experiment__intro">
-          <h2>Will changing how the next piece is chosen change the first piece of the reply?</h2>
-          <p>The model reads the message and scores possible next pieces. Temperature adjusts their chances. At zero the model picks the highest score. At a positive temperature several pieces can have a chance.</p>
+          <h2>Will changing how the next token is chosen change the first token of the reply?</h2>
+          <p>The model reads the message and scores possible next tokens. Temperature adjusts their chances. At zero the model picks the highest score. At a positive temperature several tokens can have a chance.</p>
           <Link to={guideHref("docs/chat-by-hand.md")}>Run the temperature experiment in Terminal</Link>
         </header>
         <details className="temperature-experiment__why">
           <summary>Why keep the other settings fixed?</summary>
-          <p>A tokeniser turns text into pieces called tokens and gives each piece an ID. A checkpoint saves the model’s learned numbers. Both replies use the same checkpoint and tokeniser. The seed makes a random draw repeatable. Keeping these settings and the message fixed lets us test what changing temperature does at the first decision.</p>
+          <p>A tokeniser turns text into tokens and gives each token an ID. A checkpoint saves the model’s learned numbers. Both replies use the same checkpoint and tokeniser. The seed makes a random draw repeatable. Keeping these settings and the message fixed lets us test what changing temperature does at the first decision.</p>
           <p>The context window is the most tokens the model can read at once. Each fresh reply begins with the same message. We check the actual input tokens the model kept before comparing the first choices.</p>
         </details>
 
@@ -259,8 +259,8 @@ export function TemperatureExperiment({ runId, checkpoint, consent }: Temperatur
               </select>
             </label>}
           </Explained>
-          <p className="temperature-experiment__fixed">Checkpoint {checkpoint} · seed {EXPERIMENT_SEED} · all candidates · up to {EXPERIMENT_BUDGET} new pieces per reply. The short budget makes the two replies easier to compare. A newline can end a reply sooner. Ordinary Chat uses its own settings.</p>
-          <p className="temperature-experiment__prediction">Before you run both replies, predict whether their first pieces will match.</p>
+          <p className="temperature-experiment__fixed">Checkpoint {checkpoint} · seed {EXPERIMENT_SEED} · all candidates · up to {EXPERIMENT_BUDGET} new tokens per reply. The short budget makes the two replies easier to compare. A newline can end a reply sooner. Ordinary Chat uses its own settings.</p>
+          <p className="temperature-experiment__prediction">Before you run both replies, predict whether their first tokens will match.</p>
           <div className="temperature-experiment__actions">
             <Explained action="chat.experiment.run">
               {control => <button ref={runButton} type="submit" className="button button--primary" {...control} disabled={!canRun}>Run both replies</button>}

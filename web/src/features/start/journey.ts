@@ -127,7 +127,7 @@ export function journeySteps(lab: Lab, visited: JourneyState["visited"]): Journe
   return [
     { title: "Make a dataset", what: "Collect the text the model will learn from: the built-in sample, already on this computer.",
       done: !!dataset, href: "/datasets?new=sample", action: "Make a dataset from the built-in sample" },
-    { title: "Make a tokeniser", what: "Cut the text into numbered pieces, called tokens, that the model reads and predicts.",
+    { title: "Make a tokeniser", what: "Cut the text into numbered tokens that the model reads and predicts.",
       done: tokenisers.length > 0, href: dataset ? `/tokenisers?dataset=${encodeURIComponent(dataset.id)}` : "/tokenisers",
       action: "Make a tokeniser from your dataset" },
     { title: "Train your first model", what: "Run the short training experiment: 24 updates of a tiny model, on this computer’s CPU.",

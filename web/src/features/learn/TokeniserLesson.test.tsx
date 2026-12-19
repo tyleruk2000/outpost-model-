@@ -78,7 +78,7 @@ it("links a lower-ranked pair to its exact practice bytes and replays measured f
   await user.click(panel.getByRole("button", { name: "See the winning pair join" }));
   expect(panel.getByRole("button", { name: /IDs 97 and 97/ })).toHaveAttribute("aria-pressed", "true");
   await user.click(panel.getByRole("button", { name: "Back" }));
-  const chart = panel.getByRole("img", { name: "Pieces in the practice text" });
+  const chart = panel.getByRole("img", { name: "Tokens in the practice text" });
   expect(chart).toHaveAccessibleDescription("Step 0: 7. Step 1: 5. Step 2: 3.");
   expect(panel.getByRole("img", { name: "Byte-pair vocabulary entries" }))
     .toHaveAccessibleDescription("Step 0: 256. Step 1: 257. Step 2: 258.");
@@ -94,7 +94,7 @@ it("links a lower-ranked pair to its exact practice bytes and replays measured f
   expect(panel.getByText(/The recording still shows the previous practice text/)).toBeVisible();
   expect(slider).toHaveValue("2");
   expect(network).toHaveBeenCalledTimes(1);
-  await user.click(panel.getByRole("button", { name: "Step 0, 7 pieces in the practice text" }));
+  await user.click(panel.getByRole("button", { name: "Step 0, 7 tokens in the practice text" }));
   await user.click(panel.getByRole("button", { name: "Fit edited practice text" }));
   expect(await panel.findByText(/Fitting both tokenisers/)).toBeVisible();
   await user.click(panel.getByRole("button", { name: "Next fitting step" }));
@@ -128,7 +128,7 @@ it("keeps the recorded rules for new input and distinguishes its bytes from Char
   await user.click(panel.getByRole("button", { name: "Next fitting step" }));
   await user.click(panel.getByRole("button", { name: "See the vocabulary" }));
   expect(panel.getByRole("listbox", { name: "Character vocabulary" })).toBeVisible();
-  expect(panel.getByRole("listbox", { name: "Final pieces in the selected practice group" })).toBeVisible();
+  expect(panel.getByRole("listbox", { name: "Final tokens in the selected practice group" })).toBeVisible();
   expectEveryControlExplained();
   await user.click(panel.getByRole("button", { name: "Try new text" }));
   expect(panel.getByRole("region", { name: "Rules from practice text" })).toHaveTextContent("256 + 0 = 256");
@@ -142,7 +142,7 @@ it("keeps the recorded rules for new input and distinguishes its bytes from Char
   expect(panel.getByRole("listbox", { name: "Character tokens" })).toBeVisible();
   expectEveryControlExplained();
   await user.click(bpe.getAllByRole("option")[1]!);
-  expect(panel.getByRole("region", { name: "Selected piece ancestry" })).toHaveTextContent("Bytes [2, 4)");
+  expect(panel.getByRole("region", { name: "Selected token ancestry" })).toHaveTextContent("Bytes [2, 4)");
   const char = within(panel.getByRole("listbox", { name: "Character tokens" }));
   await user.click(char.getByRole("option", { name: /unknown token/ }));
   expect(panel.getByText(/decoding cannot recover which character it was/)).toBeVisible();
@@ -250,6 +250,6 @@ it.each([[390, 269, true], [269, 269, false]])("says the join diagram scrolls si
     await user.click(await panel.findByRole("button", { name: "See the winning pair join" }));
     const join = within(panel.getByRole("region", { name: "Before and after the winning join" }));
     const hint = join.queryByText(/wider than this screen/);
-    if (cue) expect(hint).toHaveTextContent("The diagram is wider than this screen: scroll it sideways, or tab to it and use the arrow keys, to see all 3 pieces before the join.");
+    if (cue) expect(hint).toHaveTextContent("The diagram is wider than this screen: scroll it sideways, or tab to it and use the arrow keys, to see all 3 tokens before the join.");
     else expect(hint).toBeNull();
   });

@@ -57,18 +57,18 @@ const recipeSplits = [{ label: "Character", pieces: Array.from(recipeLine) }, { 
 function RecipeTokenisation() {
   const caption = useId();
   return <figure className="tiny-example" aria-labelledby={caption}>
-    <figcaption id={caption}><strong>Same recipe line, different pieces</strong></figcaption>
-    <p>The recipe repeats <q>{recipeLine.trimEnd()}</q> and <q>the red cat sat on the mat.</q> on separate lines. The pieces below show the first line. ␣ marks a space and ↵ marks the line break.</p>
+    <figcaption id={caption}><strong>Same recipe line, different tokens</strong></figcaption>
+    <p>The recipe repeats <q>{recipeLine.trimEnd()}</q> and <q>the red cat sat on the mat.</q> on separate lines. The tokens below show the first line. ␣ marks a space and ↵ marks the line break.</p>
     {recipeSplits.map(({ label, pieces }) => <div key={label}>
       <p><strong>{label}</strong> · {pieces.length} tokens</p>
-      <ol className="token-strip" aria-label={`${label} pieces`}>
+      <ol className="token-strip" aria-label={`${label} tokens`}>
         {pieces.map((piece, index) => <li key={index}>
           <code className={`token token--${index % 2 ? "b" : "a"}`}>{visibleText(piece)}</code>
         </li>)}
       </ol>
     </div>)}
-    <p>The line supplies its own answers. With Character pieces the answer after “the red h” is “e”; with Whole-word pieces the answer after “the red” is a space, then “hen”. Training compares the model’s chances with each answer and adjusts its weights.</p>
-    <p>Whole-word keeps each known word together. Spaces, punctuation and line breaks are separate pieces. The model reads one ID per piece, so its 16 positions can cover more of this line with Whole-word. Pieces missing from the saved vocabulary, including unfamiliar spellings, use the unknown ID 0 and decode as <code>�</code>.</p>
+    <p>The line supplies its own answers. With Character tokens the answer after “the red h” is “e”; with Whole-word tokens the answer after “the red” is a space, then “hen”. Training compares the model’s chances with each answer and adjusts its weights.</p>
+    <p>Whole-word keeps each known word together. Spaces, punctuation and line breaks are separate tokens. The model reads one ID per token, so its 16 positions can cover more of this line with Whole-word. Tokens missing from the saved vocabulary, including unfamiliar spellings, use the unknown ID 0 and decode as <code>�</code>.</p>
   </figure>;
 }
 
@@ -262,7 +262,7 @@ function SavedRun({id, depth, exit, focusStartingWeights, desired, setDesired}: 
       <h3>{selected.step === 0 ? "Before learning: the numbers already exist" : selected.status === "captured" ? `Open the lesson saved at update ${selected.step}` : "This step saved weights, without a lesson recording"}</h3>
       <p>{selected.step === 0
         ? "Initialising creates the model’s numerical tables. Most weights start randomly; biases and normalisation scales have fixed starting values. Your training text is still a separate dataset: no learning update has used it to adjust these numbers yet."
-        : selected.status === "captured" ? "The recording keeps the actual text pieces, guesses, error and weight changes from this update. Open it to follow what happened. Reading it does not apply the update again."
+        : selected.status === "captured" ? "The recording keeps the actual text tokens, guesses, error and weight changes from this update. Open it to follow what happened. Reading it does not apply the update again."
         : "You can inspect the saved numerical tables. This step has no available recording of the temporary calculations; choose a captured step to follow those calculations."}</p>
       {selected.step === 0 ? <Explained action="tiny.saved.open">{control => <button {...control} type="button" className="button button--primary" disabled={!canRead} onClick={()=>openReceipt(selected)}>
         Begin with starting weights</button>}</Explained>
@@ -282,7 +282,7 @@ function SavedRun({id, depth, exit, focusStartingWeights, desired, setDesired}: 
         void action.run("stop", (_, signal) => api.post(`/api/runs/${id}/stop`, {}, {signal}), () => refresh());
       }}>Stop</button>}</Explained>}
     </div>
-    <p><strong>{remaining} updates remain.</strong> An update means: read a window of training text, predict its next pieces, measure the error, then adjust the model’s weights once. The fixed total is the experiment you chose, not a claim that the model has finished learning.</p>
+    <p><strong>{remaining} updates remain.</strong> An update means: read a window of training text, predict its next tokens, measure the error, then adjust the model’s weights once. The fixed total is the experiment you chose, not a claim that the model has finished learning.</p>
     <progress value={Math.max(0, run.step)} max={run.horizon} aria-label="Completed training updates" />
     {countNotice && <p role="status">{countNotice}</p>}
     {!!remaining && invalidCount && <p role="status">Enter a whole number from 1 to {remaining} to continue. This run cannot go beyond its planned {run.horizon} updates.</p>}

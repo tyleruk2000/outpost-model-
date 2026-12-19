@@ -132,7 +132,7 @@ it("says once, not 1 times, when a token followed the history once", async () =>
   await userEvent.click(button("Inspect counts"));
   const figure = await screen.findByRole("figure", { name: "Chance of , (ID 44)" });
   expect(figure).toHaveTextContent("This token followed the history once out of 6 observed next tokens.");
-  expect(screen.getByText(/The selected piece occurred once after this history\./)).toBeInTheDocument();
+  expect(screen.getByText(/The selected token occurred once after this history\./)).toBeInTheDocument();
 });
 function events(...rows: unknown[]) {
   return streamResponse(rows.map(row => "data: " + JSON.stringify(row) + "\n\n"));

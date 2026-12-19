@@ -1,12 +1,12 @@
 # Follow a real Chat reply from Terminal
 
 **Try this:** send the same message to the same saved model twice. First pick
-the highest-scoring next piece; then draw a piece from the model's chances.
+the highest-scoring next token; then draw a token from the model's chances.
 Save the actual decisions and reconstruct the first calculation.
 
-**Why:** a reply is produced one piece at a time. Training made the saved
+**Why:** a reply is produced one token at a time. Training made the saved
 weights; this exercise uses those weights without training again. Changing
-how a piece is chosen can change the reply even when the weights stay fixed.
+how a token is chosen can change the reply even when the weights stay fixed.
 
 ## 1. Keep the model and starting text fixed
 
@@ -22,8 +22,8 @@ flowchart LR
   B --> C
 ```
 
-The tokeniser converts text to numbered pieces. The model calculates scores
-for possible next pieces. Temperature changes the chances used to choose one;
+The tokeniser converts text to numbered tokens. The model calculates scores
+for possible next tokens. Temperature changes the chances used to choose one;
 it does not change the saved weights or vocabulary. Here, temperature zero
 means choose the highest score. The second request accepts `0.5`, `1` or `1.5`.
 Read [the sampling lesson](concepts/sampling.md) for the probability bars and
@@ -128,38 +128,38 @@ PY
 | Evidence | What it tells you | Why it matters |
 | --- | --- | --- |
 | `request` | The settings actually sent | Check which condition changed. |
-| `initial_retained_ids` | The numbered pieces present before generation | Compare the same input, including any retained context. |
+| `initial_retained_ids` | The numbered tokens present before generation | Compare the same input, including any retained context. |
 | `revision` | The recorded identity of the saved checkpoint | A replaced file is not silently treated as the same model. |
-| `selected_base_prob` | The chosen piece's chance before sampling adjustments | Separate the model's distribution from the selection rule. |
-| `selected_adjusted_prob` | Its chance after those adjustments | Explain why a piece was eligible to be chosen. |
+| `selected_base_prob` | The chosen token's chance before sampling adjustments | Separate the model's distribution from the selection rule. |
+| `selected_adjusted_prob` | Its chance after those adjustments | Explain why a token was eligible to be chosen. |
 | Candidate `logit` and `prob` | Displayed raw score and adjusted chance, both rounded to four decimal places | The raw score feeds the probability calculation. |
 | `stop_reason` | Why the recorded stream ended | Distinguish reaching the budget from other endings. |
 | `reconstruction` | A fresh calculation for the recorded input and revision | Follow the internal operations using matching saved evidence. |
 
-Each arm's two selected chances describe the piece it actually chose. That
-piece can fall outside the displayed candidate list. The stream records a
-before-settings probability for the chosen piece only. In the sample run, the
+Each arm's two selected chances describe the token it actually chose. That
+token can fall outside the displayed candidate list. The stream records a
+before-settings probability for the chosen token only. In the sample run, the
 greedy arm chose a space with about 20.45% before settings and 100% after.
 The temperature-one arm drew `f` with about 1.86% before settings and 1.86%
 after. Read the two rates from your file to see what happened in your run.
 
 The reconstruction calculates the scores from the retained input. In the
 sample, it starts with **Token embedding** and follows position 16, the last
-retained piece, `:` with ID 8. Read the recorded choice and its adjusted
+retained token, `:` with ID 8. Read the recorded choice and its adjusted
 chance under `first_decision` or in the original stream events.
 
 ```mermaid
 flowchart LR
   accTitle: After a different choice the next inputs can differ
-  accDescr: Both arms begin with identical retained input. If they choose different first pieces, each appends its own choice. The next calculation therefore reads different text. Later differences cannot be attributed to temperature alone while pretending the input stayed identical.
-  I["Same initial input"] --> A["Choose piece A → append A"]
-  I --> B["Choose piece B → append B"]
+  accDescr: Both arms begin with identical retained input. If they choose different first tokens, each appends its own choice. The next calculation therefore reads different text. Later differences cannot be attributed to temperature alone while pretending the input stayed identical.
+  I["Same initial input"] --> A["Choose token A → append A"]
+  I --> B["Choose token B → append B"]
   A --> N1["Next input contains A"]
   B --> N2["Next input contains B"]
 ```
 
 Identical replies are also a valid result. Random draws can pick the same
-pieces. This experiment measures what happened rather than guaranteeing a
+tokens. This experiment measures what happened rather than guaranteeing a
 visible difference.
 
 ## 5. Follow it in the browser, or recover from a failure

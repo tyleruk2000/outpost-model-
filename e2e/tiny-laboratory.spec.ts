@@ -40,7 +40,7 @@ test("whole-word Tiny leads with each step's evidence and keeps the model diagra
     }
   }
   await page.getByRole("combobox",{name:"Recipe tokeniser",exact:true}).selectOption("word");
-  await expect(page.getByRole("list",{name:"Whole-word pieces",exact:true})).toContainText("hen");
+  await expect(page.getByRole("list",{name:"Whole-word tokens",exact:true})).toContainText("hen");
   await page.getByLabel("Planned updates",{exact:true}).fill("2");
   await page.getByRole("button",{name:"Initialise",exact:true}).click();
   await expect(page.getByText(/Stopped at a saved boundary · 0 of 2/)).toBeVisible();
@@ -177,12 +177,12 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
     const header = await page.locator(".shell__header").boundingBox();
     return !!lesson && !!header && lesson.y >= header.y + header.height;
   }).toBe(true);
-  await expect(page.getByRole("heading", {name:"What follows this piece in the training text?"})).toBeVisible();
+  await expect(page.getByRole("heading", {name:"What follows this token in the training text?"})).toBeVisible();
   await page.getByRole("combobox",{name:"Lesson",exact:true}).selectOption("9");
   await expect(page.getByRole("region",{name:"Feed-forward network connections"})).toBeVisible();
   await page.getByRole("combobox",{name:"Lesson",exact:true}).selectOption("0");
   await page.getByRole("button", {name:"Reveal the answer"}).click();
-  await expect(page.getByLabel("Expected next piece")).toBeVisible();
+  await expect(page.getByLabel("Expected next token")).toBeVisible();
   if (process.env.MODELLAB_SCREENSHOTS_DIR) {
     await page.addStyleTag({ content: ".machine-name, .shell__data-dir { visibility: hidden !important; }" });
     await page.getByRole('button', {name:'Light', exact:true}).click();
@@ -192,7 +192,7 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
   await page.getByRole("button", {name:"Explore", exact:true}).press("Enter");
   await expect(page.getByRole("region", {name:"Network diagram"})).toBeVisible();
   await page.getByRole("button", {name:"Learn", exact:true}).press("Enter");
-  await expect(page.getByLabel("Expected next piece")).toBeVisible();
+  await expect(page.getByLabel("Expected next token")).toBeVisible();
   await page.getByRole("button", {name:"Inspect", exact:true}).click();
   await expect(page.getByRole("region", {name: "Network diagram"})).toBeVisible();
   await page.getByRole("button", {name: "Predictions", exact:true}).click();

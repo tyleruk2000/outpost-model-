@@ -9,8 +9,8 @@ up the calculation inside an update.
 
 Training repeats **predict → check → adjust**. A token is one piece of text
 represented by a number; a **batch** is a group of short stretches of those
-pieces. The model predicts the next piece at each position, then checks its
-predictions against the pieces that really followed in the text.
+tokens. The model predicts the next token at each position, then checks its
+predictions against the tokens that really followed in the text.
 
 That check gives a penalty called **loss**. The model has adjustable numbers,
 its **weights**. Backpropagation works out how a small change to each weight
@@ -21,9 +21,9 @@ the changed model. The sections below connect these names to actual calculations
 ```mermaid
 flowchart TD
   accTitle: One optimiser update
-  accDescr: Read a batch to get examples, predict the next pieces, check them against the actual text, calculate how weights affect the penalty, apply an update and measure the same batch again.
-  A["Read examples: a batch of text pieces"] --> B["Predict: give next pieces chances"]
-  B --> C["Check: compare with actual next pieces"]
+  accDescr: Read a batch to get examples, predict the next tokens, check them against the actual text, calculate how weights affect the penalty, apply an update and measure the same batch again.
+  A["Read examples: a batch of tokens"] --> B["Predict: give next tokens chances"]
+  B --> C["Check: compare with actual next tokens"]
   C --> D["Work out how each weight affects the penalty"]
   D --> E["Adjust: apply an optimiser update"]
   E --> F["The same model with changed weights"]
@@ -37,14 +37,14 @@ the same batch after the update so you can see the change from that update.
 
 **The text supplies the answer.** For next-token training, the software takes a
 stretch of real text, turns it into IDs with the saved tokeniser, then makes two
-almost identical rows. The second row starts one piece later. That later piece
+almost identical rows. The second row starts one token later. That later token
 is the answer to check at each position. Nobody needs to write a separate label
-for every piece. This is called **self-supervised learning**.
+for every token. This is called **self-supervised learning**.
 
 Here is a small **illustration**, using a character tokeniser that already knows
 `c`, `a` and `t`. The IDs below are made-up labels for this diagram; the app shows
 your saved tokeniser's actual IDs. A BPE tokeniser may cut this same word into
-different pieces, so its rows can have different lengths.
+different tokens, so its rows can have different lengths.
 
 ```mermaid
 flowchart TD
@@ -56,13 +56,13 @@ flowchart TD
   I --> Y["Targets Y: 3 · 12"]
   X --> Q1["Position 0: see c"]
   X --> Q2["Position 1: see c a"]
-  Y --> A1["Expected next piece: a"]
-  Y --> A2["Expected next piece: t"]
+  Y --> A1["Expected next token: a"]
+  Y --> A2["Expected next token: t"]
   Q1 -. "check prediction against" .-> A1
   Q2 -. "check prediction against" .-> A2
 ```
 
-| Prediction position | Input at this position | Earlier input it may also use | Expected next piece |
+| Prediction position | Input at this position | Earlier input it may also use | Expected next token |
 | --- | --- | --- | --- |
 | 0 | `c` | Nothing earlier in this window | `a` |
 | 1 | `a` | `c` | `t` |
@@ -91,7 +91,7 @@ a time. Targets are used afterwards to calculate loss. That loss supplies the
 signal for changing weights.
 
 The lab has a deliberate **Break it** setting that disables the causal mask.
-With the causal mask disabled, earlier positions can use later input pieces. A low
+With the causal mask disabled, earlier positions can use later input tokens. A low
 training loss can then be misleading: the model had information that a
 left-to-right generator would not have at that position. An inspector must show
 the saved setting, rather than draw the usual triangle for every model.
@@ -106,8 +106,8 @@ has its own one-position-shifted answers. The rows do not attend to one another.
 flowchart LR
   accTitle: Several practice windows contribute to one update
   accDescr: Two independent source windows each produce an input row and a target row. The model predicts at all input positions, compares the predictions with their own target rows, averages the losses and makes one update.
-  S1["Source window 0: T + 1 pieces"] --> R1["Input row 0 and target row 0"]
-  S2["Source window 1: T + 1 pieces"] --> R2["Input row 1 and target row 1"]
+  S1["Source window 0: T + 1 tokens"] --> R1["Input row 0 and target row 0"]
+  S2["Source window 1: T + 1 tokens"] --> R2["Input row 1 and target row 1"]
   R1 --> P["Predict at every input position"]
   R2 --> P
   P --> L["Check each prediction against its own target"]
@@ -116,7 +116,7 @@ flowchart LR
 ```
 
 For example, a batch of two windows with four input positions each checks eight
-next-piece predictions. The notation **B × T** says exactly that: **B** windows,
+next-token predictions. The notation **B × T** says exactly that: **B** windows,
 each with **T** input positions. It counts prediction positions, not unique
 words or newly learned facts. The same source passage may appear in several
 sampled windows.
@@ -125,11 +125,11 @@ sampled windows.
 
 | Activity | Where the expected answer comes from | Change the weights? |
 | --- | --- | --- |
-| Training | The next piece in the training split | Yes, after the batch loss and gradients are calculated. |
-| Validation | The next piece in the held-back split | No. Measure the predictions using the current weights. |
-| Generating a reply | There is no supplied correct next piece | No. Select a predicted piece, append it to the input and predict again. |
+| Training | The next token in the training split | Yes, after the batch loss and gradients are calculated. |
+| Validation | The next token in the held-back split | No. Measure the predictions using the current weights. |
+| Generating a reply | There is no supplied correct next token | No. Select a predicted token, append it to the input and predict again. |
 
-During this form of training, later positions receive the real earlier pieces
+During this form of training, later positions receive the real earlier tokens
 from the text, rather than a chain of the model's own guesses. This is often
 called **teacher forcing**. During generation, a selected output becomes part
 of the next input. That difference helps explain why a model can score better
@@ -138,25 +138,25 @@ on prepared examples yet still make mistakes in a long generated answer.
 A selected excerpt is useful for learning the shift. It is not automatically a
 record of a batch used during training. Exact batch claims need the saved input
 stream, sampling rule and relevant random state. In particular, re-encoding a
-short BPE excerpt can produce different boundary pieces from the original full
+short BPE excerpt can produce different boundary tokens from the original full
 stream. Keep the displayed evidence label with the numbers you are interpreting.
 
 ## What changes, and what stays fixed?
 
 A **parameter**, also called a weight, is an adjustable number inside the model.
 A training step changes these numbers. A token ID is a label for a piece of text;
-training the model does not give that piece a new ID. Keep the saved tokeniser
+training the model does not give that token a new ID. Keep the saved tokeniser
 with the model so its labels continue to select the correct rows.
 
 ```mermaid
 flowchart LR
   accTitle: Training changes weights while the vocabulary stays fixed
   accDescr: Saved text uses a fixed tokeniser to supply input IDs and target IDs. The current weights produce predictions. Comparing predictions with targets supplies an update to the weights, while the text and tokeniser stay fixed.
-  S["Saved training text"] --> T["Fixed tokeniser: pieces and IDs"]
-  T --> B["A batch: inputs and true next pieces"]
-  W["Current weights: adjustable numbers"] --> P["Predict next-piece chances"]
+  S["Saved training text"] --> T["Fixed tokeniser: tokens and IDs"]
+  T --> B["A batch: inputs and true next tokens"]
+  W["Current weights: adjustable numbers"] --> P["Predict next-token chances"]
   B --> P
-  P --> L["Compare with the true next pieces"]
+  P --> L["Compare with the true next tokens"]
   B --> L
   L --> U["Work out and apply an update"]
   U --> W
@@ -165,8 +165,8 @@ flowchart LR
 **Why predict an answer already present in the text?** It gives the training
 process something to check. In the illustrative text `the cat sat`, the text
 `the cat` is followed by a space and then `sat`. The tokeniser determines how
-that text is cut into pieces. Training predicts the next **piece**, which need
-not be a whole word. The real batch checks a next piece at every position,
+that text is cut into tokens. Training predicts the next **token**, which need
+not be a whole word. The real batch checks a next token at every position,
 not just the end of a sentence.
 
 **Why separate validation text?** An update practises on the training examples.
@@ -201,7 +201,7 @@ flowchart LR
 | Part | Fixed lesson setting | What it means |
 | --- | --- | --- |
 | One input window | 64 tokens | A short stretch cut from the prepared training text. |
-| One batch | 4 windows | The model checks 256 next-piece predictions together. |
+| One batch | 4 windows | The model checks 256 next-token predictions together. |
 | Whole short run | 24 updates | 6,144 training prediction positions, including repeated source text. |
 | Each loss measurement | 20 batches per split | 5,120 checked positions in training and 5,120 in validation. |
 
@@ -228,7 +228,7 @@ text.
 flowchart TD
   accTitle: How a model starts before it learns
   accDescr: The fitted tokeniser supplies the vocabulary size. Model settings determine the arrays. Initialisation fills them with starting numbers. A saved step zero preserves those numbers before examples are used for an update.
-  V["Already fitted tokeniser: fixed pieces and IDs"] --> S["Choose sizes: vocabulary, width and layers"]
+  V["Already fitted tokeniser: fixed tokens and IDs"] --> S["Choose sizes: vocabulary, width and layers"]
   S --> I["Construct the model: fill its arrays with starting numbers"]
   I --> Z["Optional step 0: save those exact starting numbers"]
   I --> P["Use training examples to predict and check"]
@@ -275,7 +275,7 @@ files are written.
 ### Read a comparison without guessing what the numbers mean
 
 The comparison asks both saved models the same question: **given these exact
-input IDs, what piece might come next?** It shows the IDs that actually fit in
+input IDs, what token might come next?** It shows the IDs that actually fit in
 the model's input window. If your prompt is longer, the earliest IDs are dropped;
 both models still receive the same remaining IDs.
 
@@ -287,21 +287,21 @@ flowchart LR
   T --> I["Same retained IDs"]
   I --> A["Earlier saved weights"]
   I --> B["Later saved weights"]
-  A --> C["Earlier next-piece chances"]
-  B --> D["Later next-piece chances"]
+  A --> C["Earlier next-token chances"]
+  B --> D["Later next-token chances"]
   C --> E["Compare the same token IDs"]
   D --> E
 ```
 
 | Evidence | What to look for | What it cannot establish |
 | --- | --- | --- |
-| Next-piece bars | The same piece can gain or lose probability after training. Both bars use the same scale. | A higher chance does not make a statement true. |
+| Next-token bars | The same token can gain or lose probability after training. Both bars use the same scale. | A higher chance does not make a statement true. |
 | One weight | An actual adjustable number in the input lookup table, before and after the updates. | This one number does not explain the whole change; many weights act together. |
-| Training loss | How much penalty the saved model received for predictions on sampled practice text. Lower means it assigned greater probability to the actual next pieces overall. | It is not a percentage of correct answers. |
+| Training loss | How much penalty the saved model received for predictions on sampled practice text. Lower means it assigned greater probability to the actual next tokens overall. | It is not a percentage of correct answers. |
 | Validation loss | The same kind of measurement on the held-back split. | It does not prove the model can handle new topics or reliably answer questions. |
 | Recorded sample | One continuation drawn from that exact saved model using its recorded prompt and settings. | A fluent-looking sample does not replace evaluation. |
 
-The bars include the leading five pieces from each model. A piece can appear in
+The bars include the leading five tokens from each model. A token can appear in
 only one model's leading five and still have a non-zero probability under the
 other. The displayed probabilities come from the whole vocabulary; the small
 visible selection does not have to add up to 100%.
@@ -313,7 +313,7 @@ An unavailable measurement stays unavailable. A sample or loss from a nearby
 step is not a substitute for the selected step.
 
 **Try to predict first.** Choose a short phrase from your training text. Before
-comparing, name the piece you expect to become more likely. Check whether it
+comparing, name the token you expect to become more likely. Check whether it
 did, then try different text. Keeping the same top choice, producing nonsense,
 or increasing validation loss are all possible results of a short real run.
 

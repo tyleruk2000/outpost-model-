@@ -48,7 +48,7 @@ const STEPS: [string, string][] = [
   ["Cleaning", "The steps you chose, if any, such as removing repeated passages."],
   ["Row", "One passage in six fixed columns, whatever the source was."],
   ["Parquet file", "Rows saved together, training and validation in separate files."],
-  ["Token file", "The text as numbered pieces, made once per tokeniser."],
+  ["Token file", "The text as numbered tokens, made once per tokeniser."],
   ["Training batch", "Windows of those numbers, read many times while the model learns."],
 ];
 

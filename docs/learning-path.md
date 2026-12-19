@@ -10,7 +10,7 @@ Open the [Learning path](http://127.0.0.1:8321/learn) for diagrams and hands-on 
 
 **What you will be able to explain.** Follow text becoming tokens, tokens becoming embeddings, and one neuron's weights becoming an output. Watch attention mix information between positions. Measure prediction error with loss, then follow backpropagation to a weight update. Identify the processor and memory a run uses. Finally, watch inference turn saved weights and a prompt into a continuation.
 
-**The journey.** Datasets collects text. Tokenisers turns it into numbered pieces. Train starts an experiment that adjusts a model. Runs records the experiment and saves versions of the model. Explore opens a saved version. Chat uses one to produce text. You can revisit any step.
+**The journey.** Datasets collects text. Tokenisers turns it into numbered tokens. Train starts an experiment that adjusts a model. Runs records the experiment and saves versions of the model. Explore opens a saved version. Chat uses one to produce text. You can revisit any step.
 
 **Try this first.** Press **Take the guided course** on the start screen and follow its first lesson to Datasets (or, in Datasets, press **Try the built-in sample**), then **Make dataset**. Open the new row and read where the text came from. You have prepared examples; you have not trained a model yet.
 
@@ -28,7 +28,7 @@ initial model and later saves, so you can inspect both sides of learning.
 flowchart TD
   accTitle: Text and model weights start as separate things
   accDescr: A dataset supplies text. A fitted tokeniser turns it into IDs. A newly initialised model already has numerical parameters, before any updates. Training uses predictions and next-token targets to change those parameters, and checkpoints preserve particular states.
-  D["Dataset: prepared text"] --> T["Fitted tokeniser: pieces and IDs"]
+  D["Dataset: prepared text"] --> T["Fitted tokeniser: tokens and IDs"]
   T --> X["Input IDs and next-token targets"]
   M["Initial model: numerical parameters, no updates yet"] --> P["Predict from input IDs"]
   X --> P
@@ -38,8 +38,8 @@ flowchart TD
 
 | First question | Try this view | Why it helps |
 | --- | --- | --- |
-| Where did these IDs come from? | Tokeniser explorer, then [count the saved pieces](count-saved-tokens.md). | Connect the splitting rules with the actual sequence used by a run. |
-| Where did the correct answers come from? | [Training data and targets](inspect-training-inputs.md). | Each target is the next piece of the source sequence. |
+| Where did these IDs come from? | Tokeniser explorer, then [count the saved tokens](count-saved-tokens.md). | Connect the splitting rules with the actual sequence used by a run. |
+| Where did the correct answers come from? | [Training data and targets](inspect-training-inputs.md). | Each target is the next token of the source sequence. |
 | What exists before learning? | Model microscope at a real saved step 0; open Saved tensors. | The model already has numerical parameters and can perform calculations. |
 | What changes in one update? | [Training debugger](inspect-training-update.md). | Follow actual predictions, loss, gradients and changed numbers. Replay reads the same capture. |
 | What changed over more training? | [Embedding maps](inspect-embedding-movement.md), with initial and later saves. | Inspect the same token's numerical row through real saved states. |
@@ -53,7 +53,7 @@ already have read text while the model itself has received no weight updates.
 
 **A dataset is a collection of examples.** In this lab they are text. A source is where the text came from: a local file, a bundled sample or a remote collection you chose. The lab reads the source, extracts text, applies selected cleaning steps, separates practice and checking text, and saves the result. The dataset’s recorded sources and Pipeline view show the evidence available for that build.
 
-**Training means practice.** The model sees part of the training text and guesses the next piece. The actual next piece supplies the answer to check against. This gives many practice questions without a person writing a separate answer for each one.
+**Training means practice.** The model sees part of the training text and guesses the next token. The actual next token supplies the answer to check against. This gives many practice questions without a person writing a separate answer for each one.
 
 **Validation means checking without learning from that check.** The validation text is held back from the weight updates. The lab periodically measures prediction error on it. Normally the final tenth of each document is held back, but imported data can preserve a different split: read the recorded rule rather than assuming every dataset is 90/10.
 
@@ -69,17 +69,17 @@ already have read text while the model itself has received no weight updates.
 
 ## Text and tokenisation
 
-**A token is a piece of text represented by a number.** A tokeniser is the program that chooses the pieces and translates between text and token IDs. A vocabulary is its list of known pieces. An ID is a label, not a score or meaning.
+**A token is a piece of text represented by a number.** A tokeniser is the program that chooses the tokens and translates between text and token IDs. A vocabulary is its list of known tokens. An ID is a label, not a score or meaning.
 
 **One character per token.** A character tokeniser learns a number for each distinct character in its training text. A repeated character gets the same number wherever it appears. Spaces and punctuation count. Unseen characters share the unknown ID.
 
-**Byte-pair encoding, or BPE.** This lab starts with the bytes used to store text and repeatedly joins frequent neighbouring pieces. Common text can become longer tokens. A word is not guaranteed to be one token. A non-English character can span several byte tokens. Decode the sequence together to recover the text.
+**Byte-pair encoding, or BPE.** This lab starts with the bytes used to store text and repeatedly joins frequent neighbouring tokens. Common text can become longer tokens. A word is not guaranteed to be one token. A non-English character can span several byte tokens. Decode the sequence together to recover the text.
 
-**Start with the guided experiment.** Open [the interactive tokeniser lesson](http://127.0.0.1:8321/learn?lesson=text-and-tokenisation) and choose **Run lesson** to follow the real counts and joins on a few words. Predict how `hello` and `heloo` will be split, then choose each resulting piece to see why. Change the new text first; change the practice text next. The first uses existing rules. Choosing **Fit edited practice text** fits again and can produce different rules. Nothing is saved by this lesson.
+**Start with the guided experiment.** Open [the interactive tokeniser lesson](http://127.0.0.1:8321/learn?lesson=text-and-tokenisation) and choose **Run lesson** to follow the real counts and joins on a few words. Predict how `hello` and `heloo` will be split, then choose each resulting token to see why. Change the new text first; change the practice text next. The first uses existing rules. Choosing **Fit edited practice text** fits again and can produce different rules. Nothing is saved by this lesson.
 
-**Follow one piece back to the source.** Choose a bar in **Count pairs** to highlight the exact matching letters. Move the fitting slider to see the real joins and the two charts change. In **Vocabulary**, choose a final piece and follow its branching diagram back to the bytes. The same ID can occur many times: it labels a piece, not a position in a document.
+**Follow one token back to the source.** Choose a bar in **Count pairs** to highlight the exact matching letters. Move the fitting slider to see the real joins and the two charts change. In **Vocabulary**, choose a final token and follow its branching diagram back to the bytes. The same ID can occur many times: it labels a token, not a position in a document.
 
-**Try it on a saved dataset.** Open [Tokenisers](http://127.0.0.1:8321/tokenisers) and make a Byte-pair tokeniser on the built-in sample with the default vocabulary size. In Try it, enter the text inside these quotes, including its first space: `" the kettle, café!"`. Read the ID and text of each box. Compare against a Character tokeniser on the same dataset. In Merge replay, move from the original bytes to the final pieces. The [token guide](concepts/tokens.md) records the actual pieces from this experiment, including the two bytes for é.
+**Try it on a saved dataset.** Open [Tokenisers](http://127.0.0.1:8321/tokenisers) and make a Byte-pair tokeniser on the built-in sample with the default vocabulary size. In Try it, enter the text inside these quotes, including its first space: `" the kettle, café!"`. Read the ID and text of each box. Compare against a Character tokeniser on the same dataset. In Merge replay, move from the original bytes to the final tokens. The [token guide](concepts/tokens.md) records the actual tokens from this experiment, including the two bytes for é.
 
 **Build it yourself.** A character tokeniser needs a text-to-ID lookup and the reverse lookup. Save the mapping with the model. For an existing model, use its matching tokeniser: swapping mappings would give learned numbers the wrong labels. The lab’s `server/modellab/tokenisers/char.py` implements the character version.
 
@@ -89,7 +89,7 @@ already have read text while the model itself has received no weight updates.
 
 After making a tokeniser, open [N-gram lab](http://127.0.0.1:8321/ngram) and fit a bigram on your dataset. Enter one known token, inspect a possible next token and read the count and denominator. Now predict what the chance would be for a candidate with zero observations. Fit a trigram on the same inputs to see what one extra token of history changes. The [counting lesson](concepts/ngram-baseline.md) has worked fractions and a way to compare your saved model with a GPT step on identical held-back targets.
 
-Then open [Classic models](http://127.0.0.1:8321/classic) and choose that count model. Logistic regression, a decision tree and gradient boosting learn one yes-or-no question from a table built from the same token IDs: will the next piece start a new word? Before reading the comparison, predict which will do best, then check it against the count model on the same 128 held-back positions. The [classic models guide](concepts/classic-models.md) works each model by hand.
+Then open [Classic models](http://127.0.0.1:8321/classic) and choose that count model. Logistic regression, a decision tree and gradient boosting learn one yes-or-no question from a table built from the same token IDs: will the next token start a new word? Before reading the comparison, predict which will do best, then check it against the count model on the same 128 held-back positions. The [classic models guide](concepts/classic-models.md) works each model by hand.
 
 ## Embeddings
 
@@ -97,7 +97,7 @@ Then open [Classic models](http://127.0.0.1:8321/classic) and choose that count 
 
 **What the numbers mean.** Tokens used in similar contexts can learn similar rows because training adjusts those rows to improve prediction. Individual coordinates have no fixed human labels such as animal or important. Two nearby points on a flattened map are a clue to investigate.
 
-**Why this step exists.** Token IDs alone only distinguish pieces. Learned vectors give the model adjustable representations it can combine. Position information can also tell it where pieces appear, because word order matters.
+**Why this step exists.** Token IDs alone only distinguish tokens. Learned vectors give the model adjustable representations it can combine. Position information can also tell it where tokens appear, because word order matters.
 
 **Try it.** In [Explore → Embeddings](http://127.0.0.1:8321/explore?panel=embeddings), type a word twice and choose the same token ID at two positions. Compare the token row, position row and sum. When the model uses position embeddings, the same token row can enter the first block with a different sum. Read [Embeddings](concepts/embeddings.md) for the lookup and shapes.
 
@@ -221,7 +221,7 @@ guide's Terminal exercise reads actual initial, intermediate and final values.
 
 **Fine-tuning is more training that starts from weights a model already has.** Training a new model in this lab starts from small random weights. Fine-tuning copies a saved model's weights and keeps training them on new examples, with the same loss, gradients and optimiser steps as before. The starting point and the examples change; the calculation does not.
 
-**In this lab the original stays as it was.** [Train → Fine-tune a saved model](http://127.0.0.1:8321/train/fine-tune) copies the saved step you choose into a new run, whose step 0 holds exactly those weights. The new run keeps the original tokeniser, so each token ID still names the same piece; characters its vocabulary lacks become its unknown ID. It starts a fresh AdamW optimiser and step counter and trains on the CPU. The original run and its saved steps do not change.
+**In this lab the original stays as it was.** [Train → Fine-tune a saved model](http://127.0.0.1:8321/train/fine-tune) copies the saved step you choose into a new run, whose step 0 holds exactly those weights. The new run keeps the original tokeniser, so each token ID still names the same token; characters its vocabulary lacks become its unknown ID. It starts a fresh AdamW optimiser and step counter and trains on the CPU. The original run and its saved steps do not change.
 
 **Prose and replies are different goals.** This recipe practises predicting the next piece of your new prose. It does not teach a question-and-answer format. [Train → Fine-tune a chat model](http://127.0.0.1:8321/train/chat-tuning) is a separate lesson in which only the answer positions are scored and small LoRA adapter matrices are trained while the original weights stay fixed. It needs the Qwen3-0.6B training files, downloaded only when you ask.
 
@@ -268,7 +268,7 @@ manual finder, then compare search, cited answers and tool lookups.
 
 **Some shared ideas.** Examples, numerical representations, adjustable parameters, objectives, optimisation, evaluation and inference recur across many models. A linear model can use only a small weighted calculation. A neural network combines many learned calculations. Not every AI system is a neural network, and not every model predicts the next text token.
 
-**Image and audio models.** They need representations for pixels or sound rather than only text pieces. Some generate step by step, while diffusion models learn to reverse a noising process. Multimodal models combine different input or output types. Those mechanisms are not implemented or demonstrated by this text lab.
+**Image and audio models.** They need representations for pixels or sound rather than only text tokens. Some generate step by step, while diffusion models learn to reverse a noising process. Multimodal models combine different input or output types. Those mechanisms are not implemented or demonstrated by this text lab.
 
 **A practical next experiment.** Follow [Standard tools outside the lab](standard-tools.md) to train and reload a small model on local files. Compare next-token predictions on held-back documents. The guide also shows how to adapt an existing checkpoint with its matching tokeniser. Later you can test a classifier with labelled examples, or try passage embeddings for search.
 

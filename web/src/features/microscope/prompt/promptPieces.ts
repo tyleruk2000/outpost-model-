@@ -14,7 +14,7 @@ export function piecesForStrip(pieces: Piece[], generated = false) {
 
 export function pieceKind(piece: Piece): string {
   if (piece.kind === "unknown") return "Unknown token";
-  if (piece.kind === "partial_utf8") return "Partial Unicode piece";
+  if (piece.kind === "partial_utf8") return "Partial Unicode token";
   return "";
 }
 

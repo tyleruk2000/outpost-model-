@@ -132,7 +132,7 @@ function LessonInputs({ datasets, tokenisers, initial }: {
     <p id={helpId} className="field__help">
       {dataset && matching.length === 0
         ? <>There is no ready tokeniser for this dataset. <Link to="/tokenisers">Open Tokenisers</Link> to fit one or check its progress.</>
-        : "The tokeniser must have been fitted on the chosen dataset. Choose Character for individual characters, Whole-word for known words, or Byte-pair for learned pieces."}
+        : "The tokeniser must have been fitted on the chosen dataset. Choose Character for individual characters, Whole-word for known words, or Byte-pair for learned tokens."}
     </p>
     <Explained id="train.lesson.phrase">
       {control => <label className="field">
@@ -188,7 +188,7 @@ export function TrainingLesson() {
     <LearningFlow label="What the run will do" steps={stages} />
     <div className="training-lesson__card">
       <h3>Choose what the model practises on</h3>
-      <p>A <GlossaryTerm term="Tokeniser">tokeniser</GlossaryTerm> cuts text into pieces called tokens and gives each token a number called an ID. The <Link to="/learn?lesson=text-and-tokenisation">tokeniser lesson</Link> keeps its practice example in memory. Training here needs a saved dataset and a saved tokeniser fitted on it.</p>
+      <p>A <GlossaryTerm term="Tokeniser">tokeniser</GlossaryTerm> cuts text into tokens (words, parts of words or single characters) and gives each token a number called an ID. The <Link to="/learn?lesson=text-and-tokenisation">tokeniser lesson</Link> keeps its practice example in memory. Training here needs a saved dataset and a saved tokeniser fitted on it.</p>
       {datasets.isError || tokenisers.isError ? <ErrorState error={error} retry={() => {
         if (datasets.isError) void datasets.refetch();
         if (tokenisers.isError) void tokenisers.refetch();

@@ -130,7 +130,7 @@ function ReplayResult({ result }: { result: ReplayReceipt }) {
     <GradientTrail update={update} />
     <details><summary>Exact batch and weight identity</summary>
       <p>Saved revision <code>{result.revision}</code></p>
-      <p>{update.input_tokens} input pieces across this batch · {update.grad_norm.toPrecision(6)} gradient norm before clipping · learning rate {numberReading(update.learning_rate)}</p>
+      <p>{update.input_tokens} input tokens across this batch · {update.grad_norm.toPrecision(6)} gradient norm before clipping · learning rate {numberReading(update.learning_rate)}</p>
       <p>The optimiser applies clipping before it changes this weight. A clipped gradient has a smaller magnitude.</p>
     </details>
   </section>;

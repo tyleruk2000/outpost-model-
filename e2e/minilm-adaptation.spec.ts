@@ -40,8 +40,8 @@ test("trains the pinned MiniLM and follows exact saved weights into Inspect and 
   await expect(page.getByRole("figure", { name: "How MiniLM makes a search vector" })).toBeVisible();
   const measured = page.getByRole("region", { name: "Measured MiniLM states" });
   await expect(measured.getByText(/6 layers · 12 attention heads · 384 coordinates/)).toBeVisible({ timeout: 20_000 });
-  await expect(measured.getByRole("table", { name: "MiniLM pieces and attention weights" }).getByText("[CLS]", { exact: true })).toBeVisible();
-  await expect(measured.getByRole("table", { name: "MiniLM pieces and attention weights" }).getByText("[SEP]", { exact: true })).toBeVisible();
+  await expect(measured.getByRole("table", { name: "MiniLM tokens and attention weights" }).getByText("[CLS]", { exact: true })).toBeVisible();
+  await expect(measured.getByRole("table", { name: "MiniLM tokens and attention weights" }).getByText("[SEP]", { exact: true })).toBeVisible();
   if (process.env.MODELLAB_LEARNING_SCREENSHOTS) {
     const flow = page.getByRole("figure", { name: "How MiniLM makes a search vector" });
     await flow.evaluate(element => element.scrollIntoView({ block: "center" }));

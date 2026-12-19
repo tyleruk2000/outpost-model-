@@ -133,7 +133,7 @@ function PreparationSteps({ dataset, spark, hasSparkReceipt }: {
       <StageHelp group={group} title="How splitting works">
         <p>{split.detail}</p>
         <p><strong>Illustrative example.</strong> {split.example}</p>
-        <p>Validation gives the model held-back pieces to predict without updating its weights. Similar passages on both sides
+        <p>Validation gives the model held-back tokens to predict without updating its weights. Similar passages on both sides
           can make the check easier than the intended task. That is one form of data leakage.</p>
         <p>Real projects can hold back whole documents, put all versions of a manual on one side, or train on older material and check
           on newer material. Look at <strong>Records on disk</strong> for the saved totals or open <strong>View data</strong> to read either split.</p>

@@ -11,7 +11,7 @@ const merge = (id: number, left: number, right: number): Merge => ({
 });
 
 describe("saved token origins", () => {
-  it("keeps repeated ancestry bounded even when the expanded piece is enormous", () => {
+  it("keeps repeated ancestry bounded even when the expanded token is enormous", () => {
     const rules = Array.from({ length: 7936 }, (_, index) =>
       merge(256 + index, index === 0 ? 65 : 255 + index, index === 0 ? 65 : 255 + index));
     const graph = buildRuleIndex(rules);

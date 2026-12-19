@@ -182,6 +182,7 @@ describe("From these counts to a tokeniser", () => {
     expect(await within(words).findByText("1 token")).toBeVisible();
     expect(await within(words).findByText("2 tokens")).toBeVisible();
     expect(section.getByText("1 of these 2 commonest words is a single token.")).toBeVisible();
+    expect(within(words).getByRole("list", { name: "Tokens of café" })).toBeVisible();
     expect(encoded.sort()).toEqual([" café", " the"]);
   });
 

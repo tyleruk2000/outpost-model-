@@ -91,7 +91,7 @@ function Active({ receipt, Workspace }: { receipt: ChatHandoff; Workspace: Compo
   return <RecordedChatConsent receipt={receipt} run={run}>
     <RecordedChatEvidence point={point} imported={receipt.imported} actions={<>
       <Link className="button" to={chatReturnPath(receipt.key)}>Return to recorded reply</Link>
-      <Link className="button" to={exploreChatPath(receipt.key)}>Open this piece in Explore</Link>
+      <Link className="button" to={exploreChatPath(receipt.key)}>Open this token in Explore</Link>
       <Link className="button" to={"/microscope?" + ordinary} replace onClick={() => revokeChatHandoff(receipt)}>Leave recorded reply</Link>
     </>} />
     <PortableReplyExport receipt={receipt} />

@@ -25,8 +25,8 @@ export const entries: Record<TrainingTopic, ExplainEntry> = {
   classic_table: {
     title: "From a stream of IDs to a table",
     body: [
-      "A table has one row per example and one column per measured fact, plus the answer. Here an example is a position in the text, and the answer is whether the next piece starts a word: its text begins with a space, tab or new line.",
-      "The five columns look only at the pieces **before** the position: how many pieces since the last word start (up to 20), the previous piece's length in characters, and whether it starts a word, ends in a letter or ends in punctuation. A model that could see the next piece would be cheating, and its held-back score would mean nothing.",
+      "A table has one row per example and one column per measured fact, plus the answer. Here an example is a position in the text, and the answer is whether the next token starts a word: its text begins with a space, tab or new line.",
+      "The five columns look only at the tokens **before** the position: how many tokens since the last word start (up to 20), the previous token's length in characters, and whether it starts a word, ends in a letter or ends in punctuation. A model that could see the next token would be cheating, and its held-back score would mean nothing.",
       "Token IDs themselves are not used as numbers: an ID is a name, and a weight times a name is meaningless.",
     ].join("\n\n"),
     excerpt: "classic_table",
@@ -36,7 +36,7 @@ export const entries: Record<TrainingTopic, ExplainEntry> = {
     body: [
       "For one row: score = bias + Σ weight × standardised value. The chance of yes is 1 ÷ (1 + e^(−score)), so a score of 0 is 50%, a large positive score is near 100% and a large negative one near 0%.",
       "The log loss of a row is −ln(the chance given to the actual answer). Its gradient with respect to the score is simply chance − answer, so each step changes every weight by −learning rate × the average of (chance − answer) × that column's standardised value.",
-      "Try a count model fitted on a byte-pair tokeniser: the previous piece's length then varies and gets a weight; with a character tokeniser every piece is one character long, the column never varies, and its weight stays 0.",
+      "Try a count model fitted on a byte-pair tokeniser: the previous token's length then varies and gets a weight; with a character tokeniser every token is one character long, the column never varies, and its weight stays 0.",
     ].join("\n\n"),
     excerpt: "classic_logistic",
   },
@@ -59,8 +59,8 @@ export const entries: Record<TrainingTopic, ExplainEntry> = {
   classic_compare: {
     title: "A fair comparison",
     body: [
-      "Every model is scored on the same held-back positions, with the same answers and the same log loss, so the numbers can be compared. The classic models see five numbers about the preceding pieces; the count model sees the last one or two pieces by ID; the GPT sees up to its whole context by ID.",
-      "The count model and the GPT were trained to predict the next piece out of the whole vocabulary, not this yes-or-no question. Adding up the chances they give every word-start piece turns their prediction into an answer to it, without retraining them.",
+      "Every model is scored on the same held-back positions, with the same answers and the same log loss, so the numbers can be compared. The classic models see five numbers about the preceding tokens; the count model sees the last one or two tokens by ID; the GPT sees up to its whole context by ID.",
+      "The count model and the GPT were trained to predict the next token out of the whole vocabulary, not this yes-or-no question. Adding up the chances they give every word-start token turns their prediction into an answer to it, without retraining them.",
     ].join("\n\n"),
     excerpt: "classic_ngram_word_start",
   },
@@ -265,7 +265,7 @@ export const entries: Record<TrainingTopic, ExplainEntry> = {
   one_step_forward: {
     title: "Forward: the loss at every position",
     body: [
-      "Pick one target token, the piece that actually came next in the text. Suppose a character model has seen **ca** and the target is **t**. Giving **t** a 50% chance earns a smaller penalty than giving it a 1% chance. Stronger shading marks a larger penalty. Choose a token to see the chance behind its shading.",
+      "Pick one target token, the token that actually came next in the text. Suppose a character model has seen **ca** and the target is **t**. Giving **t** a 50% chance earns a smaller penalty than giving it a 1% chance. Stronger shading marks a larger penalty. Choose a token to see the chance behind its shading.",
       "The average penalty for all the guesses in the batch is the step’s loss. The next part of training works backwards from this number to calculate how the weights affected it. The display shows up to four windows, so its visible examples can have a different average from the full batch.",
       "**The calculation.** At each position the model gives a raw score (a logit) to each possible next token. Softmax converts the scores into chances. Cross-entropy gives the target’s chance `p` a penalty of `−ln(p)`, where `ln` is the natural logarithm. For 50% that costs about 0.69, for 1% about 4.61, and for certainty about the correct answer exactly zero. To recover the chance from one token’s penalty, use `p = e^(−loss)`.",
       "There are `B` windows in the batch, `T` positions per window and `V` scores per position. The lab reshapes these into `B × T` rows of `V` scores and passes them to `F.cross_entropy`, which averages the penalties.",

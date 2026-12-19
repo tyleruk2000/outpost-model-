@@ -56,11 +56,11 @@ export function PredictionChange({ before, after, dropout, name, unnamed, techni
   const maximum = Math.max(...ids.flatMap(id => [before.probabilities[id]!, after.probabilities[id]!])) || 1;
   const caption = "Chances for the same input before and after the update";
   return <div className="follow-prediction">
-    <p>Bars share one scale, from 0% to {formatProbability(maximum)}. The chart includes the leading pieces from both calculations and the target.</p>
+    <p>Bars share one scale, from 0% to {formatProbability(maximum)}. The chart includes the leading tokens from both calculations and the target.</p>
     {dropout > 0 && <p>Dropout also changed. The first calculation used training dropout. The evaluation used updated weights with dropout off.</p>}
     {unnamed && ids.some(id => !name(id)) && <p>{unnamed}</p>}
     <TableScroll label={caption}><table className="data-table follow-probabilities"><caption>{caption}</caption>
-      <thead><tr><th scope="col">Piece</th><th scope="col" className="follow-bar-column">Before · training</th><th scope="col" className="follow-bar-column">After · evaluation</th></tr></thead>
+      <thead><tr><th scope="col">Token</th><th scope="col" className="follow-bar-column">Before · training</th><th scope="col" className="follow-bar-column">After · evaluation</th></tr></thead>
       <tbody>{ids.map(id => {
         const target = id === after.target;
         return <tr key={id} data-target={target}>
@@ -91,12 +91,12 @@ export function PredictionInputs({ lesson, batchAverage = false }: { lesson: Les
   if (mask !== false) return null;
   if (batchAverage) {
     if (!record?.prepare.batch.inputs.some(row => row.length > 1)) return null;
-    return <p>The mask that blocks later positions is off. The batch average includes positions that can read their expected next piece from later in their input row.</p>;
+    return <p>The mask that blocks later positions is off. The batch average includes positions that can read their expected next token from later in their input row.</p>;
   }
   const hasLaterPiece = record ? record.prepare.batch.inputs[record.probe.batch_row]?.[record.probe.position + 1] !== undefined
     : prompt && prompt.input.position + 1 < prompt.input.ids.length;
   if (!hasLaterPiece) return null;
-  return <p>The mask that blocks later positions is off. This calculation can read later input pieces, including the expected next piece.</p>;
+  return <p>The mask that blocks later positions is off. This calculation can read later input tokens, including the expected next token.</p>;
 }
 
 export function PredictionReadout({ lesson, logits }: { lesson: Lesson; logits: boolean }) {
@@ -123,11 +123,11 @@ export function PredictionReadout({ lesson, logits }: { lesson: Lesson; logits: 
     <PredictionInputs lesson={lesson} />
     <p>{logits ? "The output projection gives one signed score to every vocabulary ID." :
       `To get chances, compare all ${formatCount(entries.length)} scores with softmax. The full set of chances adds up to 100%.`}</p>
-    {shown.length < entries.length && <p>Showing the top eight and the actual next piece. The full vocabulary is used to calculate the chances.</p>}
+    {shown.length < entries.length && <p>Showing the top eight and the actual next token. The full vocabulary is used to calculate the chances.</p>}
     {shown.some(entry => !name(entry.id)) && <p>{unnamedReason(vocabulary)}</p>}
     <TableScroll label={caption}><table className="data-table follow-probabilities">
       <caption>{caption}</caption>
-      <thead><tr><th scope="col">Piece</th><th scope="col">Score</th><th scope="col">Chance</th>
+      <thead><tr><th scope="col">Token</th><th scope="col">Score</th><th scope="col">Chance</th>
         <th scope="col" className="follow-bar-column">{logits ? "Score scale" : "Chance scale"}</th></tr>
         <tr aria-hidden="true"><td colSpan={3} /><td><div className="follow-bar-ends">
           <small>{logits ? `−${formatValue(limit)}` : "0%"}</small>{logits && <small>0</small>}

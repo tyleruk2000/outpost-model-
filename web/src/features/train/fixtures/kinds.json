@@ -65,7 +65,7 @@
           "default": null,
           "min": null,
           "max": null,
-          "help": "How the text is cut into tokens, the pieces the model reads and predicts one at a time. Its vocabulary size is the number of different tokens.",
+          "help": "How the text is cut into tokens, which the model reads and predicts one at a time. Its vocabulary size is the number of different tokens.",
           "too_low": "A character tokeniser has a tiny vocabulary: each token says little, so a word takes many tokens and fills up the context quickly.",
           "too_high": "A very large byte-pair vocabulary makes many tokens rare: the model sees too few examples of each to learn them, and the embedding table grows large."
         },

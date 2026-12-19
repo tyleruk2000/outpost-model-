@@ -41,6 +41,6 @@ export function VocabWidget({ tokeniser, start, notRuns = false }: { tokeniser: 
         : <>Your tokeniser has no ID <span className="num">{id.toLocaleString("en-GB")}</span>: its IDs run from 0 to <span className="num">{(size - 1).toLocaleString("en-GB")}</span>.</>}
     </p>
     <figcaption>Read from your {TOKENISER_TYPES[tokeniser.type] ?? tokeniser.type} tokeniser, with a vocabulary of {size.toLocaleString("en-GB")}. <Link to={`/tokenisers/${tokeniser.id}`}>Open it</Link> to see every entry.
-      {notRuns ? " It is the tokeniser you made in this course. Your newest run reads a different tokeniser, so its IDs name other pieces." : ""}</figcaption>
+      {notRuns ? " It is the tokeniser you made in this course. Your newest run reads a different tokeniser, so its IDs name other tokens." : ""}</figcaption>
   </figure>;
 }

@@ -18,7 +18,7 @@ export function Missing({ need, makeHref, lab }: { need: "tokeniser" | "run"; ma
   const wanted = need === "tokeniser" ? lab?.tokeniserWanted : undefined;
   return <p className="course-missing">
     {wanted
-      ? `This lesson reads a ${TOKENISER_TYPES[wanted.type] ?? wanted.type} tokeniser with a vocabulary of ${wanted.vocab_size.toLocaleString("en-GB")}, the one its course has you make, and the lab holds no ready tokeniser of that kind and size. Another kind numbers its pieces differently, so this step does not use one.`
+      ? `This lesson reads a ${TOKENISER_TYPES[wanted.type] ?? wanted.type} tokeniser with a vocabulary of ${wanted.vocab_size.toLocaleString("en-GB")}, the one its course has you make, and the lab holds no ready tokeniser of that kind and size. Another kind numbers its tokens differently, so this step does not use one.`
       : `This step uses your own ${need === "run" ? "trained model" : "tokeniser"}, and the lab has none yet.`}{" "}
     {makeHref ? <Link to={makeHref}>Go to the step that makes one</Link> : null}
   </p>;

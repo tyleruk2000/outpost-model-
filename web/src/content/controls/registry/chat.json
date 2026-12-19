@@ -129,7 +129,7 @@
   },
   "chat.walkthrough.explore": {
    "kind": "action",
-   "label": "Open this piece in Explore",
+   "label": "Open this token in Explore",
    "does": "While a reply is still being written, asks before stopping it; then opens Explore at this token.",
    "undo": "Back returns to the frozen conversation for up to 15 minutes, unless the tab is closed or you go to an unrelated page first. The reply that was being written stays stopped where it was.",
    "connectsOut": false,
@@ -137,7 +137,7 @@
   },
   "chat.walkthrough.microscope": {
    "kind": "action",
-   "label": "Open this piece in the model microscope",
+   "label": "Open this token in the model microscope",
    "does": "While a reply is still being written, asks before stopping it; then opens the model microscope at this token.",
    "undo": "Back returns to the frozen conversation for up to 15 minutes, unless the tab is closed or you go to an unrelated page first. The reply that was being written stays stopped where it was.",
    "connectsOut": false,

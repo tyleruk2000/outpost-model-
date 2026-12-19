@@ -188,7 +188,7 @@ describe("TokenStrip", () => {
     expect(screen.getByRole("listitem")).toHaveTextContent("starts or ends inside a Unicode code point");
   });
 
-  it("describes a mixed piece as incomplete and keeps a literal replacement character distinct", () => {
+  it("describes a mixed token as incomplete and keeps a literal replacement character distinct", () => {
     render(<TokenStrip tokens={[{ id: 256, text: "a�" }, { id: 257, text: "�" }]}
       isPartial={token => token.id === 256} explain="explore.prompt.token" onSelect={() => undefined} />);
     const [mixed, literal] = screen.getAllByRole("option");
@@ -196,7 +196,7 @@ describe("TokenStrip", () => {
     expect(literal).toHaveAccessibleName(/^�\s*257$/);
   });
 
-  it("distinguishes a model's generated unknown token from incomplete byte pieces", () => {
+  it("distinguishes a model's generated unknown token from incomplete byte tokens", () => {
     render(<TokenStrip tokens={[{ id: 0, text: "\ufffd" }, { id: 195, text: "\ufffd" }]} marks={{ 0: "generated", 1: "generated" }} />);
     const [unknown, byte] = screen.getAllByRole("listitem");
     expect(unknown).toHaveTextContent("the unknown token, written by the model: id 0 gets a score like every other id");

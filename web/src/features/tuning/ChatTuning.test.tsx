@@ -209,7 +209,7 @@ it('opens in plain words and shows which parts of the authored example are score
  expect(parts.map(part=>part.textContent)).toEqual([
   expect.stringContaining('Not scored'),expect.stringContaining('Not scored'),expect.stringContaining('Not scored'),
   expect.stringContaining(`“${f.setup.fixture.rows[0]!.reference}” and the end marker`)]);
- expect(parts[3]).toHaveTextContent('Scored: each piece is a target');
+ expect(parts[3]).toHaveTextContent('Scored: each token is a target');
 });
 it('does not report the training tools as unavailable before the model files are ready',async()=>{
  setup();await screen.findByRole('button',{name:'Prepare authored examples'});
@@ -229,6 +229,11 @@ it('the stage panel speaks to a learner and keeps where the numbers come from fo
  await user.click(screen.getByRole('link',{name:'Inspect'}));
  expect(within(panel).getByText('Where the numbers come from')).toBeVisible();
  expect(within(panel).getByText(/Saved gradient, clipping and AdamW operands/)).toBeVisible();
+});
+it('says the answer-targets stage takes the tokens of one joined example',async()=>{
+ setup();const user=userEvent.setup();
+ await user.click(await screen.findByRole('button',{name:'Answer targets'}));
+ expect(screen.getByRole('region',{name:'Selected learning stage'})).toHaveTextContent('The tokens of one joined example.');
 });
 it('says before Stop how many completed updates come after the latest save and would be lost',async()=>{
  setup({['/api/runs/'+id]:{body:{...run,step:3}}},`?run=${id}&step=1`);

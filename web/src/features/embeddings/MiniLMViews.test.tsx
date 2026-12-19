@@ -106,7 +106,7 @@ it("connects measured attention and the selected layer coordinate to their exact
   expect(await screen.findByRole("figure", { name: "How MiniLM makes a search vector" })).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Inspect MiniLM" }));
   const measured = await screen.findByRole("region", { name: "Measured MiniLM states" });
-  const pieces = within(measured).getByRole("table", { name: "MiniLM pieces and attention weights" });
+  const pieces = within(measured).getByRole("table", { name: "MiniLM tokens and attention weights" });
   const selected = within(pieces).getByRole("row", { name: /Selected pump/ });
   expect(within(selected).getByText("0.60000")).toBeVisible();
   expect(selected.querySelector("meter")).toHaveAttribute("value", "0.6");

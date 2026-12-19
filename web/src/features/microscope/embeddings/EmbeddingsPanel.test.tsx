@@ -197,7 +197,7 @@ function held<T>() {
 
 it("waits for checked claims before showing a new coordinate page, filter, or off-plot point", async () => {
   const user = userEvent.setup();
-  const pieces = Array.from({ length: 1024 }, (_, id) => ({ id, text: `Piece ${id}`, kind: "piece" }));
+  const pieces = Array.from({ length: 1024 }, (_, id) => ({ id, text: `Token ${id}`, kind: "piece" }));
   const larger = { ...receipt, shape: [pieces.length, 3], pieces,
     frames: receipt.frames.map((frame, step) => ({
       ...frame, coordinates: pieces.map(piece => [piece.id, step, 0]),
@@ -233,7 +233,7 @@ it("waits for checked claims before showing a new coordinate page, filter, or of
 
   const graph = screen.getByRole("img", { name: "2D map, Before training — saved step 0" });
   expect(graph.querySelector('[data-token-id="1"]')).toBeNull();
-  await user.click(screen.getByRole("button", { name: "Select token ID 1, Piece␣1" }));
+  await user.click(screen.getByRole("button", { name: "Select token ID 1, Token␣1" }));
   expect(graph.querySelector('[data-token-id="1"]')).toBeNull();
   expect(screen.queryByRole("heading", { name: "Saved row for ID 1" })).toBeNull();
   expect(fetch.mock.calls.at(-1)?.[0]).toBe("/api/model-projections/token");

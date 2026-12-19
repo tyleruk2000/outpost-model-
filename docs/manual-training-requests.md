@@ -33,7 +33,7 @@ Python code.
 
 Beside **Start training**, the browser shows the current shape of one practice
 batch. `batch_size` windows each hold `block_size` positions. Each position
-gets a row of `n_embd` features and the model produces one score per piece in
+gets a row of `n_embd` features and the model produces one score per token in
 the saved vocabulary. These are the configured dimensions of the calculation.
 The estimates and the recorded Runs measurements describe different things.
 
@@ -192,8 +192,8 @@ both saved sources. A common probability chart appears when the frozen
 vocabulary and retained occurrence match.
 
 Choose **Check the same held-back targets** for a different question. Both models
-score the actual next pieces in a short prefix of the verified validation split.
-At each position they get the same earlier pieces and the same expected next
+score the actual next tokens in a short prefix of the verified validation split.
+At each position they get the same earlier tokens and the same expected next
 token. Their ordinary run charts use the evaluation windows measured during
 training. A different seed can choose different windows for those charts.
 

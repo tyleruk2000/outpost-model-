@@ -21,9 +21,9 @@ interface Props {
 
 function StagePreview({ node, model }: { node: ArchitectureNode; model: ArchitectureModel }) {
   const shape = model.shape;
-  if (node.id === "input") return <span>Up to {shape.block_size} pieces</span>;
+  if (node.id === "input") return <span>Up to {shape.block_size} tokens</span>;
   if (node.id === "output") return <span className="architecture-map__block">
-    <span>{shape.vocab_size} scores per piece</span>
+    <span>{shape.vocab_size} scores per token</span>
     <span>{shape.tie_weights ? "Shared token table" : "Separate output table"}</span>
   </span>;
   if (node.id === "embedding") {

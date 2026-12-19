@@ -18,7 +18,7 @@ const SAMPLE_OPENING = "Being ready is not the same as being afraid. A household
 export const writesCourse = {
   id: "how-a-language-model-writes",
   title: "How a language model writes",
-  summary: "From text to numbered pieces, to the chances of the next piece, to a model of your own that continues your phrase.",
+  summary: "From text to numbered tokens, to the chances of the next token, to a model of your own that continues your phrase.",
   canExplain: [
     "Why a model reads token IDs, not letters, and why a space or a comma is a token too.",
     "What a vocabulary is, and why an ID is a label rather than a meaning.",
@@ -35,7 +35,7 @@ export const writesCourse = {
         {
           id: "text-to-tokens",
           title: "Text becomes tokens",
-          summary: "Cut text into pieces, then make a tokeniser of your own.",
+          summary: "Cut text into tokens, then make a tokeniser of your own.",
           minutes: 6,
           makes: "a dataset and a byte-pair tokeniser",
           tokeniser: { type: "bpe", vocab_size: 300 },
@@ -43,10 +43,10 @@ export const writesCourse = {
           steps: [
             {
               id: "pieces",
-              title: "A model reads pieces, not words",
+              title: "A model reads tokens, not words",
               text: [
-                "Here is a short phrase cut into pieces, one piece per character. Spaces are pieces too.",
-                "Each piece is called a token. The program that does the cutting is a tokeniser.",
+                "Here is a short phrase cut into tokens, one token per character. Spaces are tokens too.",
+                "A token is a piece of text, such as a word, part of a word or a single character, that the tokeniser has given a number. The program that does the cutting is a tokeniser.",
               ],
               terms: [["token", "Token"], ["tokeniser", "Tokeniser"]],
               widget: { kind: "characters", text: "the red hen" },
@@ -60,9 +60,9 @@ export const writesCourse = {
             },
             {
               id: "why-join",
-              title: "Bigger pieces for common text",
+              title: "Bigger tokens for common text",
               text: [
-                "Cutting by character makes many tokens. A byte-pair tokeniser starts from single bytes and keeps joining the neighbouring pair it sees most often, so frequent text becomes one longer piece.",
+                "Cutting by character makes many tokens. A byte-pair tokeniser starts from single bytes and keeps joining the neighbouring pair it sees most often, so frequent text becomes one longer token.",
               ],
               terms: [["byte-pair tokeniser", "Byte-pair encoding"], ["bytes", "Byte"]],
               exercise: {
@@ -70,7 +70,7 @@ export const writesCourse = {
                 prompt: "Why join frequent neighbours into one token?",
                 options: [
                   { text: "So the same text takes fewer tokens", right: true, why: "Right. The model predicts one token at a time, so fewer, longer tokens mean fewer predictions for the same text, and more text fits in what it can read at once." },
-                  { text: "So the model knows what each word means", right: false, why: "Not that. A token is only a numbered piece of text; joining pieces gives the model no meaning. Anything like meaning has to be learned in training." },
+                  { text: "So the model knows what each word means", right: false, why: "Not that. A token is only a numbered piece of text; joining tokens gives the model no meaning. Anything like meaning has to be learned in training." },
                   { text: "Because a computer cannot store a single letter", right: false, why: "Not that. A single letter fits in one byte, and the byte-pair tokeniser starts from exactly those single bytes." },
                 ],
                 hint: "Think about how many predictions the model makes for one sentence.",
@@ -80,7 +80,7 @@ export const writesCourse = {
               id: "make-dataset",
               title: "Collect some text",
               text: [
-                "A tokeniser learns its pieces from text. The text a model learns from is a dataset.",
+                "A tokeniser learns its tokens from text. The text a model learns from is a dataset.",
                 "The lab has a built-in sample: a short plain-English guide to being prepared for emergencies, already on this computer.",
               ],
               terms: [["dataset", "Dataset"]],
@@ -98,7 +98,7 @@ export const writesCourse = {
               facts: ["bpe_default_vocab_size", "bpe_first_join_id"],
               title: "Make a tokeniser of your own",
               text: [
-                "Now fit a byte-pair tokeniser on that dataset. Its vocabulary is the list of every piece it knows, and you choose how many: 300 here.",
+                "Now fit a byte-pair tokeniser on that dataset. Its vocabulary is the list of every token it knows, and you choose how many: 300 here.",
               ],
               terms: [["vocabulary", "Vocabulary"]],
               exercise: {
@@ -107,13 +107,13 @@ export const writesCourse = {
                 check: { name: "tokeniser_ready", params: { type: "bpe", vocab_size: 300 } },
                 go: { href: "/tokenisers", label: "Open Tokenisers" },
                 hint: "The size box starts at 1,024: change it to 300. Choose the dataset made from the built-in sample; a very short text can run out of pairs to join before 300.",
-                afterwards: "Your tokeniser has 256 single bytes and 44 joined pieces it learned from the sample: 300 in all.",
+                afterwards: "Your tokeniser has 256 single bytes and 44 joined tokens it learned from the sample: 300 in all.",
               },
             },
             {
               id: "predict-count",
               facts: ["bpe_first_join_id"],
-              title: "How many pieces?",
+              title: "How many tokens?",
               text: [
                 "Your tokeniser has learned which neighbours to join. Before it cuts a sentence from the sample, guess how many tokens it will make.",
               ],
@@ -122,7 +122,7 @@ export const writesCourse = {
                 prompt: "How many tokens will your tokeniser make of “Keep it somewhere cool and dark”? It has 31 characters.",
                 reveal: { kind: "token-count", text: "Keep it somewhere cool and dark" },
                 afterwards: "Each box is one token, with its ID. Where your tokeniser learned a join from the sample, two or more characters share one token; the rest stay single bytes, with IDs below 256.",
-                hint: "A character tokeniser would make 31. Joined pieces make it fewer.",
+                hint: "A character tokeniser would make 31. Joined tokens make it fewer.",
               },
             },
             {
@@ -137,9 +137,9 @@ export const writesCourse = {
                 kind: "several",
                 prompt: "Which of these are true of your byte-pair tokeniser?",
                 options: [
-                  { text: "A token can start with a space", right: true, why: "True. The lab's byte-pair fitting groups a space with the word after it, so “ the” can be one piece." },
+                  { text: "A token can start with a space", right: true, why: "True. The lab's byte-pair fitting groups a space with the word after it, so “ the” can be one token." },
                   { text: "Its vocabulary has 300 entries", right: true, why: "True. You asked for 300: the 256 single bytes plus 44 learned joins." },
-                  { text: "Every English word is exactly one token", right: false, why: "Not so. Only pieces it learned are single tokens; a word it never joined is spelt out in smaller pieces or single bytes." },
+                  { text: "Every English word is exactly one token", right: false, why: "Not so. Only tokens it learned are single tokens; a word it never joined is spelt out in smaller tokens or single bytes." },
                   { text: "It can cut text it never saw in fitting", right: true, why: "True. It starts from all 256 byte values, so any text can be written as bytes, even with no joins at all." },
                 ],
                 hint: "Try a word from the sample and a made-up word in the box.",
@@ -158,7 +158,7 @@ export const writesCourse = {
           steps: [
             {
               id: "ids",
-              title: "Each piece has a number",
+              title: "Each token has a number",
               text: [
                 "Under each box is the token's ID: its number in the vocabulary. The model never sees the text, only these IDs.",
               ],
@@ -168,8 +168,8 @@ export const writesCourse = {
                 kind: "choose",
                 prompt: "“ hen”, with its space, appears twice in “a hen and a hen”. What happens to its IDs?",
                 options: [
-                  { text: "Both copies get the same IDs", right: true, why: "Right. An ID names a piece of text, not a place in a sentence, so the same piece gets the same ID wherever it is. Careful, though: “hen” with no space in front is a different piece, with a different ID." },
-                  { text: "The second copy gets higher IDs", right: false, why: "No. IDs are not counted along the sentence: the ID belongs to the piece itself and stays the same everywhere." },
+                  { text: "Both copies get the same IDs", right: true, why: "Right. An ID names a piece of text, not a place in a sentence, so the same token gets the same ID wherever it is. Careful, though: “hen” with no space in front is a different token, with a different ID." },
+                  { text: "The second copy gets higher IDs", right: false, why: "No. IDs are not counted along the sentence: the ID belongs to the token itself and stays the same everywhere." },
                   { text: "It depends on the words around it", right: false, why: "No. Your tokeniser cuts the text at spaces first and then cuts each part the same way every time, so the neighbours never change how “ hen” is cut." },
                 ],
                 hint: "Look at the boxes above for the two copies of “ hen”.",
@@ -180,7 +180,7 @@ export const writesCourse = {
               facts: ["bpe_first_join_id"],
               title: "Bytes come first",
               text: [
-                "In a byte-pair tokeniser, IDs 0 to 255 are the single bytes, and the joined pieces are numbered from 256 in the order fitting learned them.",
+                "In a byte-pair tokeniser, IDs 0 to 255 are the single bytes, and the joined tokens are numbered from 256 in the order fitting learned them.",
                 "The letter “a” on its own is one byte.",
               ],
               terms: [["byte", "Byte"]],
@@ -197,7 +197,7 @@ export const writesCourse = {
               id: "vocabulary-size",
               title: "The size of the vocabulary",
               text: [
-                "The number of entries in the vocabulary is called V. Type an ID into the box to see which piece of your tokeniser's vocabulary it names.",
+                "The number of entries in the vocabulary is called V. Type an ID into the box to see which token in your tokeniser's vocabulary it names.",
               ],
               terms: [["V", "Vocabulary"]],
               widget: { kind: "vocab", start: 97 },
@@ -218,11 +218,11 @@ export const writesCourse = {
               widget: { kind: "vocab", start: 260 },
               exercise: {
                 kind: "choose",
-                prompt: "Your tokeniser gave one piece the ID 290 and another the ID 260. What does that tell you?",
+                prompt: "Your tokeniser gave one token the ID 290 and another the ID 260. What does that tell you?",
                 options: [
-                  { text: "Only that both are joined pieces, and 260 was learned earlier in fitting", right: true, why: "Right. IDs from 256 number the joins in the order they were learned. The number says nothing about importance or meaning." },
-                  { text: "The piece with ID 290 is more important", right: false, why: "No. IDs are labels, not scores. A bigger ID is not worth more." },
-                  { text: "The two pieces mean similar things, because their IDs are close", right: false, why: "No. An ID carries no meaning at all, so close numbers say nothing about the pieces; any meaning a model uses has to be learned in its weights." },
+                  { text: "Only that both are joined tokens, and 260 was learned earlier in fitting", right: true, why: "Right. IDs from 256 number the joins in the order they were learned. The number says nothing about importance or meaning." },
+                  { text: "The token with ID 290 is more important", right: false, why: "No. IDs are labels, not scores. A bigger ID is not worth more." },
+                  { text: "The two tokens mean similar things, because their IDs are close", right: false, why: "No. An ID carries no meaning at all, so close numbers say nothing about the tokens; any meaning a model uses has to be learned in its weights." },
                 ],
                 hint: "Read what the box says each of the two IDs was made from, and when.",
               },
@@ -316,7 +316,7 @@ export const writesCourse = {
                 prompt: "Type the next token you expect after “Keep it somewhere cool and”.",
                 reveal: { kind: "next-token", prompt: "Keep it somewhere cool and" },
                 afterwards: "These are your model's own chances, calculated now from its saved weights. A model that knew nothing would give every token the same chance, 1 ÷ V; compare that with its top token.",
-                hint: "In the sample the phrase ends “cool and dark”. With byte-pair tokens, the next piece may start with a space.",
+                hint: "In the sample the phrase ends “cool and dark”. With byte-pair tokens, the next token may start with a space.",
               },
             },
             {
@@ -572,7 +572,7 @@ export const writesCourse = {
                 kind: "predict",
                 prompt: "A window of 64 tokens, the Tiny preset's: about how many characters of the sample's opening do you expect it to hold with your tokeniser?",
                 reveal: { kind: "context-chars", text: SAMPLE_OPENING, window: 64 },
-                afterwards: "So two things let a model use more of a long prompt: training it with a longer context length, which is part of its shape, and a tokeniser with longer pieces, which fits more text into the same number of tokens. A higher temperature or a bigger reply budget changes neither.",
+                afterwards: "So two things let a model use more of a long prompt: training it with a longer context length, which is part of its shape, and a tokeniser with longer tokens, which fits more text into the same number of tokens. A higher temperature or a bigger reply budget changes neither.",
                 hint: "A character tokeniser makes one token of each character; a byte-pair or whole-word tokeniser often makes one token of several.",
               },
             },
@@ -646,8 +646,8 @@ export const writesCourse = {
                 kind: "choose",
                 prompt: "Why are some of its words broken or made up?",
                 options: [
-                  { text: "It is tiny and has seen only the sample, so its chances are rough", right: true, why: "Right. It has learned which pieces tend to follow which in one short text; it has no knowledge beyond that and makes many unlikely picks." },
-                  { text: "The tokeniser lost some letters", right: false, why: "No. Decoding joins the picked tokens' bytes back into text; an odd word is what the model picked, piece by piece." },
+                  { text: "It is tiny and has seen only the sample, so its chances are rough", right: true, why: "Right. It has learned which tokens tend to follow which in one short text; it has no knowledge beyond that and makes many unlikely picks." },
+                  { text: "The tokeniser lost some letters", right: false, why: "No. Decoding joins the picked tokens' bytes back into text; an odd word is what the model picked, token by token." },
                   { text: "Something went wrong with the run", right: false, why: "Not necessarily. Fragments are what a model this small, trained this briefly, writes." },
                 ],
                 hint: "Think about what it has read.",
@@ -663,7 +663,7 @@ export const writesCourse = {
               exercise: {
                 kind: "try",
                 prompt: "Continue your phrase at both temperatures.",
-                afterwards: "At 0 the lab takes the top token every time, so the same phrase gives the same text each time. At 1.5 the chances are spread out, so unlikely pieces turn up more often. A � is a single byte it picked that is not a whole character on its own.",
+                afterwards: "At 0 the lab takes the top token every time, so the same phrase gives the same text each time. At 1.5 the chances are spread out, so unlikely tokens turn up more often. A � is a single byte it picked that is not a whole character on its own.",
               },
             },
             {

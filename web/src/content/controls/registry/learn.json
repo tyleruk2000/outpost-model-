@@ -42,8 +42,8 @@
    "kind": "setting",
    "label": "New text",
    "short": "Text that was not in the practice text, encoded into IDs by both fitted tokenisers with the rules they learnt, then decoded back.",
-   "up": "Longer text gives more pieces in both encodings. Characters the practice text never had become the character tokeniser's unknown ID (0); byte-pair can always encode them, as single bytes where no join rule applies.",
-   "down": "Shorter text gives fewer pieces to compare. The button is disabled when the box is empty.",
+   "up": "Longer text gives more tokens in both encodings. Characters the practice text never had become the character tokeniser's unknown ID (0); byte-pair can always encode them, as single bytes where no join rule applies.",
+   "down": "Shorter text gives fewer tokens to compare. The button is disabled when the box is empty.",
    "defaultValue": "hello heloo",
    "defaultWhy": "It is exampleNewText in web/src/features/tokenisers/methodExample.ts; the lesson asks you to predict what changing hello to heloo does. The code records no other reason.",
    "range": "1 to 120 characters (code points, so an emoji counts as one). The form counts as you type and disables the button outside that range; the server refuses more than 120 (LessonRequest in server/modellab/tokenisers/routes.py) and a request body over 4,096 bytes.",
@@ -63,11 +63,11 @@
    "kind": "setting",
    "label": "Fitting step",
    "short": "Moves the replay to one recorded round of byte-pair fitting: step 0 is before any join, and step n is after n join rules.",
-   "up": "A later step shows the practice text after more joins: fewer pieces, and one more vocabulary entry per join.",
+   "up": "A later step shows the practice text after more joins: fewer tokens, and one more vocabulary entry per join.",
    "down": "An earlier step shows the text with fewer joins applied, back to the raw bytes at step 0.",
    "defaultValue": "Step 0 after each fit; after that it keeps the step you last chose when you move between stages, except that Count again moves one step on, Back from Count pairs goes to the previous step's join, opening Merge from a step with no join goes to the last join, and Try different practice text returns to step 0",
    "defaultWhy": "The code records no reason for this default.",
-   "range": "0 to the number of recorded rounds. The last step shows the final pieces; when fitting reached its six-join limit the lesson records no further counts there. The slider is disabled when there is only one step.",
+   "range": "0 to the number of recorded rounds. The last step shows the final tokens; when fitting reached its six-join limit the lesson records no further counts there. The slider is disabled when there is only one step.",
    "term": "Merge",
    "notMeasured": "A choice of what to show from a result already calculated, not an amount.",
    "source": "web/src/features/learn/TokeniserLessonReplay.tsx FittingReplay"
@@ -97,11 +97,11 @@
   "learn.tokeniser.occurrence": {
    "kind": "setting",
    "label": "Inspect a source group",
-   "short": "Selects one place in the practice text where a fitting group occurs, so the lesson shows that group's pieces, bytes and contribution to the count.",
+   "short": "Selects one place in the practice text where a fitting group occurs, so the lesson shows that group's tokens, bytes and contribution to the count.",
    "choices": [
     [
      "A group",
-     "Shows that occurrence's characters, byte ranges and pieces. The same group occurring several times is counted once per copy."
+     "Shows that occurrence's characters, byte ranges and tokens. The same group occurring several times is counted once per copy."
     ]
    ],
    "defaultValue": "The first occurrence that contains the selected pair, or the first group",
@@ -126,7 +126,7 @@
     ],
     [
      "Arrow keys, Home and End",
-     "Move between pieces; nothing is chosen until Enter or Space."
+     "Move between tokens; nothing is chosen until Enter or Space."
     ]
    ],
    "defaultValue": "The row of the practice text's first character",
@@ -139,67 +139,67 @@
   },
   "learn.tokeniser.final_piece": {
    "kind": "setting",
-   "label": "Final pieces in the selected practice group",
-   "short": "Chooses one of the byte-pair pieces this practice group ended as, and draws how its bytes were joined rule by rule, with those bytes highlighted in the practice text.",
+   "label": "Final tokens in the selected practice group",
+   "short": "Chooses one of the byte-pair tokens this practice group ended as, and draws how its bytes were joined rule by rule, with those bytes highlighted in the practice text.",
    "choices": [
     [
-     "Choose a piece (click, Enter or Space)",
-     "Shows the piece's ID and byte range, and under How this piece was put together a tree from its starting bytes through each join rule that built it."
+     "Choose a token (click, Enter or Space)",
+     "Shows the token's ID and byte range, and under How this token was put together a tree from its starting bytes through each join rule that built it."
     ],
     [
      "Arrow keys, Home and End",
-     "Move between pieces; nothing is chosen until Enter or Space."
+     "Move between tokens; nothing is chosen until Enter or Space."
     ]
    ],
-   "defaultValue": "The group's first piece",
-   "defaultWhy": "The code records no reason for this default. Observed, not a reason: choosing another group in Inspect a source group starts again at its first piece (web/src/features/learn/TokeniserLessonSteps.tsx ReadVocabularies).",
-   "range": "The final pieces of the group chosen in Inspect a source group, in text order: a single piece when the rules joined the whole group, one piece per byte when no rule applied. Nothing is sent to the server: the lesson's result already in the page is shown again.",
+   "defaultValue": "The group's first token",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: choosing another group in Inspect a source group starts again at its first token (web/src/features/learn/TokeniserLessonSteps.tsx ReadVocabularies).",
+   "range": "The final tokens of the group chosen in Inspect a source group, in text order: a single token when the rules joined the whole group, one token per byte when no rule applied. Nothing is sent to the server: the lesson's result already in the page is shown again.",
    "term": null,
-   "noTermReason": "A choice of which piece to trace; it has no wider name. The joining itself is byte-pair encoding.",
+   "noTermReason": "A choice of which token to trace; it has no wider name. The joining itself is byte-pair encoding.",
    "notMeasured": "A choice of what to show from a result already calculated, not an amount.",
    "source": "web/src/features/learn/TokeniserLessonSteps.tsx ReadVocabularies; web/src/features/learn/TokeniserLessonTrace.tsx PieceAncestry"
   },
   "learn.tokeniser.new_character_piece": {
    "kind": "setting",
    "label": "Character tokens",
-   "short": "Chooses one character-tokeniser piece of your new text and shows its ID, its byte range and where it sits in the new text; a character the practice text lacked shows as ID 0.",
+   "short": "Chooses one character-tokeniser token of your new text and shows its ID, its byte range and where it sits in the new text; a character the practice text lacked shows as ID 0.",
    "choices": [
     [
-     "Choose a piece (click, Enter or Space)",
-     "Highlights that character in your new text, gives its ID and bytes, and says whether the practice vocabulary had it or it became ID 0. A byte-pair piece chosen before is no longer chosen."
+     "Choose a token (click, Enter or Space)",
+     "Highlights that character in your new text, gives its ID and bytes, and says whether the practice vocabulary had it or it became ID 0. A byte-pair token chosen before is no longer chosen."
     ],
     [
      "Arrow keys, Home and End",
-     "Move between pieces; nothing is chosen until Enter or Space."
+     "Move between tokens; nothing is chosen until Enter or Space."
     ]
    ],
    "defaultValue": "Nothing chosen: your new text is shown before cutting",
-   "defaultWhy": "The code records no reason for this default. Observed, not a reason: each new encoding draws both strips afresh with no piece chosen (web/src/features/learn/TokeniserLessonSteps.tsx ComparedTokens).",
-   "range": "One piece per character of the new text. One piece is chosen at a time across this strip and Byte-pair tokens. Nothing is sent to the server: the lesson's result already in the page is shown again.",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: each new encoding draws both strips afresh with no token chosen (web/src/features/learn/TokeniserLessonSteps.tsx ComparedTokens).",
+   "range": "One token per character of the new text. One token is chosen at a time across this strip and Byte-pair tokens. Nothing is sent to the server: the lesson's result already in the page is shown again.",
    "term": null,
-   "noTermReason": "A choice of which piece to show; it has no wider name.",
+   "noTermReason": "A choice of which token to show; it has no wider name.",
    "notMeasured": "A choice of what to show from a result already calculated, not an amount.",
    "source": "web/src/features/learn/TokeniserLessonSteps.tsx ComparedTokens; web/src/features/learn/TokeniserLessonTrace.tsx CharacterNumbers"
   },
   "learn.tokeniser.new_byte_pair_piece": {
    "kind": "setting",
    "label": "Byte-pair tokens",
-   "short": "Chooses one byte-pair piece of your new text and shows how the practice text's join rules built it, and which rules found their pair in its group.",
+   "short": "Chooses one byte-pair token of your new text and shows how the practice text's join rules built it, and which rules found their pair in its group.",
    "choices": [
     [
-     "Choose a piece (click, Enter or Space)",
-     "Draws the piece's tree of joins with its bytes highlighted in your new text, and, when there are rules, lists under See which rules applied in this new-text group whether each rule's two IDs were neighbours there. A character piece chosen before is no longer chosen."
+     "Choose a token (click, Enter or Space)",
+     "Draws the token's tree of joins with its bytes highlighted in your new text, and, when there are rules, lists under See which rules applied in this new-text group whether each rule's two IDs were neighbours there. A character token chosen before is no longer chosen."
     ],
     [
      "Arrow keys, Home and End",
-     "Move between pieces; nothing is chosen until Enter or Space."
+     "Move between tokens; nothing is chosen until Enter or Space."
     ]
    ],
    "defaultValue": "Nothing chosen: your new text is shown before cutting",
-   "defaultWhy": "The code records no reason for this default. Observed, not a reason: each new encoding draws both strips afresh with no piece chosen (web/src/features/learn/TokeniserLessonSteps.tsx ComparedTokens).",
-   "range": "One entry per byte-pair piece of the new text. One piece is chosen at a time across this strip and Character tokens. Nothing is sent to the server: the lesson's result already in the page is shown again.",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: each new encoding draws both strips afresh with no token chosen (web/src/features/learn/TokeniserLessonSteps.tsx ComparedTokens).",
+   "range": "One entry per byte-pair token of the new text. One token is chosen at a time across this strip and Character tokens. Nothing is sent to the server: the lesson's result already in the page is shown again.",
    "term": null,
-   "noTermReason": "A choice of which piece to trace; it has no wider name. The joining itself is byte-pair encoding.",
+   "noTermReason": "A choice of which token to trace; it has no wider name. The joining itself is byte-pair encoding.",
    "notMeasured": "A choice of what to show from a result already calculated, not an amount.",
    "source": "web/src/features/learn/TokeniserLessonSteps.tsx ComparedTokens, RuleAudit; web/src/features/learn/TokeniserLessonTrace.tsx PieceAncestry"
   },

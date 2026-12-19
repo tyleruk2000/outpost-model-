@@ -53,7 +53,7 @@ test("starts with the sample, replaces a missing upload and opens local learning
   const start = page.getByRole("main").getByRole("link", { name: "Take the guided course", exact: true });
   await expect(start).toBeInViewport();
   await start.press("Enter");
-  await expect(page.getByRole("heading", { name: "A model reads pieces, not words", level: 2 })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "A model reads tokens, not words", level: 2 })).toBeFocused();
   await page.goto("/courses/how-a-language-model-writes/text-to-tokens?step=3");
   await page.getByRole("main").getByRole("link", { name: "Open Datasets with the sample chosen", exact: true }).press("Enter");
   await expect(page.getByRole("heading", { name: "Datasets", exact: true })).toBeVisible();

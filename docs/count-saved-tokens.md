@@ -1,7 +1,7 @@
-# Count the pieces in the actual training input
+# Count the tokens in the actual training input
 
 **Model microscope → Token frequencies** connects three things: the text you
-prepared, the numbered pieces saved for a run, and the vocabulary used to name
+prepared, the numbered tokens saved for a run, and the vocabulary used to name
 those numbers. Choose a saved model and a split, then start the count.
 
 This is a measurement of the **saved input stream**. It does not fit another
@@ -24,10 +24,10 @@ flowchart LR
 
 ## What is a token, and where did it come from?
 
-A token is one piece that a tokeniser knows how to represent. It can be a letter,
+A token is a piece of text that a tokeniser knows how to represent. It can be a letter,
 space, punctuation mark, part of a word or several characters. A byte-pair
-tokeniser can also use a piece containing only part of a multi-byte character.
-The whole sequence may decode correctly even when one isolated piece cannot.
+tokeniser can also use a token containing only part of a multi-byte character.
+The whole sequence may decode correctly even when one isolated token cannot.
 
 Fitting the lab's Character tokeniser discovers its supported characters.
 Fitting its byte-pair tokeniser starts with bytes and learns joins from fitting
@@ -41,13 +41,13 @@ count it selects the counter to increment.
 
 | Question | Where to look | What the evidence means |
 | --- | --- | --- |
-| Why did these characters become this piece? | Tokeniser explorer and its construction explanation. | The fitted vocabulary and encoding rules decide the split. |
+| Why did these characters become this token? | Tokeniser explorer and its construction explanation. | The fitted vocabulary and encoding rules decide the split. |
 | How often was this ID saved for this run? | Token frequencies. | An exact count in the selected verified input split. |
 | Which numbers does the model look up for this ID? | Model microscope's embedding or weight view. | A row of learned parameters in the chosen saved model. |
-| Is the model likely to produce this piece next? | Prediction explorer with a specific input. | A model probability for that input, not this frequency count. |
+| Is the model likely to produce this token next? | Prediction explorer with a specific input. | A model probability for that input, not this frequency count. |
 
 The run keeps its own frozen vocabulary. A current catalogue tokeniser or a
-newly fitted tokeniser need not assign the same ID to the same piece. These
+newly fitted tokeniser need not assign the same ID to the same token. These
 counts use the run's frozen labels, including exact bytes where applicable.
 
 ## Read the chart
@@ -61,9 +61,9 @@ For an **illustrative** stream `[4, 8, 4, 9]`, ID 4 occurs twice out of four
 positions. That would be 50%. This example is not a measurement of your data.
 The actual screen calculates its bars from your saved IDs.
 
-Common pieces can be spaces, punctuation or short fragments. A frequent piece
+Common tokens can be spaces, punctuation or short fragments. A frequent token
 is not necessarily a useful fact or a meaningful whole word. A rare or absent
-piece can still be a vocabulary entry because the vocabulary and the selected
+token can still be a vocabulary entry because the vocabulary and the selected
 split have different roles.
 
 <details>

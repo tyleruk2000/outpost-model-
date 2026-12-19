@@ -134,7 +134,7 @@ test("follows actual prompt predictions, attention and activations, then explici
   const panel = page.getByRole("region", { name: "Follow an actual prediction" });
   const input = panel.getByRole("textbox", { name: "Text for the model" });
   await expect(input).toBeVisible();
-  const help = panel.getByText("How the model reads the pieces", { exact: true });
+  const help = panel.getByText("How the model reads the tokens", { exact: true });
   await help.press("Enter");
   await expect(panel.getByRole("link", { name: "Follow a prediction in the guide" })).toHaveAttribute("href", "/guides/follow-a-prediction");
   await help.press("Enter");
@@ -166,7 +166,7 @@ test("follows actual prompt predictions, attention and activations, then explici
   const firstId = prediction.candidates!.ids[0]!;
   await expect(panel.getByRole("meter", { name: `B probability for ID ${firstId}`, exact: true }))
     .toHaveAttribute("value", String(native.saved["2"]!.probs[firstId]));
-  await expect(panel.getByRole("button", { name: "Generate pieces", exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Generate tokens", exact: true })).toHaveCount(0);
   const predictions = panel.getByRole("region", { name: "Scores and chances" });
   const rawScores = predictions.getByText("Read all vocabulary scores and chances", { exact: true });
   await rawScores.press("Enter");
@@ -237,7 +237,7 @@ test("follows actual prompt predictions, attention and activations, then explici
   await panel.getByRole("spinbutton", { name: "Token position" }).fill("");
   await input.fill(text);
   const single = await observe();
-  await panel.getByRole("spinbutton", { name: "Pieces to generate" }).fill("3");
+  await panel.getByRole("spinbutton", { name: "Tokens to generate" }).fill("3");
   const generate = async (button: string): Promise<PromptGeneration> => {
     const pending = page.waitForResponse(response => response.url().endsWith("/api/model-prompt/generate"));
     await panel.getByRole("button", { name: button, exact: true }).press("Enter");
@@ -245,38 +245,38 @@ test("follows actual prompt predictions, attention and activations, then explici
     expect(response.ok(), await response.text()).toBeTruthy();
     return await response.json() as PromptGeneration;
   };
-  const generated = await generate("Generate pieces");
+  const generated = await generate("Generate tokens");
   expect(generated.steps.map(step => step.token.id)).toEqual(native.greedy.slice(0, 3));
   expect(generated.steps.map(step => step.first)).toEqual([0, 0, 1]);
   await expect(panel.getByText("Choice 3 read 16 tokens from positions 1–16.", { exact: false })).toBeVisible();
-  await expect(panel.getByText("Pieces actually generated", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Tokens actually generated", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  const continued = await generate("Continue from these pieces");
+  const continued = await generate("Continue from these tokens");
   expect(continued.input.ids).toEqual(generated.accumulated_ids.slice(-16));
   expect(continued.input.first).toBe(2);
   expect(continued.steps.map(step => step.token.id)).toEqual(native.greedy.slice(3));
   expect(page.url()).not.toContain(encodeURIComponent(text));
 
   await page.getByRole("combobox", { name: "Saved step" }).selectOption("2");
-  await expect(panel.getByText("Pieces actually generated", { exact: true })).toHaveCount(0);
+  await expect(panel.getByText("Tokens actually generated", { exact: true })).toHaveCount(0);
   await expect(panel.getByRole("heading", { name: "Scores and chances" })).toHaveCount(0);
   await expect(input).toHaveValue(text);
   const beforeDeletion = await observe();
   expect(beforeDeletion.primary.source.step).toBe(2);
   expect(beforeDeletion.input).toMatchObject({ kind: "ids", ids: single.input.ids });
-  await generate("Generate pieces");
-  await expect(panel.getByText("Pieces actually generated", { exact: true })).toBeVisible();
+  await generate("Generate tokens");
+  await expect(panel.getByText("Tokens actually generated", { exact: true })).toBeVisible();
   unlinkSync(resolve(assertDisposableDataDir(process.env.MODELLAB_E2E_DATA), "runs", run.id, "snapshots", "step_2.pt"));
   checkingDeletedSave = true;
   const pending = page.waitForResponse(response => response.url().endsWith("/api/model-prompt/generate"));
-  await panel.getByRole("button", { name: "Continue from these pieces", exact: true }).press("Enter");
+  await panel.getByRole("button", { name: "Continue from these tokens", exact: true }).press("Enter");
   const refusal = await pending;
   expect(refusal.status()).toBe(409);
   expect((await refusal.json()).error.code).toBe("checkpoint_changed");
   await expect(panel.getByRole("button", { name: "Reopen step 2" })).toBeVisible();
   await expect(panel.getByRole("heading", { name: "Scores and chances" })).toHaveCount(0);
-  await expect(panel.getByText("Pieces actually generated", { exact: true })).toHaveCount(0);
-  await expect(panel.getByRole("button", { name: "Continue from these pieces", exact: true })).toHaveCount(0);
+  await expect(panel.getByText("Tokens actually generated", { exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Continue from these tokens", exact: true })).toHaveCount(0);
   expect(expectedStaleConsole.length).toBeLessThanOrEqual(1);
   await consent.press("Space");
   await expect(input).toHaveCount(0);

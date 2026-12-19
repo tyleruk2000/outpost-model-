@@ -166,7 +166,7 @@ export function buildArchitecture({ manifest, tensors }: TensorCatalogue): Archi
     const attention = describeNode({
       id: `${id}-attention`, title: "Attention", input: stream, output: stream, changes: trained, explore: "attention",
       what: "Each position combines information from the positions its heads can see. A final projection mixes the heads.",
-      why: "A token can use the other pieces around it to inform its next prediction.",
+      why: "A token can use the other tokens around it to inform its next prediction.",
       children: [
         describeNode({
           id: `${id}-qkv`, title: "Query, key and value projection", input: stream, output: headInputs, changes: trained,
@@ -181,7 +181,7 @@ export function buildArchitecture({ manifest, tensors }: TensorCatalogue): Archi
           changes: shape.use_causal_mask ? fixed : disabled,
           what: shape.use_causal_mask ? "Blocks each position from attending to future positions."
             : "All positions in the supplied input can attend to each other, including later positions.",
-          why: "When enabled, the model uses only information available up to each position to predict the following piece.",
+          why: "When enabled, the model uses only information available up to each position to predict the following token.",
         }),
         describeNode({
           id: `${id}-heads`, title: "Attention heads", input: headInputs, output: `One array, ${allHeads}`,
@@ -278,8 +278,8 @@ export function buildArchitecture({ manifest, tensors }: TensorCatalogue): Archi
   const nodes = [
     describeNode({
       id: "input", title: "Token IDs", input: "Text, passed through the fitted tokeniser", output: "B × T token IDs", explore: "tokens",
-      what: `Each input piece has an ID from 0 to ${vocab - 1}.`, why: "The ID points to the matching row of the token table.",
-      changes: "This run keeps its fitted tokeniser and the mapping from pieces to IDs fixed.",
+      what: `Each input token has an ID from 0 to ${vocab - 1}.`, why: "The ID points to the matching row of the token table.",
+      changes: "This run keeps its fitted tokeniser and the mapping from tokens to IDs fixed.",
     }),
     embedding,
     ...blocks,
@@ -287,7 +287,7 @@ export function buildArchitecture({ manifest, tensors }: TensorCatalogue): Archi
     describeNode({
       id: "output", title: "Vocabulary scores", input: stream, output: `B × T × ${vocab} raw scores`, explore: "odds",
       what: "Makes one raw next-token score for each vocabulary entry at each position. The output projection has no bias.",
-      why: "The scores rank candidate next pieces. A later softmax can turn them into chances.",
+      why: "The scores rank candidate next tokens. A later softmax can turn them into chances.",
       changes: shape.tie_weights ? "Training adjusts one table shared by token lookup and the output projection. Inference holds these numbers fixed." : trained,
       tensors: [head],
     }),

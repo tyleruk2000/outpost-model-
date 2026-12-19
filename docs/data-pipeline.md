@@ -29,9 +29,9 @@ including the Outpost library, may contain more text. For larger datasets, use
 the pages or **Export**.
 
 On a ready tokeniser’s page, **View dataset as tokens** opens the same text
-in pages. Choose **Tokenise this page** to see the pieces and their IDs.
+in pages. Choose **Tokenise this page** to see the tokens and their IDs.
 For a byte-pair tokeniser, encoding a page on its own
-can change the pieces at its edges. The count covers the displayed text.
+can change the tokens at its edges. The count covers the displayed text.
 
 ## 1. Sources
 

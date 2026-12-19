@@ -93,7 +93,7 @@ async function selectNextPiece(arm: Locator, index: number) {
   await expect(target).toHaveAttribute("aria-selected", "true");
 }
 
-test("compares exact Unicode and byte pieces from two fitted catalogue files", async ({ context, page, request, baseURL }, info) => {
+test("compares exact Unicode and byte tokens from two fitted catalogue files", async ({ context, page, request, baseURL }, info) => {
   const local = new URL(baseURL!).origin;
   const problems: string[] = [];
   const observed: { path: string; body: unknown }[] = [];
@@ -198,7 +198,7 @@ test("compares exact Unicode and byte pieces from two fitted catalogue files", a
   // Changed on purpose (6 Dec 2026): empty text is no longer sent; the page asks for some text.
   await field.fill("");
   await expect(page.getByRole("button", { name: "Compare", exact: true })).toBeDisabled();
-  await expect(page.getByText("Type some text to compare: an empty text has no pieces to cut.")).toBeVisible();
+  await expect(page.getByText("Type some text to compare: an empty text has no tokens to cut.")).toBeVisible();
   await expect(page.getByText("Bytes per token", { exact: true })).toHaveCount(0);
   expect(observed).toHaveLength(1);
   expect(new URL(page.url()).search).toBe("");
@@ -209,7 +209,7 @@ test("compares exact Unicode and byte pieces from two fitted catalogue files", a
   await info.attach("saved-tokeniser-pair-proof", { path: proof, contentType: "application/json" });
 });
 
-test("inspects a mixed UTF-8 byte piece and re-encodes the cropped text with the same fitted rules", async ({ page, request }, info) => {
+test("inspects a mixed UTF-8 byte token and re-encodes the cropped text with the same fitted rules", async ({ page, request }, info) => {
   const dataset = await makeDataset(request, "Authored private accented lines", "aé\n".repeat(48));
   const a = await makeTokeniser(request, dataset, "char");
   const b = await makeTokeniser(request, dataset, "bpe", 257);

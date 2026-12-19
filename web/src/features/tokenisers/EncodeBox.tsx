@@ -31,9 +31,9 @@ interface EncodeOrigin {
 
 /** How to read a saved ID, from the server's fitting code (`server/modellab/tokenisers/`). */
 function idRule(type: TokeniserInfo["type"]): string {
-  if (type === "bpe") return "IDs 0 to 255 are single bytes. IDs from 256 are joined pieces, numbered in the order fitting learned them: 256 was the first join.";
+  if (type === "bpe") return "IDs 0 to 255 are single bytes. IDs from 256 are joined tokens, numbered in the order fitting learned them: 256 was the first join.";
   if (type === "char") return "ID 0 is kept for any character not seen in fitting. Known characters are numbered from 1 in Unicode code-point order, so capital letters come before small ones.";
-  if (type === "word") return "ID 0 is the unknown token. Known pieces are numbered from 1, the most frequent in fitting first.";
+  if (type === "word") return "ID 0 is the unknown token. Known tokens are numbered from 1, the most frequent in fitting first.";
   return "";
 }
 
@@ -135,15 +135,15 @@ export function EncodeBox({ tokeniser, text, settledText, onTextChange, inputRef
           />
         </div>
         {origin && <p className="section__note">Each box is one token: its text above, its ID below. Neighbouring boxes alternate between two tints to show where one ends; a different look marks an unknown token, part of a character, or the box you chose. ␣ marks a space and ↵ a line break. {idRule(tokeniser.type)}</p>}
-        {origin ? ownPick && !updating && <button className="button button--small" type="button" data-no-explain="navigation" onClick={origin.onInspect}>Read selected new-text piece</button>
+        {origin ? ownPick && !updating && <button className="button button--small" type="button" data-no-explain="navigation" onClick={origin.onInspect}>Read selected new-text token</button>
           : <>
-        <p className="section__note">Each coloured piece is one token. Spaces and line breaks have visible marks so you can find them. Characters per token describes this text’s packing into pieces; a larger value does not show that a model understands it better.</p>
+        <p className="section__note">Each coloured block is one token: a piece of text, such as a word, part of a word or a single character, that the tokeniser has given a number. Spaces and line breaks have visible marks so you can find them. Characters per token describes this text’s packing into tokens; a larger value does not show that a model understands it better.</p>
         <p className="token-detail" aria-live="polite">
           {chosen ? (
             <>
               Token <span className="num">{partNumber(selected ?? 0)}</span> of <span className="num">{positionRange(tokens.length)}</span>: id{" "}
               <span className="num">{chosen.id}</span>, text <code>{exactText(chosen.text)}</code>
-              {marks[selected ?? -1] === "unknown" ? ", the unknown token for a piece outside the saved vocabulary" : null}
+              {marks[selected ?? -1] === "unknown" ? ", the unknown token for a token outside the saved vocabulary" : null}
             </>
           ) : (
             "Choose a token to see its id and exact text."
@@ -159,7 +159,7 @@ export function EncodeBox({ tokeniser, text, settledText, onTextChange, inputRef
         Try it
       </h2>
       {origin ? <>
-        <p className="section__note">New text uses the same saved IDs. Change the spelling or spacing, then choose a piece to compare it.</p>
+        <p className="section__note">New text uses the same saved IDs. Change the spelling or spacing, then choose a token to compare it.</p>
         {starterLabel && <p className="section__note">{starterLabel}</p>}
       </> : <>
       <p className="section__note">
@@ -167,11 +167,11 @@ export function EncodeBox({ tokeniser, text, settledText, onTextChange, inputRef
         {tokeniser.type === "char"
           ? "It looks up each character you type in its saved vocabulary. Any unseen character gets the unknown ID."
           : tokeniser.type === "word"
-            ? "It keeps each word together and looks up words, spaces and punctuation in its saved vocabulary. Missing pieces get the unknown ID."
+            ? "It keeps each word together and looks up words, spaces and punctuation in its saved vocabulary. Missing tokens get the unknown ID."
             : "It starts with the bytes of whatever you type and applies its saved merges in the order it learned them."}
         {" "}These results come from this saved tokeniser. Typing here does not retrain the tokeniser or the language model, or ask the model for a reply.
       </p>
-      <p className="section__note">Try “hello heloo”. Compare the two spellings and look for the space. Choose a piece to see its ID. Identical pieces share an ID.</p>
+      <p className="section__note">Try “hello heloo”. Compare the two spellings and look for the space. Choose a token to see its ID. Identical tokens share an ID.</p>
       </>}
       <Explained id="tokenisers.detail.text" live={data ? <p>{formatCount(chars)} characters became {formatCount(tokens.length)} tokens{tokens.length > 0 ? `, ${formatRatio(chars / tokens.length)} characters per token` : ""}, measured on this computer for the text in the box.</p> : undefined}>
       {control => <><label className="field">

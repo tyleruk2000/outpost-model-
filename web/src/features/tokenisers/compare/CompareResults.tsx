@@ -15,19 +15,19 @@ function PieceEvidence({ piece, input, type }: { piece: ComparedPiece; input: Ui
   const bytes = input.subarray(piece.byte_start, piece.byte_end);
   const partial = piece.kind === "partial_utf8";
   return <div className="tokeniser-compare__piece" aria-live="polite">
-    <h3>Selected piece</h3>
+    <h3>Selected token</h3>
     <dl className="tokeniser-compare__facts">
       <div><dt>ID</dt><dd>{piece.id}</dd></div>
       <div><dt>Input byte span</dt><dd>{piece.byte_start} to {piece.byte_end} (end excluded)</dd></div>
       <div><dt>Input bytes in hex</dt><dd><code>{piece.bytes_hex ?? byteHex(bytes)}</code></dd></div>
-      <div><dt>{partial ? "Text preview" : "Piece text"}</dt><dd><code>{exactText(piece.text)}</code></dd></div>
+      <div><dt>{partial ? "Text preview" : "Token text"}</dt><dd><code>{exactText(piece.text)}</code></dd></div>
     </dl>
     {piece.kind === "unknown" && <p>The submitted text <code>{
       exactText(new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes))
     }</code> {type === "word"
       ? "is outside the saved whole-word vocabulary. Whole-word uses the unknown ID and decodes it as �."
       : "contains an unseen code point. Character uses the unknown ID and decodes it as �."}</p>}
-    {partial && <p>This piece starts or ends inside a Unicode code point. It can also contain complete code points. The preview uses � for incomplete bytes. Byte-pair joins the pieces before decoding the whole text.</p>}
+    {partial && <p>This token starts or ends inside a Unicode code point. It can also contain complete code points. The preview uses � for incomplete bytes. Byte-pair joins the tokens before decoding the whole text.</p>}
   </div>;
 }
 
@@ -60,12 +60,12 @@ function ComparedTokeniser({ side, arm, evidence, input, selected, onSelect, sou
       </>}
     </dl>
     {count > 0 ? <>
-      <TokenStrip tokens={arm.pieces} label="Pieces from tokeniser" qualifier={side} selected={selected} marks={marks}
+      <TokenStrip tokens={arm.pieces} label="Tokens from tokeniser" qualifier={side} selected={selected} marks={marks}
         onSelect={onSelect} explain="tokenisers.compare.piece" sharedHelp={help} sourceMatches={sourceMatches} isPartial={token => partial.has(token.id)} />
       {piece ? <PieceEvidence piece={piece} input={input} type={arm.type} />
-        : <p className="section__note">{sourceMatches?.size ? "Underlined pieces cover some or all of the selected bytes."
-          : "Choose a piece to read its ID and find the same bytes in the other tokeniser."}</p>}
-    </> : <p>No pieces for empty input.</p>}
+        : <p className="section__note">{sourceMatches?.size ? "Underlined tokens cover some or all of the selected bytes."
+          : "Choose a token to read its ID and find the same bytes in the other tokeniser."}</p>}
+    </> : <p>No tokens for empty input.</p>}
     <div className="tokeniser-compare__decoded">
       <h3>Decoded text</h3>
       {arm.decoded === "" ? <p>Empty text.</p> : <>
@@ -96,7 +96,7 @@ function sourceText(bytes: Uint8Array): string | undefined {
 function SharedBytes({ focus, input, arms }: {
   focus: ComparedPiece; input: Uint8Array; arms: { side: Side; arm: ComparedArm; pieces: ComparedPiece[] }[];
 }) {
-  const label = "Pieces at the selected source bytes";
+  const label = "Tokens at the selected source bytes";
   const names = useRecordNames();
   const dataset = (id: string) => {
     const saved = names.tokeniser(id);
@@ -110,8 +110,8 @@ function SharedBytes({ focus, input, arms }: {
       ? "Includes part of a character" : <code>{exactText(text)}</code>} · <code>{byteHex(bytes)}</code></p>
     <TableScroll label={label}><table className="data-table">
       <caption>{label}</caption>
-      <thead><tr><th scope="col">Saved tokeniser</th><th scope="col">Piece ID</th><th scope="col">Input byte span</th>
-        <th scope="col">Piece reading</th></tr></thead>
+      <thead><tr><th scope="col">Saved tokeniser</th><th scope="col">Token ID</th><th scope="col">Input byte span</th>
+        <th scope="col">Token reading</th></tr></thead>
       <tbody>{arms.flatMap(({ side, arm, pieces }) => pieces.map(piece => <tr key={`${side}-${piece.byte_start}`}>
         <th scope="row">{side} · {typeLabel(arm.type)}{dataset(arm.id) ? ` · ${dataset(arm.id)}` : ""} · <code>{shortId(arm.id)}</code></th><td>{piece.id}</td>
         <td>{piece.byte_start} to {piece.byte_end}</td><td>{piece.kind === "unknown" ? "Unknown token"
@@ -119,7 +119,7 @@ function SharedBytes({ focus, input, arms }: {
             : <code>{exactText(piece.text)}</code>}</td>
       </tr>))}</tbody>
     </table></TableScroll>
-    <p>IDs belong to their saved vocabulary. The byte range shows where to compare the pieces.</p>
+    <p>IDs belong to their saved vocabulary. The byte range shows where to compare the tokens.</p>
   </section>;
 }
 
@@ -147,7 +147,7 @@ export function CompareResults({ result, text }: { result: Comparison; text: str
         <pre className="tokeniser-compare__source"><VisibleWhitespace text={text} /></pre>
         <p className="tokeniser-compare__summary"><strong>A needed {formatCount(result.a.pieces.length)} {result.a.pieces.length === 1 ? "token" : "tokens"} and B needed {formatCount(result.b.pieces.length)}</strong> for the same {formatCount(bytes)} {bytes === 1 ? "byte" : "bytes"} of text (a byte is one unit of the stored form of text, UTF-8; a plain English letter is one byte).
           {" "}A model reads one position per token, and its context length on Train is counted in tokens, so fewer tokens lets the same context hold more text. Fewer tokens does not by itself make a model predict better.</p>
-        <p>Choose a piece. The other tokeniser underlines the pieces that touch the same input bytes.</p>
+        <p>Choose a token. The other tokeniser underlines the tokens that touch the same input bytes.</p>
       </>}
       <details className="tokeniser-compare__revision">
         <summary>Submitted text and bytes</summary>
@@ -167,7 +167,7 @@ export function CompareResults({ result, text }: { result: Comparison; text: str
     <details className="section tokeniser-compare__help">
       <summary>How to read the comparison</summary>
       <p>Bytes per token divides the input’s UTF-8 byte count by the number of tokens. Code points per token uses its Unicode code-point count. A code point can take several bytes.</p>
-      <p>Fewer tokens means more input bytes per token on average. Use a model evaluation to measure accuracy. IDs label pieces within their own vocabulary. Try a new spelling to see how the same saved rules change the cuts.</p>
+      <p>Fewer tokens means more input bytes per token on average. Use a model evaluation to measure accuracy. IDs label tokens within their own vocabulary. Try a new spelling to see how the same saved rules change the cuts.</p>
     </details>
   </div>;
 }

@@ -35,9 +35,9 @@ function fixture({ type = "bpe", tokens = [first, second, third, partial, euro],
 
 it("measures saved BPE sizes from rules even when the text is an incomplete UTF-8 sequence", async () => {
   fixture({ graph: buildRuleIndex(rules) });
-  expect(await screen.findByRole("button", { name: "1 byte, 3 pieces" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "2 bytes, 1 piece" })).toBeVisible();
-  expect(screen.getByRole("button", { name: "3 bytes, 1 piece" })).toBeVisible();
+  expect(await screen.findByRole("button", { name: "1 byte, 3 tokens" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "2 bytes, 1 token" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "3 bytes, 1 token" })).toBeVisible();
   const flow = within(screen.getByRole("list", { name: "How the saved vocabulary was made" }));
   expect(flow.getByText("Starting bytes").parentElement).toHaveTextContent("3");
   expect(flow.getByText("Learned rules").parentElement).toHaveTextContent("2");
@@ -52,7 +52,7 @@ it("counts a supplementary character as one code point and leaves the special un
   const user = userEvent.setup();
   expect(await screen.findByText("U+1F319")).toBeVisible();
   expect(screen.getByText("Unknown entry").parentElement).toHaveTextContent("1");
-  await user.click(screen.getByRole("button", { name: "1 code point, 3 pieces" }));
+  await user.click(screen.getByRole("button", { name: "1 code point, 3 tokens" }));
   expect(screen.getByRole("button", { name: "Inspect vocabulary ID 1" })).toBeVisible();
   expect(screen.getByRole("button", { name: "Inspect vocabulary ID 2" })).toBeVisible();
   expect(screen.queryByRole("button", { name: "Inspect vocabulary ID 0" })).not.toBeInTheDocument();
@@ -61,7 +61,7 @@ it("counts a supplementary character as one code point and leaves the special un
 it("withholds BPE sizes and construction when matching rules are unavailable, while retaining saved counts", async () => {
   fixture({ selectedId: 256 });
   expect(await screen.findByText(/Byte sizes are unavailable without matching saved rules/)).toBeVisible();
-  expect(screen.queryByRole("button", { name: /bytes?, .*pieces?/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /bytes?, .*tokens?/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "How ID 256 was made" })).not.toBeInTheDocument();
   const flow = within(screen.getByRole("list", { name: "How the saved vocabulary was made" }));
   expect(flow.getByText("Starting bytes").parentElement).toHaveTextContent("3");
@@ -72,7 +72,7 @@ it("withholds BPE sizes and construction when matching rules are unavailable, wh
 it("uses the keyboard to combine length and text filters and clears length alone", async () => {
   fixture({ graph: buildRuleIndex(rules) });
   const user = userEvent.setup();
-  const bar = await screen.findByRole("button", { name: "2 bytes, 1 piece" });
+  const bar = await screen.findByRole("button", { name: "2 bytes, 1 token" });
   bar.focus();
   await user.keyboard("[Space]");
   expect(bar).toHaveAttribute("aria-pressed", "true");
@@ -94,23 +94,23 @@ it("shows the selected merge in operand order and reuses revision-aware selectio
   expect(group).toHaveTextContent("4 neighbouring pairs counted when this rule was learned.");
   const construction = within(group);
   expect(construction.getAllByRole("listitem").map(item => item.textContent)).toEqual([
-    "Left piece�ID 256", "Right piece�ID 172", "Result€ID 257",
+    "Left token�ID 256", "Right token�ID 172", "Result€ID 257",
   ]);
-  await userEvent.click(construction.getByRole("button", { name: "Inspect left piece, ID 256" }));
+  await userEvent.click(construction.getByRole("button", { name: "Inspect left token, ID 256" }));
   expect(onSelect).toHaveBeenCalledWith(partial, "saved-fixture");
   expect(onInspect).toHaveBeenCalledOnce();
 });
 
-it("bounds rows and bars while keeping a filter for long byte pieces", async () => {
+it("bounds rows and bars while keeping a filter for long byte tokens", async () => {
   const tokens = Array.from({ length: 320 }, (_, id) => ({ id, text: "a" }));
   const array: Merge[] = tokens.slice(256).map((token, index) => ({
     index, count: 1, new: token, left: index === 0 ? tokens[97]! : tokens[token.id - 1]!, right: tokens[97]!,
   }));
   fixture({ tokens, graph: buildRuleIndex(array) });
-  expect(await screen.findByRole("button", { name: "9 or more bytes, 57 pieces" })).toBeVisible();
+  expect(await screen.findByRole("button", { name: "9 or more bytes, 57 tokens" })).toBeVisible();
   expect(screen.getAllByRole("row")).toHaveLength(301);
-  expect(screen.getAllByRole("button", { name: /bytes?, .*pieces?/ })).toHaveLength(9);
-  await userEvent.click(screen.getByRole("button", { name: "9 or more bytes, 57 pieces" }));
+  expect(screen.getAllByRole("button", { name: /bytes?, .*tokens?/ })).toHaveLength(9);
+  await userEvent.click(screen.getByRole("button", { name: "9 or more bytes, 57 tokens" }));
   expect(screen.getAllByRole("row")).toHaveLength(58);
 });
 

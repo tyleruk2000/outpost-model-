@@ -201,7 +201,7 @@ export function runsLowerView(data: RunsLower, picked: Option | undefined, why: 
         <li>{runName("A", data.a)}: validation loss {lastA.val_loss.toFixed(3)} at update {lastA.step.toLocaleString("en-GB")}</li>
         <li>{runName("B", data.b)}: validation loss {lastB.val_loss.toFixed(3)} at update {lastB.step.toLocaleString("en-GB")}</li>
       </ul>
-      {unlike && <p>These two runs {data.differ.includes("tokeniser_id") ? "used different tokenisers, so each predicts different pieces and ln V differs" : "trained and were measured on different text"}: the lower number is not, on its own, the better model. Compare runs that share a tokeniser and held-back text.</p>}
+      {unlike && <p>These two runs {data.differ.includes("tokeniser_id") ? "used different tokenisers, so each predicts different tokens and ln V differs" : "trained and were measured on different text"}: the lower number is not, on its own, the better model. Compare runs that share a tokeniser and held-back text.</p>}
       <p>{why}</p>
     </>,
   };

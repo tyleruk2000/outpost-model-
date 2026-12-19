@@ -127,7 +127,7 @@ function Revealed({ reveal, lab, committed, options, context }: {
     const v = data.inspect.arch.vocab_size;
     // Down to the guess's place when it is below the tenth, so the choice named is drawn too.
     const shownCount = Math.max(10, (loose >= 0 ? loose : start) + 1);
-    title = loose >= 0 ? `Your guess is your model's choice number ${loose + 1}` : start >= 0 ? `Your model's pieces are shorter than your guess` : `Your guess is not in your model's top ${candidates.length}`;
+    title = loose >= 0 ? `Your guess is your model's choice number ${loose + 1}` : start >= 0 ? `Your model's tokens are shorter than your guess` : `Your guess is not in your model's top ${candidates.length}`;
     body = <>
       <p>You guessed {shownToken(guess)}.{" "}
         {loose >= 0 ? `Your model gives ${shownToken(candidates[loose]!.text)} a chance of ${percent(candidates[loose]!.prob)}.`

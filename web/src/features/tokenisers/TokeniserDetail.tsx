@@ -88,14 +88,14 @@ function Workbench({ tokeniser, dataset, initialText }: {
 
   return (
     <section className="section tokeniser-origin" aria-labelledby="tokeniser-origin-title">
-      <h2 className="section__title" id="tokeniser-origin-title">Where its pieces come from</h2>
-      <p>Follow saved text into pieces with numbered IDs. The same piece keeps its ID when it appears somewhere else.</p>
+      <h2 className="section__title" id="tokeniser-origin-title">Where its tokens come from</h2>
+      <p>Follow saved text into tokens with numbered IDs. The same token keeps its ID when it appears somewhere else.</p>
       <ol className="tokeniser-origin__flow" aria-label="From dataset source to new text">
         <li><strong>Dataset source</strong>{dataset
           ? <Link to={datasetPath}>{dataset.name}</Link> : <span>Linked dataset</span>}</li>
-        <li><strong>Prepared training text</strong><span>Training examples shape the pieces and rules.</span></li>
-        <li><strong>Saved vocabulary</strong><span>Each piece has its own ID.</span></li>
-        <li><strong>New text</strong><span>The same rules cut your text into pieces.</span></li>
+        <li><strong>Prepared training text</strong><span>Training examples shape the tokens and rules.</span></li>
+        <li><strong>Saved vocabulary</strong><span>Each token has its own ID.</span></li>
+        <li><strong>New text</strong><span>The same rules cut your text into tokens.</span></li>
       </ol>
       <div className="tokeniser-origin__workspace">
         <div className="tokeniser-origin__inputs">
@@ -138,7 +138,7 @@ function Workbench({ tokeniser, dataset, initialText }: {
       </details>
       {bpe && <details onToggle={event => setReplayOpen(event.currentTarget.open)}>
         <summary>Replay the saved rules</summary>
-        {replayOpen && (mismatch ? <p className="section__note">Reload saved pieces to replay the current rules.</p>
+        {replayOpen && (mismatch ? <p className="section__note">Reload saved tokens to replay the current rules.</p>
           : pending ? <Loading label="Loading the merges" />
           : error ? <ErrorState error={error} retry={reload} />
           : rules && graph ? <MergeReplay key={revision} merges={rules} text={settled} graph={graph} /> : null)}
@@ -211,7 +211,7 @@ function TokeniserBody({ tokeniser }: { tokeniser: TokeniserInfo }) {
           <Link className="button" to="/train/lesson" state={{ dataset_id: dataset.data.id, tokeniser_id: tokeniser.id }}>
             Try the short training experiment with this tokeniser
           </Link>}
-        <p className="section__note">Self-check: if two tokenisers give a piece different ids, why can’t you swap them under the same trained model?</p>
+        <p className="section__note">Self-check: if two tokenisers give a token different ids, why can’t you swap them under the same trained model?</p>
         <OtherTokenisers />
       </section>
     </>

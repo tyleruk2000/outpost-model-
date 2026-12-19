@@ -31,16 +31,16 @@ function WordPieces({ label, encoding, coordinate }: { label: string; encoding: 
   return <details className="kb-details">
     <summary>{label} WordPiece input</summary>
     <div className="kb-stack">
-      <p>{encoding.content_count} content pieces · {encoding.stretches.length} stretches · {encoding.retained_utf16_units} UTF-16 units read
+      <p>{encoding.content_count} content tokens · {encoding.stretches.length} stretches · {encoding.retained_utf16_units} UTF-16 units read
         {" · "}{encoding.omitted_utf16_units} omitted
-        {encoding.invalid_reason && (encoding.invalid_reason === "empty" ? " · No content pieces" : " · Vector norm too close to zero")}</p>
+        {encoding.invalid_reason && (encoding.invalid_reason === "empty" ? " · No content tokens" : " · Vector norm too close to zero")}</p>
       {encoding.stretches.length > 1 && (label === "Question" ? <Explained id="knowledge.minilm.question_stretch">
         {control => <label>Question stretch<select {...control} value={stretch} onChange={chooseStretch}>{stretchOptions}</select></label>}
       </Explained> : <Explained id="knowledge.minilm.passage_stretch">
         {control => <label>Passage stretch<select {...control} value={stretch} onChange={chooseStretch}>{stretchOptions}</select></label>}
       </Explained>)}
       <p className="section__note">Rows are the actual padded model input. A mask of 1 includes a position in the mean. A literal [PAD] in the source can still be a real position.</p>
-      <Table label={`${label} stretch pieces and mask`} headings={["Position", "Piece", "ID", "Attention mask"]}>
+      <Table label={`${label} stretch tokens and mask`} headings={["Position", "Token", "ID", "Attention mask"]}>
         {rows.map((id, index) => {
           const i = page * pageSize + index;
           return <tr key={i}><th scope="row">{i}</th><td>{piece(i)}</td><td>{id}</td><td>{current.attention_mask[i]}</td></tr>;
@@ -63,7 +63,7 @@ export function MiniLMEvidenceView({ query, candidate }: { query: MiniLMEncoding
   const inspect = (index: number) => { setCoordinate(index); setPage(Math.floor(index / pageSize)); };
   const product = (index: number) => evidence.dot_product === null ? null : query.coordinates[index]! * passage.coordinates[index]!;
   return <div className="kb-stack">
-    <p>MiniLM reads WordPiece tokens. It averages the final hidden rows under the mask, then divides by the norm. With several stretches it combines their unit vectors using the number of content pieces in each stretch as the weight, then normalises again.</p>
+    <p>MiniLM reads WordPiece tokens. It averages the final hidden rows under the mask, then divides by the norm. With several stretches it combines their unit vectors using the number of content tokens in each stretch as the weight, then normalises again.</p>
     <div className="kb-two">
       <WordPieces label="Question" encoding={query} coordinate={coordinate} />
       <WordPieces label="Passage" encoding={passage} coordinate={coordinate} />

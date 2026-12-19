@@ -50,7 +50,7 @@ function MapReading({ width, dimension, spread }: { width: number; dimension: Di
     {kept !== undefined && <> These directions keep {kept}% of this save’s spread around its own average; the rest
       {" "}lies in directions the picture leaves out.</>}
     {" "}Dots close together have similar rows along these directions only. A position has no meaning of its own,
-    {" "}and a cluster is not proof that the model treats those pieces alike.
+    {" "}and a cluster is not proof that the model treats those tokens alike.
   </p>;
 }
 
@@ -602,7 +602,7 @@ export function EmbeddingsPanel(props: Props) {
     <header>
       <h2 id={heading}>Embedding maps</h2>
       <p>Every token ID selects a row of learned numbers. Each point is one saved token seen along two or three directions.
-        A Character token holds one code point. A Whole-word token can hold a word. A Byte-pair token can hold a byte or a joined piece.</p>
+        A Character token holds one code point. A Whole-word token can hold a word. A Byte-pair token can hold one byte or several joined bytes.</p>
       <Link to={guideHref("docs/inspect-embedding-movement.md")}>Watch saved embedding rows change from the terminal</Link>
     </header>
     {pair ? <SelectedEmbeddings key={scope} {...props} pair={pair} />

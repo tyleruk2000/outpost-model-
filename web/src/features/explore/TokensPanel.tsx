@@ -51,7 +51,7 @@ export function TokensPanel({ inputs, result, position, tokeniserId }: StageProp
       {unknown.length > 0 ? (
         <p className="note">
           {unknown.length === 1 ? "1 token is the unknown token" : `${formatCount(unknown.length)} tokens are the unknown token`}
-          {unknownId !== undefined ? ` (id ${unknownId})` : ""}. The associated {type === "char" ? "characters are" : "pieces are"} missing from the saved vocabulary. The model reads them all as the same
+          {unknownId !== undefined ? ` (id ${unknownId})` : ""}. The associated {type === "char" ? "characters are" : "tokens are"} missing from the saved vocabulary. The model reads them all as the same
           token, so it cannot tell them apart.
         </p>
       ) : null}

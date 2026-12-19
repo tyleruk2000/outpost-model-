@@ -26,14 +26,14 @@ it("keeps retained IDs and controls across saves and calculates only after a new
   const user = userEvent.setup();
   // The panel reads the server's limits (`GET /api/limits`), which the test client holds.
   const { rerender } = render(view(0), { wrapper: queryWrapper() });
-  await user.type(screen.getByRole("textbox", { name: "Text for the model" }), "the two retained pieces");
+  await user.type(screen.getByRole("textbox", { name: "Text for the model" }), "the two retained tokens");
   await user.type(screen.getByRole("spinbutton", { name: "Token position" }), "1");
   await user.click(screen.getByRole("button", { name: "Follow the input" }));
   await waitFor(() => expect(read).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(screen.getByRole("button", { name: "Follow the input" })).toBeEnabled());
 
   rerender(view(2));
-  expect(screen.getByRole("textbox", { name: "Text for the model" })).toHaveValue("the two retained pieces");
+  expect(screen.getByRole("textbox", { name: "Text for the model" })).toHaveValue("the two retained tokens");
   expect(screen.getByRole("spinbutton", { name: "Token position" })).toHaveValue(1);
   expect(read).toHaveBeenCalledTimes(1);
   await user.click(screen.getByRole("button", { name: "Follow the input" }));

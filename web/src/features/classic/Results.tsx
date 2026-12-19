@@ -17,7 +17,7 @@ const loss = (yes: number, target: number) => -Math.log(target ? yes : 1 - yes);
 function Confusion({ held, caption }: { held: Held; caption: string }) {
   return <TableScroll label={caption}><table className="data-table classic-confusion">
     <caption>{caption}</caption>
-    <thead><tr><th scope="col">Model said</th><th scope="col" className="data-table__num">Next piece did start a word</th><th scope="col" className="data-table__num">Did not</th></tr></thead>
+    <thead><tr><th scope="col">Model said</th><th scope="col" className="data-table__num">Next token did start a word</th><th scope="col" className="data-table__num">Did not</th></tr></thead>
     <tbody>
       <tr><th scope="row">Yes (chance above 50%)</th><td className="data-table__num">{held.true_yes}</td><td className="data-table__num">{held.false_yes}</td></tr>
       <tr><th scope="row">No</th><td className="data-table__num">{held.false_no}</td><td className="data-table__num">{held.true_no}</td></tr>
@@ -36,7 +36,7 @@ function TableSection({ data }: { data: FitResult }) {
   const t = data.table;
   return <section className="classic-section" aria-labelledby="classic-table-heading">
     <h2 id="classic-table-heading">1. The table every model learns from</h2>
-    <p>A <GlossaryTerm term="Feature">feature</GlossaryTerm> is a column of numbers describing each example; the <GlossaryTerm term="Target">target</GlossaryTerm> is the answer to learn. Here every row is one position in your training text. Its five features describe only the pieces <em>before</em> that position, and its target says whether the next piece starts a word (1) or not (0). Learning answers from rows like these is <GlossaryTerm term="Supervised learning">supervised learning</GlossaryTerm>.</p>
+    <p>A <GlossaryTerm term="Feature">feature</GlossaryTerm> is a column of numbers describing each example; the <GlossaryTerm term="Target">target</GlossaryTerm> is the answer to learn. Here every row is one position in your training text. Its five features describe only the tokens <em>before</em> that position, and its target says whether the next token starts a word (1) or not (0). Learning answers from rows like these is <GlossaryTerm term="Supervised learning">supervised learning</GlossaryTerm>.</p>
     <dl className="classic-facts">
       <div><dt>Training rows</dt><dd>{formatCount(t.train_rows)}</dd></div>
       <div><dt>Rows whose answer is yes</dt><dd>{formatCount(t.train_yes)} ({percent(t.train_yes / t.train_rows)})</dd></div>
@@ -46,15 +46,15 @@ function TableSection({ data }: { data: FitResult }) {
     <p>Source: {data.dataset_name ?? data.dataset_id}, {data.tokeniser_type} tokeniser, the IDs of count model <Link to={`/ngram/${data.model_id}`}>{data.model_id.slice(0, 8)}</Link>, rechecked against their fingerprints just now. {t.train_capped ? `The training split has ${formatCount(t.train_tokens)} tokens; the table uses its first ${formatCount(t.max_train_rows)} positions so a fit stays quick on one CPU thread.` : `Every position of the ${formatCount(t.train_tokens)}-token training split is a row.`} The held-back rows are positions 1 to {t.held_rows} of the validation split: the same positions Score N-gram uses.</p>
     <TableScroll label="The first 20 training rows"><table className="data-table classic-preview">
       <caption>The first {t.preview.length} training rows, with the text they came from (␣ is a space, ↵ a new line)</caption>
-      <thead><tr><th scope="col">Position</th><th scope="col">Piece before that</th><th scope="col">Previous piece</th>
+      <thead><tr><th scope="col">Position</th><th scope="col">Token before that</th><th scope="col">Previous token</th>
         {data.features.map(f => <th scope="col" key={f.name} className="data-table__num">{f.label}</th>)}
-        <th scope="col">Next piece</th><th scope="col" className="data-table__num">Starts a word</th></tr></thead>
+        <th scope="col">Next token</th><th scope="col" className="data-table__num">Starts a word</th></tr></thead>
       <tbody>{t.preview.map(row => <tr key={row.position}>
         <td className="data-table__num">{row.position}</td><td><code>{visible(row.piece_before_that)}</code></td><td><code>{visible(row.previous_piece)}</code></td>
         {row.features.map((v, i) => <td key={i} className="data-table__num">{v}</td>)}
         <td><code>{visible(row.next_piece)}</code></td><td className="data-table__num">{row.target}</td></tr>)}</tbody>
     </table></TableScroll>
-    <p>A piece starts a word when its text begins with a space, tab or new line. A token ID is a name, not an amount (ID 40 is not “more” than ID 3), so the columns describe pieces with numbers that do mean something. “Pieces since the last word start” stops at 20.</p>
+    <p>A token starts a word when its text begins with a space, tab or new line. A token ID is a name, not an amount (ID 40 is not “more” than ID 3), so the columns describe tokens with numbers that do mean something. “Tokens since the last word start” stops at 20.</p>
     <ExplainPanel topic="classic_table" />
   </section>;
 }
@@ -107,7 +107,7 @@ function TreeSection({ data, row, depth, setDepth }: { data: FitResult; row: Hel
       {data.trees.map(t => <option key={t.depth} value={t.depth}>{t.depth}</option>)}
     </select></label>}</Explained>
     <TreeDrawing nodes={nodes} path={path} selected={selected} kind="share" label={`Decision tree of depth ${depth}`} />
-    <p className="classic-caption">Each box: its question (or, for a leaf, its answer), how many training rows reached it, and the share whose next piece started a word, also drawn as the bar. “= 0 (no)?” asks whether a yes-or-no column is no. The outlined path is held-back position {row.position}. {nodes.length} boxes; held-back log loss {figure(fitted.held.log_loss)}, {percent(fitted.held.accuracy)} right; training log loss {figure(fitted.train_log_loss)}.</p>
+    <p className="classic-caption">Each box: its question (or, for a leaf, its answer), how many training rows reached it, and the share whose next token started a word, also drawn as the bar. “= 0 (no)?” asks whether a yes-or-no column is no. The outlined path is held-back position {row.position}. {nodes.length} boxes; held-back log loss {figure(fitted.held.log_loss)}, {percent(fitted.held.accuracy)} right; training log loss {figure(fitted.train_log_loss)}.</p>
     <div className="classic-pair">
       <div>
         <h3>Walk the tree</h3>
@@ -163,13 +163,13 @@ function CompareSection({ data, row, depth }: { data: FitResult; row: HeldRow; d
     { name: "Logistic regression", short: "Logistic", held: data.logistic.held, seconds: data.logistic.fit_seconds, stored: data.logistic.stored_numbers, yes: sigmoid(data.logistic.held_scores[index]!), note: "five columns" },
     { name: `Decision tree, depth ${tree.depth}`, short: `Tree, depth ${tree.depth}`, held: tree.held, seconds: tree.fit_seconds, stored: tree.stored_numbers, yes: treeYes, note: "five columns" },
     { name: `Gradient boosting, ${data.boosting.rounds} trees`, short: "Boosting", held: data.boosting.held, seconds: data.boosting.fit_seconds, stored: data.boosting.stored_numbers, yes: sigmoid(data.boosting.held_scores[index]!), note: "five columns" },
-    { name: `N-gram (${data.compare.ngram.order === 2 ? "bigram" : "trigram"})`, short: data.compare.ngram.order === 2 ? "Bigram" : "Trigram", held: data.compare.ngram.held, seconds: data.compare.ngram.fit_seconds, stored: data.compare.ngram.stored_numbers, yes: data.compare.ngram.held_yes[index]!, note: `the last ${data.compare.ngram.history} piece${data.compare.ngram.history > 1 ? "s" : ""}, every piece by ID` },
+    { name: `N-gram (${data.compare.ngram.order === 2 ? "bigram" : "trigram"})`, short: data.compare.ngram.order === 2 ? "Bigram" : "Trigram", held: data.compare.ngram.held, seconds: data.compare.ngram.fit_seconds, stored: data.compare.ngram.stored_numbers, yes: data.compare.ngram.held_yes[index]!, note: `the last ${data.compare.ngram.history} token${data.compare.ngram.history > 1 ? "s" : ""}, every token by ID` },
   ];
   const gpt = data.compare.gpt;
-  if (gpt) entries.push({ name: `GPT, step ${gpt.step}`, short: `GPT ${gpt.step}`, held: gpt.held, seconds: null, stored: gpt.stored_numbers, yes: gpt.held_yes[index]!, note: `up to ${gpt.history} pieces, every piece by ID` });
+  if (gpt) entries.push({ name: `GPT, step ${gpt.step}`, short: `GPT ${gpt.step}`, held: gpt.held, seconds: null, stored: gpt.stored_numbers, yes: gpt.held_yes[index]!, note: `up to ${gpt.history} tokens, every token by ID` });
   return <section className="classic-section" aria-labelledby="classic-compare-heading">
     <h2 id="classic-compare-heading">5. Every model on the same {data.table.held_rows} held-back rows</h2>
-    <p>Each model gives each held-back position a chance that the next piece starts a word. The count model and the GPT predict a whole next piece; their chance of a word start is the sum of the chances they give every vocabulary entry that starts a word. All are scored with the same log loss on the same answers, so these numbers can be compared with each other. They cannot be compared with the GPT’s training loss, which is over every possible next piece, not two answers.</p>
+    <p>Each model gives each held-back position a chance that the next token starts a word. The count model and the GPT predict a whole next token; their chance of a word start is the sum of the chances they give every vocabulary entry that starts a word. All are scored with the same log loss on the same answers, so these numbers can be compared with each other. They cannot be compared with the GPT’s training loss, which is over every possible next token, not two answers.</p>
     <BarList label="Held-back log loss by model (lower is better)" items={entries.map(e => ({ key: e.name, label: e.short, value: e.held.log_loss }))} format={v => figure(v, 4) + " nats"} />
     <TableScroll label="Comparison of every model"><table className="data-table">
       <caption>Comparison of every model</caption>

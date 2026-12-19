@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { VisualReading } from "../../components/VisualReading";
 import { LearningFlow } from "../../components/LearningFlow";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { ArchitectureEvidence } from "../follow/ArchitectureEvidence";
 import type { ReadingMode } from "../learning/ReadingModes";
 import { pieceName } from "../learning/TrainingExample";
@@ -18,15 +19,15 @@ export function SavedModelLesson({manifest:m,comparison,mode,stage,prompt}: {man
   const lesson=lessons[stage];
   return <section className="microscope-stage" aria-label="Reading the selected model">
     {mode==="Learn" && <>
-      <h2>{piece ? "What did this save calculate for the selected piece?" : "What follows a piece in this model’s training text?"}</h2>
+      <h2>{piece ? "What did this save calculate for the selected token?" : "What follows a token in this model’s training text?"}</h2>
       {piece && input ? <><p>Position {partNumber(input.position)} of positions {positionRange(input.ids.length)}: <strong>{pieceName(piece)}</strong> (ID {piece.id}).
         This explicit prompt has no training target. These values came from an evaluation with fixed weights.</p>
-        <p>Retained pieces: {input.pieces.map((p,i)=><span key={i}>{i===input.position ? <mark>{pieceName(p)}</mark> : pieceName(p)} </span>)}</p></>
-       : <p>Step {m.step} supplies the model’s saved weights. Open a training example to read the actual passage, select an occurrence and reveal the following piece.</p>}
-      <LearningFlow label="From a text piece to numbers the network can use" steps={[
-        {label:`One of ${arch.vocab_size} saved pieces`,detail:"The tokeniser gives each piece an ID: an address in a table, not a measure of meaning.",why:"The same piece needs a consistent address whenever it appears.",visual:"pieces"},
+        <p>Retained <GlossaryTerm term="Token">tokens</GlossaryTerm>: {input.pieces.map((p,i)=><span key={i}>{i===input.position ? <mark>{pieceName(p)}</mark> : pieceName(p)} </span>)}</p></>
+       : <p>Step {m.step} supplies the model’s saved weights. Open a training example to read the actual passage, select an occurrence and reveal the following <GlossaryTerm term="Token">token</GlossaryTerm>.</p>}
+      <LearningFlow label="From a token to numbers the network can use" steps={[
+        {label:`One of ${arch.vocab_size} saved tokens`,detail:"The tokeniser gives each token an ID: an address in a table, not a measure of meaning.",why:"The same token needs a consistent address whenever it appears.",visual:"pieces"},
         {label:`Look up ${arch.n_embd} numbers`,detail:"That ID selects a row of learned weights, called a token embedding.",why:"The network calculates with this list of numbers, rather than directly with letters.",visual:"lookup"},
-        {label:`Process through ${arch.n_layer} ${arch.n_layer === 1 ? "block" : "blocks"}`,detail:"The model transforms each position’s representation and scores possible next pieces.",why:"The operations let predictions depend on the input. Inference reads weights; training adjusts them.",visual:"layers"},
+        {label:`Process through ${arch.n_layer} ${arch.n_layer === 1 ? "block" : "blocks"}`,detail:"The model transforms each position’s representation and scores possible next tokens.",why:"The operations let predictions depend on the input. Inference reads weights; training adjusts them.",visual:"layers"},
       ]}/>
       <p><strong>These counts come from this saved model’s configuration.</strong> This diagram explains the route; it is not a recording of a new calculation.</p>
       <p><strong>{lesson.title}: why this stage exists.</strong> {lesson.what} {lesson.why}</p>

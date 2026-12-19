@@ -35,7 +35,7 @@ An existing search service can keep a **vector index**, a searchable collection
 of passage vectors linked to their text. Knowledge in the lab computes the
 passage vectors when it searches the selected document snapshot. Inside the
 encoder, a different table holds
-learned numbers for individual text pieces. If you change the encoder weights
+learned numbers for individual text tokens. If you change the encoder weights
 or text preparation, rebuild the index with that same new calculation.
 
 ## Try the field-station lesson
@@ -99,31 +99,31 @@ search quality.
 The scratch encoder uses character tokens: each learned character has an ID.
 Its character table is fitted on every full train-split passage, including
 passages unused by updates, and the full questions selected for updates.
-This happens before taking the 64-piece prefixes.
+This happens before taking the 64-token prefixes.
 Validation and final text cannot add characters to that table. An unseen
 character becomes the separate unknown token.
 
-A token is one piece of text. An **ID** is the number used to look that piece up.
+A token is one piece of text. An **ID** is the number used to look that token up.
 The ID itself is not a meaning or a similarity score. ID 20 is not twice as
 meaningful as ID 10. Read [where tokens come from](concepts/tokens.md) if
-this link from text to numbered pieces is still unfamiliar.
+this link from text to numbered tokens is still unfamiliar.
 
 ```mermaid
 flowchart TD
   accTitle: Text selects rows of learned numbers
-  accDescr: The frozen character table turns the text into IDs. Each ID selects a row of 32 adjustable numbers from the encoder's embedding table. Position rows also mark where pieces occur.
+  accDescr: The frozen character table turns the text into IDs. Each ID selects a row of 32 adjustable numbers from the encoder's embedding table. Position rows also mark where tokens occur.
   S["Original question or passage"] --> T["Frozen character table"]
   T --> I["Character IDs"]
   I --> R["Look up one learned row per ID"]
   O["Position within the input"] --> PR["Look up a position row"]
-  R --> A["Add the two rows for each piece"]
+  R --> A["Add the two rows for each token"]
   PR --> A
 ```
 
-### What the 64-piece boundary means
+### What the 64-token boundary means
 
 This small encoder reads at most the first **64 character IDs** of each input.
-It reports how many pieces were retained and how many were left out. A relevance
+It reports how many tokens were retained and how many were left out. A relevance
 grade describes the full passage; the model may see only its beginning.
 Inspect that boundary before interpreting a result. A model cannot use an
 instruction that fell beyond the part it was given.
@@ -133,19 +133,19 @@ size in bytes, the number of token IDs and the text actually supplied to a model
 are separate measurements. The scratch limit makes these effects inspectable
 on a CPU. Larger encoders can use different tokenisers and longer inputs.
 
-## 2. Follow the pieces through one layer
+## 2. Follow the tokens through one layer
 
 A **parameter** is an adjustable number saved in the model. A **layer** is a
 stage of its calculation that uses those numbers. This encoder has one layer,
-with two attention heads, and 32 numbers for each piece as it passes through.
+with two attention heads, and 32 numbers for each token as it passes through.
 The heads are two separate comparisons inside that layer.
 
 ```mermaid
 flowchart TD
-  accTitle: One encoder layer changes the piece representations
-  accDescr: Token and position rows enter one layer. Two attention heads mix information from the current and other real retained pieces in both directions. Residual additions preserve the running representation, a small neural network transforms each position, and a final normalisation prepares the rows for pooling.
-  A["One row per piece: 32 numbers"] --> N["Normalise each row"]
-  N --> H["Two attention heads: read all real retained pieces"]
+  accTitle: One encoder layer changes the token representations
+  accDescr: Token and position rows enter one layer. Two attention heads mix information from the current and other real retained tokens in both directions. Residual additions preserve the running representation, a small neural network transforms each position, and a final normalisation prepares the rows for pooling.
+  A["One row per token: 32 numbers"] --> N["Normalise each row"]
+  N --> H["Two attention heads: read all real retained tokens"]
   H --> R["Add the heads' contribution to the running rows"]
   R --> M["Normalise, then apply a small neural network"]
   M --> U["Add its contribution to the running rows"]
@@ -170,9 +170,9 @@ The [parameters lesson](concepts/parameters.md) explains what can change.
 
 ## 3. Combine the rows into one passage vector
 
-After the layer there is still one row for each retained piece. Search needs
+After the layer there is still one row for each retained token. Search needs
 one representation of the whole input. **Mean pooling** adds the real rows
-and divides each coordinate by the number of real pieces.
+and divides each coordinate by the number of real tokens.
 
 A **coordinate** is one position in a vector: its first number, second number,
 and so on. Averaging coordinate 7 means combining coordinate 7 from every real
@@ -181,11 +181,11 @@ row. It does not mix coordinate 7 with coordinate 8.
 ```mermaid
 flowchart TD
   accTitle: Mean pooling combines corresponding coordinates
-  accDescr: Check whether any real pieces remain. If none remain, the result is invalid and has no rank. Otherwise sum the real rows and divide by their count. A near-zero mean is also invalid. A valid mean is scaled by its measured length.
-  R["Final rows and their real-piece mask"] --> C{"Any real pieces?"}
+  accDescr: Check whether any real tokens remain. If none remain, the result is invalid and has no rank. Otherwise sum the real rows and divide by their count. A near-zero mean is also invalid. A valid mean is scaled by its measured length.
+  R["Final rows and their real-token mask"] --> C{"Any real tokens?"}
   C -->|No| I["Invalid vector: no rank"]
   C -->|Yes| S["Add matching coordinates of real rows"]
-  S --> M["Divide each sum by the real-piece count"]
+  S --> M["Divide each sum by the real-token count"]
   M --> N{"Mean vector length above 0.000000000001?"}
   N -->|No| I
   N -->|Yes| U["Divide each mean coordinate by its length"]
@@ -493,14 +493,14 @@ The app displays any missing prerequisite. The pinned model card is included
 in the imported files.
 
 1. Choose a saved pair bundle and check the training input. Each question and
-   passage used for an update must fit within 254 content pieces plus the two
+   passage used for an update must fit within 254 content tokens plus the two
    markers. Read the measured retained counts and exclusion reasons.
 2. Start or queue the run. The full step-zero checkpoint supplies the starting
    weights. Each saved step includes the actual weights, the optimiser state,
    the sampler and its random states, and the exact corpus evidence. Progress
    and saved checkpoints appear in Runs.
 3. Open Inspect from an exact saved step. Pick a stretch, layer, attention head,
-   position and coordinate. Read which earlier and later pieces contribute in
+   position and coordinate. Read which earlier and later tokens contribute in
    the selected head, then follow one measured coordinate through the layers,
    masked mean and unit vector. The untouched pinned base is also available
    in the same workspace.

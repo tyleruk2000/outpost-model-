@@ -206,7 +206,7 @@ A tokeniser that can use a fixed set of 256 IDs, one for each possible byte. In 
 
 ### Byte-pair encoding (BPE)
 
-A method that learns to join frequent neighbouring pairs into longer pieces. The lab starts with the 256 possible bytes, so a common word can become one token while a rare spelling can use individual bytes. See [tokens](concepts/tokens.md).
+A method that learns to join frequent neighbouring pairs into longer tokens. The lab starts with the 256 possible bytes, so a common word can become one token while a rare spelling can use individual bytes. See [tokens](concepts/tokens.md).
 
 ### Call budget (step budget)
 
@@ -844,8 +844,8 @@ Databricks’ service for scheduling and coordinating tasks and their dependenci
 
 ### Language model
 
-A model that gives, for any text, the chances of each piece that could come next; writing
-text is choosing a piece from those chances and repeating. The lab's GPT is one, trained
+A model that gives, for any text, the chances of each token that could come next; writing
+text is choosing a token from those chances and repeating. The lab's GPT is one, trained
 from nothing on your dataset. See [tokens](concepts/tokens.md) and
 [sampling](concepts/sampling.md).
 
@@ -1056,8 +1056,8 @@ One billionth of a second. A millisecond contains one million nanoseconds. Ollam
 
 The unit of surprise and of the loss, since both use the natural logarithm: a token
 given probability `p` costs `−ln p` nats. Nats per target averages that
-penalty over a named set of actual next pieces. A matched comparison fixes
-the vocabulary, targets and preceding pieces. One nat is about 1.443 bits.
+penalty over a named set of actual next tokens. A matched comparison fixes
+the vocabulary, targets and preceding tokens. One nat is about 1.443 bits.
 See [loss and gradients](concepts/loss-and-gradients.md).
 
 ### Nearest neighbours
@@ -1654,8 +1654,11 @@ trains a narrower or otherwise changed copy says so.
 
 ### Token
 
-One piece of text as the model sees it: a character, a byte, a run of bytes that
-often go together, or (with a word tokeniser) a whole word. See [tokens](concepts/tokens.md).
+A piece of text, such as a word, part of a word or a single character, that the tokeniser
+has given a number, its [token id](#token-id-id). Which pieces a tokeniser uses depends on
+its kind: a character tokeniser uses single characters, a word tokeniser whole words and
+the separators between them, and a byte-pair tokeniser single bytes and runs of bytes that
+often go together. See [tokens](concepts/tokens.md).
 Google's Machine Learning Glossary ("token", <https://developers.google.com/machine-learning/glossary>,
 read 18 December 2026): "In a language model, the atomic unit that the model is training on and making
 predictions on", typically a word, a character or a subword.
@@ -1677,7 +1680,7 @@ See [tokens](concepts/tokens.md).
 ### Token position
 
 The place of a token in one input sequence, counted from 0. In MiniLM's trace,
-position 0 is the `[CLS]` marker and the word pieces start at 1, within a stretch of
+position 0 is the `[CLS]` marker and the text's tokens start at 1, within a stretch of
 up to 256 positions (`server/modellab/embeddings/minilm_routes.py` `TracePosition`).
 
 ### Token shard
@@ -1762,7 +1765,7 @@ too long is refused rather than cut.
 
 ### Unigram tokeniser
 
-A method that learns a probability for each piece in its vocabulary. It can score alternative ways to split the same text by multiplying the probabilities of the pieces in each split. [Original paper](https://aclanthology.org/P18-1007/)
+A method that learns a probability for each token in its vocabulary. It can score alternative ways to split the same text by multiplying the probabilities of the tokens in each split. [Original paper](https://aclanthology.org/P18-1007/)
 
 ### Unicode code point
 
@@ -1792,7 +1795,7 @@ text. BPE has none. See [tokens](concepts/tokens.md).
 
 ### UTF-8
 
-A way to encode Unicode text as bytes. A Unicode code point uses one to four bytes, so a byte-pair token can hold only part of it. Decoding the complete sequence of token bytes can recover a character even when an individual piece shows a replacement mark. See [tokens](concepts/tokens.md).
+A way to encode Unicode text as bytes. A Unicode code point uses one to four bytes, so a byte-pair token can hold only part of it. Decoding the complete sequence of token bytes can recover a character even when an individual token shows a replacement mark. See [tokens](concepts/tokens.md).
 
 ### uv
 
@@ -1894,7 +1897,7 @@ The sum of input values multiplied by their corresponding weights. The checkpoin
 ### Whole-word tokeniser
 
 The lab's word-level tokeniser. It keeps runs of letters and numbers together
-and gives each known word or separator its own ID. A piece outside the saved
+and gives each known word or separator its own ID. A token outside the saved
 vocabulary uses ID 0 and decodes as `�`. See [whole-word tokenisation](concepts/tokens.md#whole-word-tokenisation).
 
 ### Width (`n_embd`, `C`, `d_model`, hidden size)
@@ -1912,7 +1915,7 @@ A tokeniser that assigns one ID to each word in its vocabulary. A word outside t
 
 ### WordPiece
 
-A method that splits a word from left to right by taking the longest matching vocabulary piece at each position. If the pieces cannot cover the whole word, the word can receive a single unknown ID. [Hugging Face’s WordPiece guide](https://huggingface.co/learn/llm-course/en/chapter6/6)
+A method that splits a word from left to right by taking the longest matching vocabulary token at each position. If the tokens cannot cover the whole word, the word can receive a single unknown ID. [Hugging Face’s WordPiece guide](https://huggingface.co/learn/llm-course/en/chapter6/6)
 
 ### Workflow history (journal, event history, step journal)
 
@@ -2488,7 +2491,7 @@ See [passage encoding](embedding-training.md).
 ### Hidden row (hidden state)
 
 The list of numbers a model holds for one input position while it works. In
-the scratch encoder each retained piece has one hidden row of 32 numbers, and
+the scratch encoder each retained token has one hidden row of 32 numbers, and
 the encoder averages the rows that hold text to make one vector. See
 [passage encoding](embedding-training.md).
 
@@ -2645,7 +2648,7 @@ letters in an image. See [data preparation](data-pipeline.md).
 
 ### Whitespace
 
-Spaces, tabs and line breaks. They can be meaningful token pieces even when
+Spaces, tabs and line breaks. They can be meaningful tokens even when
 they do not draw a visible letter. The token views show visible markers so
 you can inspect them. See [tokens](concepts/tokens.md).
 
@@ -2701,14 +2704,14 @@ shows that absence rather than inventing saved zeros.
 ### Self-supervised learning
 
 Training where the examples themselves supply the answers used to check the
-model. For this lab's next-token training, the next piece in the original text
-is the expected answer at each position. No person needs to label each piece
+model. For this lab's next-token training, the next token in the original text
+is the expected answer at each position. No person needs to label each token
 separately. The model still receives a definite target and loss; it is not
 learning without a checking signal. See [where the answers come from](concepts/one-training-step.md#where-the-expected-next-piece-comes-from).
 
 ### Teacher forcing
 
-Training a sequence model using the actual preceding pieces from the examples
+Training a sequence model using the actual preceding tokens from the examples
 as input, rather than replacing them with its own generated guesses. This lab's
 GPT next-token loss checks the predictions against shifted target IDs. During
 text generation, selected model outputs instead become part of the next input.
@@ -2920,7 +2923,7 @@ inspecting either format.
 
 ### Feature (features, feature column)
 
-One column of numbers describing each example in a table, such as "characters in the previous piece". A model learns how the features relate to the target. See [classic models](concepts/classic-models.md#the-table).
+One column of numbers describing each example in a table, such as "characters in the previous token". A model learns how the features relate to the target. See [classic models](concepts/classic-models.md#the-table).
 
 ### Supervised learning
 

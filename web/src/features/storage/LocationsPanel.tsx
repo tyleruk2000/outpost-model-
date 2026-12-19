@@ -84,7 +84,7 @@ export function LocationsPanel() {
     <LearningFlow label="Where the files go during training" steps={[
       {label: "Source text", detail: "Your original documents. Read them in place or keep a separate copy when you add a dataset.",
         why: "Reading in place saves space. A copy on another drive keeps the text available if you unplug the original." },
-      {label: "Token file", detail: "A tokeniser turns text into numbered pieces. On Train, choose where to keep the file of numbers that supplies each batch.",
+      {label: "Token file", detail: "A tokeniser turns text into numbered tokens. On Train, choose where to keep the file of numbers that supplies each batch.",
         why: "Training reads these numbers many times, so it can reuse the same file for each batch." },
       {label: "Saved weights", detail: "After updates, a run saves what it has learnt as checkpoints or snapshots. Choose their folder independently on Train.",
         why: "Each saved step lets you reopen the model as it was then and compare its predictions across training." },

@@ -67,7 +67,7 @@ describe("compare saved tokenisers", () => {
     expect(arm).toHaveTextContent("Fitted on Hen story · 257 entries");
   });
 
-  it("can compare Whole-word and shows the complete unknown input piece", async () => {
+  it("can compare Whole-word and shows the complete unknown input token", async () => {
     const user = userEvent.setup();
     renderAt(comparePath, { body: {
       input: { code_points: 3, utf8_bytes: 4, sha256: "c".repeat(64) },
@@ -86,7 +86,7 @@ describe("compare saved tokenisers", () => {
     expect(within(characters).getAllByRole("option", { name: /overlaps the selected source bytes/ })).toHaveLength(3);
   });
 
-  it("links only overlapping source bytes, including partial pieces and repeated occurrences", async () => {
+  it("links only overlapping source bytes, including partial tokens and repeated occurrences", async () => {
     const user = userEvent.setup();
     const fetch = renderAt(comparePath, { body: {
       input: { code_points: 4, utf8_bytes: 9, sha256: "c".repeat(64) },
@@ -98,8 +98,8 @@ describe("compare saved tokenisers", () => {
     await user.click(submit());
     const character = await screen.findByRole("region", { name: "A · Character" });
     const bpe = screen.getByRole("region", { name: "B · Byte-pair" });
-    expect(within(character).getByRole("listbox", { name: "Pieces from tokeniser A" })).toBeVisible();
-    expect(within(bpe).getByRole("listbox", { name: "Pieces from tokeniser B" })).toBeVisible();
+    expect(within(character).getByRole("listbox", { name: "Tokens from tokeniser A" })).toBeVisible();
+    expect(within(bpe).getByRole("listbox", { name: "Tokens from tokeniser B" })).toBeVisible();
     expectEveryControlExplained();
     const charOptions = within(character).getAllByRole("option");
     const bpeOptions = within(bpe).getAllByRole("option");
@@ -110,7 +110,7 @@ describe("compare saved tokenisers", () => {
     expect(charOptions[1]).toHaveAttribute("aria-selected", "true");
     expect(related(bpe)).toEqual(bpeOptions.slice(1, 5));
     expect(related(bpe).every(option => option.getAttribute("aria-selected") === "false")).toBe(true);
-    const table = screen.getByRole("table", { name: "Pieces at the selected source bytes" });
+    const table = screen.getByRole("table", { name: "Tokens at the selected source bytes" });
     expect(within(table).getByRole("row", { name: /Byte-pair.*240.*2 to 3.*partial UTF-8/i })).toBeVisible();
     expect(within(table).getByRole("row", { name: /Character.*0.*2 to 6.*Unknown token/ })).toBeVisible();
     // Each tokeniser by its method, its dataset when the lab lists it (not here) and a short id.
@@ -136,7 +136,7 @@ describe("compare saved tokenisers", () => {
     const fetch = renderAt("/tokenisers/compare");
     await selectPair(user);
     expect(submit()).toBeDisabled();
-    expect(screen.getByText("Type some text to compare: an empty text has no pieces to cut.")).toBeVisible();
+    expect(screen.getByText("Type some text to compare: an empty text has no tokens to cut.")).toBeVisible();
     fireEvent.change(field(), { target: { value: TEXT } });
     expect(submit()).toBeEnabled();
     await user.selectOptions(screen.getByRole("combobox", { name: "Tokeniser B" }), A);
@@ -178,7 +178,7 @@ describe("compare saved tokenisers", () => {
     expect(within(bpe).getByText(/can also contain complete code points/i)).toBeVisible();
   });
 
-  it("labels a mixed complete and partial piece as a text preview alongside its exact bytes", async () => {
+  it("labels a mixed complete and partial token as a text preview alongside its exact bytes", async () => {
     const user = userEvent.setup();
     renderAt(comparePath, { body: {
       input: { code_points: 2, utf8_bytes: 3, sha256: "c".repeat(64) },
@@ -264,7 +264,7 @@ describe("compare saved tokenisers", () => {
   it("says first what the page is for, then names the token counts and what they mean for a model", async () => {
     const user = userEvent.setup();
     renderAt(comparePath);
-    expect(await screen.findByText(/Two tokenisers can cut the same sentence into different pieces/)).toBeVisible();
+    expect(await screen.findByText(/Two tokenisers can cut the same sentence into different tokens/)).toBeVisible();
     await selectPair(user);
     fireEvent.change(field(), { target: { value: TEXT } });
     await user.click(submit());

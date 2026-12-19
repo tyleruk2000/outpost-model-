@@ -132,7 +132,7 @@ class WordTokeniser:
             raise ValueError("Invalid whole-word vocabulary size.")
         if any(not isinstance(piece, str) or not 0 < len(piece.encode("utf-8")) <= MAX_PIECE_BYTES
                or list(word_pieces([piece])) != [(len(piece), piece)] for piece in pieces):
-            raise ValueError("Invalid piece in the whole-word vocabulary.")
+            raise ValueError("Invalid token in the whole-word vocabulary.")
         if len(set(pieces)) != len(pieces):
-            raise ValueError("Repeated piece in the whole-word vocabulary.")
+            raise ValueError("Repeated token in the whole-word vocabulary.")
         return cls(pieces)

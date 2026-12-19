@@ -50,10 +50,10 @@ export const excerptContexts = {
     trigger: "You choose Build the table and fit on the Classic models screen.",
     location: "Classic models job on the local CPU",
     input: "The training and held-back token IDs of the chosen count model, rechecked against its fingerprints, and each vocabulary entry's text.",
-    operation: "NumPy looks up five facts about the pieces before each position and whether the piece at the position starts a word.",
+    operation: "NumPy looks up five facts about the tokens before each position and whether the token at the position starts a word.",
     output: "A features array (rows × 5) and a 0-or-1 answer for each row.",
     next: "Logistic regression, the trees and boosting learn from the training rows; all models are scored on the held-back rows.",
-    example: "Worked example: in `the cat`, position 3 (the space) follows `the`: three pieces since the last word start, length 1, not a word start, ends in a letter, not punctuation; its answer is 1.",
+    example: "Worked example: in `the cat`, position 3 (the space) follows `the`: three tokens since the last word start, length 1, not a word start, ends in a letter, not punctuation; its answer is 1.",
   },
   classic_logistic: {
     title: "Fit logistic regression",
@@ -96,7 +96,7 @@ export const excerptContexts = {
     example: "Worked example: answers 0, 0, 0, 1 start at log-odds ln(1 ÷ 3); the first tree's leaves get −0.75 ÷ 0.5625 = −4 ÷ 3 and 0.75 ÷ 0.1875 = 4.",
   },
   classic_ngram_word_start: {
-    title: "Turn a next-piece prediction into a yes or no",
+    title: "Turn a next-token prediction into a yes or no",
     trigger: "The fit job, after the three classic models.",
     location: "Classic models job on the local CPU",
     input: "The count model's rows, its smoothing amount and the held-back IDs; for a GPT, its softmax over the vocabulary.",
@@ -112,7 +112,7 @@ export const excerptContexts = {
     input: "The token embedding table of the chosen saved GPT step, one row per vocabulary entry.",
     operation: "k-means++ starting centres from seed 0, then assign-and-move rounds until no row changes centre (at most 100).",
     output: "Each row's cluster, the centres and the inertia, for your k and for k from 2 to 12.",
-    next: "The screen lists each cluster's pieces and draws the rows on their two widest directions.",
+    next: "The screen lists each cluster's tokens and draws the rows on their two widest directions.",
     example: "Worked example: rows 0, 1, 10 and 11 with k = 2 settle on centres 0.5 and 10.5, inertia 4 × 0.25 = 1.",
   },
   classic_linear: {
@@ -200,10 +200,10 @@ export const excerptContexts = {
     trigger: "You make a whole-word tokeniser or use one to encode text.",
     input: "Training text and a vocabulary limit when fitting, or new text and the saved lookup when encoding.",
     location: "Tokeniser on the Python server",
-    operation: "Python groups consecutive letters and numbers, with attached combining marks. It counts pieces when fitting or looks up their IDs when encoding.",
+    operation: "Python groups consecutive letters and numbers, with attached combining marks. It counts tokens when fitting or looks up their IDs when encoding.",
     output: "A saved vocabulary or a sequence of token IDs.",
-    next: "The model uses the IDs to choose input rows and predict the next piece.",
-    example: "The text `cat sat.` splits into `cat`, a space, `sat` and a full stop. Each piece absent from the saved list uses ID 0.",
+    next: "The model uses the IDs to choose input rows and predict the next token.",
+    example: "The text `cat sat.` splits into `cat`, a space, `sat` and a full stop. Each token absent from the saved list uses ID 0.",
   },
   bpe_train: {
     title: "Learn pairs of tokens",
@@ -222,7 +222,7 @@ export const excerptContexts = {
     location: "Tokeniser on the Python server",
     operation: "Inside each chunk of bytes, the encoder repeatedly applies the earliest learned pair still present.",
     output: "A sequence of token ids for the text.",
-    next: "The Tokenisers screen can show the pieces and their ids. The same encoding supplies model inputs for prompts.",
+    next: "The Tokenisers screen can show the tokens and their ids. The same encoding supplies model inputs for prompts.",
     example: "If the learned pair `(97, 98)` has id 256, encoding the chunk `ab` replaces those two byte ids with `[256]`.",
   },
   embeddings: {

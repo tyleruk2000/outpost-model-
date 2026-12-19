@@ -71,7 +71,7 @@ export function firstInputChange(before?: PromptArm, after?: PromptArm) {
   const left = before.ids.slice(before.context.omitted_input_tokens ?? 0);
   const right = after.ids.slice(after.context.omitted_input_tokens ?? 0);
   if (left.length === right.length && left.every((id, i) => id === right[i])) {
-    return "The prepared first inputs have identical token IDs and the same starting pieces.";
+    return "The prepared first inputs have identical token IDs and the same starting tokens.";
   }
   return "The prepared first inputs have different token IDs. Read the decoded windows to see which words and digits fit.";
 }

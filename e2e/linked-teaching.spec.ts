@@ -78,7 +78,7 @@ test("reads the same authored text from token cuts through an exact run evaluati
   expect(overlaps.some(piece => piece.kind === "partial_utf8")).toBe(true);
   const bpeArm = page.getByRole("region", { name: "B · Byte-pair" });
   await expect(bpeArm.getByRole("option", { name: /overlaps the selected source bytes/ })).toHaveCount(overlaps.length);
-  const paired = page.getByRole("table", { name: "Pieces at the selected source bytes" });
+  const paired = page.getByRole("table", { name: "Tokens at the selected source bytes" });
   for (const piece of overlaps) {
     await expect(paired.getByRole("row", { name: new RegExp(`Byte-pair .*${bytePair.id.slice(0, 6)} ${piece.id} ${piece.byte_start} to ${piece.byte_end}`) })).toBeVisible();
   }

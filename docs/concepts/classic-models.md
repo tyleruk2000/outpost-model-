@@ -10,9 +10,9 @@ beside the lab's count model and a GPT you trained.
 
 ## The question
 
-At each position in the text: **will the next piece start a new word?** A piece starts a
+At each position in the text: **will the next token start a new word?** A token starts a
 word when its text begins with a space, a tab or a new line. A character or whole-word
-tokeniser has the space as a piece of its own; a byte-pair tokeniser usually joins it to
+tokeniser has the space as a token of its own; a byte-pair tokeniser usually joins it to
 the front of the word (" the"). Either way the answer is the same for the same text, so
 every model, whatever its tokeniser, can be asked it and scored on it.
 
@@ -28,31 +28,31 @@ flowchart LR
 ```
 
 The picture: the count model's IDs become a table; three models learn from the table;
-the count model and the GPT answer the same question from their own next-piece chances;
+the count model and the GPT answer the same question from their own next-token chances;
 all are scored on the same held-back rows.
 
 ## The table
 
 **Supervised learning** means learning from examples whose answers are known. Here an
 example is a position in the training text, the answer (the **target**) is 1 if the next
-piece starts a word and 0 if not, and the **features** are five numbers about the pieces
+token starts a word and 0 if not, and the **features** are five numbers about the tokens
 *before* the position (`server/modellab/classic/table.py`):
 
 | Column | What it counts |
 |---|---|
-| Pieces since the last word start | Counting the previous piece; stops at 20 |
-| Characters in the previous piece | Its length |
-| Previous piece starts a word | 1 or 0 |
-| Previous piece ends in a letter | 1 or 0 |
-| Previous piece ends in punctuation | One of `. , ; : ! ? ) " '` |
+| Tokens since the last word start | Counting the previous token; stops at 20 |
+| Characters in the previous token | Its length |
+| Previous token starts a word | 1 or 0 |
+| Previous token ends in a letter | 1 or 0 |
+| Previous token ends in punctuation | One of `. , ; : ! ? ) " '` |
 
 A token ID is not used as a number: ID 40 is not "more" than ID 3, and a weight times
-an ID would be meaningless. No column looks at the piece being asked about; a test
-changes that piece and checks the features do not move.
+an ID would be meaningless. No column looks at the token being asked about; a test
+changes that token and checks the features do not move.
 
 Worked example from the authored fixture `the cat sat. a hat on a mat`, a character per
-piece. Position 3 is the space after `the`: no word start has been seen yet, so three
-pieces count; the previous piece `e` is one character, does not start a word, ends in a
+token. Position 3 is the space after `the`: no word start has been seen yet, so three
+tokens count; the previous token `e` is one character, does not start a word, ends in a
 letter, is not punctuation. Its row is `3, 1, 0, 1, 0` and its target is 1. Position 4
 (`c`) follows the space, which starts a word, so its first column resets to 1.
 
@@ -76,8 +76,8 @@ standardised −1 and +1) and answers 0 and 1. Both chances start at 0.5; the we
 gradient is (−1 × 0.5 + 1 × −0.5) ÷ 2 = −0.5, so one step sets it to 0.5, and the loss
 falls from ln 2 to ln(1 + e^(−0.5)) ≈ 0.474.
 
-On a character tokeniser every piece is one character, so "characters in the previous
-piece" never varies: its standardised value is always 0 and its weight stays exactly 0.
+On a character tokeniser every token is one character, so "characters in the previous
+token" never varies: its standardised value is always 0 and its weight stays exactly 0.
 The screen shows that. A logistic regression's score is a straight-line sum, so it
 cannot say "a short word if the last word start was a space, a long one otherwise" in
 one weight; trees can.
@@ -88,7 +88,7 @@ guide, [linear models](https://scikit-learn.org/stable/modules/linear_model.html
 
 ## Decision trees
 
-A tree asks a yes-or-no question about one column ("pieces since the last word start ≤
+A tree asks a yes-or-no question about one column ("tokens since the last word start ≤
 2.5?"), sends rows left on yes and right on no, and asks again on each side
 (`server/modellab/classic/tree.py`). At each box it tries every column and every cut
 halfway between two neighbouring values seen in training, and keeps the cut that lowers
@@ -141,7 +141,7 @@ opened for this guide.
 ## Comparing them
 
 Each model gives each held-back position a chance of yes and a chance of no. The count
-model and the GPT predict a whole next piece; their chance of yes is the sum of the
+model and the GPT predict a whole next token; their chance of yes is the sum of the
 chances they give every vocabulary entry that starts a word, and their chance of no the
 sum over the others (each summed directly, so neither rounds to zero). For the count
 model that sum is (Σ counts of word-start IDs + α × S) ÷ (row total + α × V), with S
@@ -159,7 +159,7 @@ right moves accuracy by 0.8 points.
 
 Clustering has no answers: it groups rows that lie close together. The Clusters view
 groups a saved GPT step's token embedding rows (one row of learned numbers per
-vocabulary piece) (`server/modellab/classic/kmeans.py`). Starting centres are chosen by
+vocabulary token) (`server/modellab/classic/kmeans.py`). Starting centres are chosen by
 k-means++ from seed 0 (the first at random, each next with chance in proportion to its
 squared distance from those already chosen); then every row goes to its nearest centre
 and every centre moves to its rows' mean, until no row changes. **Inertia**, the sum of
@@ -263,7 +263,7 @@ Grinsztajn, Oyallon and Varoquaux found that "tree-based models remain state-of-
 on medium-sized data" (about 10,000 samples) on their tabular benchmarks (source: "Why do
 tree-based models still outperform deep learning on typical tabular data?",
 [arXiv:2207.08815](https://arxiv.org/abs/2207.08815), 2022). Text is different: its
-meaning is in long sequences of pieces, which a table of five hand-chosen columns cannot
+meaning is in long sequences of tokens, which a table of five hand-chosen columns cannot
 hold and a sequence model can learn.
 
 ## Check it outside the app

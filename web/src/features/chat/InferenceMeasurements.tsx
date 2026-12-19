@@ -87,7 +87,7 @@ export function InferenceMeasurements({ value, running = false, imported = false
           </tbody>
         </table>
       </TableScroll>
-      <p>Wall time follows the server clock during this reply. First-token generation starts after token preparation. Later generation can include waits between streamed pieces. Sending the final event and the browser’s own work are outside this interval.</p>
+      <p>Wall time follows the server clock during this reply. First-token generation starts after token preparation. Later generation can include waits between streamed tokens. Sending the final event and the browser’s own work are outside this interval.</p>
       <p>RSS is memory held in RAM by the lab process. Saved weights, temporary calculations, cached positions and other work can all use that RAM. CPU time and memory cover the whole server process. A separate worker process has its own readings.</p>
       <p>{value.overlap.native_chat ? "Another native Chat request did overlap." : "No other native Chat request was observed during this reply."}
         {" "}{value.overlap.training ? "The lab reported an active training run during measurement." : "No active training run was observed."}

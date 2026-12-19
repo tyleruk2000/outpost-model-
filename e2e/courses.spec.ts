@@ -54,7 +54,7 @@ test("a beginner takes the guided course from the start screen by keyboard, and 
   await take.press("Enter");
 
   // Step 1: the title takes focus; a wrong count is explained, then the right one.
-  const first = main.getByRole("heading", { name: "A model reads pieces, not words", level: 2 });
+  const first = main.getByRole("heading", { name: "A model reads tokens, not words", level: 2 });
   await expect(first).toBeFocused();
   const box = main.getByRole("textbox", { name: "Your answer", exact: true });
   await box.fill("9");
@@ -67,10 +67,10 @@ test("a beginner takes the guided course from the start screen by keyboard, and 
   await expect(main.getByRole("group", { name: "Right: 11" })).toBeFocused();
   await expect(main.getByRole("group", { name: "Right: 11" })).toContainText("Nine letters and two spaces");
   await page.keyboard.press("Tab");
-  const next = main.getByRole("link", { name: "Next step: Bigger pieces for common text", exact: true });
+  const next = main.getByRole("link", { name: "Next step: Bigger tokens for common text", exact: true });
   await expect(next).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(main.getByRole("heading", { name: "Bigger pieces for common text", level: 2 })).toBeFocused();
+  await expect(main.getByRole("heading", { name: "Bigger tokens for common text", level: 2 })).toBeFocused();
   expect((await progress(request)).steps["text-to-tokens/pieces"]).toMatchObject({ done: true, missed: true });
 
   // Choose one by keyboard: the arrow keys move between the options.
@@ -87,7 +87,7 @@ test("a beginner takes the guided course from the start screen by keyboard, and 
 
   // The lab keeps the place: a reload, and Courses in a new page, continue here.
   await page.reload();
-  await expect(main.getByRole("heading", { name: "Bigger pieces for common text", level: 2 })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Bigger tokens for common text", level: 2 })).toBeVisible();
   const other = await page.context().newPage();
   await other.goto("/courses");
   await expect(other.getByRole("main").getByRole("link", { name: "Continue: Text becomes tokens, step 3" })).toBeVisible();
@@ -174,7 +174,7 @@ test("the live views and a prediction read the learner's own model", async ({ pa
   // The button waits for the lab's runs and tokenisers to load; Enter before then does nothing.
   await expect(main.getByRole("button", { name: "Run it and compare", exact: true })).toBeEnabled();
   await guess.press("Enter");
-  const reveal = main.getByRole("group", { name: /^Your guess|^Your model's pieces/ });
+  const reveal = main.getByRole("group", { name: /^Your guess|^Your model's tokens/ });
   await expect(reveal).toBeFocused();
   await expect(reveal).toContainText("Knowing nothing, it would give each of its");
   await expect(guess).toHaveAttribute("readonly", "");

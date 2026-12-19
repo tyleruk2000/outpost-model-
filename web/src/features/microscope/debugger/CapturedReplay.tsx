@@ -103,7 +103,7 @@ function Predictions({ prediction, title, pieces }: { prediction: Prediction; ti
   if (!top.some(({ id }) => id === prediction.target)) top.push({ id: prediction.target, chance: prediction.target_probability });
   const maximum = top[0]?.chance || 1;
   return <>
-    <p>The target is ID <strong>{prediction.target}</strong>{target && <>, the piece <strong>“{target}”</strong></>}.
+    <p>The target is ID <strong>{prediction.target}</strong>{target && <>, the token <strong>“{target}”</strong></>}.
       {" "}Its probability is <strong>{compact(prediction.target_probability)}</strong>.</p>
     {!pieces && <p>The save’s vocabulary could not be read, so these IDs are shown without their text. Capture again to try once more.</p>}
     <div>
@@ -112,7 +112,7 @@ function Predictions({ prediction, title, pieces }: { prediction: Prediction; ti
       <ul className="debugger-probabilities" aria-label={title}>
         {top.map(({ id, chance }) => <li key={id}>
           <span>ID {id}{named(id) !== undefined && <> · <code>{named(id)}</code></>}{id === prediction.target ? " · target" : ""}</span>
-          <meter min={0} max={maximum} value={chance} aria-label={`Probability for ID ${id}${named(id) !== undefined ? `, piece ${named(id)}` : ""}`} />
+          <meter min={0} max={maximum} value={chance} aria-label={`Probability for ID ${id}${named(id) !== undefined ? `, token ${named(id)}` : ""}`} />
           <span>{compact(chance)}</span>
         </li>)}
       </ul>
