@@ -28,7 +28,9 @@ taken for them are listed below so they can be reversed.
   since 7 December. The push of e85b12d0 (eleven merges) then failed End to end on one
   test, `ngram.spec.ts`: after a saved count model was deleted, focus was on nothing. That
   is a race the slower runner exposed, fixed in the commit after this ledger entry was
-  first written (see "Not reviewed" below). For the pushes after that, look there.
+  first written (see "Not reviewed" below). The push of f7285703, which has
+  all of this run's code, passed all three jobs (run 50430920928); the only commit after
+  it changes this ledger and the ticket export.
 - **Last full gate runs on the owner's Mac, 19 December 2026, at fc5efe27:**
   server 6,739 passed, 38 skipped (4 minutes 36 seconds); web 2,939 passed in 239 files,
   typecheck and build passed; end to end 191 tests, 181 passed and 10 skipped without
