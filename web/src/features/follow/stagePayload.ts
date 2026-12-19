@@ -15,8 +15,12 @@ import type { Lesson } from "./session";
 export type Payload = { text: string } | { missing: string };
 export type StagePayload = { input: Payload; operation: string; output: Payload };
 
-const CALCULATE = "Calculate this prediction or capture an update to read it";
-const CAPTURE = "Capture one isolated update to record it";
+const CALCULATE_ANY = "Calculate this prediction or capture an update to read it";
+const CAPTURE_ANY = "Capture one isolated update to record it";
+// A save that cannot make a capture (a final step, a weights-only file, a model over the debugger's
+// limits) offers no capture button, so its strip names only what can be done; the note below says why.
+const CALCULATE_ONLY = "Calculate this prediction to read it";
+const CAPTURE_BLOCKED = "Needs a captured update, which this save cannot make: see the note below";
 
 const shown = (text: string): Payload => ({ text });
 const missing = (why: string): Payload => ({ missing: why });
@@ -37,7 +41,9 @@ function excerpt(text: string, limit = 48) {
   return characters.length <= limit ? characters.join("") : `${characters.slice(0, limit - 1).join("")}…`;
 }
 
-export function stagePayload(lesson: Lesson, stage: number, datasetName?: string): StagePayload {
+export function stagePayload(lesson: Lesson, stage: number, datasetName?: string, captureUnavailable?: string | null): StagePayload {
+  const CALCULATE = captureUnavailable ? CALCULATE_ONLY : CALCULATE_ANY;
+  const CAPTURE = captureUnavailable ? CAPTURE_BLOCKED : CAPTURE_ANY;
   const { targets, observation, capture, prompt, position } = lesson;
   const model = observation.manifest;
   const build = model.architecture;

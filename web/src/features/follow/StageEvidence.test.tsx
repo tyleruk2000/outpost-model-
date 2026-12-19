@@ -288,8 +288,8 @@ it("waits and reads the vocabulary again while it is refused as busy, and says w
   expect(await screen.findByText(/vocabulary could not be read/)).toBeVisible();
 });
 
-function flow(value: Lesson) {
-  const { unmount } = render(<StagePayloadFlow lesson={value} datasetName="Review hen story" />);
+function flow(value: Lesson, captureUnavailable?: string) {
+  const { unmount } = render(<StagePayloadFlow lesson={value} datasetName="Review hen story" captureUnavailable={captureUnavailable} />);
   const figure = screen.getByRole("figure", { name: "Your example at this stage: what goes in and what comes out" });
   const [input, operation, output] = within(figure).getAllByRole("listitem").map(item => item.textContent ?? "");
   unmount();
@@ -329,4 +329,17 @@ it("shows the calculated numbers once they exist, and before that the action tha
   expect(flow({ ...lesson, stage: 12, position: 1, capture }).output).toContain("4.2 nats here; batch mean 3.71 nats");
   expect(flow({ ...lesson, stage: 14, position: 1, capture }).output).toContain("The same weight: 0.098");
   expect(flow({ ...lesson, stage: 16, position: 1, capture }).output).toContain("Batch loss 3.71 → 3.65 nats");
+});
+
+it("never asks for a capture that the selected save cannot make", () => {
+  // A final step, a weights-only file or a model over the debugger's limits offers no capture button,
+  // so the strip names only what the learner can do here.
+  const blocked = "This is the final scheduled step: it has no next training update.";
+  for (const stage of [8, 9, 13, 14, 15, 16]) {
+    const { input, output } = flow({ ...lesson, stage }, blocked);
+    expect(input + output).not.toMatch(/Capture one isolated update/);
+    expect(output).toContain("Needs a captured update, which this save cannot make: see the note below.");
+  }
+  expect(flow({ ...lesson, stage: 6 }, blocked).output).toContain("Calculate this prediction to read it.");
+  expect(flow({ ...lesson, stage: 6 }, blocked).output).not.toMatch(/capture/i);
 });

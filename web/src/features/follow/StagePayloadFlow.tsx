@@ -12,8 +12,8 @@ function said(value: Payload) {
  * the operation, and the actual values that come out. A value that needs an action first
  * names that action, never a stand-in number.
  */
-export function StagePayloadFlow({ lesson, datasetName }: { lesson: Lesson; datasetName?: string }) {
-  const { input, operation, output } = stagePayload(lesson, lesson.stage, datasetName);
+export function StagePayloadFlow({ lesson, datasetName, captureUnavailable }: { lesson: Lesson; datasetName?: string; captureUnavailable?: string | null }) {
+  const { input, operation, output } = stagePayload(lesson, lesson.stage, datasetName, captureUnavailable);
   const next = stages[lesson.stage + 1];
   return <LearningFlow label="Your example at this stage: what goes in and what comes out" steps={[
     { label: "Goes in", detail: said(input), why: "" },

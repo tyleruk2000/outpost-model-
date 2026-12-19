@@ -301,7 +301,8 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
           onClick={() => visit(index)}>{index + 1}. {entry.title}</button></li>)}</ol></nav>
         <article className="follow-stage"><p>Stage {lesson.stage + 1} of {stages.length}</p><h2 ref={heading} tabIndex={-1}>{current.title}</h2>
           <p className="follow-what">{current.what}</p>
-          <StagePayloadFlow lesson={lesson} datasetName={dataset.data?.id === lesson.targets.dataset?.id ? dataset.data?.name : undefined} />
+          <StagePayloadFlow lesson={lesson} datasetName={dataset.data?.id === lesson.targets.dataset?.id ? dataset.data?.name : undefined}
+            captureUnavailable={captureUnavailable} />
           <p><strong>Why? </strong>{current.why}</p>
           <details open={lesson.depth !== "beginner"}><summary>How this operation works</summary><p>{current.how}</p></details>
           <p><strong>What changes? </strong>{current.change}</p>
