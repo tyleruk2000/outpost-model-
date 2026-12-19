@@ -60,7 +60,9 @@ def _arm(name, question, chunks, ready, capacity, output, policy):
         passage_windows.append({"chunk_id": segment["chunk_id"], "token_start": first, "token_end": last,
                                 "first_window": visibility})
     full = [p["chunk_id"] for p in passage_windows if p["first_window"] == "full"]
-    if chunks and not full:
+    # Only a passage that was sent can lie outside the window. With Keep input through output a
+    # passage left out for the reply budget is refused by the caller as one that cannot fit.
+    if accepted and not full:
         detail = ""
         if passage_windows:
             # Tokens after the last passage (question and answer labels), and the smallest passage with its label.
@@ -84,7 +86,7 @@ def _arm(name, question, chunks, ready, capacity, output, policy):
                         "strict_through_output": policy == "require_fit"}}
 
 
-def _prepare(manifest, frozen, model, question, chunks, settings, policy, mode):
+def _prepare(manifest, frozen, model, question, chunks, settings, policy, mode, policy_fallback=False):
     _check_model(manifest)
     capacity = manifest.architecture.block_size
     if not 1 <= capacity <= 4096:
@@ -109,7 +111,24 @@ def _prepare(manifest, frozen, model, question, chunks, settings, policy, mode):
                         for arm in arms for i in range(output))
         return arms, estimated
 
-    arms, estimated = build(output)
+    changed_from = None
+    try:
+        arms, estimated = build(output)
+    except LabError as error:
+        # Keep input through output left at its default is a convenience, not a request:
+        # a small-context lab GPT (a 64-token course run, say) cannot hold the question,
+        # labels and reply. Keep the newest tokens instead, and say so in the preview.
+        # A policy the person chose is still refused.
+        if not (policy_fallback and policy == "require_fit"
+                and error.code in {"knowledge_context_small", "knowledge_no_evidence_fits"}):
+            raise
+        changed_from, policy = policy, "take_suffix"
+        try:
+            arms, estimated = build(output)
+        except LabError as second:
+            # The person never chose Keep newest tokens when full, so say it was tried.
+            raise LabError(second.code, f"Keep input through output could not fit, so the lab tried Keep newest tokens "
+                           f"when full. {second.message}", second.hint, status=second.status) from second
     lowered_from = None
     if settings.max_new_tokens is None and estimated > MAX_WORK_MACS and output > 1:
         # The default (a quarter of the context) is a convenience, not a request: a Tiny
@@ -137,7 +156,8 @@ def _prepare(manifest, frozen, model, question, chunks, settings, policy, mode):
     identity = {**asdict(manifest), "settings": manifest.settings.model_dump()}
     preview = {"model": model.model_dump(), "identity": identity, "question": question,
                "mode": mode, "generation": resolved, "arms": arms,
-               "estimated_multiply_adds": estimated, "output_lowered_from": lowered_from, "weights_change": False}
+               "estimated_multiply_adds": estimated, "output_lowered_from": lowered_from,
+               "window_policy": policy, "window_policy_changed_from": changed_from, "weights_change": False}
     preview["digest"] = digest(preview)
     return preview
 
@@ -154,7 +174,7 @@ def native_markers(output, prompt):
     return markers
 
 def _read(data_dir, model, question, chunks, settings, policy, confirm_private, mode,
-          *, expected_digest=None, check_stop=lambda: None, on_piece=lambda *_: None, on_arm=lambda *_: None):
+          *, policy_fallback=False, expected_digest=None, check_stop=lambda: None, on_piece=lambda *_: None, on_arm=lambda *_: None):
     if policy not in {"require_fit", "take_suffix"} or mode not in {"model_only", "with_without"}:
         raise _problem("knowledge_options", "Choose a supported context policy and comparison mode.")
     if not question.strip() or len(question) > 2048 or len(question.encode("utf-8")) > 8192:
@@ -165,7 +185,7 @@ def _read(data_dir, model, question, chunks, settings, policy, confirm_private, 
         step=model.step, expected_revision=model.expected_revision, confirm_private=confirm_private))
 
     def prepare(manifest, frozen):
-        preview = _prepare(manifest, frozen, model, question, chunks, settings, policy, mode)
+        preview = _prepare(manifest, frozen, model, question, chunks, settings, policy, mode, policy_fallback)
         if expected_digest is not None and expected_digest != preview["digest"]:
             raise _problem("knowledge_prompt_changed", "The input or model changed after the preview.",
                            "Preview this exact selection again before generating.")
@@ -217,15 +237,15 @@ def _read(data_dir, model, question, chunks, settings, policy, confirm_private, 
 
 
 def native_preview(data_dir, model: NativeModel, question, chunks, settings: GenerationSettings,
-                   policy, confirm_private, mode, *, check_stop=lambda: None):
+                   policy, confirm_private, mode, *, policy_fallback=False, check_stop=lambda: None):
     """Read exact saved input preparation; no token generation or weight update."""
     return _read(data_dir, model, question, chunks, settings, policy, confirm_private, mode,
-                 check_stop=check_stop)
+                 policy_fallback=policy_fallback, check_stop=check_stop)
 
 
 def native_generate(data_dir, model: NativeModel, question, chunks, settings: GenerationSettings,
-                    policy, confirm_private, mode, expected_digest, *, check_stop=lambda: None,
-                    on_piece=lambda *_: None, on_arm=lambda *_: None):
+                    policy, confirm_private, mode, expected_digest, *, policy_fallback=False,
+                    check_stop=lambda: None, on_piece=lambda *_: None, on_arm=lambda *_: None):
     """Generate both original arms against one pinned state and recheck before returning."""
     return _read(data_dir, model, question, chunks, settings, policy, confirm_private, mode,
-                 expected_digest=expected_digest, check_stop=check_stop, on_piece=on_piece, on_arm=on_arm)
+                 policy_fallback=policy_fallback, expected_digest=expected_digest, check_stop=check_stop, on_piece=on_piece, on_arm=on_arm)

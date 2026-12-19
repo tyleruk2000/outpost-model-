@@ -188,6 +188,66 @@ def test_the_default_reply_budget_shrinks_to_fit_the_work_limit_and_says_so(nati
         native_preview(folder, model, "Servers?", [], GenerationSettings(max_new_tokens=64), "require_fit", True, "model_only")
 
 
+def test_a_default_policy_that_cannot_fit_keeps_the_newest_tokens_and_says_so(native_case, monkeypatch):
+    # A small-context lab GPT refuses Keep input through output when the question, labels
+    # and reply do not fit. Left at its default, the policy falls back to Keep newest tokens
+    # when full, and the preview records both what was asked for and what was used.
+    from modellab.knowledge import native
+    folder, model = native_case
+    # The work limit is checked elsewhere; here a long reply only has to overflow 256 tokens.
+    monkeypatch.setattr(native, "forward_macs", lambda build, window: 1)
+    chunks = [{"id": "a" * 32, "text": "Falcon has 3 servers."}]
+    settings = GenerationSettings(max_new_tokens=200)
+    with pytest.raises(LabError, match="do not fit"):
+        native_preview(folder, model, "Servers?", chunks, settings, "require_fit", True, "with_without")
+    preview = native_preview(folder, model, "Servers?", chunks, settings, "require_fit", True, "with_without",
+                             policy_fallback=True)
+    assert preview["window_policy"] == "take_suffix"
+    assert preview["window_policy_changed_from"] == "require_fit"
+    assert [arm["context"]["window_policy"] for arm in preview["arms"]] == ["take_suffix", "take_suffix"]
+    result = native_generate(folder, model, "Servers?", chunks, GenerationSettings(max_new_tokens=200), "require_fit",
+                             True, "with_without", preview["digest"], policy_fallback=True)
+    assert result["preview"] == preview
+    fits = native_preview(folder, model, "Servers?", chunks, GenerationSettings(max_new_tokens=8), "require_fit", True,
+                          "with_without", policy_fallback=True)
+    assert fits["window_policy"] == "require_fit"
+    assert fits["window_policy_changed_from"] is None
+
+
+def test_a_default_policy_falls_back_when_only_the_passages_do_not_fit_with_the_reply(native_case):
+    # The question and reply fit, but no chosen passage fits with them. Left at its default the
+    # policy keeps the newest tokens, where the passage lies wholly inside the first window.
+    folder, model = native_case
+    chunks = [{"id": "a" * 32, "text": "Falcon has 3 servers. " * 7}]
+    with pytest.raises(LabError) as refused:
+        native_preview(folder, model, "Servers?", chunks, GenerationSettings(), "require_fit", True, "with_without")
+    assert refused.value.code == "knowledge_no_evidence_fits"
+    preview = native_preview(folder, model, "Servers?", chunks, GenerationSettings(), "require_fit", True, "with_without",
+                             policy_fallback=True)
+    assert (preview["window_policy"], preview["window_policy_changed_from"]) == ("take_suffix", "require_fit")
+    without, rag = preview["arms"]
+    # Without passages the input and reply would have fitted; the passage is what did not.
+    assert without["context"]["input_tokens"] + without["context"]["output_budget"] <= without["context"]["capacity"]
+    assert rag["first_window_chunk_ids"] == ["a" * 32]
+
+
+def test_a_default_policy_whose_fallback_still_cannot_fit_says_both_were_tried(native_case):
+    # A passage longer than the window fits neither policy. The refusal says that Keep input
+    # through output did not fit and that Keep newest tokens when full was tried, because the
+    # person never chose the second policy and would otherwise read about a window it does not show.
+    folder, model = native_case
+    chunks = [{"id": "a" * 32, "text": "Falcon has 3 servers. " * 14}]
+    with pytest.raises(LabError) as refused:
+        native_preview(folder, model, "Servers?", chunks, GenerationSettings(), "require_fit", True, "with_without",
+                       policy_fallback=True)
+    assert refused.value.code == "knowledge_evidence_outside_window"
+    assert refused.value.message.startswith(
+        "Keep input through output could not fit, so the lab tried Keep newest tokens when full. No complete passage fits")
+    with pytest.raises(LabError) as chosen:
+        native_preview(folder, model, "Servers?", chunks, GenerationSettings(), "take_suffix", True, "with_without")
+    assert chosen.value.message.startswith("No complete passage fits")
+
+
 def test_a_lowered_default_fits_even_where_the_estimate_is_not_monotonic(native_case, monkeypatch):
     # With Keep input through output, a smaller reply leaves room for a passage that a
     # larger one pushes out, so the estimate does not grow steadily with the budget:

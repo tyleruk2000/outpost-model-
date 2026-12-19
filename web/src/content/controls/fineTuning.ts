@@ -56,7 +56,7 @@ export const fineTuningControls = {
   "fineTuning.native.dataset": {
     kind: "setting",
     label: "New dataset",
-    short: "The new text the child learns from, read with the parent's own tokeniser: the dictionary and its ids stay fixed, and unknown pieces stay unknown in inputs and targets.",
+    short: "The new text the child learns from, read with the parent's own tokeniser: the dictionary and its ids stay fixed, and unknown tokens stay unknown in inputs and targets.",
     choices: [
       ["A different dataset", "The server refuses the parent's own dataset, or one whose training and validation text both match the parent's exactly (\"native_same_data\"). Partial overlap is not checked: the preview records whether the parent saw this text as unknown."],
       ["A private dataset", "The child is marked private too, and may repeat that writing."],

@@ -37,7 +37,7 @@ export const tokenisersControls = {
     short: "Chooses how text is cut into numbered pieces: one ID per character, one per whole word or separator, or byte pieces joined by learnt merge rules.",
     choices: [
       ["Character", "Collects every distinct character of the fitting text, sorted by code point, plus ID 0 for unknown characters. Its size is the number of distinct characters; Vocabulary size is not asked."],
-      ["Whole-word", "Keeps the most frequent words, spaces and punctuation pieces up to the maximum size (ID 0 is the unknown piece). Any word not kept becomes ID 0 when text is encoded."],
+      ["Whole-word", "Keeps the most frequent words, spaces and punctuation pieces up to the maximum size (ID 0 is the unknown token). Any word not kept becomes ID 0 when text is encoded."],
       ["Byte-pair", "Starts from the 256 byte values and learns join rules for the most frequent neighbouring pairs until the vocabulary size is reached or no pair occurs twice. It can encode any text, since every byte has an ID. Fitted in a separate process, in the background."],
     ],
     defaultValue: "Byte-pair",
@@ -66,9 +66,9 @@ export const tokenisersControls = {
   "tokenisers.new.word_vocab_size": {
     kind: "setting",
     label: "Maximum vocabulary size",
-    short: "The most whole-word entries to keep, including ID 0 for the unknown piece; the rest go to the most frequent pieces in the fitting text.",
-    up: `More of the rarer words get their own ID, so fewer words become the unknown piece. ${SIZE_COST}`,
-    down: "More words become the unknown piece (ID 0), and that information is lost: decoding shows the replacement character � in their place.",
+    short: "The most whole-word entries to keep, including ID 0 for the unknown token; the rest go to the most frequent pieces in the fitting text.",
+    up: `More of the rarer words get their own ID, so fewer words become the unknown token. ${SIZE_COST}`,
+    down: "More words become the unknown token (ID 0), and that information is lost: decoding shows the replacement character � in their place.",
     defaultValue: "1,024",
     defaultWhy: NO_REASON,
     range: "Whole numbers from 2 (one piece and the unknown ID) to 8,192. Outside that, or a fraction, the browser stops Make tokeniser with its own message and nothing is sent; the server refuses the same (server/modellab/tokenisers/word.py check_vocab_size). If the fitting text has fewer distinct pieces, the vocabulary is smaller. Equal counts are broken by Unicode order.",

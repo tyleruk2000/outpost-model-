@@ -32,7 +32,7 @@ function describeEntries(result: FrequencyResult): Entry[] {
 }
 
 function caption(entry: Entry) {
-  return entry.unknown ? "Unknown piece" : visibleText(pieceCaption(entry.label));
+  return entry.unknown ? "Unknown token" : visibleText(pieceCaption(entry.label));
 }
 
 function occurrences(count: number) {

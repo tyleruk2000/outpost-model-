@@ -51,6 +51,10 @@
   list-style: none;
   padding: 0;
 }
+/* A folder's optional extra file types and table column, one step away (lab-12e item 8). */
+.source-more > summary { cursor: pointer; font-weight: var(--weight-bold); color: var(--ink-1); }
+.source-more > .form-panel__form { margin-block-start: var(--space-3); }
+.dataset-builder__draft-title { margin: 0; }
 @media (max-width: 60rem) {
   .dataset-builder__body { grid-template-columns: minmax(0, 1fr); }
 }

@@ -148,7 +148,7 @@ function Preparation({run,choice,dataset,unavailable,onlyOwnText=false,onStarted
 function PreviewReadout({result}:{result:NativePreview}) {
  return <div className="native-stack"><h2>Actual new text in the original dictionary</h2>
  <p>{result.source.architecture.n_layer} layers · {result.source.architecture.n_head} heads per layer · width {result.source.architecture.n_embd} · {count(result.source.architecture.parameter_count)} unique parameters (the learned numbers) · {count(result.source.architecture.parameter_bytes)} weight bytes.</p>
- <p>{result.source.architecture.vocab_size} vocabulary entries · {result.source.tokeniser.type} · context {result.source.architecture.block_size}. The dictionary and its IDs stay fixed. Unknown pieces remain in both inputs and targets.</p>
+ <p>{result.source.architecture.vocab_size} vocabulary entries · {result.source.tokeniser.type} · context {result.source.architecture.block_size}. The dictionary and its IDs stay fixed. Unknown tokens remain in both inputs and targets.</p>
  <UnknownPieces result={result}/>
  <p>Child step 0 copies parent {result.source.run_id}, saved step {result.source.step}, before this new run makes an update. These are already the parent’s weights, not fresh random weights. The optimiser starts without the parent’s learning history.</p>
  {(['train','val'] as const).map(split=>{const row=result.split_preview[split];return <section key={split}>

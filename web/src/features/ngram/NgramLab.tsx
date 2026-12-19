@@ -119,7 +119,8 @@ export function NgramLab() {
   };
   const open = !!selected && !("error" in selected);
   const fit = data && <FitModel limits={data.limits} onSaved={saved} />;
-  return <Page title="N-gram lab" lede="Build a language model by counting. See which token followed a short piece of text, then test those counts on writing the model never practised on.">
+  return <Page title="N-gram lab" lede={<>Build a language model by counting. See which token followed a short piece of text, then test those counts on writing the model never practised on.
+    It counts a <Link to="/datasets">dataset</Link> cut by a <Link to="/tokenisers">tokeniser</Link>; its held-back score is a baseline for a <Link to="/train">GPT you train</Link>.</>}>
     <div className="ngram">
       {catalogue.isError && <ErrorState error={catalogue.error} retry={() => void catalogue.refetch()} />}
       {catalogue.isPending && <Loading label="Loading saved count models" />}

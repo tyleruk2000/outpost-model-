@@ -564,7 +564,7 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
       {active && <LiveProgress active={active} onStop={() => stop.mutate()} stopping={stop.isPending} stopError={stop.error} />}
       {waiting.length > 0 && <div className="note" role="status"><p>{waiting.length === 1 ? "A run is" : `${waiting.length} runs are`} waiting for your approval.</p>
         <ul className="ag-list">{waiting.map(r => <li key={r.id}><button type="button" className="button button--small" data-no-explain="view"
-          aria-label={`Show the waiting run ${r.id.slice(0, 8)}`} onClick={() => show(r.id)}>Show the waiting run</button></li>)}</ul></div>}
+          aria-label={`Show the waiting run ${r.id.slice(0, 8)}`} onClick={() => show(r.id)}>Show the waiting run <code>{r.id.slice(0, 8)}</code></button></li>)}</ul></div>}
     </section>
 
     <section className="ag-panel" aria-labelledby="ag-wf-result">

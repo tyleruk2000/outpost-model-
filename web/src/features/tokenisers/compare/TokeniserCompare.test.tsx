@@ -81,6 +81,7 @@ describe("compare saved tokenisers", () => {
     await user.click(within(wholeWord).getByRole("option", { name: /unknown token/ }));
     expect(within(wholeWord).getByText('"éla"')).toBeVisible();
     expect(within(wholeWord).getByText(/outside the saved whole-word vocabulary/)).toBeVisible();
+    expect(within(wholeWord).getByText("Unknown tokens").nextElementSibling).toHaveTextContent("1");
     const characters = screen.getByRole("region", { name: "A · Character" });
     expect(within(characters).getAllByRole("option", { name: /overlaps the selected source bytes/ })).toHaveLength(3);
   });
@@ -111,7 +112,7 @@ describe("compare saved tokenisers", () => {
     expect(related(bpe).every(option => option.getAttribute("aria-selected") === "false")).toBe(true);
     const table = screen.getByRole("table", { name: "Pieces at the selected source bytes" });
     expect(within(table).getByRole("row", { name: /Byte-pair.*240.*2 to 3.*partial UTF-8/i })).toBeVisible();
-    expect(within(table).getByRole("row", { name: /Character.*0.*2 to 6.*unknown/i })).toBeVisible();
+    expect(within(table).getByRole("row", { name: /Character.*0.*2 to 6.*Unknown token/ })).toBeVisible();
     // Each tokeniser by its method, its dataset when the lab lists it (not here) and a short id.
     expect(within(table).getAllByRole("rowheader")[0]).toHaveTextContent("A · Character · aaaaaa");
     expect(table).not.toHaveTextContent(A);

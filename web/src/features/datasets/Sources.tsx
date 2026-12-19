@@ -25,6 +25,12 @@ const sourceNames = {
   zim: "ZIM archive", export: "Exported dataset",
 };
 type Kind = keyof typeof sourceNames;
+/** The kinds grouped by where the text is now, as Source type lists them (lab-12e item 8). */
+const sourceGroups: [string, Kind[]][] = [
+  ["On this computer", ["folder", "upload", "text", "sample", "export", "zim"]],
+  ["From Outpost", ["outpost"]],
+  ["From the web", ["url", "public", "site"]],
+];
 type LocalKind = Exclude<Kind, "upload" | "url" | "public">;
 
 function FolderFields({ network, roots, extensions, setExtensions, onReady }: {
@@ -42,6 +48,12 @@ function FolderFields({ network, roots, extensions, setExtensions, onReady }: {
   const canAdd = /^\.[a-z0-9_+-]{1,16}$/.test(normalised) && !extensions.includes(normalised);
   const removeExtension = useExplained("datasets.source.remove_extension", "action");
   const addExtension = () => { if (canAdd) { setExtensions([...extensions, normalised]); setExtra(""); } };
+  const [column, setColumn] = useState("");
+  const inside = [
+    ...(extensions.length ? [`${formatCount(extensions.length)} extra file ${extensions.length === 1 ? "type" : "types"}`] : []),
+    ...(column ? [`column “${column}”`] : []),
+    ...(extra.trim() ? [`“${extra.trim()}” typed, not added`] : []),
+  ];
   return <>
     <Explained id="datasets.source.location">
       {control => <label className="field"><span className="field__label">Source location</span>
@@ -92,6 +104,14 @@ function FolderFields({ network, roots, extensions, setExtensions, onReady }: {
         "To use the suggested folder, clone Outpost beside this repository. You can also choose another folder. "}
       The lab reads Markdown, plain text, HTML, PDF, EPUB, DOCX, ODT, Org, reStructuredText, TeX, and the tables CSV, JSON lines, JSON and Parquet under this folder.
     </p>
+    {/* Optional depth (lab-12e item 8): most folders need neither, so they wait one step away. */}
+    {/* Closed, the summary still names what is set inside: added types, a column, a type typed but not added. */}
+    <details className="source-more" onInput={event => {
+      const input = event.target;
+      if (input instanceof HTMLInputElement && input.name === "column") setColumn(input.value.trim());
+    }}>
+      <summary>More file types and a table column{inside.length > 0 && ` (${inside.join("; ")})`}</summary>
+      <div className="form-panel__form">
     <Explained id="datasets.source.extension">
       {control => <label className="field"><span className="field__label">Extra extension</span>
         <input {...control} className="field__input" value={extra} placeholder=".py" onChange={event => setExtra(event.target.value)}
@@ -108,6 +128,8 @@ function FolderFields({ network, roots, extensions, setExtensions, onReady }: {
     </div>}
     {extensions.length > 0 && <ControlHelp {...removeExtension.help} />}
     <ColumnField />
+      </div>
+    </details>
   </>;
 }
 
@@ -362,12 +384,14 @@ export function Sources({ onAdd, addedPassages, onImportPending, showUploads = 0
       <Explained id="datasets.source.type">
         {control => <label className="field"><span className="field__label">Source type</span>
           <select {...control} className="field__input" value={kind} onChange={event => setKind(event.target.value as Kind)}>
-            {Object.entries(sourceNames).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {sourceGroups.map(([group, kinds]) => <optgroup key={group} label={group}>
+              {kinds.map(value => <option key={value} value={value}>{sourceNames[value]}</option>)}
+            </optgroup>)}
           </select>
         </label>}
       </Explained>
       <div className="context-help-row">
-        <p className="field__help">Choose by where the text is now and how the lab can read it.</p>
+        <p className="field__help">Not sure which to choose?</p>
         <ContextHelp term="choosing a source">
           <p>Use Folder for files the lab computer can read. Some folders stay linked, so keep the originals accessible. Use Upload files or ZIP to send files from this device, or Paste text for a short excerpt.</p>
           <p>Use Exported dataset to bring back prepared splits. Use web sources for material the lab needs to fetch.</p>

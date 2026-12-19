@@ -150,6 +150,7 @@ it('explains the unknown pieces with the preview’s own numbers',async()=>{
  const note=await screen.findByTestId('native-unknown');
  expect(note).toHaveTextContent('22 of 225 training pieces (9.8%) are not in the parent’s dictionary.');
  expect(note).toHaveTextContent('it can never write the missing pieces');
+ expect(screen.getByText(/The dictionary and its IDs stay fixed\./)).toHaveTextContent('Unknown tokens remain in both inputs and targets.');
 });
 it('the empty state links to Train when there is no saved model',async()=>{
  fakeFetch({'/api/runs?read_only=true':{body:[]},'/api/datasets':{body:[]}});

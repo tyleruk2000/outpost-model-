@@ -18,7 +18,7 @@ import { OtherTokenisers } from "./OtherTokenisers";
 
 const methods = [
   { type: "char", why: "Use it to trace spelling in a small model. It reads each character in its own position. Unseen characters use the unknown ID." },
-  { type: "word", why: "Known words occupy one position each. Spaces and punctuation stay separate. The unfamiliar spelling heloo uses the unknown piece � here." },
+  { type: "word", why: "Known words occupy one position each. Spaces and punctuation stay separate. The unfamiliar spelling heloo uses the unknown token � here." },
   { type: "bpe", why: "Many language models use pieces smaller than words. Byte-pair joins frequent neighbours to save positions and keeps the bytes it needs to spell new words." },
 ] as const;
 

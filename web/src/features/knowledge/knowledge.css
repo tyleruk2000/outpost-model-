@@ -114,6 +114,10 @@
 .kb-head > span { font-size: var(--text-sm); color: var(--ink-2); }
 .kb-actions > .button { white-space: normal; }
 
+/* Build model input's three groups: who answers, how, check and generate (lab-12e item 8). */
+.kb-input-group { padding-block-start: var(--space-4); border-block-start: var(--line-width) solid var(--line-1); }
+.kb-input-group > h3 { margin: 0; }
+
 .kb-input-steps {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));

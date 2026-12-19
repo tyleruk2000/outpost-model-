@@ -74,3 +74,25 @@ it("keeps the cancelled attempt report visible beside recovery actions", async (
   expect(screen.getByRole("heading", { name: "Build report" })).toBeVisible();
   expect(screen.getByText("Preparation cancelled")).toBeVisible();
 });
+
+it("shows only what is true of a failed build: no split explanation and no diagram of saving the result", async () => {
+  fakeFetch({ [`/api/datasets/${dataset.id}`]: { body: { ...dataset, status: "failed", train_chars: 0, val_chars: 0,
+    error: { code: "dataset_unreadable", message: "No readable text.", hint: "Choose another folder." },
+    build_report: { ...report, outcome: "failed", output: null } } } });
+  renderWithApp(<Routes><Route path="/datasets/:id" element={<DatasetDetail />} /></Routes>, { path: `/datasets/${dataset.id}` });
+  expect(await screen.findByText("Preparation failed")).toBeVisible();
+  // The measured stages stay; the drawing of reading, holding and saving prepared records does not.
+  expect(screen.getByRole("table", { name: "Recorded preparation stages" })).toBeVisible();
+  expect(screen.queryByText("Why preparing text uses resources")).toBeNull();
+  expect(screen.queryByLabelText("Why preparing text uses resources")).toBeNull();
+  // Nothing was split, so the panel about training text and the part held back is not shown.
+  expect(screen.queryByText("What you are looking at")).toBeNull();
+});
+
+it("keeps the split explanation and the resource drawing for a ready build", async () => {
+  fakeFetch({ [`/api/datasets/${dataset.id}`]: { body: { ...dataset, build_report: report } } });
+  renderWithApp(<Routes><Route path="/datasets/:id" element={<DatasetDetail />} /></Routes>, { path: `/datasets/${dataset.id}?view=report` });
+  expect(await screen.findByText("Preparation complete")).toBeVisible();
+  expect(screen.getByText("What you are looking at")).toBeInTheDocument();
+  expect(screen.getAllByText(/Why preparing text uses resources/).length + screen.queryAllByLabelText("Why preparing text uses resources").length).toBeGreaterThan(0);
+});

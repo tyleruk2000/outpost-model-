@@ -16,7 +16,8 @@ describe("Dataset build story", () => {
     renderWithApp(<DatasetStory dataset={{ ...base, sources: [sample], cleaning: { steps: [] } }} />);
     const flow = within(screen.getByRole("figure", { name: "From source text to a training dataset" }));
     expect(flow.getByRole("list")).toHaveTextContent("1 saved file entry");
-    expect(flow.getByRole("list")).toHaveTextContent("Practice text and held-back text");
+    // The last step names the saved amounts, not only the idea of a split.
+    expect(flow.getByRole("list")).toHaveTextContent("17,802 practice and 1,977 held-back characters");
     const origin = screen.getByText(/comes from the lab’s built-in sample/);
     expect(origin).not.toBeVisible();
     const details = screen.getByText("Read the build history", { selector: "summary" });
@@ -41,8 +42,9 @@ describe("Dataset build story", () => {
     expect(screen.getByText(/includes text imported from a saved dataset/)).toBeInTheDocument();
     expect(screen.queryByText(/comes from the lab’s built-in sample/)).not.toBeInTheDocument();
   });
-  it("does not invent origins or cleaning history for legacy records", () => {
-    renderWithApp(<DatasetStory dataset={{ ...base, name: "Built-in sample" }} />);
+  it("does not invent origins, cleaning history or split sizes for legacy records", () => {
+    renderWithApp(<DatasetStory dataset={{ ...base, name: "Built-in sample", train_chars: null, val_chars: null } as unknown as DatasetInfo} />);
+    expect(screen.getByRole("list")).toHaveTextContent("Practice text and held-back text");
     expect(screen.getByText(/source history was not recorded/)).toBeInTheDocument();
     expect(screen.getByText(/Cleaning history was not recorded/)).toBeInTheDocument();
   });

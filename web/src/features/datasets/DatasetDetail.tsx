@@ -148,6 +148,7 @@ export function DatasetDetail() {
     {dataset.isPending ? <Loading label="Loading the dataset" />
       : dataset.isError ? <ErrorState error={dataset.error} retry={() => void dataset.refetch()} />
       : <DetailBody key={id} info={dataset.data} />}
-    <ExplainPanel topic="datasets" />
+    {/* It explains the training text and the part held back; a failed build split nothing. */}
+    {info?.status !== "failed" && <ExplainPanel topic="datasets" />}
   </Page>;
 }

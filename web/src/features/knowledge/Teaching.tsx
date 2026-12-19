@@ -43,6 +43,16 @@ export const codePoints = (text: string, start: number, end?: number) => Array.f
 export function inputReachedRuntime(arm?: AnswerArm): boolean {
   return arm?.state === "complete" || Boolean(arm?.events?.length || arm?.output_ids?.length || arm?.output || arm?.thinking);
 }
+/**
+ * After the lab GPT fell back from Keep input through output: true when the input without passages
+ * had room for its reply, so the chosen passages are what did not fit (native.py _prepare,
+ * knowledge_no_evidence_fits); false when even the question and reply did not.
+ */
+export function passagesDidNotFit(preview: PromptPreview) {
+  const bare = preview.arms.find(arm => arm.name === "without_passages")?.context;
+  return preview.mode === "with_without" && bare?.input_tokens != null && bare.capacity != null &&
+    bare.input_tokens + bare.output_budget <= bare.capacity;
+}
 export function searchForInput(preview: PromptPreview, search?: SearchReceipt) {
   return search?.id === preview.search_id && search.digest === preview.search_digest &&
     search.snapshot_id === preview.snapshot_id && search.snapshot_digest === preview.snapshot_digest ? search : undefined;
