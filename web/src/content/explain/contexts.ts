@@ -906,8 +906,8 @@ export const topicContexts: Partial<Record<ExplainTopic, Partial<ExcerptContext>
   timeline: {
     trigger: "You open a run’s timeline, or press Follow or Score at every step.",
     input: "The run’s saved steps (at most 60, thinned evenly, keeping the first and last) and one fixed prompt, layer, head and passage.",
-    operation: "The server opens one saved model at a time, at most 12 per request, and asks each the same question: the chosen head’s attention row and each passage token’s surprise.",
-    output: "One attention row and one surprise row for each saved step, each read from that step’s own file.",
+    operation: "The server opens one saved model at a time, at most 12 per request, and asks each the same questions: the vocabulary map, the chosen head’s attention row, each passage token’s surprise and, when you ask, the same candidate next tokens’ chances.",
+    output: "One frame of each view for each saved step, each read from that step’s own file.",
     next: "The browser plays the rows in step order. A step whose file is missing or will not load is listed and passed over, not filled in.",
   },
 };
