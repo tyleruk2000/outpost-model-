@@ -69,8 +69,8 @@ adjusting the model's numbers. A **checkpoint** is a saved state of that model.
 ```mermaid
 flowchart LR
   accTitle: Why each stage of the short training experiment exists
-  accDescr: Saved text supplies examples. A fixed tokeniser gives their pieces consistent IDs. Training adjusts weights after checking predictions, and saved states let you compare what changed.
-  A["Text: supplies examples"] --> B["Tokeniser: gives pieces stable IDs"]
+  accDescr: Saved text supplies examples. A fixed tokeniser gives their tokens consistent IDs. Training adjusts weights after checking predictions, and saved states let you compare what changed.
+  A["Text: supplies examples"] --> B["Tokeniser: gives tokens stable IDs"]
   B --> C["Training: checks predictions and adjusts weights"]
   C --> D["Saved states: let you compare the change"]
 ```

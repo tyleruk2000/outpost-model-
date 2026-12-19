@@ -22,12 +22,12 @@ new continuation. After checking its starting IDs, choose **Next token** or
 ```mermaid
 flowchart TD
   accTitle: The input belongs to one particular decision
-  accDescr: Conversation tokens and the earlier generated pieces form the next input. Only the retained window reaches the model. The selected output piece joins the input of the following decision.
+  accDescr: Conversation tokens and the earlier generated tokens form the next input. Only the retained window reaches the model. The selected output token joins the input of the following decision.
   C["Conversation token IDs"] --> W["Keep the input that fits this model"]
-  E["Pieces already generated"] --> W
+  E["Tokens already generated"] --> W
   W --> M["Read this exact saved model"]
   M --> P["Scores, probabilities and the selection rule"]
-  P --> T["Select one new piece"]
+  P --> T["Select one new token"]
   T --> E
 ```
 

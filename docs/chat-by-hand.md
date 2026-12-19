@@ -151,9 +151,9 @@ chance under `first_decision` or in the original stream events.
 ```mermaid
 flowchart LR
   accTitle: After a different choice the next inputs can differ
-  accDescr: Both arms begin with identical retained input. If they choose different first pieces, each appends its own choice. The next calculation therefore reads different text. Later differences cannot be attributed to temperature alone while pretending the input stayed identical.
-  I["Same initial input"] --> A["Choose piece A → append A"]
-  I --> B["Choose piece B → append B"]
+  accDescr: Both arms begin with identical retained input. If they choose different first tokens, each appends its own choice. The next calculation therefore reads different text. Later differences cannot be attributed to temperature alone while pretending the input stayed identical.
+  I["Same initial input"] --> A["Choose token A → append A"]
+  I --> B["Choose token B → append B"]
   A --> N1["Next input contains A"]
   B --> N2["Next input contains B"]
 ```

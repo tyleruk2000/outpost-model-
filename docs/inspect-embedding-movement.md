@@ -11,9 +11,9 @@ table gives that ID its current numerical vector. They are different objects.
 
 ```mermaid
 flowchart LR
-  accTitle: The vocabulary names a piece; the model stores its numerical row
+  accTitle: The vocabulary names a token; the model stores its numerical row
   accDescr: The fitted tokeniser turns text into an ID. That ID selects a row in the saved model's token embedding table. The row enters the network. The visualiser separately projects the row to a point for inspection.
-  T["Text"] --> V["Frozen tokeniser: choose pieces and IDs"]
+  T["Text"] --> V["Frozen tokeniser: choose tokens and IDs"]
   V --> I["One token ID"]
   I --> R["Look up that row in tok_emb.weight"]
   R --> M["Actual vector: input to the network"]

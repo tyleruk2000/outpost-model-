@@ -15,7 +15,7 @@ flowchart TD
   accDescr: A saved model and verified training batch enter an isolated calculation. It predicts, measures loss, calculates gradients and updates its own weights. The recorded values can be replayed without running another update. The original saved model remains unchanged.
   S["Your saved model at step N"] --> C["Separate CPU model"]
   D["Verified next input and target batch"] --> C
-  C --> P["Predict every next piece"]
+  C --> P["Predict every next token"]
   P --> L["Measure prediction errors"]
   L --> G["Calculate gradients"]
   G --> U["AdamW changes the separate model's weights"]

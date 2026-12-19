@@ -77,7 +77,7 @@ vectors in a collection.
 saved scratch encoder or verified local MiniLM. The GPT uses a separate vector
 for each token as an input to its next-token calculation.
 
-**Here now.** Inspect how an encoder combines the pieces of a passage into one
+**Here now.** Inspect how an encoder combines the tokens of a passage into one
 vector, then see how search uses those vectors to rank passages.
 [Inspect a passage encoder](http://127.0.0.1:8321/embeddings/inspect) ·
 [Token embeddings in Explore](http://127.0.0.1:8321/explore?panel=embeddings)

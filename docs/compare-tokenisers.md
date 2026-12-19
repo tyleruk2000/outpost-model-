@@ -10,11 +10,11 @@ language model or change either saved tokeniser.
 ```mermaid
 flowchart TD
   accTitle: One input, two saved sets of tokenisation rules
-  accDescr: Identical submitted text passes through two independently saved tokenisers. Each produces its own pieces and IDs. Decoding each sequence checks what text those IDs preserve.
+  accDescr: Identical submitted text passes through two independently saved tokenisers. Each produces its own tokens and IDs. Decoding each sequence checks what text those IDs preserve.
   X["One submitted text"] --> A["Saved tokeniser A"]
   X --> B["Saved tokeniser B"]
-  A --> AI["A's pieces and IDs"]
-  B --> BI["B's pieces and IDs"]
+  A --> AI["A's tokens and IDs"]
+  B --> BI["B's tokens and IDs"]
   AI --> AD["Text decoded using A's vocabulary"]
   BI --> BD["Text decoded using B's vocabulary"]
 ```
@@ -33,7 +33,7 @@ saved vocabulary uses the unknown ID and decodes as `�`. Select an unknown
 token in Compare to see the original text that used that ID.
 
 A **Byte-pair** tokeniser starts with byte entries and learns ordered joins from
-the fitting text. Encoding new text applies its saved rules. Frequent tokens
+the fitting text. Encoding new text applies its saved rules. Frequent runs of bytes
 may have become one token, but a new spelling can split into smaller tokens.
 One Unicode code point can occupy several bytes. A token can start or end
 inside a code point and include complete code points too. For example, a

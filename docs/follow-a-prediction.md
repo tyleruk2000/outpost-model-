@@ -10,14 +10,14 @@ The inspector uses a temporary CPU copy and displays actual results.
 
 ```mermaid
 flowchart LR
-  accTitle: From text to a possible next piece
+  accTitle: From text to a possible next token
   accDescr: The frozen tokeniser chooses IDs. IDs look up rows in the saved model. Layers calculate temporary representations. The output layer scores every vocabulary entry. Softmax converts scores to chances; a separate choice generates a token.
   T["Your text"] --> I["Frozen tokeniser: IDs"]
   I --> E["Embedding lookup: saved numerical rows"]
   E --> L["Layers: calculate temporary representations"]
   L --> S["Output scores: one per vocabulary entry"]
   S --> P["Softmax: turn scores into chances"]
-  P --> C["Explicit generation: choose one piece"]
+  P --> C["Explicit generation: choose one token"]
 ```
 
 ## Start with the untrained model
@@ -40,7 +40,7 @@ using the weights that already exist; it does not repeat that learning update.
 flowchart TD
   accTitle: Training changes weights; inference uses them
   accDescr: Training compares a prediction with the expected next token, then changes weights. Inference calculates with the selected saved weights and does not run this update.
-  D["Training text: inputs and real next pieces"] --> F["Forward calculation"]
+  D["Training text: inputs and real next tokens"] --> F["Forward calculation"]
   W["Current weights"] --> F
   F --> P["Predictions"]
   P --> L["Compare with answers: loss"]

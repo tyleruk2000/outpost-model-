@@ -13,7 +13,7 @@ measurements. A faster run is not necessarily a better model.
 flowchart LR
   accTitle: Three things to measure during learning
   accDescr: A training update makes predictions, calculates gradients and changes weights. Prediction quality, optimiser movement and computer resources are separate measurements with different scopes.
-  I["Actual input batch and expected next pieces"] --> P["Predict: measure batch loss"]
+  I["Actual input batch and expected next tokens"] --> P["Predict: measure batch loss"]
   P --> G["Backward: measure gradients"]
   G --> U["Optimiser: update weights"]
   U --> M["Optionally measure actual weight movement"]

@@ -1680,7 +1680,7 @@ See [tokens](concepts/tokens.md).
 ### Token position
 
 The place of a token in one input sequence, counted from 0. In MiniLM's trace,
-position 0 is the `[CLS]` marker and the tokens start at 1, within a stretch of
+position 0 is the `[CLS]` marker and the text's tokens start at 1, within a stretch of
 up to 256 positions (`server/modellab/embeddings/minilm_routes.py` `TracePosition`).
 
 ### Token shard

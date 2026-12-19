@@ -21,9 +21,9 @@ the changed model. The sections below connect these names to actual calculations
 ```mermaid
 flowchart TD
   accTitle: One optimiser update
-  accDescr: Read a batch to get examples, predict the next pieces, check them against the actual text, calculate how weights affect the penalty, apply an update and measure the same batch again.
-  A["Read examples: a batch of text pieces"] --> B["Predict: give next pieces chances"]
-  B --> C["Check: compare with actual next pieces"]
+  accDescr: Read a batch to get examples, predict the next tokens, check them against the actual text, calculate how weights affect the penalty, apply an update and measure the same batch again.
+  A["Read examples: a batch of tokens"] --> B["Predict: give next tokens chances"]
+  B --> C["Check: compare with actual next tokens"]
   C --> D["Work out how each weight affects the penalty"]
   D --> E["Adjust: apply an optimiser update"]
   E --> F["The same model with changed weights"]
@@ -56,8 +56,8 @@ flowchart TD
   I --> Y["Targets Y: 3 · 12"]
   X --> Q1["Position 0: see c"]
   X --> Q2["Position 1: see c a"]
-  Y --> A1["Expected next piece: a"]
-  Y --> A2["Expected next piece: t"]
+  Y --> A1["Expected next token: a"]
+  Y --> A2["Expected next token: t"]
   Q1 -. "check prediction against" .-> A1
   Q2 -. "check prediction against" .-> A2
 ```
@@ -106,8 +106,8 @@ has its own one-position-shifted answers. The rows do not attend to one another.
 flowchart LR
   accTitle: Several practice windows contribute to one update
   accDescr: Two independent source windows each produce an input row and a target row. The model predicts at all input positions, compares the predictions with their own target rows, averages the losses and makes one update.
-  S1["Source window 0: T + 1 pieces"] --> R1["Input row 0 and target row 0"]
-  S2["Source window 1: T + 1 pieces"] --> R2["Input row 1 and target row 1"]
+  S1["Source window 0: T + 1 tokens"] --> R1["Input row 0 and target row 0"]
+  S2["Source window 1: T + 1 tokens"] --> R2["Input row 1 and target row 1"]
   R1 --> P["Predict at every input position"]
   R2 --> P
   P --> L["Check each prediction against its own target"]
@@ -152,11 +152,11 @@ with the model so its labels continue to select the correct rows.
 flowchart LR
   accTitle: Training changes weights while the vocabulary stays fixed
   accDescr: Saved text uses a fixed tokeniser to supply input IDs and target IDs. The current weights produce predictions. Comparing predictions with targets supplies an update to the weights, while the text and tokeniser stay fixed.
-  S["Saved training text"] --> T["Fixed tokeniser: pieces and IDs"]
-  T --> B["A batch: inputs and true next pieces"]
+  S["Saved training text"] --> T["Fixed tokeniser: tokens and IDs"]
+  T --> B["A batch: inputs and true next tokens"]
   W["Current weights: adjustable numbers"] --> P["Predict next-token chances"]
   B --> P
-  P --> L["Compare with the true next pieces"]
+  P --> L["Compare with the true next tokens"]
   B --> L
   L --> U["Work out and apply an update"]
   U --> W
@@ -228,7 +228,7 @@ text.
 flowchart TD
   accTitle: How a model starts before it learns
   accDescr: The fitted tokeniser supplies the vocabulary size. Model settings determine the arrays. Initialisation fills them with starting numbers. A saved step zero preserves those numbers before examples are used for an update.
-  V["Already fitted tokeniser: fixed pieces and IDs"] --> S["Choose sizes: vocabulary, width and layers"]
+  V["Already fitted tokeniser: fixed tokens and IDs"] --> S["Choose sizes: vocabulary, width and layers"]
   S --> I["Construct the model: fill its arrays with starting numbers"]
   I --> Z["Optional step 0: save those exact starting numbers"]
   I --> P["Use training examples to predict and check"]

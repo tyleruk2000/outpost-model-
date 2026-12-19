@@ -111,12 +111,12 @@ this link from text to numbered tokens is still unfamiliar.
 ```mermaid
 flowchart TD
   accTitle: Text selects rows of learned numbers
-  accDescr: The frozen character table turns the text into IDs. Each ID selects a row of 32 adjustable numbers from the encoder's embedding table. Position rows also mark where pieces occur.
+  accDescr: The frozen character table turns the text into IDs. Each ID selects a row of 32 adjustable numbers from the encoder's embedding table. Position rows also mark where tokens occur.
   S["Original question or passage"] --> T["Frozen character table"]
   T --> I["Character IDs"]
   I --> R["Look up one learned row per ID"]
   O["Position within the input"] --> PR["Look up a position row"]
-  R --> A["Add the two rows for each piece"]
+  R --> A["Add the two rows for each token"]
   PR --> A
 ```
 
@@ -142,10 +142,10 @@ The heads are two separate comparisons inside that layer.
 
 ```mermaid
 flowchart TD
-  accTitle: One encoder layer changes the piece representations
-  accDescr: Token and position rows enter one layer. Two attention heads mix information from the current and other real retained pieces in both directions. Residual additions preserve the running representation, a small neural network transforms each position, and a final normalisation prepares the rows for pooling.
-  A["One row per piece: 32 numbers"] --> N["Normalise each row"]
-  N --> H["Two attention heads: read all real retained pieces"]
+  accTitle: One encoder layer changes the token representations
+  accDescr: Token and position rows enter one layer. Two attention heads mix information from the current and other real retained tokens in both directions. Residual additions preserve the running representation, a small neural network transforms each position, and a final normalisation prepares the rows for pooling.
+  A["One row per token: 32 numbers"] --> N["Normalise each row"]
+  N --> H["Two attention heads: read all real retained tokens"]
   H --> R["Add the heads' contribution to the running rows"]
   R --> M["Normalise, then apply a small neural network"]
   M --> U["Add its contribution to the running rows"]
@@ -181,11 +181,11 @@ row. It does not mix coordinate 7 with coordinate 8.
 ```mermaid
 flowchart TD
   accTitle: Mean pooling combines corresponding coordinates
-  accDescr: Check whether any real pieces remain. If none remain, the result is invalid and has no rank. Otherwise sum the real rows and divide by their count. A near-zero mean is also invalid. A valid mean is scaled by its measured length.
-  R["Final rows and their real-piece mask"] --> C{"Any real pieces?"}
+  accDescr: Check whether any real tokens remain. If none remain, the result is invalid and has no rank. Otherwise sum the real rows and divide by their count. A near-zero mean is also invalid. A valid mean is scaled by its measured length.
+  R["Final rows and their real-token mask"] --> C{"Any real tokens?"}
   C -->|No| I["Invalid vector: no rank"]
   C -->|Yes| S["Add matching coordinates of real rows"]
-  S --> M["Divide each sum by the real-piece count"]
+  S --> M["Divide each sum by the real-token count"]
   M --> N{"Mean vector length above 0.000000000001?"}
   N -->|No| I
   N -->|Yes| U["Divide each mean coordinate by its length"]

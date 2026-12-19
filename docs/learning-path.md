@@ -28,7 +28,7 @@ initial model and later saves, so you can inspect both sides of learning.
 flowchart TD
   accTitle: Text and model weights start as separate things
   accDescr: A dataset supplies text. A fitted tokeniser turns it into IDs. A newly initialised model already has numerical parameters, before any updates. Training uses predictions and next-token targets to change those parameters, and checkpoints preserve particular states.
-  D["Dataset: prepared text"] --> T["Fitted tokeniser: pieces and IDs"]
+  D["Dataset: prepared text"] --> T["Fitted tokeniser: tokens and IDs"]
   T --> X["Input IDs and next-token targets"]
   M["Initial model: numerical parameters, no updates yet"] --> P["Predict from input IDs"]
   X --> P
@@ -39,7 +39,7 @@ flowchart TD
 | First question | Try this view | Why it helps |
 | --- | --- | --- |
 | Where did these IDs come from? | Tokeniser explorer, then [count the saved tokens](count-saved-tokens.md). | Connect the splitting rules with the actual sequence used by a run. |
-| Where did the correct answers come from? | [Training data and targets](inspect-training-inputs.md). | Each target is the next piece of the source sequence. |
+| Where did the correct answers come from? | [Training data and targets](inspect-training-inputs.md). | Each target is the next token of the source sequence. |
 | What exists before learning? | Model microscope at a real saved step 0; open Saved tensors. | The model already has numerical parameters and can perform calculations. |
 | What changes in one update? | [Training debugger](inspect-training-update.md). | Follow actual predictions, loss, gradients and changed numbers. Replay reads the same capture. |
 | What changed over more training? | [Embedding maps](inspect-embedding-movement.md), with initial and later saves. | Inspect the same token's numerical row through real saved states. |

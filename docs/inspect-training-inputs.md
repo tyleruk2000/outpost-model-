@@ -14,10 +14,10 @@ flowchart TD
   accTitle: Text and weights take different paths through training
   accDescr: Prepared text is encoded using the fixed tokeniser and divided into input and target rows. Inputs pass through the current weights to make predictions. Targets check those predictions. The resulting loss leads to an update of the weights.
   D["Prepared text"] --> T["Saved tokeniser"]
-  T --> I["Numbered pieces in reading order"]
+  T --> I["Numbered tokens in reading order"]
   I --> X["Input row: a short window"]
-  I --> Y["Target row: start one piece later"]
-  X --> P["Current model: predict the next pieces"]
+  I --> Y["Target row: start one token later"]
+  X --> P["Current model: predict the next tokens"]
   Y --> L["Check each prediction against its target"]
   P --> L
   L --> U["Use loss and gradients to update weights"]

@@ -127,7 +127,7 @@ belong to your own inputs and runs.
 ```mermaid
 flowchart TD
   accTitle: A useful comparison needs both controlled inputs and measured results
-  accDescr: First check the two runs used the same recorded input and intended single change. Compare the same measured split at the completed update. A lower loss means the actual next pieces received better probabilities on that measurement. It does not establish factual accuracy or general usefulness.
+  accDescr: First check the two runs used the same recorded input and intended single change. Compare the same measured split at the completed update. A lower loss means the actual next tokens received better probabilities on that measurement. It does not establish factual accuracy or general usefulness.
   I["Check: same input, one intended change"] --> S["Select the same measurement"]
   S --> L["Compare final validation loss"]
   L --> P["Lower: better next-token probabilities on this text"]

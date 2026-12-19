@@ -102,12 +102,12 @@ may instead reach the lesson’s six-merge limit.
 flowchart TD
     accTitle: Building and then using a tokeniser
     accDescr: Practice text supplies pair counts. Frequent pairs become ordered rules and vocabulary entries. New text uses those rules to become IDs. Decoding recovers the text from the IDs.
-    A["Practice text: three hello examples and two help examples"] --> B["Count neighbouring pieces"]
+    A["Practice text: three hello examples and two help examples"] --> B["Count neighbouring tokens"]
     B --> C["Join the most frequent pair"]
     C --> B
     C --> D["Keep the vocabulary and ordered rules"]
     D --> E["Encode new text: hello heloo"]
-    E --> F["IDs: one number per resulting piece"]
+    E --> F["IDs: one number per resulting token"]
     F --> G["Decode: recover the text"]
 ```
 

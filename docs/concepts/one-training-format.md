@@ -28,7 +28,7 @@ flowchart LR
   R --> C[Cleaning: your chosen steps]
   C --> W[Row: six fixed columns]
   W --> P[Parquet files: training and validation]
-  P --> T[Token file: numbered pieces]
+  P --> T[Token file: numbered tokens]
   T --> B[Training batch]
 ```
 

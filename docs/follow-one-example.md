@@ -22,7 +22,7 @@ flowchart LR
     D --> E[Embedding lookup and position]
     E --> F[Transformer calculations]
     F --> G[Scores and probabilities]
-    G --> H[Compare with the actual next piece]
+    G --> H[Compare with the actual next token]
     H --> I[Gradients and AdamW]
     I --> J[Changed numerical weights]
 ```

@@ -1484,7 +1484,7 @@ Not a control: 3 rows — `features/runs/ComparedPrompts.tsx:31` (native input i
 - Gaps worth priority (worst first):
   - Tiny `Planned updates` (`TinyLaboratory.tsx:101`): sets the run length, warm-up (min 4) and the cosine schedule (`service.py:169-170`), but the page says only that it "sets the learning-rate schedule"; no range, default reason or glossary term.
   - Run `Continue from step N` (`RunHeader.tsx:134`) discards rows and snapshots after the checkpoint without saying so.
-  - Compare `Maximum preceding pieces` / `Maximum held-back targets` (`MatchedValidation.tsx:134,137`): no cost, default reason or term; server compute cap unexplained.
+  - Compare `Maximum preceding tokens` / `Maximum held-back targets` (`MatchedValidation.tsx:134,137`): no cost, default reason or term; server compute cap unexplained.
   - Compare `Text for both models` (`ComparedPrompts.tsx:169`): client counts characters, server limits bytes (4,096), limit not shown.
   - One step `Batch seed` and `Start from` (`OneStep.tsx:253,270`): mechanism partly in labels; no effect or limits text.
   - Timeline `Prompt`, `Layer`, `Head` (`Timeline.tsx:172,182,194`): no point-of-use help; since 6 December 2026 they show the server's 0-based numbers.
