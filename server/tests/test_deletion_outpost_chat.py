@@ -272,6 +272,27 @@ def test_a_damaged_case_set_can_be_deleted(chat):  # noqa: F811
     assert not (lab.data_dir / store.ROOT / "sets" / f"{set_id}.json").exists()
 
 
+def test_a_record_that_is_json_but_not_an_object_is_damaged_not_a_crash(chat):  # noqa: F811
+    """Valid JSON of the wrong shape (a list) is a damaged record: listed, deletable on its
+    own, and it does not stop the other case sets and comparisons being listed or deleted."""
+    lab, _ = chat
+    set_id = make_set(lab)
+    broken_set = make_set(lab)
+    run_id = compared(lab, set_id)
+    kept = compared(lab, set_id)
+    (lab.data_dir / store.ROOT / "runs" / run_id / "record.json").write_text("[]")
+    (lab.data_dir / store.ROOT / "sets" / f"{broken_set}.json").write_text("[]")
+    assert lab.client.get("/api/outpost-chat").status_code == 200
+    assert sorted(row["id"] for row in lab.client.get(SETS).json()) == sorted([set_id, broken_set])
+    assert sorted(row["id"] for row in lab.client.get(RUNS).json()) == sorted([run_id, kept])
+    preview = lab.client.get(f"{SETS}/{set_id}").json()
+    assert [item["id"] for item in preview["items"]] == [kept, set_id]
+    assert confirm(lab, f"{SETS}/{set_id}", preview).status_code == 200
+    assert delete_item(lab.client, "outpost-chat-set", broken_set).status_code == 200
+    assert delete_item(lab.client, "outpost-chat-comparison", run_id).status_code == 200
+    assert not any(list((lab.data_dir / store.ROOT / part).iterdir()) for part in ("sets", "runs"))
+
+
 def test_storage_lists_each_case_set_and_comparison_once(chat):  # noqa: F811
     lab, _ = chat
     set_id = make_set(lab)
