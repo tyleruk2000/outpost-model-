@@ -43,7 +43,7 @@ class GenerationCalculation:
                            "Choose an input with a smaller supplied token offset.")
         if isinstance(settings, Sample) and settings.top_k is not None and settings.top_k > build.vocab_size:
             raise _problem("prompt_top_k_invalid", "Top-k exceeds the size of this vocabulary.",
-                           "Use a smaller top-k or use all vocabulary pieces.")
+                           "Use a smaller top-k or use all vocabulary tokens.")
         length = len(plan.retained.ids)
         # Each step reads up to the model's own context, as Chat does. The input is at most
         # 128 tokens (`MAX_CONTEXT`), but a later step may read more on a model whose context

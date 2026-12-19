@@ -17,7 +17,7 @@ MAX_RESULT_BYTES = 3 * 1024**2 // 2
 
 def _too_large():
     return LabError("token_frequency_output_limit", "The complete frozen vocabulary exceeds this view's output limit.",
-                    "Choose a saved model with fewer or shorter vocabulary pieces.", status=413)
+                    "Choose a saved model with fewer or shorter vocabulary tokens.", status=413)
 
 
 def frequency_result(view: VerifiedFrequencyInput, counts: FrequencyCounts, check_stop) -> FrequencyResult:

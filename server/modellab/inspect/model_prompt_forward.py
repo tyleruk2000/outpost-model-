@@ -74,7 +74,7 @@ def _check_model(manifest: Manifest) -> None:
     a = manifest.architecture
     for name, size, limit in (
         ("saved file bytes", manifest.file_bytes, MAX_ARCHIVE_BYTES),
-        ("parameters", a.parameter_count, MAX_PARAMETERS), ("vocabulary pieces", a.vocab_size, MAX_VOCAB),
+        ("parameters", a.parameter_count, MAX_PARAMETERS), ("vocabulary tokens", a.vocab_size, MAX_VOCAB),
         ("layers", a.n_layer, MAX_LAYERS), ("attention heads", a.n_head, MAX_HEADS),
         ("features", a.n_embd, MAX_WIDTH),
     ):

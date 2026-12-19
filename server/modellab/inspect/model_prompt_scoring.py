@@ -78,7 +78,7 @@ def _compatible(a: _SourcePlan, b: _SourcePlan, history: int, target_limit: int)
         raise _incompatible("The shared history is longer than at least one selected model can read.")
     count = min(a.inputs.val.tokens - 1, target_limit)
     if count < 1:
-        raise _incompatible("The validation split needs at least two verified pieces.")
+        raise _incompatible("The validation split needs at least two verified tokens.")
     cost = sum(forward_macs(plan.manifest.architecture, min(index, history))
                for plan in (a, b) for index in range(1, count + 1))
     if cost > MAX_MACS:

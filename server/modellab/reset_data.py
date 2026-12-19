@@ -45,7 +45,7 @@ COLLECTIONS = {
     "qwen-examples": "Your own Qwen chat examples: the uploaded file, its checked rows and their permission records",
     "qwen-examples-work": "Interrupted uploads of own Qwen chat examples",
     "qwen-prepare-work": "Own-example Qwen preparation jobs under way or not yet archived, with their custody records",
-    "qwen-preparations": "Prepared own Qwen chat examples: token IDs, pieces and labels made from your private examples",
+    "qwen-preparations": "Prepared own Qwen chat examples: token IDs, token texts and labels made from your private examples",
     "qwen-prepare-archive": "Finished own-example Qwen preparation records, including token IDs made from your private examples",
     "qwen-train-work": "Own-example Qwen training jobs under way or not yet archived, with their custody records and staged copies",
     "qwen-train-archive": "Finished own-example Qwen training jobs: custody records, each update's evidence and the adapter saves",

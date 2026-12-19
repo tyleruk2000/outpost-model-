@@ -236,7 +236,7 @@ def _unavailable(config, split_preview, same_data):
                 "native_too_few_usable_tokens",
                 f"The {split} split needs at least {config['block_size'] + 1} tokens and "
                 f"{config['block_size']} known next-token targets with this dictionary.",
-                "Choose a longer dataset with more pieces this tokeniser knows.", status=409,
+                "Choose a longer dataset with more tokens this tokeniser knows.", status=409,
             )
 
 
