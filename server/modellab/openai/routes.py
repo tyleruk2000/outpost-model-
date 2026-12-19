@@ -415,7 +415,8 @@ def reply_pieces(
     """The reply to the script `ids`, piece by piece as the model writes it, then `Finished`.
 
     The pieces joined are exactly the reply `/api/chat` gives for the same script and
-    options, cut before the first of `stops`; should the decoded text ever change
+    options (unless `/api/chat` lowered its reply limit to fit the lab's multiply-add
+    limit, which this route does not apply), cut before the first of `stops`; should the decoded text ever change
     under what was already sent, the rest is not sent (and a warning is logged). The reason is "stop" when the reply ended
     at a newline or a stop sequence, "length" when the model reached
     `options.max_new_tokens` first. Lazy: once nothing asks for the next piece, the

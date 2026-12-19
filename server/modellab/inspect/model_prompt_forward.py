@@ -64,10 +64,40 @@ def _piece(tokeniser: Tokeniser, token: int) -> Piece:
     return Piece(token, text, "unknown" if token == tokeniser.unknown_id else "piece", None)
 
 
-def forward_macs(build: Architecture, length: int) -> int:
+def forward_macs(build: Architecture, length: int, cached: int = 0) -> int:
+    """The estimated multiply-adds of one GPT forward pass that reads `length` positions.
+
+    The lab's one estimate of a GPT's work, behind its 600 million multiply-add limit
+    (`MAX_MACS`). `cached` of those positions come from the key-value cache, so only
+    the other `length - cached` run through the layers and the unembedding; each of them
+    attends to all `length`. `build` is an `Architecture` or a `GPTConfig`.
+    """
     c = build.n_embd
-    block = (12 if build.use_mlp else 4) * length * c**2 + 2 * length**2 * c
-    return build.n_layer * block + length * c * build.vocab_size
+    new = length - cached
+    block = (12 if build.use_mlp else 4) * new * c**2 + 2 * new * length * c
+    return build.n_layer * block + new * c * build.vocab_size
+
+
+def step_macs(build: Architecture, input_length: int, steps: int, *, use_cache: bool):
+    """Each step's `forward_macs` when the GPT sampler writes `steps` tokens after an
+    input of `input_length`, following `model/sampling.py _next_logits`: without the
+    cache, or once the text is longer than the context, the whole window (at most
+    `block_size` tokens) runs every step; with the cache, the first step runs the input
+    and each later one only its new token, reading the cached positions."""
+    cached = 0
+    for index in range(steps):
+        length = input_length + index
+        if not use_cache or length > build.block_size:
+            cached = 0
+            yield forward_macs(build, min(length, build.block_size))
+        else:
+            yield forward_macs(build, length, cached)
+            cached = length
+
+
+def generation_macs(build: Architecture, input_length: int, steps: int, *, use_cache: bool) -> int:
+    """The estimated multiply-adds of writing `steps` tokens: the sum of `step_macs`."""
+    return sum(step_macs(build, input_length, steps, use_cache=use_cache))
 
 
 def _check_model(manifest: Manifest) -> None:

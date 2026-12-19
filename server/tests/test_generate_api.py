@@ -156,6 +156,10 @@ def test_generation_stops_when_the_client_goes(lab, run, monkeypatch):
             yield step
 
     monkeypatch.setattr(GPTAdapter, "generate", counting)
+    # 500 tokens pass the multiply-add limit on this model; lifted here, since what is
+    # tested is a long generation stopping.
+    from modellab.chat import routes
+    monkeypatch.setattr(routes, "MAX_MACS", 10**12)
     body = json.dumps({"run_id": run["id"], "text": PROMPT, "max_new_tokens": 500}).encode()
 
     async def call() -> None:
@@ -402,3 +406,99 @@ def test_a_snapshot_step_reports_its_context_too(lab):
     prompt = stream[0]
     assert prompt["window"] == trained["config"]["block_size"]
     assert prompt["total"] == len(prompt["ids"]) and prompt["dropped"] == 0
+
+
+# The lab's 600 million multiply-add limit (`inspect/model_prompt_types.py MAX_MACS`),
+# estimated with `generation_macs` as the sampler will run it (owner's decision of 19 December 2026).
+
+def build_of(lab, run) -> SimpleNamespace:
+    arch = lab.client.post("/api/inspect", json={"run_id": run["id"], "text": "a"}).json()["arch"]
+    return SimpleNamespace(n_layer=arch["n_layer"], n_embd=arch["n_embd"], vocab_size=arch["vocab_size"],
+                           block_size=arch["block_size"], use_mlp=arch["has_mlp"])
+
+
+def never_generate(monkeypatch):
+    def refused(self, ids, **options):
+        pytest.fail("A request over the multiply-add limit reached the model.")
+    monkeypatch.setattr(GPTAdapter, "generate", refused)
+
+
+def test_generation_over_the_multiply_add_limit_is_refused_before_the_model_writes(lab, run, monkeypatch):
+    from modellab.chat import routes
+    from modellab.inspect.model_prompt_forward import generation_macs
+
+    build, length = build_of(lab, run), len(encode(lab, run, PROMPT))
+    monkeypatch.setattr(routes, "MAX_MACS", generation_macs(build, length, 6, use_cache=True))
+    assert len(generate(lab, run, max_new_tokens=6)) == 7
+    never_generate(monkeypatch)
+    response = lab.client.post("/api/generate", json={"run_id": run["id"], "text": PROMPT, "max_new_tokens": 7})
+    assert error_code(response, 413) == "generation_work_limit"
+    error = response.json()["error"]
+    assert "7 new tokens" in error["message"] and f"{length}-token input" in error["message"]
+    assert "multiply-adds" in error["message"] and "at most 6 new tokens" in error["hint"]
+    assert "smaller model" in error["hint"]
+
+
+def test_the_real_limit_is_600_million_multiply_adds(lab, run, monkeypatch):
+    from modellab.inspect.model_prompt_forward import generation_macs
+
+    text = "abcdefghij" * 10
+    assert generation_macs(build_of(lab, run), len(encode(lab, run, text)), 500, use_cache=True) > 600_000_000
+    never_generate(monkeypatch)
+    response = lab.client.post("/api/generate", json={"run_id": run["id"], "text": text, "max_new_tokens": 500})
+    assert error_code(response, 413) == "generation_work_limit"
+    assert "limit of 600 million" in response.json()["error"]["message"]
+
+
+def test_without_the_cache_the_estimate_is_the_whole_window_each_step(lab, run, monkeypatch):
+    from modellab.chat import routes
+    from modellab.inspect.model_prompt_forward import generation_macs
+
+    build, length = build_of(lab, run), len(encode(lab, run, PROMPT))
+    monkeypatch.setattr(routes, "MAX_MACS", generation_macs(build, length, 6, use_cache=True))
+    body = {"run_id": run["id"], "text": PROMPT, "max_new_tokens": 6}
+    assert error_code(lab.client.post("/api/generate", json={**body, "use_cache": False}), 413) == "generation_work_limit"
+    # Switching parts off writes without the cache too (`GPTAdapter.generate`).
+    ablation = {"components": [{"kind": "head", "layer": 0, "head": 0}], "mode": "zero"}
+    assert error_code(lab.client.post("/api/generate", json={**body, "ablation": ablation}), 413) == "generation_work_limit"
+
+
+def test_chat_lowers_its_reply_limit_to_fit_and_says_so(lab, run, monkeypatch):
+    from modellab.chat import routes
+    from modellab.inspect.model_prompt_forward import generation_macs
+
+    messages = [{"role": "you", "text": "Hello"}]
+    first = events(chat(lab, run, messages, max_new_tokens=3))[0]
+    assert first["max_new_tokens"] == 3 and first["output_lowered_from"] is None
+    build, length = build_of(lab, run), len(first["ids"])
+    assert first["estimated_multiply_adds"] == generation_macs(build, length, 3, use_cache=True)
+    estimate = generation_macs(build, length, 4, use_cache=True)
+    monkeypatch.setattr(routes, "MAX_MACS", estimate)
+    stream = events(chat(lab, run, messages, max_new_tokens=20, forced={"0": token_id(lab, run, "a")}, inspect_reply=True))
+    assert stream[0]["max_new_tokens"] == 4 and stream[0]["output_lowered_from"] == 20
+    assert stream[0]["estimated_multiply_adds"] == estimate
+    assert stream[0]["generation"]["max_new_tokens"] == 4
+    assert len(stream) - 2 <= 4 and stream[-1]["done"]
+
+
+def test_chat_is_refused_when_not_one_token_fits(lab, run, monkeypatch):
+    from modellab.chat import routes
+
+    monkeypatch.setattr(routes, "MAX_MACS", 1)
+    never_generate(monkeypatch)
+    response = chat(lab, run, [{"role": "you", "text": "Hello"}])
+    assert error_code(response, 413) == "generation_work_limit"
+    error = response.json()["error"]
+    assert "one new token" in error["message"] and "multiply-adds" in error["message"]
+    assert "new conversation" in error["hint"] and "smaller model" in error["hint"]
+
+
+def test_chat_is_refused_when_a_forced_step_would_be_cut_off(lab, run, monkeypatch):
+    from modellab.chat import routes
+    from modellab.inspect.model_prompt_forward import generation_macs
+
+    first = events(chat(lab, run, [{"role": "you", "text": "Hello"}], max_new_tokens=1))[0]
+    monkeypatch.setattr(routes, "MAX_MACS", generation_macs(build_of(lab, run), len(first["ids"]), 2, use_cache=True))
+    response = chat(lab, run, [{"role": "you", "text": "Hello"}], max_new_tokens=5, forced={"4": token_id(lab, run, "a")})
+    assert error_code(response, 413) == "generation_work_limit"
+    assert "at most 2 new tokens" in response.json()["error"]["hint"]
