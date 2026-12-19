@@ -605,39 +605,61 @@
 }
 
 /*
- * A lesson on a phone: one step should fit the first screen, so the header keeps to one
- * row: the lab's name and the theme switch, whose line is one "?" away. The computer and
- * the device, shown on every other screen, are left out here; a run that is training (or
- * a lost connection) still shows, on a row of its own. The Menu button and the skip link
- * are unchanged.
+ * Every screen on a phone: its purpose and first action should be in the first screen, so
+ * the header keeps to one row: the lab's name, the theme switch, whose line is one "?" away,
+ * and a "Computer and device" button that unfolds the computer, the device and the hardware
+ * meter beneath. A run that is training (or a lost connection) still shows, on a row of its
+ * own. The Menu button and the skip link are unchanged. Wider screens keep the full header.
  */
+.shell__status-toggle {
+  display: none;
+}
+
 @media (max-width: 48rem) {
-  .shell[data-compact-header="true"] .shell__header {
+  .shell__header {
     padding-block: var(--space-2);
     row-gap: var(--space-2);
   }
 
-  .shell[data-compact-header="true"] .shell__status .header-item,
-  .shell[data-compact-header="true"] .shell__status .meter {
+  .shell__status-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--target-min);
+    padding: var(--space-1) var(--space-3);
+    border: var(--line-width) solid var(--line-control);
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: var(--ink-2);
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+
+  .shell__status-toggle[aria-expanded="true"] {
+    background: var(--surface-selected);
+    color: var(--accent-ink);
+  }
+
+  .shell__status[data-open="false"] .header-item,
+  .shell__status[data-open="false"] .meter {
     display: none;
   }
 
-  .shell[data-compact-header="true"] .shell__status:not(:has(.active-run, .live-notice__text)) {
+  .shell__status[data-open="false"]:not(:has(.active-run, .live-notice__text)) {
     display: none;
   }
 
-  .shell[data-compact-header="true"] .theme-control {
+  .theme-control {
     flex: 0 1 auto;
     flex-wrap: nowrap;
     align-items: center;
   }
 
-  .shell[data-compact-header="true"] .theme-control .control-help {
+  .theme-control .control-help {
     display: flex;
     align-items: center;
   }
 
-  .shell[data-compact-header="true"] .theme-control .control-help__short {
+  .theme-control .control-help__short {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -646,7 +668,7 @@
     white-space: nowrap;
   }
 
-  .shell[data-compact-header="true"] .shell__main {
+  .shell__main {
     padding-block-start: var(--space-3);
   }
 }

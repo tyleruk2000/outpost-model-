@@ -6,6 +6,7 @@ import type { RunInfo } from "../api/types";
 import { eventSources, fakeEventSource, fakeFetch } from "../test/fakes";
 import { expectEveryControlExplained } from "../test/explained";
 import { renderWithApp, testQueryClient } from "../test/render";
+import { readFileSync } from "node:fs";
 import { Layout } from "./Layout";
 import { appRoutes } from "./routes";
 
@@ -211,6 +212,35 @@ describe("Layout", () => {
     expect(glossaryAnchor("Device")).toBe("device-device");
     expect(screen.getByText("Computer")).toBeVisible();
     expect(screen.getByText("Numbered: the six steps of making and using a model, in order.")).toBeVisible();
+  });
+
+  it("folds the computer and device behind one button that a phone shows, so every screen's purpose comes first", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    fakeFetch({ "/api/system": { body: { ...system, machine: "learning-machine" } }, "/api/runs": { body: [] } });
+    renderWithApp(
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="*" element={<p>Example screen</p>} />
+        </Route>
+      </Routes>,
+      { path: "/learn" },
+    );
+    await screen.findByText("mps");
+    const header = screen.getByRole("banner");
+    const toggle = within(header).getByRole("button", { name: "Computer and device" });
+    const status = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
+    expect(status).not.toBeNull();
+    expect(status).toContainElement(screen.getByText("learning-machine"));
+    expect(status).toContainElement(screen.getByText("mps").closest("a"));
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(status).toHaveAttribute("data-open", "false");
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(status).toHaveAttribute("data-open", "true");
+    // The fold is a phone's (Layout.css): the same rule now applies to every screen, not only a lesson.
+    const css = readFileSync("src/app/Layout.css", "utf8");
+    expect(css).toMatch(/\.shell__status\[data-open="false"\] \.header-item/);
+    expect(css).not.toMatch(/\.shell\[data-compact-header="true"\] \.shell__status/);
   });
 
   it("folds the menu behind a button that a phone shows, closing it on Escape or on choosing a screen", async () => {

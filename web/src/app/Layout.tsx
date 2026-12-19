@@ -209,9 +209,12 @@ function LabLayout() {
   const microscope = useMatch("/microscope");
   const chat = useMatch("/chat");
   const recordedExplore = useMatch("/explore");
-  // A lesson's step should fit a phone's first screen, so its header keeps to one row there (Layout.css).
+  // A lesson page also tightens its own page header on a phone (courses.css); the shell header folds on every screen.
   const lessonScreen = useMatch("/courses/:courseId/:lessonId");
   const [menuOpen, setMenuOpen] = useState(false);
+  // On a phone the computer and device fold behind one button (Layout.css), so each screen's
+  // purpose and first action come first; on a wider screen the button is hidden.
+  const [statusOpen, setStatusOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   // Choosing a screen closes the phone's menu, so the new screen is what shows.
   useLayoutEffect(() => setMenuOpen(false), [pathname]);
@@ -225,7 +228,9 @@ function LabLayout() {
         <Link className="brand" to="/">
           Model lab
         </Link>
-        <div className="shell__status">
+        <button type="button" className="shell__status-toggle" aria-expanded={statusOpen} aria-controls="shell-status"
+          onClick={() => setStatusOpen(open => !open)}>Computer and device</button>
+        <div className="shell__status" id="shell-status" data-open={statusOpen ? "true" : "false"}>
           {system.data?.machine && <span className="header-item" title="The name of the computer this lab runs on">
             <span className="header-item__label">Computer</span>
             <span className="machine-name" title={system.data.machine}>{system.data.machine}</span>
