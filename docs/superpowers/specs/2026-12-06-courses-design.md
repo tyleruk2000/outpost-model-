@@ -194,3 +194,54 @@ steps of course 3 after its third pass (27 live, 3 pictures, 2 worked calculatio
 conversation lesson's five questions, four on vectors, the loop's order, who clicks, the
 claim, five on injection and workflows, and the build's last three.
 
+## Third hands-on pass (18 December 2026)
+
+Thirteen more text-and-quiz steps now work on the person's own lab (lab-dvd):
+
+- **Course 1**: the one question (V read from the model's own tokeniser), drawing 100 tokens
+  from the model's chances in the browser (shares written as whole percentages of the 100),
+  and the writing loop turn by turn at temperature 0. In the context-window lesson, “Reading
+  limit and writing limit” has the model write 500 tokens after the sample's opening at
+  temperature 0 (`POST /api/generate`) and counts the tokens it read for its 100th and its
+  500th (each step's computed plus reused positions) against its context; “Seeing further
+  back” sets the opening's characters beside the tokens the person's tokeniser makes of it
+  (`POST /api/tokenisers/{id}/encode`), after a prediction of what 64 tokens hold.
+- **Course 2**: the predictions one update scores, from the run's own batch size and context.
+- **Course 3**: the chat script's lines, the browser agent's real requests (roles, and where
+  page text arrives), a system line the person's model does not obey, a passage's own
+  opening at cosine 1, every cosine added up, and the knowledge-base input for their search.
+
+Three read-only endpoints were added, each tested against the code it reuses and writing
+nothing: `POST /api/courses/agent-request` (the browser agent's own loop with a stand-in
+model on an unsaved shop, its first two requests), `POST /api/courses/chat-reply` (one reply
+at temperature 0 by the chat API's path, with the window, the script's and the system line's
+tokens; a private run needs the private confirmation) and `POST /api/courses/rag-input` (a
+saved search laid out by `assemble_text`). `POST /api/courses/meaning-scores` gained
+`every_cosine`: the sum, lowest and highest of every passage's cosine. The context-window
+steps needed no new endpoint.
+
+Counted from `web/src/content/courses/` by the rule in lab-dvd (no widget or only a flow
+diagram, and a choose, several, order or fixed fill): course 1 has 31 hands-on steps and 4
+text with a quiz (from 29 and 6), course 2 30 and 11 (unchanged), course 3 34 and 18
+(unchanged); 95 and 33 of 128 in all. Each remaining one stays text for this reason:
+
+- Course 1: *why join* asks for the reason behind the method the lesson's next steps run on
+  the person's own text; *order* puts together the stages the lesson has just shown live; *no knowledge*
+  asks what temperature cannot do, which no run of the lab can show; *done* is the build's
+  summary check.
+- Course 2: *a perfect prediction* is −ln 1, a fixed number; *the parts of one update* orders
+  stages the One step widget has just shown; *what a gradient says* is the meaning of a sign,
+  shown on a real weight in the next step; *using is not training* and *the training loss's
+  scope* are definitions; *the evaluation's fixed windows* is a design reason; *what descent
+  did* sums up the lesson; *same tokeniser* and *parent unchanged* are rules of how the lab
+  fine-tunes; *what the numbers show* says what the held-back losses of the tree the build
+  has just measured can and cannot tell, and *done* is the build's summary check.
+- Course 3: *why “Model:”*, *who turns roles into text*, *who writes a system prompt*,
+  *weights or input*, *what search by meaning compares*, *what the answering model gets* and
+  *who presses the button* are definitions the steps around them show live; *repeats* is a
+  worked calculation with fixed numbers; *at right angles* is cos 90° = 0; *the lab's search
+  methods* names what the lab offers; *the agent loop's order* follows the run stepped
+  through before it; *the claim*, *what a measurement shows* and *a citation is a pointer*
+  are about what evidence proves; *workflow*, *gate* and *durable* describe the Agents lab's
+  workflows, which their own screen runs; *done* is the build's summary check.
+
