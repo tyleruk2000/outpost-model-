@@ -66,7 +66,7 @@ const viewLabels = {
 /** One plain sentence per view, shown under the view index for the open view, so a newcomer can tell what it shows. */
 export const viewBlurbs: Record<NonNullable<MicroscopeRoute["view"]> | "stages", string> = {
   stages: "The nine stages from saved text to a weight update, with what goes in and comes out of each.",
-  architecture: "How this model is built: its layers and parts with their sizes, as a map you can open token by token.",
+  architecture: "How this model is built: its layers and parts with their sizes, as a map you can open piece by piece.",
   tensors: "The model’s weights read straight from the saved file, one named table of numbers at a time.",
   targets: "A real stretch of training text cut into tokens, with the next token the model is asked to predict at each position.",
   "token-frequencies": "How often each vocabulary token appears in the text the run trained on, or in its held-back text.",

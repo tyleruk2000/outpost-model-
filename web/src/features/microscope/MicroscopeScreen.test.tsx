@@ -167,6 +167,8 @@ describe("the microscope route", () => {
     expect(router.state.location.search).toBe(`?run=${id}&step=3&format=snapshot&view=architecture`);
 
     expect(screen.getByText(/How this model is built: its layers and parts/)).toBeVisible();
+    // The map opens part by part, not one token at a time.
+    expect(screen.getByText(/How this model is built/)).toHaveTextContent(/a map you can open piece by piece\.$/);
     await user.click(screen.getByRole("link", { name: "Model stages" }));
     expect(router.state.location.search).toBe(`?run=${id}&step=3&format=snapshot`);
     await user.selectOptions(secondary(), "0");
