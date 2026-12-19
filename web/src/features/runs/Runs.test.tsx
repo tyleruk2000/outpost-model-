@@ -717,6 +717,17 @@ describe("Run view", () => {
     expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
   });
 
+  it("explains Pause, Resume and Stop only while the run can still use them", async () => {
+    fakeFetch(routes({}));
+    const { unmount } = renderAt(`/runs/${RUN_ID}`);
+    expect(await screen.findByText(/Pause waits between updates/)).toBeInTheDocument();
+    unmount();
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({ status: "finished" }) } }));
+    renderAt(`/runs/${RUN_ID}`);
+    expect(await screen.findByText(/one training attempt created on Train/)).toBeInTheDocument();
+    expect(screen.queryByText(/Pause waits between updates/)).not.toBeInTheDocument();
+  });
+
   it("hides Pause once a stop has been asked for", async () => {
     const user = userEvent.setup();
     fakeFetch(routes({ [`POST /api/runs/${RUN_ID}/stop`]: { body: run() } }));
