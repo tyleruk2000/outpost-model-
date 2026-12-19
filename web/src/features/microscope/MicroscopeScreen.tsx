@@ -42,6 +42,7 @@ import { readRecordedPrompt } from "./prompt/recordedPrompt";
 import { readPlaybackFrames } from "./timeline/framesApi";
 import { PlaybackReadinessContext, usePlaybackReadiness } from "./timeline/readiness";
 import { SavedPlayback } from "./timeline/SavedPlayback";
+import { useRemovedSaves } from "../runs/RemovedSaves";
 import { frameHistory, MAX_PLAYBACK_SAVES, playbackSteps, type FramePins } from "./timeline/savedFrames";
 import { useSavedPlayback, type PlaybackFrame, type PlaybackPosition, type PlaybackReadiness } from "./timeline/useSavedPlayback";
 import "./microscope.css";
@@ -366,6 +367,7 @@ function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice,
   const checkingComparison = primary !== undefined && compare !== undefined && comparisonResult === undefined;
   const selection = primary ? Object.freeze({ primary: primary.selection, comparison: comparison?.selection, authorise }) : null;
   const canInspectSave = !comparisonUnavailable && primary && (compare === undefined || comparison);
+  const removedSteps = useRemovedSaves(run, !!canInspectSave);
   const verifiedRevision = canInspectSave ? JSON.stringify([primary.selection, comparison?.selection]) : undefined;
   const refusedSource = comparisonUnavailable || (primaryResult && "error" in primaryResult) || (comparisonResult && "error" in comparisonResult);
   const transfer = frameInput.current;
@@ -582,7 +584,7 @@ function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice,
       </span>
     </div>}
     <div id={saveToolsId} className="microscope-save-tools__body">
-    {!recorded && (!saveTools || saveTools.open) && <SavedPlayback frames={frameLabels} step={step} playing={playback.playing} notice={notice}
+    {!recorded && (!saveTools || saveTools.open) && <SavedPlayback frames={frameLabels} step={step} playing={playback.playing} notice={notice} removed={removedSteps}
       playDisabled={readiness !== "ready" || (view === "embeddings" && projectionSteps.length < 2)}
       onStep={chooseStep} toggle={pauseOrPlay} />}
     {playback.error !== undefined && <ErrorState error={playback.error} />}

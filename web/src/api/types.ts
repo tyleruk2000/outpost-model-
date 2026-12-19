@@ -929,6 +929,8 @@ export interface RunEvalRow {
 export interface RunMetrics {
   steps: RunStepRow[];
   evals: RunEvalRow[];
+  /** Every step the run reported saving; a step here with no file was removed since. */
+  saved?: { checkpoints: number[]; snapshots: number[] };
   embedding_evals?: RunEmbeddingEvalRow[];
 }
 

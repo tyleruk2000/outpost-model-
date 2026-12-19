@@ -37,6 +37,7 @@ import { DeleteRun } from "./DeleteRun";
 import { WhereTimeGoes } from "./WhereTimeGoes";
 import { Hardware } from "./Hardware";
 import { useRunMetrics } from "./metrics";
+import { removedFor } from "./RemovedSaves";
 import { describeShape, isActive, runQuery, shortId, trainedOnName } from "./queries";
 import { latestSavedEvaluation, LossChart } from "./RunCharts";
 import { RunSummary } from "./RunSummary";
@@ -127,6 +128,7 @@ export function RunView() {
   const search = new URLSearchParams(location.search);
   const run = useQuery(runQuery(id));
   const metrics = useRunMetrics(id);
+  const removed = run.data ? removedFor(run.data, metrics.data?.saved) : [];
   const tokeniserId = run.data?.kind === "gpt" && typeof run.data.config.tokeniser_id === "string" ? run.data.config.tokeniser_id : null;
   const tokeniser = useQuery({ ...tokeniserQuery(tokeniserId ?? ""), enabled: tokeniserId !== null });
   const kinds = useQuery(kindsQuery);
@@ -328,7 +330,7 @@ export function RunView() {
             <Link to={timelinePath(info.id)}>Open the timeline</Link>: the run's saved steps played in order, to watch the model learn.
           </p>
         ) : null}
-        <CheckpointList runId={info.id} checkpoints={info.checkpoints} evals={metrics.data?.evals ?? []} interval={numberSetting(config, "checkpoint_interval")} embedding={encoder}
+        <CheckpointList runId={info.id} checkpoints={info.checkpoints} removed={removed} evals={metrics.data?.evals ?? []} interval={numberSetting(config, "checkpoint_interval")} embedding={encoder}
           initialSaveState={initialSaveState}
           offline={archiveOffline(info)} oneStep={info.token_location_connected !== false && !archiveOffline(info) && !info.archived && (kinds.data?.find((kind) => kind.id === info.kind)?.abilities?.includes("one_step") ?? false)}
         />

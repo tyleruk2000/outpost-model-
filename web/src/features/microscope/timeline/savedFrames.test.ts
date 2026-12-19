@@ -5,6 +5,11 @@ describe("saved frame controls", () => {
   it("describes unsaved steps using the actual catalogue and stops at its real end", () => {
     expect(frameGap([0, 2, 7, 9], 7)).toBe("Step 8 has no saved weights here.");
     expect(frameGap([0, 2, 7, 8], 2)).toBe("Steps 3–6 have no saved weights here.");
+    expect(frameGap([0, 200], 0, [100])).toBe(
+      "Steps 1–199 have no saved weights here. Step 100 was saved during training; its file is no longer among the run's saves.");
+    expect(frameGap([0, 200], 0, [50, 100])).toBe(
+      "Steps 1–199 have no saved weights here. Steps 50 and 100 were saved during training; their files are no longer among the run's saves.");
+    expect(frameGap([0, 200], 0, [300])).toBe("Steps 1–199 have no saved weights here.");
     expect(frameGap([2, 3], 2)).toBeUndefined();
     expect(playbackSteps([0, 2, 7], 2)).toEqual([2, 7]);
     expect(playbackSteps([0, 2, 7], 7)).toEqual([0, 2, 7]);
