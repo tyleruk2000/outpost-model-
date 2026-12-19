@@ -165,6 +165,8 @@ export function RunView() {
       <span className="run-lede__id">{info.id}</span> · {encoder ? (info.kind === "minilm" ? "MiniLM encoder · " : "Scratch encoder · ") : shape ? `${shape} · ` : ""}started {formatDate(info.created_at)}
       {datasetName && <> · trained on {typeof config.dataset_id === "string"
         ? <Link to={`/datasets/${encodeURIComponent(config.dataset_id)}`}>{datasetName}</Link> : datasetName}</>}
+      {info.kind === "gpt" && <span className="run-lede__purpose">This run's record: what training measured and what it saved.
+        Compare its losses with another run's in <Link to="/runs">Runs</Link>, or open one of its saves below in Explore or Chat to try the model it made.</span>}
     </>
   );
 

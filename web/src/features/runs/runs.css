@@ -52,6 +52,11 @@
   font-size: var(--text-sm);
 }
 
+.run-lede__purpose {
+  display: block;
+  margin-block-start: var(--space-1);
+}
+
 /* The header: status, progress and controls ------------------------------------ */
 
 .run-header {
