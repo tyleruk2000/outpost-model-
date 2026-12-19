@@ -2034,6 +2034,31 @@ export interface TimelineSurprise extends TimelineSteps {
   losses: (number | null)[][];
 }
 
+/** `POST /api/runs/{id}/timeline/chances` body: `inspect/routes.py` `TimelineChancesRequest`. */
+export interface TimelineChancesRequest {
+  text?: string;
+  ids?: number[];
+  /** null: the last token. */
+  position?: number | null;
+  /** null: the likeliest five at the first step answered. */
+  candidates?: number[] | null;
+  steps?: number[] | null;
+}
+
+/** `POST /api/runs/{id}/timeline/chances` response: `inspect/timeline.py` `chances`. */
+export interface TimelineChances extends TimelineSteps {
+  tokens: Token[];
+  position: number;
+  truncated: boolean;
+  unknown: number[];
+  candidates: number[];
+  candidate_tokens: Token[];
+  /** chances[k][c]: candidate c's chance at `steps[k]`, after a softmax over the whole vocabulary. */
+  chances: number[][];
+  /** others[k]: every other token's share at `steps[k]`. */
+  others: number[];
+}
+
 /** `snippets/templates.py` `TEMPLATES`: the "Reproduce this in Python" programs, one per kind of panel. */
 export type SnippetName =
   | "tokens"

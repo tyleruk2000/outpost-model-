@@ -52,6 +52,7 @@ interface Server {
   attention: { body: Record<string, unknown> }[];
   map: URLSearchParams[];
   surprise: { body: Record<string, unknown> }[];
+  chances?: { body: Record<string, unknown> }[];
 }
 
 interface Options {
@@ -170,6 +171,16 @@ function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = 
         };
         return jsonResponse(200, reply);
       }
+      if (path === `/api/runs/${RUN}/timeline/chances` && method === "POST") {
+        (seen.chances ??= []).push({ body });
+        const steps = answer((body.steps as number[] | null) ?? null);
+        const candidates = (body.candidates as number[] | null | undefined) ?? [3, 1];
+        return jsonResponse(200, {
+          ...steps, tokens: TOKENS, position: TOKENS.length - 1, truncated: false, unknown: [], candidates,
+          candidate_tokens: candidates.map((id) => ({ id, text: `t${id}` })),
+          chances: steps.steps.map((step) => [step / 1000, 0.1]), others: steps.steps.map((step) => 0.9 - step / 1000),
+        });
+      }
       return jsonResponse(404, { error: { code: "not_in_test", message: `No fake for ${method} ${path}`, hint: null } });
     }),
   );
@@ -205,6 +216,26 @@ afterEach(() => {
 });
 
 describe("Timeline", () => {
+  it("follows the same candidate IDs' chances across the steps only when asked, chosen at the last step", async () => {
+    const seen = fakeServer();
+    renderAt();
+    await loaded();
+    expect(seen.chances).toBeUndefined();
+    const panel = within(screen.getByRole("region", { name: "Next-token chances" }));
+    await userEvent.click(panel.getByRole("button", { name: "Follow the next-token chances" }));
+    await waitFor(() => expect(seen.chances?.length).toBe(3));
+    const ids = TOKENS.map((token) => token.id);
+    expect(seen.chances?.[0]?.body).toEqual({ text: expect.any(String), position: null, steps: [150] });
+    expect(seen.chances?.[1]?.body).toEqual({ ids, position: TOKENS.length - 1, candidates: [3, 1], steps: STEPS.slice(0, 12) });
+    expect(seen.chances?.[2]?.body).toMatchObject({ candidates: [3, 1], steps: STEPS.slice(12) });
+    fireEvent.change(screen.getByRole("slider", { name: "Step" }), { target: { value: "14" } });
+    const table = await panel.findByRole("table", { name: "Step 150" });
+    expect(within(table).getByRole("row", { name: /"t3" 3 15\.0%/ })).toBeInTheDocument();
+    expect(within(table).getByRole("row", { name: /Every other token 75\.0%/ })).toBeInTheDocument();
+    expectEveryControlExplained();
+  });
+
+
   it("reproduces the chosen attention and surprise frames with their tokens", async () => {
     const seen = fakeServer();
     renderAt();

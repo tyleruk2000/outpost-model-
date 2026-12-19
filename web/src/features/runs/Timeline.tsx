@@ -58,6 +58,7 @@ import {
   useTimeline,
 } from "./timelineHelpers";
 import { TimelineMap } from "./TimelineMap";
+import { ChancesPanel } from "./TimelineChances";
 import { AttentionView, Figures, PassageForm, SampleAtStep, SurpriseView } from "./TimelineViews";
 import "./timeline.css";
 import { RemovedSavesNote, useRemovedSaves } from "./RemovedSaves";
@@ -486,6 +487,10 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
             )
           }
         </ViewStates>
+      </Section>
+
+      <Section title="Next-token chances" lede="The same candidate next tokens after the attention prompt, with each one's chance at every step read." topic="timeline">
+        <ChancesPanel runId={run.id} prompt={ask.prompt} covered={covered} step={step} />
       </Section>
 
       <Section title="Surprise" lede="How unexpected the model finds each token of a passage, step by step: the loss, token by token." topic="timeline">

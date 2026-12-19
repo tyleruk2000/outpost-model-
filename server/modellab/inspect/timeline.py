@@ -480,6 +480,76 @@ def surprise(
     }
 
 
+CHANCE_CANDIDATES = 5  # the candidates chosen when none are given: the likeliest at the first step answered
+MAX_CHANCE_CANDIDATES = 8
+
+
+def chances(
+    data_dir: Path,
+    run_id: str,
+    text: str | None,
+    ids: list[int] | None,
+    position: int | None,
+    candidates: list[int] | None,
+    steps: list[int] | None = None,
+) -> dict:
+    """The next-token chances of the same candidate ids for one prompt, at each step asked for.
+
+    The prompt is read as the attention timeline reads it. At each step the scores at
+    `position` (None: the last token) go through a softmax over the whole vocabulary,
+    as Explore's odds do, and only then are the candidates' chances picked out, so
+    `others[k]` is every other id's share at `steps[k]`, not zero. With no
+    `candidates`, the likeliest `CHANCE_CANDIDATES` at the first step answered are
+    used; send those back with later steps to keep the same ids. Returns `{"tokens",
+    "position", "truncated", "unknown", "candidates", "candidate_tokens", "chances",
+    "others", "steps", "all_steps", "missing", "unreadable"}`.
+
+    Raises `bad_candidates`, `bad_steps`, the prompt's errors and `checkpoint_not_found`.
+    """
+    if candidates is not None and not 0 < len(candidates) <= MAX_CHANCE_CANDIDATES:
+        raise LabError("bad_candidates", f"Ask for between 1 and {MAX_CHANCE_CANDIDATES} candidate ids.",
+                       "Send the candidates the first answer chose.")
+    run, covered, chosen = _timeline(data_dir, run_id, steps)
+    skipped = _Skipped()
+    answered, rows, others = [], [], []
+    prompt = None
+    for step, adapter in _sweep(data_dir, run, chosen, skipped):
+        if prompt is None:
+            prompt = resolve_prompt(adapter, text, ids, position)
+            tokeniser = adapter.tokeniser
+            vocab_size = adapter.describe()["vocab_size"]
+            if candidates is not None and any(not 0 <= id < vocab_size for id in candidates):
+                raise LabError("bad_candidates", f"Every candidate must be a token id from 0 to {vocab_size - 1}.",
+                               "Send the candidates the first answer chose.")
+        prompt_tokens, _, at = prompt
+        logits = adapter.forward(prompt_tokens, set())["logits"][at].float()  # (V,)
+        del adapter  # before the next is loaded: one model at a time
+        probs = torch.softmax(logits, dim=-1)  # over the whole vocabulary, before any slicing
+        if candidates is None:
+            candidates = torch.topk(probs, min(CHANCE_CANDIDATES, vocab_size)).indices.tolist()
+        picked = probs[candidates]
+        answered.append(step)
+        rows.append([round(float(value), DECIMALS) for value in picked])
+        others.append(round(max(0.0, 1.0 - float(picked.sum())), DECIMALS))
+    if prompt is None:
+        raise _nothing_opened(run_id, skipped)
+    prompt_tokens, truncated, at = prompt
+    return {
+        "tokens": [Token(id=id, text=tokeniser.token_text(id)) for id in prompt_tokens],
+        "position": at,
+        "truncated": truncated,
+        "unknown": [index for index, id in enumerate(prompt_tokens) if id == tokeniser.unknown_id],
+        "candidates": candidates,
+        "candidate_tokens": [Token(id=id, text=tokeniser.token_text(id)) for id in candidates],
+        "chances": rows,
+        "others": others,
+        "steps": answered,
+        "all_steps": covered,
+        "missing": skipped.missing,
+        "unreadable": skipped.unreadable,
+    }
+
+
 def _too_long(tokens: int) -> LabError:
     return LabError(
         "text_too_long",
