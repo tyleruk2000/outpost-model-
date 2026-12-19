@@ -141,6 +141,50 @@ def test_work_in_the_knowledge_lab_is_shown_and_refused(lab):
     assert lab.client.get(f"/api/knowledge/snapshots/{snapshot_id}").is_success
 
 
+def test_the_knowledge_lock_is_held_while_the_store_removes(lab, monkeypatch):
+    """Nothing in the knowledge-base lab (a job, a preview, a search) can start between the
+    deletion's check that it is idle and the store's removal: they all wait for its lock."""
+    import threading
+
+    snapshot_id, search = snapshot_with_search(lab)
+    search()
+    service = lab.app.state.knowledge
+    real_delete = service.store.delete
+    waited = {}
+
+    def delete_while_work_starts(collection, identifier, cascade):
+        other = threading.Thread(target=lambda: waited.update(busy=service.busy()))
+        other.start()
+        other.join(0.3)
+        waited["blocked"] = other.is_alive()
+        real_delete(collection, identifier, cascade)
+        waited["thread"] = other
+
+    monkeypatch.setattr(service.store, "delete", delete_while_work_starts)
+    assert delete_item(lab.client, "knowledge-snapshot", snapshot_id).status_code == 200
+    waited["thread"].join(5)
+    assert waited["blocked"] is True and waited["busy"] is False
+
+
+def test_the_store_refuses_a_cascade_other_than_the_previewed_one(lab):
+    """The kind hands the store the previewed cascade, and the store checks it against its plan."""
+    from modellab import deletion
+    from modellab.errors import LabError
+
+    snapshot_id, search = snapshot_with_search(lab)
+    search_id = search()
+    kind = deletion.KINDS["knowledge-snapshot"]
+    items = kind.listing(lab.app.state, snapshot_id)
+    try:
+        kind.delete(lab.app.state, snapshot_id, items[1:])  # the search left out
+    except LabError as error:
+        assert error.code == "knowledge_cascade_confirmation"
+    else:
+        raise AssertionError("a cascade without the search was accepted")
+    assert lab.client.get(f"/api/knowledge/searches/{search_id}").is_success
+    assert lab.client.get(f"/api/knowledge/snapshots/{snapshot_id}").is_success
+
+
 def test_an_interrupted_delete_never_leaves_a_partially_removed_visible_record(lab, monkeypatch):
     from modellab.knowledge.store import KnowledgeStore
 
