@@ -22,7 +22,8 @@ function SavedEvidence({ stage, manifest, run }: { stage: StageId; manifest: Mod
         : splits.includes("train") ? "training text" : undefined;
       const cleaning = data?.cleaning?.length;
       const record = typeof data?.dataset_name === "string" && data.dataset_name ? <>
-        Trained on {data.dataset_name}{cleaning !== undefined ? `, made with ${formatCount(cleaning)} cleaning ${cleaning === 1 ? "step" : "steps"}` : ""}.
+        Trained on {data.dataset_name}{cleaning === undefined ? "" : cleaning === 0 ? ", with no cleaning steps"
+          : `, made with ${formatCount(cleaning)} cleaning ${cleaning === 1 ? "step" : "steps"}`}.
         {fingerprinted ? ` The run recorded a fingerprint of its ${fingerprinted}` : ""}
         {data.sampling === "epochs" ? `${fingerprinted ? ", and" : " The run"} drew its windows in passes over sequences that do not overlap, in a shuffled order.`
           : data.sampling === "random" ? `${fingerprinted ? ", and" : " The run"} drew its windows from random starting points.` : fingerprinted ? "." : ""}{" "}
