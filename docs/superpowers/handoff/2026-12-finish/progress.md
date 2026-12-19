@@ -29,15 +29,33 @@ taken for them are listed below so they can be reversed.
   test, `ngram.spec.ts`: after a saved count model was deleted, focus was on nothing. That
   is a race the slower runner exposed, fixed in the commit after this ledger entry was
   first written (see "Not reviewed" below). The push of f7285703, which has
-  all of this run's code, passed all three jobs (run 50430920928); the only commit after
-  it changes this ledger and the ticket export.
+  all of this run's code, passed all three jobs (run 50430920928). The push after it
+  (7ee5cce2), which changed only this ledger and the ticket export, failed the Web job on
+  one test (run 50432550881): after a document snapshot was deleted from its own address,
+  the Knowledge lab drew the line saying what went twice, once on the page being left
+  and once on the page arrived at, and the test held the first while focus was on the
+  second. Fixed in the commit after it (see "Not reviewed" below).
 - **Last full gate runs on the owner's Mac, 19 December 2026, at fc5efe27:**
-  server 6,739 passed, 38 skipped (4 minutes 36 seconds); web 2,939 passed in 239 files,
+  server 6,739 passed, 38 skipped (4 minutes 36 seconds); web 2,939 passed in 239 files
+  (2,940 with the N-gram focus test added after that run),
   typecheck and build passed; end to end 191 tests, 181 passed and 10 skipped without
   optional prerequisites (9.4 minutes); examples 610 passed, 9 skipped. `scripts/relock.py --check` reports every lock unchanged; GPT-2 product
   identity `672f2ad3…`. No source-locked file was edited in this run.
-- **Deployed:** nothing. No agent touched the owner's lab on port 8321, the try-out copy
-  on 8399 or the owner's `data/`. Both still run the build they had before this run.
+- **Deployed:** the owner's lab on port 8321 runs commit bb7fef28 since 19 December
+  2026, restarted by the coordinator after the owner said the old one could be stopped.
+  The old one had run since 7 December from a copy under `/private/tmp`; macOS had
+  since cleared that folder, so it answered every page with "The web app has not been
+  built yet". Nothing was running in it (seven runs, all finished or stopped). The new
+  one runs from a copy of the commit in `~/.modellab-owner-lab/bb7fef286048`, outside the
+  temporary area, started by `~/.modellab-owner-lab/start.sh bb7fef286048` with the old
+  lab's settings (local network on 192.168.1.232, no access token, the coding runner,
+  the owner's real `data/`); its output is in `~/.modellab-owner-lab/lab.log`. After the
+  restart the page and its script load, the same seven runs are listed and nothing is
+  busy. Four of the old settings name folders under `/private/tmp` that are gone (the
+  Qwen3 pilot's model, the MiniLM reader's files, the MiniLM export's worker and its
+  selection file); they were kept as they were, so those optional features say what is
+  missing. No agent wrote to the owner's `data/` beyond what the lab does when it
+  starts. The try-out copy on 8399 is not running and was not started.
 - **Courses:** 128 steps; 95 hands-on and 33 text with a quiz (31 and 4, 30 and 11, 34
   and 18), recounted from `web/src/content/courses/` by the builder, the reviewer and
   the documents agent. Each remaining text step has a recorded reason in the courses
@@ -88,7 +106,10 @@ in the repository; the counts and what was left are in `docs/CURRENT-STATE.md`,
   deletion (`NgramLab.tsx`: the saved-model choice takes focus once the deleted model
   has left the screen, not on the next frame). That last fix could not be made to fail
   first in the unit harness, which redraws in one step; the end-to-end spec passed three
-  times on the Mac after it. 055cf70b (Outpost chat no longer asks for a deleted case set) was
+  times on the Mac after it. Last, the Knowledge lab's line after a deletion
+  (`KnowledgeScreen.tsx`: on leaving a deleted copy's own address the line is drawn
+  once, by the page arrived at; the test, which now counts the lines drawn, failed
+  first with two). 055cf70b (Outpost chat no longer asks for a deleted case set) was
   read by the data-screens reviewer, who kept it in place of the branch's own fix.
 - **Every reviewer's own fix commits** (the "Second review" column above). Each was
   written test-first and its tests pass, but no third agent read them.
@@ -144,8 +165,11 @@ in the repository; the counts and what was left are in `docs/CURRENT-STATE.md`,
 
 Items 1 to 8 of the list of 7 December below still stand. Added by this run:
 
-9. **Update the lab on port 8321 and the try-out copy on 8399 to this build.** Not done:
-   the rule is not to touch either.
+9. **The try-out copy on 8399.** The lab on 8321 was updated on 19 December (see
+   "Deployed" above). The try-out copy is not running; say if it is wanted again. Also
+   for the owner: the Qwen3 pilot's model and the MiniLM reader and export files were
+   under `/private/tmp` and macOS has cleared them, so they need fetching again, to a
+   folder that is kept, before those optional features work.
 10. **Try checkpoint retention on a copy:** `PORT=18330 scripts/retention-tryout.sh`,
     then the guide's steps. The retention tickets (lab-g3c.11.2, .3, .8, .9) ask for the
     owner's fresh authorisation and for tests on real storage (a drive unplugged, a full
