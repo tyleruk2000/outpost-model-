@@ -1,29 +1,26 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "../../api/client";
 import type { Token, TokeniserType } from "../../api/types";
-import { visibleText } from "../../components/TokenStrip";
+import { pieceName } from "../learning/TrainingExample";
 import { BUSY_RETRY_DELAYS_MS } from "../microscope/useSavedObservations";
 import type { Piece } from "../microscope/prompt/promptApi";
 
-/** A candidate's name: words for a piece that has no visible text, the piece itself otherwise. */
+/** A candidate's name, as the shared `pieceName` says it; `literal` marks quoted piece text. */
 export type CandidateName = { text: string; literal: boolean };
 
-/** The words for a space, a line break, a tab and the unknown token, as the Tiny update story says them. */
-export function candidateName(text: string, type: TokeniserType): CandidateName {
-  if (text === " ") return { text: "space", literal: false };
-  if (text === "\n") return { text: "line break", literal: false };
-  if (text === "\t") return { text: "tab", literal: false };
-  // A byte-pair token holding part of a character decodes as the replacement character;
-  // in a character or whole-word vocabulary that character is the unknown token.
-  if (text === "�") return { text: type === "bpe" ? "part of a character" : "unknown token", literal: false };
-  return { text: visibleText(text) || "∅", literal: true };
+/** A window piece carries its kind, which settles unknown and part-character pieces exactly. */
+export function windowPieceName(piece: Piece): CandidateName {
+  const text = pieceName(piece);
+  return { text, literal: text.startsWith("\"") };
 }
 
-/** A window piece carries its kind, which settles unknown and part-character pieces exactly. */
-export function windowPieceName(piece: Piece, type: TokeniserType): CandidateName {
-  if (piece.kind === "unknown") return { text: "unknown token", literal: false };
-  if (piece.kind === "partial_utf8") return { text: "part of a character", literal: false };
-  return candidateName(piece.text, type);
+/**
+ * A vocabulary entry has only its text. A byte-pair token holding part of a character decodes
+ * as the replacement character; in a character or whole-word vocabulary that is the unknown token.
+ */
+export function candidateName(id: number, text: string, type: TokeniserType): CandidateName {
+  const kind = text === "�" ? (type === "bpe" ? "partial_utf8" : "unknown") : "piece";
+  return windowPieceName({ id, text, kind, bytes_hex: null });
 }
 
 export type LessonVocabulary =
@@ -72,8 +69,8 @@ export function candidateNamer(pieces: readonly Piece[], vocabulary: LessonVocab
   const known = new Map(pieces.map(piece => [piece.id, piece]));
   return (id: number): CandidateName | undefined => {
     const piece = known.get(id);
-    if (piece) return windowPieceName(piece, type);
+    if (piece) return windowPieceName(piece);
     const text = vocabulary.status === "named" ? vocabulary.text[id] : undefined;
-    return text === undefined ? undefined : candidateName(text, type);
+    return text === undefined ? undefined : candidateName(id, text, type);
   };
 }

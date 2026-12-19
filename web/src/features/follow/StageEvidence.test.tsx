@@ -246,7 +246,7 @@ it.each([10, 11])("stage %s names every candidate, outside the window too, from 
   // A recorded capture carries no pieces of its own: only the window's rows (a, space) are known.
   render(evidence({ ...lesson, stage, position: 1, capture: lastPositionCapture(2) }));
   const table = await screen.findByRole("table", { name: stage === 10 ? "Raw output scores" : "Next-token probabilities" });
-  expect(await within(table).findByRole("row", { name: /^ID 4 z/ })).toBeInTheDocument();
+  expect(await within(table).findByRole("row", { name: /^ID 4 "z"/ })).toBeInTheDocument();
   expect(within(table).getByRole("row", { name: /^ID 3 line break/ })).toBeInTheDocument();
   expect(within(table).getByRole("row", { name: /^ID 0 unknown token/ })).toBeInTheDocument();
   expect(within(table).getByRole("row", { name: /^ID 2 space/ })).toBeInTheDocument();
@@ -259,7 +259,7 @@ it("stage 16 names the candidates before and after the update from the verified 
   fakeFetch({ [vocabularyUrl]: { body: savedVocabulary } });
   render(evidence({ ...lesson, stage: 16, position: 1, capture: lastPositionCapture(2) }));
   const table = screen.getByRole("table", { name: "Chances for the same input before and after the update" });
-  expect(await within(table).findByRole("row", { name: /^ID 4 z/ })).toBeInTheDocument();
+  expect(await within(table).findByRole("row", { name: /^ID 4 "z"/ })).toBeInTheDocument();
   expect(within(table).getByRole("row", { name: /^ID 3 line break/ })).toBeInTheDocument();
 });
 
@@ -279,7 +279,7 @@ it("waits and reads the vocabulary again while it is refused as busy, and says w
     : { body: savedVocabulary } });
   const { unmount } = render(evidence({ ...lesson, stage: 10, position: 1, capture: lastPositionCapture(2) }));
   const table = screen.getByRole("table", { name: "Raw output scores" });
-  expect(await within(table).findByRole("row", { name: /^ID 4 z/ }, { timeout: 4_000 })).toBeInTheDocument();
+  expect(await within(table).findByRole("row", { name: /^ID 4 "z"/ }, { timeout: 4_000 })).toBeInTheDocument();
   expect(reads).toBe(3);
   unmount();
   client = testQueryClient();
@@ -301,13 +301,13 @@ it("carries the selected example's own pieces and IDs through the early stages",
     recorded_text_sha256: "t", split_text_match: true, stream_ids_sha256: null };
   const first = flow({ ...lesson, stage: 0, targets: { ...lesson.targets, dataset } });
   expect(first.input).toContain("“Review hen story” (29cdd6)");
-  expect(first.output).toContain("“a␣a”, 4 tokens into the training split");
-  expect(flow({ ...lesson, stage: 1 }).output).toContain("Training split of 10 tokens; this window starts 4 tokens in");
+  expect(first.output).toContain("“a␣a”; this window starts 4 tokens into the training split");
+  expect(flow({ ...lesson, stage: 1 }).output).toContain("Training split of 10 tokens; this window starts 4 tokens into the training split");
   expect(flow({ ...lesson, stage: 2 }).output).toContain("5 entries; this window uses 2 of them");
   const ids = flow({ ...lesson, stage: 3 });
-  expect(ids.input).toContain("“a” space “a”");
+  expect(ids.input).toContain('"a" space "a"');
   expect(ids.output).toContain("1, 2, 1 (3 IDs)");
-  expect(flow({ ...lesson, stage: 4 }).output).toContain("2 questions; position 0: ID 1 (“a”) → expected ID 2 (space)");
+  expect(flow({ ...lesson, stage: 4 }).output).toContain('2 questions; position 0: ID 1 ("a") → expected ID 2 (space)');
   expect(flow({ ...lesson, stage: 5 }).output).toContain("1,928 parameters, saved at step 0");
 });
 

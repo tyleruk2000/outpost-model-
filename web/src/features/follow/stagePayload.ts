@@ -1,10 +1,10 @@
 import { formatValue } from "../../components/chart";
-import { formatCount, formatProbability } from "../../components/format";
+import { formatCount, formatProbability, windowStart } from "../../components/format";
 import { partNumber } from "../../components/partNumbers";
 import { visibleText } from "../../components/TokenStrip";
 import { typeLabel } from "../tokenisers/queries";
 import type { Piece } from "../microscope/prompt/promptApi";
-import { windowPieceName } from "./candidates";
+import { pieceName } from "../learning/TrainingExample";
 import type { Lesson } from "./session";
 
 /**
@@ -21,11 +21,9 @@ const CAPTURE = "Capture one isolated update to record it";
 const shown = (text: string): Payload => ({ text });
 const missing = (why: string): Payload => ({ missing: why });
 
-/** A piece as it reads in a sentence: literal text in quotes, a space or line break in words. */
-function said(piece: Piece | undefined, type: Lesson["targets"]["tokeniser"]["type"]) {
-  if (!piece) return "";
-  const name = windowPieceName(piece, type);
-  return name.literal ? `“${name.text}”` : name.text;
+/** A piece as it reads in a sentence, in the shared `pieceName` words: quoted text, or a space or line break in words. */
+function said(piece: Piece | undefined) {
+  return piece ? pieceName(piece) : "";
 }
 
 /** The first few numbers of a vector, with how many there are in all. */
@@ -54,9 +52,9 @@ export function stagePayload(lesson: Lesson, stage: number, datasetName?: string
   const prediction = record?.prediction ?? (evaluation ? { ...evaluation, target: targetId, target_probability: evaluation.probabilities[targetId]! } : undefined);
   const dataset = targets.dataset ? `${datasetName ? `“${datasetName}”` : "Dataset"} (${targets.dataset.id.slice(0, 6)})` : "Dataset identity unavailable";
   const start = row.stream_start;
-  const token = `ID ${formatCount(inputId)} (${said(piece, type)})`;
-  const expected = `ID ${formatCount(targetId)} (${said(answer, type)})`;
-  const where = start == null ? "" : `, ${formatCount(start)} tokens into the training split`;
+  const token = `ID ${formatCount(inputId)} (${said(piece)})`;
+  const expected = `ID ${formatCount(targetId)} (${said(answer)})`;
+  const where = start == null ? "" : `; ${windowStart(start)}`;
   switch (stage) {
     case 0: return {
       input: shown(dataset),
@@ -68,7 +66,7 @@ export function stagePayload(lesson: Lesson, stage: number, datasetName?: string
       operation: "Split into practice text and held-back text",
       output: shown(targets.stream_tokens == null || start == null
         ? `Training split; ${row.batch_row == null ? "this window" : `batch row ${partNumber(row.batch_row)}`} comes from it`
-        : `Training split of ${formatCount(targets.stream_tokens)} tokens; this window starts ${formatCount(start)} tokens in`),
+        : `Training split of ${formatCount(targets.stream_tokens)} tokens; ${windowStart(start)}`),
     };
     case 2: return {
       input: shown(`Saved ${typeLabel(type).toLowerCase()} tokeniser (${targets.tokeniser.id.slice(0, 6)})`),
@@ -78,7 +76,7 @@ export function stagePayload(lesson: Lesson, stage: number, datasetName?: string
     case 3: {
       const first = row.pieces.slice(0, 4);
       return {
-        input: shown(first.map(entry => said(entry, type)).join(" ") + (row.pieces.length > 4 ? " …" : "")),
+        input: shown(first.map(entry => said(entry)).join(" ") + (row.pieces.length > 4 ? " …" : "")),
         operation: "Look up each piece in the saved vocabulary",
         output: shown(`${first.map(entry => entry.id).join(", ")}${row.ids.length > 4 ? ", …" : ""} (${formatCount(row.ids.length)} IDs)`),
       };
@@ -176,7 +174,7 @@ export function stagePayload(lesson: Lesson, stage: number, datasetName?: string
       return {
         input: shown(`${formatCount(row.inputs.length)} input IDs, saved step ${formatCount(model.step)}`),
         operation: "Choose the highest-chance piece, append it, repeat",
-        output: steps ? shown(steps.map(decision => said(decision.token, type)).join(" then ")) : missing("Choose Generate three pieces to fill this in"),
+        output: steps ? shown(steps.map(decision => said(decision.token)).join(" then ")) : missing("Choose Generate three pieces to fill this in"),
       };
     }
   }
