@@ -1404,6 +1404,7 @@ Notes:
 | Score at every step | `features/runs/TimelineViews.tsx:220` | sets the passage → surprise request (`timelineHelpers.ts:325`) | Y (`TimelineViews.tsx:236`) | – | No | |
 | Use the training text's opening | `features/runs/TimelineViews.tsx:224` | resets the passage to the preview and scores it | Y | – | No | |
 | Read the map again with a new reference | `features/runs/Timeline.tsx:373` | resets cached frames and refetches `GET …/timeline/vocab-map` (`Timeline.tsx:362-364`, `routes.py:293`) | P (`Timeline.tsx:371`) | – | No | recomputes, not excluded |
+| Follow the next-token chances | `features/runs/TimelineChances.tsx` `ChancesPanel` | reads `POST …/timeline/chances` for the attention prompt: the last step chooses five candidates, then the same IDs at every covered step, 12 a request (`TimelineChances.tsx` `chancesSource`, `inspect/timeline.py` `chances`) | Y (section lede) | – | No | read only when asked; added 19 December 2026, not in the 5 December walk |
 | Read the timeline again | `features/runs/Timeline.tsx:401` | rereads the run's step list (`readSteps(true)`) | P | – | No | |
 | Read the new steps / Read the updated steps | `features/runs/Timeline.tsx:414` | adopts the changed step list (`readSteps(false)`) | Y (`:406-410`) | – | No | |
 
