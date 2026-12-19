@@ -234,7 +234,8 @@ text with a quiz (from 29 and 6), course 2 30 and 11 (unchanged), course 3 34 an
   shown on a real weight in the next step; *using is not training* and *the training loss's
   scope* are definitions; *the evaluation's fixed windows* is a design reason; *what descent
   did* sums up the lesson; *same tokeniser* and *parent unchanged* are rules of how the lab
-  fine-tunes; the build's last two read the person's tree as a measurement.
+  fine-tunes; *what the numbers show* says what the held-back losses of the tree the build
+  has just measured can and cannot tell, and *done* is the build's summary check.
 - Course 3: *why “Model:”*, *who turns roles into text*, *who writes a system prompt*,
   *weights or input*, *what search by meaning compares*, *what the answering model gets* and
   *who presses the button* are definitions the steps around them show live; *repeats* is a
