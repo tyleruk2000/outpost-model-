@@ -45,3 +45,13 @@ def test_a_short_question_and_passage_fit_the_newest_window():
     passage = {"id": "b" * 32, "text": "Learn where the stopcock is."}
     arm = _arm("with_passages", "Stopcock?", [passage], ready(), 64, 16, "take_suffix")
     assert arm["first_window_chunk_ids"] == ["b" * 32]
+
+
+def test_a_passage_left_out_for_the_reply_budget_is_not_refused_as_outside_a_window():
+    # Keep input through output reads the whole input, so it has no first window to fall
+    # outside: the arm comes back with no passage and the comparison refuses it as one that
+    # cannot fit with the reply (native.py build, knowledge_no_evidence_fits).
+    # The instructions, question and labels with a 16-token reply need 99 of the 100 tokens.
+    arm = _arm("with_passages", "Where is the stopcock?", [PASSAGE], ready(), 100, 16, "require_fit")
+    assert arm["included_chunk_ids"] == []
+    assert arm["omitted_chunks"] == [{"chunk_id": PASSAGE["id"], "reason": "context_budget"}]

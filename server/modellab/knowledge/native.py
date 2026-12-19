@@ -60,7 +60,9 @@ def _arm(name, question, chunks, ready, capacity, output, policy):
         passage_windows.append({"chunk_id": segment["chunk_id"], "token_start": first, "token_end": last,
                                 "first_window": visibility})
     full = [p["chunk_id"] for p in passage_windows if p["first_window"] == "full"]
-    if chunks and not full:
+    # Only a passage that was sent can lie outside the window. With Keep input through output a
+    # passage left out for the reply budget is refused by the caller as one that cannot fit.
+    if accepted and not full:
         detail = ""
         if passage_windows:
             # Tokens after the last passage (question and answer labels), and the smallest passage with its label.
@@ -121,7 +123,12 @@ def _prepare(manifest, frozen, model, question, chunks, settings, policy, mode, 
                 and error.code in {"knowledge_context_small", "knowledge_no_evidence_fits"}):
             raise
         changed_from, policy = policy, "take_suffix"
-        arms, estimated = build(output)
+        try:
+            arms, estimated = build(output)
+        except LabError as second:
+            # The person never chose Keep newest tokens when full, so say it was tried.
+            raise LabError(second.code, f"Keep input through output could not fit, so the lab tried Keep newest tokens "
+                           f"when full. {second.message}", second.hint, status=second.status) from second
     lowered_from = None
     if settings.max_new_tokens is None and estimated > MAX_WORK_MACS and output > 1:
         # The default (a quarter of the context) is a convenience, not a request: a Tiny
