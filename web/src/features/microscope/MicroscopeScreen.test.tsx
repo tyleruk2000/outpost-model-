@@ -1118,6 +1118,37 @@ it.each(["timeline", "dropdown"])("carries the exact prompt through the %s witho
   } });
 });
 
+it("keeps the typed prompt and its retained IDs when a comparison is chosen and cleared", async () => {
+  const user = userEvent.setup();
+  const requests: { input: { kind: string; ids?: number[] }; comparison?: { step: number } | null }[] = [];
+  setup(`${route}&step=3&view=prompt`, [run()], undefined, {
+    "POST /api/model-prompt/observe": init => {
+      const request = JSON.parse(String(init?.body));
+      requests.push(request);
+      const source = saved(request.primary.step);
+      const pieces = ["x", "y"].map((text, id) => ({ text, id, kind: "piece", bytes_hex: null }));
+      return { body: { version: 1, mode: "cpu_eval_uncached", dtype: "float32", input: { kind: request.input.kind,
+        ids: [0, 1], pieces, total: 2, first: 0, position: 1, absolute_position: 1, inspector_crop: 0 },
+        primary: { source, embedding: { token: [source.step], position: null, combined: [source.step] }, evidence: {
+          kind: "attention", layer: 0, head: 0, weights: [[1, 0], [0.25, 0.75]], visible_counts: [1, 2], row_sums: [1, 1],
+        } }, comparison: null, candidates: null } };
+    },
+  });
+  const what = await screen.findByRole("combobox", { name: "What to inspect" });
+  await user.selectOptions(what, "attention");
+  fireEvent.change(screen.getByRole("textbox", { name: "Text for the model" }), { target: { value: "xy" } });
+  await user.click(screen.getByRole("button", { name: "Follow the input" }));
+  await screen.findByRole("table", { name: "Saved step attention percentages" });
+  await user.selectOptions(screen.getByRole("combobox", { name: "Compare with" }), "0");
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "Text for the model" })).toHaveValue("xy"));
+  expect(requests).toHaveLength(1);
+  await user.click(screen.getByRole("button", { name: "Follow the input" }));
+  await waitFor(() => expect(requests).toHaveLength(2));
+  expect(requests[1]).toMatchObject({ input: { kind: "ids", ids: [0, 1] } });
+  await user.selectOptions(screen.getByRole("combobox", { name: "Compare with" }), "");
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "Text for the model" })).toHaveValue("xy"));
+});
+
 it("drops a timeline input when the destination has a different frozen vocabulary", async () => {
   const user = userEvent.setup();
   const { fetch } = setup(`${route}&step=3&view=prompt`, [run()], init => {
