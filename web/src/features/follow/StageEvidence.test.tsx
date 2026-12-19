@@ -255,6 +255,16 @@ it.each([10, 11])("stage %s names every candidate, outside the window too, from 
   expect(read).toHaveBeenCalledTimes(1);
 });
 
+it("reads no vocabulary when the calculated prediction already names every candidate shown", async () => {
+  const read = fakeFetch({ [vocabularyUrl]: { body: savedVocabulary } });
+  // A calculated prediction carries the pieces of its top candidates, so nothing needs the vocabulary.
+  render(evidence({ ...lesson, stage: 11, position: 0, prompt: promptAt(0) }));
+  const table = await screen.findByRole("table", { name: "Next-token probabilities" });
+  expect(within(table).getByRole("row", { name: /^ID 4 "z"/ })).toBeInTheDocument();
+  await new Promise(resolve => setTimeout(resolve, 50));
+  expect(read.mock.calls.filter(([url]) => String(url).includes("/vocab"))).toHaveLength(0);
+});
+
 it("stage 16 names the candidates before and after the update from the verified vocabulary", async () => {
   fakeFetch({ [vocabularyUrl]: { body: savedVocabulary } });
   render(evidence({ ...lesson, stage: 16, position: 1, capture: lastPositionCapture(2) }));

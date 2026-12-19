@@ -104,15 +104,18 @@ export function PredictionReadout({ lesson, logits }: { lesson: Lesson; logits: 
   const observed = lesson.prompt?.primary.evidence;
   const evaluation = observed?.kind === "prediction" ? observed : undefined;
   const values = recorded?.prediction ?? evaluation;
-  const vocabulary = useLessonVocabulary(lesson.targets.tokeniser, !!values);
-  if (!values) return <p>Calculate a prediction or capture an update to see the actual scores here.</p>;
   const row = lesson.targets.rows[lesson.row]!;
+  const known = [...row.pieces, ...(evaluation?.top ?? [])];
   const target = recorded?.prediction.target ?? row.targets[lesson.position];
-  const name = candidateNamer([...row.pieces, ...(evaluation?.top ?? [])], vocabulary, lesson.targets.tokeniser.type);
-  const entries = values.logits.map((score, id) => ({ id, score, chance: values.probabilities[id]! }));
+  const entries = values ? values.logits.map((score, id) => ({ id, score, chance: values.probabilities[id]! })) : [];
   const ranking = [...entries].sort((a, b) => logits ? b.score - a.score || a.id - b.id : b.chance - a.chance || a.id - b.id);
   const shown = ranking.slice(0, 8);
   if (target !== undefined && entries[target] && !shown.some(entry => entry.id === target)) shown.push(entries[target]);
+  // The whole vocabulary is read only when a candidate shown is named by neither the window nor the prediction.
+  const needsVocabulary = shown.some(entry => !known.some(piece => piece.id === entry.id));
+  const vocabulary = useLessonVocabulary(lesson.targets.tokeniser, needsVocabulary);
+  if (!values) return <p>Calculate a prediction or capture an update to see the actual scores here.</p>;
+  const name = candidateNamer(known, vocabulary, lesson.targets.tokeniser.type);
   const limit = Math.max(...shown.map(entry => logits ? Math.abs(entry.score) : entry.chance)) || 1;
   const caption = logits ? "Raw output scores" : "Next-token probabilities";
   return <div className="follow-prediction">
