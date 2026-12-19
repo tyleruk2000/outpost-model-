@@ -228,8 +228,10 @@ function LabLayout() {
         <Link className="brand" to="/">
           Model lab
         </Link>
+        {/* One short word keeps the lab's name, this button and the theme switch on one row at 390 px;
+            the name says all it unfolds. */}
         <button type="button" className="shell__status-toggle" aria-expanded={statusOpen} aria-controls="shell-status"
-          onClick={() => setStatusOpen(open => !open)}>Computer and device</button>
+          aria-label="Computer and device" onClick={() => setStatusOpen(open => !open)}>Device</button>
         <div className="shell__status" id="shell-status" data-open={statusOpen ? "true" : "false"}>
           {system.data?.machine && <span className="header-item" title="The name of the computer this lab runs on">
             <span className="header-item__label">Computer</span>

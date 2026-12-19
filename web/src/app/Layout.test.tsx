@@ -228,6 +228,9 @@ describe("Layout", () => {
     await screen.findByText("mps");
     const header = screen.getByRole("banner");
     const toggle = within(header).getByRole("button", { name: "Computer and device" });
+    // One short visible word, so the lab's name, this button and the theme switch share one row
+    // at 390 px (measured: the longer words pushed the theme switch to a second row, 103 px tall).
+    expect(toggle).toHaveTextContent(/^Device$/);
     const status = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
     expect(status).not.toBeNull();
     expect(status).toContainElement(screen.getByText("learning-machine"));
