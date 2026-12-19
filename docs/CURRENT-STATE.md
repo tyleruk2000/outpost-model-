@@ -302,7 +302,7 @@ the code and its tests, not seen.
 | Learning rate and batch size | Train fields with their help; **Learning-rate schedule, calculated from these settings** before Start; guided experiments; Runs learning-rate chart | The learning rate recorded at every step; the preview is calculated by the same `lr_at` the run uses | No guided experiment changes the batch size alone | Yes, beginner review (schedule chart) |
 | Generated text as the model learns | Runs, samples at each evaluation | One sample per evaluation from a fixed seed | — | Finished run page: yes; samples not named in the review report |
 
-On 18 and 19 December two teaching reviews walked screens state by state on a lab of
+On 18 and 19 December three teaching reviews walked screens state by state on a lab of
 their own and checked the text against the code, each followed by a second agent's
 review (records in the ledger):
 
@@ -333,6 +333,43 @@ review (records in the ledger):
   comparison is not asked for again. Where the text means the one id a tokeniser gives to
   anything outside its vocabulary it says "unknown token", the glossary's term, except
   the Character tokeniser's "Unknown character".
+- **Model-inspection screens** (run page, Timeline, Microscope, Explore, Chat, Train,
+  Runs): 25 states observed, 16 met as found; the findings were fixed in two passes and reviewed
+  by a second agent on 19 December. Not reached: a queued run on screen, a failed run,
+  low disk, a run on an offline named location, and a run whose tokeniser was deleted.
+  - The run's timeline has a **Next-token chances** panel
+    (`POST /api/runs/{id}/timeline/chances`): for the timeline's prompt, the five
+    likeliest tokens at the last step read, and those same IDs' chances at every saved
+    step read, each from a softmax over the whole vocabulary, with "Every other token"
+    for the rest. It reads only when asked, names missing and unreadable steps and
+    refuses a repeated candidate. The reviewer's hand softmax matched it to four decimal
+    places at three steps, and it took about 1.5 seconds per 12 steps on the Medium
+    preset, as the attention timeline does. The timeline also has its own diagram.
+  - Saves the run recorded whose files are gone (snapshots deleted, files removed by a
+    saved-file limit or by hand) are labelled on the run page's checkpoint list, the
+    timeline and the Microscope's step slider, from the run's own records (`saved` in
+    the metrics route). The words cannot tell "removed on purpose" from "missing",
+    because no record is kept per step; archived runs show no such labels.
+  - Microscope: the debugger puts the action first, and the replay first once a capture
+    is ready (with the Datasets and Knowledge layouts above, this finishes the dense
+    screens item of `lab-12e`); choosing or clearing **Compare with** keeps the typed
+    prompt and its token IDs; an embedding map stays drawn after the lab's two-minute
+    expiry for public saves and is dropped for a private model; the Saved text stage
+    names the recorded dataset, its cleaning steps and splits; heatmap legends print
+    short values.
+  - Chat's **Read the input** names the last input token, counts the IDs that are the
+    unknown token and, for a character tokeniser, lists the characters its training
+    text never contained, so the "You:" and "Model:" labels can reach a character model
+    as the unknown token. Explore shows a panel's teaching texts as tabs after the
+    panel's own content. The run page explains Pause, Resume and Stop only while the
+    run can use them, stacks its saved-step links at 390 px and says what it is for;
+    the journey cards on Train, Runs, Explore and Chat say what each step passes on.
+  - Left: the timeline scrubber's help does not mention the chances; when the last
+    step read is unreadable the chances panel shows an error rather than choosing
+    another step; the debugger no longer says "Indices start at 0". For the training
+    visualiser epic (`lab-g3c`) the view of the same candidates across saved steps now
+    exists; README screenshots from a real fixture and the owner's feedback on whether
+    it is understood are still outstanding.
 
 ## What is left
 
@@ -535,4 +572,6 @@ review (records in the ledger):
   either: continuing a Tiny model, running or debugging in the Coding laboratory (its
   Docker image), a download's detail, the recorder's Prepare, GPT-2 before activation,
   Settings' short test, the access page and signing out, web and Hub sources fetched live,
-  a dataset caught while building and the whole saved-text viewer.
+  a dataset caught while building, the whole saved-text viewer, a queued or failed run
+  on screen, low disk, a run on an offline named location and a run whose tokeniser was
+  deleted.
