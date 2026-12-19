@@ -38,7 +38,7 @@ above explains the sequence of operations rather than measuring their sizes.
 | What you want to inspect | Where to look | What it tells you |
 | --- | --- | --- |
 | The conversation the app assembled | Exact script in Chat's context reading | Includes text that might be too old to fit. |
-| The text pieces available for the prediction | Context window and token IDs | Which earlier pieces were kept, which were dropped, and the new token written afterwards. |
+| The text tokens available for the prediction | Context window and token IDs | Which earlier tokens were kept, which were dropped, and the new token written afterwards. |
 | Your notes supplied with a question | **Preview model input** in [Knowledge](http://localhost:8321/knowledge) | The selected passages included in a proposed request. Previewing does not generate an answer. |
 | What the model learned earlier | Saved weights in [Model microscope](http://localhost:8321/microscope) | A different kind of evidence: learned numbers, not a list of messages. |
 

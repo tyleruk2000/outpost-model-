@@ -164,7 +164,7 @@ PY
 ```
 
 The row is selected by its ID, not by assuming it means a word. Look that ID up
-in the run's frozen vocabulary to identify its piece. The programme prints only
+in the run's frozen vocabulary to identify its token. The programme prints only
 four coordinates, and makes no claim that they represent the whole model.
 
 Stop the practice server when finished. The exported JSON is a record of the

@@ -54,7 +54,7 @@ the screen selects the prompt and explains why. Use the training opening,
 the prompt or **Score this text** for a passage of your own. Select a high
 bar and read its actual token, probability, rank and the model’s first guess.
 Change the prefix while keeping the ending intact, then score again. Did the
-tokeniser keep the same pieces at the end? If it did, how did the changed
+tokeniser keep the same tokens at the end? If it did, how did the changed
 context affect the same target?
 
 ![Measured surprise after the first token of a short passage, with the mean and uniform reference marked.](../screenshots/surprise-desktop.png)

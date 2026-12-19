@@ -6,7 +6,7 @@ a saved GPT. It answers a question that a weight grid alone cannot answer:
 
 The model does not receive a document as a new row in its weights. Training
 prepares short input sequences, predicts what comes next, checks those predictions
-against the real next pieces and changes the weights. First follow the
+against the real next tokens and changes the weights. First follow the
 [visual explanation of input and target rows](concepts/one-training-step.md#where-the-expected-next-piece-comes-from).
 
 ```mermaid
@@ -120,7 +120,7 @@ PY
 ```
 
 **What to look for:** each target row starts one token later than its input row.
-The final target comes from the extra piece after the input window. The same
+The final target comes from the extra token after the input window. The same
 shift appears in the validation window, even though validation does not train.
 A row of IDs is not a row of weights. Each ID selects a token embedding row when
 the model processes the batch.

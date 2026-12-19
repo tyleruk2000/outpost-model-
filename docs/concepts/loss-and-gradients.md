@@ -11,7 +11,7 @@ Uncover the **t** and look at the chance it gave the letter that actually follow
 
 Giving the actual letter a 100% chance would earn zero penalty. **Loss** is the
 average penalty for many guesses. It measures how much chance the model gave the
-next pieces of the supplied text. To check whether a generated answer is true,
+next tokens of the supplied text. To check whether a generated answer is true,
 you would need to check its claims separately.
 
 ## The idea

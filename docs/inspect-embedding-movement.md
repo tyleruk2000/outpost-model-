@@ -107,7 +107,7 @@ inspectable separately.
 
 ## Explore one point
 
-Select a token by its text or ID. Check its exact piece, including raw bytes for
+Select a token by its text or ID. Check its exact token, including raw bytes for
 an incomplete UTF-8 fragment. Inspect the vector in two saved frames and the
 neighbours measured using **cosine similarity in the original dimensions**.
 The neighbour calculation does not use distances in the drawn map.

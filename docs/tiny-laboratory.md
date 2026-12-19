@@ -12,7 +12,7 @@ Choose the authored red-hen text or your own ready dataset and matching
 tokeniser. The authored recipe offers **Character** and **Whole-word**. Its
 first line, including the line break, takes 28 character tokens or 15 whole-word
 tokens. Each known word takes one position with Whole-word, and spaces,
-punctuation and line breaks take separate positions. Text pieces outside
+punctuation and line breaks take separate positions. Text tokens outside
 its saved vocabulary use ID 0 and decode as `�`. An existing run continues to
 use the tokeniser saved with it.
 
@@ -36,8 +36,8 @@ flowchart LR
     F --> G[Replay or continue deliberately]
 ```
 
-The same source pieces become both practice inputs and expected answers: the
-answer for each position is the next piece in the text. To try Whole-word
+The same source tokens become both practice inputs and expected answers: the
+answer for each position is the next token in the text. To try Whole-word
 on your own text, make a tokeniser in **Tokenisers** with a maximum vocabulary
 size of 128 or less, then select it here. Tiny accepts ready tokenisers with up
 to 128 entries. Byte-pair starts with 256 byte entries and is available in
@@ -51,7 +51,7 @@ the capture is ready. Replay does not run the update again. Follow the input/tar
 gradients, AdamW arithmetic and changed weights.
 
 The first reading shows what the selected position practised: its expected next
-piece, the model's guesses before and after this update, and an actual changed
+token, the model's guesses before and after this update, and an actual changed
 weight. A starting or checkpoint-only save instead shows a stored weight and
 **Read the saved weight table**. Without a capture, that save cannot show the
 temporary calculations from the historical update.
@@ -64,7 +64,7 @@ not mean that the model's weights stayed unchanged.
 
 | Value | What it is | What changes it? |
 | --- | --- | --- |
-| Token ID | Address of a saved vocabulary entry | Choosing a different piece; not model training |
+| Token ID | Address of a saved vocabulary entry | Choosing a different token; not model training |
 | Parameter | A stored adjustable number | Initialisation creates it; the optimiser updates it |
 | Activation | A temporary result while processing this input | Inputs and current weights determine it |
 | Gradient | Local sensitivity of loss to a parameter | Backpropagation calculates it |
@@ -170,19 +170,19 @@ all eighteen stages, use [Follow one example](follow-one-example.md).
 
 Start with **What did the model practise, and what changed?** Select a piece of
 text. The six cards keep that position fixed: the prefix it could see, the next
-piece supplied by the dataset, the probability before learning, its loss, an
+token supplied by the dataset, the probability before learning, its loss, an
 example of a changed weight and the probability after learning. The update uses
 all positions in the training window. The displayed weight is one example of a
 change, not an explanation of the whole prediction. An individual prediction can
 get worse while the mean loss improves.
 
 New captures include text decoded by the saved tokeniser from the input IDs and
-the final target ID. Older captures still show their recorded token pieces; the
-app does not join those pieces and claim that this is faithful decoded text.
+the final target ID. Older captures still show their recorded tokens; the
+app does not join those tokens and claim that this is faithful decoded text.
 
 **Attention** shows the selected query connected to the input positions, with
 line thickness proportional to the saved attention weight. The table labels both
-axes with actual token pieces and positions. A cross means the saved causal mask
+axes with actual tokens and positions. A cross means the saved causal mask
 blocked that position. Select a cell to change the query and contributing key.
 Open the weighted-sum calculation to inspect a value-vector column, every
 attention proportion, its multiplication and the resulting sum. Attention is an

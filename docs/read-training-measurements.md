@@ -43,7 +43,7 @@ been trained. See [fine-tuning a saved model](fine-tune-your-model.md).
 
 ## Prediction quality: learning from mistakes
 
-Loss measures how much chance the model gave to the expected next piece. Giving
+Loss measures how much chance the model gave to the expected next token. Giving
 the real answer a very small chance costs more than giving it a large chance.
 Training tries to reduce the average cost on practice examples.
 
@@ -74,7 +74,7 @@ uncertainty scale, not a count of words that the model considered or an accuracy
 percentage. Lower is better only for a meaningful matched evaluation.
 
 Changing the tokeniser changes the units: a character token and a multi-letter
-piece are not equal amounts of text. Do not rank two differently tokenised
+token are not equal amounts of text. Do not rank two differently tokenised
 models just by their per-token loss. Encoder contrastive loss is a different
 objective and does not receive GPT perplexity here. Invalid or overflowing
 calculations remain unavailable.

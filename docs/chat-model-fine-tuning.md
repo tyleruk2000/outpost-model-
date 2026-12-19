@@ -67,7 +67,7 @@ authored text and unavailable measurements, not a trained result.
 2. **Chat messages.** The system instruction, passage and question become the
    input. The reference answer supplies the desired reply during training.
 3. **Answer targets.** Explicit preparation runs the original tokeniser and
-   records actual pieces, IDs, message roles and byte sources. Only the answer
+   records actual tokens, IDs, message roles and byte sources. Only the answer
    positions are scored. At target position `j`, the prediction from `j − 1`
    is compared with the target ID. Masked input positions still provide context.
 4. **Adapter update.** The original base weights remain fixed. Small LoRA

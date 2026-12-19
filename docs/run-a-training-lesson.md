@@ -151,7 +151,7 @@ this with your usual lab on `8321`.
 To recreate the comparison in the browser, open the printed run in **Runs**,
 then open **Compare two saved steps**. Choose steps **0** and **24**, enter
 `Water` in **Text to continue**, and choose **Compare saved steps**. Compare
-**Shared input pieces** and **Next-piece chances** with `lesson.json`. The
+**Shared input tokens** and **Next-token chances** with `lesson.json`. The
 client saved its response to that file; the browser makes its own comparison
 request when you press the button.
 

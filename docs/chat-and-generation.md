@@ -34,7 +34,7 @@ sliding window. With learned positions the retained tokens use earlier position
 rows. Even without those rows, dropping a token can change later layers’ inputs.
 
 The **maximum new tokens** setting limits how many tokens one reply may
-write. It counts pieces rather than words. Chat starts at 100, the server's
+write. It counts tokens rather than words. Chat starts at 100, the server's
 default, and the server allows up to 500 (`server/modellab/generation_limits.py`);
 a number outside that stays in the field with a message, and Chat waits. A smaller
 budget can stop a reply even if most of the context window is free. A longer
@@ -52,41 +52,41 @@ decision readings.
 A generated token is read only when another
 prediction uses it. The last generated token in one reply might be included in
 a later turn if it is carried into that turn's script and fits. The server
-carries finished reply IDs where available so it can use exactly the pieces
+carries finished reply IDs where available so it can use exactly the tokens
 the model wrote.
 
 ## Try a temperature experiment
 
 Choose a saved checkpoint in **Chat** and open **Try a temperature experiment**
 below the conversation. Enter one short message and choose the second temperature
-(0.5, 1 or 1.5). Predict whether both replies will start with the same piece, then
+(0.5, 1 or 1.5). Predict whether both replies will start with the same token, then
 choose **Run both replies**. Each fresh request uses just that message, the same
-saved model and tokeniser, seed 0, all candidates and up to 24 new pieces. A
+saved model and tokeniser, seed 0, all candidates and up to 24 new tokens. A
 newline can stop a reply sooner. Ordinary Chat has its own conversation and settings.
 
-The saved model scores each possible next piece. At temperature 0 the highest
-scoring piece is chosen. At a positive temperature the model draws from the
+The saved model scores each possible next token. At temperature 0 the highest
+scoring token is chosen. At a positive temperature the model draws from the
 adjusted chances. Temperature 1 with all candidates leaves the original
 probabilities as they were. Lower positive temperatures favour the strongest
 scores more, while higher temperatures spread the chances more evenly. The
 seed makes the random draw repeatable. [Sampling](concepts/sampling.md)
 
-The two cards show the recorded first pieces and their IDs. Each card's bars
-give the chance of its own chosen piece before and after the settings. The first
-pieces can match even if these chances change. If a later chosen piece differs,
+The two cards show the recorded first tokens and their IDs. Each card's bars
+give the chance of its own chosen token before and after the settings. The first
+tokens can match even if these chances change. If a later chosen token differs,
 it becomes part of its reply's next input if generation continues. From that
 point both the input and the temperature can affect the chances. A byte-pair
-piece can hold part of a character. The server decodes the pieces together for
+token can hold part of a character. The server decodes the tokens together for
 the finished reply.
 
-In the screenshot, the first piece has a **0.7%** original chance but a
+In the screenshot, the first token has a **0.7%** original chance but a
 **100%** chance after the zero-temperature choice rule. This does not mean the
 model learned something or became certain that its answer was correct. It means
-we told the selector to take the highest-scoring piece every time. The saved
+we told the selector to take the highest-scoring token every time. The saved
 weights and the original probabilities have not changed. Training is the separate
 process that updates those weights.
 
-![The shared message and saved checkpoint lead to two different first choices. Both cards show the measured chances for their own chosen piece.](screenshots/chat-temperature.png)
+![The shared message and saved checkpoint lead to two different first choices. Both cards show the measured chances for their own chosen token.](screenshots/chat-temperature.png)
 
 [See the same experiment in the phone layout.](screenshots/chat-temperature-phone.png)
 
@@ -98,7 +98,7 @@ evidence, you can still read the individual records. Choose **Explain this
 reply** to follow one recorded decision, then **Calculate this token’s path**
 to reconstruct it after checking the saved revision. Drafts and results stay
 in this tab and are cleared when you choose another checkpoint. The first
-request is sent only when you run the pair. **Stop** keeps the pieces that
+request is sent only when you run the pair. **Stop** keeps the tokens that
 already arrived.
 
 ## How fast a reply was written
@@ -132,7 +132,7 @@ window before the selected token was written.
 
 - **Read the input** shows the formatted conversation, the ids still visible
   and the number of earlier tokens that had fallen out of view.
-- **Score the next piece** compares the chosen token’s original probability
+- **Score the next token** compares the chosen token’s original probability
   with its chance after the temperature and top-k settings.
 - **Choose and append** shows where the actual random point fell. The sampler
   divides a line among the tokens in id order. A token’s interval is as wide
@@ -281,9 +281,9 @@ The reply is the exact `choices[0].message.content` text, shown with quotes and
 any spaces or newlines preserved. The small practice model may produce only
 spaces. `choices[0].finish_reason` says how generation ended. In `usage`,
 `prompt_tokens` counts what the model kept in its input window after formatting
-and tokenising the message. `completion_tokens` counts the pieces the model
+and tokenising the message. `completion_tokens` counts the tokens the model
 generated and `total_tokens` adds the two counts. The number of generated
-pieces can differ from the number of characters shown in the reply.
+tokens can differ from the number of characters shown in the reply.
 
 The script restores the prior practice switch after the request, including
 on a request failure if the practice server is still available. If the client

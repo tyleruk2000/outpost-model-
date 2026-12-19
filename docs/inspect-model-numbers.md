@@ -58,8 +58,8 @@ the same row, even when the operands show a small window.
 
 For attention, choose a layer, then **Attention → Attention heads → Head 1** (the
 second head: layers and heads are numbered from 0) if your saved model has that head. Choose **Attention weight**, enter a key position
-and calculate. A token ID identifies the piece. The position identifies an
-occurrence of that piece, so repeated IDs can have different outputs. Positions in
+and calculate. A token ID identifies the token. The position identifies an
+occurrence of that token, so repeated IDs can have different outputs. Positions in
 the retained input start at 0. If you explicitly keep only the end of a long
 input, the receipt also gives the original position. Choose a later key under
 a causal mask to see its zero weight and which earlier keys are allowed.
@@ -125,7 +125,7 @@ The source cards show each model’s task, exact saved revision and vocabulary,
 and the measured build and file sizes when available. Use **Compare this input**
 to follow the same written text through both models. A token ID belongs to one
 frozen vocabulary. Different contexts can leave different original positions
-in the two models, so the receipts show exactly which pieces they kept.
+in the two models, so the receipts show exactly which tokens they kept.
 
 The saved arrays have different learned feature coordinates even when their
 names and shapes match. Open a small window in each array to see its actual

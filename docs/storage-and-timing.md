@@ -22,7 +22,7 @@ flowchart TD
 | --- | --- | --- |
 | Original text | Datasets | A **Folder** source can keep the text in place or copy it into the lab. The original files stay in their source folder. |
 | Downloads | Dataset source or download plan | Selected remote files arrive in the lab's download area or a chosen named location, according to the offered plan. |
-| Encoded training tokens | Train → **Training token files** | Where the numbered pieces are prepared and read in batches. |
+| Encoded training tokens | Train → **Training token files** | Where the numbered tokens are prepared and read in batches. |
 | Saved weights | Train → **Checkpoints and snapshots** | Where the run writes the weights it later reads. A checkpoint also holds the optimiser and state needed to carry on. A snapshot serves inspection and generation. |
 | Catalogue | Start-up data folder | Names, settings, run metrics and links to other locations stay under the lab's main data folder, normally `data/`. |
 

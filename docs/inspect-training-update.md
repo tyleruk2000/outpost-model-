@@ -25,11 +25,11 @@ flowchart TD
 
 ## Read a captured example
 
-Open **Learning path → Follow one example** and choose a saved GPT. The default example is a window of its verified training IDs. Select a numbered occurrence in the passage, guess the following piece and reveal the answer. A repeated piece has the same dictionary ID at each occurrence. Its position identifies which prediction you are following. A byte fragment can have an ID even when it cannot be highlighted as a complete character.
+Open **Learning path → Follow one example** and choose a saved GPT. The default example is a window of its verified training IDs. Select a numbered occurrence in the passage, guess the following token and reveal the answer. A repeated token has the same dictionary ID at each occurrence. Its position identifies which prediction you are following. A byte fragment can have an ID even when it cannot be highlighted as a complete character.
 
 **Learn** follows the question for this occurrence. **Explore** shows where its row travels through the configured blocks. **Inspect** exposes the source identity and recorded values. The lesson player advances the reading position. To obtain measurements, choose **Calculate this prediction** for an evaluation or **Capture one isolated update** for a training experiment on a copy. A chosen window and the next scheduled batch are different experiments.
 
-In **Tiny laboratory**, open a captured update and use **Lesson** to move directly to any of the twenty operations. Select a query, a contributing key and a value feature, then open the weighted-sum calculation. At **Loss**, compare the chance of the actual following piece with its penalty. At **Optimisation**, follow one parameter from its pre-update value through its clipped gradient and AdamW moments to the saved result. A pin keeps the original position and cell while you select a second reading. Clearing or expiring the evidence clears the pin.
+In **Tiny laboratory**, open a captured update and use **Lesson** to move directly to any of the twenty operations. Select a query, a contributing key and a value feature, then open the weighted-sum calculation. At **Loss**, compare the chance of the actual following token with its penalty. At **Optimisation**, follow one parameter from its pre-update value through its clipped gradient and AdamW moments to the saved result. A pin keeps the original position and cell while you select a second reading. Clearing or expiring the evidence clears the pin.
 
 The **Model microscope** can also start from a regular save. **Open a verified training example** carries the named run, step and revision into Follow. An explicit prompt observation reports what that save calculated for supplied IDs. A training target requires a verified source window. The three reading modes reuse the open evidence, and the advanced prompt, tensor, metrics and training debugger readers remain available from the microscope.
 
@@ -45,7 +45,7 @@ look up for each input ID. During this training update the vocabulary and IDs
 stay fixed. The model's trainable numbers can change.
 
 Text does not travel into the model as a stored document. A batch supplies
-examples, their next pieces supply the answers, and the prediction errors guide
+examples, their next tokens supply the answers, and the prediction errors guide
 small numerical changes. Repeating this process can make patterns in the data
 more likely in the model's output. The captured update lets you examine the
 actual numbers involved rather than infer learning from fluent-looking text.
@@ -57,7 +57,7 @@ actual numbers involved rather than infer learning from fluent-looking text.
 | Prepare the batch | Input IDs and target IDs, shifted by one position. | The programme needs examples and answers to check. The answers come from the same text. |
 | Read the embeddings | The actual vector selected by an input ID, plus its position vector when enabled. | The network operates on arrays of numbers, rather than spelling or token ID magnitude. |
 | Run the transformer | Attention and the selected block's input/output values. | The model combines information from the permitted input positions. |
-| Score the next token | One score and probability for each vocabulary entry. | The model must express how plausible each possible next piece is. |
+| Score the next token | One score and probability for each vocabulary entry. | The model must express how plausible each possible next token is. |
 | Measure the loss | The target's probability, each position's penalty and the batch average. | A numerical objective lets training compare predictions with the known answers. |
 | Backpropagate gradients | Signed gradient values and any clipping. | Gradients describe how small changes to parameters affect this loss. |
 | Apply AdamW | Learning rate, running averages, counters and decay. | The optimiser uses gradients and its retained state to choose parameter changes. |

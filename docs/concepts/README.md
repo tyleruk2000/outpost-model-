@@ -8,7 +8,7 @@ commonly have.
 
 | # | Guide | In one line | See it | Read it |
 | --- | --- | --- | --- | --- |
-| 1 | [Tokens](tokens.md) | Text cut into pieces, each given a number. | Tokenisers; Explore, Tokens | `tokenisers/char.py`, `tokenisers/bpe.py` |
+| 1 | [Tokens](tokens.md) | Text cut into tokens, each given a number. | Tokenisers; Explore, Tokens | `tokenisers/char.py`, `tokenisers/bpe.py` |
 | 2 | [Embeddings](embeddings.md) | Each id looked up as a vector, plus one for its position. | Explore, Embeddings | `model/gpt.py` |
 | 3 | [Attention](attention.md) | Each token gathers from the tokens before it. | Explore, Attention | `model/gpt.py` |
 | 4 | [The residual stream](residual-stream.md) | Blocks add to a running vector; the logit lens reads it early. | Explore, Layers | `model/gpt.py` |

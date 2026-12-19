@@ -42,8 +42,8 @@ changed; the model weights stayed the same.
 ## The model and tokeniser must travel together
 
 An ID selects a row in the model's learned token table. The matching tokeniser
-defines which piece selects which row. A different tokeniser can assign the
-same number to a different piece, so substituting one changes the input.
+defines which token selects which row. A different tokeniser can assign the
+same number to a different token, so substituting one changes the input.
 
 ```mermaid
 flowchart TD
@@ -56,25 +56,25 @@ flowchart TD
   E --> H["One output row per retained input position"]
 ```
 
-A **special token** is a reserved piece used by a model's input format. Some
+A **special token** is a reserved token used by a model's input format. Some
 models use markers around the content. These markers select learned rows too.
 The padding mask says which positions are real and which are padding. Padding
 uses a special token too. A boundary marker can be marked as real even though
-it is not an ordinary text piece. Whether it contributes to pooling is a
+it is not an ordinary text token. Whether it contributes to pooling is a
 separate decision in the model's input recipe.
 
-**Why inspect the pieces first?** A surprising result might begin before the
+**Why inspect the tokens first?** A surprising result might begin before the
 first layer. The selected normalisation, unknown tokens, markers or length
 limit can change what the model receives. Keep the original text beside the
-pieces so you can see that boundary.
+tokens so you can see that boundary.
 
 ### Where your own documents enter this process
 
 The scratch lesson fits its character table on training text. When adapting
 the imported encoder in this recipe, its original tokeniser stays fixed.
 Your documents supply training examples and can change the learned weights;
-they do not automatically add new pieces to that tokeniser's vocabulary.
-Unfamiliar words must use the existing pieces or its unknown-token rule.
+they do not automatically add new tokens to that tokeniser's vocabulary.
+Unfamiliar words must use the existing tokens or its unknown-token rule.
 
 ```mermaid
 flowchart TD
@@ -101,7 +101,7 @@ flowchart TD
 ```
 
 **Why keep the vocabulary fixed here?** Its rows already correspond to the
-existing model's learned pieces. Expanding a vocabulary is a separate model
+existing model's learned tokens. Expanding a vocabulary is a separate model
 change: new IDs need compatible rows and their own training and checks.
 This adaptation recipe changes weights while preserving that input contract.
 
