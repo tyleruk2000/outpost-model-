@@ -215,14 +215,21 @@ Explore cuts a prompt into tokens through the run itself (`POST /api/runs/{id}/e
 and `GET /api/runs/{id}/vocab`, both from the adapter's `tokeniser`), so a kind with a
 tokeniser of its own needs no lab `tokeniser_id` for that.
 
-The dummy's adapter returns only `tok_emb` and the table, so a `dummy` run can show
-tokens, embeddings (token vectors only), neighbours and the map, and nothing else:
+The dummy's adapter describes itself and returns only `tok_emb` and the table, so a `dummy`
+run can show tokens, embeddings (token vectors only), neighbours and the map, and nothing
+else:
 
 ```python
 class DummyAdapter:
+    """An embedding-only adapter: no logits, no unembedding, no generation."""
+
     def __init__(self, table: torch.Tensor):
         self.tokeniser = LetterTokeniser()
         self.table = table  # (V, C)
+
+    def describe(self) -> dict:
+        return {"kind": "dummy", "n_layer": 0, "n_head": 0, "n_embd": self.table.shape[1],
+                "block_size": 8, "vocab_size": 26, "parameters": self.table.numel(), "abilities": [], "unavailable": {}}
 
     def forward(self, ids: list[int], want: set[str]) -> dict:
         return {"tok_emb": self.table[ids]} if "tok_emb" in want else {}
@@ -237,14 +244,26 @@ panels does not reload a checkpoint.
 
 ## 5. Registering the kind
 
-Add it to `register_builtin` in `kinds/registry.py`:
+Add it to `register_builtin` in `kinds/registry.py`, after the kinds the lab already
+registers (the last two lines here are the new ones):
 
 ```python
 def register_builtin() -> None:
+    """Register the kinds that come with the lab."""
+    # Imported here so that importing the registry does not pull in every kind.
+    from modellab.kinds.embedding_kind import EmbeddingKind
     from modellab.kinds.gpt_kind import GPTKind
-    from modellab.kinds.my_kind import MyKind
+
+    from modellab.kinds.minilm_kind import MiniLMKind
 
     register(GPTKind())
+    register(EmbeddingKind())
+    register(MiniLMKind())
+    from modellab.kinds.chat_tuning_kind import ChatTuningKind
+    register(ChatTuningKind())
+    from modellab.kinds.gpt2_kind import Gpt2Kind
+    register(Gpt2Kind())
+    from modellab.kinds.my_kind import MyKind
     register(MyKind())
 ```
 

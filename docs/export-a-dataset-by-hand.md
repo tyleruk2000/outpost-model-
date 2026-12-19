@@ -19,8 +19,9 @@ flowchart LR
 
 ## Save and run the client
 
-In a text editor, save this code as `practice_export.py` in the checkout root.
-It uses Python's standard library. It checks that the server is the practice
+In a text editor, save this code as `practice_export.py` in the practice folder
+(the path in `$practice`, outside your checkout), so it leaves no stray file in the
+checkout. It uses Python's standard library. It checks that the server is the practice
 lab, reads the saved ID, requests its ZIP and writes a new file. This lesson
 uses the built-in sample and refuses a private dataset; the browser's Export
 tab provides an explicit confirmation for private data.
@@ -79,7 +80,7 @@ print("Saved", target, "with", len(payload), "bytes")
 Run it in Terminal 2:
 
 ```sh
-python3 practice_export.py "$practice"
+python3 "$practice/practice_export.py" "$practice"
 python3 -m zipfile -l "$practice/dataset.zip"
 ```
 
