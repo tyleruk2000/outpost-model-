@@ -23,6 +23,9 @@ it("opens on a recipe and creates only on an explicit Initialise", async () => {
   expect(jump).toHaveAttribute("href", "#" + setup.id);
   expect(setup).toHaveAttribute("tabindex", "-1");
   expect(start.compareDocumentPosition(recipe) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // The empty screen's three generic boxes are gone; the recipe line itself shows where the answers come from.
+  expect(screen.queryByRole("figure", { name: "How text teaches this model" })).not.toBeInTheDocument();
+  expect(recipe).toHaveTextContent("The line supplies its own answers. With Character pieces the answer after “the red h” is “e”; with Whole-word pieces the answer after “the red” is a space, then “hen”. Training compares the model’s chances with each answer and adjusts its weights.");
   expect(calls).toHaveLength(0);
   expectEveryControlExplained();
   fireEvent.change(screen.getByLabelText("Planned updates"), { target: { value: "3" } });

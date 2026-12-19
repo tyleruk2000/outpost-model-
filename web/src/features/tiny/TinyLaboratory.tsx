@@ -5,7 +5,6 @@ import { api } from "../../api/client";
 import type { TokeniserType } from "../../api/types";
 import { Explained } from "../../components/ControlHelp";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
-import { LearningFlow } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { visibleText } from "../../components/TokenStrip";
 import { useAccessRequired } from "../access/session";
@@ -68,6 +67,7 @@ function RecipeTokenisation() {
         </li>)}
       </ol>
     </div>)}
+    <p>The line supplies its own answers. With Character pieces the answer after “the red h” is “e”; with Whole-word pieces the answer after “the red” is a space, then “hen”. Training compares the model’s chances with each answer and adjusts its weights.</p>
     <p>Whole-word keeps each known word together. Spaces, punctuation and line breaks are separate pieces. The model reads one ID per piece, so its 16 positions can cover more of this line with Whole-word. Pieces missing from the saved vocabulary, including unfamiliar spellings, use the unknown ID 0 and decode as <code>�</code>.</p>
   </figure>;
 }
@@ -395,11 +395,6 @@ export default function TinyLaboratory() {
         <p>Choose text for your model. You can see its starting numbers before training.</p>
       </div>}
       <Link to={guideForScreen.train}>Training guide</Link></header>
-    {!id && <LearningFlow label="How text teaches this model" steps={[
-      {label:"Writing supplies answers",detail:"The next piece in the saved text is the expected answer.",why:"The writing provides its own labels. The tokeniser supplies the pieces.",visual:"text"},
-      {label:"The model makes guesses",detail:"Its current weights turn numbered pieces into next-piece chances.",why:"A newly initialised model can calculate, but has not learned from this text.",visual:"scores"},
-      {label:"Training adjusts weights",detail:"Compare guesses with the real next pieces and make one numerical update.",why:"Repeating this process can improve predictions. It does not copy the text file into the model.",visual:"adjust"},
-    ]}/>}
     <div className="tiny-fields"><Explained id="tiny.lab.depth">{control => <label>Explanation depth <select {...control} value={depth} onChange={e => setDepth(e.target.value as Depth)}>
       <option>Beginner</option><option>Technical</option><option>Developer</option></select></label>}</Explained>
       <Explained id="tiny.lab.run">{control => <label>Lesson run <select {...control} value={id} onChange={e => open(e.target.value)}><option value="">New tiny model</option>
