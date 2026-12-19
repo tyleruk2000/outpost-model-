@@ -1,11 +1,15 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import { fakeFetch } from "../../test/fakes";
+import { testQueryClient } from "../../test/render";
 import { ArithmeticReadout } from "./ArithmeticReadout";
 import { expectEveryControlExplained } from "../../test/explained";
 import { PredictionChange } from "./PredictionReadout";
 import { StageEvidence } from "./StageEvidence";
+import { StagePayloadFlow } from "./StagePayloadFlow";
 import type { Lesson } from "./session";
 
 const tokeniser = { id: "dictionary", type: "char", sha256: "saved-digest" } as const;
@@ -34,9 +38,16 @@ const lesson: Lesson = {
   stage: 0, position: 0, row: 0, layer: 0, head: 0, depth: "beginner", expires: Infinity, access: 0,
 };
 
+// One query client per test, kept across rerenders, so the vocabulary read is made once.
+let client = testQueryClient();
+afterEach(() => { client = testQueryClient(); vi.unstubAllGlobals(); });
+
 function evidence(value: Lesson) {
-  return <MemoryRouter><StageEvidence lesson={value} /></MemoryRouter>;
+  return <QueryClientProvider client={client}><MemoryRouter><StageEvidence lesson={value} /></MemoryRouter></QueryClientProvider>;
 }
+
+const vocabularyUrl = "/api/tokenisers/dictionary/vocab?with_revision=true";
+const savedVocabulary = { revision: "saved-digest", tokens: pieces.map(({ id, text }) => ({ id, text })) };
 
 function promptAt(position: number, build = architecture): NonNullable<Lesson["prompt"]> {
   return { version: 1, mode: "cpu_eval_uncached", dtype: "float32", comparison: null, candidates: null,
@@ -78,7 +89,7 @@ function lastPositionCapture(width: 1 | 2, useCausalMask = false): NonNullable<L
 it("names the source dataset, keeping its short id beside the name", () => {
   const dataset = { id: "29cdd6428fcb", current_fingerprint: null, recorded_fingerprint: "f", current_text_sha256: "t",
     recorded_text_sha256: "t", split_text_match: true, stream_ids_sha256: null };
-  render(<MemoryRouter><StageEvidence lesson={{ ...lesson, targets: { ...lesson.targets, dataset } }} datasetName="Review hen story" /></MemoryRouter>);
+  render(<QueryClientProvider client={client}><MemoryRouter><StageEvidence lesson={{ ...lesson, targets: { ...lesson.targets, dataset } }} datasetName="Review hen story" /></MemoryRouter></QueryClientProvider>);
   expect(screen.getByText("Review hen story")).toBeVisible();
   expect(screen.getByText("29cdd6")).toBeVisible();
   expect(screen.queryByText("29cdd6428fcb")).not.toBeInTheDocument();
@@ -117,10 +128,12 @@ it("shows the saved architecture's repeated processing, shortcuts and shared wei
 });
 
 it("labels the real next-piece target and pairs raw scores with measured chances", () => {
+  fakeFetch({ [vocabularyUrl]: { body: savedVocabulary } });
   render(evidence({ ...lesson, stage: 11, prompt: promptAt(0) }));
   const table = screen.getByRole("table", { name: "Next-token probabilities" });
-  const target = within(table).getByRole("row", { name: /ID 2.*Target.*-1.*4\.0%/ });
-  expect(within(target).getByText("␣")).toBeInTheDocument();
+  // Changed on purpose: a space is named in words, as the Tiny update story names it.
+  const target = within(table).getByRole("row", { name: /ID 2.*space.*Target.*-1.*4\.0%/ });
+  expect(within(target).getByText("space")).toBeInTheDocument();
   expect(screen.getByText(/compare all 5 scores/i)).toBeInTheDocument();
 });
 
@@ -197,7 +210,7 @@ it("updates the product chart and mask for the selected recorded key", async () 
 });
 
 it("puts both captures on one chance scale and names the change in calculation mode", () => {
-  render(<PredictionChange dropout={0.1} pieces={windowPieces}
+  render(<PredictionChange dropout={0.1} name={id => id === 2 ? { text: "space", literal: false } : undefined}
     before={{ target: 2, target_probability: 0.1, probabilities: [0.6, 0.3, 0.1], logits: [1, 0, -1] }}
     after={{ target: 2, target_probability: 0.4, probabilities: [0.4, 0.2, 0.4], logits: [1, 0, 1] }} />);
   const table = screen.getByRole("table", { name: "Chances for the same input before and after the update" });
@@ -226,4 +239,119 @@ it("works out the loss for the followed position from the calculated prediction"
 it("asks for a prediction before the loss stage has a number to work from", () => {
   render(evidence({ ...lesson, stage: 12 }));
   expect(screen.getByText(/Calculate this prediction to see the loss for this one position/)).toBeVisible();
+});
+
+it.each([10, 11])("stage %s names every candidate, outside the window too, from the verified vocabulary", async stage => {
+  const read = fakeFetch({ [vocabularyUrl]: { body: savedVocabulary } });
+  // A recorded capture carries no pieces of its own: only the window's rows (a, space) are known.
+  render(evidence({ ...lesson, stage, position: 1, capture: lastPositionCapture(2) }));
+  const table = await screen.findByRole("table", { name: stage === 10 ? "Raw output scores" : "Next-token probabilities" });
+  expect(await within(table).findByRole("row", { name: /^ID 4 "z"/ })).toBeInTheDocument();
+  expect(within(table).getByRole("row", { name: /^ID 3 line break/ })).toBeInTheDocument();
+  expect(within(table).getByRole("row", { name: /^ID 0 unknown token/ })).toBeInTheDocument();
+  expect(within(table).getByRole("row", { name: /^ID 2 space/ })).toBeInTheDocument();
+  expect(within(table).queryByRole("row", { name: /^ID \d+ [\d.−-]/ })).not.toBeInTheDocument();
+  expect(screen.queryByText(/shown by its ID alone/)).not.toBeInTheDocument();
+  expect(read).toHaveBeenCalledTimes(1);
+});
+
+it("reads no vocabulary when the calculated prediction already names every candidate shown", async () => {
+  const read = fakeFetch({ [vocabularyUrl]: { body: savedVocabulary } });
+  // A calculated prediction carries the pieces of its top candidates, so nothing needs the vocabulary.
+  render(evidence({ ...lesson, stage: 11, position: 0, prompt: promptAt(0) }));
+  const table = await screen.findByRole("table", { name: "Next-token probabilities" });
+  expect(within(table).getByRole("row", { name: /^ID 4 "z"/ })).toBeInTheDocument();
+  await new Promise(resolve => setTimeout(resolve, 50));
+  expect(read.mock.calls.filter(([url]) => String(url).includes("/vocab"))).toHaveLength(0);
+});
+
+it("stage 16 names the candidates before and after the update from the verified vocabulary", async () => {
+  fakeFetch({ [vocabularyUrl]: { body: savedVocabulary } });
+  render(evidence({ ...lesson, stage: 16, position: 1, capture: lastPositionCapture(2) }));
+  const table = screen.getByRole("table", { name: "Chances for the same input before and after the update" });
+  expect(await within(table).findByRole("row", { name: /^ID 4 "z"/ })).toBeInTheDocument();
+  expect(within(table).getByRole("row", { name: /^ID 3 line break/ })).toBeInTheDocument();
+});
+
+it("shows IDs alone, and says why, when the tokeniser changed since the model was trained", async () => {
+  fakeFetch({ [vocabularyUrl]: { body: { ...savedVocabulary, revision: "another-digest" } } });
+  render(evidence({ ...lesson, stage: 10, position: 1, capture: lastPositionCapture(2) }));
+  expect(await screen.findByText(/saved tokeniser has changed since this model was trained/)).toBeVisible();
+  const table = screen.getByRole("table", { name: "Raw output scores" });
+  expect(within(table).getByRole("row", { name: /^ID 4 [\d.−-]/ })).toBeInTheDocument();
+  expect(within(table).getByRole("row", { name: /^ID 2 space/ })).toBeInTheDocument();
+});
+
+it("waits and reads the vocabulary again while it is refused as busy, and says why when it cannot be read", async () => {
+  let reads = 0;
+  fakeFetch({ [vocabularyUrl]: () => ++reads < 3
+    ? { status: 409, body: { error: { code: "tokeniser_busy", message: "Busy.", hint: null } } }
+    : { body: savedVocabulary } });
+  const { unmount } = render(evidence({ ...lesson, stage: 10, position: 1, capture: lastPositionCapture(2) }));
+  const table = screen.getByRole("table", { name: "Raw output scores" });
+  expect(await within(table).findByRole("row", { name: /^ID 4 "z"/ }, { timeout: 4_000 })).toBeInTheDocument();
+  expect(reads).toBe(3);
+  unmount();
+  client = testQueryClient();
+  fakeFetch({ [vocabularyUrl]: { status: 500, body: { error: { code: "internal", message: "Failed.", hint: null } } } });
+  render(evidence({ ...lesson, stage: 10, position: 1, capture: lastPositionCapture(2) }));
+  expect(await screen.findByText(/vocabulary could not be read/)).toBeVisible();
+});
+
+function flow(value: Lesson, captureUnavailable?: string) {
+  const { unmount } = render(<StagePayloadFlow lesson={value} datasetName="Review hen story" captureUnavailable={captureUnavailable} />);
+  const figure = screen.getByRole("figure", { name: "Your example at this stage: what goes in and what comes out" });
+  const [input, operation, output] = within(figure).getAllByRole("listitem").map(item => item.textContent ?? "");
+  unmount();
+  return { input: input!, operation: operation!, output: output! };
+}
+
+it("carries the selected example's own pieces and IDs through the early stages", () => {
+  const dataset = { id: "29cdd6428fcb", current_fingerprint: null, recorded_fingerprint: "f", current_text_sha256: "t",
+    recorded_text_sha256: "t", split_text_match: true, stream_ids_sha256: null };
+  const first = flow({ ...lesson, stage: 0, targets: { ...lesson.targets, dataset } });
+  expect(first.input).toContain("“Review hen story” (29cdd6)");
+  expect(first.output).toContain("“a␣a”; this window starts 4 tokens into the training split");
+  expect(flow({ ...lesson, stage: 1 }).output).toContain("Training split of 10 tokens; this window starts 4 tokens into the training split");
+  expect(flow({ ...lesson, stage: 2 }).output).toContain("5 entries; this window uses 2 of them");
+  const ids = flow({ ...lesson, stage: 3 });
+  expect(ids.input).toContain('"a" space "a"');
+  expect(ids.output).toContain("1, 2, 1 (3 IDs)");
+  expect(flow({ ...lesson, stage: 4 }).output).toContain('2 questions; position 0: ID 1 ("a") → expected ID 2 (space)');
+  expect(flow({ ...lesson, stage: 5 }).output).toContain("1,928 parameters, saved at step 0");
+  const oneBlock = { ...architecture, n_layer: 1 };
+  expect(flow({ ...lesson, stage: 5, observation: { ...lesson.observation, manifest: { ...lesson.observation.manifest, architecture: oneBlock } } }).input)
+    .toContain("5 vocabulary entries, 1 block, 8 features");
+  // The most likely piece is named when the window holds it.
+  const evidence = { kind: "prediction" as const, logits: [-3, 2, -1, 0, -2], probabilities: [0.006, 0.827, 0.04, 0.112, 0.015], top: [] };
+  expect(flow({ ...lesson, stage: 11, prompt: { ...promptAt(0), primary: { ...promptAt(0).primary, evidence } } }).output)
+    .toContain('most likely ID 1 ("a"): 82.7%');
+});
+
+it("shows the calculated numbers once they exist, and before that the action that fills them in", () => {
+  expect(flow({ ...lesson, stage: 6 }).output).toContain("Calculate this prediction or capture an update to read it.");
+  expect(flow({ ...lesson, stage: 6, prompt: promptAt(0) }).output).toContain("8 numbers: 0.125, -0.75, 0, …");
+  expect(flow({ ...lesson, stage: 7, prompt: promptAt(0) }).output).toContain("Sum: 0.375, 0.5, 0, …");
+  // The calculated prediction names its top candidates, so the likeliest is named even outside the window.
+  expect(flow({ ...lesson, stage: 11, prompt: promptAt(0) }).output).toContain('Expected ID 2 (space): 4.0%; most likely ID 4 ("z"): 82.7%');
+  expect(flow({ ...lesson, stage: 10, prompt: promptAt(0) }).output).toContain('highest ID 4 ("z") at 2');
+  expect(flow({ ...lesson, stage: 14 }).output).toContain("Capture one isolated update to record it.");
+  // The recorded loss at the followed position and the batch mean, from the capture.
+  const capture = lastPositionCapture(2, true);
+  expect(flow({ ...lesson, stage: 12, position: 1, capture }).output).toContain("4.2 nats here; batch mean 3.71 nats");
+  expect(flow({ ...lesson, stage: 14, position: 1, capture }).output).toContain("The same weight: 0.098");
+  expect(flow({ ...lesson, stage: 16, position: 1, capture }).output).toContain("Batch loss 3.71 → 3.65 nats");
+});
+
+it("never asks for a capture that the selected save cannot make", () => {
+  // A final step, a weights-only file or a model over the debugger's limits offers no capture button,
+  // so the strip names only what the learner can do here.
+  const blocked = "This is the final scheduled step: it has no next training update.";
+  for (const stage of [8, 9, 13, 14, 15, 16]) {
+    const { input, output } = flow({ ...lesson, stage }, blocked);
+    expect(input + output).not.toMatch(/Capture one isolated update/);
+    expect(output).toContain("Needs a captured update, which this save cannot make: see the note below.");
+  }
+  expect(flow({ ...lesson, stage: 6 }, blocked).output).toContain("Calculate this prediction to read it.");
+  expect(flow({ ...lesson, stage: 6 }, blocked).output).not.toMatch(/capture/i);
 });

@@ -25,6 +25,8 @@
   gap: var(--space-7);
   align-items: center;
 }
+/* A page whose own diagram is the picture has no flow here: the introduction takes the row. */
+.learning-guide__overview:not(:has(.learning-flow)) { grid-template-columns: minmax(0, 1fr); }
 .learning-guide__intro { display: grid; gap: var(--space-3); }
 .learning-guide h2 { color: var(--ink-1); font-size: var(--text-lg); line-height: var(--leading-tight); }
 .learning-guide p { max-inline-size: var(--measure); }

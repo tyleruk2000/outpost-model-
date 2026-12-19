@@ -250,11 +250,15 @@ it("explains where a chosen window starts and identifies the reproduced next bat
     "Reproduced batch for update 1 from saved step 0",
   );
   await user.click(screen.getByRole("button", { name: "7. Look up a token vector" }));
-  // The flow says this stage's own reason and what comes next, not the same filler on every stage.
-  const flow = screen.getByRole("figure", { name: "Input, operation and output" });
-  expect(flow).not.toHaveTextContent(/evidence this stage consumes|Read the operation below|The next stage uses this result/);
-  expect(flow).toHaveTextContent("A dictionary number alone offers no useful pattern");
+  // Changed on purpose: the flow carries this example's own token going in and says what
+  // fills in the row coming out, not a vocabulary box; the stage's reason is a line of its own.
+  const flow = screen.getByRole("figure", { name: "Your example at this stage: what goes in and what comes out" });
+  expect(flow).not.toHaveTextContent(/Selected token ID|One row of the embedding table/);
+  expect(flow).toHaveTextContent(/Goes in\s*ID \d+ \(/);
+  expect(flow).toHaveTextContent("Select row");
+  expect(flow).toHaveTextContent("Calculate this prediction or capture an update to read it.");
   expect(flow).toHaveTextContent("Next: Add position information (stage 8).");
+  expect(screen.getByText("A dictionary number alone offers no useful pattern", { exact: false })).toBeVisible();
   expect(screen.getByRole("button", { name: "Capture one isolated update" })).toHaveAccessibleDescription(/one update on a temporary copy/);
   expect(screen.getByRole("button", { name: "Calculate this prediction" })).toHaveAccessibleDescription(/uses the saved weights in evaluation mode/);
   expectEveryControlExplained();

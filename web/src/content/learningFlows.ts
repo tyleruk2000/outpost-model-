@@ -53,37 +53,13 @@ export const learningFlows = {
       "The input with the new token on the end."),
     step("repeat", "Repeat or stop", "Use the longer input next time", "Repeated predictions build text; stopping prevents an endless reply."),
   ],
-  map: [
-    step("chat", "Question", "A person supplies the input", "The request tells the application what the person wants to do."),
-    step("layers", "Application", "Code prepares a model request", "The model needs input in the format its server accepts."),
-    step("text", "Response", "The screen shows the reply", "The person needs to see the result to check and use it."),
-  ],
-  patterns: [
-    step("inspect", "Choose a pattern", "Pick a row in the table", "Each row is one idea that real systems are built from."),
-    step("record", "Read its card", "Idea, steps, cost and status", "The status says whether you can watch it here or only read about it."),
-    step("compare", "Open its screen", "Watch it and read the numbers", "Seeing it work on your own data shows what it really costs."),
-  ],
-  downloads: [
-    step("text", "Source", "Choose what to fetch", "An explicit source choice controls what the lab downloads."),
-    step("record", "Transfer", "Follow its progress", "Progress and failures show whether the files are ready to use."),
-    step("save", "Local files", "Use the data on this machine", "Local files can be read again without fetching them each time."),
-  ],
-  storage: [
-    step("layers", "Training", "Build a model over many steps", "Training produces the learned numbers you will want to keep."),
-    step("save", "Saved steps", "Keep copies of the weights", "Copies let you compare earlier models or resume supported checkpoints."),
-    step("inspect", "Storage", "Inspect locations and file sizes", "Knowing where files live helps you manage space without losing work."),
-  ],
-  settings: [
-    step("chat", "Another program", "Send a chat request", "This lets another application use the model through a defined interface."),
-    step("layers", "Local chat API", "Use the selected saved model", "The server turns the request into predictions using saved weights."),
-    step("text", "Reply", "Return the generated text", "The calling program needs the output to show or process it."),
-  ],
-  resources: [
-    step("inspect", "Choose a topic", "Start with your question", "A specific question makes it easier to choose useful material."),
-    step("lookup", "Find a resource", "Read what each tool offers", "Tools teach different parts of the process; choose one that fits."),
-    step("compare", "Compare", "Relate it to your experiment", "Trying the idea on your own example checks what you have understood."),
-  ],
-} satisfies Record<LearningTopic, FlowStep[]>;
+  // No map or patterns row: the Map's clickable layer diagram and its pattern table are the
+  // pictures there, and a "Question → Application → Response" row only repeated their words.
+  // No downloads, storage, settings or resources row either: each repeated its page's words
+  // ("Source → Transfer → Local files"), and the page below shows the real thing: the
+  // transfers with their progress, the disk and saved steps by size, a reply from the local
+  // chat API, and the tools by topic.
+} satisfies Partial<Record<LearningTopic, FlowStep[]>>;
 
 /** Short definitions for the six learning steps, with the reason for each action. */
 export const introductions: Partial<Record<LearningTopic, string>> = {

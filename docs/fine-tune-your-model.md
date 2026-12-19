@@ -396,8 +396,9 @@ Model lab checkout, with `practice` pointing to that server's folder containing
 `lesson.json`. The prerequisites are that lesson's installed server environment
 and Python 3; this exercise installs nothing.
 
-Save the following as `fine_tune_request.py` in the checkout root. Running it
-explicitly creates a new dataset and starts a four-update child in the practice
+Save the following as `fine_tune_request.py` in the practice folder (the path
+in `$practice`, outside your checkout), so it leaves no stray file in the
+checkout. Running it explicitly creates a new dataset and starts a four-update child in the practice
 lab. It checks the listener's data folder before creating anything. It uses the
 existing lesson's local HTTP client and does not contact your usual lab.
 
@@ -451,7 +452,7 @@ print("Status:", child["status"], "saved checkpoints:", child["checkpoints"])
 Run it from that same checkout:
 
 ```sh
-PYTHONPATH=examples python3 fine_tune_request.py "$practice" 18321
+PYTHONPATH=examples python3 "$practice/fine_tune_request.py" "$practice" 18321
 ```
 
 If you selected another practice port, pass it instead of `18321`. The output

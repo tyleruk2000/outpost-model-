@@ -40,7 +40,8 @@ The estimates and the recorded Runs measurements describe different things.
 ## 1. Make the request files
 
 In a text editor, save this Python code as `practice_requests.py` in the
-checkout root. It reads only the practice evidence you created. It uses a
+practice folder (the path in `$practice`, outside your checkout), so it leaves no
+stray file in the checkout. It reads only the practice evidence you created. It uses a
 small CPU model with 24 updates so the exercise finishes quickly.
 
 ```python
@@ -88,7 +89,7 @@ for name, body in requests.items():
 Now run the saved file in Terminal 2:
 
 ```sh
-python3 practice_requests.py "$practice"
+python3 "$practice/practice_requests.py" "$practice"
 python3 -m json.tool "$practice/normal-run.json"
 ```
 

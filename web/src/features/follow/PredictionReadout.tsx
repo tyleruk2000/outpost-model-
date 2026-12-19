@@ -5,11 +5,19 @@ import { formatCount, formatProbability } from "../../components/format";
 import type { Prediction } from "../microscope/debugger/debuggerApi";
 import type { Piece } from "../microscope/prompt/promptApi";
 import type { Lesson } from "./session";
+import { candidateNamer, unnamedReason, useLessonVocabulary, type CandidateName } from "./candidates";
 
 export function pieceDisplay(piece: Piece): string {
   if (piece.kind === "unknown") return "Unknown token";
   if (piece.kind === "partial_utf8") return `Bytes ${piece.bytes_hex ?? "unavailable"}`;
   return visibleText(piece.text) || "∅";
+}
+
+/** A candidate's ID, then its piece as code or its name in words; the ID alone when it cannot be named. */
+function Candidate({ id, name, target }: { id: number; name?: CandidateName; target: boolean }) {
+  // The spaces keep the accessible name readable ("ID 2 space Target"); the flex gap spaces them on screen.
+  return <span className="follow-prediction-piece"><span>ID {id}</span>{name && <>{" "}{name.literal ? <code>{name.text}</code> : <span>{name.text}</span>}</>}
+    {target && <>{" "}<small className="follow-target-label">Target</small></>}</span>;
 }
 
 function PredictionBar({ value, limit, signed, target }: { value: number; limit: number; signed: boolean; target: boolean }) {
@@ -38,26 +46,25 @@ function SoftmaxExample({ target, scores, chance }: { target: number; scores: re
   </details>;
 }
 
-export function PredictionChange({ before, after, dropout, pieces, technical = false }: {
-  before: Prediction; after: Prediction; dropout: number; pieces: Piece[]; technical?: boolean;
+export function PredictionChange({ before, after, dropout, name, unnamed, technical = false }: {
+  before: Prediction; after: Prediction; dropout: number; name: (id: number) => CandidateName | undefined;
+  unnamed?: string | null; technical?: boolean;
 }) {
   const top = (prediction: Prediction) => prediction.probabilities.map((chance, id) => ({ chance, id }))
     .sort((a, b) => b.chance - a.chance || a.id - b.id).slice(0, 4).map(entry => entry.id);
   const ids = [...new Set([...top(after), ...top(before), after.target])];
   const maximum = Math.max(...ids.flatMap(id => [before.probabilities[id]!, after.probabilities[id]!])) || 1;
-  const piecesById = new Map(pieces.map(piece => [piece.id, piece]));
   const caption = "Chances for the same input before and after the update";
   return <div className="follow-prediction">
     <p>Bars share one scale, from 0% to {formatProbability(maximum)}. The chart includes the leading pieces from both calculations and the target.</p>
     {dropout > 0 && <p>Dropout also changed. The first calculation used training dropout. The evaluation used updated weights with dropout off.</p>}
+    {unnamed && ids.some(id => !name(id)) && <p>{unnamed}</p>}
     <TableScroll label={caption}><table className="data-table follow-probabilities"><caption>{caption}</caption>
       <thead><tr><th scope="col">Piece</th><th scope="col" className="follow-bar-column">Before · training</th><th scope="col" className="follow-bar-column">After · evaluation</th></tr></thead>
       <tbody>{ids.map(id => {
-        const piece = piecesById.get(id);
         const target = id === after.target;
         return <tr key={id} data-target={target}>
-          <th scope="row"><span className="follow-prediction-piece">ID {id}{piece && <code>{pieceDisplay(piece)}</code>}
-            {target && <small className="follow-target-label">Target</small>}</span></th>
+          <th scope="row"><Candidate id={id} name={name(id)} target={target} /></th>
           {[before, after].map((prediction, column) => <td key={column}>
             {formatProbability(prediction.probabilities[id]!)}
             <PredictionBar value={prediction.probabilities[id]!} limit={maximum} signed={false} target={target} />
@@ -97,14 +104,18 @@ export function PredictionReadout({ lesson, logits }: { lesson: Lesson; logits: 
   const observed = lesson.prompt?.primary.evidence;
   const evaluation = observed?.kind === "prediction" ? observed : undefined;
   const values = recorded?.prediction ?? evaluation;
-  if (!values) return <p>Calculate a prediction or capture an update to see the actual scores here.</p>;
   const row = lesson.targets.rows[lesson.row]!;
+  const known = [...row.pieces, ...(evaluation?.top ?? [])];
   const target = recorded?.prediction.target ?? row.targets[lesson.position];
-  const pieces = new Map([...row.pieces, ...(evaluation?.top ?? [])].map(piece => [piece.id, piece]));
-  const entries = values.logits.map((score, id) => ({ id, score, chance: values.probabilities[id]! }));
+  const entries = values ? values.logits.map((score, id) => ({ id, score, chance: values.probabilities[id]! })) : [];
   const ranking = [...entries].sort((a, b) => logits ? b.score - a.score || a.id - b.id : b.chance - a.chance || a.id - b.id);
   const shown = ranking.slice(0, 8);
   if (target !== undefined && entries[target] && !shown.some(entry => entry.id === target)) shown.push(entries[target]);
+  // The whole vocabulary is read only when a candidate shown is named by neither the window nor the prediction.
+  const needsVocabulary = shown.some(entry => !known.some(piece => piece.id === entry.id));
+  const vocabulary = useLessonVocabulary(lesson.targets.tokeniser, needsVocabulary);
+  if (!values) return <p>Calculate a prediction or capture an update to see the actual scores here.</p>;
+  const name = candidateNamer(known, vocabulary, lesson.targets.tokeniser.type);
   const limit = Math.max(...shown.map(entry => logits ? Math.abs(entry.score) : entry.chance)) || 1;
   const caption = logits ? "Raw output scores" : "Next-token probabilities";
   return <div className="follow-prediction">
@@ -113,6 +124,7 @@ export function PredictionReadout({ lesson, logits }: { lesson: Lesson; logits: 
     <p>{logits ? "The output projection gives one signed score to every vocabulary ID." :
       `To get chances, compare all ${formatCount(entries.length)} scores with softmax. The full set of chances adds up to 100%.`}</p>
     {shown.length < entries.length && <p>Showing the top eight and the actual next piece. The full vocabulary is used to calculate the chances.</p>}
+    {shown.some(entry => !name(entry.id)) && <p>{unnamedReason(vocabulary)}</p>}
     <TableScroll label={caption}><table className="data-table follow-probabilities">
       <caption>{caption}</caption>
       <thead><tr><th scope="col">Piece</th><th scope="col">Score</th><th scope="col">Chance</th>
@@ -123,10 +135,8 @@ export function PredictionReadout({ lesson, logits }: { lesson: Lesson; logits: 
         </div></td></tr>
       </thead>
       <tbody>{shown.map(({ id, score, chance }) => {
-        const piece = pieces.get(id);
         return <tr key={id} data-target={id === target}>
-          <th scope="row"><span className="follow-prediction-piece">ID {id}{piece && <code>{pieceDisplay(piece)}</code>}
-            {id === target && <small className="follow-target-label">Target</small>}</span></th>
+          <th scope="row"><Candidate id={id} name={name(id)} target={id === target} /></th>
           <td>{formatValue(score)}</td><td>{formatProbability(chance)}</td>
           <td><PredictionBar value={logits ? score : chance} limit={limit} signed={logits} target={id === target} /></td>
         </tr>;

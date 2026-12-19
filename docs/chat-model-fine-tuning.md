@@ -155,15 +155,20 @@ the same replies as the lab. On 6 December 2026 that held for step 12 of one rea
 ## Repeat the lesson in Terminal
 
 Use the separate practice server described in [Run a training lesson](run-a-training-lesson.md#1-terminal-1-prepare-and-start-the-practice-lab).
-Before starting that server, set `MODELLAB_QWEN3_SOURCE` in Terminal 1 to the
-folder containing your exact supported local training bundle. The bundle and
-optional tools must already be present. This exercise downloads nothing and
+Before starting that server, run `export MODELLAB_QWEN3_SOURCE=/path/to/bundle`
+in Terminal 1, with the folder containing your exact supported local training
+bundle in place of `/path/to/bundle`. `export` passes it to the server the block
+starts; without it the server does not see the bundle. The bundle and optional
+tools must already be present. This exercise downloads nothing and
 refuses unsupported files or environments.
 
 In Terminal 2, work from the Model lab checkout. Set `practice` to the physical
-practice-folder path printed by Terminal 1. Save the following as
-`chat_tuning_request.py` in the checkout root. It checks the listener's data
-folder before admitting a model or starting a run. Running it explicitly
+practice-folder path printed by Terminal 1, as
+[that lesson's Terminal 2 does](run-a-training-lesson.md#2-terminal-2-run-the-complete-sequence):
+run `IFS= read -r practice` and paste the path. Save the following as
+`chat_tuning_request.py` in the practice folder (the path in `$practice`, outside
+your checkout), so it leaves no stray file in the checkout. It checks the
+listener's data folder before admitting a model or starting a run. Running it explicitly
 copies the verified bundle into that practice lab, prepares the authored data,
 checks CPU eligibility and starts the fixed 12-update lesson.
 
@@ -217,7 +222,7 @@ print("Read this run:", f"http://127.0.0.1:{port}/train/chat-tuning?run={run['id
 Run it in Terminal 2:
 
 ```sh
-PYTHONPATH=examples python3 chat_tuning_request.py "$practice" 18321
+PYTHONPATH=examples python3 "$practice/chat_tuning_request.py" "$practice" 18321
 ```
 
 Successful training prints the actual run ID and saved steps `0, 1, 4, 8, 12`.

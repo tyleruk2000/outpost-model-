@@ -6,6 +6,7 @@ import type { RunInfo } from "../api/types";
 import { eventSources, fakeEventSource, fakeFetch } from "../test/fakes";
 import { expectEveryControlExplained } from "../test/explained";
 import { renderWithApp, testQueryClient } from "../test/render";
+import { readFileSync } from "node:fs";
 import { Layout } from "./Layout";
 import { appRoutes } from "./routes";
 
@@ -211,6 +212,71 @@ describe("Layout", () => {
     expect(glossaryAnchor("Device")).toBe("device-device");
     expect(screen.getByText("Computer")).toBeVisible();
     expect(screen.getByText("Numbered: the six steps of making and using a model, in order.")).toBeVisible();
+  });
+
+  it("folds the computer and device behind one button that a phone shows, so every screen's purpose comes first", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    fakeFetch({ "/api/system": { body: { ...system, machine: "learning-machine" } }, "/api/runs": { body: [] } });
+    renderWithApp(
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="*" element={<p>Example screen</p>} />
+        </Route>
+      </Routes>,
+      { path: "/learn" },
+    );
+    await screen.findByText("mps");
+    const header = screen.getByRole("banner");
+    const toggle = within(header).getByRole("button", { name: "Computer and device" });
+    // One short visible word, so the lab's name, this button and the theme switch share one row
+    // at 390 px (measured: the longer words pushed the theme switch to a second row, 103 px tall).
+    expect(toggle).toHaveTextContent(/^Device$/);
+    const status = document.getElementById(toggle.getAttribute("aria-controls") ?? "");
+    expect(status).not.toBeNull();
+    expect(status).toContainElement(screen.getByText("learning-machine"));
+    expect(status).toContainElement(screen.getByText("mps").closest("a"));
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(status).toHaveAttribute("data-open", "false");
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(status).toHaveAttribute("data-open", "true");
+    // The fold is a phone's (Layout.css): the same rule now applies to every screen, not only a lesson.
+    const css = readFileSync("src/app/Layout.css", "utf8");
+    expect(css).toMatch(/\.shell__status\[data-open="false"\] \.header-item/);
+    expect(css).not.toMatch(/\.shell\[data-compact-header="true"\] \.shell__status/);
+  });
+
+  it("keeps network mode and a server that is not answering in view on a phone, outside the closed fold", async () => {
+    fakeFetch({ "/api/system": { body: { ...system, network: true, machine: "learning-machine" } }, "/api/runs": { body: [] } });
+    renderWithApp(
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="*" element={<p>Example screen</p>} />
+        </Route>
+      </Routes>,
+      { path: "/datasets" },
+    );
+    const network = await screen.findByText("Network mode");
+    // A warning is marked, and the phone's fold (Layout.css) neither hides a marked warning nor
+    // the row that holds one: the lab being reachable from other devices is never folded away.
+    expect(network).toHaveClass("shell__warning");
+    const css = readFileSync("src/app/Layout.css", "utf8");
+    expect(css).toMatch(/\.shell__status\[data-open="false"\] \.header-item:not\(\.shell__warning\)/);
+    expect(css).toMatch(/\.shell__status\[data-open="false"\]:not\(:has\([^)]*\.shell__warning[^)]*\)\)/);
+  });
+
+  it("marks a server that is not answering as a warning, so a phone's fold keeps it in view", async () => {
+    fakeFetch({ "/api/system": { status: 500, body: { error: { code: "internal", message: "Down.", hint: null } } }, "/api/runs": { body: [] } });
+    renderWithApp(
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="*" element={<p>Example screen</p>} />
+        </Route>
+      </Routes>,
+      { path: "/datasets" },
+    );
+    const value = await screen.findByText("not answering", {}, { timeout: 5_000 });
+    expect(value.closest(".header-item")).toHaveClass("shell__warning");
   });
 
   it("folds the menu behind a button that a phone shows, closing it on Escape or on choosing a screen", async () => {

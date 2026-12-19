@@ -8,7 +8,7 @@ import { ControlHelp, Explained, useExplained } from "../../components/ControlHe
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
-import { LearningFlow } from "../../components/LearningFlow";
+import { StagePayloadFlow } from "./StagePayloadFlow";
 import { formatCount } from "../../components/format";
 import { runOptionLabel, useRecordNames } from "../../components/recordNames";
 import { RUN_STATUS_LABELS } from "../runs/queries";
@@ -301,12 +301,9 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
           onClick={() => visit(index)}>{index + 1}. {entry.title}</button></li>)}</ol></nav>
         <article className="follow-stage"><p>Stage {lesson.stage + 1} of {stages.length}</p><h2 ref={heading} tabIndex={-1}>{current.title}</h2>
           <p className="follow-what">{current.what}</p>
-          <LearningFlow label="Input, operation and output" steps={[
-            { label: "Input", detail: current.input, why: "", visual: "text" },
-            { label: current.title, detail: "", why: current.why, visual: current.visual },
-            { label: "Output", detail: current.output, why: "", visual: "scores",
-              next: lesson.stage < stages.length - 1 ? `${stages[lesson.stage + 1]!.title} (stage ${lesson.stage + 2}).` : "This is the last stage." },
-          ]} />
+          <StagePayloadFlow lesson={lesson} datasetName={dataset.data?.id === lesson.targets.dataset?.id ? dataset.data?.name : undefined}
+            captureUnavailable={captureUnavailable} />
+          <p><strong>Why? </strong>{current.why}</p>
           <details open={lesson.depth !== "beginner"}><summary>How this operation works</summary><p>{current.how}</p></details>
           <p><strong>What changes? </strong>{current.change}</p>
           {lesson.capture && <p><strong>Displayed recording:</strong> layer {partNumber(lesson.capture.record.probe.layer)}, head {partNumber(lesson.capture.record.probe.head)}, position {partNumber(lesson.capture.record.probe.position)}, weight <code>{lesson.capture.record.probe.name}</code>, row {lesson.capture.record.probe.row}, column {lesson.capture.record.probe.column}. Draft controls below affect only the next capture.</p>}

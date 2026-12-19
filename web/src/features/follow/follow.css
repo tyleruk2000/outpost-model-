@@ -152,3 +152,6 @@
 @media (max-width: 40rem) { .follow-loss-worked { grid-template-columns: minmax(0, 1fr); } }
 .follow-intro { max-inline-size: var(--measure); }
 .follow-loss-worked p { margin: 0 0 var(--space-2); }
+
+/* A payload that needs an action first: the action, in the quieter ink, not a number. */
+.follow-payload-missing { color: var(--ink-2); }

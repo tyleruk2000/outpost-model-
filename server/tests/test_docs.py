@@ -342,3 +342,38 @@ def test_the_black_box_check_covers_only_the_teaching_code():
     # Every folder it reads is there, and a kind's own folder is not among them.
     assert all((PACKAGE / folder).is_dir() for folder in TEACHING_CODE)
     assert "kinds" not in TEACHING_CODE
+
+
+def _python_blocks(path: Path) -> list[str]:
+    """Every ```python block of a guide, without its fences."""
+    return re.findall(r"```python\n(.*?)```", path.read_text(encoding="utf-8"), re.S)
+
+
+def test_the_model_kind_guide_quotes_the_dummy_kind_and_the_registry_as_they_are():
+    """docs/adding-a-model-kind.md shows `DummyKind`, `DummyAdapter` and `register_builtin`
+    as code. Each block must match the code it quotes, so a reader copying it gets every
+    member the socket calls (such as `describe()`) and every kind the lab registers."""
+    import inspect
+    import textwrap
+
+    import test_kinds
+    from modellab.kinds import registry
+
+    blocks = _python_blocks(DOCS / "adding-a-model-kind.md")
+    quoted = {
+        "def settings": inspect.getsource(test_kinds.DummyKind.settings),
+        "def validate": inspect.getsource(test_kinds.DummyKind.validate),
+        "def train": inspect.getsource(test_kinds.DummyKind.train),
+        "class DummyAdapter": inspect.getsource(test_kinds.DummyAdapter),
+    }
+    for start, source in quoted.items():
+        block = next((b for b in blocks if b.startswith(start)), None)
+        assert block is not None, f"no block starting {start!r}"
+        assert block.rstrip() == textwrap.dedent(source).rstrip(), f"the {start!r} block differs from the code"
+
+    # The registry block is the real function plus the two lines a new kind adds.
+    block = next(b for b in blocks if b.startswith("def register_builtin"))
+    added = [line for line in block.splitlines() if "MyKind" in line or "my_kind" in line]
+    assert len(added) == 2, "the registry block should add one import and one register call"
+    kept = "\n".join(line for line in block.splitlines() if line not in added)
+    assert kept.rstrip() == inspect.getsource(registry.register_builtin).rstrip()

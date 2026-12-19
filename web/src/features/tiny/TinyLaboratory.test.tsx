@@ -23,6 +23,9 @@ it("opens on a recipe and creates only on an explicit Initialise", async () => {
   expect(jump).toHaveAttribute("href", "#" + setup.id);
   expect(setup).toHaveAttribute("tabindex", "-1");
   expect(start.compareDocumentPosition(recipe) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // The empty screen's three generic boxes are gone; the recipe line itself shows where the answers come from.
+  expect(screen.queryByRole("figure", { name: "How text teaches this model" })).not.toBeInTheDocument();
+  expect(recipe).toHaveTextContent("The line supplies its own answers. With Character pieces the answer after “the red h” is “e”; with Whole-word pieces the answer after “the red” is a space, then “hen”. Training compares the model’s chances with each answer and adjusts its weights.");
   expect(calls).toHaveLength(0);
   expectEveryControlExplained();
   fireEvent.change(screen.getByLabelText("Planned updates"), { target: { value: "3" } });
@@ -269,7 +272,8 @@ it("keeps the chosen saved step in the address with the run, so a reload returns
     revision:"a",receipts:[receipt(0),receipt(1),receipt(2)],operations:[]};
   fakeFetch({"/api/tiny-laboratory/runs":{body:{runs:[r],total_bytes:32}}, "/api/datasets":{body:[]}, "/api/tokenisers":{body:[]},
     [`/api/tiny-laboratory/runs/${id}`]:{body:r}});
-  renderWithApp(<><TinyLaboratory /><Address /></>, {path:`/tiny-laboratory?run=${id}&step=1`});
+  // Another step is another example: its reading starts again at Learn and position 0.
+  renderWithApp(<><TinyLaboratory /><Address /></>, {path:`/tiny-laboratory?run=${id}&step=1&mode=inspect&position=2`});
   const step = await screen.findByLabelText("Saved step");
   expect(step).toHaveValue("1");
   fireEvent.change(step, {target:{value:"0"}});
