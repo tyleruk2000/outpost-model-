@@ -5,7 +5,9 @@ were removed on 18 December 2026; every guarantee they gave is tested here throu
 shared path: the exact cascade (what else goes with a snapshot or search) is listed in the
 preview and bound by its token, and the store's own receipted removal does the deleting."""
 import json
+import re
 import time
+from pathlib import Path
 
 from shared_deletion import delete_item
 from test_knowledge_jobs import finish, start
@@ -243,3 +245,81 @@ def test_the_store_finishes_its_own_cut_short_removals():
     # never by the shared sweep, so these kinds name no staging folder.
     assert all(deletion.KINDS[name].staging == () and deletion.KINDS[name].delete is not None
                for name in ("knowledge-snapshot", "knowledge-search", "knowledge-comparison"))
+
+
+# ---------------------------------------------------------------- what else names the evidence
+# The owner decided on 19 December 2026 that deleting knowledge evidence checks what else in
+# the lab still refers to it, and refuses while anything does. Searched that day: nothing
+# outside `knowledge_bases/{snapshots,searches,comparisons}` keeps a reference that depends
+# on the evidence (the list is in `deletion_evidence_kinds.py`). The one saved record that
+# names a snapshot or search by id is course progress (`courses/<course>.json`, what a passed
+# do-it `found`), which nothing reads back for these kinds, so it does not hold them back.
+# These tests keep that true: new code that names the evidence fails the first, and a page
+# that starts reading a course's found search or snapshot back fails the second.
+
+_SERVER = Path(__file__).resolve().parents[1]
+# Code outside modellab/knowledge/ that reads the knowledge store or names its evidence ids,
+# and why none of it keeps a reference the deletion must respect.
+_NAMES_EVIDENCE = {
+    "app.py": "registers the store's collections at start-up",
+    "courses/checks_assistant.py": "course checks; progress keeps what a check found, never read back for these kinds",
+    "courses/routes.py": "course widgets read a snapshot or search for one request and save nothing",
+    "deletion_evidence_kinds.py": "the deletion itself",
+    "storage_routes.py": "counts the evidence's bytes for Storage",
+}
+
+
+def test_only_known_code_outside_the_knowledge_package_names_its_evidence():
+    # The store, its id fields and the id type; not `knowledge.types` as such, whose digest
+    # helpers the thinking and learn-or-look-up lessons use for their own records.
+    pattern = re.compile(r"knowledge\.store\b|\bsnapshot_id\b|\bsearch_id\b|\bEvidenceId\b")
+    package = _SERVER / "modellab"
+    found = {path.relative_to(package).as_posix() for path in package.rglob("*.py")
+             if not path.relative_to(package).as_posix().startswith("knowledge/")
+             and pattern.search(path.read_text(encoding="utf-8"))}
+    assert found == set(_NAMES_EVIDENCE), (
+        "Code outside modellab/knowledge/ now names knowledge-base evidence (or no longer does). If it "
+        "saves a snapshot, search or answer attempt id, deleting that evidence must name it in `used_by` "
+        "and refuse (deletion_evidence_kinds.py); then list it here with the reason.")
+
+
+def test_no_page_reads_a_courses_found_snapshot_or_search_back():
+    web = _SERVER.parent / "web" / "src"
+    kinds = set()
+    for path in web.rglob("*.ts*"):
+        if ".test." in path.name or path.name.endswith(".d.ts"):
+            continue
+        kinds.update(re.findall(r"found\??\.kind\s*===\s*[\"'](\w+)[\"']", path.read_text(encoding="utf-8")))
+    assert "tokeniser" in kinds, "the pattern no longer finds how pages read a course's found record"
+    assert not kinds & {"snapshot", "search"}, (
+        "A page now reads a course's found knowledge evidence back from its progress; deleting that "
+        "evidence must then name the course progress in `used_by` and refuse.")
+
+
+def _word_search_lesson():
+    from modellab.courses import manifest
+
+    for course in manifest.courses():
+        for lesson in course["lessons"]:
+            if lesson["id"] == "word-search":
+                return course["id"], lesson["id"]
+    raise AssertionError("the course manifest has no word-search lesson")
+
+
+def test_course_progress_that_names_a_snapshot_and_search_does_not_hold_them_back(lab):
+    snapshot_id, search = snapshot_with_search(lab, "Each person needs water every day")
+    search_id = search("How much water per person per day?")
+    course, lesson = _word_search_lesson()
+    for step in ("snapshot", "search"):
+        done = lab.client.post(f"/api/courses/{course}/steps", json={"lesson": lesson, "step": step, "result": "done"})
+        assert done.status_code == 200, done.text
+    saved = lab.client.get("/api/courses/progress").json()["courses"][course]["steps"]
+    assert saved[f"{lesson}/snapshot"]["found"] == {"kind": "snapshot", "id": snapshot_id}
+    assert saved[f"{lesson}/search"]["found"] == {"kind": "search", "id": search_id}
+    for kind, item in (("knowledge-search", search_id), ("knowledge-snapshot", snapshot_id)):
+        listed = lab.client.get(f"/api/deletions/{kind}/{item}").json()
+        assert listed["used_by"] == [] and listed["blocked"] is False
+        assert delete_item(lab.client, kind, item).status_code == 200
+    # The course keeps its passed steps.
+    after = lab.client.get("/api/courses/progress").json()["courses"][course]["steps"]
+    assert after[f"{lesson}/snapshot"]["done"] and after[f"{lesson}/search"]["done"]

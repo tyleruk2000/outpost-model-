@@ -627,7 +627,10 @@ receipts, answer attempts) moved onto the helper on 18 December 2026
 (`deletion_evidence_kinds.py`), and their own preview and delete routes were removed.
 Knowledge passes `store.delete` with the previewed cascade as `delete`, under the
 knowledge service's lock; a damaged record or an unfinished recovery still refuses with the
-store's own codes. Not on it yet: the lab's
+store's own codes. Nothing outside the three knowledge collections depends on that evidence
+(searched on 19 December 2026; course progress names what a passed step found but nothing
+reads it back), so its preview lists nothing that uses it; `test_deletion_knowledge.py` fails when code
+outside the knowledge package starts naming it. Not on it yet: the lab's
 folder on a storage location keeps its totals check (its page uses the shared component). Two
 removals stay on their own stricter protocols on purpose, as the helper's docstring
 says: Delete lab data (`reset_data.py`: an expiring preview of the whole data folder and

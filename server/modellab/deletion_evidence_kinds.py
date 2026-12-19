@@ -202,6 +202,19 @@ register(Kind("outpost-chat-comparison", "comparison", _comparison_listing, work
 # against the plan once more. The knowledge service's lock is held throughout, as its own
 # delete did, and nothing is removed while it prepares, searches, answers or previews.
 #
+# What uses it (`used_by`): nothing, as searched on 19 December 2026, when the owner decided
+# that this deletion checks what else in the lab refers to the evidence and refuses while
+# anything does. No saved record outside these three collections depends on them: the
+# practice attempts, thinking, worked-steps and learn-or-look-up records under
+# knowledge_bases/ build or keep their own text; the Change a note lesson keeps its
+# readings in the page only; knowledge work status is in memory; Outpost chat, the
+# recorder, the agents lab, datasets, runs and encoders never read this store. Course
+# progress keeps what a passed do-it found (`found`, a snapshot or search id), but nothing
+# reads that back for these kinds and the step stays passed, so it does not hold the
+# evidence back (as it holds back no tokeniser or run). The refusal itself is the shared
+# one (`deletion.confirm`, `deletion_in_use`); test_deletion_knowledge.py fails when code
+# outside the knowledge package, or a page reading a course's `found`, starts naming it.
+#
 # Kept from the removed routes: a record whose files cannot be read, a damaged summary
 # among the records that could refer to it, or an unfinished recovery record refuses the
 # preview with the store's own error (`knowledge_storage_unavailable`,
