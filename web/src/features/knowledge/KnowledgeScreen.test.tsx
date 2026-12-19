@@ -157,6 +157,86 @@ it("says why a passage must fit a small answer model's window as soon as the mod
     "With a character tokeniser one token is one character, so the passage, the question and the labels around them must fit in 64 characters. Prepare with “Use short passages for small models”, set Top passages to 1, keep the question to a few words and choose Keep newest tokens when full.");
 });
 
+it("lays out Build model input as the saved evidence, then who answers, how, and check and generate (lab-12e item 8)", async () => {
+  const user = userEvent.setup();
+  mount({}, "/knowledge/searches/" + ids.search);
+  await user.click(await screen.findByRole("button", { name: /Build model input stage/ }));
+  const panel = screen.getByRole("heading", { name: "Build model input", level: 2 }).closest("section")!;
+  const evidence = within(panel).getByRole("group", { name: "What this input starts from" });
+  expect(evidence).toHaveTextContent(search.question);
+  const groups = within(panel).getAllByRole("heading", { level: 3 }).map(heading => heading.textContent);
+  expect(groups).toEqual(["1. Who answers", "2. How it answers", "3. Check and generate"]);
+  const who = within(panel).getByRole("region", { name: "1. Who answers" });
+  expect(within(who).getByLabelText("Answer provider")).toBeInTheDocument();
+  expect(within(who).getByLabelText("Answer model run")).toBeInTheDocument();
+  const how = within(panel).getByRole("region", { name: "2. How it answers" });
+  for (const label of ["Answer experiment", "New token budget", "Context policy", "Temperature", "Sampling top-k", "Seed"])
+    expect(within(how).getByLabelText(label)).toBeInTheDocument();
+  const check = within(panel).getByRole("region", { name: "3. Check and generate" });
+  expect(within(check).getByRole("list", { name: "Preview and generate" })).toBeInTheDocument();
+  // The stage summary already says both inputs share the question; the panel does not repeat it.
+  expect(screen.getAllByText(/puts the same question/)).toHaveLength(1);
+  expect(within(panel).getByText(/Passages are supplied as text/)).toBeVisible();
+  expectEveryControlExplained();
+});
+
+it("lets a small lab GPT keep the newest tokens when the default policy cannot fit, says so, and sends a chosen policy as chosen", async () => {
+  const user = userEvent.setup();
+  const used = { ...preview, window_policy: "take_suffix", window_policy_changed_from: "require_fit",
+    arms: preview.arms.map(arm => ({ ...arm, context: { ...arm.context, capacity: 64, window_policy: "take_suffix" } })) };
+  const net = mount({
+    ["POST " + base + "/models/pin"]: { body: { ...model, revision: digest, architecture: { block_size: 64 } } },
+    ["POST " + base + "/prompt-preview"]: { body: used },
+  }, "/knowledge/searches/" + ids.search);
+  await user.click(await screen.findByRole("button", { name: /Build model input stage/ }));
+  await user.selectOptions(await screen.findByLabelText("Answer model run"), model.run_id);
+  await user.selectOptions(screen.getByLabelText("Answer model saved step"), "0");
+  await user.click(button("Pin answer model"));
+  // Said beside the control, before anything is pressed.
+  expect(screen.getByText(/^Left at this default/)).toHaveTextContent(
+    "Left at this default, the lab keeps the newest tokens instead if the input cannot fit this model, and says so after Preview.");
+  await user.click(button("Preview model input"));
+  const reviewed = await screen.findByRole("region", { name: "Reviewed model input" });
+  expect(reviewed).toHaveTextContent("Keep input through output could not fit: this model reads 64 tokens, fewer than the instructions, question, labels and reply need. The lab used Keep newest tokens when full instead, so the earliest input tokens drop out of the window, and the saved attempt records that policy. Choose a context policy yourself to have it used as chosen.");
+  const previews = () => net.mock.calls.filter(([url, init]) => url === base + "/prompt-preview" && init?.method === "POST");
+  expect(requestBody(previews()[0]?.[1])).toMatchObject({ window_policy: "require_fit", allow_policy_fallback: true });
+  await user.selectOptions(screen.getByLabelText("Context policy"), "require_fit");
+  expect(screen.queryByText(/^Left at this default/)).toBeNull();
+  await user.click(button("Preview model input"));
+  await waitFor(() => expect(previews()).toHaveLength(2));
+  expect(requestBody(previews()[1]?.[1])).not.toHaveProperty("allow_policy_fallback");
+});
+
+it("says the passages, not the question, did not fit when the input without passages had room for the reply", async () => {
+  const user = userEvent.setup();
+  const [rag] = preview.arms;
+  const bare = { ...rag!, name: "without_passages", included_chunk_ids: [], passage_windows: [], first_window_chunk_ids: [] };
+  const used = { ...preview, window_policy: "take_suffix", window_policy_changed_from: "require_fit",
+    arms: [{ ...bare, context: { ...rag!.context, capacity: 64, input_tokens: 40, output_budget: 16, window_policy: "take_suffix" } },
+      { ...rag!, context: { ...rag!.context, capacity: 64, input_tokens: 60, output_budget: 16, window_policy: "take_suffix" } }] };
+  mount({
+    ["POST " + base + "/models/pin"]: { body: { ...model, revision: digest, architecture: { block_size: 64 } } },
+    ["POST " + base + "/prompt-preview"]: { body: used },
+  }, "/knowledge/searches/" + ids.search);
+  await user.click(await screen.findByRole("button", { name: /Build model input stage/ }));
+  await user.selectOptions(await screen.findByLabelText("Answer model run"), model.run_id);
+  await user.selectOptions(screen.getByLabelText("Answer model saved step"), "0");
+  await user.click(button("Pin answer model"));
+  await user.click(button("Preview model input"));
+  const reviewed = await screen.findByRole("region", { name: "Reviewed model input" });
+  expect(reviewed).toHaveTextContent("Keep input through output could not fit: this model reads 64 tokens. The instructions, question, labels and reply fit, but no chosen passage fits with them.");
+  expect(reviewed).not.toHaveTextContent("fewer than the instructions");
+});
+
+it("says on a saved comparison when the lab kept the newest tokens because the default policy could not fit, and not otherwise", async () => {
+  const changed = { ...comparison, preview: { ...preview, window_policy: "take_suffix", window_policy_changed_from: "require_fit",
+    arms: preview.arms.map(arm => ({ ...arm, context: { ...arm.context, capacity: 64, window_policy: "take_suffix" } })) } };
+  mount({ [saved("comparisons", ids.comparison)]: { body: changed } }, "/knowledge/comparisons/" + ids.comparison);
+  const result = await screen.findByRole("region", { name: "Answer comparison" });
+  expect(within(result).getByText(/^Context policy:/)).toHaveTextContent(
+    "Context policy: Keep newest tokens when full, for both inputs. Keep input through output, the default, could not fit this model’s 64 tokens, so the lab used it instead.");
+});
+
 it("opens with the encoder chosen in Embeddings ready to pin under Find passages, and says what to prepare first", async () => {
   const user = userEvent.setup();
   const encoder = "b".repeat(12);
@@ -242,6 +322,8 @@ it("does not describe a cut when the whole input fits", async () => {
   mount({ [saved("comparisons", ids.comparison)]: { body: comparison } }, "/knowledge/comparisons/" + ids.comparison);
   const result = await screen.findByRole("region", { name: "Answer comparison" });
   expect(within(result).queryByText(/This model reads at most/)).not.toBeInTheDocument();
+  // An older or default-fitting comparison has no policy change to report.
+  expect(within(result).queryByText(/^Context policy:/)).not.toBeInTheDocument();
 });
 
 it("follows original ranks into the saved input and opens the exact arm that produced each answer", async () => {
@@ -440,7 +522,7 @@ it("uses saved PCA points to select a real negative-ranked passage and reveal it
   await user.keyboard("{Enter}");
   expect(point).toHaveAttribute("aria-pressed", "true");
   expect(button("Inspect rank 2")).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getByText("The search model read 3 of 7 passage characters. 1 character became an unknown piece.")).toBeVisible();
+  expect(screen.getByText("The search model read 3 of 7 passage characters. 1 character became an unknown token.")).toBeVisible();
   expect(screen.getByLabelText("Exact passage prefix used by the search model")).toHaveTextContent("How");
   await user.click(button("Technical"));
   expect(await screen.findByRole("table", { name: "Saved vector coordinates" })).toBeVisible();

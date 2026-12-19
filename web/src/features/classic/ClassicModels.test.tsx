@@ -61,6 +61,13 @@ function mount(routes: Replies = {}, path = "/classic") {
   return net;
 }
 
+it("says in its first lines which saved work each view reads, linking the N-gram lab (lab-sf8.2)", async () => {
+  mount();
+  const lede = (await screen.findByText(/^Logistic regression, decision trees/)).closest("p")!;
+  expect(within(lede).getByRole("link", { name: "N-gram lab" })).toHaveAttribute("href", "/ngram");
+  expect(lede).toHaveTextContent("a trained GPT’s embedding rows, or your runs’ timings");
+});
+
 it("shows the loading state while the saved count models are read", async () => {
   mount({ "/api/ngram/models": () => new Promise(() => undefined) });
   expect(await screen.findByText("Loading saved count models…")).toBeInTheDocument();

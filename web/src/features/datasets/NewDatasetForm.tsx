@@ -132,16 +132,12 @@ export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, sta
         create.reset();
       }} />
       <form className="form-panel__form" onSubmit={submit} onChange={() => { if (create.isError) create.reset(); }}>
-        <Explained id="datasets.new.name">
-          {control => <div className="field"><span className="field__label"><label htmlFor={nameId}>Name</label> (required)</span>
-            <input {...control} className="field__input" id={nameId} type="text" value={name} placeholder="Enter a dataset name" required
-              aria-invalid={nameOver || undefined} aria-describedby={describedBy(control, nameLimit && nameLimitId)}
-              onChange={event => setName(event.target.value)} />
-            {nameLimit && <TextLimitNote id={nameLimitId} text={name.trim()} limit={nameLimit} />}</div>}
-        </Explained>
-        <h3>Sources in reading order</h3>
-        <p className="field__help">You can mix your files, pasted text and Hugging Face sources in this list. Switching source tabs keeps what you have added. The lab combines the selected text; it does not balance the amount from each source.</p>
-        {entries.length === 0 ? <p className="field__help">Add a source to start your dataset.</p> :
+        {/* The draft comes first: what has been added is the evidence this form builds on (lab-12e item 8). */}
+        <h3 className="dataset-builder__draft-title">Sources in reading order</h3>
+        {entries.length === 0 ? <p className="field__help">Nothing added yet. Each source you add appears here, in the order the lab will read it.
+          You can mix files, pasted text and Hugging Face sources.</p>
+          : <p className="field__help">Switching source tabs keeps what you have added. The lab combines the selected text; it does not balance the amount from each source.</p>}
+        {entries.length > 0 &&
           <ol className="source-list" aria-label="Sources in reading order">{entries.map(entry => <li key={entry.key}><span>{entry.label}</span>{" "}
             {uploadRecovery && entry.source.type === "upload" && <span className="field__help">Temporary upload ID: <code>{entry.source.id}</code> </span>}
             <button className="button button--small" type="button" aria-label={`Remove ${entry.label}`}
@@ -154,6 +150,13 @@ export function NewDatasetForm({ onCreated, onCancel, initialUpload = false, sta
         {entries.length > 0 && <ControlHelp {...removeHelp.help} />}
         <span className="visually-hidden" role="status">{lastAction}</span>
         {sources.some(source => source.type === "upload" || source.type === "outpost_mcp") && <p className="field__help">Uploaded sources remain temporary until the dataset is saved. An unfinished draft may need its sources imported again after a restart.</p>}
+        <Explained id="datasets.new.name">
+          {control => <div className="field"><span className="field__label"><label htmlFor={nameId}>Name</label> (required)</span>
+            <input {...control} className="field__input" id={nameId} type="text" value={name} placeholder="Enter a dataset name" required
+              aria-invalid={nameOver || undefined} aria-describedby={describedBy(control, nameLimit && nameLimitId)}
+              onChange={event => setName(event.target.value)} />
+            {nameLimit && <TextLimitNote id={nameLimitId} text={name.trim()} limit={nameLimit} />}</div>}
+        </Explained>
         <DatasetCleaning />
         {/* Optional depth: the usual Python split needs no choice, so a first form
             does not open with Spark, UTF-8 and MiB. */}

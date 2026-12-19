@@ -63,6 +63,8 @@ async function trial(label: string, generate: boolean) {
   fireEvent.click(region.getByRole("button",{name:label === "Stale index" ? "Search the old snapshot" : "Search this snapshot"}));
   if (generate) {
     fireEvent.click(await region.findByRole("button",{name:"Preview the two model inputs"}));
+    // The glossary's term (Unknown token), as the shared pieceName says it.
+    expect(await region.findByText(/^Compare the decoded first window/)).toHaveTextContent("An unknown token can hide a digit, even if the passage fits.");
     fireEvent.click(await region.findByRole("button",{name:"Generate both replies"}));
   } else {
     expect(await region.findByText(/No matching passages/)).toBeVisible();

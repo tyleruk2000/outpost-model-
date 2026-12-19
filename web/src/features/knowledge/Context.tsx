@@ -10,7 +10,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { knowledge } from "./api";
 import { ModelPicker } from "./ModelPicker";
 import { PromptEvidence } from "./PromptEvidence";
-import { Developer, modelTitle, samplingTopKDefault, short } from "./Teaching";
+import { Developer, modelTitle, passagesDidNotFit, samplingTopKDefault, short } from "./Teaching";
 import type { Generation, JobStatus, Level, Mode, Model, PromptPreview, PromptRequest, SearchReceipt, Snapshot, WindowPolicy } from "./types";
 
 const defaults = { output: "", temperature: "0", topK: "", seed: "0", context: "4096" };
@@ -24,6 +24,9 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
   const [capacity, setCapacity] = useState<number | null>(null);
   const [consentKey, setConsentKey] = useState("");
   const [policy, setPolicy] = useState<WindowPolicy>(initial?.arms[0]?.context.window_policy ?? "require_fit");
+  // Left at its default, the lab GPT's policy may fall back to keeping the newest tokens
+  // when the input cannot fit; a policy the person chose (or a reopened input) is sent as it is.
+  const [policyChosen, setPolicyChosen] = useState(Boolean(initial));
   const [mode, setMode] = useState<Mode>(initial?.mode ?? "with_without");
   const [settings, setSettings] = useState(initial ? {
     output: initial.generation.max_new_tokens == null ? "" : String(initial.generation.max_new_tokens),
@@ -64,8 +67,10 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
   } : null;
   const firstProblem = problems ? Object.values(problems).find(problem => problem !== null) ?? null : "Waiting for the server's limits on these settings.";
   const ids = { output: useId(), temperature: useId(), topK: useId(), seed: useId(), context: useId() };
+  const groupIds = { who: useId(), how: useId(), check: useId() };
   const requested: PromptRequest | undefined = model && search ? { model, search_id: search.id, selected_chunk_ids: mode === "model_only" ? [] : chosen,
-    generation, window_policy: provider === "native" ? policy : "require_fit", mode: mode, confirm_private: consent } : undefined;
+    generation, window_policy: provider === "native" ? policy : "require_fit",
+    ...(provider === "native" && !policyChosen ? { allow_policy_fallback: true as const } : {}), mode: mode, confirm_private: consent } : undefined;
   const modelReady = model?.kind === provider && (provider === "native" || connection?.local_only_attested && selected);
   const valid = requested && current && (mode === "model_only" || chosen.length > 0) && modelReady && (!needsConsent || consent) &&
     firstProblem === null;
@@ -87,12 +92,18 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
   const set = (key: keyof typeof defaults, value: string) => { setSettings(old => ({ ...old, [key]: value })); invalidate(); };
   const agree = (event: ChangeEvent<HTMLInputElement>) => { setConsentKey(event.target.checked ? consentIdentity : ""); invalidate(); };
 
+  // Laid out as the evidence, then three groups in the order a learner uses them (lab-12e item 8).
   return <div className="kb-stack">
     <section className="kb-panel">
       <h2>Build model input</h2>
-      <p>The lab puts the same question and instructions in both inputs and adds chosen passages to the RAG input. Passages are supplied as text. They cannot enable tools or change the sources this app reads.</p>
       {!current && <Empty title="Run a search for this setup first" hint="Both answer methods use the exact question from a saved search." />}
-      {current && search && <p className="kb-wrap"><strong>Saved question</strong> {search.question} · {chosen.length} chosen {chosen.length === 1 ? "passage" : "passages"}</p>}
+      {current && search && <dl className="kb-status kb-wrap" role="group" aria-label="What this input starts from">
+        <div><dt>Saved question</dt><dd>{search.question}</dd></div>
+        <div><dt>Chosen passages</dt><dd>{chosen.length}</dd></div>
+      </dl>}
+      <p className="section__note">Passages are supplied as text. They cannot enable tools or change the sources this app reads.</p>
+      <section className="kb-stack kb-input-group" aria-labelledby={groupIds.who}>
+      <h3 id={groupIds.who}>1. Who answers</h3>
       <Explained id="knowledge.input.provider">
         {control => <label className="kb-single-field">Answer provider<select {...control} value={provider} disabled={locked} onChange={event => {
           setProvider(event.target.value === "ollama" ? "ollama" : "native"); setPrivateModel(false); setCapacity(null); useModel(null);
@@ -137,10 +148,13 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
             "Model-reported context unavailable" : `Model reports ${selected.context_length} context tokens`}. The configured context below is separate.</p>}
         </>}
       </>}
+      </section>
       <form className="kb-stack" onSubmit={event => {
         event.preventDefault();
         if (valid && requested && !locked) { generate.reset(); preview.mutate({ body: requested, revision }); }
       }}>
+        <section className="kb-stack kb-input-group" aria-labelledby={groupIds.how}>
+        <h3 id={groupIds.how}>2. How it answers</h3>
         <fieldset className="kb-fields" disabled={locked}>
           <Explained id="knowledge.input.mode">
             {control => <label>Answer experiment<select {...control} value={mode} onChange={event => {
@@ -158,9 +172,10 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
           </Explained>
           {provider === "native" && <Explained id="knowledge.input.policy">
             {control => <label>Context policy<select {...control} value={policy} onChange={event => {
-              setPolicy(event.target.value === "take_suffix" ? "take_suffix" : "require_fit"); invalidate();
+              setPolicy(event.target.value === "take_suffix" ? "take_suffix" : "require_fit"); setPolicyChosen(true); invalidate();
             }}><option value="require_fit">Keep input through output</option><option value="take_suffix">Keep newest tokens when full</option></select></label>}
           </Explained>}
+          {provider === "native" && !policyChosen && <p className="section__note">Left at this default, the lab keeps the newest tokens instead if the input cannot fit this model, and says so after Preview.</p>}
           {provider === "ollama" && <Explained id="knowledge.input.num_ctx">
             {control => <><label>Configured context (tokens)<input {...control} type="number" min={bounds ? Number(bounds.num_ctx.minimum) : undefined}
               max={bounds?.num_ctx.maximum == null ? undefined : Number(bounds.num_ctx.maximum)}
@@ -199,6 +214,9 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
               <p className="section__note">At temperature 0 (or anything below {greedyBelow}) the lab GPT always takes the likeliest token, so the seed changes nothing. Raise the temperature to see different seeds give different answers.</p>}
           </fieldset>
         </details>
+        </section>
+        <section className="kb-stack kb-input-group" aria-labelledby={groupIds.check}>
+        <h3 id={groupIds.check}>3. Check and generate</h3>
         {needsConsent && (provider === "ollama" ? <Explained id="knowledge.input.consent_ollama">
           {control => <label className="kb-check"><input {...control} type="checkbox" disabled={locked} checked={consent} onChange={agree} />
             I agree to send the question and selected passages to this local Ollama service when I generate.</label>}
@@ -229,6 +247,7 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
               "Preview this input first."}</p>}
           </li>
         </ol>
+        </section>
       </form>
       {preview.isPending && <Loading label="Checking the exact model input" />}
       {generate.isPending && <Loading label="Starting generation" />}
@@ -242,6 +261,10 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
       {reviewed.output_lowered_from != null && <p className="note">The default for this model is {reviewed.output_lowered_from} new tokens (a quarter of its context, at most 256).
         At {reviewed.output_lowered_from} this experiment would pass the lab's limit of 600 million estimated multiply-adds, so the lab lowered it to {reviewed.generation.max_new_tokens}, which fits.
         Enter a New token budget to choose your own.</p>}
+      {reviewed.window_policy_changed_from === "require_fit" && <p className="note">Keep input through output could not fit: this model reads {reviewed.arms[0]?.context.capacity} tokens{passagesDidNotFit(reviewed) ?
+        ". The instructions, question, labels and reply fit, but no chosen passage fits with them." :
+        ", fewer than the instructions, question, labels and reply need."} The lab used Keep newest tokens when full instead, so the earliest input tokens drop out of the window,
+        and the saved attempt records that policy. Choose a context policy yourself to have it used as chosen.</p>}
       <PromptEvidence key={reviewed.digest} preview={reviewed} level={level} inspected={inspected} search={search} onInspect={onInspect} />
     </section>}
   </div>;

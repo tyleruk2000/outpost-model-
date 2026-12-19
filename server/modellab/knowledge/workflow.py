@@ -63,7 +63,8 @@ def prompt_preview(service, provider, body: PromptRequest, *, check_stop=lambda:
                        "Run a search with your question first.", 422)
     if body.model.kind == "native":
         inner = native_preview(service.data_dir, body.model, search.question, chunks, body.generation,
-                               body.window_policy, body.confirm_private, body.mode, check_stop=check_stop)
+                               body.window_policy, body.confirm_private, body.mode,
+                               policy_fallback=body.allow_policy_fallback, check_stop=check_stop)
     else:
         inner = _ollama_preview(provider, body, search.question, chunks, check_stop)
     preview = {**inner, "snapshot_id": snapshot.id, "snapshot_digest": snapshot.digest,
@@ -132,7 +133,8 @@ def compare_work(service, provider, body: CompareRequest, control):
         if body.model.kind == "native":
             result = native_generate(service.data_dir, body.model, preview["question"], preview["source_map"],
                                      body.generation, body.window_policy, body.confirm_private, body.mode,
-                                     preview["provider_preview_digest"], check_stop=control.check_stop,
+                                     preview["provider_preview_digest"], policy_fallback=body.allow_policy_fallback,
+                                     check_stop=control.check_stop,
                                      on_piece=native_piece, on_arm=native_arm)
             arms = [{**arm, "identity_verified_after": True} for arm in result["arms"]]
             partial.clear()

@@ -46,7 +46,8 @@ export function ClassicModels() {
   const { view } = useParams();
   const limits = useQuery(limitsQuery);
   const known = view === undefined || view === "clusters" || view === "timings";
-  return <Page title="Classic models" lede="Logistic regression, decision trees, gradient boosting, k-means and least squares: models that are not neural networks, fitted on your own data on this computer."
+  return <Page title="Classic models" lede={<>Logistic regression, decision trees, gradient boosting, k-means and least squares: models that are not neural networks, fitted on your own data on this computer.
+    They read what earlier steps saved: a count model from the <Link to="/ngram">N-gram lab</Link>, a trained GPT’s embedding rows, or your runs’ timings.</>}
     actions={<Link className="button" to={classicGuide}>Read the guide</Link>}>
     <div className="classic">
       <nav className="classic-tabs" aria-label="Classic models views">

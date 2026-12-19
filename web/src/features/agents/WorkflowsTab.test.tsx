@@ -135,6 +135,9 @@ it("keeps a real approval waiting, focuses it, and writes only when approved", a
   expect(screen.getByText(`write_run_note(${JSON.stringify(approval.approval!.arguments)})`)).toBeVisible();
   expect(screen.getByRole("button", { name: "You approve or reject: Waiting for you. Show its details." })).toBeInTheDocument();
   expect(screen.getByText("A run is waiting for your approval.")).toBeVisible();
+  // Several waiting runs would otherwise show identical buttons: each shows which run it opens.
+  expect(screen.getByRole("button", { name: `Show the waiting run ${approval.id.slice(0, 8)}` }))
+    .toHaveTextContent(`Show the waiting run ${approval.id.slice(0, 8)}`);
   expectEveryControlExplained();
   fireEvent.click(screen.getByRole("button", { name: "Approve and write" }));
   expect(await screen.findByRole("heading", { name: "You approved it" })).toBeVisible();

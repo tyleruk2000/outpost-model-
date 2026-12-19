@@ -57,11 +57,11 @@ changing the selectors does not train the model.
 ![Actual original-dictionary coverage and next-piece IDs before a new child run](screenshots/native-fine-tuning-preview.png)
 
 This disposable example has 270 unknown IDs among 2,700 training tokens. The
-table shows the actual original dictionary's unknown piece instead of silently
+table shows the actual original dictionary's unknown token instead of silently
 adding the new characters.
 
 A character dictionary trained on a narrow alphabet cannot suddenly represent
-every character in new notes. Unknown pieces use the original dictionary's
+every character in new notes. Unknown tokens use the original dictionary's
 unknown ID and remain in the training objective. A high unknown count can make
 the experiment less useful; it is not silently corrected by fitting a new
 dictionary. Unusable text is refused with a reason.

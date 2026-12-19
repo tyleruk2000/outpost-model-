@@ -142,3 +142,13 @@ it("deletes the browser run that is shown, after a preview, through the shared a
   expect(await screen.findByText("No browser run chosen")).toBeVisible();
   await waitFor(() => expect(screen.getByText(/^Deleted Agents lab run: browser script/)).toHaveFocus());
 });
+
+it("names each waiting browser run by its short id, in words the button also shows", async () => {
+  const waiting = rec("waiting");
+  const listed = { ...overview, runs: [{ ...overview.runs[0]!, id: waiting.id, kind: "browser", state: "waiting" }] } as unknown as Overview;
+  fakeFetch({ [base]: { body: listed } });
+  draw("/agents/browser");
+  const name = `Show the waiting browser run ${waiting.id.slice(0, 8)}`;
+  // The accessible name is the visible text, so a person using speech can say what they see.
+  expect(await screen.findByRole("button", { name })).toHaveTextContent(name);
+});

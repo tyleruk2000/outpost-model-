@@ -33,7 +33,7 @@ interface EncodeOrigin {
 function idRule(type: TokeniserInfo["type"]): string {
   if (type === "bpe") return "IDs 0 to 255 are single bytes. IDs from 256 are joined pieces, numbered in the order fitting learned them: 256 was the first join.";
   if (type === "char") return "ID 0 is kept for any character not seen in fitting. Known characters are numbered from 1 in Unicode code-point order, so capital letters come before small ones.";
-  if (type === "word") return "ID 0 is the unknown piece. Known pieces are numbered from 1, the most frequent in fitting first.";
+  if (type === "word") return "ID 0 is the unknown token. Known pieces are numbered from 1, the most frequent in fitting first.";
   return "";
 }
 
@@ -134,7 +134,7 @@ export function EncodeBox({ tokeniser, text, settledText, onTextChange, inputRef
             label="Tokens of the text"
           />
         </div>
-        {origin && <p className="section__note">Each box is one token: its text above, its ID below. Neighbouring boxes alternate between two tints to show where one ends; a different look marks an unknown piece, part of a character, or the box you chose. ␣ marks a space and ↵ a line break. {idRule(tokeniser.type)}</p>}
+        {origin && <p className="section__note">Each box is one token: its text above, its ID below. Neighbouring boxes alternate between two tints to show where one ends; a different look marks an unknown token, part of a character, or the box you chose. ␣ marks a space and ↵ a line break. {idRule(tokeniser.type)}</p>}
         {origin ? ownPick && !updating && <button className="button button--small" type="button" data-no-explain="navigation" onClick={origin.onInspect}>Read selected new-text piece</button>
           : <>
         <p className="section__note">Each coloured piece is one token. Spaces and line breaks have visible marks so you can find them. Characters per token describes this text’s packing into pieces; a larger value does not show that a model understands it better.</p>

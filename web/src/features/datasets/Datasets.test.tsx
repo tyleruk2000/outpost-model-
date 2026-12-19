@@ -49,6 +49,13 @@ describe("Datasets list", () => {
     expect(screen.getByText("Loading datasets…").closest("[role=status]")).toBeInTheDocument();
   });
 
+  it("opens with what a dataset is for, with a concrete example, before any definition (lab-sf8.2)", () => {
+    fakeFetch({ "/api/datasets": never, "/api/source/dataset_split": { body: excerpt } });
+    renderAt("/datasets");
+    expect(screen.getByText(/^Collect the text a model learns from/)).toHaveTextContent(
+      "Collect the text a model learns from, such as a folder of your notes or a pasted article, and keep part of it back to check the model’s guesses.");
+  });
+
   it("says when there are no datasets, and offers to make one", async () => {
     fakeFetch({ "/api/datasets": { body: [] }, "/api/source/dataset_split": { body: excerpt } });
     renderAt("/datasets");
@@ -251,7 +258,7 @@ describe("Dataset detail", () => {
     fakeFetch({ "/api/datasets/aaaaaaaaaaaa": { body: withRule }, "/api/source/dataset_split": { body: excerpt } });
     renderAt("/datasets/aaaaaaaaaaaa");
     expect(await screen.findByRole("heading", { level: 1, name: "Outpost docs" })).toBeInTheDocument();
-    expect(screen.getByText(/1,132/)).toBeInTheDocument();
+    expect(screen.getByText(/1,132/, { selector: ".num" })).toBeInTheDocument();
     expect(screen.getByText(/Outpost keeps your files\./)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("link", { name: "Statistics" }));
     const files = screen.getByRole("table", { name: "Files" });

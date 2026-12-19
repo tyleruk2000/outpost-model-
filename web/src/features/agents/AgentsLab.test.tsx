@@ -51,6 +51,22 @@ it("opens with nothing sent to Ollama and empty states, every control explained"
   await expectGlossaryAtFirstUseSoon();
 });
 
+it("shows what the lab is for and the loop drawing once, on the first tab, and links back to them from the others", async () => {
+  fakeFetch({ [base]: { body: overview } });
+  for (const path of ["/agents/team", "/agents/workflows", "/agents/browser"]) {
+    const view = draw(path);
+    expect(await screen.findByRole("navigation", { name: "Agents lab views" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "What this is for" })).toBeNull();
+    expect(screen.queryByText(/The loop around the model/)).toBeNull();
+    expect(screen.getByRole("link", { name: "What agents are for and the loop they share" })).toHaveAttribute("href", "/agents");
+    view.unmount();
+  }
+  draw("/agents");
+  expect(await screen.findByRole("heading", { name: "What this is for" })).toBeVisible();
+  expect(screen.getByText(/The loop around the model/)).toBeVisible();
+  expect(screen.queryByRole("link", { name: "What agents are for and the loop they share" })).toBeNull();
+});
+
 it("says so when Ollama is not running", async () => {
   fakeFetch({ [base]: { body: overview }, [`POST ${base}/connect`]: { status: 502, body: { error: { code: "ollama_connection",
     message: "Ollama is not answering at http://127.0.0.1:11434.", hint: "Start Ollama on this computer, then try again." } } } });

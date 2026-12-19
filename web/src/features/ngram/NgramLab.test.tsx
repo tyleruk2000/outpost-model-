@@ -40,6 +40,13 @@ function mount(routes: Replies = {}, url = "/ngram/" + id, shell = false) {
   return net;
 }
 const button = (name: string) => screen.getByRole("button", { name });
+it("says where the N-gram lab sits: a dataset and a tokeniser in, a baseline for a trained GPT out (lab-sf8.2)", async () => {
+  mount();
+  const lede = (await screen.findByText(/^Build a language model by counting/)).closest("p")!;
+  expect(within(lede).getByRole("link", { name: "dataset" })).toHaveAttribute("href", "/datasets");
+  expect(within(lede).getByRole("link", { name: "tokeniser" })).toHaveAttribute("href", "/tokenisers");
+  expect(within(lede).getByRole("link", { name: "GPT you train" })).toHaveAttribute("href", "/train");
+});
 it("links fit and export to the runnable guide without requesting either operation", async () => {
   const user = userEvent.setup();
   const net = mount();

@@ -68,11 +68,12 @@ export function BuildReport({ dataset }: { dataset: DatasetInfo }) {
         ? "The lab stopped before a completed report was saved. The end time and measurements after the last observation are unknown."
         : "Preparation stopped before the dataset was ready. The stop time is recorded; resource readings end at the last observation."}</p>}
       <p>Last observation: {seconds(report.observed_ms)} after this attempt began. This is the latest saved attempt, not a total across retries.</p>
-      <LearningFlow label="Why preparing text uses resources" steps={[
+      {/* The drawing ends with saved records, so it is shown only for a build that saved them or is still running. */}
+      {(report.outcome === "ready" || report.outcome === "building") && <LearningFlow label="Why preparing text uses resources" steps={[
         { label: "Read and prepare", visual: "text", detail: "Sources become usable text; the chosen rules decide what to keep.", why: "Reading, decoding and comparing text take processor time. Waiting for a disk or source also takes elapsed time." },
         { label: "Hold working data", visual: "pieces", detail: "Readers hold text pieces and intermediate results in memory while processing them.", why: "The processor needs those values to do its work. Reading in pieces avoids requiring every source in memory at once." },
         { label: "Save the result", visual: "save", detail: "Prepared training and validation records are written to disk.", why: "The viewer and tokeniser can reuse them later, after the preparation workers have stopped." },
-      ]} />
+      ]} />}
       <Measurements report={report} />
       <p className="section__note">CPU coverage: {report.coverage.cpu}. Memory coverage: {report.coverage.memory}.
         {" "}The memory reading does not include the shared server’s memory. CPU covers the build’s coordination thread and observed worker processes;
