@@ -117,3 +117,4 @@ Read only by the test suites and the Playwright browser tests, never by the runn
 | `MODELLAB_TEST_RECORDER_OUTPOST_SOURCE` | A local alternative to the recorder's Outpost source checkout. | `server/tests/test_recorder_runtime.py` |
 | `MODELLAB_TINY_PRIORITY_SCREENSHOTS` | Saves the Tiny laboratory browser test's screenshots when set. | `e2e/tiny-laboratory.spec.ts` |
 | `MODELLAB_VIEWER_SCREENSHOTS` | Saves the dataset viewer browser test's screenshots when set. | `e2e/dataset-viewer.spec.ts` |
+| `MODELLAB_WRITE_SAMPLE_WALK` | `1` makes the sample-walk test rewrite `web/src/content/sampleWalk.json` from what the lab computes, after a deliberate change to the built-in sample, the tokeniser or the Tiny preset. | `server/tests/test_sample_walk.py` |

@@ -114,10 +114,14 @@ test("follows real earlier Chat text and a generated marker to its saved passage
   const origin = new URL(baseURL!).origin;
   const external: string[] = [];
   const errors: string[] = [];
+  // What the context panel may read: the chat itself, and the run's vocabulary once its tokens are opened.
   const chatReads: string[] = [];
+  // The reply's walkthrough names the last input token from the run's saved tokeniser, read once.
+  const namingReads: string[] = [];
   page.on("request", outgoing => {
     const path = new URL(outgoing.url()).pathname;
-    if (path === "/api/chat" || path.endsWith("/vocab")) chatReads.push(path);
+    if (path.startsWith("/api/tokenisers/") && path.endsWith("/vocab")) namingReads.push(path);
+    else if (path === "/api/chat" || path.endsWith("/vocab")) chatReads.push(path);
   });
   await context.route(url => url.origin !== origin, route => { external.push(route.request().url()); return route.abort(); });
   page.on("pageerror", error => errors.push(error.message));
@@ -240,6 +244,7 @@ test("follows real earlier Chat text and a generated marker to its saved passage
   expect((await droppedIds.allTextContents()).map(Number)).toEqual(candidateInput.slice(0, dropped));
   await expect(contextPanel.getByRole("list", { name: "Written at the latest step of reply 2" }).locator(".token__id")).toHaveText(String(last.token.id));
   expect(chatReads).toEqual(["/api/chat", "/api/chat", `/api/runs/${run.id}/vocab`]);
+  expect(namingReads).toEqual([`/api/tokenisers/${tokeniser.id}/vocab`]);
   await writeFile(info.outputPath("native-chat-requests.json"), JSON.stringify([
     { body: first.body, events: first.raw }, { body: later.body, events: later.raw }, { body: isolatedBody, events: isolatedRaw },
   ], null, 2));
