@@ -47,6 +47,9 @@ export function AgentsLab() {
   return <Page title="Agents lab"
     lede={<>An agent is ordinary code that calls a <GlossaryTerm term="Language model">language model</GlossaryTerm> again and again and runs the tools the model asks for. Watch every request, tool call and result, and measure how often each way of doing it works.</>}
     actions={<Link className="button button--small" to={agentsGuide}>Agents lab guide</Link>}>
+    {/* Shown once, on the first tab; the other tabs link back to it rather than repeat it. */}
+    {team || flows || browsing ? <p className="ag-note"><Link to="/agents">What agents are for and the loop they share</Link> are on
+      Patterns and context.</p> :
     <section className="ag-panel ag-intro" aria-labelledby="ag-intro">
       <h2 id="ag-intro">What this is for</h2>
       <p>A shop’s help chat that looks up your order, a coding assistant that reads files and runs tests, a research tool that searches and then
@@ -56,7 +59,7 @@ export function AgentsLab() {
       <LoopDiagram />
       <p className="ag-note">The model here is whatever you have installed in Ollama on this computer. Small models often fail at choosing tools: the lab
         shows those failures as they happened, because they are what agent code has to handle.</p>
-    </section>
+    </section>}
     <nav className="ag-tabs" aria-label="Agents lab views">
       <Link className="button" to="/agents" aria-current={!team && !flows && !browsing ? "page" : undefined}>Patterns and context</Link>
       <Link className="button" to="/agents/team" aria-current={team ? "page" : undefined}>Planner, workers and judge</Link>
