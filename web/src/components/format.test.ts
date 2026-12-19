@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatLearningRate } from "./format";
+import { formatBytes, formatLearningRate, windowStart } from "./format";
 
 describe("formatBytes", () => {
   it("writes gigabytes to one decimal", () => {
@@ -64,5 +64,19 @@ describe("no number or time written in the browser's own locale (lab-hhq.11)", (
     };
     walk(root);
     expect(found).toEqual([]);
+  });
+});
+
+describe("windowStart", () => {
+  it("says where a training window starts in words, counting the tokens of the training split before it", () => {
+    expect(windowStart(0)).toBe("this window starts at the first token of the training split");
+    expect(windowStart(1)).toBe("this window starts 1 token into the training split");
+    expect(windowStart(505)).toBe("this window starts 505 tokens into the training split");
+    expect(windowStart(1_234_567)).toBe("this window starts 1,234,567 tokens into the training split");
+  });
+
+  it("says when the start was not recorded", () => {
+    expect(windowStart(null)).toBe("where this window starts was not recorded");
+    expect(windowStart(undefined)).toBe("where this window starts was not recorded");
   });
 });

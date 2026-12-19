@@ -1,5 +1,8 @@
 """The classic models' arithmetic against values worked out by hand on small tables."""
 import math
+import subprocess
+import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -179,6 +182,16 @@ def test_least_squares_by_hand_one_feature():
     # [[3, 3], [3, 5]] (b, w) = (5, 6).
     model = linear.fit_least_squares(np.array([[0.0], [1.0], [2.0]]), np.array([1.0, 2.0, 2.0]))
     assert model.bias == pytest.approx(7 / 6) and model.weights[0] == pytest.approx(0.5)
+
+
+def test_the_standalone_example_can_import_the_scorers_without_pytorch():
+    """examples/classic_models installs only NumPy and scikit-learn, and its compare.py
+    imports these modules: loading them must not need PyTorch (only the GPT scorer does)."""
+    code = ("import sys; sys.modules['torch'] = None\n"
+            "from modellab.classic import boosting, kmeans, linear, logistic, scoring, table, tree\n")
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                            cwd=Path(__file__).resolve().parents[1])
+    assert result.returncode == 0, result.stderr
 
 
 def test_least_squares_refuses_a_column_that_never_changes():
