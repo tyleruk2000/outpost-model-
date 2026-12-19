@@ -184,12 +184,12 @@
       },
       {
        "id": "budget",
-       "kind": "choose",
+       "kind": "predict",
        "check": null
       },
       {
        "id": "longer-context",
-       "kind": "several",
+       "kind": "predict",
        "check": null
       }
      ]

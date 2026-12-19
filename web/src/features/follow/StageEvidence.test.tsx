@@ -94,8 +94,15 @@ it("names the source dataset, keeping its short id beside the name", () => {
   expect(screen.getByText("29cdd6")).toBeVisible();
   expect(screen.queryByText("29cdd6428fcb")).not.toBeInTheDocument();
   // The stream offset in words: four tokens of the training split come before this window.
-  expect(screen.getByText(/In the training split, this window starts 4 tokens in/)).toBeVisible();
+  expect(screen.getByText(/This window starts 4 tokens into the training split\. The training split is saved as one long stream of token IDs/)).toBeVisible();
   expect(screen.queryByText(/token offset/)).not.toBeInTheDocument();
+});
+
+it("says a window at the very start of the training split starts at its first token, with no count to explain", () => {
+  const rows = lesson.targets.rows.map(row => ({ ...row, stream_start: 0 }));
+  render(<MemoryRouter><StageEvidence lesson={{ ...lesson, targets: { ...lesson.targets, rows } }} /></MemoryRouter>);
+  expect(screen.getByText("This window starts at the first token of the training split.")).toBeVisible();
+  expect(screen.queryByText(/this counts the tokens before the window/)).not.toBeInTheDocument();
 });
 
 it("shows a repeated token once in the dictionary and twice in the sequence", () => {

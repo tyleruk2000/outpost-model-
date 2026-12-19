@@ -1,19 +1,17 @@
 import { VisualReading } from "../../components/VisualReading";
 import { normalisedCell, residualCell, projectionCalculation } from "./TinyOperations";
 import { tokenText } from "./TinyVisualsNetwork";
+import { pieceName } from "../learning/TrainingExample";
 import { rounded, roundedPair } from "./format";
 import type { Trace } from "./types";
 import { partNumber } from "../../components/partNumbers";
 
 export const percentage = (value: number) => new Intl.NumberFormat("en-GB", { style: "percent", maximumFractionDigits: 2 }).format(value);
 
-/** A piece in words for the story's large text, where ␠ draws as two tiny letters. */
+/** A piece in words for the story's large text, where ␠ draws as two tiny letters: the same names as Training example. */
 function pieceWords(vocabulary: string[], id: number) {
   const text = vocabulary[id];
-  if (text === " ") return "space";
-  if (text === "\n") return "line break";
-  if (text === "�") return "unknown piece";
-  return tokenText(vocabulary, id);
+  return text === undefined ? `ID ${id}` : pieceName({ id, text, kind: text === "\ufffd" ? "unknown" : "piece" });
 }
 
 export function LearningStory({ trace, position }: { trace: Trace; position: number }) {

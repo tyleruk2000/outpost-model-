@@ -75,6 +75,13 @@ describe("drawing tokens in proportion to their chances", () => {
     expect(await screen.findByText(/^Draw 1: \d+ different rows got at least one of the 100 draws\. (The rarest of the listed tokens drawn: “.+”, with a chance of [\d.]+%, drawn \d+ times?\.|None of the listed tokens was drawn this time; draw again\.)/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Draw 100 more" })).toBeVisible();
     expect(await screen.findByRole("group", { name: "Done" })).toBeVisible();
+    // Shares of 100 draws are counts out of 100, written as whole percentages; the chances keep theirs.
+    const list = screen.getByRole("list", { name: "Each token's chance, and the share of the 100 draws it got" });
+    const shares = [...list.querySelectorAll(".bar-list__value--compare")].map(cell => cell.textContent!.replace("Share of 100 draws ", ""));
+    expect(shares).toHaveLength(4);
+    for (const share of shares) expect(share).toMatch(/^\d{1,3}%$/);
+    expect(shares.reduce((sum, share) => sum + Number.parseInt(share, 10), 0)).toBe(100);
+    expect(list.querySelector(".bar-list__value:not(.bar-list__value--compare)")).toHaveTextContent("Chance 40.0%");
   });
 });
 
@@ -259,5 +266,131 @@ describe("reveals read from the learner's own lab", () => {
     await predict(/^“Q:” and your question/);
     expect(await screen.findByRole("group", { name: "Your prediction does not match: the input ends with “A:”" })).toBeVisible();
     await waitFor(() => expect(screen.getByText(/\[1\] Keep it cool\./)).toBeVisible());
+  });
+});
+
+describe("how much text a window of tokens holds, from the learner's own tokeniser", () => {
+  it("counts the text's characters beside the tokens their tokeniser makes of it", async () => {
+    let sent = "";
+    lab({ [`POST /api/tokenisers/bbbbbbbbbbbb/encode`]: init => {
+      sent = JSON.parse(String(init!.body)).text;
+      return { body: { tokens: Array.from({ length: 100 }, (_, id) => ({ id, text: "ab" })), unknown: [] } };
+    } });
+    open(`${WRITES}/context-window?step=5`);
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox", { name: "Your prediction" }), "64");
+    expectEveryControlExplained();
+    await user.click(screen.getByRole("button", { name: "Run it and compare" }));
+    const chars = Array.from(sent).length;
+    expect(chars).toBeGreaterThan(300);
+    const held = Math.round(64 * chars / 100);
+    expect(await screen.findByRole("group", { name: `64 of your tokens hold about ${held} characters of the sample's opening` })).toBeVisible();
+    expect(screen.getByText(new RegExp(`cut the text's ${chars} characters into 100 tokens: ${(chars / 100).toFixed(2)} characters a token on average`))).toBeVisible();
+    expect(screen.getByText(/the whole text, 100 tokens, does not fit in 64/)).toBeVisible();
+  });
+
+  it("never says a window holds more of the text than the text has, for the step's window or the run's", async () => {
+    // 50 tokens: a window of 64 holds the whole text, and so does the run's 256; neither holds more of it.
+    lab({
+      "/api/runs": { body: [{ ...FAKE_RUN, config: { ...FAKE_RUN.config, block_size: 256 } }] },
+      [`POST /api/tokenisers/bbbbbbbbbbbb/encode`]: { body: { tokens: Array.from({ length: 50 }, (_, id) => ({ id, text: "abcdef" })), unknown: [] } },
+    });
+    open(`${WRITES}/context-window?step=5`);
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox", { name: "Your prediction" }), "64");
+    await user.click(screen.getByRole("button", { name: "Run it and compare" }));
+    expect(await screen.findByRole("group", { name: "64 of your tokens hold all 315 characters of the sample's opening" })).toBeVisible();
+    expect(screen.getByText(/The whole text, 50 tokens, fits in a window of 64 with 14 tokens to spare; at that rate 64 tokens would hold about 403 characters of text like this\./)).toBeVisible();
+    expect(screen.getByText("Your newest run's window is 256 tokens: the whole text fits in it, with 206 tokens to spare.")).toBeVisible();
+    expect(screen.queryByText(/about 1,613 characters of this text/)).toBeNull();
+  });
+
+  it("says how much of the text the run's window holds when it is smaller than the text", async () => {
+    lab({
+      "/api/runs": { body: [{ ...FAKE_RUN, config: { ...FAKE_RUN.config, block_size: 16 } }] },
+      [`POST /api/tokenisers/bbbbbbbbbbbb/encode`]: { body: { tokens: Array.from({ length: 100 }, (_, id) => ({ id, text: "ab" })), unknown: [] } },
+    });
+    open(`${WRITES}/context-window?step=5`);
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox", { name: "Your prediction" }), "64");
+    await user.click(screen.getByRole("button", { name: "Run it and compare" }));
+    expect(await screen.findByText("Your newest run's window is 16 tokens: about 50 characters of this text.")).toBeVisible();
+  });
+
+  it("asks for a tokeniser, with a link to the step that makes one, on an empty lab", async () => {
+    lab({ "/api/runs": { body: [] }, "/api/tokenisers": { body: [] } });
+    open(`${WRITES}/context-window?step=5`);
+    expect(await screen.findByText(/This step uses your own tokeniser, and the lab has none yet\./)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Go to the step that makes one" })).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: "Your prediction" })).toBeNull();
+  });
+});
+
+describe("the reply budget against the context, on the learner's own model", () => {
+  /** 500 generation steps after a prompt of `prompt` tokens, each reporting the positions read as the sampler does: at most `window`. */
+  const steps = (prompt: number, window: number, text = (index: number) => `w${index}`) => Array.from({ length: 500 }, (_, index) => {
+    const read = Math.min(window, prompt + index);
+    const cached = prompt + index <= window && index > 0;
+    return `data: ${JSON.stringify({ index, token: { id: 300 + index, text: text(index) }, candidates: [], ms: 1, cache_used: cached || index === 0,
+      computed_positions: cached ? 1 : read, reused_positions: cached ? read - 1 : 0 })}\n\n`;
+  }).concat(`data: ${JSON.stringify({ done: true, text: "", total_ms: 500, ablated: false })}\n\n`);
+
+  it("has the model write 500 tokens and counts what it read for its 100th and its 500th", async () => {
+    let asked: Record<string, unknown> = {};
+    lab({
+      [`POST /api/runs/${FAKE_RUN.id}/encode`]: { body: { tokens: Array.from({ length: 40 }, (_, id) => ({ id, text: `p${id}` })), unknown: [] } },
+      "POST /api/generate": init => { asked = JSON.parse(String(init!.body)); return streamResponse(steps(40, 64)); },
+    });
+    open(`${WRITES}/context-window?step=4`);
+    await predict(/^The reply may be longer/);
+    expect(await screen.findByRole("group", { name: "Your prediction matches: writing its 500th token, your model read 64 tokens" })).toBeVisible();
+    expect(asked).toMatchObject({ run_id: FAKE_RUN.id, max_new_tokens: 500, temperature: 0, step: 500 });
+    // 100th token: 40 + 99 = 139 tokens so far, 64 read, 75 no longer fit; 500th: 539, 64, 475.
+    expect(screen.getByText(/For its 100th new token the text so far was 139 tokens: it read the last 64, and the first 75 no longer fitted\./)).toBeVisible();
+    expect(screen.getByText(/For its 500th new token the text so far was 539 tokens: it read the last 64, and the first 475 no longer fitted\./)).toBeVisible();
+    expect(screen.getByText(/it was reading from “w435w436w437w438w439w440”/)).toBeVisible();
+  });
+
+  it("says the model read the whole text when it still fits its window", async () => {
+    lab({
+      "/api/runs": { body: [{ ...FAKE_RUN, config: { ...FAKE_RUN.config, block_size: 1024 } }] },
+      [`POST /api/runs/${FAKE_RUN.id}/encode`]: { body: { tokens: Array.from({ length: 40 }, (_, id) => ({ id, text: `p${id}` })), unknown: [] } },
+      "POST /api/generate": () => streamResponse(steps(40, 1024)),
+    });
+    open(`${WRITES}/context-window?step=4`);
+    await predict(/^The model can read five times as much/);
+    expect(await screen.findByRole("group", { name: "Your prediction does not match: writing its 500th token, your model read 539 tokens" })).toBeVisible();
+    expect(screen.getByText(/For its 100th new token the text so far was 139 tokens: it read all of them\./)).toBeVisible();
+    // It read more for its 500th only because there was more text: never more than its context.
+    expect(screen.getByText("Your model's context, 1,024 tokens, is longer than the text grew here, so nothing fell out of it: it read more for its 500th token only because there was more to read, and it could never read more than 1,024.")).toBeVisible();
+  });
+
+  it("says in words why it does not have a model trained on private data write", async () => {
+    lab({
+      [`POST /api/runs/${FAKE_RUN.id}/encode`]: { body: { tokens: Array.from({ length: 40 }, (_, id) => ({ id, text: `p${id}` })), unknown: [] } },
+      "POST /api/generate": { status: 403, body: { error: { code: "private_training_data", message: "The training input is the private dataset 'Notes'.", hint: "Set confirm_private to true to continue with this model." } } },
+    });
+    open(`${WRITES}/context-window?step=4`);
+    await predict(/^The reply may be longer/);
+    expect(await screen.findByText(/Your newest model was trained on private data, so this step does not have it write\./)).toBeVisible();
+    expect(screen.queryByText(/confirm_private/)).toBeNull();
+  });
+
+  it("marks the spaces and new lines of what the model was reading", async () => {
+    lab({
+      "/api/runs": { body: [{ ...FAKE_RUN, config: { ...FAKE_RUN.config, block_size: 4 } }] },
+      [`POST /api/runs/${FAKE_RUN.id}/encode`]: { body: { tokens: Array.from({ length: 40 }, (_, id) => ({ id, text: `p${id}` })), unknown: [] } },
+      "POST /api/generate": () => streamResponse(steps(40, 4, index => index % 2 ? " " : "\n")),
+    });
+    open(`${WRITES}/context-window?step=4`);
+    await predict(/^The reply may be longer/);
+    expect(await screen.findByText(/it was reading from “␣↵␣↵”…, a part it wrote itself: none of the sample's opening was left in what it read\. ␣ marks a space and ↵ a new line\./)).toBeVisible();
+  });
+
+  it("asks for a model, with a link to the step that makes one, on an empty lab", async () => {
+    lab({ "/api/runs": { body: [] }, "/api/tokenisers": { body: [] } });
+    open(`${WRITES}/context-window?step=4`);
+    expect(await screen.findByText(/This step uses your own trained model, and the lab has none yet\./)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Go to the step that makes one" })).toBeVisible();
   });
 });

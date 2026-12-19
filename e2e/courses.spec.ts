@@ -236,6 +236,28 @@ test("the third pass's hands-on steps work by keyboard on the learner's own lab 
       await expect(main.getByText("5 turns taken.")).toBeVisible();
       await expect(main.getByText(/its whole context of 16; the first 2 tokens of the text no longer fit/)).toBeVisible();
     }],
+    ["budget", async () => {
+      await page.goto(`/courses/${COURSE}/context-window?step=4`);
+      await main.getByRole("button", { name: /^The reply may be longer/ }).press("Enter");
+      await expect(main.getByRole("button", { name: "Run it and compare", exact: true })).toBeEnabled();
+      await main.getByRole("button", { name: "Run it and compare", exact: true }).press("Enter");
+      // 500 tokens written by a model that reads 16: for each, it read the last 16 of the text so far.
+      await expect(main.getByRole("group", { name: "Your prediction matches: writing its 500th token, your model read 16 tokens" })).toBeVisible({ timeout: 60_000 });
+      const opening = Number((await main.getByText(/^The sample's opening is [\d,]+ tokens/).textContent())!.match(/is ([\d,]+) tokens/)![1]!.replace(/,/g, ""));
+      const so = (budget: number) => (opening + budget - 1).toLocaleString("en-GB");
+      const gone = (budget: number) => (opening + budget - 1 - 16).toLocaleString("en-GB");
+      await expect(main.getByText(`For its 100th new token the text so far was ${so(100)} tokens: it read the last 16, and the first ${gone(100)} no longer fitted.`)).toBeVisible();
+      await expect(main.getByText(`For its 500th new token the text so far was ${so(500)} tokens: it read the last 16, and the first ${gone(500)} no longer fitted.`)).toBeVisible();
+    }],
+    ["longer-context", async () => {
+      await page.goto(`/courses/${COURSE}/context-window?step=5`);
+      const box = main.getByRole("textbox", { name: "Your prediction", exact: true });
+      await box.fill("200");
+      await box.press("Enter");
+      // A character tokeniser makes one token of each character.
+      await expect(main.getByRole("group", { name: "64 of your tokens hold about 64 characters of the sample's opening" })).toBeVisible();
+      await expect(main.getByText("Your newest run's window is 16 tokens: about 16 characters of this text.")).toBeVisible();
+    }],
     ["one-question", async () => {
       await page.goto(`/courses/${COURSE}/next-token?step=1`);
       await expect(main.getByText(`These are 10 of ${tokeniser.vocab_size} chances; all of them add up to 1.`)).toBeVisible();
