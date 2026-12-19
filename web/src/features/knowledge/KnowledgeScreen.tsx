@@ -184,8 +184,11 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
     if (collection === "searches") { setSearch(""); setComparison(""); }
     if (collection === "comparisons") setComparison("");
     invalidate();
-    setDeleted(words);
+    // Leaving the deleted copy's own address opens the lab's page afresh, and that page draws
+    // the line from the navigation's state. Drawing it here too would put it on screen twice,
+    // one after the other, and the first would lose focus when this page goes.
     if (location.pathname === knowledgePath(collection, id)) navigate("/knowledge", { replace: true, state: { deleted: words } });
+    else setDeleted(words);
   };
   const actions = (collection: Collection, item: { id: string; private: boolean }) => <EvidenceActions collection={collection}
     key={item.id} id={item.id} privateCopy={item.private} onDeleted={words => onDeleted(collection, item.id, words)} />;

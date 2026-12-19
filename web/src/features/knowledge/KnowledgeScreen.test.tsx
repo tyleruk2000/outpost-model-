@@ -675,10 +675,25 @@ it("shows the exact dependency list before explicitly deleting, by keyboard", as
   expect(opener).toHaveFocus();
   await user.keyboard("{Enter}");
   await screen.findByRole("region", { name: `Delete snapshot ${ids.snapshot.slice(0, 8)}?` });
+  // Every line saying what went that is ever drawn: leaving the deleted copy's address must not draw it twice.
+  const lines: Element[] = [];
+  const collect = (records: MutationRecord[]) => {
+    for (const node of records.flatMap(record => [...record.addedNodes])) {
+      if (!(node instanceof Element)) continue;
+      lines.push(...[node, ...node.querySelectorAll("p")].filter(line => line.matches('p.note[role="status"]') && line.textContent?.startsWith("Deleted ")));
+    }
+  };
+  const watcher = new MutationObserver(collect);
+  watcher.observe(document.body, { childList: true, subtree: true });
   await user.click(button("Permanently delete listed copies"));
   const sent = net.mock.calls.find(([url, init]) => url === deletion && init?.method === "POST");
   expect(requestBody(sent?.[1])).toEqual({ token: "k".repeat(64) });
-  expect(await screen.findByText(/^Deleted Answer attempt .*, Search receipt .*, Document snapshot .* \(6 files, 12 kB\)\.$/)).toHaveFocus();
+  const went = /^Deleted Answer attempt .*, Search receipt .*, Document snapshot .* \(6 files, 12 kB\)\.$/;
+  await waitFor(() => expect(screen.getByRole("status", { name: "Address" })).toHaveTextContent(/^\/knowledge$/));
+  await waitFor(() => expect(screen.getByText(went)).toHaveFocus());
+  collect(watcher.takeRecords());
+  watcher.disconnect();
+  expect(lines).toHaveLength(1);
   expect(net.mock.calls.some(([url]) => url === path + "/delete" || url === path + "/delete-preview")).toBe(false);
 });
 
