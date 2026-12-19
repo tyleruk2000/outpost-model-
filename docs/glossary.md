@@ -2707,7 +2707,7 @@ Training where the examples themselves supply the answers used to check the
 model. For this lab's next-token training, the next token in the original text
 is the expected answer at each position. No person needs to label each token
 separately. The model still receives a definite target and loss; it is not
-learning without a checking signal. See [where the answers come from](concepts/one-training-step.md#where-the-expected-next-piece-comes-from).
+learning without a checking signal. See [where the answers come from](concepts/one-training-step.md#where-the-expected-next-token-comes-from).
 
 ### Teacher forcing
 
@@ -2722,7 +2722,7 @@ See [one training step](concepts/one-training-step.md#what-changes-between-train
 The expected answer used to check a prediction. In next-token training, the target
 at a position is the next token ID from the prepared source sequence. Inputs and
 targets are separate arrays; the GPT uses targets to calculate loss, rather than
-as extra input to its prediction layers. See [input and target rows](concepts/one-training-step.md#where-the-expected-next-piece-comes-from).
+as extra input to its prediction layers. See [input and target rows](concepts/one-training-step.md#where-the-expected-next-token-comes-from).
 
 ### Joint projection
 

@@ -35,7 +35,7 @@ function Lesson() {
     <p>You can run the loader yourself. Use the saved split IDs, the recorded batch and window sizes and the saved generator.
       Pass deliberate split starts to <code>get_batch</code> to choose your own windows.</p>
     <ul>
-      <li><Link to={guideHref(lesson, "where-the-expected-next-piece-comes-from")}>Where the expected next token comes from</Link></li>
+      <li><Link to={guideHref(lesson, "where-the-expected-next-token-comes-from")}>Where the expected next token comes from</Link></li>
       <li><Link to="/train/lesson">Run the short training experiment</Link></li>
       <li><Link to="/guides/source/server/modellab/training/loop.py">Read the loader and its batch function</Link></li>
       <li><Link to={guideHref("docs/inspect-training-inputs.md")}>Read training inputs from a terminal</Link></li>

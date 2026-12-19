@@ -33,7 +33,7 @@ flowchart TD
 **One step** runs the lab’s training functions on a copy in memory. It also scores
 the same batch after the update so you can see the change from that update.
 
-## Where the expected next piece comes from
+## Where the expected next token comes from
 
 **The text supplies the answer.** For next-token training, the software takes a
 stretch of real text, turns it into IDs with the saved tokeniser, then makes two

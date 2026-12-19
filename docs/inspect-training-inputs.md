@@ -7,7 +7,7 @@ a saved GPT. It answers a question that a weight grid alone cannot answer:
 The model does not receive a document as a new row in its weights. Training
 prepares short input sequences, predicts what comes next, checks those predictions
 against the real next tokens and changes the weights. First follow the
-[visual explanation of input and target rows](concepts/one-training-step.md#where-the-expected-next-piece-comes-from).
+[visual explanation of input and target rows](concepts/one-training-step.md#where-the-expected-next-token-comes-from).
 
 ```mermaid
 flowchart TD
