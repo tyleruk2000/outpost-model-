@@ -102,6 +102,25 @@ it("analyses explicitly, shows raw saved coordinates and opens the exact native 
   ]);
 });
 
+it("keeps the last map of public saves in the page when the lab's analysis expires, and drops a private one", async () => {
+  const user = userEvent.setup();
+  const { replace, fetch } = setup({ [route("status")]: { body: { ticket, phase: "ready", expires_in_ms: 50, receipt } } });
+  replace({ primary: { ...primary, confirmPrivate: false }, comparison: { ...comparison, confirmPrivate: false } });
+  await user.click(screen.getByRole("button", { name: "Analyse saved embeddings" }));
+  await screen.findByRole("searchbox", { name: "Find a token" });
+  expect(await screen.findByText(/The lab keeps a finished analysis for two minutes/)).toHaveTextContent(
+    "The map below is the last one read, kept in this page only");
+  await waitFor(() => expect(fetch.mock.calls.map(([path]) => path)).toContain("/api/model-projections/cancel"));
+  expect(screen.getAllByRole("img", { name: /2D map/ }).length).toBeGreaterThan(0);
+  expect(screen.queryByRole("searchbox", { name: "Find a token" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Analyse saved embeddings" })).toBeEnabled();
+  expectEveryControlExplained();
+  replace({ primary, comparison });
+  await user.click(screen.getByRole("button", { name: "Analyse saved embeddings" }));
+  expect(await screen.findByText(/read from a private model, so it is not kept/)).toBeInTheDocument();
+  expect(screen.queryAllByRole("img", { name: /2D map/ })).toHaveLength(0);
+});
+
 it("rotates the 3D camera by key, resets the exact camera and returns dialog focus", async () => {
   const user = userEvent.setup();
   const { container } = setup();
