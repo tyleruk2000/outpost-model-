@@ -13,6 +13,7 @@ import { piecesForStrip } from "../microscope/prompt/promptPieces";
 import type { TargetRow } from "../microscope/targets/targetsApi";
 import { typeLabel } from "../tokenisers/queries";
 import { ArithmeticReadout } from "./ArithmeticReadout";
+import { candidateNamer, unnamedReason, useLessonVocabulary } from "./candidates";
 import { ArchitectureEvidence } from "./ArchitectureEvidence";
 import { LossFromPrediction } from "./LossFromPrediction";
 import { pieceDisplay, PredictionChange, PredictionInputs, PredictionReadout } from "./PredictionReadout";
@@ -97,6 +98,15 @@ function TokenEvidence({ row, vocabulary }: { row: TargetRow; vocabulary: boolea
     </table></TableScroll>
   </>;
 }
+/** Stage 17's before-and-after chances, with every candidate named from the verified vocabulary. */
+function NamedChange({ lesson, technical }: { lesson: Lesson; technical: boolean }) {
+  const record = lesson.capture!.record;
+  const vocabulary = useLessonVocabulary(lesson.targets.tokeniser);
+  const name = candidateNamer(lesson.targets.rows[lesson.row]!.pieces, vocabulary, lesson.targets.tokeniser.type);
+  return <PredictionChange before={record.prediction} after={record.evaluation.prediction} dropout={record.build.dropout}
+    name={name} unnamed={unnamedReason(vocabulary)} technical={technical} />;
+}
+
 export function StageEvidence({ lesson, datasetName }: { lesson: Lesson; datasetName?: string }) {
   const { stage, targets, observation, capture } = lesson;
   const model = observation.manifest; const row = targets.rows[lesson.row]!;
@@ -147,8 +157,7 @@ export function StageEvidence({ lesson, datasetName }: { lesson: Lesson; dataset
   if (record && stage === 16) return <>
     <p>Evaluation after the update averaged <strong>{formatValue(record.evaluation.mean_nats)} nats per token</strong>.</p>
     <PredictionInputs lesson={lesson} batchAverage />
-    <PredictionChange before={record.prediction} after={record.evaluation.prediction} dropout={record.build.dropout}
-      pieces={row.pieces} technical={technical} />
+    <NamedChange lesson={lesson} technical={technical} />
   </>;
   if (record && capturedStages[stage] !== undefined) return <CaptureStageData record={record} index={capturedStages[stage]!} />;
   if (stage === 0 || stage === 1) return <>
