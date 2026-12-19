@@ -62,7 +62,7 @@ export const sampleWalkFlows: Record<string, FlowStep[]> = {
     step("layers", "Model", `A Tiny model on the ${count(vocab)}-piece vocabulary: ${count(tiny.parameters)} weights`),
     step("save", "Weights", `${count(tiny.weight_bytes)} bytes as 4-byte numbers: the least a saved copy holds`),
     step("lookup", "Training memory", `AdamW keeps two running averages per weight: ${count(2 * tiny.weight_bytes)} bytes more, before the calculation’s own values`),
-    step("record", "Your run", "Train and Runs show the measured time per step and memory for your own run"),
+    step("record", "Your run", "The run page shows your own run’s measured time per step"),
   ],
   "inference-and-generation": [
     step("text", "Prompt", `“${being.map(entry => entry.text).join("")}” becomes IDs ${being.map(entry => entry.id).join(", ")}`),
