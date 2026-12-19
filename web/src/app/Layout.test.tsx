@@ -243,6 +243,39 @@ describe("Layout", () => {
     expect(css).not.toMatch(/\.shell\[data-compact-header="true"\] \.shell__status/);
   });
 
+  it("keeps network mode and a server that is not answering in view on a phone, outside the closed fold", async () => {
+    fakeFetch({ "/api/system": { body: { ...system, network: true, machine: "learning-machine" } }, "/api/runs": { body: [] } });
+    renderWithApp(
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="*" element={<p>Example screen</p>} />
+        </Route>
+      </Routes>,
+      { path: "/datasets" },
+    );
+    const network = await screen.findByText("Network mode");
+    // A warning is marked, and the phone's fold (Layout.css) neither hides a marked warning nor
+    // the row that holds one: the lab being reachable from other devices is never folded away.
+    expect(network).toHaveClass("shell__warning");
+    const css = readFileSync("src/app/Layout.css", "utf8");
+    expect(css).toMatch(/\.shell__status\[data-open="false"\] \.header-item:not\(\.shell__warning\)/);
+    expect(css).toMatch(/\.shell__status\[data-open="false"\]:not\(:has\([^)]*\.shell__warning[^)]*\)\)/);
+  });
+
+  it("marks a server that is not answering as a warning, so a phone's fold keeps it in view", async () => {
+    fakeFetch({ "/api/system": { status: 500, body: { error: { code: "internal", message: "Down.", hint: null } } }, "/api/runs": { body: [] } });
+    renderWithApp(
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="*" element={<p>Example screen</p>} />
+        </Route>
+      </Routes>,
+      { path: "/datasets" },
+    );
+    const value = await screen.findByText("not answering", {}, { timeout: 5_000 });
+    expect(value.closest(".header-item")).toHaveClass("shell__warning");
+  });
+
   it("folds the menu behind a button that a phone shows, closing it on Escape or on choosing a screen", async () => {
     const { default: userEvent } = await import("@testing-library/user-event");
     fakeFetch({ "/api/system": { body: system }, "/api/runs": { body: [] } });

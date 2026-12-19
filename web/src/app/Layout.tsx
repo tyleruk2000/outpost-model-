@@ -89,7 +89,7 @@ function DeviceBadge() {
     title = `PyTorch ${system.data.torch_version}; available: ${system.data.devices.join(", ")}; ${threads}`;
   }
   if (!system.data) return (
-    <div className={`header-item${system.isError ? " header-item--error" : ""}`} title={title}>
+    <div className={`header-item${system.isError ? " header-item--error shell__warning" : ""}`} title={title}>
       <span className="header-item__label">{system.isError ? "Server" : "Device"}</span>
       <span className="header-item__value">{value}</span>
     </div>
@@ -235,7 +235,7 @@ function LabLayout() {
             <span className="header-item__label">Computer</span>
             <span className="machine-name" title={system.data.machine}>{system.data.machine}</span>
           </span>}
-          {system.data?.network && <span className="header-item__label">Network mode</span>}
+          {system.data?.network && <span className="header-item__label shell__warning">Network mode</span>}
           <LiveConnectionNotice />
           <ActiveRun readOnly={readOnly} />
           <HardwareMeter readOnly={readOnly} />

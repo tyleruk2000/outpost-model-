@@ -608,8 +608,9 @@
  * Every screen on a phone: its purpose and first action should be in the first screen, so
  * the header keeps to one row: the lab's name, the theme switch, whose line is one "?" away,
  * and a "Computer and device" button that unfolds the computer, the device and the hardware
- * meter beneath. A run that is training (or a lost connection) still shows, on a row of its
- * own. The Menu button and the skip link are unchanged. Wider screens keep the full header.
+ * meter beneath. A run that is training, a lost connection, network mode or a server that is
+ * not answering still shows, on a row of its own. The Menu button and the skip link are
+ * unchanged. Wider screens keep the full header.
  */
 .shell__status-toggle {
   display: none;
@@ -639,12 +640,13 @@
     color: var(--accent-ink);
   }
 
-  .shell__status[data-open="false"] .header-item,
+  /* A warning (network mode, a server not answering) stays in view with the fold closed. */
+  .shell__status[data-open="false"] .header-item:not(.shell__warning),
   .shell__status[data-open="false"] .meter {
     display: none;
   }
 
-  .shell__status[data-open="false"]:not(:has(.active-run, .live-notice__text)) {
+  .shell__status[data-open="false"]:not(:has(.active-run, .live-notice__text, .shell__warning)) {
     display: none;
   }
 
