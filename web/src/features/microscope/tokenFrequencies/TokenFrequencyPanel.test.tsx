@@ -120,7 +120,7 @@ describe("exact token frequencies", () => {
     await count(user);
     const most = await screen.findByRole("region", { name: "Most common pieces" });
     expect(within(most).getByRole("button", { name: /ID 1, red, 2 occurrences/ })).toBeVisible();
-    await user.click(within(most).getByRole("button", { name: /ID 0, Unknown piece/ }));
+    await user.click(within(most).getByRole("button", { name: /ID 0, Unknown token/ }));
     expect(screen.getByText(/uses this ID for a piece missing from its vocabulary/)).toBeVisible();
   });
 

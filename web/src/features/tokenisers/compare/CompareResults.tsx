@@ -53,7 +53,7 @@ function ComparedTokeniser({ side, arm, evidence, input, selected, onSelect, sou
     </header>
     <dl className="tokeniser-compare__facts">
       <div><dt>Tokens</dt><dd>{formatCount(count)}</dd></div>
-      <div><dt>Unknown pieces</dt><dd>{formatCount(arm.unknown_positions.length)}</dd></div>
+      <div><dt>Unknown tokens</dt><dd>{formatCount(arm.unknown_positions.length)}</dd></div>
       {count > 0 && <>
         <div><dt>Bytes per token</dt><dd>{formatRatio(evidence.utf8_bytes / count)}</dd></div>
         <div><dt>Code points per token</dt><dd>{formatRatio(evidence.code_points / count)}</dd></div>
@@ -114,7 +114,7 @@ function SharedBytes({ focus, input, arms }: {
         <th scope="col">Piece reading</th></tr></thead>
       <tbody>{arms.flatMap(({ side, arm, pieces }) => pieces.map(piece => <tr key={`${side}-${piece.byte_start}`}>
         <th scope="row">{side} · {typeLabel(arm.type)}{dataset(arm.id) ? ` · ${dataset(arm.id)}` : ""} · <code>{shortId(arm.id)}</code></th><td>{piece.id}</td>
-        <td>{piece.byte_start} to {piece.byte_end}</td><td>{piece.kind === "unknown" ? "Unknown piece"
+        <td>{piece.byte_start} to {piece.byte_end}</td><td>{piece.kind === "unknown" ? "Unknown token"
           : piece.kind === "partial_utf8" ? <>Partial UTF-8 · <code>{piece.bytes_hex ?? byteHex(input.subarray(piece.byte_start, piece.byte_end))}</code></>
             : <code>{exactText(piece.text)}</code>}</td>
       </tr>))}</tbody>

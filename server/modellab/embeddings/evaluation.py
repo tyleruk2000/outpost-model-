@@ -59,7 +59,7 @@ class Rankings:
     passages: dict[str, ScoredText]
 
     def encoding_counts(self) -> dict:
-        """Return the actual prefix, unknown-piece and invalid-vector counts."""
+        """Return the actual prefix, unknown-token and invalid-vector counts."""
         questions = [record.scored_query for record in self.queries]
         passages = list(self.passages.values())
         return {

@@ -76,7 +76,7 @@ export function firstInputChange(before?: PromptArm, after?: PromptArm) {
   return "The prepared first inputs have different token IDs. Read the decoded windows to see which words and digits fit.";
 }
 
-/** Read the source digit's UTF-8 span in this recorded passage, including unknown pieces. */
+/** Read the source digit's UTF-8 span in this recorded passage, including unknown tokens. */
 export function digitEvidence(arm: PromptArm, source: SourceCopy): string | null {
   const fact = /Falcon has ([35]) servers\./.exec(source.text);
   if (!fact) return null;

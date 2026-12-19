@@ -45,7 +45,7 @@
   "fineTuning.native.dataset": {
    "kind": "setting",
    "label": "New dataset",
-   "short": "The new text the child learns from, read with the parent's own tokeniser: the dictionary and its ids stay fixed, and unknown pieces stay unknown in inputs and targets.",
+   "short": "The new text the child learns from, read with the parent's own tokeniser: the dictionary and its ids stay fixed, and unknown tokens stay unknown in inputs and targets.",
    "choices": [
     [
      "A different dataset",
