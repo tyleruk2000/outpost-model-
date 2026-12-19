@@ -128,7 +128,7 @@ export function Trial({ label, snapshot, model, asked, onFinish }: {
         {control => <button {...control} className="button" disabled={locked || !consent} onClick={() => void checkInput(request, search)}>Preview the two model inputs</button>}
       </Explained>)}
       {preview && <>
-        <p>{model.kind === "native" ? "Compare the decoded first window with the selected source. An unknown piece can hide a digit, even if the passage fits." :
+        <p>{model.kind === "native" ? "Compare the decoded first window with the selected source. An unknown token can hide a digit, even if the passage fits." :
           "Inspect the messages prepared for Ollama. Its internal token IDs and retained window are unavailable."}</p>
         <InputEvidence preview={preview} results={attempt?.preview.digest === preview.digest ? attempt.arms : undefined} />
         {request.mode === "model_only" ? <Explained action="knowledge.note.generate_model_only">

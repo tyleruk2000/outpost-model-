@@ -135,7 +135,7 @@ function RankReading({ search, candidate }: { search: SearchReceipt; candidate: 
   const encoding = candidate.dense?.encoding;
   if (encoding) return <div className="kb-stack">
     <p className="section__note">The search model read {encoding.original_count - encoding.omitted_count} of {encoding.original_count} passage characters.
-      {encoding.unknown_positions.length > 0 && ` ${encoding.unknown_positions.length} ${encoding.unknown_positions.length === 1 ? "character became an unknown piece" : "characters became unknown pieces"}.`}</p>
+      {encoding.unknown_positions.length > 0 && ` ${encoding.unknown_positions.length} ${encoding.unknown_positions.length === 1 ? "character became an unknown token" : "characters became unknown tokens"}.`}</p>
     {encoding.omitted_count > 0 && <Text label="Exact passage prefix used by the search model">{encoding.encoded_prefix}</Text>}
   </div>;
   const minilm = candidate.minilm?.encoding;

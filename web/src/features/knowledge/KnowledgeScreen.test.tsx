@@ -490,7 +490,7 @@ it("uses saved PCA points to select a real negative-ranked passage and reveal it
   await user.keyboard("{Enter}");
   expect(point).toHaveAttribute("aria-pressed", "true");
   expect(button("Inspect rank 2")).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getByText("The search model read 3 of 7 passage characters. 1 character became an unknown piece.")).toBeVisible();
+  expect(screen.getByText("The search model read 3 of 7 passage characters. 1 character became an unknown token.")).toBeVisible();
   expect(screen.getByLabelText("Exact passage prefix used by the search model")).toHaveTextContent("How");
   await user.click(button("Technical"));
   expect(await screen.findByRole("table", { name: "Saved vector coordinates" })).toBeVisible();
