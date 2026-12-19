@@ -35,22 +35,22 @@ export function ReadVocabularies({ result, characters, byteVocabulary }: {
   const pieces = placeIds(ids, byteVocabulary, occurrence.byte_start);
   const piece = pieces[selection.piece]!;
   return <>
-    <p>A vocabulary is a list of pieces and their IDs. An ID labels a vocabulary entry. The same label can occur in many places and in different documents.</p>
+    <p>A vocabulary is a list of tokens and their IDs. An ID labels a vocabulary entry. The same label can occur in many places and in different documents.</p>
     <div className="lesson-origin-columns">
       <CharacterVocabulary tokens={result.vocabulary.char} characters={characters} />
       <section className="lesson-origin-panel" aria-label="Byte-pair vocabulary and source">
         <h5>Byte-pair · {BYTE_COUNT + result.merges.length} entries</h5>
-        <p>{BYTE_COUNT} starting byte IDs plus {result.merges.length} {result.merges.length === 1 ? "learned join" : "learned joins"}. Choose a final piece to follow it back to the practice text.</p>
+        <p>{BYTE_COUNT} starting byte IDs plus {result.merges.length} {result.merges.length === 1 ? "learned join" : "learned joins"}. Choose a final token to follow it back to the practice text.</p>
         <OccurrenceSelect characters={characters} occurrences={result.source_occurrences} index={selection.occurrence}
           onChange={occurrence => select({ occurrence, piece: 0 })} />
         <div className="lesson-origin-token-list">
           <LessonTokenStrip tokens={ids.map(id => vocabulary.get(id)!)} byteVocabulary={byteVocabulary} selected={selection.piece}
-            onSelect={piece => select({ ...selection, piece })} explain="learn.tokeniser.final_piece" label="Final pieces in the selected practice group" />
+            onSelect={piece => select({ ...selection, piece })} explain="learn.tokeniser.final_piece" label="Final tokens in the selected practice group" />
         </div>
         {result.merges.length ? <details>
           <summary>See the new byte-pair vocabulary entries</summary>
-          <LessonTokenStrip tokens={result.merges.map(rule => rule.new)} byteVocabulary={byteVocabulary} label="New byte-pair pieces" />
-        </details> : <p>This example added no new pieces.</p>}
+          <LessonTokenStrip tokens={result.merges.map(rule => rule.new)} byteVocabulary={byteVocabulary} label="New byte-pair tokens" />
+        </details> : <p>This example added no new tokens.</p>}
         <details>
           <summary>See the starting bytes used here</summary>
           <LessonTokenStrip tokens={result.vocabulary.bpe.filter(token => token.id < BYTE_COUNT)} byteVocabulary={byteVocabulary} label="Starting bytes in the practice text" />
@@ -104,7 +104,7 @@ function RuleAudit({ rules, piece, pieces, text, byteVocabulary }: {
         const after = trees.flatMap(tree => beforeRule(tree, rule.index + 1));
         const found = pairPlaces(before, { left: rule.left.id, right: rule.right.id, count: 0 }).length;
         return <li key={rule.index}>
-          <p><strong>Rule {rule.index + 1} · {before.length > after.length ? "Joined pieces" : "Pair absent"}</strong></p>
+          <p><strong>Rule {rule.index + 1} · {before.length > after.length ? "Joined tokens" : "Pair absent"}</strong></p>
           <p>Look for <code>{rule.left.id} + {rule.right.id}</code> in <code>{before.map(token => token.id).join(" · ")}</code>.</p>
           {found ? <p>Afterwards <code>{after.map(token => token.id).join(" · ")}</code></p>
             : <p>Those two IDs are not neighbours at this step.</p>}
@@ -126,15 +126,15 @@ export function ComparedTokens({ encoding, merges, byteVocabulary, text }: {
   const char = selection?.type === "char" ? characters[selection.index] : undefined;
   const charToken = selection?.type === "char" ? encoding.char.tokens[selection.index] : undefined;
   return <>
-    <p>Choose a piece below. The highlight comes from the new text you supplied. Its ID points to a vocabulary entry.</p>
+    <p>Choose a token below. The highlight comes from the new text you supplied. Its ID points to a vocabulary entry.</p>
     <div className="lesson-origin-columns">
       <section className="lesson-origin-panel">
-        <h5>Character · {encoding.char.tokens.length} pieces</h5>
+        <h5>Character · {encoding.char.tokens.length} tokens</h5>
         <LessonTokenStrip tokens={encoding.char.tokens} selected={selection?.type === "char" ? selection.index : undefined}
           onSelect={index => setSelection({ type: "char", index })} marks={unknownMarks} explain="learn.tokeniser.new_character_piece" label="Character tokens" />
       </section>
       <section className="lesson-origin-panel">
-        <h5>Byte-pair · {encoding.bpe.tokens.length} pieces</h5>
+        <h5>Byte-pair · {encoding.bpe.tokens.length} tokens</h5>
         <LessonTokenStrip tokens={encoding.bpe.tokens} selected={selection?.type === "bpe" ? selection.index : undefined} byteVocabulary={byteVocabulary}
           onSelect={index => setSelection({ type: "bpe", index })} explain="learn.tokeniser.new_byte_pair_piece" label="Byte-pair tokens" />
       </section>
@@ -173,8 +173,8 @@ export function DecodedText({ encoding }: { encoding: Comparison }) {
     {encoding.char.unknown.length ? <p>Byte-pair recovered the original. Character used � for each missing character.</p>
       : <p>Both recovered the original text here, with the same spelling and spaces.</p>}
     <details>
-      <summary>Why some pieces show a replacement symbol</summary>
-      <p>A byte-pair piece can hold only some of the bytes of one character. The complete sequence can still recover it. Character ID 0 is different. Every unseen character was mapped to that one ID, so its original value is gone.</p>
+      <summary>Why some tokens show a replacement symbol</summary>
+      <p>A byte-pair token can hold only some of the bytes of one character. The complete sequence can still recover it. Character ID 0 is different. Every unseen character was mapped to that one ID, so its original value is gone.</p>
     </details>
   </>;
 }

@@ -13,8 +13,8 @@ export function DatasetSplitHelp({ term }: { term: string }) {
     <p><strong>Why hold some text back?</strong> A model can get better at predicting text it repeatedly sees.
       Predictions on held-back text check whether the patterns carry over to other examples.</p>
     <p><strong>How to compare them.</strong> The lab uses the chosen tokeniser to turn both splits into token IDs.
-      Runs shows a measure of how much probability the model assigns to the actual next pieces in each split.
-      On the same held-back text, lower validation loss means the model gave those pieces higher probabilities overall.
+      Runs shows a measure of how much probability the model assigns to the actual next tokens in each split.
+      On the same held-back text, lower validation loss means the model gave those tokens higher probabilities overall.
       Checking factual accuracy or usefulness takes separate tests.</p>
     <p>Real projects can hold back whole documents or newer examples when they need to check performance on new sources.
       Open <strong>Pipeline</strong> on the dataset to inspect the split history the lab has saved.</p>

@@ -142,8 +142,8 @@ export function PieceAncestry({ piece, rules, byteVocabulary, characters, source
   const bytes = byteVocabulary[node.id]!;
   const applications = nodes.flatMap(({ token }) => token.join ? [{ token, ...token.join }] : [])
     .sort((a, b) => a.rule.index - b.rule.index || a.token.start - b.token.start);
-  return <section className="lesson-origin-panel" aria-label="Selected piece ancestry">
-    <h5>How this piece was put together</h5>
+  return <section className="lesson-origin-panel" aria-label="Selected token ancestry">
+    <h5>How this token was put together</h5>
     <p><code>{exactText(bytesText(byteVocabulary[piece.id]!))}</code> · ID <strong>{piece.id}</strong> · Bytes <code>{interval(piece)}</code></p>
     <div className="lesson-origin-columns">
       <div className="lesson-origin-piece-graph">
@@ -154,7 +154,7 @@ export function PieceAncestry({ piece, rules, byteVocabulary, characters, source
         <SourceTrace characters={characters} highlights={[node]} label={sourceLabel} occurrences={occurrences} selected={occurrenceIndex} />
         <div className="lesson-origin-node-readout" aria-live="polite">
           <p>Selected ID <strong>{node.id}</strong> · Bytes <code>{interval(node)}</code></p>
-          <p>Stored bytes (decimal) <code>{Array.from(bytes).join(" ")}</code>. {completeUtf8(bytes) ? null : "This piece contains incomplete UTF-8."}</p>
+          <p>Stored bytes (decimal) <code>{Array.from(bytes).join(" ")}</code>. {completeUtf8(bytes) ? null : "This token contains incomplete UTF-8."}</p>
           {node.join
             ? <p>Rule {node.join.rule.index + 1} joined IDs <code>{node.join.left.id}</code> and <code>{node.join.right.id}</code>, then took the next free ID <code>{BYTE_COUNT} + {node.join.rule.index} = {node.id}</code>.</p>
             : <p>This starts as one byte. Its starting ID is the decimal value of that byte.</p>}
@@ -163,7 +163,7 @@ export function PieceAncestry({ piece, rules, byteVocabulary, characters, source
     </div>
     {applications.length ? <details>
       <summary>Read the rules and exact byte ranges</summary>
-      <ol className="lesson-origin-list" aria-label="Rules used for this piece">
+      <ol className="lesson-origin-list" aria-label="Rules used for this token">
         {applications.map(({ token, rule, left, right }) => <li key={`${rule.index}-${token.start}`}>
           Rule {rule.index + 1} · ID <code>{left.id}</code> at <code>{interval(left)}</code> and ID <code>{right.id}</code> at <code>{interval(right)}</code> make ID <code>{token.id}</code> at <code>{interval(token)}</code>.
         </li>)}

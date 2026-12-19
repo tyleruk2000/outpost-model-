@@ -25,9 +25,9 @@ function TokeniserMethods() {
           <tr><th scope="row">Character</th><td>One ID per character, <code>a</code> then <code>b</code>.</td>
             <td>Characters in ID order, starting at 1. ID 0 represents an unknown character.</td></tr>
           <tr><th scope="row">Whole-word</th><td>One ID for <code>ab</code> if it is in the vocabulary. Otherwise it uses the unknown ID.</td>
-            <td>Known words and other pieces in ID order. Spaces and punctuation stay separate.</td></tr>
+            <td>Known words and other tokens in ID order. Spaces and punctuation stay separate.</td></tr>
           <tr><th scope="row">Byte-pair</th><td>Starts with the bytes for <code>a</code> and <code>b</code>. A matching saved rule can join them into <code>ab</code>.</td>
-            <td>Pairs of IDs in merge order, with each pair’s count during fitting. Loading the pairs rebuilds the pieces and their IDs.</td></tr>
+            <td>Pairs of IDs in merge order, with each pair’s count during fitting. Loading the pairs rebuilds the tokens and their IDs.</td></tr>
         </tbody>
       </table>
     </TableScroll>
@@ -122,7 +122,7 @@ export function TokeniserList() {
     );
 
   return (
-    <Page title="Tokenisers" guide="tokenisers" lede="Turn a dataset’s writing into the numbered pieces a model reads and writes. A chat app does the same to every message before its model sees it, and turns the reply’s numbers back into text." actions={creating ? null : newButton(openButton)}>
+    <Page title="Tokenisers" guide="tokenisers" lede="Turn a dataset’s writing into the numbered tokens a model reads and writes. A chat app does the same to every message before its model sees it, and turns the reply’s numbers back into text." actions={creating ? null : newButton(openButton)}>
       <p><Link to="/learn/follow">Follow one example through the model</Link> · See why each stage exists, using the same saved inputs.</p>
       <p><Link to="/learn?lesson=text-and-tokenisation">Follow the guided tokeniser lesson</Link>
         {" · "}<Link to="/tokenisers/compare">Compare saved tokenisers</Link></p>

@@ -1,8 +1,8 @@
 {
- "web/src/features/tokenisers/EncodeBox.tsx :: EncodeBox :: button :: Read selected new-text piece": {
+ "web/src/features/tokenisers/EncodeBox.tsx :: EncodeBox :: button :: Read selected new-text token": {
   "count": 1,
   "reason": "navigation",
-  "why": "Moves focus to the piece inspector, which already shows the chosen piece; nothing is fetched or saved."
+  "why": "Moves focus to the token inspector, which already shows the chosen token; nothing is fetched or saved."
  },
  "web/src/features/tokenisers/MergeReplay.tsx :: MergeReplay :: button :: Previous merge": {
   "count": 1,
@@ -39,30 +39,30 @@
   "reason": "disclosure",
   "why": "Hides the search results; nothing is changed."
  },
- "web/src/features/tokenisers/TokeniserOrigin.tsx :: BpeRule :: button :: {`Follow left piece, ID ${rule.left.id}`}": {
+ "web/src/features/tokenisers/TokeniserOrigin.tsx :: BpeRule :: button :: {`Follow left token, ID ${rule.left.id}`}": {
   "count": 1,
   "reason": "navigation",
-  "why": "Moves the piece inspector to the left half of this merge rule, from rules already loaded."
+  "why": "Moves the token inspector to the left half of this merge rule, from rules already loaded."
  },
- "web/src/features/tokenisers/TokeniserOrigin.tsx :: BpeRule :: button :: {`Follow right piece, ID ${rule.right.id}`}": {
+ "web/src/features/tokenisers/TokeniserOrigin.tsx :: BpeRule :: button :: {`Follow right token, ID ${rule.right.id}`}": {
   "count": 1,
   "reason": "navigation",
-  "why": "Moves the piece inspector to the right half of this merge rule, from rules already loaded."
+  "why": "Moves the token inspector to the right half of this merge rule, from rules already loaded."
  },
  "web/src/features/tokenisers/TokeniserOrigin.tsx :: BpeRule :: button :: Follow shared ID {rule.left.id} {exactText(pieceCaption(rule.left.text))}": {
   "count": 1,
   "reason": "navigation",
-  "why": "Moves the piece inspector to the piece used on both sides of this merge rule, from rules already loaded."
+  "why": "Moves the token inspector to the token used on both sides of this merge rule, from rules already loaded."
  },
  "web/src/features/tokenisers/TokeniserOrigin.tsx :: PieceDetails :: button :: Back to parent ID {parent.token.id}": {
   "count": 1,
   "reason": "navigation",
-  "why": "Moves the piece inspector back to the piece this one was followed from."
+  "why": "Moves the token inspector back to the token this one was followed from."
  },
  "web/src/features/tokenisers/VocabTable.tsx :: VocabTable :: button :: {`Inspect vocabulary ID ${token.id}`}": {
   "count": 1,
   "reason": "selection",
-  "why": "Chooses a vocabulary entry to show in the piece inspector; nothing is changed."
+  "why": "Chooses a vocabulary entry to show in the token inspector; nothing is changed."
  },
  "web/src/features/tokenisers/VocabularyOverview.tsx :: VocabularyOverview :: button :: {`${label}, ${countLabel}`}": {
   "count": 1,
@@ -77,6 +77,6 @@
  "web/src/features/tokenisers/VocabularyOverview.tsx :: VocabularyConstruction :: button :: {`Inspect ${operand}, ID ${token.id}`}": {
   "count": 1,
   "reason": "selection",
-  "why": "Chooses one half of the selected merge rule to show in the piece inspector."
+  "why": "Chooses one half of the selected merge rule to show in the token inspector."
  }
 }

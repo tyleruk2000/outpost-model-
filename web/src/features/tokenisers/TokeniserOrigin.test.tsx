@@ -39,7 +39,7 @@ function mount(routes: FakeRoutes) {
 }
 
 function inspector() {
-  return within(screen.getByRole("region", { name: "Inspect a piece" }));
+  return within(screen.getByRole("region", { name: "Inspect a token" }));
 }
 
 /** The fitting check sits in a disclosure after Try it; opening it is the one action a person takes. */
@@ -98,7 +98,7 @@ it("checks the fitted prefix only on request and keeps a current literal match s
   expect(fit.getByText(/2 documents from 1 source/)).toBeVisible();
   expect(source.queryByText(/did not record the original fitting text/)).not.toBeInTheDocument();
   await user.click(source.getByRole("button", { name: "Tokenise this page" }));
-  expect(await source.findByText(/A token is one piece of text.*Choose a piece to highlight/)).toBeVisible();
+  expect(await source.findByText(/A token is one piece of text.*Choose a token to highlight/)).toBeVisible();
   expect(source.getByText(/uses each ID to look up a row of weights/)).toBeVisible();
   expect(requests).toEqual([{ expected_revision: "saved", confirm_private: false }]);
 
@@ -280,12 +280,12 @@ it("withholds highlights on a mismatched revision and reloads both responses on 
   });
 
   await chooseNew("A", /^A\s*1$/);
-  expect(await inspector().findByRole("alert")).toHaveTextContent("The saved tokeniser changed. Read this piece again.");
+  expect(await inspector().findByRole("alert")).toHaveTextContent("The saved tokeniser changed. Read this token again.");
   expect(inspector().queryByLabelText("Matching input characters")).not.toBeInTheDocument();
   expect(inspector().queryByRole("button", { name: /Find this text/ })).not.toBeInTheDocument();
   expect(screen.getByRole("option", { name: /^A\s*1$/ })).toHaveAttribute("aria-selected", "false");
   revision = "new";
-  await userEvent.click(inspector().getByRole("button", { name: "Reload saved pieces" }));
+  await userEvent.click(inspector().getByRole("button", { name: "Reload saved tokens" }));
   await waitFor(() => expect(reads).toBe(2));
   const fresh = within(await screen.findByRole("listbox", { name: "Tokens of the text" }));
   await userEvent.click(await fresh.findByRole("option", { name: /^A\s*1$/ }));
@@ -325,8 +325,8 @@ it("draws one shared operand entry for a deep repeated rule and supports returni
   await user.click(await screen.findByRole("button", { name: "Inspect vocabulary ID 8191" }));
   expect(await inspector().findByRole("heading", { name: "Saved ID 8191" })).toBeVisible();
   expect(inspector().getByText(/First 64 UTF-8 bytes/)).toBeVisible();
-  expect(inspector().getByText("Left piece")).toBeVisible();
-  expect(inspector().getByText("Right piece")).toBeVisible();
+  expect(inspector().getByText("Left token")).toBeVisible();
+  expect(inspector().getByText("Right token")).toBeVisible();
   expect(inspector().getAllByRole("button", { name: /^Follow/ })).toHaveLength(1);
   await user.click(inspector().getByRole("button", { name: /Follow shared ID 8190/ }));
   expect(inspector().getByRole("heading", { name: "Saved ID 8190" })).toHaveFocus();
@@ -370,9 +370,9 @@ it("labels the original source highlight while inspecting a child and restores t
   await user.click(await viewer.findByRole("button", { name: "Tokenise this page" }));
   await user.click(await viewer.findByRole("option", { name: /^AB\s*256$/ }));
   expect(await inspector().findByRole("heading", { name: "Selected in the saved excerpt" })).toBeVisible();
-  await user.click(inspector().getByRole("button", { name: "Follow left piece, ID 65" }));
+  await user.click(inspector().getByRole("button", { name: "Follow left token, ID 65" }));
   expect(inspector().getByRole("heading", { name: "Saved ID 65" })).toBeVisible();
-  expect(inspector().getByRole("heading", { name: "Original selected piece, ID 256" })).toBeVisible();
+  expect(inspector().getByRole("heading", { name: "Original selected token, ID 256" })).toBeVisible();
   expect(inspector().getByLabelText("Matching input characters").querySelector("mark")).toHaveTextContent("AB");
   await user.click(inspector().getByRole("button", { name: "Back to parent ID 256" }));
   expect(inspector().getByRole("heading", { name: "Selected in the saved excerpt" })).toBeVisible();
@@ -397,8 +397,8 @@ it("keeps the vocabulary searchable while withholding sizes from a mismatched sa
   expect(screen.getByText(/Byte sizes are unavailable without matching saved rules/)).toBeVisible();
   expect(screen.queryByRole("group", { name: "How ID 256 was made" })).not.toBeInTheDocument();
   rulesRevision = "saved";
-  await user.click(inspector().getByRole("button", { name: "Reload saved pieces" }));
-  expect(await screen.findByRole("button", { name: "2 bytes, 1 piece" })).toBeVisible();
+  await user.click(inspector().getByRole("button", { name: "Reload saved tokens" }));
+  expect(await screen.findByRole("button", { name: "2 bytes, 1 token" })).toBeVisible();
   await user.click(screen.getByRole("button", { name: "Inspect vocabulary ID 256" }));
   expect(await screen.findByRole("group", { name: "How ID 256 was made" })).toBeVisible();
 });

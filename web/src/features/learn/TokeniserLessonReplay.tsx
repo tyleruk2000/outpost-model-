@@ -15,7 +15,7 @@ function RankedPairs({ pairs, selected, onSelect, vocabulary, merge }: {
   const labelOf = ({ left, right }: PairCount) => `${exactText(vocabulary.get(left)!.text)} + ${exactText(vocabulary.get(right)!.text)}`;
   const preview = pairs.slice(0, 6).map((_, i) => i);
   if (selected >= preview.length) preview.push(selected);
-  if (!pairs.length) return <p>No neighbouring pieces to count in this frame.</p>;
+  if (!pairs.length) return <p>No neighbouring tokens to count in this frame.</p>;
   const highest = pairs[0]!.count;
   const width = scaleLinear().domain([0, highest]).range([0, 100]);
   return <>
@@ -122,7 +122,7 @@ function JoinScroll({ pieces, children }: { pieces: number; children: ReactNode 
     <div ref={ref} className="lesson-origin-scroll" role="region" aria-label="Scrollable group join diagram" tabIndex={0}>
       {children}
     </div>
-    {overflows && <p className="tokeniser-lesson__hint lesson-origin-join__more">The diagram is wider than this screen: scroll it sideways, or tab to it and use the arrow keys, to see all {pieces} pieces before the join.</p>}
+    {overflows && <p className="tokeniser-lesson__hint lesson-origin-join__more">The diagram is wider than this screen: scroll it sideways, or tab to it and use the arrow keys, to see all {pieces} tokens before the join.</p>}
   </>;
 }
 
@@ -130,8 +130,8 @@ function GroupJoin({ before, after, occurrence, vocabulary, merge, byteVocabular
   before: PositionedId[]; after?: PositionedId[]; occurrence: number; vocabulary: Map<number, Token>; merge?: Merge; byteVocabulary: Uint8Array[];
 }) {
   if (!after || !merge) return <div className="lesson-origin-panel">
-    <h5>Pieces in the selected group</h5>
-    <LessonTokenStrip tokens={before.map(piece => vocabulary.get(piece.id)!)} byteVocabulary={byteVocabulary} label="Pieces at the final fitting step" />
+    <h5>Tokens in the selected group</h5>
+    <LessonTokenStrip tokens={before.map(piece => vocabulary.get(piece.id)!)} byteVocabulary={byteVocabulary} label="Tokens at the final fitting step" />
   </div>;
   const cell = 78;
   const width = Math.max(220, before.length * cell);
@@ -152,7 +152,7 @@ function GroupJoin({ before, after, occurrence, vocabulary, merge, byteVocabular
   };
   return <section className="lesson-origin-panel" aria-label="Before and after the winning join">
     <h5>Before and after the winning join</h5>
-    <p className="tokeniser-lesson__hint">Read top to bottom. One line keeps a piece; two lines meet where pieces joined.</p>
+    <p className="tokeniser-lesson__hint">Read top to bottom. One line keeps a token; two lines meet where tokens joined.</p>
     <div className="lesson-origin-join__layout">
       <div className="lesson-origin-join__labels" aria-hidden="true"><span>Before</span><span>After</span></div>
       <JoinScroll pieces={before.length}>
@@ -173,7 +173,7 @@ function GroupJoin({ before, after, occurrence, vocabulary, merge, byteVocabular
       {parents.some(parent => parent.inputs.length > 1)
         ? <ul className="lesson-origin-list">{parents.filter(parent => parent.inputs.length > 1).map(({ piece, inputs }) =>
           <li key={piece.start}>IDs <code>{inputs.map(i => before[i]!.id).join(" + ")}</code> became ID <code>{piece.id}</code> at bytes <code>{interval(piece)}</code>.</li>)}</ul>
-        : <p>This occurrence kept every piece because the rule’s exact pair is absent here.</p>}
+        : <p>This occurrence kept every token because the rule’s exact pair is absent here.</p>}
     </details>
   </section>;
 }
@@ -203,7 +203,7 @@ export function FittingReplay({ result, characters, frames, step, onStep, editor
   })));
   const before = placeIds(frame.chunks[group]!.ids, byteVocabulary, occurrence.byte_start);
   const next = frames[step + 1];
-  const description = step === frames.length - 1 ? `Step ${step} · final pieces` : step === 0 ? "Step 0 · before any joins" : `Step ${step} · after ${step} ${step === 1 ? "join rule" : "join rules"}`;
+  const description = step === frames.length - 1 ? `Step ${step} · final tokens` : step === 0 ? "Step 0 · before any joins" : `Step ${step} · after ${step} ${step === 1 ? "join rule" : "join rules"}`;
   const char = characters[occurrence.char_start]!;
   const charId = result.vocabulary.char.find(token => token.id > 0 && token.text === char.text)!.id;
 
@@ -233,7 +233,7 @@ export function FittingReplay({ result, characters, frames, step, onStep, editor
       </section>
       <section className="lesson-origin-panel" aria-label="Count the neighbours">
         <h5>Count the neighbours</h5>
-        {capped ? <p>These are the actual final pieces. The lesson stopped after six joins, before recording another round of counts.</p> : <>
+        {capped ? <p>These are the actual final tokens. The lesson stopped after six joins, before recording another round of counts.</p> : <>
           {frame.pairs.length ? <p className="tokeniser-lesson__hint">Choose a bar to see the bytes that contributed to its count.</p> : null}
           <RankedPairs pairs={frame.pairs} selected={selected.pair} vocabulary={vocabulary} merge={merge}
             onSelect={pair => setSelections({ ...initialSelection, pair })} />
@@ -272,22 +272,22 @@ export function FittingReplay({ result, characters, frames, step, onStep, editor
     </div>
     {merge && (showRule || frame.replacements < merge.count) ? <div className="lesson-origin-node-readout">
       <p>Rule {merge.index + 1} · IDs <code>{merge.left.id} + {merge.right.id}</code> join and receive the next free ID <code>{BYTE_COUNT} + {merge.index} = {merge.new.id}</code>.</p>
-      <LessonTokenStrip tokens={[merge.new]} byteVocabulary={byteVocabulary} label="Piece after the merge" />
+      <LessonTokenStrip tokens={[merge.new]} byteVocabulary={byteVocabulary} label="Token after the merge" />
       <p>Counted <strong>{merge.count}</strong> pairs across the text. Made <strong>{frame.replacements}</strong> {frame.replacements === 1 ? "join" : "joins"}.</p>
-      {frame.replacements < merge.count ? <p>Some counted pairs overlap. The join moves left to right and uses each old piece once.</p> : null}
+      {frame.replacements < merge.count ? <p>Some counted pairs overlap. The join moves left to right and uses each old token once.</p> : null}
     </div> : null}
     <GroupJoin before={before} after={next ? placeIds(next.chunks[group]!.ids, byteVocabulary, occurrence.byte_start) : undefined}
       occurrence={occurrenceIndex} vocabulary={vocabulary} byteVocabulary={byteVocabulary} merge={merge} />
     <div className="lesson-origin-columns">
       <FittingChart values={frames.map(frame => frame.chunks.reduce((total, chunk) => total + chunk.ids.length * chunk.occurrences, 0))}
-        selected={step} name="Pieces in the practice text" onStep={onStep} />
+        selected={step} name="Tokens in the practice text" onStep={onStep} />
       <FittingChart values={frames.map((_, i) => BYTE_COUNT + i)} baseline={BYTE_COUNT} selected={step} name="Byte-pair vocabulary entries" onStep={onStep} />
     </div>
     <details>
       <summary>See how the source groups and counts work</summary>
       <p>The trainer’s group can start with one space. It counts neighbours inside a group and never across its edge. The same group can occur many times, so every matched pair in that group contributes once per copy.</p>
       <p>Byte positions start at zero. A range such as <code>[3, 5)</code> includes byte 3 and byte 4. When a match covers only some of a character’s bytes, the source highlights the character and the ranges show the exact bytes counted.</p>
-      <p>The piece chart counts pieces across the whole practice text. Each join replaces two pieces with one wherever it applies. The vocabulary chart counts available IDs, including all {BYTE_COUNT} starting bytes, even if this text uses only a few of them.</p>
+      <p>The token chart counts tokens across the whole practice text. Each join replaces two tokens with one wherever it applies. The vocabulary chart counts available IDs, including all {BYTE_COUNT} starting bytes, even if this text uses only a few of them.</p>
     </details>
   </>;
 }

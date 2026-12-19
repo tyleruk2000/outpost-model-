@@ -16,10 +16,10 @@ import "./tokeniserLesson.css";
 const unicodeCorpus = "café 🙂\ncafé 🙂\ncafé 🙂";
 
 const stages = {
-  practice: { label: "Practice text", heading: "Choose what the tokenisers learn from", why: "The words and spaces you practise on determine which pieces the tokenisers can learn." },
+  practice: { label: "Practice text", heading: "Choose what the tokenisers learn from", why: "The words and spaces you practise on determine which tokens the tokenisers can learn." },
   count: { label: "Count pairs", heading: "Count neighbouring pairs", why: "Repeated neighbours are candidates for a reusable join. The highlighted bytes show which places in your text contribute to the count." },
-  merge: { label: "Merge", heading: "Join the pair", why: "Each join lets one piece take the place of two. The join adds one available ID and can shorten the text’s list of pieces many times." },
-  vocabulary: { label: "Vocabulary", heading: "Read the vocabulary", why: "A stable list lets a model look up the same piece every time it sees its ID." },
+  merge: { label: "Merge", heading: "Join the pair", why: "Each join lets one token take the place of two. The join adds one available ID and can shorten the text’s list of tokens many times." },
+  vocabulary: { label: "Vocabulary", heading: "Read the vocabulary", why: "A stable list lets a model look up the same token every time it sees its ID." },
   encode: { label: "Encode", heading: "Turn new text into IDs", why: "A model receives a list of IDs. The rules learnt from practice decide where the new text is cut." },
   decode: { label: "Decode", heading: "Turn IDs back into text", why: "A model predicts IDs. The matching tokeniser turns those IDs into readable text." },
 };
@@ -143,7 +143,7 @@ export function TokeniserLesson() {
 
   return <section className="tokeniser-lesson" aria-labelledby={titleId}>
     <h3 id={titleId}>Build two tokenisers</h3>
-    <p>A tokeniser gives pieces of text numbers called IDs. Build two from the same examples. Then follow one piece back to the practice data and compare how the rules cut a new text.</p>
+    <p>A tokeniser gives pieces of text numbers called IDs. Build two from the same examples. Then follow one token back to the practice data and compare how the rules cut a new text.</p>
     <nav aria-label="Tokeniser lesson stages">
       <ol className="tokeniser-lesson__steps" aria-label="Steps in this experiment">
         {(Object.keys(stages) as Stage[]).map(key => <li key={key}>
@@ -201,7 +201,7 @@ export function TokeniserLesson() {
                   <textarea {...control} className="field__input" rows={3} value={text} spellCheck={false} disabled={compare.isPending} aria-describedby={`${control["aria-describedby"]} ${titleId}-encode-hint`}
                     onChange={event => { setText(event.target.value); compare.reset(); }} />
                 </label>
-                <p className="tokeniser-lesson__hint" id={`${titleId}-encode-hint`}>{!textLength ? "Type something to see its pieces." : `Up to ${lessonTextLimit} characters · ${textLength} entered`}</p>
+                <p className="tokeniser-lesson__hint" id={`${titleId}-encode-hint`}>{!textLength ? "Type something to see its tokens." : `Up to ${lessonTextLimit} characters · ${textLength} entered`}</p>
               </>}
             </Explained>
             {editingDraft ? <p>The rules below come from the last fitted practice text. Fit any edits there first to use new rules.</p> : null}
@@ -211,8 +211,8 @@ export function TokeniserLesson() {
             {compare.isPending ? <Loading label="Encoding the new text" /> : null}
             {compare.isError ? <ErrorState error={compare.error} retry={runComparison} /> : null}
             <details>
-              <summary>Where does each new piece come from?</summary>
-              <p>Practice text establishes reusable rules. Encoding applies those rules to the bytes you type here, so every output piece covers a span of this new input.</p>
+              <summary>Where does each new token come from?</summary>
+              <p>Practice text establishes reusable rules. Encoding applies those rules to the bytes you type here, so every output token covers a span of this new input.</p>
             </details>
           </form>
           <FrozenRules result={result} />

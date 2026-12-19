@@ -67,14 +67,14 @@ test("fits, follows, compares and decodes real tokenisers with a keyboard at pho
   await expect(steps).toHaveValue("5");
   await expect(steps).toBeFocused();
   await expect(lab.getByText(/No pair occurs twice/)).toBeVisible();
-  await lab.getByRole("button", { name: "Step 0, 27 pieces in the practice text" }).click();
+  await lab.getByRole("button", { name: "Step 0, 27 tokens in the practice text" }).click();
   await expect(steps).toHaveValue("0");
   await steps.press("End");
   await stageNav.getByRole("button", { name: "Vocabulary" }).press("Enter");
   await expect(lab.getByRole("heading", { name: "Read the vocabulary" })).toBeFocused();
-  const finalPieces = lab.getByRole("listbox", { name: "Final pieces in the selected practice group" });
+  const finalPieces = lab.getByRole("listbox", { name: "Final tokens in the selected practice group" });
   await finalPieces.getByRole("option", { name: /hello 259/ }).press("Enter");
-  const ancestry = lab.getByRole("region", { name: "Selected piece ancestry" });
+  const ancestry = lab.getByRole("region", { name: "Selected token ancestry" });
   await expect(ancestry).toContainText("Bytes [0, 5)");
   await expect(ancestry).toContainText("256 + 3 = 259");
   await ancestry.getByRole("button", { name: /Rule 4 · ID 259/ }).press("ArrowRight");
@@ -97,7 +97,7 @@ test("fits, follows, compares and decodes real tokenisers with a keyboard at pho
   await expect(bpe.getByRole("option")).toHaveCount(5);
   await bpe.getByRole("option").first().press("Enter");
   await ancestry.getByText("Read the rules and exact byte ranges").press("Enter");
-  await expect(lab.getByRole("list", { name: "Rules used for this piece" }).getByRole("listitem")).toHaveCount(4);
+  await expect(lab.getByRole("list", { name: "Rules used for this token" }).getByRole("listitem")).toHaveCount(4);
   await bpe.getByRole("option").first().press("ArrowRight");
   await bpe.getByRole("option").nth(1).press("Enter");
   await expect(ancestry.getByText(/starts as one byte/)).toBeVisible();
@@ -105,7 +105,7 @@ test("fits, follows, compares and decodes real tokenisers with a keyboard at pho
   await bpe.getByRole("option").nth(2).press("Enter");
   await expect(ancestry).toContainText("Bytes [6, 9)");
   await ancestry.getByText("Read the rules and exact byte ranges").press("Enter");
-  await expect(lab.getByRole("list", { name: "Rules used for this piece" }).getByRole("listitem")).toHaveCount(2);
+  await expect(lab.getByRole("list", { name: "Rules used for this token" }).getByRole("listitem")).toHaveCount(2);
   await lab.getByText("See which rules applied in this new-text group").press("Enter");
   const audit = lab.getByRole("list", { name: "Rule checks in the selected new-text group" });
   await expect(audit.getByRole("listitem").nth(2)).toContainText("Pair absent");
@@ -126,7 +126,7 @@ test("fits, follows, compares and decodes real tokenisers with a keyboard at pho
   expect(errors).toEqual([]);
 });
 
-test("long learned pieces stay within the lesson at phone width", async ({ page }) => {
+test("long learned tokens stay within the lesson at phone width", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/learn?lesson=text-and-tokenisation");
   const lab = page.getByRole("region", { name: "Build two tokenisers" });
@@ -142,33 +142,33 @@ test("long learned pieces stay within the lesson at phone width", async ({ page 
     await lab.getByRole("button", { name: "See the winning pair join" }).click();
     if (rule < 6) await lab.getByRole("button", { name: "Count again" }).click();
   }
-  await expect(lab.getByRole("list", { name: "Piece after the merge" })).toContainText(piece);
-  expect(await width(), "long piece during the merge").toBeLessThanOrEqual(390);
+  await expect(lab.getByRole("list", { name: "Token after the merge" })).toContainText(piece);
+  expect(await width(), "long token during the merge").toBeLessThanOrEqual(390);
   const steps = lab.getByRole("slider", { name: "Fitting step" });
   await steps.press("End");
   await expect(steps).toHaveValue("6");
   const counts = lab.getByRole("region", { name: "Count the neighbours" });
   await expect(counts.getByText(/before recording another round of counts/)).toBeVisible();
-  await expect(counts.getByText(/No neighbouring pieces to count/)).toHaveCount(0);
-  await expect(lab.getByRole("list", { name: "Pieces at the final fitting step" })).toContainText(piece);
+  await expect(counts.getByText(/No neighbouring tokens to count/)).toHaveCount(0);
+  await expect(lab.getByRole("list", { name: "Tokens at the final fitting step" })).toContainText(piece);
   await lab.getByRole("button", { name: "See the vocabulary" }).click();
   await lab.getByText("See the new byte-pair vocabulary entries").click();
-  await expect(lab.getByRole("list", { name: "New byte-pair pieces" })).toContainText(piece);
-  expect(await width(), "long piece in the vocabulary").toBeLessThanOrEqual(390);
+  await expect(lab.getByRole("list", { name: "New byte-pair tokens" })).toContainText(piece);
+  expect(await width(), "long token in the vocabulary").toBeLessThanOrEqual(390);
   await lab.getByRole("button", { name: "Try new text" }).click();
   await lab.getByRole("textbox", { name: "New text" }).fill(piece);
   await lab.getByRole("button", { name: "Encode both ways", exact: true }).click();
   const encoded = lab.getByRole("listbox", { name: "Byte-pair tokens" }).getByRole("option");
   await expect(encoded).toContainText(piece);
-  expect(await width(), "long encoded piece").toBeLessThanOrEqual(390);
+  expect(await width(), "long encoded token").toBeLessThanOrEqual(390);
   await encoded.press("Enter");
   const repeatedRule = lab.getByRole("button", { name: /Rule 1 · ID 256/ });
   await expect(repeatedRule).toHaveCount(32);
   await expect(repeatedRule.first()).toHaveAccessibleName(/\[0, 2\)/);
   await expect(repeatedRule.last()).toHaveAccessibleName(/\[62, 64\)/);
   await lab.getByText("Read the rules and exact byte ranges").click();
-  await expect(lab.getByRole("list", { name: "Rules used for this piece" })).toBeVisible();
-  expect(await width(), "rules that formed the long piece").toBeLessThanOrEqual(390);
+  await expect(lab.getByRole("list", { name: "Rules used for this token" })).toBeVisible();
+  expect(await width(), "rules that formed the long token").toBeLessThanOrEqual(390);
 });
 
 test("announces incomplete bytes separately from a literal replacement character", async ({ page }) => {
@@ -194,7 +194,7 @@ test("announces incomplete bytes separately from a literal replacement character
   await expect(bpe.nth(0)).toHaveAccessibleName(/195 .*starts or ends inside a Unicode code point/);
   await expect(bpe.nth(1)).toHaveAccessibleName(/169 .*starts or ends inside a Unicode code point/);
   await bpe.nth(1).press("Enter");
-  const ancestry = lab.getByRole("region", { name: "Selected piece ancestry" });
+  const ancestry = lab.getByRole("region", { name: "Selected token ancestry" });
   await expect(ancestry).toContainText("Bytes [1, 2)");
   await expect(ancestry.getByRole("figure", { name: "Selected bytes in your new text" }).locator("mark")).toHaveText("é");
 });

@@ -187,7 +187,7 @@ it("shows the saved reader’s unavailable message and can retry", async () => {
   expect(await screen.findByText("Available again")).toBeVisible();
 });
 
-it("uses the open tokeniser only on request and clears its pieces when the page changes", async () => {
+it("uses the open tokeniser only on request and clears its tokens when the page changes", async () => {
   const id = "bbbbbbbbbbbb", url = "/api/tokenisers/" + id;
   const encoded: string[] = [];
   const originFirst = first + "&with_origin=true";
@@ -216,7 +216,7 @@ it("uses the open tokeniser only on request and clears its pieces when the page 
   expect(await screen.findByText("8 3", { selector: "pre" })).toBeVisible();
   expectEveryControlExplained();
   expect(encoded).toContain("ab");
-  const pieces = screen.getByRole("listbox", { name: "Token pieces on this page" });
+  const pieces = screen.getByRole("listbox", { name: "Tokens on this page" });
   const selectedPiece = within(pieces).getAllByRole("option")[0]!;
   await userEvent.click(selectedPiece);
   expect(selectedPiece).toHaveAttribute("aria-selected", "true");

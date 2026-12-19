@@ -83,11 +83,11 @@ describe("learning path", () => {
     const cases: [string, string[]][] = [
       ["data-training-and-validation", ["19,779 characters", "17,802 characters", "1,977 characters", "11,772 tokens", "1,322 tokens"]],
       ["embeddings", ["ID 265", "300 rows × 64 columns", "64 numbers"]],
-      ["attention-and-the-transformer", ["8 pieces", "64 → 256 → 64"]],
+      ["attention-and-the-transformer", ["8 tokens", "64 → 256 → 64"]],
       ["loss-and-evaluation", ["1/300", "ID 32", "5.704 nats"]],
       ["backpropagation-and-training", ["123,392 gradients", "0.003"]],
       ["cpus-gpus-and-memory", ["493,568 bytes", "a gradient and AdamW’s two running averages", "1,480,704 bytes"]],
-      ["inference-and-generation", ["66, 101, 277", "300 pieces", "64"]],
+      ["inference-and-generation", ["66, 101, 277", "300 tokens", "64"]],
       ["fine-tuning-a-saved-model", ["123,392 weights"]],
     ];
     for (const [lesson, values] of cases) {

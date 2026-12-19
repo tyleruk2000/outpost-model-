@@ -178,7 +178,7 @@ export function VocabTable({ type, vocab, graph, selectedId, onSelect, onInspect
         </label>}
         </Explained>
       </div>
-      <p className="section__note">Find a piece by text or ID. Choose its ID to open it in the same inspector.</p>
+      <p className="section__note">Find a token by text or ID. Choose its ID to open it in the same inspector.</p>
       <div id={resultsId} className="vocabulary-overview__results section">
         {vocab.isSuccess && saved && saved.tokens.length > 0 && <p className="section__note" role="status">
           {formatCount(matching.length)} {matching.length === 1 ? "matching entry" : "matching entries"}

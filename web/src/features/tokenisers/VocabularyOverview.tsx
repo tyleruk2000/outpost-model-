@@ -57,7 +57,7 @@ function lengthLabel(length: number, bpe: boolean): string {
 }
 
 function pieceCount(count: number): string {
-  return `${formatCount(count)} ${count === 1 ? "piece" : "pieces"}`;
+  return `${formatCount(count)} ${count === 1 ? "token" : "tokens"}`;
 }
 
 interface VocabularyOverviewProps {
@@ -82,17 +82,17 @@ export function VocabularyOverview({ bpe, word, hasRules, summary, filter, onFil
         <h3>How the vocabulary was made</h3>
         <ol className="vocabulary-overview__steps" aria-label="How the saved vocabulary was made">
           <li>
-            <span className="vocabulary-overview__step-label">{bpe ? "Starting bytes" : word ? "Pieces found" : "Characters found"}</span>
+            <span className="vocabulary-overview__step-label">{bpe ? "Starting bytes" : word ? "Tokens found" : "Characters found"}</span>
             <strong>{formatCount(summary.starting)}</strong>
             <span>{bpe ? "Small units that store text in UTF-8." : word
-              ? "Words and other pieces kept from the fitting text." : "Different code points in the fitting text."}</span>
+              ? "Words and other tokens kept from the fitting text." : "Different code points in the fitting text."}</span>
           </li>
           <li>
             <span className="vocabulary-overview__step-label">{extraLabel}</span>
             <strong>{formatCount(summary.extra)}</strong>
             <span>{bpe
-              ? (hasRules ? "Each rule joins two pieces into one new entry." : "The matching rules are unavailable.")
-              : `ID 0 stands for a ${word ? "piece" : "character"} missing from this vocabulary.`}</span>
+              ? (hasRules ? "Each rule joins two tokens into one new entry." : "The matching rules are unavailable.")
+              : `ID 0 stands for a ${word ? "token" : "character"} missing from this vocabulary.`}</span>
           </li>
           <li>
             <span className="vocabulary-overview__step-label">Saved entries</span>
@@ -103,21 +103,21 @@ export function VocabularyOverview({ bpe, word, hasRules, summary, filter, onFil
         <details className="vocabulary-overview__help">
           <summary>How to read the vocabulary</summary>
           <p>{bpe
-            ? "UTF-8 writes each Unicode code point as one to four bytes. A saved piece can contain just part of that sequence, shown as � on its own."
+            ? "UTF-8 writes each Unicode code point as one to four bytes. A saved token can contain just part of that sequence, shown as � on its own."
             : "A Unicode code point is a number assigned to a letter, symbol or other text unit. For example, 🌙 is one code point. Some visible characters combine several code points."}</p>
           <p>Whitespace includes spaces, tabs and line breaks. The table shows them with marks such as ␣, ⇥ and ↵.</p>
-          <p>The model uses the token ID to pick an input row and label a possible output. The piece inspector searches the current training split, which may have changed since fitting.</p>
-          <Link to={guideHref("docs/concepts/tokens.md", "how-your-source-documents-affect-the-pieces")}>Read how source text becomes token IDs</Link>
+          <p>The model uses the token ID to pick an input row and label a possible output. The token inspector searches the current training split, which may have changed since fitting.</p>
+          <Link to={guideHref("docs/concepts/tokens.md", "how-your-source-documents-affect-the-tokens")}>Read how source text becomes token IDs</Link>
         </details>
       </div>
       <section className="vocabulary-overview__panel" aria-labelledby={headingId}>
-        <h3 id={headingId}>Saved piece lengths</h3>
+        <h3 id={headingId}>Saved token lengths</h3>
         <VisualReading
-          what="The sizes of the text pieces this saved tokeniser can name. This counts dictionary entries, not how often they occur in your documents."
+          what="The sizes of the text tokens this saved tokeniser can name. This counts dictionary entries, not how often they occur in your documents."
           how={`Each bar groups entries by length in ${bpe ? "UTF-8 bytes" : "Unicode code points"}. A longer bar means more entries of that size. Full width is the largest group, not 100% of your text.`}
-          why="Longer reusable pieces can encode some text with fewer IDs. The actual saving depends on which pieces your input uses; the vocabulary alone does not measure it."
+          why="Longer reusable tokens can encode some text with fewer IDs. The actual saving depends on which tokens your input uses; the vocabulary alone does not measure it."
           notice={filter !== null ? `The selected length group contains ${formatCount(summary.counts.get(filter) ?? 0)} saved entries. The table below is filtered to that length.`
-            : `${formatCount(summary.total)} entries are saved. Select a length bar to locate its actual pieces in the table.`}
+            : `${formatCount(summary.total)} entries are saved. Select a length bar to locate its actual tokens in the table.`}
           source={bpe ? "The saved vocabulary and its matching pair-merge rules determine byte lengths. Missing rules remain unavailable."
             : `The saved ${word ? "whole-word" : "character"} vocabulary supplies these lengths. ID 0 is the separate unknown entry.`}
           limits="An ID is an arbitrary lookup label, not a meaning or learned model weight. Training a language model changes its embedding numbers; it does not change this saved dictionary."
@@ -127,7 +127,7 @@ export function VocabularyOverview({ bpe, word, hasRules, summary, filter, onFil
             {lengths.length > 0 ? (
               <>
                 <p className="section__note">Choose a length to filter the table.{!bpe && " The unknown entry is counted separately."}</p>
-                <ul className="vocabulary-overview__chart" aria-label="Saved pieces by length">
+                <ul className="vocabulary-overview__chart" aria-label="Saved tokens by length">
                   {lengths.map(length => {
                     const count = summary.counts.get(length)!;
                     const label = lengthLabel(length, bpe);
@@ -151,7 +151,7 @@ export function VocabularyOverview({ bpe, word, hasRules, summary, filter, onFil
                     onClick={() => onFilter(null)}>Clear length filter</button>
                 </div>
               </>
-            ) : <p className="section__note">No saved piece lengths are available.</p>}
+            ) : <p className="section__note">No saved token lengths are available.</p>}
             {summary.unavailable > 0 && <p className="section__note">Length unavailable for {pieceCount(summary.unavailable)}.</p>}
           </>
         ) : <p className="section__note">Byte sizes are unavailable without matching saved rules. You can still search the saved entries by text or ID.</p>}
@@ -167,15 +167,15 @@ export function VocabularyConstruction({ rule, canInspect, onInspect }: {
 }) {
   const headingId = useId();
   const stages = [
-    { label: "Left piece", token: rule.left, symbol: "", operand: "left piece" },
-    { label: "Right piece", token: rule.right, symbol: "+", operand: "right piece" },
+    { label: "Left token", token: rule.left, symbol: "", operand: "left token" },
+    { label: "Right token", token: rule.right, symbol: "+", operand: "right token" },
     { label: "Result", token: rule.new, symbol: "→" },
   ];
 
   return (
     <div className="vocabulary-overview__panel vocabulary-overview__construction" role="group" aria-labelledby={headingId}>
       <h3 id={headingId}>How ID {rule.new.id} was made</h3>
-      <ol className="vocabulary-overview__expression" aria-label="Left piece plus right piece gives the result">
+      <ol className="vocabulary-overview__expression" aria-label="Left token plus right token gives the result">
         {stages.map(({ label, token, symbol, operand }) => (
           <li key={label} data-symbol={symbol}>
             <span>{label}</span>

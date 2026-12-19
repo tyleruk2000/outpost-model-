@@ -44,7 +44,7 @@ function PageTokens({ tokeniser, text, excerpt, origin, whole }: {
   const noun = whole ? "page" : "excerpt";
   const explanation = tokeniser.type === "char"
     ? `This character tokeniser gives each character on the ${noun} one token ID.`
-    : `Encoding this ${noun} on its own can change the first or last piece compared with encoding the complete document.`;
+    : `Encoding this ${noun} on its own can change the first or last token compared with encoding the complete document.`;
   const actions = <div className="data-viewer__buttons">
     <Explained action="datasets.viewer.tokenise">
       {control => <button {...control} className="button" type="button" aria-disabled={requested} tabIndex={requested ? -1 : undefined}
@@ -78,11 +78,11 @@ function PageEncoding({ tokeniser, answer, excerpt, origin, noun }: {
   const marks: Record<number, TokenMark> = {};
   for (const index of answer.unknown) marks[index] = "unknown";
   return <div className="data-viewer__results">
-    <h3>Token pieces</h3>
-    <p className="section__note">A token is one piece of text. Choose a piece to highlight its place in the saved text.</p>
+    <h3>Tokens</h3>
+    <p className="section__note">A token is one piece of text. Choose a token to highlight its place in the saved text.</p>
     <p aria-live="polite">{formatCount(answer.tokens.length)} {answer.tokens.length === 1 ? "token" : "tokens"} on this {noun}
       {answer.unknown.length > 0 && <> · {formatCount(answer.unknown.length)} unknown</>}</p>
-    <div className="data-viewer__pieces"><TokenStrip label="Token pieces" qualifier={`on this ${noun}`} explain="datasets.viewer.piece"
+    <div className="data-viewer__pieces"><TokenStrip label="Tokens" qualifier={`on this ${noun}`} explain="datasets.viewer.piece"
       tokens={answer.tokens.map(displayPiece)} marks={marks} selected={selected}
       isPartial={token => answer.revision === origin.revision && pieceIsPartial(origin.graph, token)}
       onSelect={index => {
@@ -93,9 +93,9 @@ function PageEncoding({ tokeniser, answer, excerpt, origin, noun }: {
         });
       }} /></div>
     {origin.selection?.encoded === answer && <button className="button button--small data-viewer__inspect" type="button" data-no-explain="navigation"
-      onClick={origin.onInspect}>Read selected source piece</button>}
+      onClick={origin.onInspect}>Read selected source token</button>}
     <h3>Token IDs in the same order</h3>
-    <p className="section__note">Each ID names an entry in this tokeniser’s vocabulary, its saved list of pieces.
+    <p className="section__note">Each ID names an entry in this tokeniser’s vocabulary, its saved list of tokens.
       A model initialised with this vocabulary uses each ID to look up a row of weights, its adjustable numbers.</p>
     <pre className="data-viewer__text" tabIndex={0} aria-label={`Token ids on this ${noun}`}>{answer.tokens.map(token => token.id).join(" ")}</pre>
   </div>;

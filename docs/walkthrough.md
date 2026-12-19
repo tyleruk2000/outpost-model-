@@ -34,21 +34,21 @@ Loss on the held-back text measures next-token predictions on that text.
 The [data pipeline](data-pipeline.md) explains linked and copied sources,
 optional cleaning and the exact split maintained by the app.
 
-## 2. Tokenisers: cutting the text into numbered pieces
+## 2. Tokenisers: cutting the text into numbered tokens
 
 **Do.** Open [Tokenisers](http://127.0.0.1:8321/tokenisers), choose **New
 tokeniser** and select your dataset. **Byte-pair** starts from bytes and learns
-frequent pieces such as a space with part of a word. **Character** assigns an
+frequent tokens such as a space with part of a word. **Character** assigns an
 ID to each training character and reserves an unknown ID. It makes it easy to
 see single-character predictions. Use Character if you want to follow the
 same route as the measured first-run example in the [README](../README.md).
 Use Byte-pair to see how subword vocabularies are learned.
 
 **See.** Open the trained tokeniser and type a word with a space, punctuation
-or an accented letter in **Try it**. Note the exact IDs and pieces returned.
-For Byte-pair, use **Merge replay** to see which adjacent pieces joined. A
-piece that contains only part of a character may display as bytes or a
-replacement mark by itself. Several pieces can decode together into the
+or an accented letter in **Try it**. Note the exact IDs and tokens returned.
+For Byte-pair, use **Merge replay** to see which adjacent tokens joined. A
+token that contains only part of a character may display as bytes or a
+replacement mark by itself. Several tokens can decode together into the
 original character.
 
 ![A byte-pair tokeniser after 40 merges, with the merge replay](screenshots/tokenisers-bpe.png)
@@ -77,7 +77,7 @@ flowchart LR
 
 The tokeniser's tiny practice lesson does not create a saved dataset or tokeniser.
 Use the saved entries from steps 1 and 2 here. When the run finishes, compare
-the same prompt at 0 and 24, then at 0 and 12. Read the next-piece bars, one
+the same prompt at 0 and 24, then at 0 and 12. Read the next-token bars, one
 actual weight, losses and samples together. A changed number is evidence of an
 update; useful language needs its own tests. The
 [training lesson](concepts/one-training-step.md) explains each measurement and
@@ -150,7 +150,7 @@ which opens in place to the full chart and how to read it:
 
 **Why.** This example's settings use 32 random windows per update; the short
 training lesson uses 4. The model predicts the next token at each position,
-measures a loss against the actual next pieces and uses gradients to adjust its
+measures a loss against the actual next tokens and uses gradients to adjust its
 weights. The update aims to reduce that penalty; a later measurement can still
 rise. Patterns in the examples supply the training signal. The Tiny run's
 recorded samples at steps 50, 250 and 500 show its continuations changing:

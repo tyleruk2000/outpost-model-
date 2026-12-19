@@ -6,15 +6,16 @@ a Character tokeniser for a dataset, then uses that saved table for training.
 The guide gives the exact application, folders and commands.
 
 A model cannot read letters. Everything it does is arithmetic, so before it sees any
-text, a **tokeniser** cuts the text into pieces called **tokens** and gives each
-distinct piece a whole number, its **token id**. The model only ever sees the list of
+text, a **tokeniser** cuts the text into **tokens** and gives each
+distinct token a whole number, its **token id**. A token is a piece of text: a word,
+part of a word or a single character. The model only ever sees the list of
 ids; turning ids back into text at the end is the tokeniser's job too.
 
 For a new practical experiment, try byte-pair encoding (BPE) to see how a model
 can read pieces of words. Choose Character to follow one character per position.
 A saved model needs the vocabulary it learned with. Start a new run to try a different tokeniser.
 
-## How your source documents affect the pieces
+## How your source documents affect the tokens
 
 There are **two different uses of text**. Keeping them separate explains why
 a token depends on a dataset but can also appear in a sentence you just typed.
@@ -22,20 +23,20 @@ a token depends on a dataset but can also appear in a sentence you just typed.
 | Building the tokeniser | Using the tokeniser afterwards |
 | --- | --- |
 | Input: the dataset’s prepared **training text**. | Input: any text you choose to encode. |
-| Character collects the distinct characters it finds. BPE counts neighbouring pieces and learns joins. | Character looks up each character. BPE applies the joins it already learned. |
+| Character collects the distinct characters it finds. BPE counts neighbouring tokens and learns joins. | Character looks up each character. BPE applies the joins it already learned. |
 | Result: a vocabulary and, for BPE, an ordered list of rules. | Result: a sequence of IDs for this particular input. |
 | Different examples **can** change the vocabulary or rules. | Editing the input does **not** change those saved rules. |
 
 For example, repeated `hello` in the practice text gives BPE opportunities to
 learn joins inside that spelling. When you later type `hello heloo`, the same
-rules can make `hello` one piece while leaving `heloo` as several pieces.
-The text of the output pieces comes from **your new input**. The rules for
+rules can make `hello` one token while leaving `heloo` as several tokens.
+The text of the output tokens comes from **your new input**. The rules for
 cutting that input came from fitting on the **practice data**.
 
 A token ID is a label for a row in the tokeniser’s vocabulary. It is **not** a
 location in a source document. If ID 259 means `hello` in this fitted tokeniser, every
-occurrence of that same piece uses 259, wherever it appears. Another tokeniser
-can give `hello` a different ID, or never learn that whole piece. Searching for
+occurrence of that same token uses 259, wherever it appears. Another tokeniser
+can give `hello` a different ID, or never learn that whole token. Searching for
 `hello` in a document is a separate operation from encoding it.
 
 ### Follow your saved dataset
@@ -46,15 +47,15 @@ labels and positions come from those records. Flattened legacy splits have only
 a position in the split, with no document location to recover. Document positions
 refer to the cleaned text, which can differ from the original file after reading
 and cleaning. Select an excerpt, encode it, then select one of its
-pieces. Follow that entry’s character lookup or BPE join to its smaller pieces.
-Now select a piece from **Try it**: it uses the same vocabulary, with a position
+tokens. Follow that entry’s character lookup or BPE join to its smaller tokens.
+Now select a token from **Try it**: it uses the same vocabulary, with a position
 in a different input.
 
 The source may have passed through file reading, cleaning and the training /
 validation split before fitting. Open the linked dataset’s pipeline to inspect
 that preparation. Character fits on the full training split. Byte-pair fits
 on up to the first 50 million Unicode code points. Whole-word considers
-complete pieces ending within the first million code points. It can look
+complete tokens ending within the first million code points. It can look
 one point beyond the limit to tell whether a word straddles the boundary.
 All three fit on the training split.
 
@@ -64,13 +65,13 @@ of the current training split and checks it against that record. The result
 shows the scope and reports if the current text differs, if the document
 mapping changed, or if the text is unavailable. Older tokenisers show that
 their fitting input was unrecorded. The current source reader can still
-show where a literal piece occurs when its dataset is available. A historical
+show where a literal token occurs when its dataset is available. A historical
 merge position would require a saved trace of the individual fit.
 [Saved rules reader](../../server/modellab/tokenisers/checked.py) · [Whole-word fitting](../../server/modellab/tokenisers/word.py)
 
 The small guided lesson records the entire fitting example, each round it
-runs and the final pieces. At the six-merge limit, its trace finishes with
-the actual pieces produced by those six steps.
+runs and the final tokens. At the six-merge limit, its trace finishes with
+the actual tokens produced by those six steps.
 
 ### Why a letter can have two different numbers
 
@@ -79,10 +80,10 @@ sorted list. Byte-pair starts with standard UTF-8 bytes, where `h` is byte **104
 its starting BPE ID is **104**. Neither number means “hello” or “important”.
 They label entries in two different lookup systems.
 
-When BPE learns a new joined piece, it allocates the next free ID. Its 256
-starting bytes occupy IDs 0 through 255. The first new piece gets 256, the
-second 257, and so on. The frequency of a pair helps decide **which** piece
-gets added next; that frequency is not the piece’s ID.
+When BPE learns a new joined token, it allocates the next free ID. Its 256
+starting bytes occupy IDs 0 through 255. The first new token gets 256, the
+second 257, and so on. The frequency of a pair helps decide **which** token
+gets added next; that frequency is not the token’s ID.
 
 ## Follow a tiny example yourself
 
@@ -93,8 +94,8 @@ save a dataset or train a language model.
 
 The starting text contains three `hello` examples and two `help` examples. Look
 for the neighbouring letters `e` and `l`: that pair occurs five times. The lab
-joins them into a new piece, then counts neighbours again. A later round can
-join pieces made by earlier rounds. With this starting text, keep stepping until no pair occurs twice. Edited examples
+joins them into a new token, then counts neighbours again. A later round can
+join tokens made by earlier rounds. With this starting text, keep stepping until no pair occurs twice. Edited examples
 may instead reach the lesson’s six-merge limit.
 
 ```mermaid
@@ -111,10 +112,10 @@ flowchart TD
 ```
 
 Before choosing **Encode both ways**, predict whether `hello` and `heloo` will
-be split alike. Choose a resulting Byte-pair piece to see the rules that made it. The
+be split alike. Choose a resulting Byte-pair token to see the rules that made it. The
 spelling is preserved: tokenisation is not spellchecking. The repeated practice
-examples let BPE learn a complete `hello` piece, while the differently spelled
-`heloo` needs several pieces with these rules.
+examples let BPE learn a complete `hello` token, while the differently spelled
+`heloo` needs several tokens with these rules.
 
 Then change only the new text. The vocabulary stays the same. Return to the
 practice text and change its examples: now fitting can produce different rules.
@@ -150,19 +151,19 @@ learn spelling as well as language.
 
 The lab's Whole-word tokeniser keeps runs of letters and numbers together,
 including attached accents. Each space, line break and punctuation mark uses
-a separate piece. In the Tiny laboratory recipe, `the red hen sat on the mat.`
-and its line break take 15 whole-word pieces or 28 character pieces. A
+a separate token. In the Tiny laboratory recipe, `the red hen sat on the mat.`
+and its line break take 15 whole-word tokens or 28 character tokens. A
 16-position model can read more of that line with whole-word IDs.
 
-Fitting counts pieces in up to the first million characters of the training
-split. It keeps the most frequent pieces that fit the chosen vocabulary limit,
-including a slot for ID 0. Pieces over 256 UTF-8 bytes stay out of the vocabulary.
-When encoding, every piece outside the saved list, including an unfamiliar
+Fitting counts tokens in up to the first million characters of the training
+split. It keeps the most frequent tokens that fit the chosen vocabulary limit,
+including a slot for ID 0. Tokens over 256 UTF-8 bytes stay out of the vocabulary.
+When encoding, every token outside the saved list, including an unfamiliar
 spelling, receives ID 0 and decodes as `�`.
 
 To see the effect on the same input, choose **Compare saved tokenisers** and
 select a ready Character tokeniser and a ready Whole-word tokeniser. Both read
-the same text and report their actual pieces and unknown counts.
+the same text and report their actual tokens and unknown counts.
 
 ### Byte-pair encoding
 
@@ -180,7 +181,7 @@ We trained Character and Byte-pair on the training split of the built-in sample 
 encoded the text inside these quotes, including its initial space: `" the kettle, café!"`. With 1,024 requested
 vocabulary entries, byte-pair produced these 11 tokens in order:
 
-| Piece shown | ID | Piece shown | ID |
+| Token shown | ID | Token shown | ID |
 | --- | ---: | --- | ---: |
 | `" the"` | 260 | `" k"` | 321 |
 | `"et"` | 334 | `"tle"` | 513 |
@@ -189,7 +190,7 @@ vocabulary entries, byte-pair produced these 11 tokens in order:
 | `"�"` | 195 | `"�"` | 169 |
 | `"!"` | 33 | | |
 
-Read each row from left to right. Quotation marks show where each piece begins and ends. The space inside the opening quote of a piece belongs to that token.
+Read each row from left to right. Quotation marks show where each token begins and ends. The space inside the opening quote of a token belongs to that token.
 The byte tokens 195 and 169 each show a replacement mark in isolation. Joined
 in sequence they decode to **é**. Decoding all 11 IDs recovered the complete
 prompt. The character tokeniser produced 18 tokens. In this training split,
@@ -242,7 +243,7 @@ that `(B, T)`.
 - **Tokenisers** screen, a byte-pair tokeniser: **Merge replay** has a slider over every
   merge. At 0 every byte is its own token; drag it and watch the earliest merges join
   frequent letter pairs and spaces, then whole common words. **Try it** shows a word
-  that is not in the dataset falling apart into pieces that are.
+  that is not in the dataset falling apart into tokens that are.
 - **Explore**, the **Tokens** panel: the prompt as the model receives it, one box per
   token with its id.
 
@@ -266,7 +267,7 @@ The interface every tokeniser offers (`encode`, `decode`, `token_text`, `vocab_s
 - **"The tokeniser is part of the model."** It is a separate thing trained first, from
   the text alone, with no neural network involved. The model is trained afterwards on
   its ids, and only works with the tokeniser it was trained with: the same id means a
-  different piece under another tokeniser.
+  different token under another tokeniser.
 - **"Text and ids are interchangeable."** Not with BPE. Encoding text always gives one
   canonical list of tokens, but a model can *write* tokens that encoding would never
   produce: half a character, or two tokens encoding would have merged into one. That is

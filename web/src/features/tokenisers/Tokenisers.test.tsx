@@ -73,7 +73,7 @@ describe("Tokenisers list", () => {
     fakeFetch({ ...excerpts, "/api/tokenisers": never, "/api/datasets": { body: [dataset] } });
     renderAt("/tokenisers");
     expect(screen.getByText(/^Turn a dataset’s writing/)).toHaveTextContent(
-      "Turn a dataset’s writing into the numbered pieces a model reads and writes. A chat app does the same to every message before its model sees it, and turns the reply’s numbers back into text.");
+      "Turn a dataset’s writing into the numbered tokens a model reads and writes. A chat app does the same to every message before its model sees it, and turns the reply’s numbers back into text.");
   });
 
   it("says when there are none, and offers to make one", async () => {
@@ -86,7 +86,7 @@ describe("Tokenisers list", () => {
     const character = within(methods.getByRole("row", { name: /^Character / }));
     expect(character.getByRole("cell", { name: /characters in ID order/i })).toHaveTextContent(/ID 0.*unknown/);
     const bytePair = within(methods.getByRole("row", { name: /Byte-pair .* saved rule/i }));
-    expect(bytePair.getByRole("cell", { name: /pairs of IDs in merge order/i })).toHaveTextContent(/count.*piece.*ID/i);
+    expect(bytePair.getByRole("cell", { name: /pairs of IDs in merge order/i })).toHaveTextContent(/count.*token.*ID/i);
     expect(methods.getByRole("row", { name: /^Whole-word / })).toHaveTextContent("unknown");
     expect(screen.getByText("Read how the tokenisers work", { selector: "summary" }).closest("details")).not.toHaveAttribute("open");
   });
@@ -162,10 +162,10 @@ describe("Tokenisers list", () => {
     const form = within(screen.getByRole("region", { name: "New tokeniser" }));
     expect(form.getByRole("heading", { name: "New tokeniser" })).toHaveFocus();
     expect(form.getByRole("radio", { name: "Byte-pair" })).toBeChecked();
-    expect(within(form.getByRole("list", { name: "Character example pieces" })).getAllByRole("listitem")).toHaveLength(11);
-    expect(within(form.getByRole("list", { name: "Whole-word example pieces" })).getAllByRole("listitem")).toHaveLength(3);
-    expect(form.getByRole("list", { name: "Whole-word example pieces" })).toHaveTextContent("unknown token");
-    expect(within(form.getByRole("list", { name: "Byte-pair example pieces" })).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(form.getByRole("list", { name: "Character example tokens" })).getAllByRole("listitem")).toHaveLength(11);
+    expect(within(form.getByRole("list", { name: "Whole-word example tokens" })).getAllByRole("listitem")).toHaveLength(3);
+    expect(form.getByRole("list", { name: "Whole-word example tokens" })).toHaveTextContent("unknown token");
+    expect(within(form.getByRole("list", { name: "Byte-pair example tokens" })).getAllByRole("listitem")).toHaveLength(5);
     expect(form.getByText(/tokeniser supplied with it/)).toHaveTextContent(/splitting rules.*IDs.*weights/);
     await user.click(form.getByRole("radio", { name: "Character" }));
     expect(form.queryByRole("spinbutton")).not.toBeInTheDocument();
@@ -263,7 +263,7 @@ describe("Tokeniser detail", () => {
     expect(screen.getByText("Loading the tokeniser…").closest("[role=status]")).toBeInTheDocument();
   });
 
-  it("highlights the full input for an unknown whole-word piece", async () => {
+  it("highlights the full input for an unknown whole-word token", async () => {
     fakeFetch({
       ...excerpts,
       "/api/tokenisers/cccccccccccc": { body: tokeniser({ type: "word", vocab_size: 4 }) },
@@ -279,9 +279,9 @@ describe("Tokeniser detail", () => {
     await userEvent.click(within(await screen.findByRole("listbox", { name: "Tokens of the text" })).getByRole("option", { name: /unknown token/ }));
     expect(await screen.findByRole("heading", { name: "Saved ID 0" })).toBeInTheDocument();
     expect(screen.getByLabelText("Matching input characters").querySelector("mark")).toHaveTextContent("unknown");
-    expect(screen.getByText(/ID 0 for a piece missing from the vocabulary/)).toBeInTheDocument();
+    expect(screen.getByText(/ID 0 for a token missing from the vocabulary/)).toBeInTheDocument();
     await userEvent.click(screen.getByText("Browse the saved vocabulary", { selector: "summary" }));
-    expect(await screen.findByText("Pieces found")).toBeInTheDocument();
+    expect(await screen.findByText("Tokens found")).toBeInTheDocument();
   });
 
   it("shows the server's error for a tokeniser that is not there", async () => {
@@ -394,7 +394,7 @@ describe("Tokeniser detail", () => {
     await waitFor(() => expect(within(strip).getAllByRole("option")).toHaveLength(45));
     expect(screen.queryByText(/updating/)).not.toBeInTheDocument();
     expect(within(strip).queryByRole("option", { selected: true })).not.toBeInTheDocument();
-    expect(screen.getByText(/Choose a piece in the saved text/)).toBeVisible();
+    expect(screen.getByText(/Choose a token in the saved text/)).toBeVisible();
   });
 
   it("shows one progress bar while a tokeniser trains", async () => {

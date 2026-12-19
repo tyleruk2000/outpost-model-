@@ -9,7 +9,7 @@ import { checkFittingInput, type FittingCheck } from "./queries";
 
 const unavailable: Record<string, string> = {
   tokeniser_unavailable: "The saved tokeniser could not be read within the check’s limits.",
-  rules_changed: "The saved vocabulary has changed since this check started. Reload the saved pieces.",
+  rules_changed: "The saved vocabulary has changed since this check started. Reload the saved tokens.",
   record_unreadable: "The saved fitting record could not be read safely.",
   policy_unavailable: "This version of the lab cannot reproduce the recorded fitting boundaries.",
   dataset_changed_during_check: "The dataset changed during the check. Try again.",
@@ -32,7 +32,7 @@ function Reading({ result }: { result: FittingCheck }) {
     {scope && <p className="section__note">Input scope when fitted: {scope.coverage === "full_split" ? "full training split" : `first ${formatCount(scope.code_points)} code points of the training split`}
       {" · "}{scope.coverage === "full_split" && `${formatCount(scope.code_points)} code points · `}
       {formatCount(scope.utf8_bytes)} UTF-8 bytes.
-      {scope.last_complete_piece_end !== undefined && ` The last complete piece considered ended after ${formatCount(scope.last_complete_piece_end)} code points.`}
+      {scope.last_complete_piece_end !== undefined && ` The last complete token considered ended after ${formatCount(scope.last_complete_piece_end)} code points.`}
       {scope.used_lookahead && " The fitter checked one extra code point at the limit."}</p>}
     {result.status === "verified" && <p className="section__note">{result.origins.status === "verified"
       ? `The recorded mapping matches ${formatCount(result.origins.document_count)} ${result.origins.document_count === 1 ? "document" : "documents"} from ${formatCount(result.origins.source_count)} ${result.origins.source_count === 1 ? "source" : "sources"}.`

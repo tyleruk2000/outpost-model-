@@ -74,8 +74,8 @@ function WordPieces({ stats, tokeniser }: { stats: DatasetStats; tokeniser: Toke
     <p className="section__note">
       Byte-pair tokeniser <Link to={`/tokenisers/${encodeURIComponent(tokeniser.id)}`}>{shortId(tokeniser.id)}</Link>{" "}
       has {formatCount(tokeniser.vocab_size)} ids. It was trained on this dataset: again and again, it joined the pair of
-      neighbouring pieces seen most often in the training text it read. Below, each of the {formatCount(words.length)} commonest
-      words above is cut by it as it appears after a space, in lower case, so its first piece starts with a space.
+      neighbouring tokens seen most often in the training text it read. Below, each of the {formatCount(words.length)} commonest
+      words above is cut by it as it appears after a space, in lower case, so its first token starts with a space.
     </p>
     {words.length === 0 ? <p className="section__note">There are no counted words to cut.</p> : <>
       {failed ? <ErrorState error={failed.error} retry={() => { for (const query of encodings) if (query.isError) void query.refetch(); }} /> : null}
@@ -109,8 +109,8 @@ export function CountsToTokeniser({ dataset, stats }: { dataset: DatasetInfo; st
   return <section className="section counts-to-tokeniser" aria-labelledby={titleId}>
     <h3 id={titleId} className="section__title">From these counts to a tokeniser</h3>
     <p className="section__note">
-      A <GlossaryTerm term="Tokeniser">tokeniser</GlossaryTerm> cuts text into the pieces a model reads, and
-      its <GlossaryTerm term="Vocabulary">vocabulary</GlossaryTerm> is the list of pieces it knows. These come
+      A <GlossaryTerm term="Tokeniser">tokeniser</GlossaryTerm> cuts text into the tokens a model reads, and
+      its <GlossaryTerm term="Vocabulary">vocabulary</GlossaryTerm> is the list of tokens it knows. These come
       from the newest character and byte-pair tokenisers made from this dataset.
     </p>
     {list.isPending ? <Loading label="Loading the tokenisers made from this dataset" /> : null}

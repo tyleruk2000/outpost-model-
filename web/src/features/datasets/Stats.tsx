@@ -79,7 +79,7 @@ function CommonPieces({ stats, words }: { stats: DatasetStats; words: boolean })
       why={words ? "See which words repeat in the prepared text before choosing what to train on." : "See which letters, spaces or punctuation the prepared text uses repeatedly."}
       notice={notice}
       source={words ? "The dataset’s saved counts combine upper and lower case. The counts include letters, digits and underscores, and can include internal apostrophes." : "The dataset’s saved character counts include spaces, punctuation and line breaks. The labels quote the characters and use escape sequences for some invisible characters."}
-      limits={approximate ? "The recorded word counts can be incomplete or include fragments, so these bars give no exact share of all words." : "The table of counts shows the commonest entries. It does not locate occurrences or count the tokeniser’s pieces."} />}
+      limits={approximate ? "The recorded word counts can be incomplete or include fragments, so these bars give no exact share of all words." : "The table of counts shows the commonest entries. It does not locate occurrences or count the tokeniser’s tokens."} />}
     <BarList label={title} items={entries.map(([label, value]) => ({
       key: label, label: <span className="dataset-stats__word">{words ? label : exactText(label)}</span>, value,
     }))} format={formatCount} empty="No counts were recorded." />

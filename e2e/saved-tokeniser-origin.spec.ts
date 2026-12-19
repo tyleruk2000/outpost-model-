@@ -85,7 +85,7 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
   const rule = snapshot.merges.find((merge: { new: { text: string } }) => merge.new.text === " ab");
   expect(rule).toBeDefined();
   const viewer = page.getByRole("region", { name: "Saved dataset text" });
-  const inspector = page.getByRole("region", { name: "Inspect a piece" });
+  const inspector = page.getByRole("region", { name: "Inspect a token" });
   const open = page.getByRole("button", { name: "View dataset as tokens" });
   const sourceRequests: string[] = [];
   page.on("request", request => { if (request.url().includes(`/datasets/${datasetId}/data?`)) sourceRequests.push(request.url()); });
@@ -105,14 +105,14 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
     && response.request().postDataJSON().text === excerpt);
   await viewer.getByRole("button", { name: "Tokenise this excerpt", exact: true }).press("Enter");
   expect((await (await encoded).json()).revision).toBe(snapshot.revision);
-  const pieces = viewer.getByRole("listbox", { name: "Token pieces on this excerpt" });
+  const pieces = viewer.getByRole("listbox", { name: "Tokens on this excerpt" });
   await pieces.getByRole("option", { name: new RegExp(`^␣ab ${rule.new.id}$`) }).first().press("Enter");
   await expect(stored.locator("mark")).toHaveJSProperty("textContent", " ab");
   await expect(inspector.getByRole("heading", { name: `Saved ID ${rule.new.id}` })).toBeVisible();
   await expect(inspector).toContainText(`${rule.count} neighbouring pairs counted`);
-  await capture(page.getByRole("region", { name: "Where its pieces come from" }), info, "saved-tokeniser-origin-desktop-light");
+  await capture(page.getByRole("region", { name: "Where its tokens come from" }), info, "saved-tokeniser-origin-desktop-light");
   for (const side of ["left", "right"] as const) {
-    await inspector.getByRole("button", { name: `Follow ${side} piece, ID ${rule[side].id}` }).press("Enter");
+    await inspector.getByRole("button", { name: `Follow ${side} token, ID ${rule[side].id}` }).press("Enter");
     await expect(inspector.getByRole("heading", { name: `Saved ID ${rule[side].id}` })).toBeFocused();
     await inspector.getByRole("button", { name: `Back to parent ID ${rule.new.id}` }).press("Enter");
   }

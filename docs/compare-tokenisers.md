@@ -2,7 +2,7 @@
 
 Open **Tokenisers → Compare saved tokenisers**. Choose two ready entries, enter
 one piece of text and select **Compare**. Both use exactly the text you submitted.
-The page shows their actual pieces, IDs, byte spans and decoded text.
+The page shows their actual tokens, IDs, byte spans and decoded text.
 
 This answers **“What does changing the tokeniser change?”** It does not train a
 language model or change either saved tokeniser.
@@ -19,7 +19,7 @@ flowchart TD
   BI --> BD["Text decoded using B's vocabulary"]
 ```
 
-## Where do those pieces come from?
+## Where do those tokens come from?
 
 When you fit a **Character** tokeniser, this lab lists the distinct characters
 found in the fitting text. Encoding new text looks up each character in that
@@ -27,25 +27,25 @@ saved vocabulary. An unseen character uses the unknown ID. Decoding that ID
 produces a replacement character, because the unknown ID does not retain which
 unseen character it represented.
 
-A **Whole-word** tokeniser can encode a known word as one piece. Spaces and
-punctuation stay separate. An unfamiliar spelling or other piece outside the
+A **Whole-word** tokeniser can encode a known word as one token. Spaces and
+punctuation stay separate. An unfamiliar spelling or other token outside the
 saved vocabulary uses the unknown ID and decodes as `�`. Select an unknown
-piece in Compare to see the original text that used that ID.
+token in Compare to see the original text that used that ID.
 
 A **Byte-pair** tokeniser starts with byte entries and learns ordered joins from
-the fitting text. Encoding new text applies its saved rules. Frequent pieces
-may have become one token, but a new spelling can split into smaller pieces.
-One Unicode code point can occupy several bytes. A piece can start or end
+the fitting text. Encoding new text applies its saved rules. Frequent tokens
+may have become one token, but a new spelling can split into smaller tokens.
+One Unicode code point can occupy several bytes. A token can start or end
 inside a code point and include complete code points too. For example, a
 tokeniser fitted on repeated `aé` with one join can use the bytes `61 c3` at
 the start of `aê`. The text preview is `a�`, and the exact bytes hold all
-of `a` and the first byte of `ê`. Decoding joins the pieces before reading
+of `a` and the first byte of `ê`. Decoding joins the tokens before reading
 the complete text. Encoding an excerpt starting with `ê` separately leaves
 out the preceding `a`, so that join is unavailable at the new boundary.
 
 The vocabulary was constructed earlier. Typing in **Compare** applies that
 vocabulary; it does not add a new word, learn a new join or update model weights.
-Try `hello heloo` and select the differing pieces. Their exact boundaries depend
+Try `hello heloo` and select the differing tokens. Their exact boundaries depend
 on the particular saved rules, not a universal dictionary of English words.
 Open a tokeniser's current catalogue entry to investigate its construction and
 saved joins. That entry is read independently and may have changed since the
@@ -53,10 +53,10 @@ comparison.
 
 ## What to look at
 
-Choose a piece in either row. Underlines identify the pieces in the other row
+Choose a token in either row. Underlines identify the tokens in the other row
 that overlap the same input bytes. A byte-pair token can share only part of a
 character with a Character token. **Same bytes, different cuts** lists both
-vocabularies, local piece IDs and exact byte spans. Byte counts start at zero,
+vocabularies, local token IDs and exact byte spans. Byte counts start at zero,
 and the end is excluded. An unknown token still points to the original submitted
 text. Try adding one space, compare again and see which cuts move.
 
@@ -65,12 +65,12 @@ text. Try adding one space, compare again and see which cuts move.
 | Token count | How many IDs encode this particular input. | How accurate a language model will be. |
 | Bytes per token | Input UTF-8 bytes divided by output token count. | That every token represents that many bytes. |
 | Code points per token | Input Unicode code points divided by token count. | A count of words, or necessarily visible characters. |
-| Unknown tokens | Which input pieces the Character or Whole-word vocabulary cannot represent distinctly. | That a BPE token with ID 0 is unknown; BPE has its own ID meanings. |
+| Unknown tokens | Which input tokens the Character or Whole-word vocabulary cannot represent distinctly. | That a BPE token with ID 0 is unknown; BPE has its own ID meanings. |
 | Decoded text | What the actual ID sequence reconstructs. | That a model understood the text. |
 | Saved revision | The SHA-256 fingerprint of the exact fitted bytes used in this comparison. | That a separately trained model uses the same current catalogue file. |
 
 IDs are labels inside a particular vocabulary. ID 42 in A and ID 42 in B need
-not identify the same piece. A model's learned embedding and output rows are
+not identify the same token. A model's learned embedding and output rows are
 indexed by its own vocabulary, so substituting another tokeniser generally
 breaks that agreement. Comparing tokenisers is useful before training; swapping
 one into a trained model is not a harmless text-format change.

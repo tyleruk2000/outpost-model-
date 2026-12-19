@@ -67,6 +67,6 @@
  "web/src/features/learn/TokeniserLessonTrace.tsx :: TraceGraph :: button :: {`${token.join ? `Rule ${token.join.rule.index + 1} ·` : \"Starting byte\"} ID ${token.id} · bytes ${interval(token)}`}": {
   "count": 1,
   "reason": "selection",
-  "why": "Selects a box in the piece's join tree to highlight its bytes."
+  "why": "Selects a box in the token's join tree to highlight its bytes."
  }
 }
