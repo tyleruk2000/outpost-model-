@@ -181,7 +181,7 @@ def test_continue_from_published_zero_repeats_real_cpu_dropout_update(lab, monke
             release.set()
         stopped = wait_for_status(lab.client, run_id, "stopped")
         assert stopped["checkpoints"] == [0] and stopped["step"] == 0
-    assert metrics(lab, run_id) == {"steps": [], "evals": []}
+    assert metrics(lab, run_id) == {"steps": [], "evals": [], "saved": {"checkpoints": [0], "snapshots": []}}
     path = worker.store.checkpoint_path(run_id, 0)
     version = loop.step_file_version(path.stat())
     response = lab.client.post(f"{point}/continue", json={"step": 0})
@@ -227,7 +227,7 @@ def test_pause_then_stop_before_initial_save_can_start_cleanly(lab, monkeypatch)
         finally:
             release.set()
         assert wait_for_status(lab.client, run_id, "stopped")["checkpoints"] == []
-    assert metrics(lab, run_id) == {"steps": [], "evals": []}
+    assert metrics(lab, run_id) == {"steps": [], "evals": [], "saved": {"checkpoints": [], "snapshots": []}}
     assert lab.client.post(f"{point}/continue").status_code == 200
     assert wait_for_status(lab.client, run_id, "finished")["checkpoints"] == [0, 2, 3]
 
@@ -252,7 +252,7 @@ def test_initial_disk_full_leaves_no_file_or_metric(lab, tmp_path, monkeypatch, 
     stopped = wait_for_status(lab.client, run_id, "stopped", "failed")
     assert stopped["status"] == "stopped" and stopped["error"]["code"] == "disk_low"
     assert stopped["checkpoints"] == [] and stopped["step"] == 0
-    assert metrics(lab, run_id) == {"steps": [], "evals": []}
+    assert metrics(lab, run_id) == {"steps": [], "evals": [], "saved": {"checkpoints": [], "snapshots": []}}
     assert not any(event["type"] == "run.checkpoint" for event in events)
     files = tmp_path / "weights" if placed else lab.data_dir / "runs" / run_id / "checkpoints"
     assert not list(files.rglob("*step_0.pt*"))
@@ -313,7 +313,7 @@ def test_restart_continues_an_initial_file_published_before_its_event(tmp_path, 
         monkeypatch.setattr(worker, "_report", fail_publication)
         run_id = start(first, config)["id"]
         failed = wait_for_status(first.client, run_id, "failed")
-        assert failed["checkpoints"] == [0] and metrics(first, run_id) == {"steps": [], "evals": []}
+        assert failed["checkpoints"] == [0] and metrics(first, run_id) == {"steps": [], "evals": [], "saved": {"checkpoints": [], "snapshots": []}}
     store = RunStore(data)
     store.set_status(run_id, "running")
     path = store.checkpoint_path(run_id, 0)

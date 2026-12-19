@@ -340,7 +340,7 @@ def test_queued_changed_starting_weights_fail_without_first_update(lab, tmp_path
     failed = wait_for_status(lab.client, child_id, "failed")
     assert failed["error"]["code"] == "native_seed_changed"
     assert failed["step"] == 0 and failed["checkpoints"] == []
-    assert lab.client.get(f"/api/runs/{child_id}/metrics").json() == {"steps": [], "evals": []}
+    assert lab.client.get(f"/api/runs/{child_id}/metrics").json() == {"steps": [], "evals": [], "saved": {"checkpoints": [], "snapshots": []}}
 
 
 def test_stop_at_zero_preserves_true_start_after_parent_disappears(lab, tmp_path, monkeypatch):
@@ -360,7 +360,7 @@ def test_stop_at_zero_preserves_true_start_after_parent_disappears(lab, tmp_path
     zero = saved(lab, child_id, 0)
     assert_tensors_equal(zero["model"], source["model"])
     assert zero["optimiser"]["state"] == {}
-    assert lab.client.get(f"/api/runs/{child_id}/metrics").json() == {"steps": [], "evals": []}
+    assert lab.client.get(f"/api/runs/{child_id}/metrics").json() == {"steps": [], "evals": [], "saved": {"checkpoints": [0], "snapshots": []}}
     assert delete_item(lab.client, "run", parent['id']).status_code == 200
     assert lab.client.post(f"/api/runs/{child_id}/continue", json={"step": 0}).status_code == 403
     response = lab.client.post(f"/api/runs/{child_id}/continue", json={"step": 0, "confirm_private": True})

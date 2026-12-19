@@ -318,7 +318,7 @@ def test_failed_initial_write_leaves_no_saved_frame_or_evaluation(lab, monkeypat
     run = settle(lab, launch(lab, inputs), "failed")
     path = lab.app.state.worker.store.checkpoint_path(run["id"], 0)
     assert run["checkpoints"] == [] and not list(path.parent.iterdir())
-    assert metrics(lab, run["id"]) == {"steps": [], "evals": []}
+    assert metrics(lab, run["id"]) == {"steps": [], "evals": [], "saved": {"checkpoints": [], "snapshots": []}}
 
 
 def test_pausing_and_stopping_before_the_initial_measurement_leaves_no_frame(lab, monkeypatch):
@@ -344,7 +344,7 @@ def test_pausing_and_stopping_before_the_initial_measurement_leaves_no_frame(lab
         finally:
             release.set()
         assert settle(lab, run, "stopped")["checkpoints"] == []
-    assert metrics(lab, run["id"]) == {"steps": [], "evals": []}
+    assert metrics(lab, run["id"]) == {"steps": [], "evals": [], "saved": {"checkpoints": [], "snapshots": []}}
     assert lab.client.post(f"{point}/continue").status_code == 200
     assert settle(lab, run)["checkpoints"] == [0, 12, 24]
 
