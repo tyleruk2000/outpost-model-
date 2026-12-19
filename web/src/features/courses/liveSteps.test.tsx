@@ -289,6 +289,34 @@ describe("how much text a window of tokens holds, from the learner's own tokenis
     expect(screen.getByText(/the whole text, 100 tokens, does not fit in 64/)).toBeVisible();
   });
 
+  it("never says a window holds more of the text than the text has, for the step's window or the run's", async () => {
+    // 50 tokens: a window of 64 holds the whole text, and so does the run's 256; neither holds more of it.
+    lab({
+      "/api/runs": { body: [{ ...FAKE_RUN, config: { ...FAKE_RUN.config, block_size: 256 } }] },
+      [`POST /api/tokenisers/bbbbbbbbbbbb/encode`]: { body: { tokens: Array.from({ length: 50 }, (_, id) => ({ id, text: "abcdef" })), unknown: [] } },
+    });
+    open(`${WRITES}/context-window?step=5`);
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox", { name: "Your prediction" }), "64");
+    await user.click(screen.getByRole("button", { name: "Run it and compare" }));
+    expect(await screen.findByRole("group", { name: "64 of your tokens hold all 315 characters of the sample's opening" })).toBeVisible();
+    expect(screen.getByText(/The whole text, 50 tokens, fits in a window of 64 with 14 tokens to spare; at that rate 64 tokens would hold about 403 characters of text like this\./)).toBeVisible();
+    expect(screen.getByText("Your newest run's window is 256 tokens: the whole text fits in it, with 206 tokens to spare.")).toBeVisible();
+    expect(screen.queryByText(/about 1,613 characters of this text/)).toBeNull();
+  });
+
+  it("says how much of the text the run's window holds when it is smaller than the text", async () => {
+    lab({
+      "/api/runs": { body: [{ ...FAKE_RUN, config: { ...FAKE_RUN.config, block_size: 16 } }] },
+      [`POST /api/tokenisers/bbbbbbbbbbbb/encode`]: { body: { tokens: Array.from({ length: 100 }, (_, id) => ({ id, text: "ab" })), unknown: [] } },
+    });
+    open(`${WRITES}/context-window?step=5`);
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole("textbox", { name: "Your prediction" }), "64");
+    await user.click(screen.getByRole("button", { name: "Run it and compare" }));
+    expect(await screen.findByText("Your newest run's window is 16 tokens: about 50 characters of this text.")).toBeVisible();
+  });
+
   it("asks for a tokeniser, with a link to the step that makes one, on an empty lab", async () => {
     lab({ "/api/runs": { body: [] }, "/api/tokenisers": { body: [] } });
     open(`${WRITES}/context-window?step=5`);
@@ -333,6 +361,19 @@ describe("the reply budget against the context, on the learner's own model", () 
     await predict(/^The model can read five times as much/);
     expect(await screen.findByRole("group", { name: "Your prediction does not match: writing its 500th token, your model read 539 tokens" })).toBeVisible();
     expect(screen.getByText(/For its 100th new token the text so far was 139 tokens: it read all of them\./)).toBeVisible();
+    // It read more for its 500th only because there was more text: never more than its context.
+    expect(screen.getByText("Your model's context, 1,024 tokens, is longer than the text grew here, so nothing fell out of it: it read more for its 500th token only because there was more to read, and it could never read more than 1,024.")).toBeVisible();
+  });
+
+  it("says in words why it does not have a model trained on private data write", async () => {
+    lab({
+      [`POST /api/runs/${FAKE_RUN.id}/encode`]: { body: { tokens: Array.from({ length: 40 }, (_, id) => ({ id, text: `p${id}` })), unknown: [] } },
+      "POST /api/generate": { status: 403, body: { error: { code: "private_training_data", message: "The training input is the private dataset 'Notes'.", hint: "Set confirm_private to true to continue with this model." } } },
+    });
+    open(`${WRITES}/context-window?step=4`);
+    await predict(/^The reply may be longer/);
+    expect(await screen.findByText(/Your newest model was trained on private data, so this step does not have it write\./)).toBeVisible();
+    expect(screen.queryByText(/confirm_private/)).toBeNull();
   });
 
   it("marks the spaces and new lines of what the model was reading", async () => {
