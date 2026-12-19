@@ -1,0 +1,60 @@
+{
+  "phrase": "Being ready",
+  "split": {
+    "train_characters": 17802,
+    "val_characters": 1977,
+    "val_fraction": 0.1,
+    "train_tokens": 11772,
+    "val_tokens": 1322
+  },
+  "tokeniser": {
+    "type": "bpe",
+    "vocab_size": 300
+  },
+  "pieces": [
+    {
+      "id": 66,
+      "text": "B"
+    },
+    {
+      "id": 101,
+      "text": "e"
+    },
+    {
+      "id": 277,
+      "text": "ing"
+    },
+    {
+      "id": 32,
+      "text": " "
+    },
+    {
+      "id": 265,
+      "text": "re"
+    },
+    {
+      "id": 97,
+      "text": "a"
+    },
+    {
+      "id": 100,
+      "text": "d"
+    },
+    {
+      "id": 121,
+      "text": "y"
+    }
+  ],
+  "decoded": "Being ready",
+  "tiny": {
+    "n_layer": 2,
+    "n_head": 2,
+    "n_embd": 64,
+    "block_size": 64,
+    "mlp_width": 256,
+    "learning_rate": 0.003,
+    "parameters": 123392,
+    "weight_bytes": 493568
+  },
+  "equal_chance_loss": 5.704
+}
