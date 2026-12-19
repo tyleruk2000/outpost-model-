@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { formatValue } from "../../components/chart";
 import { windowStart } from "../../components/format";
@@ -68,24 +68,29 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
     ...(trace.after_probabilities ? { after_probabilities: trace.after_probabilities } : {}),
   };
   const initialParameter = trace.parameters["tok_emb.weight"] ? "tok_emb.weight" : names[0] ?? "";
-  // The reading mode and the followed position live in the address (?mode=, ?position=) beside the
-  // run and step, so a reload or a shared link reopens the same reading. Switching only changes the
-  // address: the trace is already loaded, and nothing is recalculated.
+  // The reading mode and the followed position start from the address (?mode=, ?position=) beside
+  // the run and step, and are copied back to it, so a reload or a shared link reopens the same
+  // reading. The screen reads its own state, which changes at once with the cell selection; the
+  // address follows. Switching recalculates nothing: the trace is already loaded.
   const [params, setParams] = useSearchParams();
-  const mode = readingModeFrom(params.get("mode"));
-  const positionText = params.get("position");
-  const requested = positionText !== null && /^\d+$/.test(positionText) ? Number(positionText) : 0;
-  const position = trace.inputs && requested < trace.inputs.length ? requested : 0;
-  const setMode = useCallback((next: ReadingMode) => setParams(previous => {
-    const address = new URLSearchParams(previous);
-    if (next === "Learn") address.delete("mode"); else address.set("mode", next.toLowerCase());
-    return address;
-  }, { replace: true }), [setParams]);
-  const changePosition = useCallback((next: number) => setParams(previous => {
-    const address = new URLSearchParams(previous);
-    if (next === 0) address.delete("position"); else address.set("position", String(next));
-    return address;
-  }, { replace: true }), [setParams]);
+  const [mode, setMode] = useState<ReadingMode>(() => readingModeFrom(params.get("mode")));
+  const [position, changePosition] = useState(() => {
+    const text = params.get("position");
+    const requested = text !== null && /^\d+$/.test(text) ? Number(text) : 0;
+    return trace.inputs && requested < trace.inputs.length ? requested : 0;
+  });
+  useEffect(() => {
+    // One write for both, so a change to one never overwrites the other.
+    const shown = { mode: mode === "Learn" ? null : mode.toLowerCase(), position: position === 0 ? null : String(position) };
+    setParams(previous => {
+      if (previous.get("mode") === shown.mode && previous.get("position") === shown.position) return previous;
+      const address = new URLSearchParams(previous);
+      for (const [name, value] of Object.entries(shown)) {
+        if (value === null) address.delete(name); else address.set(name, value);
+      }
+      return address;
+    }, { replace: true });
+  }, [mode, position, setParams]);
   const [lesson, setLesson] = useState<{ chapter: number; array?: string }>({ chapter: 0 });
   const { chapter } = lesson;
   const [feature, setFeature] = useState(0), [keyPosition, setKeyPosition] = useState(0);

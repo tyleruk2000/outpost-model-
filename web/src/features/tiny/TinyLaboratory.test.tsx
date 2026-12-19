@@ -269,7 +269,8 @@ it("keeps the chosen saved step in the address with the run, so a reload returns
     revision:"a",receipts:[receipt(0),receipt(1),receipt(2)],operations:[]};
   fakeFetch({"/api/tiny-laboratory/runs":{body:{runs:[r],total_bytes:32}}, "/api/datasets":{body:[]}, "/api/tokenisers":{body:[]},
     [`/api/tiny-laboratory/runs/${id}`]:{body:r}});
-  renderWithApp(<><TinyLaboratory /><Address /></>, {path:`/tiny-laboratory?run=${id}&step=1`});
+  // Another step is another example: its reading starts again at Learn and position 0.
+  renderWithApp(<><TinyLaboratory /><Address /></>, {path:`/tiny-laboratory?run=${id}&step=1&mode=inspect&position=2`});
   const step = await screen.findByLabelText("Saved step");
   expect(step).toHaveValue("1");
   fireEvent.change(step, {target:{value:"0"}});
