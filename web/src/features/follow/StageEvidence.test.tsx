@@ -309,6 +309,13 @@ it("carries the selected example's own pieces and IDs through the early stages",
   expect(ids.output).toContain("1, 2, 1 (3 IDs)");
   expect(flow({ ...lesson, stage: 4 }).output).toContain('2 questions; position 0: ID 1 ("a") → expected ID 2 (space)');
   expect(flow({ ...lesson, stage: 5 }).output).toContain("1,928 parameters, saved at step 0");
+  const oneBlock = { ...architecture, n_layer: 1 };
+  expect(flow({ ...lesson, stage: 5, observation: { ...lesson.observation, manifest: { ...lesson.observation.manifest, architecture: oneBlock } } }).input)
+    .toContain("5 vocabulary entries, 1 block, 8 features");
+  // The most likely piece is named when the window holds it.
+  const evidence = { kind: "prediction" as const, logits: [-3, 2, -1, 0, -2], probabilities: [0.006, 0.827, 0.04, 0.112, 0.015], top: [] };
+  expect(flow({ ...lesson, stage: 11, prompt: { ...promptAt(0), primary: { ...promptAt(0).primary, evidence } } }).output)
+    .toContain('most likely ID 1 ("a"): 82.7%');
 });
 
 it("shows the calculated numbers once they exist, and before that the action that fills them in", () => {

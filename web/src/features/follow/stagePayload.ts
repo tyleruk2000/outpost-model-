@@ -54,6 +54,11 @@ export function stagePayload(lesson: Lesson, stage: number, datasetName?: string
   const start = row.stream_start;
   const token = `ID ${formatCount(inputId)} (${said(piece)})`;
   const expected = `ID ${formatCount(targetId)} (${said(answer)})`;
+  // An ID named from the window's own pieces where it occurs there; the stage below names the rest.
+  const named = (id: number) => {
+    const known = row.pieces.find(entry => entry.id === id);
+    return `ID ${formatCount(id)}${known ? ` (${said(known)})` : ""}`;
+  };
   const where = start == null ? "" : `; ${windowStart(start)}`;
   switch (stage) {
     case 0: return {
@@ -87,7 +92,7 @@ export function stagePayload(lesson: Lesson, stage: number, datasetName?: string
       output: shown(`${formatCount(row.inputs.length)} questions; position ${partNumber(position)}: ${token} → expected ${expected}`),
     };
     case 5: return {
-      input: shown(`${formatCount(build.vocab_size)} vocabulary entries, ${formatCount(build.n_layer)} blocks, ${formatCount(build.n_embd)} features`),
+      input: shown(`${formatCount(build.vocab_size)} vocabulary entries, ${formatCount(build.n_layer)} ${build.n_layer === 1 ? "block" : "blocks"}, ${formatCount(build.n_embd)} features`),
       operation: `Create the arrays${model.step === 0 ? " (saved step 0 is the starting state)" : ""}`,
       output: shown(`${formatCount(build.parameter_count)} parameters, saved at step ${formatCount(model.step)}`),
     };
@@ -121,11 +126,13 @@ export function stagePayload(lesson: Lesson, stage: number, datasetName?: string
     };
     case 9: {
       const weights = record?.arithmetic?.probabilities;
-      const visible = record?.arithmetic ? record.arithmetic.excluded.filter(excluded => !excluded).length : undefined;
+      // Masked positions carry a weight of 0; the mixing weights that add up to 1 are the visible ones.
+      const visibleWeights = record?.arithmetic ? weights!.filter((_, at) => !record.arithmetic!.excluded[at]) : undefined;
+      const visible = visibleWeights?.length;
       return {
         input: visible !== undefined ? shown(`Position ${partNumber(record!.probe.position)} compared with ${formatCount(visible)} visible ${visible === 1 ? "position" : "positions"}`) : missing(CAPTURE),
         operation: `Softmax of scaled query-key scores, head ${partNumber(record?.probe.head ?? lesson.head)}`,
-        output: weights ? shown(`Mixing weights: ${weights.slice(0, 4).map(formatValue).join(", ")}${weights.length > 4 ? ", …" : ""}`) : missing(CAPTURE),
+        output: weights ? shown(`Mixing weights over the visible positions: ${firstNumbers(visibleWeights!, visibleWeights!.length, 4)}`) : missing(CAPTURE),
       };
     }
     case 10: {
@@ -133,7 +140,7 @@ export function stagePayload(lesson: Lesson, stage: number, datasetName?: string
       return {
         input: prediction ? shown(`Final vector at position ${partNumber(position)}`) : missing(CALCULATE),
         operation: "Multiply by the output table",
-        output: prediction && best !== undefined ? shown(`${formatCount(prediction.logits.length)} scores; highest ID ${formatCount(best)} at ${formatValue(prediction.logits[best]!)}, expected ${expected} at ${formatValue(prediction.logits[targetId]!)}`) : missing(CALCULATE),
+        output: prediction && best !== undefined ? shown(`${formatCount(prediction.logits.length)} scores; highest ${named(best)} at ${formatValue(prediction.logits[best]!)}, expected ${expected} at ${formatValue(prediction.logits[targetId]!)}`) : missing(CALCULATE),
       };
     }
     case 11: {
@@ -141,7 +148,7 @@ export function stagePayload(lesson: Lesson, stage: number, datasetName?: string
       return {
         input: prediction ? shown(`${formatCount(prediction.logits.length)} scores`) : missing(CALCULATE),
         operation: "Softmax: exponentiate, then divide by the sum",
-        output: prediction && best !== undefined ? shown(`Expected ${expected}: ${formatProbability(prediction.target_probability)}; most likely ID ${formatCount(best)}: ${formatProbability(prediction.probabilities[best]!)}`) : missing(CALCULATE),
+        output: prediction && best !== undefined ? shown(`Expected ${expected}: ${formatProbability(prediction.target_probability)}; most likely ${named(best)}: ${formatProbability(prediction.probabilities[best]!)}`) : missing(CALCULATE),
       };
     }
     case 12: return {
