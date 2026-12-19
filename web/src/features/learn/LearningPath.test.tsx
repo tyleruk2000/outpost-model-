@@ -46,6 +46,16 @@ describe("learning path", () => {
     expect(screen.queryByText(/illustrative|Toy neuron/i)).not.toBeInTheDocument();
   });
 
+  it("says what the path is for, and keeps the first-time choices to lesson 1 so a later lesson starts near the top", () => {
+    renderWithApp(<LearningPath />, { path: "/learn?lesson=fine-tuning-a-saved-model" });
+    expect(screen.getByText(/each with a picture, a check of your understanding and a link to the screen where you try it/)).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "First time here?" })).not.toBeInTheDocument();
+    const pointer = within(screen.getByRole("region", { name: "Choose your starting point" }));
+    expect(pointer.getByRole("link", { name: "Start here" })).toHaveAttribute("href", "/start");
+    expect(pointer.getByRole("link", { name: "Follow one real example through the model" })).toHaveAttribute("href", "/learn/follow");
+    expect(pointer.queryByRole("link", { name: "Tiny laboratory" })).not.toBeInTheDocument();
+  });
+
   it("teaches fine-tuning between generation and retrieval, with its own picture and a way to try it", () => {
     renderWithApp(<LearningPath />, { path: "/learn?lesson=fine-tuning-a-saved-model" });
     expect(screen.getByRole("heading", { name: "Fine-tuning a saved model", level: 2 })).toBeVisible();
