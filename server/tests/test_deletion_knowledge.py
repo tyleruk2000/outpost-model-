@@ -289,7 +289,7 @@ def test_no_page_reads_a_courses_found_snapshot_or_search_back():
     for path in web.rglob("*.ts*"):
         if ".test." in path.name or path.name.endswith(".d.ts"):
             continue
-        kinds.update(re.findall(r"found\??\.kind\s*===\s*\"(\w+)\"", path.read_text(encoding="utf-8")))
+        kinds.update(re.findall(r"found\??\.kind\s*===\s*[\"'](\w+)[\"']", path.read_text(encoding="utf-8")))
     assert "tokeniser" in kinds, "the pattern no longer finds how pages read a course's found record"
     assert not kinds & {"snapshot", "search"}, (
         "A page now reads a course's found knowledge evidence back from its progress; deleting that "

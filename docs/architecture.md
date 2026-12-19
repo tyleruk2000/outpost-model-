@@ -629,7 +629,7 @@ Knowledge passes `store.delete` with the previewed cascade as `delete`, under th
 knowledge service's lock; a damaged record or an unfinished recovery still refuses with the
 store's own codes. Nothing outside the three knowledge collections depends on that evidence
 (searched on 19 December 2026; course progress names what a passed step found but nothing
-reads it back), so its preview lists no users; `test_deletion_knowledge.py` fails when code
+reads it back), so its preview lists nothing that uses it; `test_deletion_knowledge.py` fails when code
 outside the knowledge package starts naming it. Not on it yet: the lab's
 folder on a storage location keeps its totals check (its page uses the shared component). Two
 removals stay on their own stricter protocols on purpose, as the helper's docstring
