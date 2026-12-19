@@ -296,7 +296,7 @@ the code and its tests, not seen.
 | Inference | Explore Step through and the cache race; Chat, Explain this reply and playback | Live generation; cache reuse counted and timed | — | Yes, beginner review |
 | Live training and validation loss | Runs, loss chart | Both, while the run trains | Losses compare only between runs on the same data and tokeniser; context length also changes what is measured | Finished run: yes. A run while training: not watched this week |
 | The architecture | Microscope Architecture; Train layer diagram (a character tokeniser's real IDs) | Built from the checkpoint's tensors | — | Yes, beginner review |
-| Attention heatmaps | Explore attention; Microscope saved tensors | From a checkpoint | Tensor heatmap rows are not labelled with their pieces | Yes, beginner review |
+| Attention heatmaps | Explore attention; Microscope saved tensors | From a checkpoint | Tensor heatmap rows are not labelled with their tokens | Yes, beginner review |
 | Token predictions | Explore odds with scores to chances by hand; Chat candidates; Microscope prompt | From a checkpoint | Chat opens the first reply's odds at once; after that they follow **Inspect reply tokens** | Yes, beginner review |
 | Tokens per second | Runs (training, per step); Chat **Generation speed** (per reply) | Training throughput; generation from the server's step times, and on the wall clock when **Measure native inference for new replies** is on | — | Training: yes. Chat replies were seen; the speed panel is not named in the review report |
 | Learning rate and batch size | Train fields with their help; **Learning-rate schedule, calculated from these settings** before Start; guided experiments; Runs learning-rate chart | The learning rate recorded at every step; the preview is calculated by the same `lr_at` the run uses | No guided experiment changes the batch size alone | Yes, beginner review (schedule chart) |
@@ -569,9 +569,7 @@ review (records in the ledger):
   and any live link to a notes service (an export is a snapshot, not a sync).
 - **From the beginner review**, proposed and not yet done: defining nats and perplexity
   where they first appear; plain decimals for learning rates; glossary links for the Tiny
-  form's terms; the Evaluate table at 390 px; "token" for "piece" beyond Train, Runs and
-  the unknown token (other screens still say "piece" where they mean a token; whether to
-  change them all is the owner's question); and a few choices that still show a full id:
+  form's terms; the Evaluate table at 390 px; and a few choices that still show a full id:
   the N-gram lab's run choice for held-back scores shows only the run's id, and its model
   choice and the training lesson's tokeniser choice end in the full id. Done on 18
   December (`lab-sf8.22`, reviewed by a second agent): the Tiny laboratory's lesson-run
@@ -588,7 +586,11 @@ review (records in the ledger):
   (`partNumbers.ts`, DESIGN.md); runs' saved gradients-by-layer labels (`block 1` for
   `blocks.0`) are kept on disk and converted when drawn. The browser agent's actions and a
   page's element numbers (`[3]`) are things in order and labels, not parts of a model,
-  and count from 1.
+  and count from 1. Done on 19 December, as the owner decided: the lab says "token"
+  throughout for a tokeniser's unit, on its screens, courses, server messages, guides
+  and the README, and introduces it as a piece of text in the glossary, the first course
+  step and the Tokenisers **Try it** box. "Piece" remains only in its ordinary sense, in
+  the name WordPiece, and in a few messages inside source-locked files.
 - **Not seen in a browser by anyone in the week to 7 December:** loading states (too quick to catch),
   the access page in network mode, anything needing Docker, MiniLM or GPT-2 files, a
   download in progress, and most screens that need Ollama. The exceptions recorded in the
