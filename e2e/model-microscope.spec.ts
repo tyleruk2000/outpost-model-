@@ -138,7 +138,7 @@ for (const isPrivate of [false, true]) test(`follows real saved ${isPrivate ? "p
   await expect(summary.getByRole("heading", { name: "Before training — saved step 0" })).toBeVisible();
   await expect(summary.getByText(`${count(native[0]!.size)} bytes`)).toBeVisible();
   await expect(summary.getByText(count(native[0]!.count), { exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Open dataset catalogue entry" })).toHaveAttribute("href", `/datasets/${dataset.id}`);
+  await expect(page.getByRole("link", { name: "Read the text in its dataset" })).toHaveAttribute("href", `/datasets/${dataset.id}`);
 
   const savedText = page.getByRole("tab", { name: "Saved text" });
   await savedText.focus();
