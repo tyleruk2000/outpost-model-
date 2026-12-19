@@ -9,6 +9,7 @@ import { renderWithApp } from "../../test/render";
 import { RunsScreen } from "./RunsScreen";
 import { FRAME_MS } from "./Scrubber";
 import { snapshotAddress } from "./Timeline";
+import { candidateName } from "./TimelineChances";
 import { thin } from "./timelineHelpers";
 
 const RUN = "abcdef123456";
@@ -177,7 +178,7 @@ function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = 
         const candidates = (body.candidates as number[] | null | undefined) ?? [3, 1];
         return jsonResponse(200, {
           ...steps, tokens: TOKENS, position: TOKENS.length - 1, truncated: false, unknown: [], candidates,
-          candidate_tokens: candidates.map((id) => ({ id, text: `t${id}` })),
+          candidate_tokens: candidates.map((id) => ({ id, text: id === 1 ? " " : `t${id}` })),
           chances: steps.steps.map((step) => [step / 1000, 0.1]), others: steps.steps.map((step) => 0.9 - step / 1000),
         });
       }
@@ -232,7 +233,14 @@ describe("Timeline", () => {
     const table = await panel.findByRole("table", { name: "Step 150" });
     expect(within(table).getByRole("row", { name: /"t3" 3 15\.0%/ })).toBeInTheDocument();
     expect(within(table).getByRole("row", { name: /Every other token 75\.0%/ })).toBeInTheDocument();
+    expect(within(table).getByRole("row", { name: /^space 1 10\.0%/ })).toBeInTheDocument();
     expectEveryControlExplained();
+  });
+
+  it("names a candidate as every other screen names a token, the unknown token included", () => {
+    expect(candidateName({ id: 0, text: "\uFFFD" })).toBe("unknown token");
+    expect(candidateName({ id: 4, text: "\n" })).toBe("line break");
+    expect(candidateName({ id: 9, text: "a" })).toBe('"a"');
   });
 
 

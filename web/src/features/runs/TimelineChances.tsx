@@ -17,7 +17,7 @@ import { formatCount, formatProbability } from "../../components/format";
 import { LineChart } from "../../components/LineChart";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
-import { exactText } from "../../components/TokenStrip";
+import { pieceName } from "../learning/TrainingExample";
 import { runPath } from "./queries";
 import { framesInOrder, type TimelineSource, type TimelineText, useTimeline } from "./timelineHelpers";
 
@@ -59,8 +59,13 @@ export function chancesSource(runId: string, prompt: TimelineText, last: number)
   };
 }
 
-function shown(token: Token): string {
-  return exactText(token.text);
+/**
+ * A candidate named as every other screen names a token (`pieceName`). The character
+ * and whole-word tokenisers give ID 0 to the unknown token, written as U+FFFD; a
+ * byte-pair tokeniser has none, and its ID 0 is a byte.
+ */
+export function candidateName(token: Token): string {
+  return pieceName({ ...token, kind: token.id === 0 && token.text === "\uFFFD" ? "unknown" : "piece" });
 }
 
 function Chances({ runId, prompt, covered, step }: { runId: string; prompt: TimelineText; covered: number[]; step: number | undefined }) {
@@ -70,7 +75,7 @@ function Chances({ runId, prompt, covered, step }: { runId: string; prompt: Time
   const meta = query.data?.meta;
   const series = useMemo(
     () => (meta ? meta.candidate_tokens.map((token, c) => ({
-      name: `${shown(token)} (ID ${token.id})`,
+      name: `${candidateName(token)} (ID ${token.id})`,
       points: frames.map(({ step: x, frame }) => ({ x, y: frame.chances[c] ?? 0 })),
       dots: true,
       dash: c % 2 ? "6 3" : undefined,
@@ -94,7 +99,7 @@ function Chances({ runId, prompt, covered, step }: { runId: string; prompt: Time
             <thead><tr><th scope="col">Token</th><th scope="col">ID</th><th scope="col">Chance</th></tr></thead>
             <tbody>
               {meta.candidate_tokens.map((token, c) => (
-                <tr key={token.id}><td><code>{shown(token)}</code></td><td className="num">{token.id}</td><td className="num">{formatProbability(at.frame.chances[c] ?? 0)}</td></tr>
+                <tr key={token.id}><td>{candidateName(token)}</td><td className="num">{token.id}</td><td className="num">{formatProbability(at.frame.chances[c] ?? 0)}</td></tr>
               ))}
               <tr><td colSpan={2}>Every other token</td><td className="num">{formatProbability(at.frame.others)}</td></tr>
             </tbody>
