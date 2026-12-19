@@ -1,7 +1,7 @@
 import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Link, Route, Routes } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { eventSources, fakeEventSource, fakeFetch, type Routes as Fixtures } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
@@ -100,6 +100,23 @@ describe("scratch checkpoint evidence", () => {
     for (const name of ["hidden row", "attention heads", "Padding", "mask", "coordinates", "scaled to length 1"]) {
       expect(await within(flow).findByRole("link", { name })).toHaveAttribute("href", expect.stringContaining("glossary"));
     }
+  });
+
+  it("opens Inspect ready to use: the first saved question chosen, nothing computed, the drawing after the evidence", async () => {
+    const user = userEvent.setup();
+    const fetch = show(`/embeddings/inspect?run=${runId}&step=24`, { [`POST ${base}/inspect`]: { body: inspected } });
+    await user.click(await screen.findByRole("checkbox", { name: "Use this private model" }));
+    const chosen = await screen.findByLabelText("Question to inspect");
+    await vi.waitFor(() => expect(chosen).toHaveValue(question.id));
+    expect(screen.getByRole("button", { name: "Inspect saved weights" })).toBeEnabled();
+    // Choosing a question computes nothing until the person presses Inspect.
+    expect(fetch.mock.calls.some(([url]) => String(url).endsWith("/embedding/inspect"))).toBe(false);
+    const flow = screen.getByRole("figure", { name: "How the encoder reads one text" });
+    expect(chosen.compareDocumentPosition(flow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Back to "Choose a question" stays the person's choice; it is not filled in again.
+    await user.selectOptions(chosen, "");
+    expect(chosen).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Inspect saved weights" })).toBeDisabled();
   });
 
   it("keeps an explicitly unsaved step unavailable instead of using another checkpoint", async () => {

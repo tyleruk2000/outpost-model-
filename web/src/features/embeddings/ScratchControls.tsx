@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import type { ChangeEvent } from "react";
+import { type ChangeEvent, useEffect, useRef } from "react";
 import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { corpusApi, volatileReads, type Split } from "./api";
@@ -28,14 +28,24 @@ export function StepSelect({ use, steps, value, select }: {
 }
 
 /** A saved-question picker: the inspected question, the comparison question, or the evaluated question. */
-export function SavedQuestionPicker({ use, bundle, split, allowFinal, value, select }: {
+export function SavedQuestionPicker({ use, bundle, split, allowFinal, value, select, preselectFirst = false }: {
   use: "primary" | "against" | "evaluation"; bundle: string; split: Split | ""; allowFinal: boolean; value: string; select: (id: string) => void;
+  /** Choose the first listed question once, when nothing is chosen yet. Choosing computes nothing. */
+  preselectFirst?: boolean;
 }) {
   const list = useInfiniteQuery({ ...volatileReads, queryKey: ["encoder-question-picker", bundle, split],
     queryFn: ({ signal, pageParam }) => corpusApi.questions(bundle, split, pageParam, signal),
     initialPageParam: null as string | null, getNextPageParam: page => page.next_after });
   const rows = list.data?.pages.flatMap(page => page.items).filter(item => allowFinal || item.split !== "final") ?? [];
   const change = (event: ChangeEvent<HTMLSelectElement>) => select(event.target.value);
+  // Once only: a person who goes back to "Choose a question" keeps that choice.
+  const preselected = useRef(false);
+  const first = rows[0]?.id;
+  useEffect(() => {
+    if (!preselectFirst || preselected.current || !first) return;
+    preselected.current = true;
+    if (!value) select(first);
+  }, [preselectFirst, first, value, select]);
   const options = <>
     <option value="">Choose a question</option>
     {value && !rows.some(item => item.id === value) && <option value={value} disabled>Requested question · {value}</option>}
@@ -123,7 +133,7 @@ export function EncoderInputPicker({ bundle, input, change, optional = false, al
       : <Explained id="embeddings.inspect.primary_text">{control => <label>Text to inspect
         <textarea {...control} value={input.text} rows={3} spellCheck={false} autoComplete="off" onChange={type} />
       </label>}</Explained>)}
-    {input?.kind === "query" && <SavedQuestionPicker use={optional ? "against" : "primary"}
+    {input?.kind === "query" && <SavedQuestionPicker use={optional ? "against" : "primary"} preselectFirst={!optional}
       bundle={bundle} split="" allowFinal={allowFinal} value={input.id} select={id => change({ kind: "query", id })} />}
     {input?.kind === "passage" && <SavedPassagePicker against={optional}
       bundle={bundle} value={input.id} select={id => change({ kind: "passage", id })} />}

@@ -67,12 +67,6 @@ export function EncoderStudy({ run, bundle, step, confirmed, permission, rankIns
   function submit(event: FormEvent) { event.preventDefault(); read(); }
   return <div className="corpus-stack">
     <p><strong>Why open saved weights?</strong> You can follow the measured numbers from the text to the vector without changing the weights.</p>
-    <LearningFlow label="How the encoder reads one text" steps={[
-      { visual: "pieces", label: "Read pieces", detail: <>Each retained piece gets a <GlossaryTerm term="hidden row" />: a list of 32 numbers the encoder works on for that position.</>, why: "The numbers let the same encoder read questions and passages." },
-      { visual: "layers", label: "Mix positions", detail: <>One layer with two <GlossaryTerm term="attention heads" />: two separate calculations of how much each position draws on the others.</>, why: "A piece can draw on surrounding text, including later pieces." },
-      { visual: "compare", label: "Combine rows", detail: <>Average the rows that hold text. <GlossaryTerm term="padding">Padding</GlossaryTerm>, the empty slots that make inputs the same length, is left out by a <GlossaryTerm term="content mask">mask</GlossaryTerm> that marks which slots hold text.</>, why: "Different lengths become lists of the same size." },
-      { visual: "scores", label: "Set the length to one", detail: <>A vector of 32 <GlossaryTerm term="coordinate">coordinates</GlossaryTerm> (one number each), <GlossaryTerm term="L2 normalisation">scaled to length 1</GlossaryTerm>.</>, why: "The score can compare direction." },
-    ]} />
     <form className="corpus-stack" onSubmit={submit}>
       {rankInspection && primary.kind === "query" && primary.id === rankInspection.question &&
         against?.kind === "passage" && against.id === rankInspection.passage &&
@@ -117,6 +111,13 @@ export function EncoderStudy({ run, bundle, step, confirmed, permission, rankIns
           <dt>Attention dimensions</dt><dd>{result.input.trace.shapes.attention?.join(" × ")}</dd></dl>
       </details>
     </section>}
+    {/* The drawing follows the evidence: the chosen input and, once read, its measured calculation. */}
+    <LearningFlow label="How the encoder reads one text" steps={[
+      { visual: "pieces", label: "Read pieces", detail: <>Each retained piece gets a <GlossaryTerm term="hidden row" />: a list of 32 numbers the encoder works on for that position.</>, why: "The numbers let the same encoder read questions and passages." },
+      { visual: "layers", label: "Mix positions", detail: <>One layer with two <GlossaryTerm term="attention heads" />: two separate calculations of how much each position draws on the others.</>, why: "A piece can draw on surrounding text, including later pieces." },
+      { visual: "compare", label: "Combine rows", detail: <>Average the rows that hold text. <GlossaryTerm term="padding">Padding</GlossaryTerm>, the empty slots that make inputs the same length, is left out by a <GlossaryTerm term="content mask">mask</GlossaryTerm> that marks which slots hold text.</>, why: "Different lengths become lists of the same size." },
+      { visual: "scores", label: "Set the length to one", detail: <>A vector of 32 <GlossaryTerm term="coordinate">coordinates</GlossaryTerm> (one number each), <GlossaryTerm term="L2 normalisation">scaled to length 1</GlossaryTerm>.</>, why: "The score can compare direction." },
+    ]} />
     <EncoderReplay run={run} bundle={bundle} step={step} confirmed={confirmed} permission={permission} inspectedRevision={result?.revision} />
   </div>;
 }
