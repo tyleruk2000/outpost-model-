@@ -70,7 +70,7 @@
    "does": "Keeps your prediction, then asks your own lab on this computer for the real answer (your tokeniser, your newest run, your model tree or your saved search, as the step says) and shows the two together. Saves the step as done in your course progress.",
    "undo": "Nothing in the lab changes: what the step reads is only read. Open the step again to predict again.",
    "connectsOut": false,
-   "source": "web/src/features/courses/exercises/Predict.tsx Revealed; server/modellab/inspect/routes.py inspect; server/modellab/tokenisers/routes.py"
+   "source": "web/src/features/courses/exercises/Predict.tsx Revealed; server/modellab/inspect/routes.py inspect; server/modellab/tokenisers/routes.py; server/modellab/chat/routes.py generate"
   },
   "courses.doit.check": {
    "kind": "action",
@@ -362,7 +362,7 @@
   "courses.draws.draw": {
    "kind": "action",
    "label": "Draw 100 tokens",
-   "does": "Draws 100 tokens in your browser, each in proportion to your model's chances shown here, as the lab's sampler picks at temperature 1, and sets how often each was drawn beside its chance. Nothing is sent to the lab or saved. Completes the step in your course progress.",
+   "does": "Draws 100 tokens in your browser, each in proportion to your model's chances shown here, as the lab's sampler picks at temperature 1, and shows how often each was drawn beside its chance. The draws are not sent to the lab or saved; the first press completes the step in your course progress.",
    "undo": "Nothing to undo: press again for a new 100.",
    "connectsOut": false,
    "source": "web/src/features/courses/widgets/Draws.tsx draw; server/modellab/model/sampling.py sample"
@@ -370,7 +370,7 @@
   "courses.writing.turn": {
    "kind": "action",
    "label": "Take one turn",
-   "does": "Sends the token IDs so far to your newest model, shows its five likeliest next tokens, picks the likeliest, as the lab does at temperature 0, and adds it to the end. Nothing is saved. The turn that brings you to the number the step asks for completes the step in your course progress.",
+   "does": "Sends the token IDs so far to your newest model, shows its five likeliest next tokens, picks the likeliest, as the lab does at temperature 0, and adds it to the end. The turns are not saved; the turn that brings you to the number the step asks for, and any after it, completes the step in your course progress.",
    "undo": "Nothing to undo: leave the step and come back to start again.",
    "connectsOut": false,
    "source": "web/src/features/courses/widgets/Loop.tsx Turns; server/modellab/inspect/service.py inspect"

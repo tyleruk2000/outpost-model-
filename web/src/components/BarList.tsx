@@ -48,6 +48,8 @@ interface BarListOwnProps {
   /** The value a full-length bar stands for; by default the largest value in the list. */
   max?: number;
   format?: (value: number) => string;
+  /** How the second value is written, when it is another kind of number from the first (a count's share beside a chance); `format` by default. */
+  compareFormat?: (value: number) => string;
   /** What `value` is, named in a legend when there is a second value. */
   valueName?: string;
   compareName?: string;
@@ -65,12 +67,12 @@ function widthOf(value: number, max: number): string {
   return `${Math.round(share * 1000) / 10}%`;
 }
 
-export function BarList({ items, label, max, format = formatValue, valueName, compareName, onSelect, action, selected, empty = "Nothing to show." }: BarListProps) {
+export function BarList({ items, label, max, format = formatValue, compareFormat = format, valueName, compareName, onSelect, action, selected, empty = "Nothing to show." }: BarListProps) {
   const explained = useExplained(action ?? "", "action");
   if (items.length === 0) return <p className="bar-list__empty">{empty}</p>;
   const comparing = items.some((item) => item.compare !== undefined);
   const largest = max ?? Math.max(...items.map((item) => Math.max(item.value ?? Number.NEGATIVE_INFINITY, item.compare ?? Number.NEGATIVE_INFINITY)));
-  const written = (value: number | null, missing: ReactNode = "?") => (value === null ? <span className="bar-list__missing">{missing}</span> : format(value));
+  const written = (value: number | null, missing: ReactNode = "?", as = format) => (value === null ? <span className="bar-list__missing">{missing}</span> : as(value));
 
   return (
     <div className="bar-list-frame">
@@ -107,7 +109,7 @@ export function BarList({ items, label, max, format = formatValue, valueName, co
                   {item.compare !== undefined ? (
                     <>
                       {compareName ? <span className="visually-hidden">{compareName} </span> : null}
-                      {written(item.compare, item.compareMissing)}
+                      {written(item.compare, item.compareMissing, compareFormat)}
                     </>
                   ) : null}
                 </span>

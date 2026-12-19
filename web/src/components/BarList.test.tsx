@@ -37,6 +37,18 @@ describe("BarList", () => {
     expect(compared[0]?.style.inlineSize).toBe("60%");
   });
 
+  it("writes the second value in its own format when given one, and in the first's otherwise", () => {
+    const tenths = (value: number) => `${(value * 100).toFixed(1)}%`;
+    const { unmount } = render(<BarList items={items} label="Draws" format={tenths} compareFormat={percent} valueName="Chance" compareName="Share" />);
+    let rows = screen.getAllByRole("listitem");
+    expect(rows[0]!.querySelector(".bar-list__value:not(.bar-list__value--compare)")).toHaveTextContent("Chance 50.0%");
+    expect(rows[0]!.querySelector(".bar-list__value--compare")).toHaveTextContent("Share 30%");
+    unmount();
+    render(<BarList items={items} label="Draws" format={tenths} valueName="Chance" compareName="Share" />);
+    rows = screen.getAllByRole("listitem");
+    expect(rows[0]!.querySelector(".bar-list__value--compare")).toHaveTextContent("Share 30.0%");
+  });
+
   it("can scale against a fixed largest value", () => {
     render(<BarList items={items} label="Similarity" max={1} />);
     expect(document.querySelector<HTMLElement>(".bar-list__bar--value")?.style.inlineSize).toBe("50%");
