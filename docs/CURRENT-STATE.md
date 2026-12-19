@@ -287,7 +287,7 @@ the code and its tests, not seen.
 | --- | --- | --- | --- | --- |
 | Tokenisation | Tokenisers (try it, merge replay, compare); Learning path tokeniser lesson | Your text encoded with a fitted vocabulary; token counts in Compare | Statistics on a dataset are not yet tied to a tokeniser's vocabulary | Yes, beginner review |
 | Embeddings | Explore embeddings panel; Microscope embedding maps; Embeddings lab | Rows read from a saved checkpoint; movement between saves | Map dot labels only on maps of 40 points or fewer | Yes, beginner review |
-| Neural networks | Tiny laboratory; Explore neurons; Microscope Architecture, each block's feed-forward layer drawn to scale; checkpoint lesson's GELU | Tiny activations captured; GPT neuron firing indexed on request; layer shapes and parameter counts from the saved tensors | The Learn-mode stage panels read the same for every run | Tiny, Explore, Architecture view: yes. The feed-forward drawing itself is not named in the review reports |
+| Neural networks | Tiny laboratory; Explore neurons; Microscope Architecture, each block's feed-forward layer drawn to scale; checkpoint lesson's GELU | Tiny activations captured; GPT neuron firing indexed on request; layer shapes and parameter counts from the saved tensors | The Learn-mode stage panels read the same for every run; Follow's stage strips show the selected example's own values | Tiny, Explore, Architecture view: yes. The feed-forward drawing itself is not named in the review reports |
 | Attention | Explore attention; Microscope prompt inspector | Weights from a checkpoint on your prompt | — | Yes, beginner review |
 | Backpropagation | Runs, One step; gradient norm chart; gradients by layer (off by default, **Record gradients by layer**) | Gradient norm per step; one replayed step; with the switch on, each layer's gradient norm at every step | Raw parameter names on One step have no plain gloss | One step: yes. Live gradients by layer: code only, no live run was watched |
 | Loss functions | Runs, **What this loss measures** and the loss turned back into a chance; Follow stage 13; Microscope prompt and debugger; Tiny by-hand loss; Embeddings training | Cross-entropy per step and per target; the contrastive loss of the embedding lab | Only these two losses. "Nats" is used on the run page before it is defined | Yes, beginner review |
@@ -308,9 +308,35 @@ review (records in the ledger):
 
 - **Learning and supporting pages** (learning path, Tiny laboratory, Follow one
   example, Coding laboratory, Guides, Map, Settings, Storage, Downloads, Recorder,
-  Fine-tuning): 58 states, 36 met as they were, 9 fixed, 6 findings left open, 7 not
-  reached. Fixed: the learning path's "First time here?" block is shown in full on
-  lesson 1 only, and its first line says what the sixteen lessons are for; the Tiny
+  Fine-tuning): 58 states, 36 met as they were, 9 fixed, 6 findings, 7 not reached. The
+  six findings were fixed in a second branch and reviewed by a second agent on 19
+  December. Fixed: the learning path's "First time here?" block is shown in full on
+  lesson 1 only, lessons 2 to 16 show a one-line pointer (Start here, Follow, Tiny
+  laboratory), and its first line says what the sixteen lessons are for; eight lessons
+  carry a worked example from the built-in sample ("Being ready"), labelled "an
+  illustration, not a measurement of your lab", every number of which
+  (`web/src/content/sampleWalk.json`, exact integers and one logarithm to three
+  decimals, nothing that depends on a training run) is recomputed by
+  `server/tests/test_sample_walk.py`; five lessons' generic flows, the Map's two, the
+  Tiny laboratory's empty-state flow and those on the Downloads, Storage, Settings and
+  Resources guide pages were removed, each with a recorded reason. All 18 Follow stages
+  show a "Goes in / stage / Comes out" strip with the selected example's own values; a
+  value not recorded yet names the action that records it, and a save that cannot
+  capture an update says so. Candidate tokens outside the window are named from the
+  tokeniser's vocabulary after a revision check, read only when a shown candidate has
+  no name; if the revision differs or the read fails, the IDs and the reason are shown.
+  On a phone (48rem or narrower) the header is one row (55 px at 390 px): Computer and
+  Fastest device fold behind one **Device** button (accessible name "Computer and
+  device") on every screen, while network mode and "Server not answering" stay in view;
+  the desktop header is unchanged. The Tiny laboratory keeps its reading mode
+  (`?mode=explore` or `inspect`) and `?position=N` in the address, with no request on
+  switching and no new history entry. `docs/adding-a-model-kind.md`'s excerpts are
+  compared with the source by a test, practice scripts are saved in `$practice` outside
+  the checkout, and the chat tuning guide exports `MODELLAB_QWEN3_SOURCE`. Left as
+  notes: at Follow stages 11 and 12 the prediction readout's empty text still says "or
+  capture an update" on a save that cannot capture; the Device fold stays open after
+  moving to another screen; the chat tuning guide and the two fine-tuning guides were
+  not run end to end (the model files are absent). Also fixed in the first pass: the Tiny
   laboratory's update story names a space, a line break and the unknown token in words,
   and Follow and the Tiny laboratory say where a training window starts in words; the
   Map says what it is for first and lists its example patterns once. The snippets of
