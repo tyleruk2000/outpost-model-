@@ -53,6 +53,8 @@ it("compares the same recipe line and uses whole-word only for new recipe runs",
   expect(within(screen.getByRole("list", { name: "Character tokens" })).getAllByRole("listitem")).toHaveLength(28);
   const words = within(screen.getByRole("list", { name: "Whole-word tokens" })).getAllByRole("listitem");
   expect(words.map(piece => piece.textContent)).toEqual(["the", "␣", "red", "␣", "hen", "␣", "sat", "␣", "on", "␣", "the", "␣", "mat", ".", "↵"]);
+  // Each box keeps the shared token styling as well as its alternating colour.
+  expect(words.map(piece => piece.querySelector("code")?.className)).toEqual(words.map((_, i) => `token token--${i % 2 ? "b" : "a"}`));
   expect(screen.getByText(/unknown ID 0/)).toBeInTheDocument();
 
   fireEvent.change(method, { target: { value: "word" } });

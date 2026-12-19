@@ -63,7 +63,7 @@ function RecipeTokenisation() {
       <p><strong>{label}</strong> · {pieces.length} tokens</p>
       <ol className="token-strip" aria-label={`${label} tokens`}>
         {pieces.map((piece, index) => <li key={index}>
-          <code className={`token--${index % 2 ? "b" : "a"}`}>{visibleText(piece)}</code>
+          <code className={`token token--${index % 2 ? "b" : "a"}`}>{visibleText(piece)}</code>
         </li>)}
       </ol>
     </div>)}
