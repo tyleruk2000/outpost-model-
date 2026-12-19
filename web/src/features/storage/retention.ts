@@ -82,7 +82,7 @@ export const protectionText: Record<string, string> = {
   latest_full: "The newest full checkpoint: training continues from it",
   usable_full: "Checked: training can carry on from it",
   continuation_unverified: "A full checkpoint is kept until “Check continued training” has passed for the newest one",
-  initial: "The starting save (Keep the starting save is on)",
+  initial: "The starting save, which is always kept",
   final: "The finished run’s final checkpoint (Keep the final full checkpoint is on)",
   operation: "Open in the lab right now",
   browser: "Protected by a browser tab",

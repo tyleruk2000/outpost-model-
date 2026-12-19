@@ -277,7 +277,7 @@ the saves do not fill the disk. Hugging Face's `Trainer` has one as
 `save_total_limit`: "Maximum number of checkpoints to keep. Deletes older checkpoints
 in `output_dir`." The lab's version limits the total bytes instead of the number of
 files, keeps the newest saves first, and removes only the files you preview and then
-confirm, never on its own. Source: Hugging Face Transformers documentation, Trainer,
+confirm, never on its own. It always keeps the starting save (step 0). Source: Hugging Face Transformers documentation, Trainer,
 TrainingArguments (https://huggingface.co/docs/transformers/main_classes/trainer); the
 lab's side is `server/modellab/training/checkpoint_retention.py`. See
 [Saved-file limits](saved-file-limits.md).

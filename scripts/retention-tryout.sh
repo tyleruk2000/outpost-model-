@@ -16,6 +16,10 @@
 # locations, so the copy cannot reach files the real lab keeps outside its data folder.
 # Removed from the copy: any link that points outside the copy (for example a downloads
 # folder kept on another drive); what the link pointed to is not touched.
+# Paused in the copy: every download left queued, running or verifying, so the try-out
+# lab makes no request to the network that the person did not ask for.
+# On a Mac the copy is made of clones when it is on the same volume as SOURCE; otherwise
+# the free space there is checked before copying, because the copy takes the full size.
 #
 # Written for the bash 3.2 that macOS ships: no arrays, no `[[ ]]`.
 set -eu
@@ -82,11 +86,17 @@ fi
 
 # On a Mac, cp -c makes clones: the copy shares the original's blocks until one side
 # changes, so it takes almost no space and removing a file in it frees nothing of the original's.
-if [ "$(uname -s)" = Darwin ]; then
+# Clones work only within one volume. Anywhere else (another volume, or not a Mac) the copy
+# takes the source's full size, so the free space there is measured first.
+same_volume="$("$python" -I -c 'import os, sys; print("yes" if os.stat(sys.argv[1]).st_dev == os.stat(sys.argv[2]).st_dev else "no")' "$source_dir" "$copy")"
+if [ "$(uname -s)" = Darwin ] && [ "$same_volume" = yes ]; then
   copy_flags="-cRp"
 else
   needed="$(du -sk "$source_dir" | cut -f1)"
-  free="$(df -Pk "$copy" | awk 'NR == 2 { print $4 }')"
+  free="$("$python" -I -c 'import os, sys; s = os.statvfs(sys.argv[1]); print(s.f_bavail * s.f_frsize // 1024)' "$copy")"
+  for measured in "$needed" "$free"; do
+    case "$measured" in "" | *[!0123456789]*) rmdir "$copy"; fail "The space the copy needs, or the free space there, could not be measured." ;; esac
+  done
   if [ "$needed" -ge "$free" ]; then
     rmdir "$copy"
     fail "The copy needs about ${needed} KB and only ${free} KB is free there."
@@ -144,6 +154,43 @@ if os.path.lexists(path):
     else:
         # A damaged settings file reads as all defaults in the lab; the copy drops it.
         os.remove(path)
+PY
+
+# A download left queued, running or verifying carries on when a lab starts, which would
+# make the try-out lab reach the network without being asked. In the copy each one is
+# paused (records are `downloads/<id>.json`, see server/modellab/downloads/records.py);
+# the person can resume it there if they want it. Records that cannot be read are left as
+# they are: the lab sets those aside and never starts them.
+"$python" -I - "$copy/downloads" <<'PY'
+import json, os, stat, sys
+from datetime import UTC, datetime
+folder = sys.argv[1]
+paused = 0
+if os.path.isdir(folder) and not os.path.islink(folder):
+    for name in sorted(os.listdir(folder)):
+        path = os.path.join(folder, name)
+        if not name.endswith(".json") or name.startswith(".") or name == "settings.json":
+            continue
+        try:
+            if not stat.S_ISREG(os.lstat(path).st_mode):
+                continue
+            with open(path, encoding="utf-8") as file:
+                record = json.load(file)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(record, dict) or record.get("state") not in ("queued", "running", "verifying"):
+            continue
+        now = datetime.now(UTC).isoformat(timespec="seconds")
+        events = record.get("events") if isinstance(record.get("events"), list) else []
+        record.update(state="paused", next_attempt_at=None, updated_at=now, events=[*events, {
+            "at": now, "state": "paused",
+            "detail": "Paused in the try-out copy, so it does not start by itself. Resume it here if you want it."}])
+        with open(path + ".new", "w", encoding="utf-8") as file:
+            json.dump(record, file, indent=2)
+        os.replace(path + ".new", path)
+        paused += 1
+if paused:
+    print(f"Paused {paused} unfinished download{'s' if paused != 1 else ''} in the copy, so the try-out lab starts none by itself.")
 PY
 
 # Enrol the copy, and only the copy.
