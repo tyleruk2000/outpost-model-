@@ -4,11 +4,11 @@ This repository is Model lab, a local teaching app for learning how language mod
 are trained. Read `README.md`, `CONTRIBUTING.md` and `docs/architecture.md` first.
 
 Work happens on `main`. "Deeper look" is finished (records in
-`docs/superpowers/handoff/2026-11-29-deeper-look/`), and so is the finishing run of
-5 to 7 December 2026, whose single ledger is
-`docs/superpowers/handoff/2026-12-finish/progress.md`: it opens with the state at the
-end of the run, the work no second agent has reviewed and the decisions waiting for
-the owner. `docs/CURRENT-STATE.md` says what the lab does now.
+`docs/superpowers/handoff/2026-11-29-deeper-look/`), and so are the finishing run of
+5 to 7 December 2026 and the run of 18 and 19 December 2026 that worked through what it
+left. Their single ledger is `docs/superpowers/handoff/2026-12-finish/progress.md`: it
+opens with the state at the end of the later run, the work no second agent has reviewed
+and the decisions waiting for the owner. `docs/CURRENT-STATE.md` says what the lab does now.
 `docs/superpowers/handoff/2026-12-05-fresh-clone-gates/` records how the gates were
 made to pass from a fresh Linux clone. Designs are in `docs/superpowers/specs/` and
 plans in `docs/superpowers/plans/`. Do not add new hand-over folders, process
@@ -48,11 +48,11 @@ The pinned versions and licences are recorded in [.agents/skills/UPSTREAM.md](.a
 
 - Work on `main` in small commits. Do not open a pull request unless the owner asks.
 - Commit with explicit paths, in small steps, with tests green.
-- Gates, last measured in full on 7 December 2026 on the owner's Mac:
-  `cd server && uv run pytest` (6,598 passed, 37 skipped, about 6 minutes);
-  `cd web && pnpm test && pnpm typecheck && pnpm build` (2,806 tests);
-  `pnpm --dir e2e exec playwright test --trace off` (181 tests: 171 passed and 10
-  skipped without optional prerequisites, about 11 minutes);
+- Gates, last measured in full on 19 December 2026 on the owner's Mac:
+  `cd server && uv run pytest` (6,739 passed, 38 skipped, about 5 minutes);
+  `cd web && pnpm test && pnpm typecheck && pnpm build` (2,939 tests);
+  `pnpm --dir e2e exec playwright test --trace off` (191 tests: 181 passed and 10
+  skipped without optional prerequisites, about 10 minutes);
   `cd examples/standard_tools && uv run --locked --offline pytest -q` (610 passed,
   9 skipped; it needs `uv sync --locked --python 3.13` there first). The first three
   run on GitHub for every push (`.github/workflows/gates.yml`); the examples suite

@@ -1,11 +1,178 @@
 # Finishing run, December 2026: ledger
 
-The single record of the finishing run of 5, 6 and 7 December 2026. It opens with the
-state at the end of the run, the work no second agent has reviewed, the decisions
-waiting for the owner and where evidence is kept; the rows after that are the history,
-one line per ticket or item, corrected in place where a fact was wrong. Evidence is the
-commit and, where one exists, a short report next to the work. Earlier hand-over
-folders are history; nothing new is added to them.
+The single record of the finishing run of 5, 6 and 7 December 2026 and of the run of
+18 and 19 December 2026 that worked through what it left. It opens with the later run:
+the state at its end, the work no second agent has reviewed and the decisions waiting
+for the owner. The earlier run follows in the same order, then its history, one line
+per ticket or item, corrected in place where a fact was wrong. Evidence is the commit
+and, where one exists, a short report next to the work. Earlier hand-over folders are
+history; nothing new is added to them.
+
+## Run of 18 and 19 December 2026
+
+One coordinating agent worked through what the ledger and the tickets still listed.
+Each piece of work was built by one agent in its own worktree, reviewed by a second
+agent that had not written it (who fixed what it found, test-first, on the same
+branch), and then merged into `main`. The owner was away for the run; the decisions
+taken for them are listed below so they can be reversed.
+
+### State at the end of this run
+
+- **On `main`:** fourteen pieces of work, each merged after its second review, and
+  three document merges, ending at fc5efe27; then this final tidy (this ledger,
+  `AGENTS.md` and the tickets only), pushed to `origin/main`. What the lab does is in `docs/CURRENT-STATE.md` (dated 19
+  December); the README describes each screen.
+- **GitHub:** the push of 5572a4db (18 December, before this run's work) failed its
+  Server job on one timing test, fixed in 08b5521f. The push of 08a807e7 (19 December,
+  ten merges) passed all three jobs (run 50419029131), the first green run on Linux
+  since 7 December. For the push of this final
+  state, look there.
+- **Last full gate runs on the owner's Mac, 19 December 2026, at fc5efe27:**
+  server 6,739 passed, 38 skipped (4 minutes 36 seconds); web 2,939 passed in 239 files,
+  typecheck and build passed; end to end 191 tests, 181 passed and 10 skipped without
+  optional prerequisites (9.4 minutes); examples 610 passed, 9 skipped. `scripts/relock.py --check` reports every lock unchanged; GPT-2 product
+  identity `672f2ad3…`. No source-locked file was edited in this run.
+- **Deployed:** nothing. No agent touched the owner's lab on port 8321, the try-out copy
+  on 8399 or the owner's `data/`. Both still run the build they had before this run.
+- **Courses:** 128 steps; 95 hands-on and 33 text with a quiz (31 and 4, 30 and 11, 34
+  and 18), recounted from `web/src/content/courses/` by the builder, the reviewer and
+  the documents agent. Each remaining text step has a recorded reason in the courses
+  design ("Third hands-on pass").
+- **Tickets after this run:** 50 open, 10 in progress, 466 closed. Closed: lab-15p,
+  lab-n6o, lab-wwg, lab-hhq.4, lab-dvd, lab-sf8.22 and lab-12e. Thirteen small tickets
+  were opened for what the reviews left: lab-5dj, lab-wxd, lab-6se, lab-ebu, lab-cr4,
+  lab-qxy, lab-ocx, lab-bnc, lab-8hv, lab-983, lab-1tt, lab-6h8 and lab-826.
+
+### What was merged
+
+| Work | Merge and builder commits | Second review | What it changed |
+| --- | --- | --- | --- |
+| Hub files reused by Datasets; confined-writes profile for the embeddings rerun (lab-52o, lab-539) | 0c0ea8bd, a6b5b7f8, 4a10e0a6 | e6660a58, d66c6c7b, f898d2bb | A Hugging Face file already fetched on the Downloads page is reused after its size, plan SHA-256 and unchanged state are checked, and is claimed while read; otherwise Datasets fetches as before. The confined profile exists but `_CONFINE_WRITES = False` until a real rerun passes on a Mac with the MiniLM files (`MODELLAB_TEST_REAL_CONFINED_RERUN=1`). |
+| Dataset limits and truth-review items (lab-15p; lab-12e items 1 to 4 and 7) | 89725afe, 36ce8f89, 37624550, 3d0cc451 | d6c08747 | ZIM article and title counts, title length and pasted-text limits are one definition (`datasets/limits.py`, `GET /api/limits`); Stop on a GPT-2 run no longer stops a queued comparison instead. |
+| Deletion of runs, a run's snapshots and recorder sessions through the shared preview (lab-wwg, lab-hhq.4) | c55140b5: 225503e1, 9054929c, fbd59118 | 7b2a8075, d3949227 | The direct `DELETE` routes are gone. A run folder that is a link is refused; queued and running runs answer `deletion_busy`. |
+| Retention try-out script and the whole-feature review (lab-g3c.11) | f01594c0: 63aadffc, c571858f, e64c7e62, 55f6ea7f | 9a402a77, 9dab17e1, ae379331, 2977be24, aa3adc56 | `scripts/retention-tryout.sh` copies a data folder and enrols only the copy (port 18330). The review tried and found no way to a wrong deletion; not checkable here: Linux `cp`, `du`, `df` and ACLs, real MPS or CUDA runs, a drive unplugged mid-removal, power loss. |
+| Server suite speed (lab-n6o) | 0d360d9b: 8e04b63b, a228dcbc | 2c9d9542, f854da81, 5398adf7, a07515e6, 79d20e42, 78f53dbf | Dataset-reading children no longer import PyTorch (child import 1.16 to 1.21 s down to 0.28 to 0.41 s); several load-sensitive waits made event-based or longer. |
+| Courses, eleven steps made hands-on (lab-dvd) | 7d8a99ab: 13aec628, 0f81705d, 30987de4, 4856ff2a | 0a757ad1, b8ed50a3, ffb51863, e81c8f8b, 4a527403 | New routes `/api/courses/agent-request`, `chat-reply`, `rag-input`; `every_cosine` in meaning scores. The review fixed a reveal that drew a conclusion a 16-token run does not support. |
+| Beginner leftovers (lab-sf8.22; lab-12e item 6 was already done in 8997bbaf) | 59952c93, 9c4ea51c, 09d8548c, 7627e77d, f70384b0, 0547ef4b, 9fd423f0, ed593dce, f84b0016, 5fdb3753 | b05db31f, 5a24a25b, f643b7eb, 593815a7, f2fbc57c, e05f3ddd, a1639715 | Names instead of hex ids in pickers and lessons; the Knowledge reply budget lowers itself under the 600-million multiply-add limit and records `output_lowered_from`. |
+| The starting save is always kept (retention review finding 5) | 0e8c186a: f625946d, 8ea71a26, 77751b37 | cd85be1c | See the decisions below. Guards unchanged; 400,000 planner cases compared by the reviewer. The try-out script checks free space across volumes and pauses downloads waiting in the copy. |
+| Deletion of Outpost chat case sets and comparisons, knowledge evidence and own Qwen example sets through the shared preview (lab-wwg, lab-hhq.4) | 736a9fbc: d255e55b, 5664aae6, 5dc5b5fc, 38db3ae0 | b35809f9, 13ed2a5b | Only Delete lab data and checkpoint retention keep their own confirmation, on purpose. |
+| Courses, last two conversions (lab-dvd) | 08a807e7: e1105044, 180228f7, 68768bc8, 49637fd5 | 196fdaf4, 8593bb86 | Course 1's "Reading limit and writing limit" and "Seeing further back" run on the learner's own tokeniser and model. The review fixed a window said to hold more characters than the sample has. |
+| Teaching review, learning and supporting pages (lab-sf8.13.10.2) | e85b12d0: e58eba4b, 4275ea9a, a4ef59b6, 90d19dfe, dc41f61a, 08edc684 | 97f37958, a132b1d3, d48bf41a, ba49adb4, 7a4b9b2b | 58 states recorded, 36 met as found. Every snippet in 19 guides was run as written; a guide no longer gives the owner's LAN address as everyone's. |
+| Teaching review, data and retrieval screens (lab-12e item 8) | ee18bd3c: af58af1a, 763c27b5, ad97cc44, f8cdb98e, 00aec116, a116fcda, 3ac979e6, 38f76768 | c2b09f73, 970fbe09, 5cc8d637, 881337a1, 958c162d, f823167f, 994a3e39, 8b5696cf, 90a880f0 | 30 states observed, 15 met as found. An untouched Context policy falls back to "Keep newest tokens when full" on the lab's own GPT and records `window_policy_changed_from`; the review fixed the case where only the passages failed to fit. Datasets sources and Knowledge stage 3 laid out compactly. |
+| Teaching review, model-inspection screens (lab-12e item 8, lab-g3c) | 384d6c1c: 21913ba0, a381e161, 747ee63e, 52660867, 9bb53d9c, db22e079, b5a6ee31, 287d509a, bddf37d0, 63911594, de4406b5, c6615e80, 79d7ceb9, 061a33a2, b8256dc8, 6d85ff8a | 37eef67f, e1d22f75, a3b64c42, fc1714ca, 5b1db417, 60cd4c20 | 25 states observed, 16 met as found. New route `POST /api/runs/{id}/timeline/chances` and the "Next-token chances" panel; saves recorded but no longer on disk are labelled; the Microscope debugger is laid out compactly. The review fixed deleted snapshots being listed as lost checkpoints. |
+| Learning path, Follow, Map, phone header, Tiny laboratory address, guides (lab-sf8.2, lab-sf8.12) | 0955c52c: 1b68cf05, 4234a6c5, 3abd32a3, 65a6278a, ee44983a, 93c83af2, 22e884e2, b84b5934, d3de1ded, dda726a1, 454b10b7 | 8c4e2d40, e03003a0, 3478f318, 88333ac0, ccaae8e4, 9829cb04, 305351b7, eaf82e88, 7831d79a | Follow's 18 stages show the selected example's own values going in and coming out; eight lessons carry a worked example from the built-in sample, labelled as an illustration (`sampleWalk.json`, recomputed by `test_sample_walk.py`); twelve generic box-and-arrow flows removed, each with a reason. The review fixed a phone header fold that hid "Network mode" and "Server not answering". |
+| README, `docs/CURRENT-STATE.md`, `docs/learning-path.md` | 16a82748 and two later merges: aa07fa04, a771cc6a, cbef8e7f, 28c64aa9, 68318a4d, 0681bd60, e4b53808 | none | Brought up to date with the rows above; each fact checked in the code by the agent that wrote it. |
+
+The teaching reviews' state tables (one row per screen state, with what was seen) and
+their screenshots were working files in the session's scratch folder and are not kept
+in the repository; the counts and what was left are in `docs/CURRENT-STATE.md`,
+"Teaching coverage".
+
+### Not reviewed by a second agent
+
+- **The coordinator's own commits:** 08b5521f (a dataset route's timing test compares
+  with the fetch limit, not a fixed half second); f676e3f2 (product code: a neuron-index
+  build asked for while the last one only has its announcement left waits up to five
+  seconds instead of refusing as busy; found by the full suite); ea27f5c2 (the GPT-2
+  comparison watchdog test releases its stand-in watchdog only after the exit was
+  judged; a test file, not locked); 32159e9d (an end-to-end spec expected a run's full
+  id where the lesson now gives its short id); dd8fb804 (four sentences and one
+  allowlist reason); e3fd5490 (nine tests that compared the metrics route's whole reply
+  now state what the run reported saving); 909f3532 (a test-only variable described;
+  the Chat context spec counts the walkthrough's one read of the tokeniser's vocabulary
+  separately, a judgement that the read is wanted). 055cf70b (Outpost chat no longer asks for a deleted case set) was
+  read by the data-screens reviewer, who kept it in place of the branch's own fix.
+- **Every reviewer's own fix commits** (the "Second review" column above). Each was
+  written test-first and its tests pass, but no third agent read them.
+- **The documents row** above.
+- **The decision about the starting save**, below, is the coordinator's, not the
+  owner's.
+
+### Found by the full gate runs in this run
+
+- At six merges: `test_neurons.py::test_deleting_snapshots_or_rewinding_removes_the_
+  indexes_of_steps_that_are_gone` failed on a real race, fixed in f676e3f2.
+- At nine merges (server 6,727 passed, 38 skipped, 1 failed; web 2,851 passed; end to
+  end 179 passed, 10 skipped, 2 failed): the GPT-2 comparison watchdog test (a race in
+  the test, ea27f5c2); `learning-journey.spec.ts` (out of date since f70384b0, 32159e9d);
+  `outpost-chat.spec.ts` (a real 404 after deleting a case set, 055cf70b).
+- At the last work merge (server 6,729 passed, 38 skipped, 10 failed; web 2,939 passed;
+  end to end 180 passed, 10 skipped, 1 failed): nine tests compared the metrics route's
+  whole reply, which gained `saved` in db22e079 (e3fd5490); a new test-only variable was
+  not described; `context-trace.spec.ts` counted the Chat walkthrough's new read of the
+  tokeniser's vocabulary (both 909f3532). Neither the builder nor the reviewer of that
+  branch had run those files. The run after these fixes is the one recorded above.
+- Tests seen to fail only while several agents loaded the Mac, and passing alone:
+  the retention continued-training proof tests (the product's 20-second limit,
+  deliberately unchanged), `MicroscopeScreen.test.tsx` and `KnowledgeScreen.test.tsx`
+  (one-second waits), Chat's "keeps the server's last full UTF-8 decode after Stop",
+  and `engineering-patterns.spec.ts` when `courses.spec.ts` had written to the same
+  data folder first in a hand-picked subset. These are
+  ticket lab-qxy.
+- The pinned Playwright browser (`chromium_headless_shell-1243`) is not installed on the
+  Mac; 1255 is. End-to-end runs here used a temporary, uncommitted config naming the
+  installed browser. GitHub installs the pinned one.
+
+### Decisions taken for the owner in this run (each can be reversed)
+
+1. **The starting save (step 0) is always kept by checkpoint retention.** The review
+   found the preview could name checkpoint 0 while the guard refuses to remove it. The
+   guard was left as it is and the planner, screen, guide and plan step 10 were made to
+   agree; the "Keep the starting save" checkbox is gone. For a limit recorded earlier
+   with that box cleared, the byte budget is now spent differently, so a newer save can
+   be offered for removal in place of step 0 (2,021 of 200,000 generated cases); it is
+   still previewed and confirmed.
+2. **One document per Hub split, not per row** (lab-52o item 2), stays. If rows should
+   be documents, it needs a new recorded split rule that holds back whole rows.
+3. **Lazy PyTorch import** is done through a small proxy in `hardware.py`, kept because
+   six functions there use torch.
+4. **The before-and-after lesson phrase stays in the browser tab's storage**, not the
+   address, because it is text the learner typed and an address is kept in history and
+   copied.
+5. **The Knowledge fallback applies only to the lab's own GPT and only while the person
+   has not touched Context policy.**
+
+### Decisions waiting for the owner
+
+Items 1 to 8 of the list of 7 December below still stand. Added by this run:
+
+9. **Update the lab on port 8321 and the try-out copy on 8399 to this build.** Not done:
+   the rule is not to touch either.
+10. **Try checkpoint retention on a copy:** `PORT=18330 scripts/retention-tryout.sh`,
+    then the guide's steps. The retention tickets (lab-g3c.11.2, .3, .8, .9) ask for the
+    owner's fresh authorisation and for tests on real storage (a drive unplugged, a full
+    disk) that this Mac could only stand in for; they stay open.
+11. **Turn on confined writes for the embeddings rerun** (lab-539) after one real rerun
+    on a Mac with the MiniLM files.
+12. **"Piece" or "token":** the lab now says "unknown token" everywhere and "token" on
+    Train and Runs; about 1,400 other lines still say "piece". Sweep the rest or keep
+    "piece" as the beginner's word.
+13. **Should deleting knowledge evidence check other features that name it** (it does
+    not, as before)?
+14. **Should the 600-million multiply-add limit also apply to `/api/chat` and
+    `/api/generate`** on the lab's own runs?
+15. **Install Playwright's pinned browser on the Mac, or move the pin** to the installed
+    one.
+16. **Close the teaching epics?** lab-sf8, lab-sf8.2, lab-sf8.12, lab-sf8.13,
+    lab-sf8.13.10, lab-sf8.13.10.2, lab-3uy, lab-djc, lab-lsz and lab-g3c each ask for
+    the owner's own reading of the screens ("comprehension feedback"). Three review
+    groups observed 113 screen states and fixed what they found; what is left is listed
+    in `docs/CURRENT-STATE.md`. They are left open with a comment.
+17. **Recorder help text while a preparation runs** was not checked: a real Prepare can
+    download images.
+
+### Not started, and why
+
+- GPT-2 activation and Import into Ollama: the owner's steps (items 1 and 2 below).
+- lab-0ha (saving on Stop in the chat lesson and the other locked-file changes): needs
+  the owner's approval and a fresh acceptance.
+- lab-5rj.4 (SAM 3): a new download and the owner's choice.
+- lab-mn5 (NVIDIA metrics) and lab-166 (a fleet of machines): no such hardware here.
+- lab-7va (accelerator weight-update measurements): needs real accelerator runs and
+  very likely `training/worker.py`, which is locked.
+- lab-xtv (model and optimiser disk offload): needs a design first.
+- lab-hhq.5 to .24 (refactors): the owner said to do these when next touching the code.
+- lab-4gh, lab-6t3 (later projects): not begun.
 
 ## State at the end of the run, 7 December 2026
 
