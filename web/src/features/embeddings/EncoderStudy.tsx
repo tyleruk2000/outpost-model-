@@ -90,7 +90,7 @@ export function EncoderStudy({ run, bundle, step, confirmed, permission, rankIns
         </label>}</Explained>
       </div>
       <Explained id="embeddings.inspect.padding" live={result?.padding ? <p>Largest difference {result.padding.max_abs_difference} against a tolerance of {result.padding.tolerance}.</p> : undefined}>{control => <label className="corpus-check"><input {...control} type="checkbox" checked={pad} onChange={event => { setPad(event.target.checked); evidence.clear(); }} />
-        Compare with padding up to 64 pieces</label>}</Explained>
+        Compare with padding up to 64 tokens</label>}</Explained>
       {textLimit && ([primary, against] as const).some(item => item?.kind === "text" && !fits(item, textLimit)) &&
         <p role="status">Each text field accepts at most {formatCount(textLimit.bytes)} UTF-8 bytes{([primary, against] as const)
           .filter(item => item?.kind === "text").map(item => item?.kind === "text" ? ` (${formatCount(utf8Length(item.text))} now)` : "").join("")}. A letter outside plain English takes 2 to 4 bytes.</p>}
@@ -113,8 +113,8 @@ export function EncoderStudy({ run, bundle, step, confirmed, permission, rankIns
     </section>}
     {/* The drawing follows the evidence: the chosen input and, once read, its measured calculation. */}
     <LearningFlow label="How the encoder reads one text" steps={[
-      { visual: "pieces", label: "Read pieces", detail: <>Each retained piece gets a <GlossaryTerm term="hidden row" />: a list of 32 numbers the encoder works on for that position.</>, why: "The numbers let the same encoder read questions and passages." },
-      { visual: "layers", label: "Mix positions", detail: <>One layer with two <GlossaryTerm term="attention heads" />: two separate calculations of how much each position draws on the others.</>, why: "A piece can draw on surrounding text, including later pieces." },
+      { visual: "pieces", label: "Read tokens", detail: <>Each retained token gets a <GlossaryTerm term="hidden row" />: a list of 32 numbers the encoder works on for that position.</>, why: "The numbers let the same encoder read questions and passages." },
+      { visual: "layers", label: "Mix positions", detail: <>One layer with two <GlossaryTerm term="attention heads" />: two separate calculations of how much each position draws on the others.</>, why: "A token can draw on surrounding text, including later tokens." },
       { visual: "compare", label: "Combine rows", detail: <>Average the rows that hold text. <GlossaryTerm term="padding">Padding</GlossaryTerm>, the empty slots that make inputs the same length, is left out by a <GlossaryTerm term="content mask">mask</GlossaryTerm> that marks which slots hold text.</>, why: "Different lengths become lists of the same size." },
       { visual: "scores", label: "Set the length to one", detail: <>A vector of 32 <GlossaryTerm term="coordinate">coordinates</GlossaryTerm> (one number each), <GlossaryTerm term="L2 normalisation">scaled to length 1</GlossaryTerm>.</>, why: "The score can compare direction." },
     ]} />
@@ -148,23 +148,23 @@ function MeasuredEncoder({ result, chooseCoordinate }: { result: InspectReceipt;
   const labels = input.pieces.map((piece, index) => `${index} · ${piece.kind === "pad" ? "PAD" : piece.kind === "unknown" ? "UNK" : piece.text}`);
   return <>
     <div className="scratch-inset corpus-stack">
-      <strong>Pieces read by the encoder</strong>
-      <p>{input.kept_count} of {input.original_count} pieces kept · {input.omitted_count} pieces left out at the end · {input.unknown_count} unknown</p>
-      <TokenStrip tokens={tokens} selected={position} onSelect={setPosition} explain="embeddings.study.piece" label="Encoder input pieces"
+      <strong>Tokens read by the encoder</strong>
+      <p>{input.kept_count} of {input.original_count} tokens kept · {input.omitted_count} tokens left out at the end · {input.unknown_count} unknown</p>
+      <TokenStrip tokens={tokens} selected={position} onSelect={setPosition} explain="embeddings.study.piece" label="Encoder input tokens"
         marks={Object.fromEntries(input.pieces.flatMap((piece, index) => piece.kind === "unknown" ? [[index, "unknown" as const]] : []))}
         shades={input.pieces.map((piece, index) => !input.mask[index] ? { step: null, note: "PAD, outside the text and the average" }
           : piece.kind === "unknown" ? { step: null, note: "Unknown character, still included in the average" } : null)} />
       {!!input.omitted_count && <details>
-        <summary>Read the {input.omitted_count} pieces left out at the end</summary>
+        <summary>Read the {input.omitted_count} tokens left out at the end</summary>
         <pre className="corpus-stored" aria-label="Omitted suffix">{Array.from(input.text).slice(input.kept_count).join("")}</pre>
       </details>}
       <EncoderSource input={input} bundle={result.bundle_id} />
-      {input.vector_status !== "valid" && <p role="status">{input.vector_status === "empty" ? "No text pieces contribute. This vector is unavailable for ranking."
+      {input.vector_status !== "valid" && <p role="status">{input.vector_status === "empty" ? "No text tokens contribute. This vector is unavailable for ranking."
         : "The combined vector is too close to zero to rank."}</p>}
     </div>
     <div className="scratch-inputs">
       <section className="scratch-inset corpus-stack" aria-label="Measured attention">
-        <h3>Attention for piece {position}</h3>
+        <h3>Attention for token {position}</h3>
         <VisualReading
           what="How this encoder position mixes information from other text positions in the selected attention head. These are temporary results for this input, not the saved model weights."
           how="Each square is a source position. Its colour and number show its share of attention from 0 to 1. Padding is excluded. This encoder can read later positions as well as earlier ones."
@@ -172,18 +172,18 @@ function MeasuredEncoder({ result, chooseCoordinate }: { result: InspectReceipt;
           notice={input.mask[position] && attention[position] !== undefined
             ? `At position ${position}, this head assigns ${numberReading(attention[position]!)} to that same position. The remaining eligible positions contribute according to their own shown weights.`
             : "Choose a real text position; padding supplies no readable attention row here."}
-          source={<>Run <code>{result.run_id}</code>, saved step {result.step}, selected head {input.trace.head_indices[0] ?? 0}. The retained trace uses the displayed input pieces and mask.</>}
+          source={<>Run <code>{result.run_id}</code>, saved step {result.step}, selected head {input.trace.head_indices[0] ?? 0}. The retained trace uses the displayed input tokens and mask.</>}
           limits="Attention is one mixing operation, not a full explanation of the final similarity or an indication of human-like understanding. Inspect the hidden rows, average and final vector to follow the rest."
         />
         <p>These weights show how much this head draws from each visible position. Later positions can contribute too.
           {input.mask[position] && attention.length > 0 && ` The ${input.kept_count} weights add up to 1, so an even spread would give each about ${numberReading(1 / input.kept_count)}.`}</p>
         {input.mask[position] && attention.length ? <>
-          <Heatmap label="Measured weights from the selected piece" values={[attention]} domain={[0, 1]} curve="sqrt" rowHeight={22} maxCell={25}
+          <Heatmap label="Measured weights from the selected token" values={[attention]} domain={[0, 1]} curve="sqrt" rowHeight={22} maxCell={25}
             colLabels={labels} drawLabels={false} isNone={(_row, index) => !input.mask[index]} noneLabel="Padding" strongest={0}
             formatValue={numberReading} legendCaption="weight from 0 to 1" />
           <dl className="scratch-facts" aria-label="Two measured attention weights">
             {shownWeights.map(index => <div key={index}>
-              <dt>{index === position ? "This piece" : "A later piece"} · {index} <code>{visibleText(tokens[index]?.text ?? "")}</code></dt>
+              <dt>{index === position ? "This token" : "A later token"} · {index} <code>{visibleText(tokens[index]?.text ?? "")}</code></dt>
               <dd>{numberReading(attention[index]!)}</dd>
             </div>)}
           </dl>
@@ -196,7 +196,7 @@ function MeasuredEncoder({ result, chooseCoordinate }: { result: InspectReceipt;
               </table>
             </TableScroll>
           </details>
-        </> : <p>Choose a piece from the text to read its attention weights.</p>}
+        </> : <p>Choose a token from the text to read its attention weights.</p>}
         {hidden?.[coordinate] !== undefined && input.mask[position] && <p>Hidden row {position}, coordinate {coordinate} = {numberReading(hidden[coordinate])}.</p>}
       </section>
       <section className="scratch-inset corpus-stack" aria-label="Masked mean calculation">
@@ -269,7 +269,7 @@ function CoordinateReading({ input, position = 0, showRows = false }: { input: E
       <strong>Contributing hidden rows · visible slice</strong>
       <ul className="corpus-list scratch-row-values" aria-label="Contributing hidden row values">
         {visible.map(slot => <li key={slot}>
-          <span>Piece {slot} <code>{input.pieces[slot]?.kind === "unknown" ? "UNK" : visibleText(input.pieces[slot]?.text ?? "")}</code></span>
+          <span>Token {slot} <code>{input.pieces[slot]?.kind === "unknown" ? "UNK" : visibleText(input.pieces[slot]?.text ?? "")}</code></span>
           <strong>{numberReading(hidden[slot]![index]!)}</strong>
         </li>)}
       </ul>

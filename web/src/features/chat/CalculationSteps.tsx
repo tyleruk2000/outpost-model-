@@ -23,7 +23,7 @@ const purpose: Record<TraceStepId, string> = {
   add_mlp: "Adding this update lets the next stage use the new combinations alongside the information already at this position.",
   replace_mlp: "The direct route is switched off. The next stage receives only the combinations made by the feed-forward part.",
   ln_f: "The last rescaling gives the scoring calculation a more consistent input across positions.",
-  unembed: "To compare possible next pieces, the model turns this position’s list into one score for every token it could write.",
+  unembed: "To compare possible next tokens, the model turns this position’s list into one score for every token it could write.",
   softmax_out: "These chances show how the model ranks the possible next tokens before Chat applies its choice settings.",
 };
 

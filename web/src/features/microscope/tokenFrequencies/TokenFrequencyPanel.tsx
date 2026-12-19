@@ -145,7 +145,7 @@ function Workspace({ selection, onReopen, onPrivateRefusal }: PanelProps & { sel
     </form>
     <details className="token-frequency-details">
       <summary>Why count tokens?</summary>
-      <p>The run’s frozen tokeniser gives each piece an ID. Counting the saved IDs shows which pieces the stored split
+      <p>The run’s frozen tokeniser gives each token an ID. Counting the saved IDs shows which tokens the stored split
         contains and how often they appear. The training split supplies examples for weight updates. The validation split
         supplies examples for measuring loss.</p>
       <p>Each occurrence is one position in the stored split. Training batches can revisit those positions. Vocabulary size

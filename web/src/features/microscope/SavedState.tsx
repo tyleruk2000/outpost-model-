@@ -78,7 +78,7 @@ const comparisons: ReadonlyArray<[string, (m: ModelManifest) => string]> = [
 ];
 
 const architectureHelp = [
-  ["Vocabulary entries", "The distinct pieces the tokeniser can use."],
+  ["Vocabulary entries", "The distinct tokens the tokeniser can use."],
   ["Layers", "The number of times the model transforms the token vectors."],
   ["Attention heads", "Parallel parts of each layer that gather information from input positions. Each works with a portion of the model width."],
   ["Model width", "How many numbers describe each position in the model."],

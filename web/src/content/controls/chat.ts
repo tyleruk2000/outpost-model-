@@ -132,7 +132,7 @@ export const chatControls = {
   },
   "chat.walkthrough.explore": {
     kind: "action",
-    label: "Open this piece in Explore",
+    label: "Open this token in Explore",
     does: `${HANDOFF} opens Explore at this token.`,
     undo: HANDOFF_UNDO,
     connectsOut: false,
@@ -140,7 +140,7 @@ export const chatControls = {
   },
   "chat.walkthrough.microscope": {
     kind: "action",
-    label: "Open this piece in the model microscope",
+    label: "Open this token in the model microscope",
     does: `${HANDOFF} opens the model microscope at this token.`,
     undo: HANDOFF_UNDO,
     connectsOut: false,

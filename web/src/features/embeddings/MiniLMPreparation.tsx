@@ -2,7 +2,7 @@ import { formatCount } from "../../components/format";
 import type { MiniLMPrepared } from "./minilmApi";
 
 const reasons: Record<string, string> = {
-  omitted_utf16: "Text beyond the encoder limit", overlength: "More than 254 content pieces", empty_content: "No content pieces",
+  omitted_utf16: "Text beyond the encoder limit", overlength: "More than 254 content tokens", empty_content: "No content tokens",
   unusable_positive: "A known useful passage was excluded", no_usable_negative: "No usable unrelated passage",
 };
 

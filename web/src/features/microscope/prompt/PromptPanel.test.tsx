@@ -63,7 +63,7 @@ async function submit() {
 async function generateOnce() {
   fireEvent.change(screen.getByRole("combobox", { name: "Choose how to generate" }), { target: { value: "sample" } });
   expectEveryControlExplained();
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Generate pieces" })));
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Generate tokens" })));
 }
 
 afterEach(() => {
@@ -136,12 +136,12 @@ it("removes previous data and reopens the saved selection after generation repor
   panel(async () => evidence(), generate, reopen);
   await submit();
   await generateOnce();
-  expect(screen.getByText("Pieces actually generated")).toBeVisible();
-  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Continue from these pieces" })));
+  expect(screen.getByText("Tokens actually generated")).toBeVisible();
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "Continue from these tokens" })));
   expect(screen.getByRole("alert")).toHaveTextContent("The saved step disappeared.");
-  expect(screen.queryByText("Pieces actually generated")).not.toBeInTheDocument();
+  expect(screen.queryByText("Tokens actually generated")).not.toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Scores and chances" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Continue from these pieces" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Continue from these tokens" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Reopen step 0" }));
   expect(reopen).toHaveBeenCalledWith(0);
 });
@@ -151,7 +151,7 @@ it("uses the same reopen flow if the successful HTTP response cannot verify the 
   panel(async () => evidence(), generatePrompt, vi.fn());
   await submit();
   await generateOnce();
-  expect(screen.getByRole("alert")).toHaveTextContent("The generated pieces could not be verified");
+  expect(screen.getByRole("alert")).toHaveTextContent("The generated tokens could not be verified");
   expect(screen.getByRole("button", { name: "Reopen step 0" })).toBeVisible();
   expect(screen.queryByRole("heading", { name: "Scores and chances" })).not.toBeInTheDocument();
 });
@@ -168,12 +168,12 @@ it.each([
   panel(async () => evidence(), generate, vi.fn());
   await submit();
   await generateOnce();
-  const continuation = () => screen.queryByRole("button", { name: "Continue from these pieces" });
+  const continuation = () => screen.queryByRole("button", { name: "Continue from these tokens" });
   await act(async () => fireEvent.click(continuation()!));
   expect(screen.getByRole("alert")).toHaveTextContent("The request exceeds its size limit.");
   const reopen = screen.queryByRole("button", { name: "Reopen step 0" });
   const scores = screen.queryByRole("heading", { name: "Scores and chances" });
-  const choices = screen.queryByRole("heading", { name: "Pieces actually generated" });
+  const choices = screen.queryByRole("heading", { name: "Tokens actually generated" });
   if (invalidates) {
     expect(reopen).toBeVisible();
     expect(scores).not.toBeInTheDocument();
@@ -195,17 +195,17 @@ it.each([unknown, partial])("distinguishes $kind and keeps the recorded generati
   await generateOnce();
   fireEvent.change(screen.getByRole("textbox", { name: "Seed" }), { target: { value: "88" } });
   expect(screen.getByText("Seed 71 · temperature 0.7 · top-k 4", { exact: false })).toBeVisible();
-  const strip = screen.getByRole("listbox", { name: "Generated pieces" });
+  const strip = screen.getByRole("listbox", { name: "Generated tokens" });
   const generatedPiece = within(strip).getByRole("option", {
     name: piece.kind === "unknown" ? /generated, the unknown token/ : /generated, starts or ends inside a Unicode code point/,
   });
   expect(generatedPiece).toBeVisible();
   expectEveryControlExplained();
-  const inputPiece = screen.getByRole("list", { name: "Retained input pieces" });
+  const inputPiece = screen.getByRole("list", { name: "Retained input tokens" });
   expect(inputPiece).toHaveTextContent(piece.kind === "unknown" ? "unknown token" : "inside a Unicode code point");
   expect(inputPiece).not.toHaveTextContent(piece.kind === "unknown" ? "inside a Unicode code point" : "unknown token");
   const scores = screen.getByRole("region", { name: "Scores and chances" });
-  expect(within(scores).getByText(piece.kind === "unknown" ? "Unknown token" : "Partial Unicode piece", { exact: false })).toBeVisible();
+  expect(within(scores).getByText(piece.kind === "unknown" ? "Unknown token" : "Partial Unicode token", { exact: false })).toBeVisible();
 });
 
 it("selects an actual attention connection without retagging the lookup, then recalculates from the same IDs", async () => {
@@ -226,7 +226,7 @@ it("selects an actual attention connection without retagging the lookup, then re
   fireEvent.click(within(matrix).getByRole("button", { name: /Query 0.*Key 0/i }));
   expect(screen.queryByText("Read the embedding for position 1")).not.toBeInTheDocument();
   expect(read).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole("listbox", { name: "Retained input pieces" })).toBeVisible();
+  expect(screen.getByRole("listbox", { name: "Retained input tokens" })).toBeVisible();
   expectEveryControlExplained();
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Calculate position 0 using these IDs" })));
   expect(read.mock.calls[1]?.[1]).toMatchObject({ position: 0, input: { kind: "ids", ids: [0, 1] } });
@@ -245,7 +245,7 @@ it("works the selected position's softmax and loss through with the readout's ow
   panel(() => Promise.resolve(observation));
   await submit();
   const worked = screen.getByRole("heading", { name: "Worked example with these numbers" }).parentElement!;
-  expect(worked).toHaveTextContent("In your text the piece after position 0 is b (ID 1).");
+  expect(worked).toHaveTextContent("In your text the token after position 0 is b (ID 1).");
   expect(worked).toHaveTextContent("Its score (logit) is 1.0986.");
   expect(worked).toHaveTextContent("e1.0986 = 3 · total over all IDs = 4 · 3 ÷ 4 = 75%");
   expect(worked).toHaveTextContent("Cross-entropy, the loss training uses, scores this guess as −ln(0.75) = 0.28768 nats of loss.");

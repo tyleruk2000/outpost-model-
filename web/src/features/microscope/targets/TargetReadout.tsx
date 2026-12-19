@@ -56,7 +56,7 @@ function NumericRows({ result }: { result: TargetData }) {
         <caption>Exact input and target IDs</caption>
         <thead><tr>{batch && <th scope="col">Batch row</th>}<th scope="col">Prediction</th>
           {result.mode !== "excerpt" && <th scope="col">Input split offset</th>}
-          <th scope="col">Input X ID</th><th scope="col">Target Y ID</th><th scope="col">Expected piece</th></tr></thead>
+          <th scope="col">Input X ID</th><th scope="col">Target Y ID</th><th scope="col">Expected token</th></tr></thead>
         <tbody>{result.rows.flatMap((row, rowIndex) => row.inputs.map((id, column) =>
           <tr key={`${rowIndex}:${column}`}>
             {batch && <td>{partNumber(row.batch_row!)}</td>}
@@ -128,7 +128,7 @@ function PredictionStrip({ row, mask, position, onPosition }: { row: TargetRow; 
     <div className="targets-expected" role="status" aria-live="polite">
       <p>Position {partNumber(query)} can read input {visible === 1 ? `position ${partNumber(0)}` : `positions ${positionRange(visible)}`}.</p>
       {outside > 0 && <p>{outside} readable {outside === 1 ? "input is" : "inputs are"} outside this displayed window.</p>}
-      <p><strong>Expected next piece for position {partNumber(query)}</strong> <code>{readable(expected)}</code> <small>ID {expected.id}</small></p>
+      <p><strong>Expected next token for position {partNumber(query)}</strong> <code>{readable(expected)}</code> <small>ID {expected.id}</small></p>
     </div>
     <p className="targets-muted">␣ space · ↵ line break · ⇥ tab</p>
   </section>;
@@ -137,7 +137,7 @@ function PredictionStrip({ row, mask, position, onPosition }: { row: TargetRow; 
 /** What encoding the excerpt on its own can change, by tokeniser kind (see server/modellab/tokenisers). */
 const edgeNote = {
   char: "A character tokeniser gives one ID per character, so the excerpt is split exactly as in the full split.",
-  word: "A word cut at the excerpt’s start or end can become a different piece from the full split.",
+  word: "A word cut at the excerpt’s start or end can become a different token from the full split.",
   bpe: "Byte-pair rules can cut an excerpt differently from the full split.",
 } as const;
 
@@ -151,7 +151,7 @@ function PreparedExcerpt({ result }: { result: TargetData }) {
     {excerpt.text && <pre>{excerpt.text}</pre>}
     {separators.length > 0 && <p>{separators.length === 1 ? "Document separator" : "Document separators"} in the excerpt at zero-based
       {" "}character {separators.length === 1 ? "offset" : "offsets"} {separators.map(origin => origin.start).join(", ")}.</p>}
-    {excerpt.encoded_tokens > 0 && <p>{formatCount(excerpt.encoded_tokens)} encoded {excerpt.encoded_tokens === 1 ? "piece" : "pieces"}.
+    {excerpt.encoded_tokens > 0 && <p>{formatCount(excerpt.encoded_tokens)} encoded {excerpt.encoded_tokens === 1 ? "token" : "tokens"}.
       {" "}{edgeNote[result.tokeniser.type]}</p>}
     {excerpt.origins.some(origin => origin.kind === "document") && <details className="targets-disclosure">
       <summary>Prepared document positions</summary>
@@ -236,12 +236,12 @@ export function TargetReadout({ result, selectWindow, row: controlledRow, onRow,
       <AccessMatrix mask={result.mask} />
       <NumericRows result={result} />
       <details className="targets-disclosure">
-        <summary>{result.mode === "excerpt" ? "Read the decoded example pieces" : "Read the decoded token stream"}</summary>
+        <summary>{result.mode === "excerpt" ? "Read the decoded example tokens" : "Read the decoded token stream"}</summary>
         <p>This display decodes the shown IDs, including the final target.
           {result.mode !== "excerpt" && " Original document positions are unavailable for these stored IDs."}
           {" "}An unknown token or part of a UTF-8 character can appear as �.</p>
         <pre>{active.decoded_text}</pre>
       </details>
-    </> : <Empty title="No next piece in this selection" hint="Choose an earlier start or a longer excerpt to include an input and its successor." />}
+    </> : <Empty title="No next token in this selection" hint="Choose an earlier start or a longer excerpt to include an input and its successor." />}
   </div>;
 }

@@ -125,7 +125,7 @@ test("trains the real field-station encoder and follows one real vector, update 
   }
   await passages.selectOption({ label: "Prime the brine pump · Train" });
   const passageId = await passages.inputValue();
-  await page.getByRole("checkbox", { name: "Compare with padding up to 64 pieces", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Compare with padding up to 64 tokens", exact: true }).check();
   const api = `/api/runs/${actual.id}/embedding`;
   const observed = await posted<{
     step: number; revision: string; input: { mask: boolean[]; pieces: unknown[]; coordinate: { value: number };
@@ -154,10 +154,10 @@ test("trains the real field-station encoder and follows one real vector, update 
   await measured.getByText("Read the vector coordinates as numbers", { exact: true }).press("Enter");
   await expect(measured.getByRole("region", { name: "Full vector values" }).getByRole("row")).toHaveCount(33);
   await measured.getByText("Read the vector coordinates as numbers", { exact: true }).press("Enter");
-  const pieces = measured.getByRole("listbox", { name: "Encoder input pieces" });
+  const pieces = measured.getByRole("listbox", { name: "Encoder input tokens" });
   await pieces.getByRole("option").first().press("ArrowRight");
   await page.keyboard.press("Enter");
-  await expect(measured.getByRole("heading", { name: "Attention for piece 1" })).toBeVisible();
+  await expect(measured.getByRole("heading", { name: "Attention for token 1" })).toBeVisible();
   await measured.getByText("Measured retrieval at update 0", { exact: true }).press("Enter");
   const success = observed.observation.splits.train.success_at_3;
   await expect(measured.getByText(new RegExp(`Success@3 ${success.numerator} of ${success.denominator}`))).toBeVisible();
@@ -269,7 +269,7 @@ test("trains the real field-station encoder and follows one real vector, update 
   expect(later.input.unknown_count).toBeGreaterThan(0);
   expect(later.input.trace.head_indices).toEqual([1]);
   await expect(measured.getByRole("heading", { name: "Measured calculation from update 12" })).toBeFocused();
-  await measured.getByText(`Read the ${later.input.omitted_count} pieces left out at the end`).press("Enter");
+  await measured.getByText(`Read the ${later.input.omitted_count} tokens left out at the end`).press("Enter");
   await expect(measured.getByLabel("Omitted suffix")).toBeVisible();
   await fitsPhone(page);
   await page.goto(`/embeddings/inspect?run=${actual.id}&step=13`);

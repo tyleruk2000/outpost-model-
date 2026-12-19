@@ -64,7 +64,7 @@ export function RecordedChatEvidence({ point, actions, children, historical = fa
     {children}
     <InferenceMeasurements value={point.measurement} imported={imported} />
     {!children && <>
-    <ol className="recorded-chat__path" aria-label="From retained context to the appended piece">
+    <ol className="recorded-chat__path" aria-label="From retained context to the appended token">
       <li><h3>Read the retained IDs</h3>
         {window ? <>
           <p>{formatCount(ids.length)} of {formatCount(window.total)} input tokens fit in the window.</p>
@@ -86,12 +86,12 @@ export function RecordedChatEvidence({ point, actions, children, historical = fa
       </li>
       <li><h3>Score the possibilities</h3>
         {draw && Number.isFinite(draw.base_prob) && Number.isFinite(draw.prob)
-          ? <p>For this piece, chance before sampling settings {formatProbability(draw.base_prob)} · after settings {formatProbability(draw.prob)}.</p>
-          : <p>Full-precision chances for this piece are unavailable.</p>}
-        <p>These chances describe the model’s choice of a text piece.</p>
+          ? <p>For this token, chance before sampling settings {formatProbability(draw.base_prob)} · after settings {formatProbability(draw.prob)}.</p>
+          : <p>Full-precision chances for this token are unavailable.</p>}
+        <p>These chances describe the model’s choice of a text token.</p>
       </li>
       <li><h3>Choose and append</h3>
-        <p>{imported ? "The file lists" : "Chat chose"} <code>{exactText(event.token.text)}</code>, ID {event.token.id}. The new piece can enter only the next choice’s input.</p>
+        <p>{imported ? "The file lists" : "Chat chose"} <code>{exactText(event.token.text)}</code>, ID {event.token.id}. The new token can enter only the next choice’s input.</p>
         {point.stopReason === "newline" && event.token.text.includes("\n") && <p>This new line ended the reply.</p>}
       </li>
     </ol>
@@ -112,7 +112,7 @@ export function RecordedChatEvidence({ point, actions, children, historical = fa
       {event.candidates.length > 0 && <TableScroll label={imported ? "Candidates from the imported file" : "Candidates as sent by Chat"}>
         <table className="data-table">
           <caption>{imported ? "Candidates listed in the imported file" : "Candidates as sent by Chat, with rounded scores and chances"}</caption>
-          <thead><tr><th scope="col">ID</th><th scope="col">Piece</th><th scope="col">Score</th><th scope="col">Chance after settings</th></tr></thead>
+          <thead><tr><th scope="col">ID</th><th scope="col">Token</th><th scope="col">Score</th><th scope="col">Chance after settings</th></tr></thead>
           <tbody>{event.candidates.map(candidate => <tr key={candidate.id}>
             <td>{candidate.id}</td><td><code>{exactText(candidate.text)}</code></td><td>{measured(candidate.logit)}</td><td>{measured(candidate.prob)}</td>
           </tr>)}</tbody>

@@ -4,7 +4,7 @@ import { formatCount } from "../../components/format";
 export function FitSummary({ evidence }: { evidence: EmbeddingInputEvidence }) {
   return <div className="corpus-stack">
     <p>{formatCount(evidence.vocab_size)} entries in the fitted character table, including one padding entry and one unknown token.</p>
-    <p>Fitted on all {evidence.splits.train.passages} Train passages and {evidence.eligible_training_queries} eligible Train questions before cutting inputs to their first 64 pieces.
+    <p>Fitted on all {evidence.splits.train.passages} Train passages and {evidence.eligible_training_queries} eligible Train questions before cutting inputs to their first 64 tokens.
       The updates can draw from {evidence.used_training_passages} of those passages.</p>
     <details>
       <summary>Exact fitted input identity</summary>

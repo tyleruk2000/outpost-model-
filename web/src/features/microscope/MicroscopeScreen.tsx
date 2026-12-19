@@ -66,13 +66,13 @@ const viewLabels = {
 /** One plain sentence per view, shown under the view index for the open view, so a newcomer can tell what it shows. */
 export const viewBlurbs: Record<NonNullable<MicroscopeRoute["view"]> | "stages", string> = {
   stages: "The nine stages from saved text to a weight update, with what goes in and comes out of each.",
-  architecture: "How this model is built: its layers and parts with their sizes, as a map you can open piece by piece.",
+  architecture: "How this model is built: its layers and parts with their sizes, as a map you can open token by token.",
   tensors: "The model’s weights read straight from the saved file, one named table of numbers at a time.",
-  targets: "A real stretch of training text cut into pieces, with the next piece the model is asked to predict at each position.",
-  "token-frequencies": "How often each vocabulary piece appears in the text the run trained on, or in its held-back text.",
+  targets: "A real stretch of training text cut into tokens, with the next token the model is asked to predict at each position.",
+  "token-frequencies": "How often each vocabulary token appears in the text the run trained on, or in its held-back text.",
   embeddings: "Each token’s row of learned numbers drawn as a dot on a flat map, so you can see which rows are alike and how they move between saves.",
   debugger: "Replays the next training update from a full saved checkpoint, stage by stage: the batch, the prediction, the loss, the gradients and the weight change.",
-  prompt: "Type your own text and see what this save predicts next, how it spreads attention over the pieces and the values inside it.",
+  prompt: "Type your own text and see what this save predicts next, how it spreads attention over the tokens and the values inside it.",
   metrics: "The loss, learning rate and other measurements the run recorded around this save.",
 };
 const ArchitecturePanel = lazy(() => import("./architecture/ArchitecturePanel").then(module => ({ default: module.ArchitecturePanel })));

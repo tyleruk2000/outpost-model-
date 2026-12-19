@@ -30,12 +30,12 @@ const TRACE_PURPOSE: Record<keyof TracePosition, string> = {
   stretch: "Which block of up to 256 positions to inspect.",
   layer: "Which of the six rounds of mixing positions to inspect.",
   head: "Which mixing calculation inside that layer to read.",
-  position: "Which piece draws information from the others.",
+  position: "Which token draws information from the others.",
   coordinate: "Which numbered value to follow through the layers.",
 };
 const FLOW = [
-  { visual: "pieces", label: "Split into word pieces", detail: "The tokeniser gives each piece an ID and adds opening and closing markers.", why: "Each ID selects the starting numbers for one position." },
-  { visual: "layers", label: "Mix nearby and distant positions", detail: "Six layers update each position using the text on both sides.", why: "A piece can have different values in different sentences." },
+  { visual: "pieces", label: "Split into WordPiece tokens", detail: "The tokeniser gives each token an ID and adds opening and closing markers.", why: "Each ID selects the starting numbers for one position." },
+  { visual: "layers", label: "Mix nearby and distant positions", detail: "Six layers update each position using the text on both sides.", why: "A token can have different values in different sentences." },
   { visual: "compare", label: "Average allowed rows", detail: "A mask marks the rows included in the mean. MiniLM includes the two markers.", why: "A whole stretch becomes one list of 384 numbers." },
   { visual: "scores", label: "Compare vector directions", detail: "MiniLM scales the representation to length one. Cosine compares the directions of a question and a passage.", why: "Search can rank texts with different lengths." },
 ] as const;
@@ -178,15 +178,15 @@ function ObservedEmbedding({ result }: { result: MiniLMInspection }) {
       {" "}[CLS] and [SEP] enter the mean where their mask is 1.</p>
     {encoding.omitted_utf16_units > 0 && <p>{formatCount(encoding.omitted_utf16_units)} UTF-16 units were beyond the input limit.</p>}
     {trace && selected && stretch && pool && mask && <>
-      <h4 className="corpus-heading">How the selected piece reads its neighbours</h4>
+      <h4 className="corpus-heading">How the selected token reads its neighbours</h4>
       <VisualReading
         what={<>The attention weights for position {selected.position} in layer index {selected.layer}, head index {selected.head}.</>}
-        how="Each bar runs from 0 to 1. The adjacent number gives the share of attention sent to that piece. The mask marks which rows are allowed."
-        why="MiniLM reads earlier and later positions together to describe a whole text. When GPT predicts the next piece, it reads the pieces available so far."
+        how="Each bar runs from 0 to 1. The adjacent number gives the share of attention sent to that token. The mask marks which rows are allowed."
+        why="MiniLM reads earlier and later positions together to describe a whole text. When GPT predicts the next token, it reads the tokens available so far."
         source={<>Step {result.step}, weights revision <code className="minilm-revision">{result.revision}</code>. The bars and numbers use the same measured attention row.</>}
         limits="An attention weight measures one mixing operation. Evaluate uses judged passages to measure search relevance." />
-      <TableScroll label="MiniLM pieces and attention weights"><table className="data-table minilm-data-table" aria-label="MiniLM pieces and attention weights">
-        <thead><tr><th scope="col">Position</th><th scope="col">Piece</th><th scope="col">ID</th><th scope="col">Mask</th><th scope="col">Attention</th></tr></thead>
+      <TableScroll label="MiniLM tokens and attention weights"><table className="data-table minilm-data-table" aria-label="MiniLM tokens and attention weights">
+        <thead><tr><th scope="col">Position</th><th scope="col">Token</th><th scope="col">ID</th><th scope="col">Mask</th><th scope="col">Attention</th></tr></thead>
         <tbody>{stretch.ids.map((id, position) => {
           const piece = position === 0 ? "[CLS]" : position === stretch.ids.length - 1 ? "[SEP]" :
             encoding.pieces[stretch.content_start + position];

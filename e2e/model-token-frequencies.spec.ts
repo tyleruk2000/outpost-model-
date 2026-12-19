@@ -126,7 +126,7 @@ test("shows complete native training and validation counts in the two browser th
     expect(actual.vocabulary.type).toBe("bpe");
     const expectedTop = native.counts.map((value, id) => ({ value, id })).filter(row => row.value > 0)
       .sort((a, b) => b.value - a.value || a.id - b.id)[0]!;
-    const first = panel.getByRole("region", { name: "Most common pieces" }).getByRole("button").first();
+    const first = panel.getByRole("region", { name: "Most common tokens" }).getByRole("button").first();
     await expect(first).toHaveAccessibleName(new RegExp(`ID ${expectedTop.id},.*${expectedTop.value.toLocaleString("en-GB")} occurrence`));
     await first.press("Enter");
     await expect(panel.getByRole("button", { name: `Inspect vocabulary ID ${expectedTop.id}`, exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -166,7 +166,7 @@ test("shows complete native training and validation counts in the two browser th
   expect(actions.filter(action => action === "result")).toHaveLength(2);
   await panel.getByText("Why count tokens?", { exact: true }).press("Enter");
   await panel.getByRole("link", { name: "Count saved tokens from a terminal" }).press("Enter");
-  await expect(page.getByRole("heading", { name: "Count the pieces in the actual training input", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Count the tokens in the actual training input", exact: true })).toBeVisible();
   expect(problems).toEqual([]);
 });
 

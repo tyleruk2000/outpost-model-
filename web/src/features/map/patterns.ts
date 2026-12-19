@@ -319,7 +319,7 @@ export const patterns: Pattern[] = [
     id: "context-budget",
     name: "Context budget",
     term: "Context window",
-    plain: "A model can read only so much text at once (counted in tokens, the pieces it reads), so you decide what fits: instructions, passages, the question and room for the reply.",
+    plain: "A model can read only so much text at once (counted in tokens), so you decide what fits: instructions, passages, the question and room for the reply.",
     problem: "Too much input pushes the start out of view or leaves no room for an answer.",
     tradeOff: "Every passage added leaves less room for others and for the reply.",
     watch: "Text that did not fit was never read; check what was left out before judging an answer.",

@@ -613,7 +613,7 @@ export const embeddingsControls = {
   },
   "embeddings.inspect.padding": {
     kind: "setting",
-    label: "Compare with padding up to 64 pieces",
+    label: "Compare with padding up to 64 tokens",
     short: "Runs the text a second time, padded to 64 positions, and reports the largest difference between the two vectors. The mask should keep them equal.",
     choices: [
       ["Ticked", "A second forward pass; the trace shown is the padded one. A difference above 0.000001 is reported as outside tolerance."],
@@ -821,7 +821,7 @@ export const embeddingsControls = {
   "embeddings.minilm.text": {
     kind: "setting",
     label: "Text for MiniLM",
-    short: "The text MiniLM turns into a search vector. Its word pieces are cut into stretches of up to 256 positions, with [CLS] and [SEP] markers in each.",
+    short: "The text MiniLM turns into a search vector. Its WordPiece tokens are cut into stretches of up to 256 positions, with [CLS] and [SEP] markers in each.",
     choices: [
       ["A short text", "One stretch."],
       ["A long text", "Several stretches; each is averaged and scaled separately, then combined weighted by length and scaled again."],
@@ -877,10 +877,10 @@ export const embeddingsControls = {
     kind: "setting",
     label: "Token position",
     short: "Which position in the stretch draws information from the others: its attention row is shown, and its coordinate is followed through the layers.",
-    up: "A later piece of the stretch.",
-    down: "An earlier piece. 0 is the [CLS] marker; 1 is the first word piece.",
+    up: "A later token of the stretch.",
+    down: "An earlier token. 0 is the [CLS] marker; 1 is the first token.",
     defaultValue: "1",
-    defaultWhy: "server/modellab/embeddings/minilm_routes.py TracePosition gives the reason: position 1 is the first word piece after the [CLS] marker at 0. The server uses the same default when no position is sent.",
+    defaultWhy: "server/modellab/embeddings/minilm_routes.py TracePosition gives the reason: position 1 is the first token after the [CLS] marker at 0. The server uses the same default when no position is sent.",
     range: "0 to 255; the server refuses others. It must lie inside the chosen stretch.",
     term: "Token position",
     notMeasured: "Chooses what to read.",
@@ -1005,15 +1005,15 @@ export const embeddingsControls = {
   },
   "embeddings.study.piece": {
     kind: "setting",
-    label: "Encoder input pieces",
-    short: "Choosing a piece shows the selected attention head's weights from that position and its hidden row, from the trace already measured for this input. Nothing is sent to the server.",
+    label: "Encoder input tokens",
+    short: "Choosing a token shows the selected attention head's weights from that position and its hidden row, from the trace already measured for this input. Nothing is sent to the server.",
     choices: [
-      ["Choose a piece (click, Enter or Space)", "Shows Attention for piece N: that position's attention weights over the other positions, and its hidden numbers."],
-      ["Arrow keys, Home and End", "Move between pieces without choosing one."],
+      ["Choose a token (click, Enter or Space)", "Shows Attention for token N: that position's attention weights over the other positions, and its hidden numbers."],
+      ["Arrow keys, Home and End", "Move between tokens without choosing one."],
     ],
-    defaultValue: "Piece 0, the first piece",
+    defaultValue: "Token 0, the first token",
     defaultWhy: "The code records no reason for this default.",
-    range: "Any piece the encoder read, padding included. A padding position has no attention row to show, and the screen says so.",
+    range: "Any token the encoder read, padding included. A padding position has no attention row to show, and the screen says so.",
     term: null,
     noTermReason: "Choosing which input position to look at is part of this lab's view, not a setting with a name elsewhere.",
     notMeasured: "A choice of what to show, not an amount.",

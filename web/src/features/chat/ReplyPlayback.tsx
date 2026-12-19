@@ -54,7 +54,7 @@ export function ReplyPlayback({ receipt, playing, setPlaying, children }: {
   if (!reply) return null;
   return <section className="reply-playback" aria-labelledby={title} data-static={manual || undefined}>
     <h2 className="section__title" id={title}>Reply playback</h2>
-    <p>Watch how each recorded piece became part of the next input. The speed sets the reading pace.</p>
+    <p>Watch how each recorded token became part of the next input. The speed sets the reading pace.</p>
     <div className="reply-playback__controls" aria-label="Playback controls" role="group">
       <button className="button button--primary" type="button" data-no-explain="view" disabled={manual || atEnd} onClick={() => setPlaying(!active)}>{active ? "Pause" : "Play"}</button>
       <button className="button" type="button" data-no-explain="view" onClick={() => choosePhase(0)} disabled={!active && phase === 0}>Stop playback</button>

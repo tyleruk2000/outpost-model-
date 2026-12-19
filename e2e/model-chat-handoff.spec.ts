@@ -112,7 +112,7 @@ async function writeChat(page: Page, temperature: number, seed: number) {
   return stream;
 }
 
-test("keeps every exact saved-model view tied to a real private Chat piece and returns on keyboard", async ({ page, request, context, baseURL }, info) => {
+test("keeps every exact saved-model view tied to a real private Chat token and returns on keyboard", async ({ page, request, context, baseURL }, info) => {
   test.setTimeout(90_000);
   const base = new URL(baseURL!).origin;
   const faults: string[] = [];
@@ -136,7 +136,7 @@ test("keeps every exact saved-model view tied to a real private Chat piece and r
   const run = await makePrivateRun(request);
   const original = await sendChat(page, run, 0, 0, 71);
   const path = page.getByRole("region", { name: "Inside this reply" });
-  const open = path.getByRole("button", { name: "Open this piece in the model microscope", exact: true });
+  const open = path.getByRole("button", { name: "Open this token in the model microscope", exact: true });
   const banner = page.getByRole("region", { name: "Recorded reply" });
   const inspector = page.getByRole("region", { name: "Follow an actual prediction" });
   await expect(open).toBeVisible();
@@ -170,7 +170,7 @@ test("keeps every exact saved-model view tied to a real private Chat piece and r
   expect(firstResult.primary.evidence).toMatchObject({ kind: "prediction", logits: firstNative.logits, probabilities: firstNative.probs });
   await page.goBack();
   await expect(banner).toContainText("Reply 1 · token 1");
-  await expect(banner.getByRole("link", { name: "Open this piece in the model microscope" })).toBeFocused();
+  await expect(banner.getByRole("link", { name: "Open this token in the model microscope" })).toBeFocused();
 
   const later = await sendChat(page, run, 0, 0, 71);
   const nextToken = path.getByRole("button", { name: "Next token" });
@@ -283,7 +283,7 @@ test("keeps every exact saved-model view tied to a real private Chat piece and r
   await expect(embeddings.getByRole("table", { name: "Raw projected coordinates" })).toBeVisible();
   await banner.getByRole("link", { name: "Return to recorded reply" }).press("Enter");
   await expect(banner).toContainText("Reply 1 · token 2");
-  await expect(banner.getByRole("link", { name: "Open this piece in the model microscope" })).toBeFocused();
+  await expect(banner.getByRole("link", { name: "Open this token in the model microscope" })).toBeFocused();
 
   const probe = await request.post("/api/chat", { data: {
     run_id: run, step: 3, inspect_reply: true, confirm_private: true, messages: [{ role: "you", text: message }],
@@ -353,7 +353,7 @@ test("keeps cold native and explicit historical returns visible with read-only m
     await page.route(readOnly, holdCatalogue);
     try {
       const checking = page.waitForRequest(req => readOnly(new URL(req.url())));
-      await page.getByRole("button", { name: "Open this piece in the model microscope", exact: true }).press("Enter");
+      await page.getByRole("button", { name: "Open this token in the model microscope", exact: true }).press("Enter");
       await checking;
       await expect(page).toHaveURL(/\/microscope\?reply=[a-f0-9]{32}$/);
       const banner = page.getByRole("region", { name: "Recorded reply" });
@@ -362,7 +362,7 @@ test("keeps cold native and explicit historical returns visible with read-only m
       else await banner.getByRole("link", { name: "Return to recorded reply" }).press("Enter");
       await expect(page.getByRole("heading", { name: "Chat", level: 1 })).toBeVisible();
       await expect(banner).toContainText("Reply 1 · token 1");
-      await expect(banner.getByRole("link", { name: "Open this piece in the model microscope" })).toBeFocused();
+      await expect(banner.getByRole("link", { name: "Open this token in the model microscope" })).toBeFocused();
       const catalogue = page.waitForResponse(res => readOnly(new URL(res.url())));
       release();
       expect((await catalogue).ok()).toBeTruthy();
@@ -395,7 +395,7 @@ test("keeps the native origin read-only after reloading the microscope or openin
   });
 
   async function openMicroscope() {
-    await page.getByRole("button", { name: "Open this piece in the model microscope", exact: true }).press("Enter");
+    await page.getByRole("button", { name: "Open this token in the model microscope", exact: true }).press("Enter");
     await expect(page).toHaveURL(/\/microscope\?reply=[a-f0-9]{32}$/);
     await expect(banner).toBeVisible();
     return new URL(page.url()).searchParams.get("reply");
@@ -466,7 +466,7 @@ test("plays the recorded reply phases without generating another answer", async 
   const playback=page.getByRole("region",{name:"Reply playback",exact:true});
   await expect(playback).toBeVisible();
   await playback.getByRole("button",{name:"Next phase",exact:true}).click();
-  await expect(playback.getByRole("heading",{name:"Look up the input pieces"})).toBeVisible();
+  await expect(playback.getByRole("heading",{name:"Look up the input tokens"})).toBeVisible();
   await playback.getByRole("button",{name:"Scores and chances",exact:true}).click();
   await expect(playback).toContainText("All IDs outside the candidate list");
   await playback.getByRole("button",{name:"Append",exact:true}).click();

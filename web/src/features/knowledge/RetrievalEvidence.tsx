@@ -139,7 +139,7 @@ function RankReading({ search, candidate }: { search: SearchReceipt; candidate: 
     {encoding.omitted_count > 0 && <Text label="Exact passage prefix used by the search model">{encoding.encoded_prefix}</Text>}
   </div>;
   const minilm = candidate.minilm?.encoding;
-  return minilm ? <p className="section__note">MiniLM recorded {minilm.content_count} text pieces in {minilm.stretches.length} input groups for this passage.
+  return minilm ? <p className="section__note">MiniLM recorded {minilm.content_count} text tokens in {minilm.stretches.length} input groups for this passage.
     {minilm.omitted_utf16_units > 0 && ` It left out ${minilm.omitted_utf16_units} UTF-16 text units before encoding.`}</p> : null;
 }
 

@@ -176,7 +176,7 @@ function Probability({ events, level }: { events: NonNullable<AnswerArm["events"
           {events.map((item, i) => <option key={item.index} value={i}>{i + 1} · {JSON.stringify(item.token.text)}</option>)}
         </select></>}
       </Explained>
-      <p>Chosen piece <code>{JSON.stringify(event.token.text)}</code> · ID {event.token.id} ·
+      <p>Chosen token <code>{JSON.stringify(event.token.text)}</code> · ID {event.token.id} ·
         {" "}{event.omitted_prompt_tokens} original input tokens omitted at this step.</p>
       <ul className="kb-probabilities" aria-label="Saved candidate probabilities">
         {event.candidates.map(candidate => <li key={candidate.id}>
@@ -185,7 +185,7 @@ function Probability({ events, level }: { events: NonNullable<AnswerArm["events"
           <span>{(candidate.prob * 100).toLocaleString("en-GB", { maximumFractionDigits: 3 })}%</span>
         </li>)}
       </ul>
-      <Table label="Recorded candidate numbers" headings={["Token ID", "Piece", "Logit", "Probability"]}>
+      <Table label="Recorded candidate numbers" headings={["Token ID", "Token", "Logit", "Probability"]}>
         {event.candidates.map(candidate => <tr key={candidate.id} data-selected={candidate.id === event.token.id}>
           <th scope="row">{candidate.id}</th><td><code>{JSON.stringify(candidate.text)}</code></td><td>{candidate.logit}</td><td>{candidate.prob}</td>
         </tr>)}

@@ -40,12 +40,12 @@ function stageChips(stage: StageId, m: ModelManifest, prompt?: PromptObservation
       return input ? {
         chips: [{ value: <code>{visibleText(input.pieces.map(item => item.text).join(""))}</code>,
           caption: input.total > input.ids.length
-            ? `the last ${formatCount(input.ids.length)} of your text's ${formatCount(input.total)} pieces`
-            : `your text, ${formatCount(input.ids.length)} ${input.ids.length === 1 ? "piece" : "pieces"}` }],
+            ? `the last ${formatCount(input.ids.length)} of your text's ${formatCount(input.total)} tokens`
+            : `your text, ${formatCount(input.ids.length)} ${input.ids.length === 1 ? "token" : "tokens"}` }],
         note: "Training reads windows of the training split instead. Your text is only read, never trained on.",
       } : { chips: [
         { value: formatCount(settings.batch_size), caption: "windows of training text per update" },
-        { value: formatCount(arch.block_size), caption: "pieces per window" },
+        { value: formatCount(arch.block_size), caption: "tokens per window" },
         { value: formatCount(settings.steps), caption: "updates in the run's plan" },
       ] };
     case "tokeniser":
@@ -54,14 +54,14 @@ function stageChips(stage: StageId, m: ModelManifest, prompt?: PromptObservation
           caption: `position ${item.position}`, current: item.position === input.position })),
         // A long input keeps only its last pieces (inspect/model_prompt_forward.py, take_suffix): `total` counts them all.
         note: input.total > input.ids.length
-          ? `The ${typeLabel(m.tokeniser.type).toLowerCase()} tokeniser cut your text into ${formatCount(input.total)} pieces. The model reads the last ${formatCount(input.ids.length)}, numbered from 0.`
-          : `The ${typeLabel(m.tokeniser.type).toLowerCase()} tokeniser cut your text into ${formatCount(input.ids.length)} pieces, counted from 0.`,
-      } : { chips: [{ value: formatCount(arch.vocab_size), caption: `pieces in the ${typeLabel(m.tokeniser.type).toLowerCase()} tokeniser's vocabulary` }] };
+          ? `The ${typeLabel(m.tokeniser.type).toLowerCase()} tokeniser cut your text into ${formatCount(input.total)} tokens. The model reads the last ${formatCount(input.ids.length)}, numbered from 0.`
+          : `The ${typeLabel(m.tokeniser.type).toLowerCase()} tokeniser cut your text into ${formatCount(input.ids.length)} tokens, counted from 0.`,
+      } : { chips: [{ value: formatCount(arch.vocab_size), caption: `tokens in the ${typeLabel(m.tokeniser.type).toLowerCase()} tokeniser's vocabulary` }] };
     case "ids":
       return input ? {
         chips: around(input.pieces, input.position).map(item => ({ value: String(item.piece.id), caption: quoted(item.piece),
           current: item.position === input.position })),
-        note: `Every piece has a fixed ID from 0 to ${formatCount(arch.vocab_size - 1)}.`,
+        note: `Every token has a fixed ID from 0 to ${formatCount(arch.vocab_size - 1)}.`,
       } : { chips: [
         { value: `0–${formatCount(arch.vocab_size - 1)}`, caption: "the possible IDs" },
         { value: formatCount(arch.block_size), caption: "IDs per input, at most" },
@@ -102,7 +102,7 @@ function stageChips(stage: StageId, m: ModelManifest, prompt?: PromptObservation
         return {
           chips: evidence.top.slice(0, 3).map(item => ({ value: <code>{visibleText(item.text)}</code>,
             caption: `${percent(evidence.probabilities[item.id] ?? 0)} chance`, bar: evidence.probabilities[item.id] ?? 0 })),
-          note: `The model's top guesses for the piece after ${quoted(piece)} at position ${input.position}.`,
+          note: `The model's top guesses for the token after ${quoted(piece)} at position ${input.position}.`,
         };
       }
       return {
@@ -115,10 +115,10 @@ function stageChips(stage: StageId, m: ModelManifest, prompt?: PromptObservation
     case "loss": {
       if (evidence?.kind === "prediction" && input) {
         const next = input.pieces[input.position + 1];
-        if (!next) return { chips: [], note: `Position ${input.position} is the last piece of your text, so there is no real next piece to score.` };
+        if (!next) return { chips: [], note: `Position ${input.position} is the last token of your text, so there is no real next token to score.` };
         const chance = evidence.probabilities[next.id] ?? 0;
         return { chips: [
-          { value: quoted(next), caption: "the real next piece" },
+          { value: quoted(next), caption: "the real next token" },
           { value: compact(chance), caption: "the chance it got" },
           { value: chance > 0 ? `${compact(-Math.log(chance))} nats` : "unbounded", caption: `−ln(${compact(chance)}), its loss` },
         ], note: "Training averages this over every position of every window in a batch." };

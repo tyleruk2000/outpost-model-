@@ -55,16 +55,16 @@ export function CandidatesPanel({ turns, selection, onOpen }: CandidatesPanelPro
         {rank === null && prob !== null && <p>Chosen ID {step.token.id}: recorded chance {formatProbability(prob)}, outside this list.</p>}
         {!step.sampling_evidence?.forced && prob === 1 && step.sampling_evidence?.omitted_mass === 0 &&
           step.candidates.every(candidate => candidate.id === step.token.id || candidate.prob === 0) &&
-          <p>All recorded probability was on this piece after the settings. The recorded distribution offers no alternative with positive probability.</p>}
+          <p>All recorded probability was on this token after the settings. The recorded distribution offers no alternative with positive probability.</p>}
         <VisualReading
-          what="Possible next text pieces at this exact point in the reply. A probability is the chance assigned to a piece, not the chance that an answer is true."
-          how={`Each row names one vocabulary piece. Bar length and its printed percentage show its chance after the generation settings; full width means 100%. ${rank === null ? "The chosen piece is outside this list." : "The marked row was taken."}`}
-          why="Compare alternatives to see how the reply was built one piece at a time. A likely piece can still produce an incorrect sentence."
+          what="Possible next text tokens at this exact point in the reply. A probability is the chance assigned to a token, not the chance that an answer is true."
+          how={`Each row names one vocabulary token. Bar length and its printed percentage show its chance after the generation settings; full width means 100%. ${rank === null ? "The chosen token is outside this list." : "The marked row was taken."}`}
+          why="Compare alternatives to see how the reply was built one token at a time. A likely token can still produce an incorrect sentence."
           notice={step.sampling_evidence?.omitted_mass !== undefined
             ? `${formatProbability(step.sampling_evidence.omitted_mass)} of the recorded probability is outside the listed candidates.`
             : "Older reply: probability outside the listed candidates was not recorded separately. Rounded visible percentages cannot recover it exactly."}
           source={<>Recorded {name}.{turn.reply.generation && <> Model <code>{turn.reply.generation.run_id}</code>{turn.reply.generation.step === null ? ", with no numbered saved step reported" : `, saved step ${turn.reply.generation.step}`}.</>} These are the original reply’s stored candidates, not a fresh prediction.</>}
-          limits="Only the leading candidates are listed. Individual text pieces may be letters, word fragments or incomplete byte sequences. Reading this chart does not change the reply or train the model."
+          limits="Only the leading candidates are listed. Individual text tokens may be letters, word fragments or incomplete byte sequences. Reading this chart does not change the reply or train the model."
         />
         <BarList
           items={step.candidates.map((candidate) => ({ key: candidate.id, label: visibleText(candidate.text) || "∅", value: candidate.prob }))}

@@ -25,7 +25,7 @@ export function ContinuationNotice({ datasetName }: { datasetName: string | null
       </p>
       <ol className="chat-process" aria-label="How a reply is made">
         <li>Your message becomes a script.</li>
-        <li>The tokeniser turns the script into numbered text pieces.</li>
+        <li>The tokeniser turns the script into numbered text tokens.</li>
         <li>The saved model predicts and picks one next token, then repeats.</li>
         <li>A new line, the reply limit or Stop ends the reply.</li>
       </ol>

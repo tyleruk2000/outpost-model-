@@ -115,12 +115,12 @@ function MeasuredComparison({ report }: { report: Comparison }) {
     <p>{report.overlap} of the first 3 passage IDs were shared by FP32 and q8. Across the whole inventory, {report.reversals} pairs changed order.</p>
     <details><summary>Follow one coordinate in a two-stretch diagnostic</summary>
       <VisualReading what={<>Coordinate {trace.coordinate} in the measured q8 diagnostic.</>}
-        how="Read the mean and unit-vector value in each block. The worker weighs each block by its content-piece count, then scales the combined list to length one."
+        how="Read the mean and unit-vector value in each block. The worker weighs each block by its content-token count, then scales the combined list to length one."
         why="A long passage can contribute text from its later block when the worker measures similarity."
         source="Separate diagnostic with the same file hashes, tokenizer, single-thread WASM runtime, and input IDs."
         limits="Use the unchanged worker score table to check the retrieval result." />
       <ol>{trace.stretches.map((row, index) => <li key={index}>
-        {row.weight} content pieces · token rows {row.shape.join(" × ")} · mean {measured(row.mean)} · unit coordinate {measured(row.unit)}
+        {row.weight} content tokens · token rows {row.shape.join(" × ")} · mean {measured(row.mean)} · unit coordinate {measured(row.unit)}
       </li>)}</ol>
       <p>Weighted coordinate {measured(trace.weighted_coordinate)} · combined norm {measured(trace.norm)} · final coordinate {measured(trace.final_coordinate)}.</p>
     </details>

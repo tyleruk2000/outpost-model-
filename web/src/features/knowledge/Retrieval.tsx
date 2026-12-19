@@ -23,7 +23,7 @@ type Props = { initialEncoder?: { run_id: string; step: number } | undefined; sn
 function LocalMiniLM() {
   const setup = useMutation({ mutationFn: knowledge.minilmSetup });
   return <div className="kb-stack">
-    <p className="section__note">MiniLM uses verified local pretrained weights. It splits text into WordPiece pieces, reads groups of up to 256 positions and returns 384 numbers per question or passage.</p>
+    <p className="section__note">MiniLM uses verified local pretrained weights. It splits text into WordPiece tokens, reads groups of up to 256 positions and returns 384 numbers per question or passage.</p>
     <div className="kb-actions">
       <Explained action="knowledge.search.minilm_check">
         {control => <button {...control} type="button" className="button button--small" disabled={setup.isPending} onClick={() => setup.mutate()}>Check local MiniLM setup</button>}

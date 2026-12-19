@@ -191,7 +191,7 @@ test("real saved steps show native shifted batches, a snapshot window and access
   await expect(panel.getByText(/verified stored IDs/)).toHaveCount(0);
   await panel.getByRole("spinbutton", { name: "Characters", exact: true }).fill("1");
   await panel.getByRole("button", { name: "Read excerpt", exact: true }).press("Enter");
-  await expect(panel.getByRole("heading", { name: "No next piece in this selection" })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "No next token in this selection" })).toBeVisible();
   await mode.selectOption("stream");
   await panel.getByRole("spinbutton", { name: "First token offset" }).fill(String(native.tokens + 1));
   await panel.getByRole("button", { name: "Read stream window", exact: true }).press("Enter");

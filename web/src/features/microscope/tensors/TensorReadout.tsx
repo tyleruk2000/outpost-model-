@@ -56,8 +56,8 @@ export function cellMeaning(result: TensorWindow, cell: Pick<HeatCell, "row" | "
   const width = result.tensor.shape[1];
   const piece = pieces?.[row];
   const named = !piece ? "" : piece.kind === "unknown" ? ", the unknown token, used for anything outside the vocabulary"
-    : `, the piece “${shortPiece(piece, 16)}”`;
-  if (result.name === "tok_emb.weight") return `Row ${row} is the learned vector for token ID ${row}${named}. Column ${column} is one of its ${width} features: the model reads this number whenever token ID ${row} is in the input.${result.tensor.aliases.includes("head.weight") ? ` The same table is saved as head.weight, so it also scores token ID ${row} as a possible next piece.` : ""}`;
+    : `, the token “${shortPiece(piece, 16)}”`;
+  if (result.name === "tok_emb.weight") return `Row ${row} is the learned vector for token ID ${row}${named}. Column ${column} is one of its ${width} features: the model reads this number whenever token ID ${row} is in the input.${result.tensor.aliases.includes("head.weight") ? ` The same table is saved as head.weight, so it also scores token ID ${row} as a possible next token.` : ""}`;
   if (result.name === "pos_emb.weight") return `Row ${row} is the learned vector added at input position ${row}, counted from 0. Column ${column} is one of its ${width} features.`;
   if (/\.(qkv|proj|fc)\.weight$/.test(result.name)) return `This layer multiplies an input vector by this matrix. Row ${row} makes output value ${row}; column ${column} is the input feature it multiplies. So output ${row} gets this number times input feature ${column}, added to the products from the other columns and then to the bias.`;
   return undefined;
@@ -145,7 +145,7 @@ function WindowTable({ result, selected, choose, pieces }: { result: TensorWindo
         <caption className="visually-hidden">Exact window values</caption>
         <thead><tr>
           {result.axes.length ? result.axes.map(axis => <Fragment key={axis}><th scope="col">{axis[0]?.toUpperCase()}{axis.slice(1)}</th>
-            {axis === "row" && pieces && <th scope="col">Piece</th>}</Fragment>)
+            {axis === "row" && pieces && <th scope="col">Token</th>}</Fragment>)
             : <th scope="col">Coordinate</th>}
           <th scope="col">{result.comparison ? "A" : "Value"}</th>
           {result.comparison && <><th scope="col">B</th><th scope="col">B − A</th></>}

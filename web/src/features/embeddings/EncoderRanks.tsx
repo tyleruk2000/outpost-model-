@@ -227,7 +227,7 @@ function RankColumn({ arm, result }: { arm: RankArm; result: RankReceipt }) {
   return <section className="scratch-inset corpus-stack" aria-label={`Ranks at update ${arm.step}`}>
     <h3>Update {arm.step}{arm.step === 0 ? " · starting weights" : ""}</h3>
     <p>First known answer rank <strong>{arm.first_known_answer_rank ?? "Unavailable"}</strong></p>
-    {arm.invalid_query_reason && <p role="status">The query vector is unavailable for ranking ({arm.invalid_query_reason === "empty" ? "no text pieces" : "near-zero length"}).</p>}
+    {arm.invalid_query_reason && <p role="status">The query vector is unavailable for ranking ({arm.invalid_query_reason === "empty" ? "no text tokens" : "near-zero length"}).</p>}
     {!!arm.unranked_count && <p>{arm.unranked_count} candidates could not be ranked.</p>}
     {arm.rows.length ? <ol className="corpus-list scratch-ranks">
       {arm.rows.map(row => <li key={row.passage_id}>

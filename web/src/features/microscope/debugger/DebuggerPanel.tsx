@@ -262,10 +262,10 @@ export function DebuggerPanel(callbacks: Callbacks) {
     </> : <p>Choose a verified saved step to capture its next update.</p>}
     <details className="debugger-detail">
       <summary>Choose a save that can be captured</summary>
-      <p>Try the <Link to="/train/lesson">short training experiment</Link> with a character tokeniser of up to 512 pieces.
+      <p>Try the <Link to="/train/lesson">short training experiment</Link> with a character tokeniser of up to 512 tokens.
         When its starting weights appear, open saved step 0 here.</p>
       <p>For your own run, choose CPU and keep Save starting weights on. Use at most 4 rows per batch, 64 input positions,
-        512 vocabulary pieces, 4 layers, 4 heads, 128 features and 262,144 parameters. The checkpoint file must fit in 8 MiB.</p>
+        512 vocabulary tokens, 4 layers, 4 heads, 128 features and 262,144 parameters. The checkpoint file must fit in 8 MiB.</p>
       <p>Step 0, when the run saved its starting weights, holds the starting state. Later full saves also work when they contain the training state required for the next update.
         If your save used Apple GPU or is over these limits, start a smaller CPU run.</p>
       <p><Link to={guideHref("docs/inspect-training-update.md")}>Capture a training step from the terminal</Link></p>

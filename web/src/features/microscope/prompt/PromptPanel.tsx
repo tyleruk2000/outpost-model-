@@ -298,10 +298,10 @@ export function PromptPanel(props: Props) {
     {props.recorded
       ? <p>Calculate the last retained position using the exact IDs that led to the recorded choice.</p>
       : <><p>What happened when this saved model read my text?</p>
-        <p>The tokeniser splits the input into pieces. Each piece has a vocabulary ID, and each occurrence has a position starting at 0.</p></>}
+        <p>The tokeniser splits the input into tokens. Each token has a vocabulary ID, and each occurrence has a position starting at 0.</p></>}
     <details>
-      <summary>How the model reads the pieces</summary>
-      <p>Each ID selects a learned lookup row. Attention mixes information across positions. The blocks update each piece's
+      <summary>How the model reads the tokens</summary>
+      <p>Each ID selects a learned lookup row. Attention mixes information across positions. The blocks update each token's
         activation, the temporary numbers for this input. The output projection then gives a score to every vocabulary ID.</p>
       <p>Training changes the saved weights used in these operations. A comparison uses the same input IDs in both saved models,
         so differences show how the two steps read this particular input.</p>

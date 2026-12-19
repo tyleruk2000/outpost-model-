@@ -9,7 +9,7 @@ import { countNumber } from "../../components/partNumbers";
 
 export const playbackPhases = [
   { label: "Input", title: "Read the retained input" },
-  { label: "Lookup", title: "Look up the input pieces" },
+  { label: "Lookup", title: "Look up the input tokens" },
   { label: "Layers and cache", title: "Run the model’s layers" },
   { label: "Scores and chances", title: "Turn scores into chances" },
   { label: "Draw", title: "Replay the recorded draw" },
@@ -44,18 +44,18 @@ function InputEvidence({ point, reply }: { point: RecordedChatPoint; reply: Repl
   const first = page * inputPageSize;
   const end = Math.min(first + inputPageSize, input?.ids.length ?? 0);
   return <>
-    <p>The model reads the formatted prompt and any pieces generated so far. Its finite window lets only the most recent IDs affect this choice.</p>
+    <p>The model reads the formatted prompt and any tokens generated so far. Its finite window lets only the most recent IDs affect this choice.</p>
     {input ? <>
       <p><strong>{formatCount(input.ids.length)} retained</strong> · {formatCount(input.first)} earlier positions outside the window</p>
       <IdStrip ids={input.ids} label="End of the recorded input window" />
       <details onToggle={event => setOpen(event.currentTarget.open)}><summary>Exact retained input IDs</summary>
         {open && <>
-          <p>Positions count from zero. The final position is where the model predicts the next piece.</p>
+          <p>Positions count from zero. The final position is where the model predicts the next token.</p>
           <ExactTable label="Exact retained input IDs" headers={["Position in input", "Position in window", "ID", "Source"]}>
             {input.ids.slice(first, end).map((id, offset) => {
               const position = first + offset;
               return <tr key={position}><td>{input.first + position}</td><td>{position}</td>
-                <td>{id}</td><td>{input.first + position < (reply.promptIds?.length ?? 0) ? "Formatted prompt" : "Earlier reply piece"}</td></tr>;
+                <td>{id}</td><td>{input.first + position < (reply.promptIds?.length ?? 0) ? "Formatted prompt" : "Earlier reply token"}</td></tr>;
             })}
           </ExactTable>
           {input.ids.length > inputPageSize && <div className="reply-playback__controls">
@@ -90,7 +90,7 @@ function LayerEvidence({ point, native }: { point: RecordedChatPoint; native: bo
   const total = computed_positions + reused_positions;
   return <>
     {native ? <>
-      <p>Attention combines information across the input. The layers pass the resulting numbers forward so the model can score every possible next piece.</p>
+      <p>Attention combines information across the input. The layers pass the resulting numbers forward so the model can score every possible next token.</p>
       <p>Where this step can use the key-value cache, the model reuses saved attention keys and values for earlier positions.</p>
     </> : <p>The record may give work counters. The model’s layer calculation is unavailable from these counters.</p>}
     {hasCounts ? <>
@@ -156,7 +156,7 @@ function ScoreEvidence({ point, native }: { point: RecordedChatPoint; native: bo
     <p>{native ? "Each bar uses a 0–100% scale over the full vocabulary. The candidate scores and chances were rounded in the stream."
       : "Each bar uses a 0–100% scale. The table shows the stored candidate values."} The recorded candidate list has {formatCount(candidates.length)} IDs.</p>
     <details><summary>Exact recorded candidate values</summary>
-      <ExactTable label="Recorded candidate scores and chances" headers={["Candidate", "Piece", "Raw score", "Chance before settings", "Chance after settings"]}>
+      <ExactTable label="Recorded candidate scores and chances" headers={["Candidate", "Token", "Raw score", "Chance before settings", "Chance after settings"]}>
         {candidates.map((candidate, index) => <tr key={index}><th scope="row">ID {candidate.id}{candidate.id === event.token.id && " · chosen"}</th>
           <td><code>{exactText(candidate.text)}</code></td><td>{numberText(candidate.logit)}</td><td>—</td><td>{numberText(candidate.prob)}</td></tr>)}
         <tr><th scope="row">Outside the candidate list</th><td>—</td><td>—</td>
@@ -174,7 +174,7 @@ function AppendEvidence({ point, imported }: { point: RecordedChatPoint; importe
   const { event } = point;
   return <>
     <p>The chosen ID is added to the sequence so a later decision can read it.</p>
-    <div className="reply-playback__flow"><strong>Chosen ID {event.token.id}</strong><span aria-hidden="true">→</span><strong><code>{exactText(event.token.text)}</code> as one piece</strong></div>
+    <div className="reply-playback__flow"><strong>Chosen ID {event.token.id}</strong><span aria-hidden="true">→</span><strong><code>{exactText(event.token.text)}</code> as one token</strong></div>
     {event.reply_prefix !== undefined ? <>
       <p>{imported ? "Cumulative reply text supplied by the file" : "Reply text decoded by the server at this step"}</p>
       <pre aria-label="Recorded reply prefix">{event.reply_prefix}</pre>
@@ -185,8 +185,8 @@ function AppendEvidence({ point, imported }: { point: RecordedChatPoint; importe
 
 function NextEvidence({ point, reply }: { point: RecordedChatPoint; reply: Reply }) {
   const next = reply.steps[point.event.index + 1];
-  if (!next) return <p>{point.replyStatus === "stopped" ? "You stopped this reply after this piece."
-    : point.replyStatus === "failed" ? "The stream failed after this recorded piece."
+  if (!next) return <p>{point.replyStatus === "stopped" ? "You stopped this reply after this token."
+    : point.replyStatus === "failed" ? "The stream failed after this recorded token."
       : point.stopReason === "newline" ? "A new line ended the reply."
         : point.stopReason === "token_limit" ? "The reply reached its token limit." : "There is no later recorded decision."}</p>;
   const input = recordedWindow(reply, next.index);

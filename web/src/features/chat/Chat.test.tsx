@@ -165,7 +165,7 @@ function playbackReply(init: RequestInit | undefined, native = true) {
 
 async function openPlayback() {
   renderAt(`/chat?run=${NEW}&step=200`, true);
-  await say("Save these actual pieces");
+  await say("Save these actual tokens");
   await userEvent.click(await screen.findByRole("button", { name: "Explain this reply" }));
   await userEvent.click(screen.getByRole("button", { name: "Play back this reply" }));
   return within(await screen.findByRole("region", { name: "Reply playback" }));
@@ -210,7 +210,7 @@ it("plays only recorded phases, pauses on manual selection and keeps the selecte
   }
   expect(getChatHandoff()?.point.window?.ids).toEqual([9, 195]);
   const key = getChatHandoff()?.key;
-  await userEvent.click(screen.getByRole("link", { name: "Open this piece in the model microscope" }));
+  await userEvent.click(screen.getByRole("link", { name: "Open this token in the model microscope" }));
   await userEvent.click(await screen.findByRole("button", { name: "Browser Back" }));
   expect(await screen.findByRole("region", { name: "Reply playback" })).toBeVisible();
   expect(getChatHandoff()?.key).toBe(key);
@@ -1099,7 +1099,7 @@ it("moves focus to the explanation as it opens and never takes a focus the perso
   expect(within(view).getByRole("heading", { name: "Inside this reply" })).toHaveFocus();
 });
 
-it("names the last input piece and says which characters became the unknown token", async () => {
+it("names the last input token and says which characters became the unknown token", async () => {
   fakeFetch(routes({
     "/api/tokenisers/cccccccccccc": { body: { id: "cccccccccccc", type: "char", dataset_id: DATASET, vocab_size: 5,
       status: "ready", created_at: "2026-12-01T00:00:00Z", error: null } },
@@ -1120,7 +1120,7 @@ it("names the last input piece and says which characters became the unknown toke
     'The tokeniser’s training text never contained "Y", "o", "u", ":", "M", "d", "e" or "l"');
 });
 
-it("names a known last input piece as other screens do", async () => {
+it("names a known last input token as other screens do", async () => {
   fakeFetch(routes({
     "/api/tokenisers/cccccccccccc": { body: { id: "cccccccccccc", type: "char", dataset_id: DATASET, vocab_size: 5,
       status: "ready", created_at: "2026-12-01T00:00:00Z", error: null } },
@@ -1139,7 +1139,7 @@ it("names a known last input piece as other screens do", async () => {
   await waitFor(() => expect(within(view).getByLabelText("Last retained token id")).toHaveTextContent("Last input id 4: line break"));
 });
 
-it("says a word tokeniser's ID 0 stands for pieces outside its vocabulary, not text it never read", async () => {
+it("says a word tokeniser's ID 0 stands for tokens outside its vocabulary, not text it never read", async () => {
   fakeFetch(routes({
     "/api/tokenisers/cccccccccccc": { body: { id: "cccccccccccc", type: "word", dataset_id: DATASET, vocab_size: 4,
       status: "ready", created_at: "2026-12-01T00:00:00Z", error: null } },
@@ -1156,7 +1156,7 @@ it("says a word tokeniser's ID 0 stands for pieces outside its vocabulary, not t
   await userEvent.click(await screen.findByRole("button", { name: "Explain this reply" }));
   const view = screen.getByRole("region", { name: "Inside this reply" });
   const note = await within(view).findByText(/2 of these 5 IDs are 0, the unknown token/);
-  expect(note).toHaveTextContent("Each piece outside the tokeniser’s vocabulary becomes ID 0");
+  expect(note).toHaveTextContent("Each token outside the tokeniser’s vocabulary becomes ID 0");
   expect(note).not.toHaveTextContent("never contained");
 });
 
@@ -1305,7 +1305,7 @@ it("runs only one immutable pair on keyboard submit and checks first choices by 
   positive.send({ done: true, text: "Actual reply", ids: [137], total_ms: 1, stop_reason: "token_limit" });
   positive.close();
 
-  expect(await experimentRegion().findByText("Different first pieces")).toBeVisible();
+  expect(await experimentRegion().findByText("Different first tokens")).toBeVisible();
   expect(experimentCard(1).getByText("Ended at a newline.")).toBeVisible();
   expect(experimentCard(1).getByText("No text before the newline.")).toBeVisible();
   expect(experimentCard(1).getByText("ID 95")).toBeVisible();
@@ -1313,7 +1313,7 @@ it("runs only one immutable pair on keyboard submit and checks first choices by 
   expect(experimentCard(2).getByText("Reached the reply limit.")).toBeVisible();
   expect(experimentCard(2).getByText("Actual reply")).toBeVisible();
   expect(experimentCard(2).getByText("ID 137")).toBeVisible();
-  const bytePieceNote = /A piece can contain only part of a character/;
+  const bytePieceNote = /A token can contain only part of a character/;
   expect(experimentCard(2).getByText(bytePieceNote)).toBeVisible();
   expect(experimentCard(1).queryByText(bytePieceNote)).toBeNull();
   expect(experimentCard(2).getByText("20.0%")).toBeVisible();
@@ -1326,7 +1326,7 @@ it("runs only one immutable pair on keyboard submit and checks first choices by 
   expect(inspection).toBeUndefined();
   await userEvent.click(within(path).getByRole("button", { name: "Calculate this token’s path" }));
   await waitFor(() => expect(inspection).toEqual({ run_id: NEW, step: 200, revision: EXPERIMENT_REVISION, ids: EXPERIMENT_IDS.slice(-2) }));
-  await userEvent.click(within(path).getByRole("button", { name: "Open this piece in Explore" }));
+  await userEvent.click(within(path).getByRole("button", { name: "Open this token in Explore" }));
   expect(await screen.findByText("Explore opened")).toBeVisible();
   // The Inspect hand-off sends the ids in the explicit local request. A link
   // uses the existing opaque key, with no message or ids on either URL.
@@ -1352,8 +1352,8 @@ it("keeps the first arm's failure and compares its real first step with the seco
   });
   await userEvent.type(experimentMessage(), "The birds");
   await userEvent.click(runExperiment());
-  expect(await experimentRegion().findByText("Same first piece")).toBeVisible();
-  expect(experimentRegion().getByText(/A later recorded piece differs/)).toBeVisible();
+  expect(await experimentRegion().findByText("Same first token")).toBeVisible();
+  expect(experimentRegion().getByText(/A later recorded token differs/)).toBeVisible();
   expect(experimentCard(1).getByText("The reply ended before the server finished it.")).toBeVisible();
   expect(experimentCard(1).getByText("Stream failed.")).toBeVisible();
   expect(experimentCard(1).getByText("ID 82")).toBeVisible();
@@ -1382,7 +1382,7 @@ it("keeps individual records when comparison evidence is missing or disagrees", 
   expect(await experimentRegion().findByText("Comparison unavailable")).toBeVisible();
   expect(experimentCard(2).getByText("ID 83")).toBeVisible();
   expect(experimentCard(2).getByText("Seed 0 (requested)")).toBeVisible();
-  expect(experimentCard(2).getByText("24 new pieces (requested)")).toBeVisible();
+  expect(experimentCard(2).getByText("24 new tokens (requested)")).toBeVisible();
   expect(experimentCard(2).queryByText(/%$/)).not.toBeInTheDocument();
   await userEvent.click(experimentCard(2).getByRole("button", { name: "Explain this reply" }));
   expect(experimentRegion().getByText(/verified internal calculation is unavailable/)).toBeVisible();
@@ -1419,7 +1419,7 @@ it("keeps a stopped arm's first decision, skips the waiting arm and starts a fre
   fireEvent.change(experimentMessage(), { target: { value: "New input" } });
   expect(experimentCard(1).getByText("ID 88")).toBeVisible();
   await userEvent.click(runExperiment());
-  expect(await experimentRegion().findByText("Same first piece")).toBeVisible();
+  expect(await experimentRegion().findByText("Same first token")).toBeVisible();
   expect(experimentRegion().queryByText("ID 88")).toBeNull();
   expect(requests.map(body => [body.messages[0]?.text, body.temperature])).toEqual([["Old input", 0], ["New input", 0], ["New input", 1]]);
 });
@@ -1477,7 +1477,7 @@ it("ignores late streams after Stop, private permission revocation, checkpoint c
   expect(requests).toHaveLength(4);
 });
 
-it("hands the selected private piece over on an opaque address and restores it on Back", async () => {
+it("hands the selected private token over on an opaque address and restores it on Back", async () => {
   const privateRun = run(NEW, { config: { trained_on: { dataset_id: DATASET, dataset_name: "Travel diary", dataset_private: true } } });
   const requests: ChatRequest[] = [];
   const stream = liveStream();
@@ -1507,7 +1507,7 @@ it("hands the selected private piece over on an opaque address and restores it o
     expect(within(view).getByRole("link", { name: "Guide to this Chat decision" }))
       .toHaveAttribute("href", "/guides/follow-a-chat-decision");
     await userEvent.click(within(view).getByRole("button", { name: "Next token" }));
-    const invoke = within(view).getByRole("button", { name: "Open this piece in the model microscope" });
+    const invoke = within(view).getByRole("button", { name: "Open this token in the model microscope" });
     invoke.focus();
     await userEvent.keyboard("{Enter}");
     // The reply is still being written, so the page asks first; the answer is given by keyboard.
@@ -1528,7 +1528,7 @@ it("hands the selected private piece over on an opaque address and restores it o
     expect(address.searchParams.get("reply")).toBe(receiptAtAbort);
     expect(screen.getByText("Reply 1 · token 2")).toBeVisible();
     expect(screen.getByLabelText("Exact original message")).toHaveTextContent("authored diary message");
-    expect(screen.getByRole("link", { name: "Open this piece in the model microscope" })).toHaveFocus();
+    expect(screen.getByRole("link", { name: "Open this token in the model microscope" })).toHaveFocus();
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
     expect(screen.getByText(/Stopped after 2 tokens/)).toBeInTheDocument();
     expect(requests).toHaveLength(1);
@@ -1558,7 +1558,7 @@ it("leaves the ordinary history entry and ongoing reply intact when the handoff 
     stream.send(firstDecision("a", 6));
   });
   await userEvent.click(await screen.findByRole("button", { name: "Explain this reply" }));
-  fireEvent.click(screen.getByRole("button", { name: "Open this piece in the model microscope" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open this token in the model microscope" }));
   fireEvent.click(screen.getByRole("button", { name: "Stop the reply and open" }));
   expect(screen.getByRole("alert")).toHaveTextContent("This conversation is too large to keep");
   expect(screen.getByTestId("chat-location")).toHaveTextContent("/chat?run=" + NEW + "&step=200");
@@ -1596,7 +1596,7 @@ it("keeps the server's last full UTF-8 decode after Stop and in the saved decisi
     await userEvent.click(screen.getByRole("button", { name: "Explain this reply" }));
     const region = screen.getByRole("region", { name: "Inside this reply" });
     expect(within(region).getByLabelText("Exact reply text").textContent).toBe("é ");
-    await userEvent.click(within(region).getByRole("button", { name: "Open this piece in Explore" }));
+    await userEvent.click(within(region).getByRole("button", { name: "Open this token in Explore" }));
     expect(getChatHandoff()?.point).toMatchObject({ replyText: "é ", canonicalPrefix: true });
     const address = new URL(screen.getByTestId("chat-location").textContent!, "http://localhost");
     expect(address.pathname).toBe("/explore");
@@ -1629,7 +1629,7 @@ it("keeps the live conversation on screen while the destination's code loads, an
     await say("Open me elsewhere");
     await userEvent.click(await screen.findByRole("button", { name: "Explain this reply" }));
     const region = screen.getByRole("region", { name: "Inside this reply" });
-    await userEvent.click(within(region).getByRole("button", { name: "Open this piece in Explore" }));
+    await userEvent.click(within(region).getByRole("button", { name: "Open this token in Explore" }));
     await waitFor(() => expect(router.state.navigation.location?.pathname).toBe("/explore"));
     expect(router.state.location.search).toContain("reply=");
     expect(screen.queryByRole("heading", { name: "Recorded reply" })).toBeNull();
@@ -1704,7 +1704,7 @@ it("reads an imported file locally, then asks for separate consent to calculate 
   await user.click(playback.getByRole("checkbox", { name: "Manual mode" }));
   expect(playback.getByRole("button", { name: "Play" })).toBeDisabled();
   await user.click(playback.getByRole("button", { name: "Next phase" }));
-  expect(playback.getByRole("heading", { name: "Look up the input pieces" })).toBeVisible();
+  expect(playback.getByRole("heading", { name: "Look up the input tokens" })).toBeVisible();
   await user.click(playback.getByRole("button", { name: "Scores and chances" }));
   expect(playback.getByText("Some or all of these chances are unavailable in this record.")).toBeVisible();
   await user.click(playback.getByRole("button", { name: "Append" }));

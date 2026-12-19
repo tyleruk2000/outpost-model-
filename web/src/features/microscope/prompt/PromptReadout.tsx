@@ -79,15 +79,15 @@ function WorkedChance({ observation }: { observation: PromptObservation }) {
   const power = (value: number) => shift ? <>e<sup>{compact(value)} − {compact(shift)}</sup></> : <>e<sup>{compact(value)}</sup></>;
   return <div className="prompt-worked">
     <h4>Worked example with these numbers</h4>
-    <p>{next ? <>In your text the piece after position {position} is {piece} (ID {id}).</>
-      : <>Position {position} is the last one, so there is no real next piece here. Take the highest-scoring ID, {piece} (ID {id}).</>}
+    <p>{next ? <>In your text the token after position {position} is {piece} (ID {id}).</>
+      : <>Position {position} is the last one, so there is no real next token here. Take the highest-scoring ID, {piece} (ID {id}).</>}
       {" "}Its score (logit) is {compact(logits[id]!)}. Softmax turns every score into a chance: raise e to the score, then divide
       {" "}by the same for all {logits.length} IDs added up.</p>
     <p className="prompt-worked__sum">{power(logits[id]!)} = {compact(raised)} · total over all IDs = {compact(total)} ·
       {" "}{compact(raised)} ÷ {compact(total)} = {mass(raised / total)}</p>
     {shift > 0 && <p>The largest score is taken away from every score first, which keeps the numbers small and leaves each chance the same.</p>}
-    <p>{next ? "Cross-entropy, the loss training uses, scores this guess" : "If it were the real next piece, cross-entropy, the loss training uses, would score the guess"}
-      {" "}as −ln({compact(chance)}) = <strong>{compact(-Math.log(chance))}</strong> nats of loss. A higher chance on the real next piece gives a smaller loss;
+    <p>{next ? "Cross-entropy, the loss training uses, scores this guess" : "If it were the real next token, cross-entropy, the loss training uses, would score the guess"}
+      {" "}as −ln({compact(chance)}) = <strong>{compact(-Math.log(chance))}</strong> nats of loss. A higher chance on the real next token gives a smaller loss;
       {" "}a chance of 1 would give 0.</p>
   </div>;
 }
@@ -102,8 +102,8 @@ function Predictions({ observation }: { observation: PromptObservation }) {
   const maximum = Math.max(...candidates.ids.map(id => Math.max(a.probabilities[id]!, b?.probabilities[id] ?? 0))) || 1;
   return <section className="prompt-evidence" aria-labelledby={title}>
     <h3 id={title}>Scores and chances</h3>
-    <p>The output projection gives one score for each of the {a.logits.length} vocabulary pieces.
-      Softmax turns the whole row into probabilities for the next piece. Generation makes a choice in a separate action.</p>
+    <p>The output projection gives one score for each of the {a.logits.length} vocabulary tokens.
+      Softmax turns the whole row into probabilities for the next token. Generation makes a choice in a separate action.</p>
     {!observation.primary.source.architecture.use_causal_mask && observation.input.position < observation.input.ids.length - 1 &&
       <p>With the mask off, these scores can use later positions in this input.</p>}
     <p>A full bar represents {mass(maximum)}, the largest shown probability.</p>
@@ -226,7 +226,7 @@ function AttentionArm({ data, label, query, pieces, highlight, onCell, onKey }: 
     <details>
       <summary>Read the exact attention row</summary>
       <ExactRows key={`${query}-${Math.floor((highlight ?? 0) / pageSize)}`} selected={highlight} choose={onKey} label={`${label} exact attention row for query ${query}`}
-        columns={["Key position", "Piece", "ID", "Weight", "Mask"]}
+        columns={["Key position", "Token", "ID", "Weight", "Mask"]}
         rows={row.map((value, key) => [String(key), [visibleText(pieces[key]!.text), pieceKind(pieces[key]!)].filter(Boolean).join(" · "),
           String(pieces[key]!.id), exact(value), key < visible ? "Visible" : "Masked"])} />
     </details>
@@ -247,7 +247,7 @@ function Attention({ observation, query, onCell, selectedKey: key, setKey }: {
       {a.visible_counts ? " Each query can read itself and earlier positions." : " The mask is off. Queries can read later positions in this input."}</p>
     <p>The head uses the row as weights when mixing information from the available positions.
       Line width shows the same weight as the matrix cell. Dropout is inactive in this evaluation.</p>
-    <p>Testing whether a piece changes the final prediction takes a separate experiment.</p>
+    <p>Testing whether a token changes the final prediction takes a separate experiment.</p>
     <div className="prompt-pair">
       <AttentionArm data={a} label={b ? "A" : "Saved step"} query={query} pieces={observation.input.pieces}
         highlight={key} onCell={onCell} onKey={setKey} />
@@ -349,7 +349,7 @@ export function PromptReadout({ observation, selected, onSelection, recalculate,
       {input.inspector_crop > 0 && ` The requested suffix dropped ${input.inspector_crop} tokens.`}</p>
     <p>Selected position {query} · input position {input.first + query} · ID {input.ids[query]}.</p>
     <TokenStrip tokens={input.pieces} selected={query} {...strip}
-      onSelect={attention ? q => select(q, key) : undefined} explain="microscope.prompt.query" label="Retained input pieces" />
+      onSelect={attention ? q => select(q, key) : undefined} explain="microscope.prompt.query" label="Retained input tokens" />
     {query !== input.position ? <><p>The lookup was calculated for position {input.position}.</p>
       {recalculate && <Explained action="microscope.prompt.recalculate">
         {control => <button {...control} className="button button--small" type="button" onClick={() => recalculate(query)}>{`Calculate position ${query} using these IDs`}</button>}

@@ -72,11 +72,11 @@ export function StageConnections({ stage, manifest, positions }: { stage: StageI
   const scores = `${vocab} scores per position`;
   const connections: Record<StageId, [string, string, string]> = {
     text: ["Dataset sources", "Training and validation text", "The tokeniser reads each split"],
-    tokeniser: ["Text and frozen vocabulary", "One vocabulary ID per piece", "Token IDs select lookup rows"],
+    tokeniser: ["Text and frozen vocabulary", "One vocabulary ID per token", "Token IDs select lookup rows"],
     ids: [length, `One lookup index per position, in 0–${vocab - 1}`, "Embedding table"],
     embeddings: [`${length}, ${width} numbers per lookup row`, stream, "First transformer layer"],
     layers: [stream, `${width} updated features per position`, "Vocabulary scores via the output projection"],
-    predictions: [stream, scores, "Next-piece choice in generation, or loss in training"],
+    predictions: [stream, scores, "Next-token choice in generation, or loss in training"],
     loss: [`${scores} and one target ID per training position`, "One average loss across the training batch", "Backward pass"],
     gradients: ["A training loss and the operations used to calculate it", "One derivative for each participating parameter", "Optimiser"],
     update: ["Parameter values and gradients from training", `Updated weights in a model with ${formatCount(parameters)} parameters`, "Next forward pass"],

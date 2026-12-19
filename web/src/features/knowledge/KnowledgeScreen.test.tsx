@@ -834,7 +834,7 @@ it("reads MiniLM masks and multiplies saved coordinates for the chosen passage",
   expect(select).toHaveTextContent("384");
   expect(screen.getByText(/Coordinate 1 multiplies/)).toHaveTextContent("1 × -0.6 = -0.6");
   await user.click(screen.getByText("Passage WordPiece input"));
-  const mask = screen.getByRole("table", { name: "Passage stretch pieces and mask" });
+  const mask = screen.getByRole("table", { name: "Passage stretch tokens and mask" });
   expect(within(mask).getByRole("row", { name: /3 \[PAD\] 0 0/ })).toBeVisible();
   await user.selectOptions(select, within(select).getByRole("option", { name: /^2$/ }));
   expect(screen.getByText(/Coordinate 2 multiplies/)).toHaveTextContent("0 × 0.8 = 0");

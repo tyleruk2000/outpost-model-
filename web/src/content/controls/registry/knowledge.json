@@ -306,7 +306,7 @@
    "choices": [
     [
      "A stretch",
-     "Lists its pieces, IDs and attention mask, and its mean at the chosen coordinate."
+     "Lists its tokens, IDs and attention mask, and its mean at the chosen coordinate."
     ]
    ],
    "defaultValue": "Stretch 1",
@@ -323,7 +323,7 @@
    "choices": [
     [
      "A stretch",
-     "Lists its pieces, IDs and attention mask, and its mean at the chosen coordinate."
+     "Lists its tokens, IDs and attention mask, and its mean at the chosen coordinate."
     ]
    ],
    "defaultValue": "Stretch 1",
