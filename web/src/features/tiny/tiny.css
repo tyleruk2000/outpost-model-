@@ -310,7 +310,7 @@
 }
 
 .tiny-story-steps {list-style:none; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap:var(--space-3);}
-.tiny-story-steps li {display:grid; gap:var(--space-2); border:var(--line-width) solid var(--line-1); border-block-start:var(--focus-width) solid var(--diagram-input); border-radius:var(--radius-md); padding:var(--space-3); background:var(--diagram-input-wash); min-width:0;}
+.tiny-story-steps li {display:grid; align-content:start; gap:var(--space-2); border:var(--line-width) solid var(--line-1); border-block-start:var(--focus-width) solid var(--diagram-input); border-radius:var(--radius-md); padding:var(--space-3); background:var(--diagram-input-wash); min-width:0;}
 .tiny-story-steps li:nth-child(n+4) {border-color:var(--diagram-operation); background:var(--diagram-operation-wash);}
 .tiny-story-steps li:last-child {border-color:var(--diagram-output); background:var(--diagram-output-wash);}
 .tiny-story-steps li > span {font-size:var(--text-lg); overflow-wrap:anywhere;}

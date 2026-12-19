@@ -34,6 +34,18 @@ it("follows the actual target and guesses without treating a changed cell as the
   expect(story).toHaveTextContent('0.11');
 });
 
+it("names a space, a line break and the unknown piece in words in the story, where a symbol would be too small to read", () => {
+  const spaced: Trace = { ...trace, inputs: [0, 1, 2], targets: [1, 2, 3], vocabulary: ["�", "\n", " ", "a"],
+    forward: { probabilities: { shape: [1, 3, 4], values: [0.7, 0.1, 0.1, 0.1, 0.1, 0.1, 0.6, 0.2, 0.25, 0.25, 0.25, 0.25] } },
+    after_probabilities: undefined };
+  renderWithApp(<LearningStory trace={spaced} position={1} />);
+  const steps = within(screen.getByRole("region", { name: "What happened in this learning step" })).getAllByRole("listitem");
+  expect(steps[0]).toHaveTextContent(/unknown piece.*line break/);
+  expect(steps[1]).toHaveTextContent(/space/);
+  expect(steps[1]).not.toHaveTextContent("␠");
+  expect(steps[2]).toHaveTextContent(/Highest-scored piece: space/);
+});
+
 it("opens a QKV cell as actual input times pre-update weights and bias", () => {
   const result=projectionCalculation(trace, "queries_keys_values", 0, 0)!;
   expect(result.products).toEqual([6, -4]);

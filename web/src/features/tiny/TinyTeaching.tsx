@@ -7,6 +7,15 @@ import { partNumber } from "../../components/partNumbers";
 
 export const percentage = (value: number) => new Intl.NumberFormat("en-GB", { style: "percent", maximumFractionDigits: 2 }).format(value);
 
+/** A piece in words for the story's large text, where ␠ draws as two tiny letters. */
+function pieceWords(vocabulary: string[], id: number) {
+  const text = vocabulary[id];
+  if (text === " ") return "space";
+  if (text === "\n") return "line break";
+  if (text === "�") return "unknown piece";
+  return tokenText(vocabulary, id);
+}
+
 export function LearningStory({ trace, position }: { trace: Trace; position: number }) {
   if (!trace.inputs || !trace.targets || !trace.forward) return <section className="tiny-example" aria-label="What happened in this learning step">
     <h4>{trace.step === 0 ? "A model exists before it has learned" : "A saved model, without a recorded lesson"}</h4>
@@ -28,9 +37,9 @@ export function LearningStory({ trace, position }: { trace: Trace; position: num
     <h4>What did the model practise, and what changed?</h4>
     <p>We follow position {partNumber(position)}. The answer comes from the next piece of the original text. Choose a different input position in Training example to follow that prediction.</p>
     <ol className="tiny-story-steps">
-      <li><strong>1 · Read the text so far</strong><span>{trace.inputs.slice(0, position + 1).map((id, i) => <code key={i}>{tokenText(trace.vocabulary ?? [], id)} </code>)}</span><small>Later pieces are hidden from this prediction.</small></li>
-      <li><strong>2 · Expected next piece</strong><span>{tokenText(trace.vocabulary ?? [], target)}</span><small>Token ID {target}. This is the answer supplied by the dataset.</small></li>
-      <li><strong>3 · Guess before learning</strong><span>{before === undefined ? "Not recorded" : percentage(before)}</span><small>Probability assigned to that correct next piece. {highest !== undefined && <>Highest-scored piece: {tokenText(trace.vocabulary ?? [], highest)} ({percentage(choices[highest]!)}). This is a prediction ranking, not a sampled reply.</>}</small></li>
+      <li><strong>1 · Read the text so far</strong><span>{trace.inputs.slice(0, position + 1).map((id, i) => <code key={i}>{pieceWords(trace.vocabulary ?? [], id)} </code>)}</span><small>Later pieces are hidden from this prediction.</small></li>
+      <li><strong>2 · Expected next piece</strong><span>{pieceWords(trace.vocabulary ?? [], target)}</span><small>Token ID {target}. This is the answer supplied by the dataset.</small></li>
+      <li><strong>3 · Guess before learning</strong><span>{before === undefined ? "Not recorded" : percentage(before)}</span><small>Probability assigned to that correct next piece. {highest !== undefined && <>Highest-scored piece: {pieceWords(trace.vocabulary ?? [], highest)} ({percentage(choices[highest]!)}). This is a prediction ranking, not a sampled reply.</>}</small></li>
       <li><strong>4 · Measure the error</strong>
         <span>Position {partNumber(position)} loss {positionLoss === undefined ? "unavailable" : `${rounded(positionLoss)} nats`}</span>
         {trace.loss !== undefined && <span>Batch mean {rounded(trace.loss)} nats over all {trace.targets.length} input {trace.targets.length === 1 ? "position" : "positions"}</span>}
