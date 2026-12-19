@@ -102,6 +102,16 @@ describe("the teaching text", () => {
     expect(excerptContexts.dataset_split.next).toMatch(/disk|files/);
   });
 
+  it("draws the timeline's own transformation, not a second copy of the attention diagram on the same page", async () => {
+    const timeline = (await loadExplain("timeline")).context!;
+    const attention = (await loadExplain("attention")).context!;
+    for (const field of ["trigger", "input", "operation", "output", "next"] as const) {
+      expect(timeline[field], field).not.toBe(attention[field]);
+    }
+    expect(timeline.input).toMatch(/saved steps/);
+    expect(timeline.output).toMatch(/each saved step/);
+  });
+
   it("has a title and a body for every topic, in the file its group names", async () => {
     expect(new Set(allTopics).size).toBe(allTopics.length);
     for (const topic of allTopics) {
