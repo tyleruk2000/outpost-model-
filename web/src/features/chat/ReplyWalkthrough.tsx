@@ -17,13 +17,16 @@ import { OriginalReplyText } from "./OriginalReplyText";
 import "./ReplyWalkthrough.css";
 import { countNumber } from "../../components/partNumbers";
 import { tokeniserQuery, vocabQuery } from "../tokenisers/queries";
+import { pieceName } from "../learning/TrainingExample";
 
 /**
- * The last input piece by name, and the IDs that are the unknown token. A character or
- * word tokeniser gives ID 0 to anything its training text never contained
- * (`tokenisers/char.py`, `word.py`): Chat's own "You:" and "Model:" labels can be such
- * text. Read from the run's saved tokeniser; while it loads, or if it cannot be read,
- * only the ID is shown.
+ * The last input piece by name, and the IDs that are the unknown token. A character
+ * tokeniser gives ID 0 to any character its training text never contained
+ * (`tokenisers/char.py`): Chat's own "You:" and "Model:" labels can be such text. A
+ * word tokeniser gives it to every piece outside its bounded vocabulary, including
+ * rarer words its training text did contain (`word.py`). A byte-pair tokeniser has no
+ * unknown token. Read from the run's saved tokeniser; while it loads, or if it cannot
+ * be read, only the ID is shown.
  */
 function InputPieces({ ids, prompt, tokeniserId }: { ids: readonly number[]; prompt: string | undefined; tokeniserId?: string }) {
   const tokeniser = useQuery({ ...tokeniserQuery(tokeniserId ?? ""), enabled: !!tokeniserId });
@@ -33,16 +36,18 @@ function InputPieces({ ids, prompt, tokeniserId }: { ids: readonly number[]; pro
   const hasUnknown = ready && (type === "char" || type === "word");
   const last = ids.at(-1);
   const piece = vocab.data?.find(token => token.id === last)?.text;
-  const named = hasUnknown && last === 0 ? ", the unknown token" : piece !== undefined ? <>, the piece <code>{spokenText(piece)}</code></> : null;
+  const named = last === undefined ? null : hasUnknown && last === 0 ? `: ${pieceName({ id: 0, text: "", kind: "unknown" })}`
+    : piece !== undefined ? `: ${pieceName({ id: last, text: piece })}` : null;
   const zeros = hasUnknown ? ids.filter(id => id === 0).length : 0;
   const known = new Set(vocab.data?.map(token => token.text));
   const missing = type === "char" && vocab.data && prompt ? [...new Set(prompt)].filter(character => !known.has(character)) : [];
-  const quoted = missing.map(character => spokenText(character));
+  const quoted = missing.map(character => pieceName({ id: 0, text: character }));
   const list = quoted.length > 1 ? `${quoted.slice(0, -1).join(", ")} or ${quoted.at(-1)}` : quoted[0];
   return <>
     <span className="reply-path__value" aria-label="Last retained token id">Last input id {last}{named}</span>
     {zeros > 0 && <p>{formatCount(zeros)} of these {formatCount(ids.length)} IDs are 0, the unknown token.
       {" "}{list ? `The tokeniser’s training text never contained ${list}, so each becomes ID 0, and to the model they all read the same.`
+        : type === "word" ? "Each piece outside the tokeniser’s vocabulary becomes ID 0, and to the model they all read the same."
         : "Each piece its training text never contained becomes ID 0, and to the model they all read the same."}</p>}
   </>;
 }
