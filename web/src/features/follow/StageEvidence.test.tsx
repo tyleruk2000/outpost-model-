@@ -9,6 +9,7 @@ import { ArithmeticReadout } from "./ArithmeticReadout";
 import { expectEveryControlExplained } from "../../test/explained";
 import { PredictionChange } from "./PredictionReadout";
 import { StageEvidence } from "./StageEvidence";
+import { StagePayloadFlow } from "./StagePayloadFlow";
 import type { Lesson } from "./session";
 
 const tokeniser = { id: "dictionary", type: "char", sha256: "saved-digest" } as const;
@@ -278,4 +279,40 @@ it("waits and reads the vocabulary again while it is refused as busy, and says w
   fakeFetch({ [vocabularyUrl]: { status: 500, body: { error: { code: "internal", message: "Failed.", hint: null } } } });
   render(evidence({ ...lesson, stage: 10, position: 1, capture: lastPositionCapture(2) }));
   expect(await screen.findByText(/vocabulary could not be read/)).toBeVisible();
+});
+
+function flow(value: Lesson) {
+  const { unmount } = render(<StagePayloadFlow lesson={value} datasetName="Review hen story" />);
+  const figure = screen.getByRole("figure", { name: "Your example at this stage: what goes in and what comes out" });
+  const [input, operation, output] = within(figure).getAllByRole("listitem").map(item => item.textContent ?? "");
+  unmount();
+  return { input: input!, operation: operation!, output: output! };
+}
+
+it("carries the selected example's own pieces and IDs through the early stages", () => {
+  const dataset = { id: "29cdd6428fcb", current_fingerprint: null, recorded_fingerprint: "f", current_text_sha256: "t",
+    recorded_text_sha256: "t", split_text_match: true, stream_ids_sha256: null };
+  const first = flow({ ...lesson, stage: 0, targets: { ...lesson.targets, dataset } });
+  expect(first.input).toContain("“Review hen story” (29cdd6)");
+  expect(first.output).toContain("“a␣a”, 4 tokens into the training split");
+  expect(flow({ ...lesson, stage: 1 }).output).toContain("Training split of 10 tokens; this window starts 4 tokens in");
+  expect(flow({ ...lesson, stage: 2 }).output).toContain("5 entries; this window uses 2 of them");
+  const ids = flow({ ...lesson, stage: 3 });
+  expect(ids.input).toContain("“a” space “a”");
+  expect(ids.output).toContain("1, 2, 1 (3 IDs)");
+  expect(flow({ ...lesson, stage: 4 }).output).toContain("2 questions; position 0: ID 1 (“a”) → expected ID 2 (space)");
+  expect(flow({ ...lesson, stage: 5 }).output).toContain("1,928 parameters, saved at step 0");
+});
+
+it("shows the calculated numbers once they exist, and before that the action that fills them in", () => {
+  expect(flow({ ...lesson, stage: 6 }).output).toContain("Calculate this prediction or capture an update to read it.");
+  expect(flow({ ...lesson, stage: 6, prompt: promptAt(0) }).output).toContain("8 numbers: 0.125, -0.75, 0, …");
+  expect(flow({ ...lesson, stage: 7, prompt: promptAt(0) }).output).toContain("Sum: 0.375, 0.5, 0, …");
+  expect(flow({ ...lesson, stage: 11, prompt: promptAt(0) }).output).toContain("Expected ID 2 (space): 4.0%; most likely ID 4: 82.7%");
+  expect(flow({ ...lesson, stage: 14 }).output).toContain("Capture one isolated update to record it.");
+  // The recorded loss at the followed position and the batch mean, from the capture.
+  const capture = lastPositionCapture(2, true);
+  expect(flow({ ...lesson, stage: 12, position: 1, capture }).output).toContain("4.2 nats here; batch mean 3.71 nats");
+  expect(flow({ ...lesson, stage: 14, position: 1, capture }).output).toContain("The same weight: 0.098");
+  expect(flow({ ...lesson, stage: 16, position: 1, capture }).output).toContain("Batch loss 3.71 → 3.65 nats");
 });
