@@ -421,6 +421,17 @@ button.pipeline__stage:hover {
   font-size: var(--text-sm);
 }
 
+.explain-tabs {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.explain-tabs__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .explore-panel__body {
   display: flex;
   flex-direction: column;
