@@ -7,7 +7,7 @@ import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { evidenceQuery, knowledgePath } from "./api";
 import { PromptEvidence } from "./PromptEvidence";
-import { armTitle, Developer, inputReachedRuntime, modelTitle, number, samplingTopKDefault, searchForInput, short, splitTitle, stateTitle, Table, Text, wallDuration } from "./Teaching";
+import { armTitle, Developer, inputReachedRuntime, passagesDidNotFit, modelTitle, number, samplingTopKDefault, searchForInput, short, splitTitle, stateTitle, Table, Text, wallDuration } from "./Teaching";
 import type { AnswerArm, ArmName, Comparison, Level, PromptArm, SearchReceipt, Snapshot } from "./types";
 
 function Baseline({ search, snapshot, onInspect }: {
@@ -231,6 +231,9 @@ export function Answers({ comparison, level, waiting, currentSearch, onInspect, 
       <p><strong>What to notice:</strong> each reply is the model’s own prediction, made one token at a time. Supplying passages changes
         what the model reads, not what it has learned, so compare each reply with the passage text under Search only.</p>
       {sameOutput && <p className="note">Both requests returned exactly the same text in this attempt.</p>}
+      {preview.window_policy_changed_from === "require_fit" && <p className="section__note">Context policy: Keep newest tokens when full
+        {preview.mode === "with_without" ? ", for both inputs" : ""}. Keep input through output, the default, could not fit this
+        model’s {preview.arms[0]?.context.capacity} tokens{passagesDidNotFit(preview) ? " with a chosen passage" : ""}, so the lab used it instead.</p>}
       <dl className="kb-stats">
         <div><dt>Input preview wall time</dt><dd>{wallDuration(comparison.measurements?.input_preview_wall_ms)}</dd></div>
       </dl>

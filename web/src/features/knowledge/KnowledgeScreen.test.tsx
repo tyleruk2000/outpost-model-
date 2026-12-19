@@ -207,6 +207,36 @@ it("lets a small lab GPT keep the newest tokens when the default policy cannot f
   expect(requestBody(previews()[1]?.[1])).not.toHaveProperty("allow_policy_fallback");
 });
 
+it("says the passages, not the question, did not fit when the input without passages had room for the reply", async () => {
+  const user = userEvent.setup();
+  const [rag] = preview.arms;
+  const bare = { ...rag!, name: "without_passages", included_chunk_ids: [], passage_windows: [], first_window_chunk_ids: [] };
+  const used = { ...preview, window_policy: "take_suffix", window_policy_changed_from: "require_fit",
+    arms: [{ ...bare, context: { ...rag!.context, capacity: 64, input_tokens: 40, output_budget: 16, window_policy: "take_suffix" } },
+      { ...rag!, context: { ...rag!.context, capacity: 64, input_tokens: 60, output_budget: 16, window_policy: "take_suffix" } }] };
+  mount({
+    ["POST " + base + "/models/pin"]: { body: { ...model, revision: digest, architecture: { block_size: 64 } } },
+    ["POST " + base + "/prompt-preview"]: { body: used },
+  }, "/knowledge/searches/" + ids.search);
+  await user.click(await screen.findByRole("button", { name: /Build model input stage/ }));
+  await user.selectOptions(await screen.findByLabelText("Answer model run"), model.run_id);
+  await user.selectOptions(screen.getByLabelText("Answer model saved step"), "0");
+  await user.click(button("Pin answer model"));
+  await user.click(button("Preview model input"));
+  const reviewed = await screen.findByRole("region", { name: "Reviewed model input" });
+  expect(reviewed).toHaveTextContent("Keep input through output could not fit: this model reads 64 tokens. The instructions, question, labels and reply fit, but no chosen passage fits with them.");
+  expect(reviewed).not.toHaveTextContent("fewer than the instructions");
+});
+
+it("says on a saved comparison when the lab kept the newest tokens because the default policy could not fit, and not otherwise", async () => {
+  const changed = { ...comparison, preview: { ...preview, window_policy: "take_suffix", window_policy_changed_from: "require_fit",
+    arms: preview.arms.map(arm => ({ ...arm, context: { ...arm.context, capacity: 64, window_policy: "take_suffix" } })) } };
+  mount({ [saved("comparisons", ids.comparison)]: { body: changed } }, "/knowledge/comparisons/" + ids.comparison);
+  const result = await screen.findByRole("region", { name: "Answer comparison" });
+  expect(within(result).getByText(/^Context policy:/)).toHaveTextContent(
+    "Context policy: Keep newest tokens when full, for both inputs. Keep input through output, the default, could not fit this model’s 64 tokens, so the lab used it instead.");
+});
+
 it("opens with the encoder chosen in Embeddings ready to pin under Find passages, and says what to prepare first", async () => {
   const user = userEvent.setup();
   const encoder = "b".repeat(12);
@@ -292,6 +322,8 @@ it("does not describe a cut when the whole input fits", async () => {
   mount({ [saved("comparisons", ids.comparison)]: { body: comparison } }, "/knowledge/comparisons/" + ids.comparison);
   const result = await screen.findByRole("region", { name: "Answer comparison" });
   expect(within(result).queryByText(/This model reads at most/)).not.toBeInTheDocument();
+  // An older or default-fitting comparison has no policy change to report.
+  expect(within(result).queryByText(/^Context policy:/)).not.toBeInTheDocument();
 });
 
 it("follows original ranks into the saved input and opens the exact arm that produced each answer", async () => {

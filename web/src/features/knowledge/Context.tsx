@@ -10,7 +10,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { knowledge } from "./api";
 import { ModelPicker } from "./ModelPicker";
 import { PromptEvidence } from "./PromptEvidence";
-import { Developer, modelTitle, samplingTopKDefault, short } from "./Teaching";
+import { Developer, modelTitle, passagesDidNotFit, samplingTopKDefault, short } from "./Teaching";
 import type { Generation, JobStatus, Level, Mode, Model, PromptPreview, PromptRequest, SearchReceipt, Snapshot, WindowPolicy } from "./types";
 
 const defaults = { output: "", temperature: "0", topK: "", seed: "0", context: "4096" };
@@ -261,8 +261,9 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
       {reviewed.output_lowered_from != null && <p className="note">The default for this model is {reviewed.output_lowered_from} new tokens (a quarter of its context, at most 256).
         At {reviewed.output_lowered_from} this experiment would pass the lab's limit of 600 million estimated multiply-adds, so the lab lowered it to {reviewed.generation.max_new_tokens}, which fits.
         Enter a New token budget to choose your own.</p>}
-      {reviewed.window_policy_changed_from === "require_fit" && <p className="note">Keep input through output could not fit: this model reads {reviewed.arms[0]?.context.capacity} tokens,
-        fewer than the instructions, question, labels and reply need. The lab used Keep newest tokens when full instead, so the earliest input tokens drop out of the window,
+      {reviewed.window_policy_changed_from === "require_fit" && <p className="note">Keep input through output could not fit: this model reads {reviewed.arms[0]?.context.capacity} tokens{passagesDidNotFit(reviewed) ?
+        ". The instructions, question, labels and reply fit, but no chosen passage fits with them." :
+        ", fewer than the instructions, question, labels and reply need."} The lab used Keep newest tokens when full instead, so the earliest input tokens drop out of the window,
         and the saved attempt records that policy. Choose a context policy yourself to have it used as chosen.</p>}
       <PromptEvidence key={reviewed.digest} preview={reviewed} level={level} inspected={inspected} search={search} onInspect={onInspect} />
     </section>}
