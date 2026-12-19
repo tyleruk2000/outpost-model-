@@ -87,7 +87,7 @@ function WordPieces({ stats, tokeniser }: { stats: DatasetStats; tokeniser: Toke
             <span className="counts-to-tokeniser__word">{word}</span>
             <span className="counts-to-tokeniser__count num">{formatCount(count)}×</span>
             <span className="counts-to-tokeniser__pieces">
-              {tokens ? <><TokenStrip tokens={tokens} label={`Pieces of ${word}`} />
+              {tokens ? <><TokenStrip tokens={tokens} label={`Tokens of ${word}`} />
                 <span className="counts-to-tokeniser__tally">{tokens.length} {tokens.length === 1 ? "token" : "tokens"}</span></> :
                 query.isError ? "Not cut" : <Loading label={`Cutting ${word}`} />}
             </span>

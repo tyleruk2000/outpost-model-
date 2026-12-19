@@ -197,7 +197,7 @@ export const writesCourse = {
               id: "vocabulary-size",
               title: "The size of the vocabulary",
               text: [
-                "The number of entries in the vocabulary is called V. Type an ID into the box to see which piece of your tokeniser's vocabulary it names.",
+                "The number of entries in the vocabulary is called V. Type an ID into the box to see which token in your tokeniser's vocabulary it names.",
               ],
               terms: [["V", "Vocabulary"]],
               widget: { kind: "vocab", start: 97 },

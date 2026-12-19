@@ -230,7 +230,7 @@ function PieceDetails({ tokeniser, dataset, sourceAvailable, pick, token: picked
       : <p className="section__note">{query !== null ? "The linked dataset is unavailable for text search." :
         !known ? (type === "word" ? "The unknown ID stands in for different tokens." : "The unknown ID stands in for different characters.") :
         partial ? "These bytes form only part of a character. Literal search needs complete text." :
-        "Literal search needs a complete piece of at most 200 characters."}</p>}
+        "Literal search needs a complete token of at most 200 characters."}</p>}
   </>;
 }
 

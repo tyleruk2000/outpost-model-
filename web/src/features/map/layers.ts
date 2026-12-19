@@ -66,7 +66,7 @@ export const layers: StackLayer[] = [
     purpose: "Turn a question and passages into lists of numbers called vectors. Compare them to find passages that may help answer the question.",
     tools: "Sentence Transformers can encode passages. Faiss can find nearby vectors in a collection.",
     lab: "Knowledge-base lab can compare a question and passages using a saved scratch encoder or verified local MiniLM. The GPT uses a separate vector for each token as an input to its next-token calculation.",
-    next: "Inspect how an encoder combines the pieces of a passage into one vector, then see how search uses those vectors to rank passages.",
+    next: "Inspect how an encoder combines the tokens of a passage into one vector, then see how search uses those vectors to rank passages.",
     links: [{ label: "Inspect a passage encoder", href: "/embeddings/inspect" }, { label: "Token embeddings in Explore", href: "/explore?panel=embeddings" }],
   },
   {
