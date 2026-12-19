@@ -12,7 +12,7 @@ import type { GenStep, Token } from "../../../api/types";
 import type { Option, Reveal } from "../../../content/courses/types";
 import { generate } from "../../explore/queries";
 import { allTokens, contextLength, encode, savedStep, TOKENISER_TYPES, type CourseLab } from "../labData";
-import { savedAt, shownToken } from "../widgets/Odds";
+import { savedAt } from "../widgets/Odds";
 
 type Of<K extends Reveal["kind"]> = Extract<Reveal, { kind: K }>;
 
@@ -44,7 +44,7 @@ const held = (data: ContextChars, window: number) => Math.round(window * data.ch
 
 export function contextCharsView(data: ContextChars, guess: string): { title: string; body: ReactNode } {
   return {
-    title: `${count(data.window)} of your tokens hold about ${count(held(data, data.window))} characters of this text`,
+    title: `${count(data.window)} of your tokens hold about ${count(held(data, data.window))} characters of the sample's opening`,
     body: <>
       <p>You predicted {guess.trim()} characters.</p>
       <p>Your {data.tokeniser} tokeniser with a vocabulary of {count(data.vocab)} cut the text's {count(data.chars)} characters into {count(data.tokens)} tokens: {(data.chars / data.tokens).toFixed(2)} characters a token on average. So a window of {count(data.window)} tokens holds about {count(held(data, data.window))} characters of text like this, and {data.tokens <= data.window
@@ -69,12 +69,15 @@ export async function budgetData(reveal: Of<"budget">, lab: CourseLab, signal: A
     const sent = prompt.length + budget - 1;
     const read = step.computed_positions + step.reused_positions;
     if (!(read >= 1 && read <= sent)) throw new Error("This model's writing does not say how many tokens it read.");
-    return { budget, sent, read, from: all.slice(sent - read, sent - read + 6).map(token => token.text).join("") };
+    return { budget, sent, read, from: all.slice(sent - read, Math.min(sent, sent - read + 6)).map(token => token.text).join("") };
   });
   return { kind: "budget", window: contextLength(run), prompt: prompt.length, reads, source: savedAt(run) };
 }
 
-const ordinal = (value: number) => `${count(value)}${value % 100 >= 11 && value % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][value % 10] ?? "th"}`;
+/** Text with its spaces and new lines made visible, as the tokeniser screens show them. */
+const marked = (text: string) => text.replace(/ /g, "␣").replace(/\n/g, "↵");
+
+const ordinal =(value: number) => `${count(value)}${value % 100 >= 11 && value % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][value % 10] ?? "th"}`;
 
 export function budgetView(data: Budget, picked: Option | undefined, why: ReactNode): { title: string; body: ReactNode } {
   const last = data.reads.at(-1)!;
@@ -91,7 +94,7 @@ export function budgetView(data: Budget, picked: Option | undefined, why: ReactN
           ? "it read all of them."
           : `it read the last ${count(item.read)}, and the first ${count(item.sent - item.read)} no longer fitted.`}</li>)}
       </ul>
-      {last.read < last.sent && <p>For its {ordinal(last.budget)} token it was reading from {shownToken(last.from)}…{last.sent - last.read >= data.prompt ? ", a part it wrote itself: none of the sample's opening was left in what it read." : "."}</p>}
+      {last.read < last.sent && <p>For its {ordinal(last.budget)} token it was reading from “{marked(last.from)}”…{last.sent - last.read >= data.prompt ? ", a part it wrote itself: none of the sample's opening was left in what it read." : "."}{/[ \n]/.test(last.from) ? " ␣ marks a space and ↵ a new line." : ""}</p>}
       {picked && <p>{why}</p>}
       <p className="course-feedback__source">Written just now once, {count(last.budget)} tokens at temperature 0 (the likeliest token each time); a budget of {count(data.reads[0]!.budget)} stops the same writing after its first {count(data.reads[0]!.budget)}. The counts are the tokens the lab's sampler ran through your model for each one (server/modellab/model/sampling.py). {data.source} Nothing is saved.</p>
     </>,

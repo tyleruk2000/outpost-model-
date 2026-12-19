@@ -570,7 +570,7 @@ export const writesCourse = {
               ],
               exercise: {
                 kind: "predict",
-                prompt: "A window of 64 tokens, the Tiny preset's: about how many characters of this text do you expect it to hold with your tokeniser?",
+                prompt: "A window of 64 tokens, the Tiny preset's: about how many characters of the sample's opening do you expect it to hold with your tokeniser?",
                 reveal: { kind: "context-chars", text: SAMPLE_OPENING, window: 64 },
                 afterwards: "So two things let a model use more of a long prompt: training it with a longer context length, which is part of its shape, and a tokeniser with longer pieces, which fits more text into the same number of tokens. A higher temperature or a bigger reply budget changes neither.",
                 hint: "A character tokeniser makes one token of each character; a byte-pair or whole-word tokeniser often makes one token of several.",

@@ -284,7 +284,7 @@ describe("how much text a window of tokens holds, from the learner's own tokenis
     const chars = Array.from(sent).length;
     expect(chars).toBeGreaterThan(300);
     const held = Math.round(64 * chars / 100);
-    expect(await screen.findByRole("group", { name: `64 of your tokens hold about ${held} characters of this text` })).toBeVisible();
+    expect(await screen.findByRole("group", { name: `64 of your tokens hold about ${held} characters of the sample's opening` })).toBeVisible();
     expect(screen.getByText(new RegExp(`cut the text's ${chars} characters into 100 tokens: ${(chars / 100).toFixed(2)} characters a token on average`))).toBeVisible();
     expect(screen.getByText(/the whole text, 100 tokens, does not fit in 64/)).toBeVisible();
   });
@@ -300,10 +300,10 @@ describe("how much text a window of tokens holds, from the learner's own tokenis
 
 describe("the reply budget against the context, on the learner's own model", () => {
   /** 500 generation steps after a prompt of `prompt` tokens, each reporting the positions read as the sampler does: at most `window`. */
-  const steps = (prompt: number, window: number) => Array.from({ length: 500 }, (_, index) => {
+  const steps = (prompt: number, window: number, text = (index: number) => `w${index}`) => Array.from({ length: 500 }, (_, index) => {
     const read = Math.min(window, prompt + index);
     const cached = prompt + index <= window && index > 0;
-    return `data: ${JSON.stringify({ index, token: { id: 300 + index, text: `w${index}` }, candidates: [], ms: 1, cache_used: cached || index === 0,
+    return `data: ${JSON.stringify({ index, token: { id: 300 + index, text: text(index) }, candidates: [], ms: 1, cache_used: cached || index === 0,
       computed_positions: cached ? 1 : read, reused_positions: cached ? read - 1 : 0 })}\n\n`;
   }).concat(`data: ${JSON.stringify({ done: true, text: "", total_ms: 500, ablated: false })}\n\n`);
 
@@ -333,6 +333,17 @@ describe("the reply budget against the context, on the learner's own model", () 
     await predict(/^The model can read five times as much/);
     expect(await screen.findByRole("group", { name: "Your prediction does not match: writing its 500th token, your model read 539 tokens" })).toBeVisible();
     expect(screen.getByText(/For its 100th new token the text so far was 139 tokens: it read all of them\./)).toBeVisible();
+  });
+
+  it("marks the spaces and new lines of what the model was reading", async () => {
+    lab({
+      "/api/runs": { body: [{ ...FAKE_RUN, config: { ...FAKE_RUN.config, block_size: 4 } }] },
+      [`POST /api/runs/${FAKE_RUN.id}/encode`]: { body: { tokens: Array.from({ length: 40 }, (_, id) => ({ id, text: `p${id}` })), unknown: [] } },
+      "POST /api/generate": () => streamResponse(steps(40, 4, index => index % 2 ? " " : "\n")),
+    });
+    open(`${WRITES}/context-window?step=4`);
+    await predict(/^The reply may be longer/);
+    expect(await screen.findByText(/it was reading from “␣↵␣↵”…, a part it wrote itself: none of the sample's opening was left in what it read\. ␣ marks a space and ↵ a new line\./)).toBeVisible();
   });
 
   it("asks for a model, with a link to the step that makes one, on an empty lab", async () => {
