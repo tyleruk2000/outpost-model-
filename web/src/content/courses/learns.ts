@@ -737,7 +737,7 @@ export const learnsCourse = {
                 check: { name: "fine_tune_finished", params: { min_steps: 25 } },
                 fresh: true,
                 go: { href: "/train/fine-tune", label: "Open Fine-tune a saved model" },
-                hint: "The preview counts unknown pieces: characters the parent's tokeniser never saw. A byte-pair tokeniser has none.",
+                hint: "The preview counts unknown tokens: characters the parent's tokeniser never saw. A byte-pair tokeniser has none.",
                 afterwards: "The fine-tune saved step 0, the parent's weights, and step 25, after its updates.",
               },
             },

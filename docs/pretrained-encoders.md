@@ -64,7 +64,7 @@ it is not an ordinary text piece. Whether it contributes to pooling is a
 separate decision in the model's input recipe.
 
 **Why inspect the pieces first?** A surprising result might begin before the
-first layer. The selected normalisation, unknown pieces, markers or length
+first layer. The selected normalisation, unknown tokens, markers or length
 limit can change what the model receives. Keep the original text beside the
 pieces so you can see that boundary.
 

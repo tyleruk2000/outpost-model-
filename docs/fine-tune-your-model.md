@@ -49,7 +49,7 @@ a saved checkpoint in Runs. The latter keeps that exact step selected.
 Choose an exact saved model step and a ready dataset. Preparing the preview
 encodes the new text and reads the selected saved identity. It does not update
 weights or generate a reply. Check the input/next-piece pairs, training and
-validation token counts, and unknown-piece count.
+validation token counts, and unknown-token count.
 
 Use **Preview new text** to make this preparation. Merely opening the page or
 changing the selectors does not train the model.

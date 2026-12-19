@@ -136,7 +136,7 @@ The contribution rounded to 0.5304, from
 the question and each chunk. Its character tokeniser assigns IDs to the
 first 64 code points of each input. The encoder pools the positions into 32
 coordinates and normalises the vector when it can. Question and passage
-each retain the inspected prefix, input IDs, unknown pieces and omissions.
+each retain the inspected prefix, input IDs, unknown tokens and omissions.
 
 ```mermaid
 flowchart LR
