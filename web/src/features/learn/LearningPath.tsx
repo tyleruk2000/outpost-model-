@@ -133,7 +133,7 @@ export function LearningPath() {
   const paragraphEnd = lesson.body.indexOf("\n\n");
   const definition = paragraphEnd < 0 ? lesson.body : lesson.body.slice(0, paragraphEnd);
   const reading = paragraphEnd < 0 ? "" : lesson.body.slice(paragraphEnd + 2);
-  return <Page title="Learning path" lede={`${lessons.length} short lessons to read at your own pace, from text to a trained model to an application built on one, each with a picture, a check of your understanding and a link to the screen where you try it on your own lab.`}>
+  return <Page title="Learning path" lede={`${lessons.length} short lessons to read at your own pace, from text to a trained model to an application built on one. Most have a picture, a check of your understanding and a link to the screen where you try it on your own lab.`}>
     {index === 0 ? <section className="section" aria-label="Choose your starting point">
       <h2>First time here?</h2>
       <p>The start screen's guided course takes you from nothing to a small model of your own in six short lessons, one idea per step with an exercise on most: a dataset from the built-in sample, a tokeniser, a short training run, its chances for the next token, and a longer run that continues your phrase. Each lesson below explains the same ideas at your own pace.</p>
