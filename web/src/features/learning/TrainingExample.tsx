@@ -5,7 +5,7 @@ import { partNumber } from "../../components/partNumbers";
 
 type Piece = { id: number; text: string; kind?: string; bytes_hex?: string | null };
 export const pieceName = (piece: Piece) => {
-  if (piece.kind === "unknown") return "unknown piece";
+  if (piece.kind === "unknown") return "unknown token";
   if (piece.kind === "partial_utf8") return piece.bytes_hex ? `bytes ${piece.bytes_hex}` : piece.text + " (byte fragment)";
   return piece.text === " " ? "space" : piece.text === "\n" ? "line break" : piece.text === "\t" ? "tab" : JSON.stringify(piece.text);
 };
