@@ -42,6 +42,7 @@ import { readRecordedPrompt } from "./prompt/recordedPrompt";
 import { readPlaybackFrames } from "./timeline/framesApi";
 import { PlaybackReadinessContext, usePlaybackReadiness } from "./timeline/readiness";
 import { SavedPlayback } from "./timeline/SavedPlayback";
+import { useRemovedSaves } from "../runs/RemovedSaves";
 import { frameHistory, MAX_PLAYBACK_SAVES, playbackSteps, type FramePins } from "./timeline/savedFrames";
 import { useSavedPlayback, type PlaybackFrame, type PlaybackPosition, type PlaybackReadiness } from "./timeline/useSavedPlayback";
 import "./microscope.css";
@@ -93,12 +94,13 @@ const privateRefusal: PrivateModelWarning = {
   message: "The server says this run uses private training data. Any weights trained on it may retain parts of its writing.",
 };
 
-function ChooseModel({ runs, steps, selection, onChange, onStep }: {
+function ChooseModel({ runs, steps, selection, onChange, onStep, onCompare }: {
   runs: RunInfo[];
   steps: number[];
   selection: MicroscopeRoute;
   onChange: (selection: MicroscopeRoute) => void;
   onStep: (step: number) => void;
+  onCompare: (compare: number | undefined) => void;
 }) {
   const run = runs.find(entry => entry.id === selection.runId);
   const { runId, step, compare } = selection;
@@ -134,7 +136,7 @@ function ChooseModel({ runs, steps, selection, onChange, onStep }: {
         {control => <label className="field">
           <span className="field__label">Compare with</span>
           <select {...control} className="field__input" value={compare ?? ""} disabled={compare === undefined && (!validStep || steps.length < 2)}
-            onChange={event => onChange({ ...selection, compare: event.target.value === "" ? undefined : Number(event.target.value) })}>
+            onChange={event => onCompare(event.target.value === "" ? undefined : Number(event.target.value))}>
             <option value="">No comparison</option>
             {compare !== undefined && !validComparison && <option value={compare} disabled>Requested comparison unavailable</option>}
             {validComparison && compare === step && <option value={compare}>Same save as primary</option>}
@@ -253,6 +255,9 @@ interface SelectedProps {
   frameNavigation?: FrameNavigation;
   move: (step: number, options?: NavigationOptions) => string | void;
   manualStep?: RefObject<((step: number) => void) | null>;
+  /** Changes only the comparison, carrying the typed prompt as a step change does. */
+  moveCompare?: (compare: number | undefined) => string | void;
+  manualCompare?: RefObject<((compare: number | undefined) => void) | null>;
   reopenSelection: (step: number) => void;
   comparisonMatches: boolean;
   /**
@@ -270,7 +275,7 @@ function PanelReady() {
 
 function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice, comparisonUnavailable, stage, view, requestedTensor,
   requestedTensorRow, openTensorRow, onStage, pins, confirmed, onPrivateRefusal, entry, frameNavigation,
-  move, manualStep, reopenSelection, comparisonMatches, recorded, authorise, saveTools }: SelectedProps & {
+  move, manualStep, moveCompare, manualCompare, reopenSelection, comparisonMatches, recorded, authorise, saveTools }: SelectedProps & {
   confirmed: boolean;
   onPrivateRefusal: (value: boolean) => void;
   recorded?: ChatHandoff;
@@ -362,6 +367,7 @@ function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice,
   const checkingComparison = primary !== undefined && compare !== undefined && comparisonResult === undefined;
   const selection = primary ? Object.freeze({ primary: primary.selection, comparison: comparison?.selection, authorise }) : null;
   const canInspectSave = !comparisonUnavailable && primary && (compare === undefined || comparison);
+  const removedSteps = useRemovedSaves(run, !!canInspectSave);
   const verifiedRevision = canInspectSave ? JSON.stringify([primary.selection, comparison?.selection]) : undefined;
   const refusedSource = comparisonUnavailable || (primaryResult && "error" in primaryResult) || (comparisonResult && "error" in comparisonResult);
   const transfer = frameInput.current;
@@ -539,9 +545,17 @@ function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice,
   const retainedPositions = canInspectSave && promptDraft.current?.retained && promptDraft.current.expires > Date.now()
     ? retainedPositionCount : undefined;
   function chooseStep(next: number) {
+    carryPrompt(() => move(next));
+  }
+  function chooseCompare(next: number | undefined) {
+    if (moveCompare) carryPrompt(() => moveCompare(next));
+  }
+  // The typed prompt and its retained IDs follow the learner to another selection of
+  // the same run; the destination checks the tokeniser before it uses them.
+  function carryPrompt(go: () => string | void) {
     playback.pause();
     const draft = promptDraft.current;
-    const destination = move(next);
+    const destination = go();
     const operation = view === "architecture" ? drafts.operation.current : undefined;
     const carry = view === "prompt" || (view === "architecture" && draft?.retained !== undefined);
     frameInput.current = carry && canInspectSave && destination && draft && draft.expires > Date.now()
@@ -551,6 +565,7 @@ function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice,
   }
   // The outer saved-step picker and the timeline enter the same verified workspace.
   useImperativeHandle(manualStep, () => chooseStep);
+  useImperativeHandle(manualCompare, () => chooseCompare);
   const protectionSources = managedProtection && canInspectSave ? uniqueProtectionSources([
     { ...primary.selection, format: primary.manifest.format },
     ...(comparison ? [{ ...comparison.selection, format: comparison.manifest.format }] : []),
@@ -569,7 +584,7 @@ function VerifiedWorkspace({ run, step, pinnedFormat, compare, comparisonChoice,
       </span>
     </div>}
     <div id={saveToolsId} className="microscope-save-tools__body">
-    {!recorded && (!saveTools || saveTools.open) && <SavedPlayback frames={frameLabels} step={step} playing={playback.playing} notice={notice}
+    {!recorded && (!saveTools || saveTools.open) && <SavedPlayback frames={frameLabels} step={step} playing={playback.playing} notice={notice} removed={removedSteps}
       playDisabled={readiness !== "ready" || (view === "embeddings" && projectionSteps.length < 2)}
       onStep={chooseStep} toggle={pauseOrPlay} />}
     {playback.error !== undefined && <ErrorState error={playback.error} />}
@@ -735,6 +750,7 @@ function SavedMicroscope() {
   const previous = useRef<string | undefined>(undefined);
   const entryCount = useRef(0);
   const manualStep = useRef<((step: number) => void) | null>(null);
+  const manualCompare = useRef<((compare: number | undefined) => void) | null>(null);
   const rowLink = useRef<TensorRowLink | undefined>(undefined);
   const [, updateRowLink] = useState(0);
   const asked = readMicroscopeRoute(search);
@@ -836,6 +852,10 @@ function SavedMicroscope() {
           onStep={next => {
             if (manualStep.current) manualStep.current(next);
             else moveStep(next);
+          }}
+          onCompare={next => {
+            if (manualCompare.current) manualCompare.current(next);
+            else change({ ...selection, compare: next });
           }} />}
         <MicroscopeViewIndex view={view} searchFor={target => microscopeSearch({ ...selection, view: target }).toString()} />
         <p className="microscope-here" aria-live="polite">
@@ -850,7 +870,8 @@ function SavedMicroscope() {
             comparisonUnavailable={comparisonUnavailable} stage={stage} view={view} requestedTensor={requested.tensor}
             onStage={onStage} pins={pins} requestedTensorRow={requestedTensorRow} onClearTensorRow={clearTensorRow}
             openTensorRow={openTensorRow} entry={entry} frameNavigation={frameNavigation} comparisonMatches={comparisonMatches}
-            manualStep={manualStep} move={moveStep} saveTools={{ open: saveToolsOpen, setOpen: setSaveToolsOpen }}
+            manualStep={manualStep} move={moveStep} manualCompare={manualCompare}
+            moveCompare={next => change({ ...selection, compare: next })} saveTools={{ open: saveToolsOpen, setOpen: setSaveToolsOpen }}
             reopenSelection={step => change(selection, { reopen: step })} />
             : <Empty title="Saved history entry expired" hint="Reopen this step to check the currently available file."
               action={<Explained action="microscope.saved.reopen">

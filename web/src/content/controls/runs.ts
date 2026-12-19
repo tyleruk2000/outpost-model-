@@ -749,6 +749,14 @@ export const runsControls = {
     connectsOut: false,
     source: "web/src/features/runs/timelineHelpers.ts surpriseSource; server/modellab/inspect/timeline.py surprise",
   },
+  "runs.timeline.chances": {
+    kind: "action",
+    label: "Follow the next-token chances",
+    does: "For the attention panel's prompt, finds the five likeliest next tokens at the timeline's last step, then reads those same token IDs' chances at every saved step, opening one saved model at a time. Nothing is saved.",
+    undo: "Nothing to undo: it only reads.",
+    connectsOut: false,
+    source: "web/src/features/runs/TimelineChances.tsx chancesSource; server/modellab/inspect/timeline.py chances",
+  },
   "runs.timeline.use_opening": {
     kind: "action",
     label: "Use the training text's opening",

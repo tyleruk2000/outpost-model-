@@ -136,6 +136,44 @@ describe("the captured training debugger", () => {
     expect(JSON.stringify(sessionStorage)).not.toContain(checksum);
   });
 
+  it("leads with the action, then with the captured evidence, and keeps every choice it was made with", async () => {
+    const user = userEvent.setup();
+    const moved = { ...capture, record: { ...capture.record, probe: { ...probe, position: 1 } } };
+    setup({ [`POST ${base}/status`]: { body: { ...response, capture: moved } } });
+    const follows = (first: Element, second: Element) =>
+      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const requirements = screen.getByText("Choose a save that can be captured");
+    expect(follows(start(), requirements)).toBe(true);
+    await user.click(screen.getByText("Choose an input position and parameter window"));
+    const position = screen.getByRole("spinbutton", { name: "Input position" });
+    await user.clear(position);
+    await user.type(position, "1");
+    await user.click(start());
+    const evidence = await screen.findByRole("heading", { name: "Prepare the batch" });
+    const again = screen.getByRole("button", { name: "Run a new capture" });
+    expect(follows(evidence, again)).toBe(true);
+    expect(follows(again, screen.getByText("Choose a save that can be captured"))).toBe(true);
+    expect(screen.getByRole("spinbutton", { name: "Input position" })).toHaveValue(1);
+    expect(screen.getByRole("group", { name: "Follow one input" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Record one weight window" })).toBeInTheDocument();
+    expectEveryControlExplained();
+  });
+
+  it("rounds the colour scale's ends while the cell readouts keep the recorded value", async () => {
+    const user = userEvent.setup();
+    const long = -0.02820904739201069;
+    const changed = { ...capture, record: { ...capture.record,
+      weights: { ...capture.record.weights, delta: [long], maximum_absolute_change: -long } } };
+    setup({ [`POST ${base}/status`]: { body: { ...response, capture: changed } } });
+    await user.click(start());
+    await user.click(await screen.findByRole("button", { name: "Compare the weights" }));
+    const scale = screen.getAllByRole("img", { name: /^Colour scale from/ }).map(item => item.getAttribute("aria-label"));
+    expect(scale.join(" ")).not.toContain("0.02820904739201069");
+    expect(scale).toContain("Colour scale from -0.028209 to 0.028209");
+    await user.click(screen.getByText("Exact weight cells"));
+    expect(screen.getByRole("table", { name: "Weights before and after the update" })).toHaveTextContent(String(long));
+  });
+
   it("cancels an old request on a changed selection and discards its late frames", async () => {
     const user = userEvent.setup();
     let respond!: (result: { body: typeof response }) => void;

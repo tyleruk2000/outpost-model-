@@ -714,6 +714,16 @@ describe("the microscope route", () => {
     expect(await screen.findByRole("link", { name: "Open tokeniser catalogue entry" })).toHaveAttribute("href", "/tokenisers/authored-tokeniser");
   });
 
+  it("names the recorded training text on the Saved text stage, from the run's own record", async () => {
+    setup(`${route}&step=0`, [run({ config: { trained_on: { dataset_id: "authored-data", dataset_name: "Radio notes", dataset_private: false,
+      text_sha256: { train: "a".repeat(64), val: "b".repeat(64) }, cleaning: [{ name: "strip", options: {} }, { name: "nfc", options: {} }],
+      sampling: "epochs" } } })]);
+    const lesson = await screen.findByRole("tabpanel", { name: "Saved text" });
+    expect(await within(lesson).findByText(/Trained on Radio notes/)).toHaveTextContent(
+      "Trained on Radio notes, made with 2 cleaning steps. The run recorded a fingerprint of its training and validation text, and drew its windows in passes over sequences that do not overlap, in a shuffled order.");
+    expect(within(lesson).getByRole("link", { name: "Read the text in its dataset" })).toHaveAttribute("href", "/datasets/authored-data");
+  });
+
   it("keeps the verified save while moving between stages, so quick key presses never meet a busy read", async () => {
     // The server holds one inspection at a time. A stage is a view of the same verified
     // save, so changing stage must not read the save again: a second read sent while the
@@ -1116,6 +1126,37 @@ it.each(["timeline", "dropdown"])("carries the exact prompt through the %s witho
   expect(requests[1]).toMatchObject({ primary: { step: 0, expected_revision: revision(0) }, input: {
     kind: "ids", ids: [0, 1], tokeniser_sha256: saved(0).tokeniser.sha256, supplied_window: { first: 0, total: 2 },
   } });
+});
+
+it("keeps the typed prompt and its retained IDs when a comparison is chosen and cleared", async () => {
+  const user = userEvent.setup();
+  const requests: { input: { kind: string; ids?: number[] }; comparison?: { step: number } | null }[] = [];
+  setup(`${route}&step=3&view=prompt`, [run()], undefined, {
+    "POST /api/model-prompt/observe": init => {
+      const request = JSON.parse(String(init?.body));
+      requests.push(request);
+      const source = saved(request.primary.step);
+      const pieces = ["x", "y"].map((text, id) => ({ text, id, kind: "piece", bytes_hex: null }));
+      return { body: { version: 1, mode: "cpu_eval_uncached", dtype: "float32", input: { kind: request.input.kind,
+        ids: [0, 1], pieces, total: 2, first: 0, position: 1, absolute_position: 1, inspector_crop: 0 },
+        primary: { source, embedding: { token: [source.step], position: null, combined: [source.step] }, evidence: {
+          kind: "attention", layer: 0, head: 0, weights: [[1, 0], [0.25, 0.75]], visible_counts: [1, 2], row_sums: [1, 1],
+        } }, comparison: null, candidates: null } };
+    },
+  });
+  const what = await screen.findByRole("combobox", { name: "What to inspect" });
+  await user.selectOptions(what, "attention");
+  fireEvent.change(screen.getByRole("textbox", { name: "Text for the model" }), { target: { value: "xy" } });
+  await user.click(screen.getByRole("button", { name: "Follow the input" }));
+  await screen.findByRole("table", { name: "Saved step attention percentages" });
+  await user.selectOptions(screen.getByRole("combobox", { name: "Compare with" }), "0");
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "Text for the model" })).toHaveValue("xy"));
+  expect(requests).toHaveLength(1);
+  await user.click(screen.getByRole("button", { name: "Follow the input" }));
+  await waitFor(() => expect(requests).toHaveLength(2));
+  expect(requests[1]).toMatchObject({ input: { kind: "ids", ids: [0, 1] } });
+  await user.selectOptions(screen.getByRole("combobox", { name: "Compare with" }), "");
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "Text for the model" })).toHaveValue("xy"));
 });
 
 it("drops a timeline input when the destination has a different frozen vocabulary", async () => {

@@ -1,6 +1,7 @@
 .debugger-panel,
 .debugger-replay,
 .debugger-stage,
+.debugger-capture,
 .debugger-capture-form {
   display: grid;
   gap: var(--space-4);
@@ -66,10 +67,12 @@
   font-size: var(--text-sm);
 }
 
+/* The nine stages as one numbered row that wraps, not a three-by-three wall of
+   full-width buttons: the stage on show sits directly under it. */
 .debugger-stage-list {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0;
   padding: 0;
   list-style: none;
@@ -80,10 +83,27 @@
 }
 
 .debugger-stage-list .button {
-  inline-size: 100%;
-  justify-content: start;
   white-space: normal;
   text-align: start;
+}
+
+.debugger-stage-list__number {
+  margin-inline-end: var(--space-2);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The controls that make a new capture, set apart from the evidence above them. */
+.debugger-capture {
+  padding-block-start: var(--space-4);
+  border-block-start: var(--line-width) solid var(--line-1);
+}
+
+.debugger-replay + .debugger-capture {
+  padding: var(--space-4);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
 }
 
 .debugger-stage-list [aria-current="step"] {
@@ -109,6 +129,7 @@
    short line wraps to two or three lines rather than a narrow column of words. */
 .debugger-group {
   display: grid;
+  align-content: start;
   gap: var(--space-3);
   min-inline-size: 0;
   margin: 0;
@@ -128,10 +149,18 @@
   color: var(--ink-2);
 }
 
+/* What to follow and what to record, side by side where there is room. */
+.debugger-groups {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+  min-inline-size: 0;
+}
+
 .debugger-fields {
   display: grid;
-  gap: var(--space-5) var(--space-5);
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
   min-inline-size: 0;
 }
 
@@ -223,9 +252,5 @@
   .debugger-panel,
   .debugger-stage {
     padding: var(--space-4);
-  }
-
-  .debugger-stage-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

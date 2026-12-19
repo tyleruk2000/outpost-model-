@@ -35,9 +35,9 @@ export const microscopeControls = {
   "microscope.choose.step": {
     kind: "setting",
     label: "Saved step",
-    short: "Chooses which saved copy of the weights to read: the model as it was after that many training updates. Step 0 is the starting weights.",
+    short: "Chooses which saved copy of the weights to read: the model as it was after that many training updates. Step 0, listed only when the run saved its starting weights, is the model before any update.",
     choices: [
-      ["An early step", "Weights after fewer updates. Step 0 is the weights before the first update. How good its predictions are depends on the run; the views show them."],
+      ["An early step", "Weights after fewer updates. Step 0, when the run saved it, is the weights before the first update. How good its predictions are depends on the run; the views show them."],
       ["A later step", "Weights after more updates. Comparing steps shows what training changed."],
     ],
     defaultValue: "The newest save of the run",

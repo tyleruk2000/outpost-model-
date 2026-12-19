@@ -58,8 +58,10 @@ import {
   useTimeline,
 } from "./timelineHelpers";
 import { TimelineMap } from "./TimelineMap";
+import { ChancesPanel } from "./TimelineChances";
 import { AttentionView, Figures, PassageForm, SampleAtStep, SurpriseView } from "./TimelineViews";
 import "./timeline.css";
+import { RemovedSavesNote, useRemovedSaves } from "./RemovedSaves";
 
 /** The fewest saved steps worth playing. */
 export const FEWEST_STEPS = 3;
@@ -487,6 +489,10 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
         </ViewStates>
       </Section>
 
+      <Section title="Next-token chances" lede="The same candidate next tokens after the attention prompt, with each one's chance at every step read." topic="timeline">
+        <ChancesPanel runId={run.id} prompt={ask.prompt} covered={covered} step={step} />
+      </Section>
+
       <Section title="Surprise" lede="How unexpected the model finds each token of a passage, step by step: the loss, token by token." topic="timeline">
         <PassageForm passage={passage} preview={preview} onPassage={setPassage} />
         <ViewStates query={surprise} label="Scoring the passage at each step">
@@ -527,6 +533,7 @@ function TimelineBody({ run, preview }: { run: RunInfo; preview: string | null }
 export function Timeline() {
   const { id = "" } = useParams();
   const run = useQuery(runQuery(id));
+  const removed = useRemovedSaves(run.data ?? { id, checkpoints: [], steps_available: [], archived: false, kind: "" });
   const kinds = useQuery(kindsQuery);
   const info = run.data;
   const datasetId = (!info || !isEncoderRun(info)) && typeof info?.config.dataset_id === "string" ? info.config.dataset_id : null;
@@ -587,10 +594,12 @@ export function Timeline() {
   else body = <TimelineBody key={runInfo.id} run={runInfo} preview={preview} />;
 
   const topics: ExplainTopic[] = offered && few ? ["timeline", "snapshots"] : TOPICS;
+  const removedNote = <RemovedSavesNote steps={removed} />;
   return (
     <Page title={title} lede={lede}>
       <ArchiveNotice run={runInfo} />
       {run.isRefetchError ? <ErrorState error={run.error} retry={() => void run.refetch()} /> : null}
+      {body && offered ? removedNote : null}
       {body}
       <SeeElsewhere topic="timeline" />
       <section className="run-explain" aria-label="What you are looking at">

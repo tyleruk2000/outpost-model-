@@ -11,7 +11,8 @@ type Session = {
   controller: AbortController; ticket?: string; ready?: Ready; claiming?: boolean;
   starting?: Promise<string>; cancellation?: AbortController;
 };
-type Status = { phase: "idle" | "pinning"; notice?: string } | { phase: "working"; working: Progress } |
+// `kept`: the last map read from public saves, kept in the page after the lab's copy expired.
+type Status = { phase: "idle"; notice?: string; kept?: Receipt } | { phase: "pinning"; notice?: string } | { phase: "working"; working: Progress } |
   { phase: "ready"; receipt: Receipt; expiresAt: number } | { phase: "error"; error: unknown } |
   { phase: "cancelling"; notice?: string; error?: unknown };
 
@@ -77,7 +78,7 @@ export function useProjectionSession(pair: MicroscopeSelectionPair, onPrivateRef
     setStatus(next);
   }
 
-  async function clear(notice?: string) {
+  async function clear(notice?: string, kept?: Receipt) {
     const current = session.current;
     if (!current || current.cancellation) return;
     const cancellation = new AbortController();
@@ -94,7 +95,7 @@ export function useProjectionSession(pair: MicroscopeSelectionPair, onPrivateRef
           await wait(250, cancellation.signal);
         }
       }
-      finish(current, { phase: "idle", notice });
+      finish(current, { phase: "idle", notice, kept });
     } catch (error) {
       if (session.current === current && !cancellation.signal.aborted) {
         if (current.ticket) {
@@ -118,9 +119,15 @@ export function useProjectionSession(pair: MicroscopeSelectionPair, onPrivateRef
   useEffect(() => {
     if (status.phase !== "ready") return;
     const active = session.current;
+    const { receipt } = status;
     const timer = window.setTimeout(() => {
       if (session.current !== active || !active) return;
-      void clear("The analysis expired. Start a new analysis to read the same saved steps again.");
+      // A private model's values are shown only while the lab can check consent for them.
+      const keep = !primary.confirmPrivate && canRead();
+      void clear("The analysis expired. The lab keeps a finished analysis for two minutes after it finishes. " + (keep
+        ? "The map below is the last one read, kept in this page only: tokens, raw coordinates and the download need the lab's copy. Analyse saved embeddings again to calculate it afresh from the same saved steps."
+        : "It was read from a private model, so it is not kept. Analyse saved embeddings again to calculate it afresh from the same saved steps."),
+      keep ? receipt : undefined);
     }, Math.max(0, status.expiresAt - Date.now()));
     return () => window.clearTimeout(timer);
   }, [status]);

@@ -1,7 +1,8 @@
 import type { FlowStep } from "../components/LearningFlow";
 import type { LearningTopic } from "./learning";
 
-const step = (visual: NonNullable<FlowStep["visual"]>, label: string, detail: string, why: string): FlowStep => ({ visual, label, detail, why });
+const step = (visual: NonNullable<FlowStep["visual"]>, label: string, detail: string, why: string, passes?: string): FlowStep =>
+  ({ visual, label, detail, why, ...(passes ? { passes } : {}) });
 
 export const learningFlows = {
   datasets: [
@@ -17,27 +18,39 @@ export const learningFlows = {
     step("layers", "Model input", "Pass the sequence of IDs on", "Keeping the order lets the model use what came before each piece."),
   ],
   train: [
-    step("text", "Examples", "Read a group of token sequences", "Examples supply both starting text and the correct next token."),
-    step("scores", "Prediction", "Score possible next tokens", "The model must make a guess before you can measure its error."),
-    step("compare", "Measure error", "Check the actual next token", "The penalty tells training how poorly the guesses matched the examples."),
+    step("text", "Examples", "Read a group of token sequences", "Examples supply both starting text and the correct next token.",
+      "Token IDs: the inputs, and the same IDs shifted one place as targets."),
+    step("scores", "Prediction", "Score possible next tokens", "The model must make a guess before you can measure its error.",
+      "A score for every vocabulary token at each position."),
+    step("compare", "Measure error", "Check the actual next token", "The penalty tells training how poorly the guesses matched the examples.",
+      "The batch's average loss, worked backwards into one gradient per weight."),
     step("adjust", "Update weights", "Adjust numbers, then repeat", "Changing these numbers is how the model learns from its mistakes."),
   ],
   runs: [
-    step("adjust", "Train", "Start an experiment", "A controlled experiment lets you test one training choice."),
-    step("record", "Run record", "Watch progress and samples", "Records let you compare results instead of relying on memory."),
-    step("save", "Checkpoint", "Save the model at one step", "A saved copy lets you return to the model as it was at that point."),
+    step("adjust", "Train", "Start an experiment", "A controlled experiment lets you test one training choice.",
+      "Losses, samples and the list of saves, written as training goes."),
+    step("record", "Run record", "Watch progress and samples", "Records let you compare results instead of relying on memory.",
+      "The saved steps it lists, one of which you choose."),
+    step("save", "Checkpoint", "Save the model at one step", "A saved copy lets you return to the model as it was at that point.",
+      "The weights saved at that step."),
     step("inspect", "Explore or Chat", "Inspect or try the saved model", "Trying saved models connects the measurements to their actual predictions."),
   ],
   explore: [
-    step("text", "Prompt", "Starting text becomes token IDs", "Predictions depend on the starting text the model can see."),
-    step("lookup", "Embeddings", "Look up lists of numbers", "Learned number lists give the layers values they can calculate with."),
-    step("layers", "Model layers", "Update the numbers in stages", "Each stage can combine and transform information from the input."),
+    step("text", "Prompt", "Starting text becomes token IDs", "Predictions depend on the starting text the model can see.",
+      "The prompt's token IDs."),
+    step("lookup", "Embeddings", "Look up lists of numbers", "Learned number lists give the layers values they can calculate with.",
+      "One list of numbers per position."),
+    step("layers", "Model layers", "Update the numbers in stages", "Each stage can combine and transform information from the input.",
+      "The last layer's numbers, turned into a score for each vocabulary token."),
     step("scores", "Next-token odds", "A chance for each possible piece", "The chances show alternatives, including those that were not chosen."),
   ],
   chat: [
-    step("chat", "Conversation", "Text supplied for this reply", "The supplied conversation gives the model context for this reply."),
-    step("scores", "Predict one token", "Use the saved model’s weights", "Chat needs a score for each possible next piece before it can choose one."),
-    step("append", "Add the token", "Extend the growing reply", "The following prediction needs to know which piece was just chosen."),
+    step("chat", "Conversation", "Text supplied for this reply", "The supplied conversation gives the model context for this reply.",
+      "The conversation as token IDs, cut to the model's context."),
+    step("scores", "Predict one token", "Use the saved model’s weights", "Chat needs a score for each possible next piece before it can choose one.",
+      "One token, drawn from those scores."),
+    step("append", "Add the token", "Extend the growing reply", "The following prediction needs to know which piece was just chosen.",
+      "The input with the new token on the end."),
     step("repeat", "Repeat or stop", "Use the longer input next time", "Repeated predictions build text; stopping prevents an endless reply."),
   ],
   map: [

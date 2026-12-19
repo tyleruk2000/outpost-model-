@@ -1099,6 +1099,67 @@ it("moves focus to the explanation as it opens and never takes a focus the perso
   expect(within(view).getByRole("heading", { name: "Inside this reply" })).toHaveFocus();
 });
 
+it("names the last input piece and says which characters became the unknown token", async () => {
+  fakeFetch(routes({
+    "/api/tokenisers/cccccccccccc": { body: { id: "cccccccccccc", type: "char", dataset_id: DATASET, vocab_size: 5,
+      status: "ready", created_at: "2026-12-01T00:00:00Z", error: null } },
+    "/api/tokenisers/cccccccccccc/vocab": { body: [{ id: 0, text: "\uFFFD" }, { id: 1, text: "h" }, { id: 2, text: "i" },
+      { id: 3, text: " " }, { id: 4, text: "\n" }, { id: 6, text: "A" }, { id: 7, text: "B" }] },
+    "POST /api/chat": () => streamResponse([
+      data({ prompt: "You: hi\nModel:", ids: [0, 0, 0, 0, 3, 1, 2, 4, 0, 0, 0, 0, 0, 0], segments: [], window: 14, total: 14, dropped: 0,
+        generation: { run_id: NEW, step: 200, revision: "f".repeat(64), top_k: 7, temperature: 0.8, seed: 2, use_cache: true, max_new_tokens: 1 } }),
+      data(step(0, "A", 6)), data({ done: true, text: "A", ids: [6], total_ms: 1, stop_reason: "token_limit" }),
+    ]),
+  }));
+  renderAt(`/chat?run=${NEW}`);
+  await say("hi");
+  await userEvent.click(await screen.findByRole("button", { name: "Explain this reply" }));
+  const view = screen.getByRole("region", { name: "Inside this reply" });
+  await waitFor(() => expect(within(view).getByLabelText("Last retained token id")).toHaveTextContent("Last input id 0: unknown token"));
+  expect(within(view).getByText(/10 of these 14 IDs are 0, the unknown token/)).toHaveTextContent(
+    'The tokeniser’s training text never contained "Y", "o", "u", ":", "M", "d", "e" or "l"');
+});
+
+it("names a known last input piece as other screens do", async () => {
+  fakeFetch(routes({
+    "/api/tokenisers/cccccccccccc": { body: { id: "cccccccccccc", type: "char", dataset_id: DATASET, vocab_size: 5,
+      status: "ready", created_at: "2026-12-01T00:00:00Z", error: null } },
+    "/api/tokenisers/cccccccccccc/vocab": { body: [{ id: 0, text: "\uFFFD" }, { id: 1, text: "h" }, { id: 2, text: "i" },
+      { id: 3, text: " " }, { id: 4, text: "\n" }, { id: 6, text: "A" }] },
+    "POST /api/chat": () => streamResponse([
+      data({ prompt: "hi\n", ids: [1, 2, 4], segments: [], window: 3, total: 3, dropped: 0,
+        generation: { run_id: NEW, step: 200, revision: "f".repeat(64), top_k: 7, temperature: 0.8, seed: 2, use_cache: true, max_new_tokens: 1 } }),
+      data(step(0, "A", 6)), data({ done: true, text: "A", ids: [6], total_ms: 1, stop_reason: "token_limit" }),
+    ]),
+  }));
+  renderAt(`/chat?run=${NEW}`);
+  await say("hi");
+  await userEvent.click(await screen.findByRole("button", { name: "Explain this reply" }));
+  const view = screen.getByRole("region", { name: "Inside this reply" });
+  await waitFor(() => expect(within(view).getByLabelText("Last retained token id")).toHaveTextContent("Last input id 4: line break"));
+});
+
+it("says a word tokeniser's ID 0 stands for pieces outside its vocabulary, not text it never read", async () => {
+  fakeFetch(routes({
+    "/api/tokenisers/cccccccccccc": { body: { id: "cccccccccccc", type: "word", dataset_id: DATASET, vocab_size: 4,
+      status: "ready", created_at: "2026-12-01T00:00:00Z", error: null } },
+    "/api/tokenisers/cccccccccccc/vocab": { body: [{ id: 0, text: "\uFFFD" }, { id: 1, text: "hi" }, { id: 2, text: " " },
+      { id: 3, text: "\n" }] },
+    "POST /api/chat": () => streamResponse([
+      data({ prompt: "You: hi\nModel:", ids: [0, 2, 1, 3, 0], segments: [], window: 5, total: 5, dropped: 0,
+        generation: { run_id: NEW, step: 200, revision: "f".repeat(64), top_k: 7, temperature: 0.8, seed: 2, use_cache: true, max_new_tokens: 1 } }),
+      data(step(0, "hi", 1)), data({ done: true, text: "hi", ids: [1], total_ms: 1, stop_reason: "token_limit" }),
+    ]),
+  }));
+  renderAt(`/chat?run=${NEW}`);
+  await say("hi");
+  await userEvent.click(await screen.findByRole("button", { name: "Explain this reply" }));
+  const view = screen.getByRole("region", { name: "Inside this reply" });
+  const note = await within(view).findByText(/2 of these 5 IDs are 0, the unknown token/);
+  expect(note).toHaveTextContent("Each piece outside the tokeniser’s vocabulary becomes ID 0");
+  expect(note).not.toHaveTextContent("never contained");
+});
+
 it("opens a reply at the pre-draw window and calculates only the decision requested", async () => {
   let queried: unknown;
   fakeFetch(routes({

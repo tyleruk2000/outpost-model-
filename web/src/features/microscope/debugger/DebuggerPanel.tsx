@@ -71,6 +71,7 @@ function CaptureForm({ busy, again, onCapture }: {
     </Explained>}
     <details className="debugger-detail">
       <summary>Choose an input position and parameter window</summary>
+      <div className="debugger-groups">
       <fieldset className="debugger-group">
         <legend>Follow one input</legend>
         <p className="debugger-group__note">Which sequence of the next batch is followed through the forward pass, which position in it is traced, and which layer and attention head are recorded for that position.</p>
@@ -111,7 +112,7 @@ function CaptureForm({ busy, again, onCapture }: {
       </fieldset>
       <fieldset className="debugger-group">
         <legend>Record one weight window</legend>
-        <p className="debugger-group__note">A window of one saved weight array, recorded at each stage of the update: its value before, its gradient, AdamW's moments and its value after.</p>
+        <p className="debugger-group__note">A window of one saved weight array, recorded at each stage of the update: its value before, its gradient, AdamW's moments and its value after. A one-dimensional parameter uses row 0.</p>
         <div className="debugger-fields">
           <Explained id="microscope.debugger.name">
             {control => <label className="field">
@@ -154,7 +155,7 @@ function CaptureForm({ busy, again, onCapture }: {
           </Explained>
         </div>
       </fieldset>
-      <p>Indices start at 0. A one-dimensional parameter uses row 0 and the column as its index.</p>
+      </div>
     </details>
   </form>;
 }
@@ -223,7 +224,11 @@ function Session({ source, onReopen, onPrivateRefusal }: Callbacks & { source: M
     }
   }
 
+  // The replay comes first once there is one: the evidence, then the controls that
+  // make a new capture. The form keeps its slot, so its choices survive a capture.
   return <>
+    {state.kind === "ready" && <CapturedReplay key={state.capture.checksum} capture={state.capture} pieces={vocabulary.current} />}
+    <div className="debugger-capture" role="group" aria-label="Capture">
     <CaptureForm busy={state.kind === "working"} again={state.kind === "ready"} onCapture={probe => void capture(probe)} />
     {state.kind === "working" && <div className="debugger-controls">
       <Loading label={phaseLabels[state.phase]} />
@@ -240,7 +245,7 @@ function Session({ source, onReopen, onPrivateRefusal }: Callbacks & { source: M
           {control => <button {...control} className="button" type="button" onClick={() => onReopen(source.step)}>{`Reopen step ${source.step}`}</button>}
         </Explained>}
     </>}
-    {state.kind === "ready" && <CapturedReplay key={state.capture.checksum} capture={state.capture} pieces={vocabulary.current} />}
+    </div>
   </>;
 }
 
@@ -251,19 +256,19 @@ export function DebuggerPanel(callbacks: Callbacks) {
   return <section className="debugger-panel" aria-labelledby={id}>
     <h2 id={id}>Training debugger</h2>
     <p>Capture one scheduled update from a full saved CPU checkpoint. The replay shows the recorded operations and their values.</p>
+    {selection && !accessRequired ? <>
+      <p>This capture uses the primary saved step {selection.primary.step}.</p>
+      <Session key={JSON.stringify(selection)} source={selection.primary} {...callbacks} />
+    </> : <p>Choose a verified saved step to capture its next update.</p>}
     <details className="debugger-detail">
       <summary>Choose a save that can be captured</summary>
       <p>Try the <Link to="/train/lesson">short training experiment</Link> with a character tokeniser of up to 512 pieces.
         When its starting weights appear, open saved step 0 here.</p>
       <p>For your own run, choose CPU and keep Save starting weights on. Use at most 4 rows per batch, 64 input positions,
         512 vocabulary pieces, 4 layers, 4 heads, 128 features and 262,144 parameters. The checkpoint file must fit in 8 MiB.</p>
-      <p>Step 0 holds the starting state. Later full saves also work when they contain the training state required for the next update.
+      <p>Step 0, when the run saved its starting weights, holds the starting state. Later full saves also work when they contain the training state required for the next update.
         If your save used Apple GPU or is over these limits, start a smaller CPU run.</p>
       <p><Link to={guideHref("docs/inspect-training-update.md")}>Capture a training step from the terminal</Link></p>
     </details>
-    {selection && !accessRequired ? <>
-      <p>This capture uses the primary saved step {selection.primary.step}.</p>
-      <Session key={JSON.stringify(selection)} source={selection.primary} {...callbacks} />
-    </> : <p>Choose a verified saved step to capture its next update.</p>}
   </section>;
 }

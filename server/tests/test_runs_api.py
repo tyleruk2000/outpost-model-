@@ -74,6 +74,20 @@ def start(lab, config: dict, kind: str = "gpt") -> dict:
     return response.json()
 
 
+def test_metrics_name_every_recorded_save_so_a_removed_file_can_be_labelled(lab):
+    config = sample_config(lab, eval_interval=30, checkpoint_interval=20, snapshot_interval=10)
+    run = start(lab, config)
+    finished = wait_for_status(lab.client, run["id"], "finished", "failed")
+    assert finished["status"] == "finished", finished["error"]
+    saved = lab.client.get(f"/api/runs/{run['id']}/metrics").json()["saved"]
+    assert saved == {"checkpoints": [20, 40, 60], "snapshots": [10, 30, 50]}
+    # The record outlives the file: a removed save is still named, so the page can say it went.
+    (lab.data_dir / "runs" / run["id"] / "checkpoints" / "step_20.pt").unlink()
+    after = lab.client.get(f"/api/runs/{run['id']}").json()
+    assert 20 not in after["checkpoints"]
+    assert lab.client.get(f"/api/runs/{run['id']}/metrics").json()["saved"]["checkpoints"] == [20, 40, 60]
+
+
 def test_run_trains_to_finished_and_streams_events(lab):
     config = sample_config(lab, eval_interval=30)
     events = record_events(lab.app.state.bus)

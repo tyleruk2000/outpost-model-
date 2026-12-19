@@ -6,7 +6,7 @@ import "./savedPlayback.css";
 
 export type PlaybackLabel = Readonly<{ step: number; label: string }>;
 
-export function SavedPlayback({ frames, step, onStep, toggle, playing, notice, playDisabled = false }: {
+export function SavedPlayback({ frames, step, onStep, toggle, playing, notice, playDisabled = false, removed }: {
   frames: readonly PlaybackLabel[];
   step: number;
   onStep: (step: number) => void;
@@ -14,6 +14,8 @@ export function SavedPlayback({ frames, step, onStep, toggle, playing, notice, p
   playing: boolean;
   notice?: string;
   playDisabled?: boolean;
+  /** Saves the run recorded whose files are gone, named where they fall in a gap. */
+  removed?: readonly number[];
 }) {
   const labelId = useId();
   const play = useExplained("microscope.playback.play", "action");
@@ -21,7 +23,7 @@ export function SavedPlayback({ frames, step, onStep, toggle, playing, notice, p
   const descriptionId = useId();
   const at = frames.findIndex(frame => frame.step === step);
   const active = frames[at];
-  const gap = frameGap(frames.map(frame => frame.step), step);
+  const gap = frameGap(frames.map(frame => frame.step), step, removed);
   const move = (index: number) => {
     const next = frames[index];
     if (next && next.step !== step) onStep(next.step);

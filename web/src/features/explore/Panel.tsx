@@ -1,7 +1,7 @@
 /** One stage of the model on the Explore screen: its heading, what it shows, and its teaching text. */
 
-import { type ReactNode, useId } from "react";
-import { ExplainPanel } from "../../components/ExplainPanel";
+import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
+import { ExplainPanel, useExplainTitle } from "../../components/ExplainPanel";
 import { GlossedText } from "../../components/GlossedText";
 import type { InspectResult } from "../../api/types";
 import type { ExplainTopic } from "../../content/explain";
@@ -63,11 +63,48 @@ export function Panel({ section, title, lede, topics, children }: PanelProps) {
         <p className="explore-panel__lede">{lede}</p>
       </header>
       <div className="explore-panel__body">{children}</div>
-      <div className="explain-pair">
-        {topics.map((topic) => (
-          <ExplainPanel key={topic} topic={topic} />
-        ))}
-      </div>
+      {topics.length > 1 ? <ExplainTabs topics={topics} /> : topics[0] ? <ExplainPanel topic={topics[0]} /> : null}
     </section>
   );
+}
+
+function TopicTab({ topic, id, panel, selected, onKeyDown, onClick }: {
+  topic: ExplainTopic; id: string; panel: string; selected: boolean;
+  onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void; onClick: () => void;
+}) {
+  const title = useExplainTitle(topic);
+  return <button id={id} type="button" role="tab" aria-selected={selected} aria-controls={panel} tabIndex={selected ? 0 : -1}
+    className={selected ? "button button--small button--primary" : "button button--small"} onKeyDown={onKeyDown} onClick={onClick}>
+    {title ?? "Loading the title"}
+  </button>;
+}
+
+/**
+ * A panel's several teaching texts as tabs, one shown at a time, so the panel's own
+ * picture and controls are not followed by a stack of cards. A text loads when first chosen.
+ */
+function ExplainTabs({ topics }: { topics: ExplainTopic[] }) {
+  const [chosen, setChosen] = useState(0);
+  const group = useId();
+  const tab = (index: number) => `${group}-tab-${index}`;
+  const panel = `${group}-panel`;
+  const move = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const last = topics.length - 1;
+    const next = event.key === "ArrowRight" ? (index === last ? 0 : index + 1) : event.key === "ArrowLeft" ? (index === 0 ? last : index - 1)
+      : event.key === "Home" ? 0 : event.key === "End" ? last : undefined;
+    if (next === undefined) return;
+    event.preventDefault();
+    setChosen(next);
+    document.getElementById(tab(next))?.focus();
+  };
+  const topic = topics[chosen] ?? topics[0]!;
+  return <div className="explain-tabs">
+    <div className="explain-tabs__list" role="tablist" aria-label="Teaching texts for this panel">
+      {topics.map((one, index) => <TopicTab key={one} topic={one} id={tab(index)} panel={panel} selected={index === chosen}
+        onKeyDown={event => move(event, index)} onClick={() => setChosen(index)} />)}
+    </div>
+    <div role="tabpanel" id={panel} aria-labelledby={tab(chosen)}>
+      <ExplainPanel key={topic} topic={topic} />
+    </div>
+  </div>;
 }

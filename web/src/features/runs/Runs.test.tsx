@@ -717,6 +717,25 @@ describe("Run view", () => {
     expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
   });
 
+  it("explains Pause, Resume and Stop only while the run can still use them", async () => {
+    fakeFetch(routes({}));
+    const { unmount } = renderAt(`/runs/${RUN_ID}`);
+    expect(await screen.findByText(/Pause waits between updates/)).toBeInTheDocument();
+    unmount();
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({ status: "finished" }) } }));
+    renderAt(`/runs/${RUN_ID}`);
+    expect(await screen.findByText(/one training attempt created on Train/)).toBeInTheDocument();
+    expect(screen.queryByText(/Pause waits between updates/)).not.toBeInTheDocument();
+  });
+
+  it("says what a run's page is for and where to go next", async () => {
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({ status: "finished" }) } }));
+    renderAt(`/runs/${RUN_ID}`);
+    const purpose = await screen.findByText(/This run's record: what training measured and what it saved/);
+    expect(purpose).toHaveTextContent("open one of its saves below in Explore or Chat to try the model it made");
+    expect(within(purpose).getByRole("link", { name: "Runs" })).toHaveAttribute("href", "/runs");
+  });
+
   it("hides Pause once a stop has been asked for", async () => {
     const user = userEvent.setup();
     fakeFetch(routes({ [`POST /api/runs/${RUN_ID}/stop`]: { body: run() } }));

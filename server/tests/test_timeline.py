@@ -398,6 +398,41 @@ def test_surprise_takes_at_most_512_tokens(trained_lab, run):
     assert len(ok(surprise(trained_lab, run["id"], text="a" * 512, steps=[5]))["losses"][0]) == 512
 
 
+# Next-token chances for the same candidates
+
+
+def chances(lab, run_id: str, **body):
+    return lab.client.post(f"/api/runs/{run_id}/timeline/chances", json=body)
+
+
+def test_chances_follow_the_same_candidate_ids_across_steps_after_a_whole_vocabulary_softmax(trained_lab, run):
+    first = ok(chances(trained_lab, run["id"], text="Learn the", steps=[30]))
+    candidates = first["candidates"]
+    assert len(candidates) == 5 and first["steps"] == [30]
+    later = ok(chances(trained_lab, run["id"], ids=[token["id"] for token in first["tokens"]],
+                       candidates=candidates, steps=[5, 30]))
+    assert later["candidates"] == candidates and later["steps"] == [5, 30]
+    assert later["chances"][1] == first["chances"][0]
+    for row, rest in zip(later["chances"], later["others"], strict=True):
+        assert len(row) == 5 and sum(row) + rest == pytest.approx(1, abs=1e-4)
+    # The final step's chances are Explore's own odds for the same prompt and checkpoint.
+    explored = ok(trained_lab.client.post("/api/inspect", json={"run_id": run["id"], "step": 30, "text": "Learn the",
+                                                                "parts": ["odds"]}))
+    odds = {candidate["id"]: candidate["prob"] for candidate in explored["odds"]["raw"]}
+    for id, chance in zip(candidates, later["chances"][1], strict=True):
+        assert chance == pytest.approx(odds[id], abs=1e-4)
+
+
+def test_chances_refuse_a_candidate_outside_the_vocabulary(trained_lab, run):
+    refused = error(chances(trained_lab, run["id"], text="Learn", candidates=[10**6], steps=[30]))
+    assert refused["code"] == "bad_candidates"
+
+
+def test_chances_refuse_a_candidate_named_twice_whose_share_would_be_counted_twice(trained_lab, run):
+    refused = error(chances(trained_lab, run["id"], text="Learn", candidates=[1, 1], steps=[30]))
+    assert refused["code"] == "bad_candidates"
+
+
 def test_the_map_route_takes_a_reference_step(trained_lab, run):
     found = ok(vocab_map(trained_lab, run["id"], [5, 10], reference_step=20))
     assert found["reference_step"] == 20

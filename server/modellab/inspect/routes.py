@@ -148,6 +148,16 @@ class TimelineSurpriseRequest(BaseModel):
     steps: list[int] | None = None  # None: the timeline's first steps (see `timeline`)
 
 
+class TimelineChancesRequest(BaseModel):
+    """A prompt and the candidate next-token ids to follow across a run's saved steps."""
+
+    text: str | None = None  # the prompt, as text or as token ids (exactly one)
+    ids: list[int] | None = None
+    position: int | None = None  # None: the last token
+    candidates: list[int] | None = None  # None: the likeliest at the first step answered
+    steps: list[int] | None = None  # None: the timeline's first steps (see `timeline`)
+
+
 @router.post("/api/inspect")
 def inspect(body: InspectRequest, request: Request) -> dict:
     """Tokens, shape and the parts asked for, for one prompt on one checkpoint."""
@@ -300,6 +310,15 @@ def timeline_vocab_map(
     all_steps, missing, unreadable}`: the vocabulary map at each step asked for, turned
     to match the reference step's."""
     return timeline.vocab_map(request.app.state.data_dir, run_id, steps, reference_step)
+
+
+@router.post("/api/runs/{run_id}/timeline/chances")
+def timeline_chances(run_id: str, body: TimelineChancesRequest, request: Request) -> dict:
+    """`{tokens, position, candidates, candidate_tokens, chances, others, steps, all_steps,
+    missing, unreadable}`: the same candidates' next-token chances at each step asked for."""
+    return timeline.chances(
+        request.app.state.data_dir, run_id, body.text, body.ids, body.position, body.candidates, body.steps
+    )
 
 
 @router.post("/api/runs/{run_id}/timeline/surprise")

@@ -157,13 +157,24 @@ def run(run_id: str, request: Request) -> dict:
 
 @router.get("/api/runs/{run_id}/metrics")
 def metrics(run_id: str, request: Request) -> dict:
-    """Every `run.step` row as `steps` and every `run.eval` row as `evals`, in order."""
+    """Every `run.step` row as `steps` and every `run.eval` row as `evals`, in order, and
+    `saved`: every step the run reported saving, as a checkpoint or a snapshot.
+
+    The rows stay when a saved file is later deleted or removed by checkpoint retention
+    (carrying a run on drops the rows after its step, and saves them again), so a step
+    in `saved` with no file is one that was saved and is no longer there.
+    """
     store = _store(request)
     run = store.get(run_id, measure=False)
     rows = store.read_metrics(run_id)
+
+    def reported(kind: str) -> list[int]:
+        return sorted({row["step"] for row in rows if row.get("type") == kind and type(row.get("step")) is int})
+
     result = {
         "steps": [row for row in rows if row.get("type") == "run.step"],
         "evals": [row for row in rows if row.get("type") == "run.eval"],
+        "saved": {"checkpoints": reported("run.checkpoint"), "snapshots": reported("run.snapshot")},
     }
     if run.kind in {"embedding", "minilm"}:
         result["embedding_evals"] = [row for row in rows if row.get("type") == "run.embedding_eval"]

@@ -405,6 +405,33 @@ function contains(receipt: Receipt, selection: MicroscopeSelection): boolean {
     source.step === selection.step && source.revision === selection.revision);
 }
 
+/**
+ * The last map of public saves after the lab's analysis expired: the coordinates already
+ * in this page, drawn in 2D from the start. Nothing here asks the lab for more, so
+ * tokens, raw coordinates and the download wait for a new analysis.
+ */
+function KeptMap({ receipt, pair, title }: { receipt: Receipt; pair: MicroscopeSelectionPair; title: (step: number) => string }) {
+  const [camera, setCamera] = useState(homeCamera);
+  const help = useId();
+  const shownFrames = receipt.frames.filter(frame => frame.source.step === pair.primary.step || frame.source.step === pair.comparison?.step);
+  const count = receipt.shape[0];
+  const visible = useMemo(() => count <= basePoints ? receipt.pieces.map(piece => piece.id)
+    : Array.from({ length: basePoints }, (_, i) => Math.floor(i * (count - 1) / (basePoints - 1))), [count, receipt.pieces]);
+  return <div className="embeddings-results">
+    <p id={help} className="embeddings-caption">With the map focused, use arrow keys to pan. Plus and minus zoom. Home resets.</p>
+    <CameraControls dimension={2} camera={camera} onChange={setCamera} />
+    <div className="embeddings-frame-grid">
+      {shownFrames.map(frame => <figure className="embeddings-chart" key={frame.source.step}>
+        <figcaption><strong>{title(frame.source.step)}</strong>
+          <span>{sourceFormat(frame.source)} · {displaySpread(frame.spread_2d)}</span></figcaption>
+        <EmbeddingPlot frame={frame} label={title(frame.source.step)} dimension={2} radius={receipt.radius_2d} visible={visible}
+          pieces={receipt.pieces} selected={undefined} groups={[]} activeAxes={receipt.basis.rank} camera={camera} controlsId={help}
+          onCamera={setCamera} onSelect={() => undefined} />
+      </figure>)}
+    </div>
+  </div>;
+}
+
 function WorkspaceProjection({ workspace, pair, receipt, service, title, openTensorRow }: {
   workspace: Props["workspace"];
   pair: MicroscopeSelectionPair;
@@ -452,6 +479,12 @@ function SelectedEmbeddings({ pair, availableSteps, onPrivateRefusal, onReopen, 
   const chosen = analysedSteps && locked ? analysedSteps : availableChoice;
   const receipt = service.status.phase === "ready" ? service.status.receipt : undefined;
   const coherent = !receipt || (contains(receipt, pair.primary) && (!pair.comparison || contains(receipt, pair.comparison)));
+  const lastKept = service.status.phase === "idle" ? service.status.kept : undefined;
+  // Only while every frame is still a listed save, the selection is among them and the lab still allows reading.
+  const kept = lastKept && !pair.primary.confirmPrivate && contains(lastKept, pair.primary) &&
+    (!pair.comparison || contains(lastKept, pair.comparison)) &&
+    lastKept.frames.every(({ source }) => availableSteps.some(choice => choice.step === source.step)) && service.canRead()
+    ? lastKept : undefined;
   const { onFrames, checking, invalid } = workspace;
   const title = (step: number) => availableSteps.find(option => option.step === step)?.label ??
     (step === 0 ? "Before training — saved step 0" : `Saved step ${formatCount(step)}`);
@@ -555,6 +588,7 @@ function SelectedEmbeddings({ pair, availableSteps, onPrivateRefusal, onReopen, 
         }}>{`Reopen saved step ${failedStep}`}</button>}
       </Explained>}
     </>}
+    {kept && <KeptMap receipt={kept} pair={pair} title={title} />}
     {receipt && !missing.length && coherent && <WorkspaceProjection workspace={workspace} receipt={receipt} pair={pair}
       title={title} service={service} openTensorRow={openTensorRow} />}
   </>;

@@ -17,8 +17,19 @@ function SavedEvidence({ stage, manifest, run }: { stage: StageId; manifest: Mod
   switch (stage) {
     case "text": {
       const data = run.config.trained_on as Partial<TrainedOn> | undefined;
+      const splits = Object.keys(data?.text_sha256 ?? {});
+      const fingerprinted = splits.includes("train") && splits.includes("val") ? "training and validation text"
+        : splits.includes("train") ? "training text" : undefined;
+      const cleaning = data?.cleaning?.length;
+      const record = typeof data?.dataset_name === "string" && data.dataset_name ? <>
+        Trained on {data.dataset_name}{cleaning === undefined ? "" : cleaning === 0 ? ", with no cleaning steps"
+          : `, made with ${formatCount(cleaning)} cleaning ${cleaning === 1 ? "step" : "steps"}`}.
+        {fingerprinted ? ` The run recorded a fingerprint of its ${fingerprinted}` : ""}
+        {data.sampling === "epochs" ? `${fingerprinted ? ", and" : " The run"} drew its windows in passes over sequences that do not overlap, in a shuffled order.`
+          : data.sampling === "random" ? `${fingerprinted ? ", and" : " The run"} drew its windows from random starting points.` : fingerprinted ? "." : ""}{" "}
+      </> : null;
       facts = typeof data?.dataset_id === "string" && data.dataset_id
-        ? <><Link to={`/datasets/${encodeURIComponent(data.dataset_id)}`}>Open dataset catalogue entry</Link>. This link uses the recorded ID. The entry may have changed or become unavailable.</>
+        ? <>{record}<Link to={`/datasets/${encodeURIComponent(data.dataset_id)}`}>{record ? "Read the text in its dataset" : "Open dataset catalogue entry"}</Link>. This link uses the recorded ID. The entry may have changed or become unavailable.</>
         : "There is no recorded dataset link here.";
       break;
     }

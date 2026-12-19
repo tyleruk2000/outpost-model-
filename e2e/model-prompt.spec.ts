@@ -230,7 +230,11 @@ test("follows actual prompt predictions, attention and activations, then explici
   await layouts(page, sites, info, "activations");
 
   await page.getByRole("combobox", { name: "Compare with" }).selectOption("");
-  await expect(input).toHaveValue("");
+  // Clearing the comparison keeps the typed prompt (MicroscopeScreen carryPrompt).
+  await expect(input).toHaveValue(text);
+  // The other choices are kept too: go back to the next-token reading at the last token.
+  await panel.getByRole("combobox", { name: "What to inspect" }).selectOption({ label: "Next-token prediction" });
+  await panel.getByRole("spinbutton", { name: "Token position" }).fill("");
   await input.fill(text);
   const single = await observe();
   await panel.getByRole("spinbutton", { name: "Pieces to generate" }).fill("3");

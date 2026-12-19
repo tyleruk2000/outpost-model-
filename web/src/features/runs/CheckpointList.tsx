@@ -25,9 +25,11 @@ export interface CheckpointListProps {
   offline?: boolean;
   embedding?: boolean;
   initialSaveState?: "waiting" | "ended";
+  /** Checkpoints the run recorded saving whose files are gone (deleted or retired). */
+  removed?: number[];
 }
 
-export const CheckpointList = memo(function CheckpointList({ runId, checkpoints, evals, interval, oneStep = false, offline = false, embedding = false, initialSaveState }: CheckpointListProps) {
+export const CheckpointList = memo(function CheckpointList({ runId, checkpoints, evals, interval, oneStep = false, offline = false, embedding = false, initialSaveState, removed = [] }: CheckpointListProps) {
   if (embedding) return checkpoints.length ? <ul className="encoder-checkpoints" aria-label="Encoder checkpoints">
     {[...checkpoints].reverse().map(step => <li key={step}>
       <strong>{step === 0 ? "Update 0 · starting weights" : `Update ${formatCount(step)}`}</strong>
@@ -43,7 +45,7 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
       <Link to={oneStepPath(runId, null)}>Open one step from fresh weights</Link>{" "}to calculate one update on a newly built copy.
     </p>
   ) : null;
-  if (checkpoints.length === 0) {
+  if (checkpoints.length === 0 && removed.length === 0) {
     let note = "No checkpoint yet. One is saved when the run stops or ends.";
     if (initialSaveState === "waiting") {
       note = "No checkpoint yet. Starting weights appear once the run saves them before its first update.";
@@ -65,7 +67,7 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
     <>
     {fresh}
     <TableScroll label="Checkpoints">
-      <table className="data-table">
+      <table className="data-table checkpoints-table">
         <caption className="visually-hidden">Checkpoints</caption>
         <thead>
           <tr>
@@ -82,8 +84,16 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
           </tr>
         </thead>
         <tbody>
-          {[...checkpoints].reverse().map((step) => {
+          {[...new Set([...checkpoints, ...removed])].sort((a, b) => b - a).map((step) => {
             const row = evalAt.get(step);
+            if (!checkpoints.includes(step)) return (
+              <tr key={step}>
+                <th scope="row" className="data-table__num">{formatCount(step)}</th>
+                <td className="data-table__num">{row ? formatLoss(row.train_loss) : "–"}</td>
+                <td className="data-table__num">{row ? formatLoss(row.val_loss) : "–"}</td>
+                <td>Saved during training; the file is no longer among the run's saves, so it cannot be opened.</td>
+              </tr>
+            );
             return (
               <tr key={step}>
                 <th scope="row" className="data-table__num">

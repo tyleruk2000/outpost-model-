@@ -37,6 +37,7 @@ import { DeleteRun } from "./DeleteRun";
 import { WhereTimeGoes } from "./WhereTimeGoes";
 import { Hardware } from "./Hardware";
 import { useRunMetrics } from "./metrics";
+import { removedCheckpointsFor } from "./RemovedSaves";
 import { describeShape, isActive, runQuery, shortId, trainedOnName } from "./queries";
 import { latestSavedEvaluation, LossChart } from "./RunCharts";
 import { RunSummary } from "./RunSummary";
@@ -127,6 +128,7 @@ export function RunView() {
   const search = new URLSearchParams(location.search);
   const run = useQuery(runQuery(id));
   const metrics = useRunMetrics(id);
+  const removed = run.data ? removedCheckpointsFor(run.data, metrics.data?.saved) : [];
   const tokeniserId = run.data?.kind === "gpt" && typeof run.data.config.tokeniser_id === "string" ? run.data.config.tokeniser_id : null;
   const tokeniser = useQuery({ ...tokeniserQuery(tokeniserId ?? ""), enabled: tokeniserId !== null });
   const kinds = useQuery(kindsQuery);
@@ -163,6 +165,8 @@ export function RunView() {
       <span className="run-lede__id">{info.id}</span> · {encoder ? (info.kind === "minilm" ? "MiniLM encoder · " : "Scratch encoder · ") : shape ? `${shape} · ` : ""}started {formatDate(info.created_at)}
       {datasetName && <> · trained on {typeof config.dataset_id === "string"
         ? <Link to={`/datasets/${encodeURIComponent(config.dataset_id)}`}>{datasetName}</Link> : datasetName}</>}
+      {info.kind === "gpt" && <span className="run-lede__purpose">This run's record: what training measured and what it saved.
+        Compare its losses with another run's in <Link to="/runs">Runs</Link>, or open one of its saves below in Explore or Chat to try the model it made.</span>}
     </>
   );
 
@@ -328,7 +332,7 @@ export function RunView() {
             <Link to={timelinePath(info.id)}>Open the timeline</Link>: the run's saved steps played in order, to watch the model learn.
           </p>
         ) : null}
-        <CheckpointList runId={info.id} checkpoints={info.checkpoints} evals={metrics.data?.evals ?? []} interval={numberSetting(config, "checkpoint_interval")} embedding={encoder}
+        <CheckpointList runId={info.id} checkpoints={info.checkpoints} removed={removed} evals={metrics.data?.evals ?? []} interval={numberSetting(config, "checkpoint_interval")} embedding={encoder}
           initialSaveState={initialSaveState}
           offline={archiveOffline(info)} oneStep={info.token_location_connected !== false && !archiveOffline(info) && !info.archived && (kinds.data?.find((kind) => kind.id === info.kind)?.abilities?.includes("one_step") ?? false)}
         />
