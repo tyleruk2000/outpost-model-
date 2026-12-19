@@ -9,6 +9,16 @@ export function formatCount(value: number): string {
   return counts.format(value);
 }
 
+/**
+ * Where a window of training text starts, in words: the saved stream offset is the
+ * number of tokens of the training split before the window's first token.
+ */
+export function windowStart(start: number | null | undefined): string {
+  if (start === null || start === undefined) return "where this window starts was not recorded";
+  if (start === 0) return "this window starts at the first token of the training split";
+  return `this window starts ${formatCount(start)} ${start === 1 ? "token" : "tokens"} into the training split`;
+}
+
 const rates = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 3, maximumFractionDigits: 20, useGrouping: false });
 
 /**

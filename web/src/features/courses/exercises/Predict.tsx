@@ -19,9 +19,10 @@ import { firstBatchLossData, firstBatchLossView, systemChangeData, systemChangeV
 import { assistantRevealData, assistantRevealView, wordQueryView } from "../assistantReveals";
 import { Missing } from "./Fill";
 import { liveRevealData, liveRevealView } from "./liveReveals";
+import { budgetData, budgetView, contextCharsData, contextCharsView } from "./contextReveals";
 import { Feedback, Hint, type ExerciseContext } from "./shared";
 
-const needOf = (reveal: Reveal) => reveal.kind === "token-count" ? "tokeniser" as const
+const needOf = (reveal: Reveal) => reveal.kind === "token-count" || reveal.kind === "context-chars" ? "tokeniser" as const
   : reveal.kind === "rarest-term" || reveal.kind === "word-query" || reveal.kind === "tree" || reveal.kind === "cosine-self" || reveal.kind === "cosine-sum" || reveal.kind === "rag-input" ? null : "run" as const;
 const typed = (reveal: Reveal) => reveal.kind === "next-token" || reveal.kind === "rarest-term" ? "text" as const : "number" as const;
 
@@ -79,6 +80,8 @@ function Revealed({ reveal, lab, committed, options, context }: {
         case "temperature": return { kind: reveal.kind, at1: await queryOdds(lab, reveal.prompt, 1, signal), atT: await queryOdds(lab, reveal.prompt, reveal.temperature, signal) };
         case "token-count": return { kind: reveal.kind, encoded: await encode(lab.tokeniser!, reveal.text, signal) };
         case "context-cut": return { kind: reveal.kind, read: await readPrompt(lab.run!, reveal.prompt, signal), all: await allTokens(lab.run!, reveal.prompt, signal) };
+        case "context-chars": return contextCharsData(reveal, lab, signal);
+        case "budget": return budgetData(reveal, lab, signal);
         case "first-loss": return firstLossData(lab, signal);
         case "chat-script":
         case "rarest-term":
@@ -163,6 +166,11 @@ function Revealed({ reveal, lab, committed, options, context }: {
       <p>You predicted {committed.guess.trim()}. The prompt is {formatAnswer(total)} tokens with your run's tokeniser; your model's context is {formatAnswer(contextLength(lab.run!))}, so it reads {data.read.truncated ? `only the last ${formatAnswer(kept)}` : `all ${formatAnswer(kept)}`}.</p>
       {data.read.truncated && <p>It starts reading at {shownToken(data.read.tokens.slice(0, 6).map(token => token.text).join(""))}…</p>}
     </>;
+  } else if (data.kind === "context-chars") {
+    ({ title, body } = contextCharsView(data, committed.guess));
+  } else if (data.kind === "budget") {
+    ({ title, body } = budgetView(data, options && committed.picked !== null ? options[committed.picked] : undefined,
+      committed.picked !== null ? context.gloss(`option.${committed.picked}.why`) : null));
   } else if (data.kind === "chat-script" || data.kind === "rarest-term") {
     ({ title, body } = assistantRevealView(data, committed.guess));
   } else if (data.kind === "word-query") {

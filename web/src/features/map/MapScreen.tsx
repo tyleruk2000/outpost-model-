@@ -14,7 +14,7 @@ export function MapScreen() {
   return (
     <Page title="Map" guide={view === "patterns" ? "patterns" : "map"} lede={view === "patterns"
       ? "The ideas AI systems are commonly built from, and what this lab does with each: runs here, explained only, or not in the lab yet."
-      : "A chat app is more than its model. Each block shows one part’s responsibility, from the browser at the top to the model at the bottom. The check mark shows which part you are reading. This drawing describes the application’s structure."}>
+      : "Use the map to see where a change to an application belongs (a better search, a different model, a new screen) and which screen of this lab runs that part."}>
       <nav className="map-views" aria-label="Map views">
         {VIEWS.map(([id, label, to]) => <Link key={id} className="button" to={to} aria-current={view === id ? "page" : undefined}>{label}</Link>)}
       </nav>

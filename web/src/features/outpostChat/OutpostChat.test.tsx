@@ -288,6 +288,42 @@ it("compare: once a case set is deleted the page does not ask for it again from 
   expect(reads()).toBe(before);
 });
 
+it("compare: a deleted case set or comparison is not asked for again", async () => {
+  // The server no longer has them once the deletion has answered, so asking again would be a 404.
+  const summary = { id: "set1", name: "Desk", created_at: created, case_count: 2, graded_by_outpost_rule: 1, models: [] };
+  const other = { ...summary, id: "set2", name: "Counter" };
+  const listed = { id: "run1", set_id: "set1", set_name: "Desk", created_at: created, state: "complete", models: run.models };
+  const overview = { sets: [summary, other], runs: [listed], active: null, ollama_address: "http://127.0.0.1:11434", outpost_checkout: "/o" };
+  let sets = [summary, other]; let runs = [listed];
+  const gone = (path: string) => ({ status: 404, body: { error: { code: "not_found", message: `${path} is gone`, hint: null } } });
+  const requests = open({ [oc]: () => ({ body: { ...overview, sets, runs } }),
+    [`${oc}/sets/set1`]: () => sets.includes(summary) ? { body: caseSet } : gone("set1"),
+    [`${oc}/sets/set2`]: { body: { ...caseSet, id: "set2", name: "Counter" } },
+    [`${oc}/runs/run1`]: () => runs.length ? { body: run } : gone("run1"),
+    [`${del}/outpost-chat-comparison/run1`]: { body: listing([comparisonItem], { files: 9, bytes: 20480 }) },
+    [`POST ${del}/outpost-chat-comparison/run1`]: () => { runs = []; return { body: { deleted: [comparisonItem], files: 9, bytes: 20480, finished: [] } }; },
+    [`${del}/outpost-chat-set/set1`]: { body: listing([setItem]) },
+    [`POST ${del}/outpost-chat-set/set1`]: () => { sets = [other]; return { body: { deleted: [setItem], files: 1, bytes: 8192, finished: [] } }; } },
+  "/recorder?view=compare&set=set1&run=run1");
+  const asked = (path: string) => requests.mock.calls.filter(([url, init]) => url === path && (init?.method ?? "GET") === "GET").length;
+  await screen.findByRole("table", { name: "Replies by case and model" });
+  await userEvent.click(screen.getByRole("button", { name: "Preview deleting this comparison" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Delete comparison" }));
+  expect(await screen.findByText(/^Deleted Comparison of/)).toHaveFocus();
+  // The list drops it at once, without waiting for the server's new list.
+  expect(await screen.findByText("No comparisons of this case set yet")).toBeVisible();
+  const runAsks = asked(`${oc}/runs/run1`);
+  const setAsks = asked(`${oc}/sets/set1`);
+  await userEvent.click(screen.getByRole("button", { name: "Preview deleting this case set" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Delete case set" }));
+  expect(await screen.findByText(/^Deleted Case set “Desk”/)).toHaveFocus();
+  // The next case set is shown instead.
+  expect(await screen.findByRole("table", { name: "Cases in “Counter”" })).toBeVisible();
+  expect(asked(`${oc}/sets/set1`)).toBe(setAsks);
+  expect(asked(`${oc}/runs/run1`)).toBe(runAsks);
+  expect(screen.queryByText(/is gone/)).toBeNull();
+});
+
 it("compare: a refused deletion says why in place and keeps the question open", async () => {
   const overview = { sets: [{ id: "set1", name: "Desk", created_at: created, case_count: 2, graded_by_outpost_rule: 1, models: [] }],
     runs: [], active: null, ollama_address: "http://127.0.0.1:11434", outpost_checkout: "/o" };

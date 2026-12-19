@@ -464,8 +464,9 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
       expect(calculation).toMatchObject({ run_id: baselineId, step: finalStep, layer: 0, neuron: 0 });
       expect(calculation.position).toBe(calculation.tokens.length - 1);
       const result = lesson.getByRole("region", { name: "Measured neuron calculation" });
-      await expect(result).toContainText(baselineId);
-      await expect(result).toContainText("saved step 6 · layer 0 · neuron 0");
+      // The lesson names the run and gives the short form of its id, as the run's header does.
+      await expect(result).toContainText(` · ${baselineId.slice(0, 6)} · saved step 6 · layer 0 · neuron 0`);
+      await expect(result).not.toContainText(baselineId);
       await expect(result).toContainText("neuron’s output, " + Number(calculation.activation.toPrecision(6)));
       await keyboardActivate(result.getByText(/^Inspect all \d+ inputs$/));
       const products = result.getByRole("table", { name: "All inputs, weights and products" });

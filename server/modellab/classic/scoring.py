@@ -11,7 +11,6 @@ import math
 import time
 
 import numpy as np
-import torch
 
 from modellab.classic.logistic import log_loss_from_scores, sigmoid
 
@@ -83,6 +82,9 @@ def gpt_word_start(gpt, ids: list[int], starts: np.ndarray, *, check_stop, batch
     chances of the word-start IDs are added up, and those of the others separately.
     `batches` yields ranges of positions small enough to score together.
     """
+    # Imported here: examples/classic_models runs the other scorers without PyTorch.
+    import torch
+
     history = gpt.model.config.block_size
     mask = torch.as_tensor(starts.astype(bool))  # (V,)
     yes, no = [], []

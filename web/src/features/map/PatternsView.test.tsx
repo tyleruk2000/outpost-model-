@@ -25,6 +25,14 @@ beforeEach(() => {
 });
 
 describe("Map, Patterns tab", () => {
+  it("lists the example patterns once, in the page guide, not again above the table", () => {
+    show();
+    expect(screen.getAllByText(/look things up before answering/)).toHaveLength(1);
+    expect(screen.getByText(/The gaps are shown on purpose/)).toBeVisible();
+    // The lede and the page guide already say each pattern is marked by what the lab does with it.
+    expect(screen.queryByText(/marked by what this lab does/)).not.toBeInTheDocument();
+  });
+
   it("switches between the two views by links that keep the view in the address", () => {
     show("/map");
     const views = within(screen.getByRole("navigation", { name: "Map views" }));

@@ -14,6 +14,8 @@ import { ErrorState, Loading } from "../../../components/StateViews";
 import { chancesAt, oddsQuery, percent, savedAt, shownToken } from "./Odds";
 
 export const DRAWS = 100;
+/** A share of the draws: a count out of 100, so a whole percentage. */
+const share = (value: number) => `${Math.round(value * 100)}%`;
 /** The row that stands for every token outside the likeliest the lab sends. */
 const REST = -1;
 
@@ -62,7 +64,7 @@ export function DrawsWidget({ run, prompt, onRan }: { run: RunInfo; prompt: stri
           {presses === 0 ? `Draw ${DRAWS} tokens` : `Draw ${DRAWS} more`}</button>}
       </Explained>
     </div>
-    <BarList label={tally ? `Each token's chance, and the share of the ${DRAWS} draws it got` : "Each token's chance"} format={percent}
+    <BarList label={tally ? `Each token's chance, and the share of the ${DRAWS} draws it got` : "Each token's chance"} format={percent} compareFormat={share}
       valueName="Chance" {...(tally ? { compareName: `Share of ${DRAWS} draws` } : {})}
       items={rows.map(row => ({ key: row.key, label: <span className="course-token">{row.text}</span>, value: row.chance, ...(tally ? { compare: drawn(row.key) / DRAWS } : {}) }))} />
     {tally && <p role="status">{`Draw ${presses}: `}{rows.filter(row => drawn(row.key) > 0).length} different rows got at least one of the {DRAWS} draws.
