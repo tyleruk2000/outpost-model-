@@ -274,7 +274,7 @@ The API prefix is `/api/knowledge`.
 | `POST /compare` | Same selection plus `expected_prompt_digest` start generation. |
 | `GET /work/{id}` or `DELETE /work/{id}` | Read status or request Stop. The prepare, search and compare POSTs return this work object with HTTP 202. A terminal job may offer `result_id`, including a saved failed or cancelled comparison. |
 | `GET /{collection}/{id}` or `POST /{collection}/{id}/export` | Read exact saved evidence or download its JSON. Export of a private record requires `confirm_private:true`. |
-| `GET /{collection}/{id}/delete-preview` or `POST /{collection}/{id}/delete` | List dependent evidence, then confirm the exact ordered dependant IDs as `cascade` before deletion. Dataset originals and models are outside this deletion. |
+| `GET` or `POST /api/deletions/knowledge-{snapshot,search,comparison}/{id}` | Deletion goes through the shared preview and confirmation (below): the preview lists the dependent evidence in the store's order, the token binds it, and the store's receipted removal deletes exactly that cascade. Dataset originals and models are outside this deletion. |
 
 One active operation holds its work slot through publication and finalisation.
 Reset waits for idle. A comparison stores a recovery record with verified
@@ -381,7 +381,7 @@ The screen reads `GET /api/recorder` for status and history and `GET /api/record
 
 `server/modellab/outpost_chat/` reads recorder captures; it never changes them. The context view (`GET /api/outpost-chat/context/{sid}/{eid}`) splits one saved native chat request into labelled parts (system prompt, tool definitions, earlier turns, retrieved passages, the question, tool calls and results). When the request's model is in the local Ollama model folder with the checked Qwen3 template, it reads the tokeniser from the start of the GGUF model file (`tokeniser.py`, settings only), writes the template out part by part (`template.py`) and counts tokens per part (`context.py`), checking the total against Ollama's `prompt_eval_count`. Tool definitions are worked out from Ollama's total, because Ollama's text for a tool list could not be reproduced. [Concept guide](concepts/context-and-comparison.md)
 
-`POST /api/outpost-chat/sets` freezes recorded turns into a case set in `outpost_chat/sets/` (the exact request bytes, base64, with their SHA-256). `POST /api/outpost-chat/sets/{id}/runs` replays each saved request to each chosen installed model with only `model` changed, in one background thread (`outpost-chat-replay`), and saves the exact request and response bytes in `outpost_chat/runs/{id}/`. It needs `MODELLAB_OLLAMA_LOCAL_ONLY=1` (the operator's statement, not a check), as the knowledge-base lab's generation does. Requests go model by model; an optional loading request per model (`warm_up`) is saved as `warmup-{n}.request` and `.response`. Replies to questions that are word for word in Outpost's `apps/server/test/eval/questions.ts` (read-only, from the checkout beside the lab or `MODELLAB_OUTPOST_CHECKOUT`; git is asked read only for the commit and tree state) are graded by a re-implementation of Outpost's judge (`outpost_eval.py`), which translates each JavaScript pattern construct by construct and refuses any it does not translate; the rest wait for `PUT /runs/{id}/grades`. A case set or a comparison is deleted by `GET .../delete-preview` then `POST .../delete` naming what the preview listed and returning its `token` (from the shared deletion helper, `modellab/deletion.py`: bound to the listing and valid for ten minutes, so a comparison that grew since the preview is refused as stale); one lock covers the deletion and the start of a comparison. `GET /api/outpost-chat/models` asks Ollama for its installed models only when the person presses a button.
+`POST /api/outpost-chat/sets` freezes recorded turns into a case set in `outpost_chat/sets/` (the exact request bytes, base64, with their SHA-256). `POST /api/outpost-chat/sets/{id}/runs` replays each saved request to each chosen installed model with only `model` changed, in one background thread (`outpost-chat-replay`), and saves the exact request and response bytes in `outpost_chat/runs/{id}/`. It needs `MODELLAB_OLLAMA_LOCAL_ONLY=1` (the operator's statement, not a check), as the knowledge-base lab's generation does. Requests go model by model; an optional loading request per model (`warm_up`) is saved as `warmup-{n}.request` and `.response`. Replies to questions that are word for word in Outpost's `apps/server/test/eval/questions.ts` (read-only, from the checkout beside the lab or `MODELLAB_OUTPOST_CHECKOUT`; git is asked read only for the commit and tree state) are graded by a re-implementation of Outpost's judge (`outpost_eval.py`), which translates each JavaScript pattern construct by construct and refuses any it does not translate; the rest wait for `PUT /runs/{id}/grades`. A case set (with its comparisons) or one comparison is deleted through the shared preview and confirmation (`outpost-chat-set`, `outpost-chat-comparison` in `deletion_evidence_kinds.py`): the token is bound to the listing and its sizes, so a comparison that grew or was graded since the preview is refused as stale; one lock (`_custody`) covers the deletion, the start of a comparison and saving grades, and a running comparison refuses with `deletion_busy`. `GET /api/outpost-chat/models` asks Ollama for its installed models only when the person presses a button.
 
 ### Agents lab
 
@@ -418,7 +418,7 @@ happened, the hint what to do.
 | Deleting saved records | `GET /api/deletions/{kind}` lists a kind's saved records with sizes measured now; `GET /api/deletions/{kind}/{id}` previews one deletion (each file or folder inside the data folder, its files and bytes, what still uses it, work running on it, and a `token`); `POST /api/deletions/{kind}/{id}` with `{token}` deletes exactly that listing. See "One way to delete" below. Kinds: `practice-attempt`, `thinking-run`, `upload`, `embedding-corpus`, `minilm-file`, `model-tree`, `agent-run`, `notes-snapshot`, `ngram-model`, `tokeniser`, `dataset`, `run`, `run-snapshots`, `recorder-session`. |
 | OpenAI-compatible chat | `GET /v1/models`, `GET /v1/models/{model}`, `POST /v1/chat/completions` after the setting is enabled. |
 | Code and examples | `GET /api/source`, `GET /api/source/{name}`, `GET /api/snippets`, `POST /api/snippets/{name}`. |
-| Outpost chat | `GET /api/outpost-chat`, `GET /api/outpost-chat/models`, `GET /api/outpost-chat/outpost-questions`, `GET /api/outpost-chat/context/{sid}/{eid}`, `POST /api/outpost-chat/sets`, `GET /api/outpost-chat/sets/{id}`, `POST /api/outpost-chat/sets/{id}/runs`, `GET /api/outpost-chat/runs/{id}`, `POST /runs/{id}/stop`, `PUT /runs/{id}/grades`, `GET /runs/{id}/evidence/{index}/{request,response}`, `GET /runs/{id}/warm-up/{n}/{request,response}`, `GET /sets/{id}/delete-preview`, `POST /sets/{id}/delete`, `GET /runs/{id}/delete-preview`, `POST /runs/{id}/delete`. |
+| Outpost chat | `GET /api/outpost-chat`, `GET /api/outpost-chat/models`, `GET /api/outpost-chat/outpost-questions`, `GET /api/outpost-chat/context/{sid}/{eid}`, `POST /api/outpost-chat/sets`, `GET /api/outpost-chat/sets/{id}`, `POST /api/outpost-chat/sets/{id}/runs`, `GET /api/outpost-chat/runs/{id}`, `POST /runs/{id}/stop`, `PUT /runs/{id}/grades`, `GET /runs/{id}/evidence/{index}/{request,response}`, `GET /runs/{id}/warm-up/{n}/{request,response}`; deletion through `/api/deletions/outpost-chat-{set,comparison}`. |
 
 Unknown `/api` paths return `not_found`. The separate `/v1` router handles
 chat API errors. Other paths can serve the browser app and bundled assets.
@@ -594,9 +594,13 @@ cannot be read still refuses its dataset's or tokeniser's deletion with `run_ref
 by a link is now refused with `deletion_not_ours` (409) and the link and what it points to
 stay (the old dataset route removed the link; the old tokeniser and upload routes answered
 404); a saved n-gram model file that is a symbolic link or a FIFO is refused the same way,
-and one that is a hard link loses only its own name. Not deletable one at a time
-yet: Qwen own-example sets (Delete lab data removes them). The GPT-2 and Qwen model
-copies and own-example preparations are now (`deletion_model_kinds.py`, above).
+and one that is a hard link loses only its own name. The GPT-2 and Qwen model
+copies, own-example preparations and own example sets are now (`deletion_model_kinds.py`,
+above). An own example set (`qwen-example-set`: `qwen-examples/examples_<32 hex>/`) is
+refused while an own-examples preparation, training run or comparison names its
+`examples_revision` (an unreadable record counts), and while any examples read holds its
+scan lease; reads open the files under `qwen_data._LOCK`, which the deletion holds, so a
+read that starts during a removal waits and then finds the set gone.
 
 Runs, their snapshots and recorder captures moved onto the helper on 18 December 2026
 (`deletion_run_kinds.py`; `recorder-session` in `deletion_kinds.py`), and their direct
@@ -618,8 +622,12 @@ changed with the move: a run folder replaced by a link is refused with `deletion
 `deletion_not_found` (the old route answered 200). A capture's catalogue is listed on
 Storage under "Other saved records".
 
-Outpost chat's case set and comparison deletions use the same token functions with their
-own listings. Not on it yet: knowledge-base evidence keeps its own routes; the lab's
+Outpost chat case sets and comparisons and knowledge-base evidence (snapshots, search
+receipts, answer attempts) moved onto the helper on 18 December 2026
+(`deletion_evidence_kinds.py`), and their own preview and delete routes were removed.
+Knowledge passes `store.delete` with the previewed cascade as `delete`, under the
+knowledge service's lock; a damaged record or an unfinished recovery still refuses with the
+store's own codes. Not on it yet: the lab's
 folder on a storage location keeps its totals check (its page uses the shared component). Two
 removals stay on their own stricter protocols on purpose, as the helper's docstring
 says: Delete lab data (`reset_data.py`: an expiring preview of the whole data folder and

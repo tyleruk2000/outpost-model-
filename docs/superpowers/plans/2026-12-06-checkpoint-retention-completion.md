@@ -151,6 +151,19 @@ Ticket: lab-g3c.11.2.
 latest full checkpoint always. Add tests: a final proof never authorises an older removal (`next_update` is None);
 "Keep starting save" off lets step 0 go only once a keeper is verified. Ticket: lab-g3c.11.2.
 
+*Decided 18 December 2026 (the coordinator, under the owner's delegation; the owner can reverse it). This replaces
+the intent above that step 0 could go with a verified keeper.* The final integration review found that with "Keep
+starting save" off and a passed check, the preview and the question named checkpoint 0, but
+`retention_retire.Approval` refuses any `source.step <= 0`, so apply removed the rest and stopped at step 0. Rather
+than loosen that guard, the starting save is always kept: lessons read it (the first-batch lesson retakes the first
+update from it; before-and-after comparisons score it). `plan_retention` protects every step 0 save, checkpoint or
+snapshot, as `initial` whatever `keep_initial` says; a policy file with `keep_initial: false` still loads and keeps
+it. The planner now matches `Approval`'s static checks exactly: no step 0; never the publication; a full checkpoint
+only below the verified keeper's step, with the keeper no newer than the publication. The screen's "Keep the
+starting save" checkbox is gone; the form says in text that it is always kept. Tests in
+`test_retention_final_eligibility.py`: the expected failure is now ordinary tests, the confirmation equals what apply
+removes for every policy shape, and every removal the planner lists over the fixture combinations builds an `Approval`.
+
 **11. Policy screen.** `web/src/features/storage/RetentionPreview.tsx`: the limit and keep choices, "Check continued
 training", the preview table (step, kind, bytes, measured or recorded, why it is kept), the confirmation naming each file
 and the total bytes, the result with the bytes actually removed, and "Turn off". Every control gets an `<Explained>`
@@ -283,7 +296,8 @@ and at rename. Nothing in steps 8 to 13 depends on it, because no removal is eve
   policy changes, and the same token is refused afterwards.
 - **Step 10.** `test_retention_final_eligibility.py`: a proof with no next update is refused by the check, the
   proposal and `_check_full_proof`; the final and latest full checkpoints are kept whatever "Keep final" says;
-  "Keep starting save" off removes step 0 only with a verified keeper (planner and routes).
+  "Keep starting save" off removes step 0 only with a verified keeper (planner and routes). *Superseded 18 December
+  2026:* step 0 is always kept (see step 10).
 - **Step 11.** The Storage panel "Saved files and their limit" (`RetentionPreview.tsx`, `SavedStepsPicture.tsx`,
   `retention.ts`); the preview response has `enrolled`. Vitest `RetentionPreview.test.tsx`; the managed e2e
   spec now removes exactly the confirmed snapshots.

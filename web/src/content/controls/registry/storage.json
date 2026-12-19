@@ -144,7 +144,7 @@
    "label": "Proposed limit in bytes",
    "short": "A byte budget for this run's saved files. Files the lab must keep are counted first; then the newest other saves are kept while they fit, and the rest are marked for removal. Typing it removes nothing: Preview this limit only shows, and only Confirm and apply removes.",
    "up": "More saves fit, so fewer are marked for removal. At or above the run's total, none are.",
-   "down": "Fewer saves fit, so more older ones are marked. Some files are always kept: the newest save, the newest full checkpoint, every full checkpoint until Check continued training has passed, files open in the lab and files a browser tab protects. They are kept even if they alone exceed the limit; the preview then says by how many bytes.",
+   "down": "Fewer saves fit, so more older ones are marked. Some files are always kept: the starting save (step 0), the newest save, the newest full checkpoint, every full checkpoint until Check continued training has passed, files open in the lab and files a browser tab protects. They are kept even if they alone exceed the limit; the preview then says by how many bytes.",
    "defaultValue": "Empty: the run keeps every saved file",
    "defaultWhy": "A run with no recorded policy keeps every saved file: \"Keep every saved file, including for a run created before the policy existed\" (server/modellab/training/checkpoint_retention.py KeepAllPolicy).",
    "range": "A whole number from 1 to 9,007,199,254,740,991 (2^53 − 1), typed without a leading zero, at most 16 digits. Preview this limit and Review removal stay unavailable otherwise.",
@@ -154,27 +154,6 @@
    },
    "source": "server/modellab/training/checkpoint_retention.py plan_retention",
    "technical": "Saves are ranked by step, highest first, full checkpoints before snapshots at the same step. Each save no rule protects is kept if it still fits in what the limit leaves after the protected files, else marked for removal, so a smaller older snapshot can be kept after a larger newer one is not. Without a current continued-training check every full checkpoint is protected (\"continuation_unverified\"); with one, older full checkpoints can be marked too (server/modellab/training/retention_preview.py with_keeper)."
-  },
-  "storage.retention.keep_initial": {
-   "kind": "setting",
-   "label": "Keep the starting save",
-   "short": "Whether the step 0 save (the weights before any training) is always kept under the limit.",
-   "choices": [
-    [
-     "Ticked",
-     "Step 0 is always kept, and counts against the limit."
-    ],
-    [
-     "Clear",
-     "Step 0 loses only this protection. A GPT run's step 0 save is a full checkpoint (server/modellab/training/loop.py), and every full checkpoint is kept until Check continued training passes, so without a check the result does not change; with one, step 0 can be marked for removal."
-    ]
-   ],
-   "defaultValue": "Ticked",
-   "defaultWhy": "The code records no reason for this default.",
-   "range": "On or off. It is recorded with the limit when you confirm.",
-   "term": "Checkpoint retention policy",
-   "notMeasured": "A switch, not an amount.",
-   "source": "server/modellab/training/checkpoint_retention.py plan_retention (keep_initial)"
   },
   "storage.retention.keep_final": {
    "kind": "setting",

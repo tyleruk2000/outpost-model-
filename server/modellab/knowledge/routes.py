@@ -14,7 +14,7 @@ from modellab.errors import LabError
 from .limits import MAX_REQUEST_BYTES
 from .minilm_process import setup_status
 from .practice_routes import add_practice_routes
-from .types import Collection, Confirmation, DeleteRequest, EvidenceId, PrepareRequest, PreviewRequest, canonical_bytes
+from .types import Collection, Confirmation, EvidenceId, PrepareRequest, PreviewRequest, canonical_bytes
 
 
 class KnowledgeRoute(APIRoute):
@@ -97,16 +97,9 @@ def export(collection: Collection, identifier: EvidenceId, body: Confirmation, r
     return Response(data, media_type="application/json", headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
-@router.get("/{collection}/{identifier}/delete-preview")
-def deletion_plan(collection: Collection, identifier: EvidenceId, request: Request):
-    plan = request.app.state.knowledge.deletion_plan(collection, identifier)
-    return {"dependants": [{"collection": kind, "id": item} for kind, item in plan]}
-
-
-@router.post("/{collection}/{identifier}/delete")
-def delete(collection: Collection, identifier: EvidenceId, body: DeleteRequest, request: Request):
-    request.app.state.knowledge.delete(collection, identifier, body.cascade)
-    return {"deleted": True}
+# Saved evidence is deleted through the lab's shared preview and confirmation,
+# /api/deletions/knowledge-{snapshot,search,comparison}/<id> (modellab/deletion_evidence_kinds.py),
+# which lists the store's exact cascade and calls KnowledgeStore.delete.
 
 
 # These routes only run on explicit button actions. Listing the lab never calls a model service.

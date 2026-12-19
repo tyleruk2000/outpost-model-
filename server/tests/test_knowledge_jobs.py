@@ -169,63 +169,7 @@ def test_damaged_catalogue_summary_does_not_publish_unrecognised_text(lab):
     assert response.json()["snapshots"]["items"] == [{"id": snapshot["id"], "unavailable": True}]
 
 
-def test_cascade_uses_checked_evidence_and_refuses_damaged_reference_summary(lab):
-    import json
-
-    from modellab.knowledge.retrieval import search_snapshot
-    from modellab.knowledge.retrieval_types import SearchInput, SearchReceipt
-
-    saved_dataset(lab.data_dir, "Falcon has three servers", "", legacy=True)
-    body = preview(lab).json()
-    assert finish(lab, start(lab, body))["state"] == "complete"
-    service = lab.app.state.knowledge
-    service.store.register("searches", SearchReceipt)
-    snapshot = service.store.load("snapshots", body["id"])
-    options = SearchInput(snapshot_id=snapshot.id, question="Falcon", retrieval={"kind": "bm25"})
-    receipt = search_snapshot(lab.data_dir, snapshot, options, lambda: None, lambda *_: None)
-    service.store.save("searches", receipt)
-
-    path = lab.data_dir / "knowledge_bases" / "searches" / receipt.id / "summary.json"
-    original = path.read_bytes()
-    summary = json.loads(original)
-    summary["snapshot_id"] = "0" * 32
-    path.write_text(json.dumps(summary))
-    endpoint = f"/api/knowledge/snapshots/{snapshot.id}"
-    assert lab.client.post(f"{endpoint}/delete", json={}).status_code == 409
-    assert lab.client.get(endpoint).is_success
-    assert lab.client.get(f"/api/knowledge/searches/{receipt.id}").is_success
-
-    path.write_bytes(original)
-    assert lab.client.get(f"{endpoint}/delete-preview").json()["dependants"] == [
-        {"collection": "searches", "id": receipt.id},
-    ]
-    assert lab.client.post(f"{endpoint}/delete", json={}).status_code == 409
-    assert lab.client.post(f"{endpoint}/delete", json={"cascade": [receipt.id]}).is_success
-    assert lab.client.get(endpoint).status_code == 404
-    assert lab.client.get(f"/api/knowledge/searches/{receipt.id}").status_code == 404
+# test_cascade_uses_checked_evidence_and_refuses_damaged_reference_summary: moved to test_deletion_knowledge.py with the shared deletion.
 
 
-def test_interrupted_delete_never_leaves_a_partially_removed_visible_record(lab, monkeypatch):
-    from modellab.knowledge.store import KnowledgeStore
-
-    saved_dataset(lab.data_dir, "prepared source", "", legacy=True)
-    snapshot = preview(lab).json()
-    assert finish(lab, start(lab, snapshot))["state"] == "complete"
-    remove = Folder.remove_folder
-
-    def fail_cleanup(self, name):
-        if name == snapshot["id"] or name.startswith(".deleting-"):
-            with self.folder(name) as item:
-                item.unlink("summary.json")
-            raise OSError("test disk refusal while cleaning a staged delete")
-        remove(self, name)
-
-    endpoint = f"/api/knowledge/snapshots/{snapshot['id']}"
-    with monkeypatch.context() as patch:
-        patch.setattr(Folder, "remove_folder", fail_cleanup)
-        assert lab.client.post(f"{endpoint}/delete", json={}).status_code == 409
-    assert lab.client.get(endpoint).status_code == 404
-    snapshots = lab.data_dir / "knowledge_bases" / "snapshots"
-    assert len(list(snapshots.glob(".deleting-*"))) == 1
-    KnowledgeStore(lab.data_dir).recover()
-    assert list(snapshots.iterdir()) == []
+# test_interrupted_delete_never_leaves_a_partially_removed_visible_record: moved to test_deletion_knowledge.py with the shared deletion.

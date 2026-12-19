@@ -115,7 +115,9 @@ def test_keep_required_even_when_they_exceed_the_limit_and_accumulate_reasons():
     assert plan.retained.exact_bytes == 265_619
     assert pruned(plan) == (expendable.source,)
     assert dispositions(plan)[snapshot.source].reasons == ("published", "operation", "browser")
-    assert dispositions(plan)[full.source].reasons == ("latest_full", "usable_full", "browser")
+    # The publication is older than the verified keeper, which retirement refuses, so the
+    # keeper verifies nothing here (`retention_retire.Approval`).
+    assert dispositions(plan)[full.source].reasons == ("latest_full", "usable_full", "continuation_unverified", "browser")
 
 
 def test_prefers_descending_step_full_before_snapshot_and_then_exact_version():

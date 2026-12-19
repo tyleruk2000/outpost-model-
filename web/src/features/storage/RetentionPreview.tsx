@@ -86,7 +86,6 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
   const stale = observation != null && observation.placementVersion !== placementVersion;
   const preview = stale ? undefined : observation?.preview;
   const [target, setTarget] = useState("");
-  const [initial, setInitial] = useState(true);
   const [final, setFinal] = useState(true);
   const [checked, setChecked] = useState<Checked>();
   const [privateRefused, setPrivateRefused] = useState(false);
@@ -105,7 +104,8 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
   const canLimit = preview != null && preview.supports_policy && preview.policy_status !== "suspended";
   const finished = runStatus === "finished";
   const formPolicy: Policy | undefined = validTarget
-    ? { version: 1, mode: "limit_bytes", limit_bytes: proposed, keep_initial: initial, keep_final: final } : undefined;
+    // The starting save is always kept (the planner ignores keep_initial), so the screen always asks to keep it.
+    ? { version: 1, mode: "limit_bytes", limit_bytes: proposed, keep_initial: true, keep_final: final } : undefined;
   useEffect(() => () => inFlight.current?.abort(), []);
   // A check is held by the server for its own lifetime only; forget it here when it lapses.
   useEffect(() => {
@@ -152,7 +152,6 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
       const recorded = result.recorded_policy;
       if (!policy && recorded?.mode === "limit_bytes" && target === "") {
         setTarget(String(recorded.limit_bytes));
-        setInitial(recorded.keep_initial);
         setFinal(recorded.keep_final);
       }
     }, problem => { setObservation(undefined); setError(problem); });
@@ -334,6 +333,8 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
           {preview.policy_status !== "suspended" && !preview.supports_policy && <li>A byte limit is unavailable for this run or location.</li>}
           {preview.policy_status === "keep_all_default" && preview.supports_policy && <li>This run keeps every saved file: no limit is recorded.</li>}
           {preview.recorded_policy?.mode === "limit_bytes" && <li>Recorded limit {size(preview.recorded_policy.limit_bytes)}.</li>}
+          {preview.recorded_policy?.mode === "limit_bytes" && !preview.recorded_policy.keep_initial &&
+            <li>This run’s recorded limit asks to remove the starting save. The lab keeps it anyway: the starting save is always kept.</li>}
           {preview.continuation === "verified" && <li>Continued training is checked, so an older full checkpoint can be offered for removal.</li>}
         </ul>
         {preview.estimate && <details>
@@ -356,9 +357,8 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
                 onChange={event => setTarget(event.target.value)} />
             </label>}
           </Explained>
-          <Explained id="storage.retention.keep_initial">
-            {control => <label className="retention-preview-option"><input {...control} type="checkbox" checked={initial} onChange={event => setInitial(event.target.checked)} /> Keep the starting save</label>}
-          </Explained>
+          <p>The starting save (step 0, the model before its first training update) is always kept. Lessons read it: the
+            first-batch lesson takes the first update again from it, and before-and-after comparisons score it against a later step.</p>
           <Explained id="storage.retention.keep_final">
             {control => <label className="retention-preview-option"><input {...control} type="checkbox" checked={final} onChange={event => setFinal(event.target.checked)} /> Keep the final full checkpoint</label>}
           </Explained>

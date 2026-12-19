@@ -87,10 +87,16 @@ def save_set(data_dir, record):
 
 def load_set(data_dir, set_id):
     record = read_json(data_dir, ("sets",), _check_id(set_id, "case set") + ".json", MAX_SET_BYTES, "case set")
-    for case in record["cases"]:
-        raw = base64.b64decode(case["request_base64"])
-        if sha256(raw) != case["request_sha256"]:
-            raise _damaged("case set")
+    try:
+        # JSON of the wrong shape (not an object, no cases) is a damaged record, not a crash.
+        if not isinstance(record, dict):
+            raise TypeError
+        for case in record["cases"]:
+            raw = base64.b64decode(case["request_base64"])
+            if sha256(raw) != case["request_sha256"]:
+                raise ValueError
+    except (KeyError, TypeError, ValueError):
+        raise _damaged("case set") from None
     return record
 
 
@@ -125,6 +131,10 @@ def load_run(data_dir, run_id):
         if error.code != "outpost_chat_missing":
             raise
         grades = {}
+    if not isinstance(record, dict):
+        raise _damaged("comparison")
+    if not isinstance(grades, dict):
+        raise _damaged("grades")
     return {**record, "person_grades": grades}
 
 
@@ -179,13 +189,5 @@ def total_bytes(data_dir) -> int:
         return 0
 
 
-def delete_run(data_dir, run_id):
-    with folder(data_dir, "runs") as source:
-        source.remove_folder(_check_id(run_id, "comparison"))
-        source.fsync()
-
-
-def delete_set(data_dir, set_id):
-    with folder(data_dir, "sets") as source:
-        source.unlink(_check_id(set_id, "case set") + ".json")
-        source.fsync()
+# Case sets and comparisons are deleted through the lab's shared preview and confirmation
+# (modellab/deletion_evidence_kinds.py), which renames each to a hidden name and removes it.

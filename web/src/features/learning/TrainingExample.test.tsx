@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { expectEveryControlExplained } from "../../test/explained";
 import { ReadingPlayback } from "./ReadingPlayback";
-import { TrainingExample } from "./TrainingExample";
+import { pieceName, TrainingExample } from "./TrainingExample";
 
 const ids = [1, 2, 1, 3];
 const props = { inputs: ids.slice(0, -1), targets: ids.slice(1),
@@ -64,4 +64,12 @@ it("explains the playback pace and buttons, and plays only through open lessons"
   fireEvent.click(screen.getByRole("button", { name: "Restart reading" }));
   expect(move).toHaveBeenLastCalledWith(0);
   vi.useRealTimers();
+});
+
+it("names pieces that have no visible text in words, using the glossary's term for the unknown token", () => {
+  expect(pieceName({ id: 0, text: "\ufffd", kind: "unknown" })).toBe("unknown token");
+  expect(pieceName({ id: 2, text: " ", kind: "piece" })).toBe("space");
+  expect(pieceName({ id: 3, text: "\n", kind: "piece" })).toBe("line break");
+  expect(pieceName({ id: 4, text: "\t", kind: "piece" })).toBe("tab");
+  expect(pieceName({ id: 1, text: "a", kind: "piece" })).toBe('"a"');
 });

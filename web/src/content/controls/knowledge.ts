@@ -638,21 +638,21 @@ export const knowledgeControls = {
     connectsOut: false,
     source: "web/src/features/knowledge/History.tsx EvidenceActions",
   },
-  "knowledge.evidence.cancel_delete": {
+  "knowledge.evidence.preview_delete": {
     kind: "action",
-    label: "Cancel",
-    does: "Closes the deletion review without deleting anything.",
-    undo: "Nothing happened, so there is nothing to undo.",
+    label: "Review deletion",
+    does: "Asks the server what deleting this saved copy would remove and lists it: every dependent copy the store removes with it (with a snapshot, every search of it and every answer attempt of it or of those searches; with a search, every answer attempt of it), then the copy itself, each with its files and size measured now. It deletes nothing. A damaged saved file, or an unfinished recovery record, is reported instead of a listing.",
+    undo: "Nothing to undo: it only lists.",
     connectsOut: false,
-    source: "web/src/features/knowledge/History.tsx EvidenceActions",
+    source: "web/src/features/knowledge/History.tsx EvidenceActions; server/modellab/deletion_evidence_kinds.py _evidence_listing; server/modellab/knowledge/store.py KnowledgeStore.deletion_plan",
   },
   "knowledge.evidence.delete": {
     kind: "action",
     label: "Permanently delete listed copies",
-    does: "Deletes this saved copy and every dependent copy listed above (searches of a snapshot, attempts of a search) from the lab's data folder. Datasets and model checkpoints are kept.",
+    does: "Deletes this saved copy and exactly the dependent copies the review listed, from the lab's data folder. The server lists them again first: if a copy was added to or removed from the list, any listed file changed, or the review is more than ten minutes old, nothing is deleted and the review must be read again. While the knowledge-base lab is preparing, searching or answering the button is off and the server refuses. Datasets and model checkpoints are kept.",
     undo: "Cannot be undone. To get a copy back, prepare, search or generate again; an exported JSON file is not read back by the lab.",
     connectsOut: false,
-    source: "server/modellab/knowledge/service.py KnowledgeService.delete; server/modellab/knowledge/store.py KnowledgeStore.delete",
+    source: "server/modellab/deletion.py confirm; server/modellab/deletion_evidence_kinds.py _evidence_delete; server/modellab/knowledge/store.py KnowledgeStore.delete",
   },
   "knowledge.evidence.compare_search": {
     kind: "setting",

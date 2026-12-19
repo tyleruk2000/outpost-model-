@@ -207,9 +207,12 @@ def plan_retention(inventory: Inventory, policy: Policy = _keep_all) -> Retentio
     current = {save.source: save for save in ranked}
     full = next((save for save in ranked if save.source.format == "checkpoint"), None)
     usable = current.get(inventory.usable_full)
-    # Preserve all full checkpoints whenever there is doubt about the newest full.
+    # Preserve all full checkpoints whenever there is doubt about the newest full. As
+    # `retention_retire.Approval` requires, the keeper must be no newer than the
+    # publication, and only a full checkpoint at an earlier step than the keeper can go.
     safe_full_eviction = (
         full is not None and full == usable and full.byte_source == "measured" and full.availability == "readable"
+        and (inventory.published is None or usable.source.step <= inventory.published.step)
     )
     published = current.get(inventory.published)
     placement_ready = inventory.placement == "settled"
@@ -237,11 +240,16 @@ def plan_retention(inventory: Inventory, policy: Policy = _keep_all) -> Retentio
             reasons.append("latest_full")
         if save == usable:
             reasons.append("usable_full")
-        if ref.format == "checkpoint" and not safe_full_eviction:
+        if ref.format == "checkpoint" and (
+                not safe_full_eviction or (save != usable and ref.step >= usable.source.step)):
             reasons.append("continuation_unverified")
+        # The starting save is always kept, whatever `keep_initial` says (decided 18
+        # December 2026): the teaching views read it, and `retention_retire.Approval`
+        # refuses step 0 in either format, so offering it would name a file apply
+        # can never remove. `keep_initial` is still read, so older policy files load.
+        if ref.step == 0:
+            reasons.append("initial")
         if isinstance(policy, LimitingPolicy):
-            if policy.keep_initial and ref.step == 0:
-                reasons.append("initial")
             if policy.keep_final and ref.format == "checkpoint" and ref.step == inventory.finished_step:
                 reasons.append("final")
         if ref in operations:

@@ -17,7 +17,7 @@ from modellab.errors import LabError
 
 from . import limits, source
 from .store import COLLECTIONS, KnowledgeStore
-from .types import Collection, Evidence, JobStatus, PrepareRequest, PreviewRequest, WorkError, WorkKind
+from .types import Evidence, JobStatus, PrepareRequest, PreviewRequest, WorkError, WorkKind
 
 logger = logging.getLogger(__name__)
 _OUTPUT = {"prepare": "snapshots", "search": "searches", "compare": "comparisons"}
@@ -324,14 +324,6 @@ class KnowledgeService:
             "label": None, "done": status.done, "total": status.total, "unit": None, "rate_per_second": None,
             "eta_seconds": None, "started_at": status.started_at, "updated_at": None,
         }
-
-    def deletion_plan(self, collection: Collection, identifier: str):
-        return self.store.deletion_plan(collection, identifier)
-
-    def delete(self, collection: Collection, identifier: str, cascade: tuple[str, ...]):
-        with self._lock:
-            self._require_idle()
-            self.store.delete(collection, identifier, cascade)
 
     def reset(self):
         with self._lock:

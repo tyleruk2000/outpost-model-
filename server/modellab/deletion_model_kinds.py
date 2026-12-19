@@ -463,3 +463,72 @@ register(Kind("qwen-training-run", "own-examples training run", _qwen_training_l
 register(Kind("qwen-evaluation", "own-examples comparison", _qwen_evaluation_listing, working=_model_work,
               lock=_own_lock, catalogue=_own_catalogue(_qwen_evaluation_listing, "qwen-evaluations"),
               staging=(("qwen-evaluations",), ("qwen-evaluate-archive",), ("qwen-evaluate-work",))))
+
+
+# ---------------------------------------------------------------- one own example set
+# qwen-examples/examples_<32 hex>/ (fine_tuning/qwen_data.py): the uploaded bytes, the
+# checked rows, the manifest and the permission record of one import. Its users are the
+# own-examples preparations, training runs and comparisons whose identity names the set's
+# revision (`identity.examples_revision`, qwen_store.BOUND); an unreadable record counts, and
+# while the set's own manifest cannot be read every own-examples record counts, since none
+# can be ruled out.
+#
+# In use: reading the examples (a template, a preparation, training or a comparison, and the
+# Qwen page's own reads) registers a scan lease on the training worker for as long as it
+# reads, which `_model_work` reports; the custody lock adds `qwen_data._LOCK`, under which
+# every read opens the files and every import and permission change writes them. So a read
+# that started first makes the deletion refuse, and one that starts during the removal waits
+# for the lock and then finds the set gone (test_deletion_qwen_examples.py).
+
+_EXAMPLES = re.compile(r"examples_[0-9a-f]{32}")
+
+
+def _example_manifest(data_dir: Path, examples_id: str) -> dict | None:
+    try:
+        manifest = _read_json(data_dir / "qwen-examples" / examples_id / "manifest.json")
+    except (OSError, ValueError):
+        return None
+    return manifest if isinstance(manifest, dict) and isinstance(manifest.get("revision"), str) else None
+
+
+def _example_users(data_dir: Path, revision: str | None) -> tuple[str, ...]:
+    users = []
+    for root, words in (("qwen-preparations", "own-examples preparation"), ("qwen-training-runs", "own-examples training run"),
+                        ("qwen-evaluations", "own-examples comparison")):
+        for record_id, record in _own_records(data_dir, root):
+            if record is None:
+                users.append(f"{words} {record_id[:8]} (its record could not be read)")
+            elif revision is None:
+                users.append(f"{words} {record_id[:8]} (this set's manifest could not be read, so it cannot be ruled out)")
+            elif _dig(record, "identity", "examples_revision") == revision:
+                users.append(f"{words} {record_id[:8]}")
+    return tuple(users)
+
+
+def _example_set_listing(state, examples_id: str) -> list[Item]:
+    if not _EXAMPLES.fullmatch(examples_id) or not _plain_dir(state.data_dir / "qwen-examples" / examples_id):
+        raise _unknown("own example set", examples_id)
+    manifest = _example_manifest(state.data_dir, examples_id)
+    if manifest is None:
+        name = f"Own example set {examples_id[9:21]} (its manifest could not be read)"
+    else:
+        total = manifest.get("total")
+        size = f" ({total:,} {'row' if total == 1 else 'rows'})" if type(total) is int else ""
+        name = f"Own example set “{manifest.get('display_name') or 'Private examples'}”{size}"
+    users = _example_users(state.data_dir, None if manifest is None else manifest["revision"])
+    return [Item("own example set", examples_id, name, ("qwen-examples", examples_id), used_by=users)]
+
+
+def _example_set_lock(state, examples_id: str):
+    from modellab.fine_tuning import qwen_data
+
+    return _custody(state, qwen_data._LOCK)
+
+
+def _example_set_catalogue(state) -> list[dict]:
+    ids = [path.name for path in _children(state.data_dir / "qwen-examples", _EXAMPLES)]
+    return _catalogue(state, _example_set_listing, ids)
+
+
+register(Kind("qwen-example-set", "own example set", _example_set_listing, working=_model_work, lock=_example_set_lock,
+              catalogue=_example_set_catalogue, staging=(("qwen-examples",),)))

@@ -158,4 +158,3 @@ export type Summary = { id: string; unavailable: true } | {
   state?: Terminal; model_kind?: Model["kind"] | null; mode?: Mode | null; created_at?: string;
 };
 export type Catalogue = Record<Collection, { items: Summary[]; next: string | null }> & { limits: Record<string, number> };
-export type DeletePreview = { dependants: { collection: Collection; id: string }[] };

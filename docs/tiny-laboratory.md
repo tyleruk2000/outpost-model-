@@ -139,10 +139,11 @@ Run a separate practice instance using the
 [two-Terminal lesson](run-a-training-lesson.md). In Terminal 2, from this checkout,
 this Python example asks that server to initialise an authored tiny model. Set
 `LAB_URL` to the practice server address, not a different machine's production
-service. These actions create a new practice run.
+service: that lesson starts it on port `18321`; if you chose another port, use it
+here. These actions create a new practice run.
 
 ```sh
-LAB_URL=http://127.0.0.1:8322 python3 - <<'PY'
+LAB_URL=http://127.0.0.1:18321 python3 - <<'PY'
 import json, os, secrets, urllib.request
 url = os.environ['LAB_URL']
 body = {'request_id': secrets.token_hex(16), 'horizon': 3}

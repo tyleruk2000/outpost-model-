@@ -85,6 +85,10 @@ export type Reveal =
   | { kind: "token-count"; text: string }
   /** The prompt cut to the newest run's context: how many tokens are kept. */
   | { kind: "context-cut"; prompt: string }
+  /** `text`'s characters beside the tokens the person's tokeniser makes of it: how many characters of text like it a window of `window` tokens holds; the person types a number. */
+  | { kind: "context-chars"; text: string; window: number }
+  /** The newest run writes `budgets[1]` tokens after `prompt` at temperature 0 (`POST /api/generate`): how many tokens it read for its `budgets[0]`th and its last, against its context; the person chooses. */
+  | { kind: "budget"; prompt: string; budgets: readonly [number, number] }
   /** The newest run's first training loss, set beside ln V; the person types a number. */
   | { kind: "first-loss" }
   /** The exact script the lab's chat gives the newest run for these messages (the first event of `POST /api/chat`). */

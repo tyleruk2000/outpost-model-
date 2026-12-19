@@ -157,7 +157,7 @@ export function ConfirmDeletion(props: ConfirmDeletionProps) {
       result => {
         setPending(false);
         setPhase({ at: "closed" });
-        const words = doneText?.(preview, result) ?? defaultDone(preview, result);
+        const words = doneText?.(preview, result) ?? deletionDone(preview, result);
         setDone(words);
         onDeleted?.(preview, result);
       },
@@ -268,7 +268,9 @@ export function ConfirmDeletion(props: ConfirmDeletionProps) {
   );
 }
 
-function defaultDone(preview: DeletionPreview, result: DeletionResult | unknown): string {
+/** The words saying what a confirmed deletion removed, for a screen that shows them itself
+ * (when the record that held the question is gone with the deletion). */
+export function deletionDone(preview: DeletionPreview, result: DeletionResult | unknown): string {
   const reported = (result ?? {}) as DeletionResult;
   const bytes = typeof reported.bytes === "number" ? reported.bytes : preview.bytes;
   const files = typeof reported.files === "number" ? reported.files : preview.files;
