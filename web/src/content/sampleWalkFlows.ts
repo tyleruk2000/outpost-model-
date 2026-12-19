@@ -61,7 +61,7 @@ export const sampleWalkFlows: Record<string, FlowStep[]> = {
   "cpus-gpus-and-memory": [
     step("layers", "Model", `A Tiny model on the ${count(vocab)}-piece vocabulary: ${count(tiny.parameters)} weights`),
     step("save", "Weights", `${count(tiny.weight_bytes)} bytes as 4-byte numbers: the least a saved copy holds`),
-    step("lookup", "Training memory", `AdamW keeps two running averages per weight: ${count(2 * tiny.weight_bytes)} bytes more, before the calculation’s own values`),
+    step("lookup", "Training memory", `Each weight also needs a gradient and AdamW’s two running averages: ${count(3 * tiny.weight_bytes)} bytes more, before the calculation’s own values`),
     step("record", "Your run", "The run page shows your own run’s measured time per step"),
   ],
   "inference-and-generation": [

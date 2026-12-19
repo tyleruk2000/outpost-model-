@@ -86,7 +86,7 @@ describe("learning path", () => {
       ["attention-and-the-transformer", ["8 pieces", "64 → 256 → 64"]],
       ["loss-and-evaluation", ["1/300", "ID 32", "5.704 nats"]],
       ["backpropagation-and-training", ["123,392 gradients", "0.003"]],
-      ["cpus-gpus-and-memory", ["493,568 bytes", "987,136 bytes"]],
+      ["cpus-gpus-and-memory", ["493,568 bytes", "a gradient and AdamW’s two running averages", "1,480,704 bytes"]],
       ["inference-and-generation", ["66, 101, 277", "300 pieces", "64"]],
       ["fine-tuning-a-saved-model", ["123,392 weights"]],
     ];
