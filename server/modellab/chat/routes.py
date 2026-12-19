@@ -14,12 +14,13 @@ Everything that can be wrong with a request is checked before the stream starts,
 it is refused as an ordinary error. Something that goes wrong while the model is
 writing ends the stream with an `{"error": {...}}` event instead.
 
-On the lab's own GPT both keep to the lab's limit of 600 million estimated
+On the lab's own GPT generation keeps to the lab's limit of 600 million estimated
 multiply-adds a request (`MAX_MACS`, as the microscope, Runs scoring and the Knowledge
-lab do), estimated before the stream as the sampler will run it (`work`). Generation
-refuses a request over it with `generation_work_limit`, saying how many tokens fit;
-chat lowers its reply limit to fit and says so in its first event, and refuses only
-when not one token fits (`_fit_reply`). Another kind of model is not estimated.
+lab do), estimated before the stream as the sampler will run it (`work`), and refuses a
+request over it with `generation_work_limit`, saying how many tokens fit. Chat keeps to
+no such limit (owner's decision of 19 December 2026): a reply's limit is a ceiling that
+ends at its first line break, and a long conversation would otherwise stop working on
+larger models. Another kind of model is not estimated.
 Runs with training input marked private require `"confirm_private": true` before
 either route loads the weights or starts its stream. This includes an initial
 save. A model trained on the dataset may repeat parts of its writing word for word.
@@ -175,7 +176,6 @@ class Work(TypedDict):
 
     estimate: int
     fits: int
-    first: int  # the first token's share of the estimate
 
 
 def work(adapter: GeneratingAdapter, ids: list[int], options: GenerateOptions, ablated: bool = False) -> Work | None:
@@ -192,12 +192,11 @@ def work(adapter: GeneratingAdapter, ids: list[int], options: GenerateOptions, a
         return None
     config = adapter.model.config
     cache = options.use_cache and config.use_causal_mask and not ablated
-    costs = list(step_macs(config, len(ids), options.max_new_tokens, use_cache=cache))
     estimate, fits = 0, 0
-    for cost in costs:
+    for cost in step_macs(config, len(ids), options.max_new_tokens, use_cache=cache):
         estimate += cost
         fits += estimate <= MAX_MACS
-    return Work(estimate=estimate, fits=fits, first=costs[0])
+    return Work(estimate=estimate, fits=fits)
 
 
 def _millions(count: int) -> str:
@@ -209,11 +208,12 @@ def _over_limit(message: str, hint: str) -> LabError:
 
 
 def _refuse_generation(found: Work, input_tokens: int, options: GenerateOptions) -> LabError:
-    message = (f"Writing {options.max_new_tokens} new tokens after this {input_tokens}-token input needs about "
+    tokens = "token" if options.max_new_tokens == 1 else "tokens"
+    message = (f"Writing {options.max_new_tokens} new {tokens} after this {input_tokens}-token input needs about "
                f"{_millions(found['estimate'])} estimated multiply-adds on this model, more than the lab's limit "
                f"of {_millions(MAX_MACS)}.")
     if found["fits"]:
-        return _over_limit(message, f"Ask for at most {found['fits']} new tokens, or use a shorter input or a smaller model.")
+        return _over_limit(message, f"Ask for at most {found['fits']} new {'token' if found['fits'] == 1 else 'tokens'}, or use a shorter input or a smaller model.")
     return _over_limit(message, "Not even one new token fits after this input: use a shorter input or a smaller model.")
 
 
@@ -552,36 +552,6 @@ class _ChatStream(StreamingResponse):
                 self.measurement.close()
 
 
-def _fit_reply(adapter: GeneratingAdapter, ids: list[int], body: ChatRequest) -> tuple[ChatRequest, dict]:
-    """`body` with its reply limit lowered to what fits the lab's multiply-add limit, and
-    what the prompt event says of it: `max_new_tokens` (the limit used),
-    `output_lowered_from` (the one asked for, or None) and `estimated_multiply_adds`
-    (None for a kind whose calculation the lab does not know).
-
-    A chat reply's limit is a ceiling, not a length: the reply ends at its first line
-    break, and the limit only stops a model that never writes one. So, like the Knowledge
-    lab's reply budget, it is lowered to fit and the prompt event says so. It is refused
-    when not one token fits, or when a forced step would fall past the lowered limit.
-    """
-    found = work(adapter, ids, body)
-    if found is None:
-        return body, {"max_new_tokens": body.max_new_tokens, "output_lowered_from": None, "estimated_multiply_adds": None}
-    if found["fits"] == 0:
-        raise _over_limit(
-            f"Even one new token after this {len(ids)}-token conversation needs about "
-            f"{_millions(found['first'])} "
-            f"estimated multiply-adds on this model, more than the lab's limit of {_millions(MAX_MACS)}.",
-            "Start a new conversation or send a shorter message, or choose a smaller model.")
-    if found["fits"] >= body.max_new_tokens:
-        return body, {"max_new_tokens": body.max_new_tokens, "output_lowered_from": None,
-                      "estimated_multiply_adds": found["estimate"]}
-    if any(index >= found["fits"] for index in body.forced):
-        raise _refuse_generation(found, len(ids), body)
-    lowered = body.model_copy(update={"max_new_tokens": found["fits"]})
-    return lowered, {"max_new_tokens": found["fits"], "output_lowered_from": body.max_new_tokens,
-                     "estimated_multiply_adds": work(adapter, ids, lowered)["estimate"]}
-
-
 @router.post("/api/chat")
 def chat(body: ChatRequest, request: Request) -> StreamingResponse:
     """The model's reply to the conversation: first the exact prompt it was given, then
@@ -591,8 +561,7 @@ def chat(body: ChatRequest, request: Request) -> StreamingResponse:
     `ids` (its tokens), `segments` (which tokens are which line, `Segment`), `window`
     (the model's context length), `total` (how many tokens the script is) and
     `dropped` (how many at its front the model cannot see as it writes the first token
-    of the reply; see `context`), then `max_new_tokens` (the reply limit used),
-    `output_lowered_from` and `estimated_multiply_adds` (see `_fit_reply`).
+    of the reply; see `context`).
     """
     _check_privacy(request, body)
     activity = ChatActivity()
@@ -603,7 +572,6 @@ def chat(body: ChatRequest, request: Request) -> StreamingResponse:
             measurement = ReplyMeasurement(activity, lambda: (state.worker.active_run_id is not None, state.knowledge.busy()))
         adapter, prompt, ids, segments = prepare_chat(request, body, body.messages, measurement=measurement)
         read = context(segments, adapter.describe()["block_size"])
-        body, limit = _fit_reply(adapter, ids, body)
     except BaseException:
         activity.close()
         if measurement:
@@ -611,7 +579,7 @@ def chat(body: ChatRequest, request: Request) -> StreamingResponse:
         raise
 
     def events() -> Iterator[str]:
-        first = {"prompt": prompt, "ids": ids, **read, **limit}
+        first = {"prompt": prompt, "ids": ids, **read}
         if body.inspect_reply:
             first["generation"] = generation_record(adapter, body)
         if measurement:

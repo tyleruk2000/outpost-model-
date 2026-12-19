@@ -463,42 +463,36 @@ def test_without_the_cache_the_estimate_is_the_whole_window_each_step(lab, run, 
     assert error_code(lab.client.post("/api/generate", json={**body, "ablation": ablation}), 413) == "generation_work_limit"
 
 
-def test_chat_lowers_its_reply_limit_to_fit_and_says_so(lab, run, monkeypatch):
+def test_chat_is_not_limited_past_the_context_on_a_medium_shaped_model(lab, run, monkeypatch):
+    """Chat keeps no multiply-add limit (owner's decision of 19 December 2026): a reply is a
+    ceiling that ends at its first line break, and a long conversation would otherwise stop
+    working on larger models. A conversation past the context of a Medium-shaped model
+    needs more than the limit for even one token; with the limit set lower than any
+    request needs, the trained run still replies in full, and the first event says
+    nothing of a lowered limit."""
     from modellab.chat import routes
     from modellab.inspect.model_prompt_forward import generation_macs
+    from modellab.model.gpt import PRESETS
 
-    messages = [{"role": "you", "text": "Hello"}]
-    first = events(chat(lab, run, messages, max_new_tokens=3))[0]
-    assert first["max_new_tokens"] == 3 and first["output_lowered_from"] is None
-    build, length = build_of(lab, run), len(first["ids"])
-    assert first["estimated_multiply_adds"] == generation_macs(build, length, 3, use_cache=True)
-    estimate = generation_macs(build, length, 4, use_cache=True)
-    monkeypatch.setattr(routes, "MAX_MACS", estimate)
-    stream = events(chat(lab, run, messages, max_new_tokens=20, forced={"0": token_id(lab, run, "a")}, inspect_reply=True))
-    assert stream[0]["max_new_tokens"] == 4 and stream[0]["output_lowered_from"] == 20
-    assert stream[0]["estimated_multiply_adds"] == estimate
-    assert stream[0]["generation"]["max_new_tokens"] == 4
-    assert len(stream) - 2 <= 4 and stream[-1]["done"]
+    medium = SimpleNamespace(**{key: PRESETS["medium"][key] for key in ("n_layer", "n_embd", "block_size")},
+                             vocab_size=300, use_mlp=True)
+    assert generation_macs(medium, medium.block_size + 1, 1, use_cache=True) > 600_000_000
+    monkeypatch.setattr(routes, "MAX_MACS", 1)
+    messages = [{"role": "you", "text": "The quick brown fox jumps. " * 4}]
+    stream = ok_stream(chat(lab, run, messages, max_new_tokens=20, temperature=0, inspect_reply=True))
+    first = stream[0]
+    assert first["total"] > first["window"]  # past the context
+    assert not {"output_lowered_from", "estimated_multiply_adds", "max_new_tokens"} & set(first)
+    assert first["generation"]["max_new_tokens"] == 20
+    assert stream[-1]["done"]
 
 
-def test_chat_is_refused_when_not_one_token_fits(lab, run, monkeypatch):
+def test_generation_says_when_not_even_one_token_fits(lab, run, monkeypatch):
     from modellab.chat import routes
 
     monkeypatch.setattr(routes, "MAX_MACS", 1)
     never_generate(monkeypatch)
-    response = chat(lab, run, [{"role": "you", "text": "Hello"}])
+    response = lab.client.post("/api/generate", json={"run_id": run["id"], "text": PROMPT, "max_new_tokens": 1})
     assert error_code(response, 413) == "generation_work_limit"
-    error = response.json()["error"]
-    assert "one new token" in error["message"] and "multiply-adds" in error["message"]
-    assert "new conversation" in error["hint"] and "smaller model" in error["hint"]
-
-
-def test_chat_is_refused_when_a_forced_step_would_be_cut_off(lab, run, monkeypatch):
-    from modellab.chat import routes
-    from modellab.inspect.model_prompt_forward import generation_macs
-
-    first = events(chat(lab, run, [{"role": "you", "text": "Hello"}], max_new_tokens=1))[0]
-    monkeypatch.setattr(routes, "MAX_MACS", generation_macs(build_of(lab, run), len(first["ids"]), 2, use_cache=True))
-    response = chat(lab, run, [{"role": "you", "text": "Hello"}], max_new_tokens=5, forced={"4": token_id(lab, run, "a")})
-    assert error_code(response, 413) == "generation_work_limit"
-    assert "at most 2 new tokens" in response.json()["error"]["hint"]
+    assert response.json()["error"]["hint"].startswith("Not even one new token fits after this input")
+    assert response.json()["error"]["message"].startswith("Writing 1 new token after this ")
