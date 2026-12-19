@@ -138,8 +138,7 @@ export function PatternsView() {
 
   return <div className="patterns">
     <p className="patterns__intro">
-      Each row below is one pattern, with the name people use for it at work, marked by what this lab does with
-      it; the gaps are shown on purpose.
+      Each row below is one pattern, with the name people use for it at work. The gaps are shown on purpose.
     </p>
     <Coverage />
     <div className="patterns__layout">
