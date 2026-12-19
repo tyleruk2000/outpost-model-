@@ -32,9 +32,9 @@ export function AnswerOnlyLabels({ row }: { row: Setup['fixture']['rows'][number
         <strong>{part.role}</strong>
         <span>{part.text}</span>
         <code>{part.scored ? part.marker + ' ends it' : part.marker}</code>
-        <em>{part.scored ? 'Scored: each piece is a target' : 'Not scored: label −100, context only'}</em>
+        <em>{part.scored ? 'Scored: each token is a target' : 'Not scored: label −100, context only'}</em>
       </li>)}
     </ol>
-    <figcaption>The chat template joins the messages of this example into one sequence of pieces, left to right. Every piece is read as context, but only the answer pieces and the end marker carry a target label, so only they are scored. Every other position gets the label −100, which marks it as having no target. The boxes are not to scale; Prepare shows the exact pieces.</figcaption>
+    <figcaption>The chat template joins the messages of this example into one sequence of tokens, left to right. Every token is read as context, but only the answer tokens and the end marker carry a target label, so only they are scored. Every other position gets the label −100, which marks it as having no target. The boxes are not to scale; Prepare shows the exact tokens.</figcaption>
   </figure>;
 }

@@ -209,7 +209,7 @@ it('opens in plain words and shows which parts of the authored example are score
  expect(parts.map(part=>part.textContent)).toEqual([
   expect.stringContaining('Not scored'),expect.stringContaining('Not scored'),expect.stringContaining('Not scored'),
   expect.stringContaining(`“${f.setup.fixture.rows[0]!.reference}” and the end marker`)]);
- expect(parts[3]).toHaveTextContent('Scored: each piece is a target');
+ expect(parts[3]).toHaveTextContent('Scored: each token is a target');
 });
 it('does not report the training tools as unavailable before the model files are ready',async()=>{
  setup();await screen.findByRole('button',{name:'Prepare authored examples'});

@@ -107,12 +107,12 @@ it("says a window at the very start of the training split starts at its first to
 
 it("shows a repeated token once in the dictionary and twice in the sequence", () => {
   const { rerender } = render(evidence({ ...lesson, stage: 2 }));
-  expect(within(screen.getByRole("list", { name: "Saved example pieces" })).getAllByRole("listitem")).toHaveLength(3);
+  expect(within(screen.getByRole("list", { name: "Saved example tokens" })).getAllByRole("listitem")).toHaveLength(3);
   const dictionary = screen.getByRole("table", { name: "Dictionary entries used here" });
   expect(within(dictionary).getAllByRole("row")).toHaveLength(3);
   expect(within(dictionary).getByRole("row", { name: "1 a 2" })).toBeInTheDocument();
   rerender(evidence({ ...lesson, stage: 3 }));
-  const sequence = screen.getByRole("table", { name: "Stored piece sequence" });
+  const sequence = screen.getByRole("table", { name: "Stored token sequence" });
   expect(within(sequence).getByRole("row", { name: "2 a 1 Final target" })).toBeInTheDocument();
 });
 
@@ -127,7 +127,7 @@ it("shows the saved architecture's repeated processing, shortcuts and shared wei
   expect(within(screen.getByRole("table", { name: "Saved weight shapes" })).getByRole("row", { name: /Position embedding 16 × 8/ })).toBeInTheDocument();
 });
 
-it("labels the real next-piece target and pairs raw scores with measured chances", () => {
+it("labels the real next-token target and pairs raw scores with measured chances", () => {
   fakeFetch({ [vocabularyUrl]: { body: savedVocabulary } });
   render(evidence({ ...lesson, stage: 11, prompt: promptAt(0) }));
   const table = screen.getByRole("table", { name: "Next-token probabilities" });
@@ -166,20 +166,20 @@ it("shows the observed pass-through when position embeddings are disabled", () =
   expect(screen.queryByRole("group", { name: /Adding token and position vectors/ })).not.toBeInTheDocument();
 });
 
-it("identifies when a full-window prediction can read the expected piece at a later input position", () => {
+it("identifies when a full-window prediction can read the expected token at a later input position", () => {
   const unmasked = { ...architecture, use_causal_mask: false };
   const value = { ...lesson, stage: 11, prompt: promptAt(0, unmasked), observation: { ...lesson.observation,
     manifest: { ...lesson.observation.manifest, architecture: unmasked } } };
   const { rerender } = render(evidence(value));
-  expect(screen.getByText(/can read later input pieces, including the expected next piece/)).toBeVisible();
+  expect(screen.getByText(/can read later input tokens, including the expected next token/)).toBeVisible();
   rerender(evidence({ ...value, position: 1, prompt: promptAt(1, unmasked) }));
-  expect(screen.queryByText(/can read later input pieces/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/can read later input tokens/)).not.toBeInTheDocument();
 });
 
 it.each([12, 16])("stage %s warns for the batch average even with a final position selected", stage => {
   const value = { ...lesson, stage, position: 1, capture: lastPositionCapture(2) };
   const { rerender } = render(evidence(value));
-  const notice = /batch average includes positions that can read their expected next piece/;
+  const notice = /batch average includes positions that can read their expected next token/;
   expect(screen.getByText(notice)).toBeVisible();
   rerender(evidence({ ...value, capture: lastPositionCapture(2, true) }));
   expect(screen.queryByText(notice)).not.toBeInTheDocument();
@@ -306,7 +306,7 @@ function flow(value: Lesson, captureUnavailable?: string) {
   return { input: input!, operation: operation!, output: output! };
 }
 
-it("carries the selected example's own pieces and IDs through the early stages", () => {
+it("carries the selected example's own tokens and IDs through the early stages", () => {
   const dataset = { id: "29cdd6428fcb", current_fingerprint: null, recorded_fingerprint: "f", current_text_sha256: "t",
     recorded_text_sha256: "t", split_text_match: true, stream_ids_sha256: null };
   const first = flow({ ...lesson, stage: 0, targets: { ...lesson.targets, dataset } });

@@ -31,7 +31,7 @@ const score = (f: number[]) => bias + f.reduce((s, v, i) => s + weights[i]! * (v
 const fit: FitResult = {
   model_id: modelId, dataset_id: evidence.dataset_id, dataset_name: "Hen story", tokeniser_type: "char", vocab_size: 30, reference: null,
   features: ["since_word_start", "previous_length", "previous_starts_word", "previous_ends_letter", "previous_ends_punctuation"].map((name, i) =>
-    ({ name, label: ["Pieces since the last word start", "Characters in the previous piece", "Previous piece starts a word", "Previous piece ends in a letter", "Previous piece ends in punctuation"][i]! })),
+    ({ name, label: ["Tokens since the last word start", "Characters in the previous token", "Previous token starts a word", "Previous token ends in a letter", "Previous token ends in punctuation"][i]! })),
   word_start_ids: 2,
   table: { train_tokens: 11, val_tokens: 5, train_rows: 10, train_capped: false, max_train_rows: 50000, held_rows: 4, train_yes: 3, held_yes: 1, preview: rows },
   held_rows: rows,
@@ -166,8 +166,8 @@ it("clusters: groups the chosen step and says why there is no step 0 picture", a
   await user.click(await screen.findByRole("button", { name: "Group the embedding rows" }));
   expect(posted).toEqual({ run_id: "111111111111", step: 120, k: 4 });
   expect(await screen.findByText(/This run did not keep its step 0 weights/)).toBeInTheDocument();
-  expect(screen.getByRole("img", { name: /3 pieces drawn as dots coloured by their cluster/ })).toBeInTheDocument();
-  expect(screen.getByText("Cluster 1").closest("li")).toHaveTextContent("2 pieces");
+  expect(screen.getByRole("img", { name: /3 tokens drawn as dots coloured by their cluster/ })).toBeInTheDocument();
+  expect(screen.getByText("Cluster 1").closest("li")).toHaveTextContent("2 tokens");
   expectEveryControlExplained();
 });
 

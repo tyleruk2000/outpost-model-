@@ -84,7 +84,7 @@ export const fineTuningControls = {
   "fineTuning.native.preview": {
     kind: "action",
     label: "Preview new text",
-    does: "Checks the parent's save, encodes the new text with the parent's tokeniser and shows up to the first 16 input and next-piece pairs of each split (fewer if the context is shorter), the token counts and the child's fixed recipe. It saves no run.",
+    does: "Checks the parent's save, encodes the new text with the parent's tokeniser and shows up to the first 16 input and next-token pairs of each split (fewer if the context is shorter), the token counts and the child's fixed recipe. It saves no run.",
     undo: "Nothing to undo: no run is made.",
     connectsOut: false,
     source: `${NATIVE} preview, _prepare`,
@@ -439,7 +439,7 @@ export const fineTuningControls = {
   "fineTuning.gpt2.prompt": {
     kind: "setting",
     label: "Fixed prompt",
-    short: "The text both saved states read before the comparison shows their most likely next pieces. Nothing is generated, and it does not change training.",
+    short: "The text both saved states read before the comparison shows their most likely next tokens. Nothing is generated, and it does not change training.",
     choices: [["Your text", "Both states read exactly the same token ids."]],
     defaultValue: "Empty",
     defaultWhy: `${NO_REASON} Observed, not a reason: Compare stays unavailable until you write one.`,
@@ -463,7 +463,7 @@ export const fineTuningControls = {
   "fineTuning.gpt2.compare": {
     kind: "action",
     label: "Compare saved states",
-    does: "Runs a job that measures mean next-piece loss on the held-back targets, and the next-piece probabilities after the prompt, at step 0 and at the chosen state.",
+    does: "Runs a job that measures mean next-token loss on the held-back targets, and the next-token probabilities after the prompt, at step 0 and at the chosen state.",
     undo: "Nothing to undo: it changes no saved state.",
     connectsOut: false,
     source: "server/modellab/fine_tuning/gpt2_comparison.py; server/modellab/fine_tuning/gpt2_routes.py compare",
@@ -537,7 +537,7 @@ export const fineTuningControls = {
     kind: "setting",
     label: "Row to show",
     short: "Which checked row's template text is drawn: the fixed marker text the template adds, your prompt, and your reference answer.",
-    choices: [["A checked row", "Draws that row's exact template text, split into labelled pieces."]],
+    choices: [["A checked row", "Draws that row's exact template text, split into labelled tokens."]],
     defaultValue: "The first accepted row",
     defaultWhy: "The code records no reason for this default.",
     range: "Any row the check accepted.",

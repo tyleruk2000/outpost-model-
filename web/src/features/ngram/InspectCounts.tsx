@@ -66,7 +66,7 @@ function CountResult({ result, model }: { result: Inspection; model: Model }) {
     <p role="status">Selected {token} (ID {candidate.id}) · count {candidate.count} · {percentage(candidate.probability)}</p>
     <LearningFlow label={`Chance of ${token} (ID ${candidate.id})`} steps={[
       { visual: "lookup", label: "Count the observations", detail: `This token followed the history ${times(candidate.count)} out of ${result.row_total} observed next tokens.`,
-        why: "A token can be common overall yet rare after these particular pieces." },
+        why: "A token can be common overall yet rare after these particular tokens." },
       { visual: "adjust", label: "Give every token a share", detail: `For this token: ${candidate.count} + ${result.alpha} = ${numerator}. For the whole row: ${result.row_total} + ${result.alpha} × ${result.vocab_size} = ${result.denominator}.`,
         why: "A token never seen after this history can still come next. The added share gives it a chance." },
       { visual: "scores", label: "Divide by the row total with smoothing", detail: `${numerator} / ${result.denominator} ≈ ${percentage(candidate.probability)}. Every token uses this same denominator.`,
@@ -82,13 +82,13 @@ function CountResult({ result, model }: { result: Inspection; model: Model }) {
     {result.row_total === 0 && <p>This history never occurred before a training target. Every token has the same chance, 1 / {result.vocab_size}.</p>}
     {result.row_total > 0 && candidate.count === 0 && <p>This row exists, but the selected token never followed it. All of its probability comes from smoothing.</p>}
     <VisualReading
-      what="A counting model’s next-piece chances for the highlighted ending. It counted patterns in training text; it has no neural-network layers."
-      how={`Each row is a vocabulary piece. Count means how often it followed this history. Bar width is its chance after adding smoothing, with full width equal to 100%. Showing ${result.candidates.length} of ${result.vocab_size} vocabulary entries.`}
+      what="A counting model’s next-token chances for the highlighted ending. It counted patterns in training text; it has no neural-network layers."
+      how={`Each row is a vocabulary token. Count means how often it followed this history. Bar width is its chance after adding smoothing, with full width equal to 100%. Showing ${result.candidates.length} of ${result.vocab_size} vocabulary entries.`}
       why="Comparing two counts uses one saved row. Change the prompt’s ending and choose Inspect counts to try a different row."
       notice={result.row_total === 0 ? `No matching history was observed. All ${result.vocab_size} tokens tie; the first row is not a learned favourite.`
-        : `The selected piece occurred ${times(candidate.count)} after this history. Smoothing adds a small allowance before the probability calculation above.`}
+        : `The selected token occurred ${times(candidate.count)} after this history. Smoothing adds a small allowance before the probability calculation above.`}
       source={<>Model <code>{model.id}</code> counted the training split of “{model.dataset_name}”. Its frozen tokeniser is <code>{model.tokeniser_id}</code>; validation text was held back from these counts.</>}
-      limits="These are fitted next-piece probabilities, not answer accuracy or retrieval relevance. Changing generation temperature changes draws, not the saved counts. Equal counts are ordered by token ID."
+      limits="These are fitted next-token probabilities, not answer accuracy or retrieval relevance. Changing generation temperature changes draws, not the saved counts. Equal counts are ordered by token ID."
     />
   </div>;
 }

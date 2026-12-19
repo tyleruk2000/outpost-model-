@@ -25,7 +25,7 @@ const trace: Trace = {
 it("follows the actual target and guesses without treating a changed cell as the only cause", () => {
   renderWithApp(<LearningStory trace={trace} position={0} />);
   const story=screen.getByRole("region", {name:"What happened in this learning step"});
-  expect(story).toHaveTextContent('Expected next piece');
+  expect(story).toHaveTextContent('Expected next token');
   expect(story).toHaveTextContent('10%');
   expect(story).toHaveTextContent('40%');
   expect(story).toHaveTextContent('all input positions');
@@ -44,7 +44,7 @@ it("names a space, a line break and the unknown token in words in the story, whe
   expect(steps[0]).toHaveTextContent(/unknown token.*line break/);
   expect(steps[1]).toHaveTextContent(/space/);
   expect(steps[1]).not.toHaveTextContent("␠");
-  expect(steps[2]).toHaveTextContent(/Highest-scored piece: space/);
+  expect(steps[2]).toHaveTextContent(/Highest-scored token: space/);
 });
 
 it("opens a QKV cell as actual input times pre-update weights and bias", () => {

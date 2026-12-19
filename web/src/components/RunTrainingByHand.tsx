@@ -9,7 +9,7 @@ import "./RunTrainingByHand.css";
 const stageNotes = {
   data: "The server saves training and validation text. It uses the training portion to adjust the model and the held-back portion to check its predictions.",
   tokens: "The lesson fits temporary byte-pair rules on a small editable example. It then fits a saved Character tokeniser on the prepared dataset, so training can look up the same ID for each character.",
-  training: "The server updates Tiny GPT weights using pieces from the saved tokeniser, then records checkpoints so you can inspect the model at saved steps.",
+  training: "The server updates Tiny GPT weights using tokens from the saved tokeniser, then records checkpoints so you can inspect the model at saved steps.",
   comparison: "The lesson reads two saved steps from one run with the same input so you can check what changed. To compare two separately trained runs with one setting changed, use the paired exercise in the training requests guide.",
   export: "The lesson saves the results in a JSON record for inspection. Use a dataset ZIP to keep a copy of the text and its sources, or a model export to use saved weights elsewhere.",
 };

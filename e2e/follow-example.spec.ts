@@ -35,7 +35,7 @@ test("one verified example stays connected through captured arithmetic and infer
   await expect(page).toHaveTitle("Follow one example · Model lab");
   await expect(example).toHaveValue('stream_window');
   const start = page.getByLabel("Start at token", { exact: true });
-  await expect(start).toHaveAccessibleDescription(/0 starts at the first piece/);
+  await expect(start).toHaveAccessibleDescription(/0 starts at the first token/);
   for (const width of [1440, 390]) for (const theme of ["Light", "Dark"]) {
     await page.setViewportSize({ width, height: 900 });
     await page.getByRole("button", { name: theme, exact: true }).press("Enter");
@@ -128,7 +128,7 @@ test("one verified example stays connected through captured arithmetic and infer
   await page.getByRole('button', { name: '15. Make an AdamW update', exact: true }).click();
   await expect(page.getByText(/AdamW uses|optimiser/i).first()).toBeVisible();
   await page.getByRole('button', { name: '18. Generate with saved weights', exact: true }).click();
-  await page.getByRole('button', { name: 'Generate three pieces', exact: true }).click();
+  await page.getByRole('button', { name: 'Generate three tokens', exact: true }).click();
   await page.getByText('Exact generation decisions', {exact:true}).click();
   await expect(page.getByRole('table', { name: 'Actual greedy decisions from the named saved model' })).toBeVisible();
   const detail = await (await request.get(`/api/tiny-laboratory/runs/${id}`)).json();

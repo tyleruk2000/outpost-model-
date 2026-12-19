@@ -308,7 +308,7 @@ test("opens a saved tokeniser, trains one real CPU model and reads matched check
   expect(errors).toEqual([]);
 });
 
-test("contains one long piece from a saved byte-pair tokeniser at phone width", async ({ context, page, request, baseURL }, info) => {
+test("contains one long token from a saved byte-pair tokeniser at phone width", async ({ context, page, request, baseURL }, info) => {
   const errors: string[] = [];
   await keepTrafficLocal(context, new URL(baseURL!), errors);
   page.on("pageerror", error => errors.push(error.message));

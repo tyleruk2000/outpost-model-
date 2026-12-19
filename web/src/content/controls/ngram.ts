@@ -47,7 +47,7 @@ export const ngramControls = {
     ],
     defaultValue: "The first ready tokeniser trained on the chosen dataset that is within the vocabulary limit",
     defaultWhy: `${NO_REASON} Observed, not a reason: the list comes newest first (server/modellab/tokenisers/store.py list_tokenisers).`,
-    range: "Ready tokenisers trained on the chosen dataset with at most 8,192 vocabulary entries; others are listed but cannot be chosen, with the reason. The tokeniser file may be at most 1 MiB, each expanded byte-pair piece at most 256 bytes and all expanded pieces together at most 1 MiB, or the fit is refused. The model keeps a frozen copy of the tokeniser.",
+    range: "Ready tokenisers trained on the chosen dataset with at most 8,192 vocabulary entries; others are listed but cannot be chosen, with the reason. The tokeniser file may be at most 1 MiB, each expanded byte-pair token at most 256 bytes and all expanded tokens together at most 1 MiB, or the fit is refused. The model keeps a frozen copy of the tokeniser.",
     term: "Tokeniser",
     measured: {
       recorded: `Fitting the whole documentation corpus once through the service: with a 178-entry character tokeniser, 1,286,865 training IDs, a 0.938 s fit job and 277,025 saved bytes; with a 1,024-entry byte-pair tokeniser, 540,245 training IDs, a 3.157 s fit job and 3,015,495 saved bytes. Measured ${MACHINE}.`,

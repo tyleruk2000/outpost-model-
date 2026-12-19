@@ -19,13 +19,13 @@ it("opens on a recipe and creates only on an explicit Initialise", async () => {
   const start = await screen.findByRole("button", { name: "Initialise" });
   const jump = screen.getByRole("link", { name: "Set up starting weights" });
   const setup = screen.getByRole("heading", { name: "Start before the first update" });
-  const recipe = screen.getByRole("figure", { name: "Same recipe line, different pieces" });
+  const recipe = screen.getByRole("figure", { name: "Same recipe line, different tokens" });
   expect(jump).toHaveAttribute("href", "#" + setup.id);
   expect(setup).toHaveAttribute("tabindex", "-1");
   expect(start.compareDocumentPosition(recipe) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   // The empty screen's three generic boxes are gone; the recipe line itself shows where the answers come from.
   expect(screen.queryByRole("figure", { name: "How text teaches this model" })).not.toBeInTheDocument();
-  expect(recipe).toHaveTextContent("The line supplies its own answers. With Character pieces the answer after “the red h” is “e”; with Whole-word pieces the answer after “the red” is a space, then “hen”. Training compares the model’s chances with each answer and adjusts its weights.");
+  expect(recipe).toHaveTextContent("The line supplies its own answers. With Character tokens the answer after “the red h” is “e”; with Whole-word tokens the answer after “the red” is a space, then “hen”. Training compares the model’s chances with each answer and adjusts its weights.");
   expect(calls).toHaveLength(0);
   expectEveryControlExplained();
   fireEvent.change(screen.getByLabelText("Planned updates"), { target: { value: "3" } });
@@ -50,8 +50,8 @@ it("compares the same recipe line and uses whole-word only for new recipe runs",
   renderWithApp(<TinyLaboratory />);
   const method = screen.getByLabelText("Recipe tokeniser");
   expect(method).toHaveValue("char");
-  expect(within(screen.getByRole("list", { name: "Character pieces" })).getAllByRole("listitem")).toHaveLength(28);
-  const words = within(screen.getByRole("list", { name: "Whole-word pieces" })).getAllByRole("listitem");
+  expect(within(screen.getByRole("list", { name: "Character tokens" })).getAllByRole("listitem")).toHaveLength(28);
+  const words = within(screen.getByRole("list", { name: "Whole-word tokens" })).getAllByRole("listitem");
   expect(words.map(piece => piece.textContent)).toEqual(["the", "␣", "red", "␣", "hen", "␣", "sat", "␣", "on", "␣", "the", "␣", "mat", ".", "↵"]);
   expect(screen.getByText(/unknown ID 0/)).toBeInTheDocument();
 
@@ -199,7 +199,7 @@ it("opens the selected captured lesson without applying another training update"
   expect(fetch.mock.calls.filter(([,init])=>init?.method==="POST")).toHaveLength(0);
   fireEvent.click(open);
   await screen.findByRole("group",{name:"How to read this model"});
-  expect(screen.getByRole("heading",{name:"What follows this piece in the training text?"})).toBeVisible();
+  expect(screen.getByRole("heading",{name:"What follows this token in the training text?"})).toBeVisible();
   expect(screen.getByRole("region",{name:"Opened saved lesson"})).toHaveFocus();
   const posts=fetch.mock.calls.filter(([,init])=>init?.method==="POST");
   expect(posts).toHaveLength(1);

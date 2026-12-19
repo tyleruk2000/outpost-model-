@@ -68,7 +68,7 @@ export const tinyControls = {
   "tiny.new.recipe_tokeniser": {
     kind: "setting",
     label: "Recipe tokeniser",
-    short: "How the recipe is cut into the pieces the model reads and predicts. The model sees 16 pieces at a time, so the pieces' size decides how much of a line fits.",
+    short: "How the recipe is cut into the tokens the model reads and predicts. The model sees 16 tokens at a time, so the tokens' size decides how much of a line fits.",
     choices: [
       ["Character", "One token per character: the first recipe line is 28 tokens, so the 16 positions hold just over half of it."],
       ["Whole-word", "Words, spaces, punctuation and line breaks are separate tokens: the first recipe line is 15 tokens, so the 16 positions hold all of it."],

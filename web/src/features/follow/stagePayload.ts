@@ -82,14 +82,14 @@ export function stagePayload(lesson: Lesson, stage: number, datasetName?: string
     };
     case 2: return {
       input: shown(`Saved ${typeLabel(type).toLowerCase()} tokeniser (${targets.tokeniser.id.slice(0, 6)})`),
-      operation: "Each recognised piece has one fixed ID",
+      operation: "Each recognised token has one fixed ID",
       output: shown(`${formatCount(build.vocab_size)} entries; this window uses ${formatCount(new Set(row.ids).size)} of them`),
     };
     case 3: {
       const first = row.pieces.slice(0, 4);
       return {
         input: shown(first.map(entry => said(entry)).join(" ") + (row.pieces.length > 4 ? " …" : "")),
-        operation: "Look up each piece in the saved vocabulary",
+        operation: "Look up each token in the saved vocabulary",
         output: shown(`${first.map(entry => entry.id).join(", ")}${row.ids.length > 4 ? ", …" : ""} (${formatCount(row.ids.length)} IDs)`),
       };
     }
@@ -181,14 +181,14 @@ export function stagePayload(lesson: Lesson, stage: number, datasetName?: string
     case 16: return {
       input: record ? shown(`The same ${formatCount(record.loss.positions)} positions, updated copy`) : missing(CAPTURE),
       operation: "Evaluate again without updating",
-      output: record ? shown(`Batch loss ${formatValue(record.loss.mean_nats)} → ${formatValue(record.evaluation.mean_nats)} nats; expected piece ${formatProbability(record.prediction.target_probability)} → ${formatProbability(record.evaluation.prediction.target_probability)}`) : missing(CAPTURE),
+      output: record ? shown(`Batch loss ${formatValue(record.loss.mean_nats)} → ${formatValue(record.evaluation.mean_nats)} nats; expected token ${formatProbability(record.prediction.target_probability)} → ${formatProbability(record.evaluation.prediction.target_probability)}`) : missing(CAPTURE),
     };
     default: {
       const steps = lesson.generation?.steps;
       return {
         input: shown(`${formatCount(row.inputs.length)} input IDs, saved step ${formatCount(model.step)}`),
-        operation: "Choose the highest-chance piece, append it, repeat",
-        output: steps ? shown(steps.map(decision => said(decision.token)).join(" then ")) : missing("Choose Generate three pieces to fill this in"),
+        operation: "Choose the highest-chance token, append it, repeat",
+        output: steps ? shown(steps.map(decision => said(decision.token)).join(" then ")) : missing("Choose Generate three tokens to fill this in"),
       };
     }
   }

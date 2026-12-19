@@ -120,7 +120,7 @@ export const trainControls = {
   "train.gpt.tokeniser_id": {
     kind: "setting",
     label: "Tokeniser",
-    short: "Turns the text into numbered tokens, the pieces the model reads and predicts. Its vocabulary sets the size of the token table and the scores.",
+    short: "Turns the text into numbered tokens, which the model reads and predicts. Its vocabulary sets the size of the token table and the scores.",
     choices: [
       ["Character", "One token per character: a small vocabulary, and each word takes several positions of the context."],
       ["Whole-word", "Known words take one position. Words it did not learn share one unknown token."],
@@ -954,7 +954,7 @@ export const trainEncoderControls = {
     kind: "setting",
     label: "The variant's tokeniser (byte pairs)",
     short: "The byte-pair tokeniser the tokeniser comparison's variant run uses; it is the only setting that differs from the baseline.",
-    choices: [["A byte-pair tokeniser", "The variant reads learned pieces, often several characters each."]],
+    choices: [["A byte-pair tokeniser", "The variant reads learned tokens, often several characters each."]],
     defaultValue: "The first ready byte-pair tokeniser, newest first",
     defaultWhy: "The code says this comparison was measured with byte pairs for the variant, so the picker offers only that kind (web/src/features/train/Experiments.tsx ExperimentEntry).",
     range: "Ready byte-pair tokenisers of the dataset. The server refuses the pair without one (\"variant_tokeniser_needed\").",
@@ -1007,7 +1007,7 @@ export const trainEncoderControls = {
     choices: [
       ["Character", "One token per character."],
       ["Whole-word", "Known words take one token; others share the unknown token."],
-      ["Byte-pair", "Learned pieces, so each window covers more text."],
+      ["Byte-pair", "Learned tokens, so each window covers more text."],
     ],
     defaultValue: "The chosen dataset's newest ready tokeniser, unless a link chose one",
     defaultWhy: "The code comment gives the reason (web/src/features/train/TrainingLesson.tsx TrainingLesson): with no link choosing them, the newest ready pair is chosen so a learner with one of each can press Start at once. A link from the catalogue or the address chooses instead.",

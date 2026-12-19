@@ -88,7 +88,7 @@
   "fineTuning.native.preview": {
    "kind": "action",
    "label": "Preview new text",
-   "does": "Checks the parent's save, encodes the new text with the parent's tokeniser and shows up to the first 16 input and next-piece pairs of each split (fewer if the context is shorter), the token counts and the child's fixed recipe. It saves no run.",
+   "does": "Checks the parent's save, encodes the new text with the parent's tokeniser and shows up to the first 16 input and next-token pairs of each split (fewer if the context is shorter), the token counts and the child's fixed recipe. It saves no run.",
    "undo": "Nothing to undo: no run is made.",
    "connectsOut": false,
    "source": "server/modellab/fine_tuning/native.py preview, _prepare"
@@ -575,7 +575,7 @@
   "fineTuning.gpt2.prompt": {
    "kind": "setting",
    "label": "Fixed prompt",
-   "short": "The text both saved states read before the comparison shows their most likely next pieces. Nothing is generated, and it does not change training.",
+   "short": "The text both saved states read before the comparison shows their most likely next tokens. Nothing is generated, and it does not change training.",
    "choices": [
     [
      "Your text",
@@ -615,7 +615,7 @@
   "fineTuning.gpt2.compare": {
    "kind": "action",
    "label": "Compare saved states",
-   "does": "Runs a job that measures mean next-piece loss on the held-back targets, and the next-piece probabilities after the prompt, at step 0 and at the chosen state.",
+   "does": "Runs a job that measures mean next-token loss on the held-back targets, and the next-token probabilities after the prompt, at step 0 and at the chosen state.",
    "undo": "Nothing to undo: it changes no saved state.",
    "connectsOut": false,
    "source": "server/modellab/fine_tuning/gpt2_comparison.py; server/modellab/fine_tuning/gpt2_routes.py compare"
@@ -723,7 +723,7 @@
    "choices": [
     [
      "A checked row",
-     "Draws that row's exact template text, split into labelled pieces."
+     "Draws that row's exact template text, split into labelled tokens."
     ]
    ],
    "defaultValue": "The first accepted row",

@@ -54,7 +54,7 @@ export function FitModel({ limits, onSaved }: { limits: Limits; onSaved: (id: st
     <h2 id="fit-heading">Fit a count table</h2>
     <LearningFlow label="What fitting saves" steps={[
       { label: "Read the training text", detail: "The fixed tokeniser turns the complete training split into an ordered stream of token IDs.",
-        why: "Keeping the pieces in order preserves which ones actually followed each other." },
+        why: "Keeping the tokens in order preserves which ones actually followed each other." },
       { label: "Move one token along", detail: "At each position, look back one token for a bigram or up to two for a trigram. The name includes the next token.",
         why: "Overlapping examples count too. In the sequence of IDs 4, 4, 4, the pair 4, 4 appears twice." },
       { label: "Add one to the count", detail: "Each history has a row. Add one beside the token that actually followed it. Save those rows and the tokeniser.",
@@ -95,7 +95,7 @@ export function FitModel({ limits, onSaved }: { limits: Limits; onSaved: (id: st
     <JobProgress job={job} action="fit" retry={canFit ? fit : undefined} />
     <details><summary>How much fits in this lesson?</summary>
       <p>The measured fit limits are {formatCount(limits.max_source_bytes)} bytes of source text, {formatCount(limits.max_training_tokens)} training tokens, {formatCount(limits.max_validation_tokens)} validation tokens and {formatCount(limits.max_vocab_size)} vocabulary entries. A saved model can use up to {formatCount(limits.max_artifact_bytes)} bytes.</p>
-      <p>Tokeniser files can use up to {formatCount(limits.max_tokeniser_bytes)} bytes. Each expanded byte-pair piece can use {limits.max_token_piece_bytes} bytes, up to {formatCount(limits.max_expanded_token_bytes)} bytes across the vocabulary.</p>
+      <p>Tokeniser files can use up to {formatCount(limits.max_tokeniser_bytes)} bytes. Each expanded byte-pair token can use {limits.max_token_piece_bytes} bytes, up to {formatCount(limits.max_expanded_token_bytes)} bytes across the vocabulary.</p>
       <p>Fitting needs 104 MiB free in the lab data folder. External token storage needs 8 MiB free there as well. An oversized input is refused before counting. Stopping a fit discards its partial table.</p>
     </details>
     <ExplainPanel topic="ngram_fit" />

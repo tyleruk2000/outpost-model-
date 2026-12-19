@@ -55,7 +55,7 @@ function EmbeddingReadout({ lesson, row }: { lesson: Lesson; row: TargetRow }) {
         Stronger colour means a value further from zero. Choose a column to read it.</>}
       why={<>The lookup gives the model learned numbers it can combine across its layers.
         {" "}{addition || skipPosition || !model.architecture.use_position ? toFirstBlock
-          : "The model adds the matching column of the position row next, so the same piece can have a different combined row at another position."}</>}
+          : "The model adds the matching column of the position row next, so the same token can have a different combined row at another position."}</>}
       notice={<span role="status">Feature {column} in token-table row {piece.id}{addition
         ? <> plus the same feature in position-table row {positionIndex}. The right-hand side is the recorded float32 sum{record && " before dropout"}.
           {" "}<code>{token[column]} + {addition.position[column]} = {addition.combined[column]}</code>.</>
@@ -82,14 +82,14 @@ function TokenEvidence({ row, vocabulary }: { row: TargetRow; vocabulary: boolea
   const uses = new Map<number, number>();
   for (const id of row.ids) uses.set(id, (uses.get(id) ?? 0) + 1);
   const unique = [...new Map(row.pieces.map(piece => [piece.id, piece])).values()].sort((a, b) => a.id - b.id);
-  const caption = vocabulary ? "Dictionary entries used here" : "Stored piece sequence";
+  const caption = vocabulary ? "Dictionary entries used here" : "Stored token sequence";
   return <>
-    <TokenStrip tokens={row.pieces} {...piecesForStrip(row.pieces)} label="Saved example pieces" />
-    <p>{vocabulary ? "Matching pieces point to the same dictionary ID." : "Read the blocks in order. The last piece supplies the final target."}
+    <TokenStrip tokens={row.pieces} {...piecesForStrip(row.pieces)} label="Saved example tokens" />
+    <p>{vocabulary ? "Matching tokens point to the same dictionary ID." : "Read the blocks in order. The last token supplies the final target."}
       {" "}␣ space · ↵ line break · ⇥ tab</p>
     <TableScroll label={caption}><table className="data-table follow-piece-table"><caption>{caption}</caption>
-      <thead>{vocabulary ? <tr><th scope="col">ID</th><th scope="col">Piece</th><th scope="col">Uses here</th></tr> :
-        <tr><th scope="col">Window position</th><th scope="col">Piece</th><th scope="col">ID</th><th scope="col">Role</th></tr>}</thead>
+      <thead>{vocabulary ? <tr><th scope="col">ID</th><th scope="col">Token</th><th scope="col">Uses here</th></tr> :
+        <tr><th scope="col">Window position</th><th scope="col">Token</th><th scope="col">ID</th><th scope="col">Role</th></tr>}</thead>
       <tbody>{vocabulary ? unique.map(piece => <tr key={piece.id}>
         <th scope="row">{piece.id}</th><td><code>{pieceDisplay(piece)}</code></td><td>{uses.get(piece.id)}</td></tr>) :
         row.pieces.map((piece, index) => <tr key={index} data-target={index === row.inputs.length}>
@@ -139,7 +139,7 @@ export function StageEvidence({ lesson, datasetName }: { lesson: Lesson; dataset
         <thead><tr><th scope="col">Measurement</th><th scope="col">Value</th></tr></thead>
         <tbody>
           <tr><th scope="row">Chance of {answer ? pieceName(answer) : `ID ${prediction.target}`}
-            <small>The next piece came from the training text.</small></th>
+            <small>The next token came from the training text.</small></th>
             <td>{formatProbability(prediction.target_probability)}</td></tr>
           <tr><th scope="row">Position {partNumber(probe.position)} loss
             <small>A smaller chance for this answer gives a larger penalty.</small></th>
@@ -184,18 +184,18 @@ export function StageEvidence({ lesson, datasetName }: { lesson: Lesson; dataset
   if (stage === 10 || stage === 11) return <PredictionReadout lesson={lesson} logits={stage === 10} />;
   if (stage === 12) return <LossFromPrediction lesson={lesson} />;
   if (stage === 17) return <>
-    <p>Generation uses the model’s saved step {model.step}. Each chosen piece becomes part of the input for the next decision.</p>
+    <p>Generation uses the model’s saved step {model.step}. Each chosen token becomes part of the input for the next decision.</p>
     {lesson.generation ? <><ol className="follow-generation" aria-label="Generated continuation decisions">
       {lesson.generation.steps.map(decision => <li key={decision.index}><small>Decision {decision.index + 1}</small>
         <strong><code>{pieceDisplay(decision.token)}</code></strong><span>ID {decision.token.id} · {formatProbability(decision.selected_base_probability)}</span>
       </li>)}</ol>
       <details open={lesson.depth !== "beginner"}><summary>Exact generation decisions</summary>
         <TableScroll label="Generated decisions"><table className="data-table"><caption>Actual greedy decisions from the named saved model</caption>
-          <thead><tr><th scope="col">Decision</th><th scope="col">Input IDs</th><th scope="col">Chosen ID</th><th scope="col">Piece</th><th scope="col">Base probability (0–1)</th></tr></thead>
+          <thead><tr><th scope="col">Decision</th><th scope="col">Input IDs</th><th scope="col">Chosen ID</th><th scope="col">Token</th><th scope="col">Base probability (0–1)</th></tr></thead>
           <tbody>{lesson.generation.steps.map(decision => <tr key={decision.index}><th scope="row">{decision.index + 1}</th><td>{decision.ids.join(", ")}</td><td>{decision.token.id}</td>
             <td><code>{pieceDisplay(decision.token)}</code></td><td>{decision.selected_base_probability}</td></tr>)}</tbody></table></TableScroll>
       </details></>
-      : <p>Choose Generate three pieces to run inference deliberately. Moving to this stage does not generate anything.</p>}
+      : <p>Choose Generate three tokens to run inference deliberately. Moving to this stage does not generate anything.</p>}
   </>;
   return <p>Capture one isolated update to inspect this operation’s actual training values. No update runs merely because you opened this stage.</p>;
 }

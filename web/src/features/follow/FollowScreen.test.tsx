@@ -155,13 +155,13 @@ it("keeps the verified occurrence and original deadline through all three readin
   await user.selectOptions(await screen.findByLabelText("Training run"), run.id);
   await user.selectOptions(screen.getByLabelText("Example"), "next_batch");
   await user.click(screen.getByRole("button", { name: "Follow this example" }));
-  await screen.findByRole("heading", {name: "What follows this piece in the training text?"});
+  await screen.findByRole("heading", {name: "What follows this token in the training text?"});
   await user.click(screen.getByRole("button", {name:"Position 1, token 2"}));
   const calls = fetch.mock.calls.length, deadline = readLesson()?.expires;
   for (const name of ["Explore","Inspect","Learn"]) await user.click(screen.getByRole("button", {name}));
   expect(readLesson()?.expires).toEqual(deadline);
   expect(readLesson()?.position).toBe(1);
-  expect(screen.getByLabelText("Selected piece").textContent).toBe("a");
+  expect(screen.getByLabelText("Selected token").textContent).toBe("a");
   // The selector counts from 0, like the position buttons above it.
   expect(screen.getByRole("combobox", { name: "Prediction position" })).toHaveDisplayValue('1 · "a" · ID 2');
   expect(fetch.mock.calls.length).toBe(calls);
@@ -197,7 +197,7 @@ it("cancels an unfinished read when a new link names another run, step and revis
   const replacement = screen.getByRole("button",{name:"Follow this example"});
   await waitFor(()=>expect(replacement).toBeEnabled());
   await user.click(replacement);
-  await screen.findByRole("heading",{name:"What follows this piece in the training text?"});
+  await screen.findByRole("heading",{name:"What follows this token in the training text?"});
   expect(readLesson()?.observation.selection.revision).toBe(revision);
   const request = fetch.mock.calls.find(([url])=>String(url).includes(other.id+"/model-state"))!;
   expect(JSON.parse(String(request[1]?.body))).toMatchObject({step:2,expected_revision:revision});
@@ -239,7 +239,7 @@ it("explains where a chosen window starts and identifies the reproduced next bat
   const fetch = setup();
   const user = userEvent.setup();
   await user.selectOptions(await screen.findByLabelText("Training run"), run.id);
-  expect(screen.getByLabelText("Start at token")).toHaveAccessibleDescription(/0 starts at the first piece/);
+  expect(screen.getByLabelText("Start at token")).toHaveAccessibleDescription(/0 starts at the first token/);
   expectEveryControlExplained();
   const example = screen.getByLabelText("Example");
   await user.selectOptions(example, "next_batch");

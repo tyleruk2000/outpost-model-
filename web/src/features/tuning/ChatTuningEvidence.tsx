@@ -7,18 +7,18 @@ import type { Mode } from './chatTuningPaths';
 export function Tokens({row,position,onPosition,step}:{row:PreparedRow;position:string;onPosition:(p:number)=>void;step?:StepEvidence}){
  const selected=position===''?row.assistant_start:Number(position);const sources=row.spans[selected];const target=step?.targets.find(t=>t.target_position===selected);
  return <section aria-label='Exact prepared input'>
- <h3>Exact message pieces and targets</h3>
+ <h3>Exact message tokens and targets</h3>
  <p>The stored labels stay at their input positions. A label at j is scored by the prediction at j − 1: one causal shift. Prefix, wrappers and padding use −100 and do not contribute. The reply and one reply terminator contribute.</p>
  <TokenStrip tokens={row.input_ids.map((id,i)=>({id,text:row.pieces[i]!}))} selected={selected} onSelect={onPosition} explain='tuning.inspect.position' label='Prepared token positions'/>
  {!sources?<p role='status'>Selected position {selected} is unavailable in this row. Choose an existing token; the selection has not been replaced.</p>:<>
- <p>Position {selected} · piece {exactText(row.pieces[selected]!)} · token ID {row.input_ids[selected]}</p>
+ <p>Position {selected} · token {exactText(row.pieces[selected]!)} · token ID {row.input_ids[selected]}</p>
  <p>{row.labels[selected]===-100?'Masked label: −100':`Scored label: ${row.labels[selected]}`}</p>
  {row.labels[selected]!==-100&&<p>Predictor {selected-1} → target {selected}</p>}
- <p>{sources.byte_length} original UTF-8 bytes. A displayed piece may contain a replacement character when its bytes split a character.</p>
+ <p>{sources.byte_length} original UTF-8 bytes. A displayed token may contain a replacement character when its bytes split a character.</p>
  <ul>{sources.intersections.map((part,i)=><li key={i}>{part.role} · {part.source}{part.passage_marker?` [${part.passage_marker}]`:''} · token bytes [{part.token_start}, {part.token_end}) → source bytes [{part.start}, {part.end})</li>)}</ul>
  <p>{target?`Measured target probability: ${target.probability}; negative log probability: ${target.nll}.`:'Target probability and loss at this position are unavailable: no saved target measurement for this selection.'}</p>
  </>}
- <details><summary>All unshifted labels and provenance</summary><TableScroll label='Prepared labels'><table className='data-table'><caption>Prepared labels</caption><thead><tr><th>Position</th><th>Piece</th><th>ID</th><th>Label</th><th>Role and source</th></tr></thead><tbody>{row.input_ids.map((id,j)=><tr key={j}><td>{j}</td><td>{exactText(row.pieces[j]!)}</td><td>{id}</td><td>{row.labels[j]}</td><td>{row.spans[j]!.intersections.map(s=>`${s.role} / ${s.source}${s.passage_marker?' ['+s.passage_marker+']':''}`).join('; ')}</td></tr>)}</tbody></table></TableScroll></details>
+ <details><summary>All unshifted labels and provenance</summary><TableScroll label='Prepared labels'><table className='data-table'><caption>Prepared labels</caption><thead><tr><th>Position</th><th>Token</th><th>ID</th><th>Label</th><th>Role and source</th></tr></thead><tbody>{row.input_ids.map((id,j)=><tr key={j}><td>{j}</td><td>{exactText(row.pieces[j]!)}</td><td>{id}</td><td>{row.labels[j]}</td><td>{row.spans[j]!.intersections.map(s=>`${s.role} / ${s.source}${s.passage_marker?' ['+s.passage_marker+']':''}`).join('; ')}</td></tr>)}</tbody></table></TableScroll></details>
  </section>;
 }
 export function StepReadout({evidence,mode,position,onPosition}:{evidence:StepEvidence;mode:Mode;position:string;onPosition:(p:number)=>void}){

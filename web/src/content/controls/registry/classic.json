@@ -7,11 +7,11 @@
    "choices": [
     [
      "A character tokeniser's model",
-     "Every piece is one character, so “characters in the previous piece” never varies and gets no weight; a word start is the space piece itself."
+     "Every token is one character, so “characters in the previous token” never varies and gets no weight; a word start is the space token itself."
     ],
     [
      "A byte-pair tokeniser's model",
-     "Pieces have different lengths and most word starts are pieces that begin with a space, so more of the columns vary."
+     "Tokens have different lengths and most word starts are tokens that begin with a space, so more of the columns vary."
     ]
    ],
    "defaultValue": "The first saved count model in the list",
@@ -27,7 +27,7 @@
   "classic.fit.reference": {
    "kind": "setting",
    "label": "GPT to compare",
-   "short": "A saved GPT trained on exactly these token IDs, scored on the same held-back positions by adding up the chances it gives every word-start piece.",
+   "short": "A saved GPT trained on exactly these token IDs, scored on the same held-back positions by adding up the chances it gives every word-start token.",
    "choices": [
     [
      "None",
@@ -118,7 +118,7 @@
    "choices": [
     [
      "A row whose answer is yes",
-     "The next piece started a word."
+     "The next token started a word."
     ],
     [
      "A row whose answer is no",
@@ -161,15 +161,15 @@
   "classic.clusters.run": {
    "kind": "setting",
    "label": "GPT run",
-   "short": "Whose token embedding table is grouped: one row of learned numbers for each piece in that run's vocabulary.",
+   "short": "Whose token embedding table is grouped: one row of learned numbers for each token in that run's vocabulary.",
    "choices": [
     [
      "A small vocabulary",
-     "Few rows, quick, and every piece can be read."
+     "Few rows, quick, and every token can be read."
     ],
     [
      "A large vocabulary",
-     "Up to 8,192 rows; slower, and each list shows only the pieces nearest the centre."
+     "Up to 8,192 rows; slower, and each list shows only the tokens nearest the centre."
     ]
    ],
    "defaultValue": "The first GPT run with a saved step",
@@ -204,10 +204,10 @@
    "kind": "setting",
    "label": "Clusters (k)",
    "short": "How many groups k-means makes for the map and the lists; the inertia curve is computed for every k from 2 to 12 either way.",
-   "up": "Smaller, tighter groups and lower inertia; with many groups some hold only a few pieces.",
-   "down": "Broader groups that mix more kinds of piece.",
+   "up": "Smaller, tighter groups and lower inertia; with many groups some hold only a few tokens.",
+   "down": "Broader groups that mix more kinds of token.",
    "defaultValue": "4",
-   "defaultWhy": "Few enough groups that each one's list of pieces can be read on one screen (server/modellab/classic/routes.py Clusters).",
+   "defaultWhy": "Few enough groups that each one's list of tokens can be read on one screen (server/modellab/classic/routes.py Clusters).",
    "range": "2 to 8: the chart palette has eight series colours and a cluster's colour is never reused. The server refuses anything else.",
    "term": "K-means clustering",
    "notMeasured": "Inertia for each k is measured live and drawn as the curve.",

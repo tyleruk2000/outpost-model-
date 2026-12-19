@@ -23,7 +23,7 @@ it('entry and selection are passive; Preview pins the verified source and Start 
  await screen.findByRole('button',{name:'Preview new text'});
  expect(fetch.mock.calls.filter(([,init])=>init?.method==='POST')).toHaveLength(0);
  await user.click(screen.getByRole('button',{name:'Preview new text'}));
- await screen.findByRole('table',{name:'Training input and next pieces'});
+ await screen.findByRole('table',{name:'Training input and next tokens'});
  expect(screen.getByText(/22 unknown/)).toBeVisible();
  expectEveryControlExplained();
  await user.click(screen.getByRole('button',{name:'Start new learning run'}));
@@ -142,14 +142,14 @@ it('opens with what fine-tuning is, keeps the Train tabs and shows the selection
  expect(screen.getByRole('navigation',{name:'Train'})).toBeVisible();
  const steps=screen.getByRole('list',{name:'What this page does with your choices'});
  expect(steps).toHaveTextContent(`run (${parent.id.slice(0,6)}), step 1`);
- expect(steps).toHaveTextContent('New notes, cut into pieces by the parent’s own dictionary');
+ expect(steps).toHaveTextContent('New notes, cut into tokens by the parent’s own dictionary');
 });
-it('explains the unknown pieces with the preview’s own numbers',async()=>{
+it('explains the unknown tokens with the preview’s own numbers',async()=>{
  setup();const user=userEvent.setup();
  await user.click(await screen.findByRole('button',{name:'Preview new text'}));
  const note=await screen.findByTestId('native-unknown');
- expect(note).toHaveTextContent('22 of 225 training pieces (9.8%) are not in the parent’s dictionary.');
- expect(note).toHaveTextContent('it can never write the missing pieces');
+ expect(note).toHaveTextContent('22 of 225 training tokens (9.8%) are not in the parent’s dictionary.');
+ expect(note).toHaveTextContent('it can never write the missing tokens');
  expect(screen.getByText(/The dictionary and its IDs stay fixed\./)).toHaveTextContent('Unknown tokens remain in both inputs and targets.');
 });
 it('the empty state links to Train when there is no saved model',async()=>{
@@ -180,7 +180,7 @@ it('an empty catalogue of GPT runs shows the empty state even when encoder runs 
 it('states the fine-tuning recipe beside the settings: no warm-up, cosine to a tenth, capped batch, parent decay and clipping',async()=>{
  setup(); const user=userEvent.setup();
  await user.click(await screen.findByRole('button',{name:'Preview new text'}));
- await screen.findByRole('table',{name:'Training input and next pieces'});
+ await screen.findByRole('table',{name:'Training input and next tokens'});
  expect(screen.getByText(/^The recipe has no warm-up: the first update uses almost the full learning rate/)).toHaveTextContent(
   `The recipe has no warm-up: the first update uses almost the full learning rate, which then falls smoothly, fastest in the middle, to a tenth of it at the last update (a cosine schedule). Each batch holds ${f.preview_response.recipe.batch_size} windows: the parent run's batch size, capped at 8. Weight decay and gradient clipping are the parent run's own settings.`);
 });

@@ -80,8 +80,8 @@ export const tuningControls = {
   "tuning.setup.case": {
     kind: "setting",
     label: "Prepared training case",
-    short: "Which prepared example the page shows, with its token pieces and labels. It changes what you read, not what is trained: every case is used.",
-    choices: [["A case", "In Inspect, shows each token's piece, id and whether its label is scored or masked (−100)."]],
+    short: "Which prepared example the page shows, with its tokens and labels. It changes what you read, not what is trained: every case is used.",
+    choices: [["A case", "In Inspect, shows each token's text, id and whether its label is scored or masked (−100)."]],
     defaultValue: "The first prepared case",
     defaultWhy: NO_REASON,
     range: "The prepared training cases. A case named in the address but not prepared is kept and marked.",
@@ -166,7 +166,7 @@ export const tuningControls = {
   "tuning.inspect.position": {
     kind: "setting",
     label: "Prepared token positions",
-    short: "Chooses one position of the prepared training row and shows its piece, token ID, stored label, the original bytes it came from and, with a saved step, its measured target probability.",
+    short: "Chooses one position of the prepared training row and shows its text, token ID, stored label, the original bytes it came from and, with a saved step, its measured target probability.",
     choices: [
       ["Choose a position (click, Enter or Space)", "Writes the position into the page address (?position=) and shows whether its label is masked (−100) or scored, which prediction scores it (the one at the position before), and the role and source of its bytes. With a saved step open, the target probability and negative log probability recorded at that position are shown when the step saved them."],
       ["Arrow keys, Home and End", "Move between positions; nothing is chosen until Enter or Space."],
@@ -217,7 +217,7 @@ export const tuningControls = {
   "tuning.export.reference": {
     kind: "action",
     label: "Run the reference check",
-    does: "Starts one guarded process that asks llama.cpp's own reader, reading each GGUF file, for the token IDs, pieces and logits of six fixed lesson prompts, and compares them with the FP32 copies within the stated limits. No network; it writes only into this lab's data folder.",
+    does: "Starts one guarded process that asks llama.cpp's own reader, reading each GGUF file, for the token IDs, token texts and logits of six fixed lesson prompts, and compares them with the FP32 copies within the stated limits. No network; it writes only into this lab's data folder.",
     undo: "Nothing to undo; running it again replaces the check's record.",
     connectsOut: false,
     source: "server/modellab/tuning/chat_export_jobs.py ExportJobs._step; examples/standard_tools/chat_export/reference.py measure",

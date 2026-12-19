@@ -50,7 +50,7 @@ test("opening the lesson preserves pending weights and shows a 256-byte token at
   };
   const get = async (url: string) => (await request.get(url)).json();
   const piece = "a".repeat(256);
-  const dataset = await post("/api/datasets", { name: "Long BPE piece", sources: [{ type: "text", title: "Repeated letters", text: piece.repeat(256) }] });
+  const dataset = await post("/api/datasets", { name: "Long BPE token", sources: [{ type: "text", title: "Repeated letters", text: piece.repeat(256) }] });
   await expect.poll(async () => (await get("/api/datasets/" + dataset.id)).status).toBe("ready");
   const tokeniser = await post("/api/tokenisers", { type: "bpe", dataset_id: dataset.id, vocab_size: 264 });
   await expect.poll(async () => (await get("/api/tokenisers/" + tokeniser.id)).status).toBe("ready");

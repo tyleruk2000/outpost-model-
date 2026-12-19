@@ -19,7 +19,7 @@ it("marks the exact repeated occurrence and reveals the final target with its or
   fireEvent.change(screen.getByLabelText("Your choice"), {target:{value:"1"}});
   fireEvent.click(screen.getByRole("button", {name:"Reveal the answer"}));
   expect(screen.getByRole("status")).toHaveTextContent("ID 3");
-  expect(within(passage).getByLabelText("Expected next piece").textContent).toBe("\n");
+  expect(within(passage).getByLabelText("Expected next token").textContent).toBe("\n");
 });
 
 it("counts positions from 0 everywhere a person reads them, as the server and the Microscope do", () => {
@@ -29,7 +29,7 @@ it("counts positions from 0 everywhere a person reads them, as the server and th
   expect(screen.queryByText(/zero-based/)).toBeNull();
 });
 
-it("keeps partial byte pieces separate from a full Unicode decode", () => {
+it("keeps partial byte tokens separate from a full Unicode decode", () => {
   render(<TrainingExample {...props} position={0} decoded="éa" pieces={[
     {id:1,text:"c3",kind:"partial_utf8"}, {id:2,text:"a9",kind:"partial_utf8"},
     {id:1,text:"a",kind:"piece"}, {id:3,text:"",kind:"unknown"},
@@ -66,7 +66,7 @@ it("explains the playback pace and buttons, and plays only through open lessons"
   vi.useRealTimers();
 });
 
-it("names pieces that have no visible text in words, using the glossary's term for the unknown token", () => {
+it("names tokens that have no visible text in words, using the glossary's term for the unknown token", () => {
   expect(pieceName({ id: 0, text: "\ufffd", kind: "unknown" })).toBe("unknown token");
   expect(pieceName({ id: 2, text: " ", kind: "piece" })).toBe("space");
   expect(pieceName({ id: 3, text: "\n", kind: "piece" })).toBe("line break");

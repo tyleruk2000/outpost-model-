@@ -29,7 +29,7 @@ export function LossFromPrediction({ lesson }: { lesson: Lesson }) {
       description={`The loss curve, minus the natural log of the chance. This position's point is at chance ${formatProbability(chance)} and loss ${short(loss)} nats.`} />
     <div>
       <p><strong>Loss for this position: {short(loss)} <Link to={guideHref("docs/glossary.md", "nat-nats")}>nats</Link>.</strong>{" "}
-        The right answer here is {answer ? <code>{pieceDisplay(answer)}</code> : `ID ${target}`} (ID {target}), the next piece of the training text. The prediction gave it {formatProbability(chance)}.</p>
+        The right answer here is {answer ? <code>{pieceDisplay(answer)}</code> : `ID ${target}`} (ID {target}), the next token of the training text. The prediction gave it {formatProbability(chance)}.</p>
       <p><code>loss = −ln(chance) = −ln({short(chance)}) = {short(loss)}</code></p>
       <p>The curve shows why: a chance near 100% costs almost nothing, and the cost climbs steeply as the chance falls towards zero. Training lowers the average of this number over every position in a batch. This is <Link to={guideHref("docs/glossary.md", "cross-entropy")}>cross-entropy</Link>.</p>
       <p className="field__help">Worked from the evaluation prediction above, with dropout off. The loss a training update records for the same position can differ if the run uses dropout.</p>

@@ -63,20 +63,20 @@
   "learning.example.guess": {
    "kind": "setting",
    "label": "Your choice",
-   "short": "Your guess at the piece that follows the selected one in this training window. On reveal it is compared with the training target, which is the next piece of the same text.",
+   "short": "Your guess at the token that follows the selected one in this training window. On reveal it is compared with the training target, which is the next token of the same text.",
    "choices": [
     [
-     "Choose a piece",
+     "Choose a token",
      "No guess: revealing shows the answer without saying whether you matched it."
     ],
     [
-     "A piece",
-     "On reveal the page says whether your choice matches the next piece. Changing it hides the answer again."
+     "A token",
+     "On reveal the page says whether your choice matches the next token. Changing it hides the answer again."
     ]
    ],
-   "defaultValue": "Choose a piece",
+   "defaultValue": "Choose a token",
    "defaultWhy": "The code records no reason for this default. Observed, not a reason: with nothing chosen, the answer is not hinted at before you guess.",
-   "range": "Only the different pieces that appear in this window, each once. The guess stays in this page; it is not saved and does not change the model.",
+   "range": "Only the different tokens that appear in this window, each once. The guess stays in this page; it is not saved and does not change the model.",
    "term": "Target",
    "notMeasured": "A guess for practice; nothing is recorded.",
    "source": "web/src/features/learning/TrainingExample.tsx TrainingExample"

@@ -12,7 +12,7 @@ export function AttentionRelationships({ trace, tensor, query, selectedKey, sele
 }) {
   const width = tensor.shape.at(-1) ?? 0;
   const mask = trace.forward?.excluded;
-  const label = (i: number) => trace.inputs?.[i] === undefined ? "Piece unavailable" : tokenText(trace.vocabulary ?? [], trace.inputs[i]);
+  const label = (i: number) => trace.inputs?.[i] === undefined ? "Token unavailable" : tokenText(trace.vocabulary ?? [], trace.inputs[i]);
   const row = tensor.values.slice(query * width, (query + 1) * width);
   const blocked = (r: number, c: number) => mask ? Boolean(mask.values[r * width + c]) : undefined;
   const shown = Array.from({ length: width }, (_, i) => i);
@@ -33,7 +33,7 @@ export function AttentionRelationships({ trace, tensor, query, selectedKey, sele
   const dot = querySlice?.length===vectorWidth && keySlice?.length===vectorWidth && vectorWidth
     ? querySlice.reduce((sum,value,i)=>sum+value*keySlice[i]!,0) : undefined;
   return <section className="tiny-relations" aria-label="How attention combines text">
-    <h4>Which pieces contribute information to {label(query)}?</h4>
+    <h4>Which tokens contribute information to {label(query)}?</h4>
     <p>The selected position’s <strong>query</strong> is compared with <strong>keys</strong> at allowed positions. Each percentage tells us how much of that position’s <strong>value vector</strong> goes into the mixture.</p>
     <p>The largest recorded share in the full row is {percentage(maximum)} at {strongest.map(i=>`position ${partNumber(i)} (${label(i)})`).join(", ")}.
       These shares sum across all {width} possible source positions for this one query.</p>
