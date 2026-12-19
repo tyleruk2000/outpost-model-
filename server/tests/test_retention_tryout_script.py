@@ -275,24 +275,36 @@ def record(data: Path, download_id: str) -> dict:
 def test_downloads_left_to_carry_on_are_paused_in_the_copy_and_the_source_is_unchanged(source, tmp_path):
     left = {state: left_download(source, "paused" if state == "paused" else "queued")
             for state in ("queued", "running", "verifying", "paused")}
-    for state in ("running", "verifying"):
-        # As the lab leaves them when it stops mid-transfer (set last: opening the
-        # download manager again would queue them).
-        path = source / "downloads" / f"{left[state]}.json"
-        path.write_text(json.dumps({**json.loads(path.read_text()), "state": state}))
+    left["retrying"] = left_download(source, "queued")
+    left["needs_attention"] = left_download(source, "queued")
+    stored = {"running": {"state": "running"}, "verifying": {"state": "verifying"},
+              # Waiting to try again after a dropped connection: queued with a time to retry.
+              "retrying": {"state": "queued", "next_attempt_at": "2099-01-01T00:00:00+00:00",
+                           "error": {"code": "retrying", "message": "The connection dropped.", "hint": None}},
+              # Waits for the person, so it never starts by itself and is left as it is.
+              "needs_attention": {"state": "needs_attention",
+                                  "error": {"code": "download_failed", "message": "Failed.", "hint": None}}}
+    for name, fields in stored.items():
+        # As the lab leaves them when it stops (set last: opening the download manager
+        # again would queue them).
+        path = source / "downloads" / f"{left[name]}.json"
+        path.write_text(json.dumps({**json.loads(path.read_text()), **fields}))
     before = tree(source)
     copy = tmp_path / "tryout"
     done = tryout(source, copy)
     assert done.returncode == 0, done.stderr
     assert tree(source) == before
-    for state, download_id in left.items():
-        assert record(source, download_id)["state"] == state
+    for name, download_id in left.items():
+        assert record(source, download_id)["state"] == stored.get(name, {}).get("state", name)
         copied = record(copy, download_id)
+        if name == "needs_attention":
+            assert copied == record(source, download_id)
+            continue
         assert copied["state"] == "paused" and copied["next_attempt_at"] is None
-        if state != "paused":
+        if name != "paused":
             assert copied["events"][-1]["state"] == "paused"
             assert "try-out copy" in copied["events"][-1]["detail"]
-    assert "Paused 3 unfinished downloads in the copy" in done.stdout
+    assert "Paused 4 unfinished downloads in the copy" in done.stdout
 
 
 class Outbound:
