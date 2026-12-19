@@ -300,18 +300,29 @@ def test_live_watchdog_keeps_inputs_held_until_confirmed_settlement(comparison_r
     def execute():
         try:provider.execute(request,lease=lease,check_stop=lambda:None,publish=lambda result,check:published.append(result))
         except BaseException as error:errors.append(error)
+    # The watchdog is let go only after the comparison has judged its closed worker's exit
+    # with the watchdog still alive. Releasing on `closed` alone raced that judgement on a
+    # busy machine: the worker then looked settled and the comparison went on to publish.
+    from modellab.fine_tuning import gpt2_assets as assets
+    judged=threading.Event();unsettled=assets.worker_unsettled
+    def judge(worker):
+        try:return unsettled(worker)
+        finally:
+            if getattr(worker,'closed',False):judged.set()
     monkeypatch.setattr(comparison,'checked_runtime',watch);monkeypatch.setattr(provider.runs,'open_owned',held)
+    monkeypatch.setattr(assets,'worker_unsettled',judge)
     thread=threading.Thread(target=execute);thread.start()
     try:
-        assert entered.wait(5)
-        deadline=time.monotonic()+5
+        assert entered.wait(30)
+        deadline=time.monotonic()+30
         while not closed and time.monotonic()<deadline:time.sleep(.01)
+        assert judged.wait(30),'the comparison never judged its closed worker'
         assert thread.is_alive() and holding==[True] and not published
         with pytest.raises(RuntimeError):lease.confirm_teardown()
     finally:
         released.set()
-        for owner,_ in owners:owner._watchdog_thread.join(5)
-        thread.join(5)
+        for owner,_ in owners:owner._watchdog_thread.join(30)
+        thread.join(30)
     assert not thread.is_alive() and not holding and errors and not published
 
 
