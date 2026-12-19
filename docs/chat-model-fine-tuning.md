@@ -155,13 +155,17 @@ the same replies as the lab. On 6 December 2026 that held for step 12 of one rea
 ## Repeat the lesson in Terminal
 
 Use the separate practice server described in [Run a training lesson](run-a-training-lesson.md#1-terminal-1-prepare-and-start-the-practice-lab).
-Before starting that server, set `MODELLAB_QWEN3_SOURCE` in Terminal 1 to the
-folder containing your exact supported local training bundle. The bundle and
-optional tools must already be present. This exercise downloads nothing and
+Before starting that server, run `export MODELLAB_QWEN3_SOURCE=/path/to/bundle`
+in Terminal 1, with the folder containing your exact supported local training
+bundle in place of `/path/to/bundle`. `export` passes it to the server the block
+starts; without it the server does not see the bundle. The bundle and optional
+tools must already be present. This exercise downloads nothing and
 refuses unsupported files or environments.
 
 In Terminal 2, work from the Model lab checkout. Set `practice` to the physical
-practice-folder path printed by Terminal 1. Save the following as
+practice-folder path printed by Terminal 1, as
+[that lesson's Terminal 2 does](run-a-training-lesson.md#2-terminal-2-run-the-complete-sequence):
+run `IFS= read -r practice` and paste the path. Save the following as
 `chat_tuning_request.py` in the practice folder (the path in `$practice`, outside
 your checkout), so it leaves no stray file in the checkout. It checks the
 listener's data folder before admitting a model or starting a run. Running it explicitly
