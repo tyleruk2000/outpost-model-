@@ -790,3 +790,54 @@ describe("The sources explanation fits the sources added", () => {
     expect(await whereItFits()).toHaveTextContent("You make a dataset from pasted text.");
   });
 });
+
+describe("A compact new-dataset form (lab-12e item 8)", () => {
+  it("groups the source kinds by where the text is now, keeping every kind", async () => {
+    open();
+    const sourceType = screen.getByLabelText("Source type");
+    const groups = within(sourceType).getAllByRole("group");
+    expect(groups.map(group => group.getAttribute("label"))).toEqual(["On this computer", "From Outpost", "From the web"]);
+    const values = (group: HTMLElement) => within(group).getAllByRole("option").map(option => (option as HTMLOptionElement).value);
+    expect(values(groups[0]!)).toEqual(["folder", "upload", "text", "sample", "export", "zim"]);
+    expect(values(groups[1]!)).toEqual(["outpost"]);
+    expect(values(groups[2]!)).toEqual(["url", "public", "site"]);
+    // Source type's own line says where the text is now; the row below no longer repeats it.
+    expect(screen.queryByText("Choose by where the text is now and how the lab can read it.")).toBeNull();
+    expect(button("Help with choosing a source")).toBeInTheDocument();
+  });
+
+  it("keeps a folder's optional file types and table column one step away, still added and sent", async () => {
+    const user = userEvent.setup();
+    const { requests } = open();
+    await screen.findByDisplayValue("/home/me/outpost/docs");
+    const more = screen.getByText(/^More file types and a table column/, { selector: "summary" });
+    const details = more.closest("details")!;
+    expect(details).not.toHaveAttribute("open");
+    expect(within(details).getByLabelText("Extra extension")).toBeInTheDocument();
+    expect(within(details).getByLabelText("CSV column or JSON-lines field (optional)")).toBeInTheDocument();
+    // jsdom toggles a summary on click only; the browser check covers Enter.
+    await user.click(more);
+    expect(details).toHaveAttribute("open");
+    await user.type(screen.getByLabelText("Extra extension"), "py");
+    await user.click(button("Add extension"));
+    expect(more).toHaveTextContent("1 extra file type");
+    await user.type(screen.getByLabelText("CSV column or JSON-lines field (optional)"), "body");
+    await add();
+    await make();
+    expect(requests).toEqual([{ name: "Collected", sources: [
+      { type: "folder", path: "/home/me/outpost/docs", extensions: [".py"], text_column: "body" },
+    ] }]);
+  });
+
+  it("shows the draft list before the name and settings, so what was added comes first", async () => {
+    open();
+    const draft = screen.getByRole("heading", { name: "Sources in reading order" });
+    const name = screen.getByLabelText("Name");
+    expect(draft.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText(/Nothing added yet/)).toBeInTheDocument();
+    expect(screen.queryByText(/it does not balance the amount/)).toBeNull();
+    await choose("sample");
+    await add();
+    expect(screen.getByText(/it does not balance the amount/)).toBeInTheDocument();
+  });
+});
