@@ -45,7 +45,7 @@ export const CheckpointList = memo(function CheckpointList({ runId, checkpoints,
       <Link to={oneStepPath(runId, null)}>Open one step from fresh weights</Link>{" "}to calculate one update on a newly built copy.
     </p>
   ) : null;
-  if (checkpoints.length === 0) {
+  if (checkpoints.length === 0 && removed.length === 0) {
     let note = "No checkpoint yet. One is saved when the run stops or ends.";
     if (initialSaveState === "waiting") {
       note = "No checkpoint yet. Starting weights appear once the run saves them before its first update.";

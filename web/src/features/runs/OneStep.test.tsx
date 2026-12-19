@@ -403,6 +403,13 @@ describe("Checkpoint list", () => {
     expect(screen.getAllByRole("row").map(item => item.firstElementChild?.textContent)).toEqual(["Step", "200", "100", "0 · starting weights"]);
   });
 
+  it("lists recorded checkpoints whose files are all gone rather than saying none was saved yet", () => {
+    renderWithApp(<CheckpointList runId={RUN} checkpoints={[]} removed={[100, 200]} evals={[]} interval={100} />);
+    expect(screen.queryByText(/No checkpoint yet/)).not.toBeInTheDocument();
+    expect(screen.getByRole("row", { name: /^200/ })).toHaveTextContent("Saved during training; the file is no longer among the run's saves");
+    expect(screen.getByRole("row", { name: /^100/ })).toHaveTextContent("Saved during training");
+  });
+
   it("offers none for a kind without it", () => {
     renderWithApp(<CheckpointList runId={RUN} checkpoints={[100]} evals={[]} interval={100} />);
     expect(screen.queryByRole("link", { name: /one step/ })).not.toBeInTheDocument();
