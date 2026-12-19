@@ -24,7 +24,7 @@ export function SavedModelLesson({manifest:m,comparison,mode,stage,prompt}: {man
         This explicit prompt has no training target. These values came from an evaluation with fixed weights.</p>
         <p>Retained <GlossaryTerm term="Token">tokens</GlossaryTerm>: {input.pieces.map((p,i)=><span key={i}>{i===input.position ? <mark>{pieceName(p)}</mark> : pieceName(p)} </span>)}</p></>
        : <p>Step {m.step} supplies the model’s saved weights. Open a training example to read the actual passage, select an occurrence and reveal the following <GlossaryTerm term="Token">token</GlossaryTerm>.</p>}
-      <LearningFlow label="From a text token to numbers the network can use" steps={[
+      <LearningFlow label="From a token to numbers the network can use" steps={[
         {label:`One of ${arch.vocab_size} saved tokens`,detail:"The tokeniser gives each token an ID: an address in a table, not a measure of meaning.",why:"The same token needs a consistent address whenever it appears.",visual:"pieces"},
         {label:`Look up ${arch.n_embd} numbers`,detail:"That ID selects a row of learned weights, called a token embedding.",why:"The network calculates with this list of numbers, rather than directly with letters.",visual:"lookup"},
         {label:`Process through ${arch.n_layer} ${arch.n_layer === 1 ? "block" : "blocks"}`,detail:"The model transforms each position’s representation and scores possible next tokens.",why:"The operations let predictions depend on the input. Inference reads weights; training adjusts them.",visual:"layers"},

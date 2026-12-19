@@ -878,7 +878,7 @@ export const embeddingsControls = {
     label: "Token position",
     short: "Which position in the stretch draws information from the others: its attention row is shown, and its coordinate is followed through the layers.",
     up: "A later token of the stretch.",
-    down: "An earlier token. 0 is the [CLS] marker; 1 is the first token.",
+    down: "An earlier token. 0 is the [CLS] marker; 1 is the first token after it.",
     defaultValue: "1",
     defaultWhy: "server/modellab/embeddings/minilm_routes.py TracePosition gives the reason: position 1 is the first token after the [CLS] marker at 0. The server uses the same default when no position is sent.",
     range: "0 to 255; the server refuses others. It must lie inside the chosen stretch.",

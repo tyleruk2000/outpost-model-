@@ -241,7 +241,7 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
         <p>To keep a reply first, open it in Explore, the model microscope or playback and use Download reply JSON there. The reply settings are kept either way.</p>
       </AskFirst> : null}
 
-      <p className="note">This tiny model continues text; it is not a reliable assistant, and chatting does not train it. Replies stop at a new line or after the maximum new tokens in the reply settings (text tokens, not words); you can stop sooner.
+      <p className="note">This tiny model continues text; it is not a reliable assistant, and chatting does not train it. Replies stop at a new line or after the maximum new tokens in the reply settings (tokens, not words); you can stop sooner.
         {" "}It writes what tended to follow text like yours in its training text, so after a short run a reply can read as scrambled letters, not an answer: "You:" and "Model:" are just more text to it.</p>
 
       {consent.notice}

@@ -230,6 +230,11 @@ it('the stage panel speaks to a learner and keeps where the numbers come from fo
  expect(within(panel).getByText('Where the numbers come from')).toBeVisible();
  expect(within(panel).getByText(/Saved gradient, clipping and AdamW operands/)).toBeVisible();
 });
+it('says the answer-targets stage takes the tokens of one joined example',async()=>{
+ setup();const user=userEvent.setup();
+ await user.click(await screen.findByRole('button',{name:'Answer targets'}));
+ expect(screen.getByRole('region',{name:'Selected learning stage'})).toHaveTextContent('The tokens of one joined example.');
+});
 it('says before Stop how many completed updates come after the latest save and would be lost',async()=>{
  setup({['/api/runs/'+id]:{body:{...run,step:3}}},`?run=${id}&step=1`);
  expect(await screen.findByText('Completed step 3. The latest save is step 1, so stopping now loses 2 updates; Continue from latest save repeats them. The recipe saves only at steps 0, 1, 4, 8 and 12.')).toBeVisible();

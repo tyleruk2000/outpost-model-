@@ -1179,7 +1179,7 @@ it("presents the same verified save in all reading modes without another model-s
   const user = userEvent.setup();
   const {fetch} = setup(`${route}&step=3`,[run()]);
   await screen.findByRole("heading",{name:/saved step 3/i});
-  expect(screen.getByRole("figure",{name:"From a text token to numbers the network can use"})).toHaveTextContent("16 numbers");
+  expect(screen.getByRole("figure",{name:"From a token to numbers the network can use"})).toHaveTextContent("16 numbers");
   const count = () => fetch.mock.calls.filter(([,init])=>init?.method==="POST").length;
   const before=count();
   for (const name of ["Explore","Inspect"]) await user.click(screen.getByRole("button",{name}));
