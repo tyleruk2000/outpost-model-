@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
+import { ConfirmDeletion, deletionDone, type DeletionPreview, serverDeletion } from "../../components/ConfirmDeletion";
 import { formatBytes } from "../../components/format";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -8,20 +9,31 @@ import { variables } from "./Answers";
 import { catalogueKey, catalogueQuery, evidenceQuery, knowledge, knowledgePath } from "./api";
 import { SearchComparison } from "./SearchComparison";
 import { armTitle, modelTitle, retrievalTitle, short, stateTitle, Table, Text } from "./Teaching";
-import type { Collection, Comparison, DeletePreview, Level, Summary } from "./types";
+import type { Collection, Comparison, Level, Summary } from "./types";
 
 const labels: Record<Collection, string> = {
   snapshots: "Document snapshots", searches: "Search receipts", comparisons: "Answer attempts",
 };
 const singular: Record<Collection, string> = { snapshots: "Snapshot", searches: "Search", comparisons: "Answer attempt" };
 
+/** The shared deletion kind of each collection (server/modellab/deletion_evidence_kinds.py). */
+const deletionKind: Record<Collection, string> = {
+  snapshots: "knowledge-snapshot", searches: "knowledge-search", comparisons: "knowledge-comparison",
+};
+
+/**
+ * Export a saved copy, or delete it with the lab's shared deletion question
+ * (components/ConfirmDeletion): the preview lists the copy and every dependent copy the
+ * store would remove with it, each with its files and size, and the confirmation deletes
+ * exactly that listing or nothing. `onDeleted` receives the words saying what went, for a
+ * screen whose copy is gone with the deletion.
+ */
 export function EvidenceActions({ collection, id, privateCopy, onDeleted }: {
-  collection: Collection; id: string; privateCopy: boolean; onDeleted?: (() => void) | undefined;
+  collection: Collection; id: string; privateCopy: boolean; onDeleted?: ((words: string) => void) | undefined;
 }) {
   const client = useQueryClient();
   const description = useId();
-  const [asking, setAsking] = useState<"export" | "delete" | null>(null);
-  const preview = useMutation({ mutationFn: () => knowledge.deletePreview(collection, id) });
+  const [asking, setAsking] = useState(false);
   const exportCopy = useMutation({ mutationFn: () => knowledge.exportCopy(collection, id, privateCopy),
     onSuccess: blob => {
       const url = URL.createObjectURL(blob);
@@ -30,63 +42,52 @@ export function EvidenceActions({ collection, id, privateCopy, onDeleted }: {
       anchor.download = `knowledge-${collection}-${id}.json`;
       anchor.click();
       setTimeout(() => URL.revokeObjectURL(url), 0);
-      setAsking(null);
+      setAsking(false);
     },
   });
-  const remove = useMutation({
-    mutationFn: (plan: DeletePreview) => knowledge.deleteCopy(collection, id, plan.dependants.map(item => item.id)),
-    onSuccess: (_body, plan) => {
-      setAsking(null);
-      for (const target of [{ collection, id }, ...plan.dependants]) {
-        client.removeQueries({ queryKey: evidenceQuery(target.collection, target.id).queryKey });
+  const route = serverDeletion(deletionKind[collection], id);
+  const deleted = (preview: DeletionPreview, result: unknown) => {
+    for (const item of preview.items) {
+      const [, itemCollection] = (item.path ?? "").split("/");
+      if (itemCollection === "snapshots" || itemCollection === "searches" || itemCollection === "comparisons") {
+        client.removeQueries({ queryKey: evidenceQuery(itemCollection, item.id).queryKey });
       }
-      void client.invalidateQueries({ queryKey: catalogueKey });
-      void client.invalidateQueries({ queryKey: ["storage"] });
-      onDeleted?.();
-    },
-  });
-  const busy = exportCopy.isPending || remove.isPending;
-  const cancel = () => { setAsking(null); remove.reset(); exportCopy.reset(); };
-  const inspect = () => { remove.reset(); preview.mutate(); setAsking("delete"); };
+    }
+    void client.invalidateQueries({ queryKey: catalogueKey });
+    void client.invalidateQueries({ queryKey: ["storage"] });
+    onDeleted?.(deletionDone(preview, result));
+  };
+  const cancel = () => { setAsking(false); exportCopy.reset(); };
 
   return <div className="kb-stack">
     <div className="kb-actions">
       <Explained action="knowledge.evidence.export">
-        {control => <button {...control} type="button" className="button button--small" disabled={busy} aria-expanded={asking === "export"}
-          onClick={() => privateCopy ? setAsking("export") : exportCopy.mutate()}>Export JSON</button>}
+        {control => <button {...control} type="button" className="button button--small" disabled={exportCopy.isPending} aria-expanded={asking}
+          onClick={() => privateCopy ? setAsking(true) : exportCopy.mutate()}>Export JSON</button>}
       </Explained>
-      <button type="button" className="button button--small" disabled={busy} aria-expanded={asking === "delete"} data-no-explain="disclosure" onClick={inspect}>Review deletion</button>
     </div>
-    {asking === "export" && <div className="kb-budget" role="group" aria-labelledby={description}><p id={description}>Export a private copy?</p>
+    {asking && <div className="kb-budget" role="group" aria-labelledby={description}><p id={description}>Export a private copy?</p>
       <p className="section__note">This JSON may include private text, questions or answers. Anyone with the downloaded file can read it.</p>
       <div className="kb-actions"><Explained action="knowledge.evidence.export_private">
-        {control => <button {...control} type="button" className="button" disabled={busy} onClick={() => exportCopy.mutate()}>Export private JSON</button>}
+        {control => <button {...control} type="button" className="button" disabled={exportCopy.isPending} onClick={() => exportCopy.mutate()}>Export private JSON</button>}
       </Explained>
         <Explained action="knowledge.evidence.cancel_export">
-          {control => <button {...control} type="button" className="button" disabled={busy} onClick={cancel}>Cancel</button>}
+          {control => <button {...control} type="button" className="button" disabled={exportCopy.isPending} onClick={cancel}>Cancel</button>}
         </Explained></div>
     </div>}
-    {asking === "delete" && <div className="kb-budget" role="group" aria-labelledby={description}>
-      <p id={description}><strong>Review permanent deletion of {singular[collection].toLowerCase()} {short(id)}</strong></p>
-      <p className="section__note">This removes the evidence copy from the lab. Original datasets and model checkpoints stay available in their own screens.</p>
-      {preview.isPending && <Loading label="Checking dependent evidence" />}
-      {preview.isError && <ErrorState error={preview.error} retry={inspect} />}
-      {preview.data && (preview.data.dependants.length ?
-        <><p>The following dependent copies will also be removed:</p><ul>{preview.data.dependants.map(item =>
-          <li key={item.id}>{singular[item.collection]} <code>{item.id}</code></li>)}</ul></> :
-        <p>There are no dependent copies.</p>)}
-      <div className="kb-actions">
-        <Explained action="knowledge.evidence.delete">
-          {control => <button {...control} type="button" className="button" disabled={!preview.data || busy}
-            onClick={() => { if (preview.data) remove.mutate(preview.data); }}>Permanently delete listed copies</button>}
-        </Explained>
-        <Explained action="knowledge.evidence.cancel_delete">
-          {control => <button {...control} type="button" className="button" disabled={busy} onClick={cancel}>Cancel</button>}
-        </Explained>
-      </div>
-    </div>}
     {exportCopy.isError && <ErrorState error={exportCopy.error} />}
-    {remove.isError && <ErrorState error={remove.error} />}
+    <ConfirmDeletion level={4} load={route.load} confirm={route.confirm} onDeleted={deleted}
+      title={`Delete ${singular[collection].toLowerCase()} ${short(id)}?`}
+      describe={preview => <p>This removes the evidence copy from the lab{preview.items.length > 1
+        ? ", with every dependent copy listed below (the store removes them together)" : ". There are no dependent copies"}.</p>}
+      keeps={<p className="section__note">Original datasets and model checkpoints stay available in their own screens.</p>}
+      opener={(open, busy) => <Explained action="knowledge.evidence.preview_delete">
+        {control => <button {...control} type="button" className="button button--small" disabled={busy} onClick={open}>Review deletion</button>}
+      </Explained>}
+      deleteButton={(remove, disabled, pending) => <Explained action="knowledge.evidence.delete">
+        {control => <button {...control} type="button" className="button" disabled={disabled} onClick={remove}>
+          {pending ? "Deleting…" : "Permanently delete listed copies"}</button>}
+      </Explained>} />
   </div>;
 }
 

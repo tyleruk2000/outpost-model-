@@ -10,7 +10,6 @@ import time
 import httpx
 import pytest
 
-from modellab.outpost_chat import store
 from modellab.outpost_chat.replay import read_stream, replay_body
 from outpost_chat_fakes import FIXTURES, ollama_store, request, reply_bytes, seed_capture
 
@@ -299,50 +298,6 @@ def test_a_warm_up_is_sent_only_when_asked_and_kept_as_evidence(chat):
     assert json.loads(sent)["messages"] == []
 
 
-def test_a_case_set_is_deleted_only_after_a_preview_of_what_goes_with_it(chat):
-    lab, fake = chat
-    set_id = make_set(lab)
-    run_id = wait(lab, lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]}).json()["id"])["id"]
-    preview = lab.client.get(f"/api/outpost-chat/sets/{set_id}/delete-preview").json()
-    assert preview["id"] == set_id and preview["cases"] == 1 and preview["bytes"] > 0
-    assert [r["id"] for r in preview["runs"]] == [run_id] and preview["runs"][0]["bytes"] > 0
-    # Nothing was deleted by the preview.
-    assert lab.client.get(f"/api/outpost-chat/sets/{set_id}").status_code == 200
-    stale = lab.client.post(f"/api/outpost-chat/sets/{set_id}/delete", json={"runs": [], "token": preview["token"]})
-    assert stale.status_code == 409 and stale.json()["error"]["code"] == "outpost_chat_preview_stale"
-    assert lab.client.get(f"/api/outpost-chat/runs/{run_id}").status_code == 200
-    done = lab.client.post(f"/api/outpost-chat/sets/{set_id}/delete", json={"runs": [run_id], "token": preview["token"]})
-    assert done.status_code == 200 and done.json() == {"deleted": True}
-    assert lab.client.get(f"/api/outpost-chat/sets/{set_id}").status_code == 404
-    assert lab.client.get(f"/api/outpost-chat/runs/{run_id}").status_code == 404
-    assert lab.client.get("/api/outpost-chat").json()["sets"] == []
-
-
-def test_one_comparison_is_deleted_after_its_preview_and_its_case_set_stays(chat):
-    lab, _ = chat
-    set_id = make_set(lab)
-    run_id = wait(lab, lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]}).json()["id"])["id"]
-    preview = lab.client.get(f"/api/outpost-chat/runs/{run_id}/delete-preview").json()
-    assert preview["id"] == run_id and preview["replies"] == 1 and preview["bytes"] > 0
-    assert lab.client.post(f"/api/outpost-chat/runs/{run_id}/delete", json={}).status_code == 422
-    assert lab.client.post(f"/api/outpost-chat/runs/{run_id}/delete", json={"confirm": True}).status_code == 422
-    assert lab.client.post(f"/api/outpost-chat/runs/{run_id}/delete", json={"confirm": True, "token": preview["token"]}).json() == {"deleted": True}
-    assert lab.client.get(f"/api/outpost-chat/runs/{run_id}").status_code == 404
-    assert lab.client.get(f"/api/outpost-chat/sets/{set_id}").status_code == 200
-
-
-def test_a_running_comparison_cannot_be_deleted(chat):
-    lab, _ = chat
-    set_id = make_set(lab)
-    service = lab.app.state.outpost_chat
-    with service._lock:
-        service._active = {"id": "f" * 32, "state": "running", "done": 0, "total": 1, "set_id": set_id}
-    refused = lab.client.post(f"/api/outpost-chat/sets/{set_id}/delete", json={"runs": [], "token": "0" * 64})
-    assert refused.status_code == 409 and refused.json()["error"]["code"] == "outpost_chat_busy"
-    with service._lock:
-        service._active = None
-
-
 def test_storage_lists_the_copies_of_recorded_requests(chat):
     lab, _ = chat
     make_set(lab)
@@ -406,107 +361,7 @@ def test_a_warm_up_reply_that_is_not_an_object_is_a_clean_error(chat):
     assert record["models"][0]["warm_up_result"]["error"]["code"] == "ollama_reply"
 
 
-# ---- deleting while a comparison may start ----
-
-def test_starting_a_comparison_and_deleting_its_case_set_take_one_lock(chat):
-    lab, fake = chat
-    set_id = make_set(lab)
-    service = lab.app.state.outpost_chat
-    preview = lab.client.get(f"/api/outpost-chat/sets/{set_id}/delete-preview").json()
-    answers = {}
-    with service._custody:
-        starting = threading.Thread(target=lambda: answers.update(start=lab.client.post(
-            f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]})))
-        starting.start()
-        time.sleep(0.2)
-        assert starting.is_alive() and fake.chats == []  # waiting for the lock, nothing sent
-        deleting = threading.Thread(target=lambda: answers.update(delete=lab.client.post(
-            f"/api/outpost-chat/sets/{set_id}/delete", json={"runs": [], "token": preview["token"]})))
-        deleting.start()
-        time.sleep(0.2)
-        assert deleting.is_alive()
-        assert lab.client.get(f"/api/outpost-chat/sets/{set_id}").status_code == 200
-    starting.join(5)
-    deleting.join(5)
-    # Whichever went first, the other was refused: never a comparison of a deleted set.
-    if answers["start"].status_code == 202:
-        assert answers["delete"].status_code == 409
-        assert wait(lab, answers["start"].json()["id"])["state"] == "complete"
-    else:
-        assert answers["start"].status_code == 404 and answers["delete"].status_code == 200
-        assert fake.chats == []
-
-
-def test_a_comparison_cannot_start_on_a_case_set_deleted_after_its_models_were_checked(chat):
-    lab, fake = chat
-    set_id = make_set(lab)
-    service = lab.app.state.outpost_chat
-    installed = service.installed
-
-    def installed_then_deleted():
-        found = installed()
-        preview = service.set_deletion_preview(set_id)
-        service.delete_set(set_id, [], preview["token"])
-        return found
-    service.installed = installed_then_deleted
-    started = lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]})
-    assert started.status_code == 404 and fake.chats == []
-    assert lab.client.get("/api/outpost-chat").json()["runs"] == []
-
-
-def test_a_preview_taken_while_a_comparison_runs_cannot_be_confirmed(chat):
-    lab, _ = chat
-    set_id = make_set(lab)
-    run_id = wait(lab, lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]}).json()["id"])["id"]
-    service = lab.app.state.outpost_chat
-    with service._lock:
-        service._active = {"id": run_id, "state": "running", "done": 0, "total": 2, "set_id": set_id}
-    set_preview = lab.client.get(f"/api/outpost-chat/sets/{set_id}/delete-preview").json()
-    run_preview = lab.client.get(f"/api/outpost-chat/runs/{run_id}/delete-preview").json()
-    assert set_preview["running"] is True and run_preview["running"] is True
-    busy = lab.client.post(f"/api/outpost-chat/sets/{set_id}/delete", json={"runs": [run_id], "token": set_preview["token"]})
-    assert busy.status_code == 409 and busy.json()["error"]["code"] == "outpost_chat_busy"
-    # The comparison grows by one reply and finishes; the earlier previews no longer describe it.
-    record = store.load_run(lab.data_dir, run_id)
-    record["results"].append({**record["results"][0], "index": 2})
-    store.save_run(lab.data_dir, {k: v for k, v in record.items() if k != "person_grades"})
-    with service._lock:
-        service._active = None
-    for url, body in ((f"/api/outpost-chat/sets/{set_id}/delete", {"runs": [run_id], "token": set_preview["token"]}),
-                      (f"/api/outpost-chat/runs/{run_id}/delete", {"confirm": True, "token": run_preview["token"]})):
-        stale = lab.client.post(url, json=body)
-        assert stale.status_code == 409 and stale.json()["error"]["code"] == "outpost_chat_preview_stale"
-    assert lab.client.get(f"/api/outpost-chat/runs/{run_id}").status_code == 200
-    fresh = lab.client.get(f"/api/outpost-chat/runs/{run_id}/delete-preview").json()
-    assert fresh["running"] is False and fresh["replies"] == 2
-    assert lab.client.post(f"/api/outpost-chat/runs/{run_id}/delete", json={"confirm": True, "token": fresh["token"]}).status_code == 200
-
-def test_a_file_renamed_away_while_a_comparison_is_measured_is_not_a_missing_comparison(chat, monkeypatch):
-    """A running comparison saves each file under a temporary name, then renames it. A
-    deletion preview or confirmation that measures the comparison's bytes in between
-    lists the temporary name and finds it gone: that is a file no longer there, not a
-    missing comparison (seen under load as a 404 where a busy 409 was due)."""
-    lab, _ = chat
-    set_id = make_set(lab)
-    run_id = wait(lab, lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]}).json()["id"])["id"]
-    folder = lab.data_dir / store.ROOT / "runs" / run_id
-    whole = lab.client.get(f"/api/outpost-chat/runs/{run_id}/delete-preview").json()["bytes"]
-    real_scan = store.Folder.scan
-
-    def scan_then_renamed(self):
-        entries = list(real_scan(self))
-        if self.path == folder:
-            (folder / ".record.json.tmp").unlink(missing_ok=True)  # renamed into place meanwhile
-        return iter(entries)
-
-    (folder / ".record.json.tmp").write_bytes(b"{}")
-    monkeypatch.setattr(store.Folder, "scan", scan_then_renamed)
-    preview = lab.client.get(f"/api/outpost-chat/runs/{run_id}/delete-preview")
-    assert preview.status_code == 200 and preview.json()["bytes"] == whole
-    (folder / ".record.json.tmp").write_bytes(b"{}")
-    set_preview = lab.client.get(f"/api/outpost-chat/sets/{set_id}/delete-preview")
-    assert set_preview.status_code == 200 and set_preview.json()["runs"][0]["bytes"] == whole
-
+# Deleting case sets and comparisons is tested in test_deletion_outpost_chat.py.
 
 def test_a_lone_surrogate_escape_is_written_back_as_the_same_escape():
     """lab-5rj.7: a recorded body may hold a lone surrogate escape such as "\\ud800" (a
@@ -521,16 +376,3 @@ def test_a_lone_surrogate_escape_is_written_back_as_the_same_escape():
         node = subprocess.run(["node", "-e", "process.stdout.write(JSON.stringify(JSON.parse(process.argv[1])))",
                                saved.decode()], capture_output=True, check=True).stdout
         assert replay_body(saved, "a") == node
-
-
-def test_a_deletion_preview_expires_after_the_shared_time_limit(chat, monkeypatch):
-    from modellab import deletion
-
-    lab, _ = chat
-    set_id = make_set(lab)
-    preview = lab.client.get(f"/api/outpost-chat/sets/{set_id}/delete-preview").json()
-    later = deletion.time.time() + deletion.TOKEN_SECONDS + 5
-    monkeypatch.setattr(deletion.time, "time", lambda: later)
-    stale = lab.client.post(f"/api/outpost-chat/sets/{set_id}/delete", json={"runs": [], "token": preview["token"]})
-    assert stale.status_code == 409 and stale.json()["error"]["code"] == "outpost_chat_preview_stale"
-    assert lab.client.get(f"/api/outpost-chat/sets/{set_id}").status_code == 200

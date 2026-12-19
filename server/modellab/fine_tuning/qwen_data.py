@@ -323,16 +323,27 @@ class ExamplesService:
         with self.operation(request.operation_id,check_stop) as scope:return import_examples(self.data_dir,raw,request,scope)
     @contextmanager
     def read(self,examples_id,expected_revision,*,confirm_private,operation_id,check_stop=lambda:None):
+        # The scan lease is registered first, then the files are opened under _LOCK, the
+        # lock a deletion of one set holds while it checks for scan leases and removes
+        # (deletion_model_kinds.py qwen-example-set). A read that started first makes the
+        # deletion refuse; one that starts during a removal waits, then finds the set gone.
+        # The lock is not held while the caller reads: a job keeps its reader open on
+        # another thread, and its lease keeps any deletion refused until it ends.
         with self.operation(operation_id,check_stop) as scope:
-            access=_access(scope,examples_id,expected_revision,confirm_private)
-            with read_examples(self.data_dir,examples_id,expected_revision,access) as owned:yield owned
+            with _LOCK:
+                access=_access(scope,examples_id,expected_revision,confirm_private)
+                owned=read_examples(self.data_dir,examples_id,expected_revision,access)
+            with owned:yield owned
     def list_examples(self):
         result=[]
-        with self.operation(str(uuid4())) as scope:
+        # Under _LOCK, so the listing never reads a set a deletion is removing; a hidden name
+        # is a removal cut short (deletion.STAGED), finished at the next start, not a set.
+        with self.operation(str(uuid4())) as scope,_LOCK:
             root=Path(self.data_dir)/'qwen-examples'
             if not root.exists():return []
             owned=_folder(scope,root)
             for name in sorted(_names(owned)):
+                if name.startswith('.'):continue
                 folder,_,manifest=_manifest(scope,name)
                 try:_,revision=_permission(scope,folder,manifest)
                 except PermissionError:continue

@@ -89,9 +89,3 @@ export interface Run {
 }
 
 export interface OutpostQuestions { questions: Rule[]; titles: Record<string, string>; files: Record<string, string>; checkout: string; git?: OutpostGit }
-
-/** ``token`` is sent back with the confirmation; ``running`` says a comparison was running when the preview was taken. */
-export interface SetDeletionPreview { id: string; name: string; cases: number; bytes: number; token: string; running: boolean;
-  runs: { id: string; created_at: string; models: string[]; replies: number; bytes: number }[] }
-export interface RunDeletionPreview { id: string; set_name: string; created_at: string; models: string[]; replies: number; bytes: number;
-  token: string; running: boolean }

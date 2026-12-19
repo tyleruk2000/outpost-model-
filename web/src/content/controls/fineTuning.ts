@@ -592,7 +592,7 @@ export const fineTuningControls = {
     kind: "action",
     label: "Save examples",
     does: "Saves the checked file into the lab's qwen-examples folder: the original bytes, the checked rows and a permission record. It trains nothing and starts no process.",
-    undo: "There is no button to remove one file; Settings, Delete lab data removes all of them with the lab's other data.",
+    undo: "Storage, Other saved records lists each saved set and deletes one after a preview of its files, unless an own-examples preparation, training run or comparison still names it, or its examples are being read; Settings, Delete lab data removes all of them with the lab's other data.",
     connectsOut: false,
     source: "server/modellab/fine_tuning/qwen_data.py import_examples",
   },

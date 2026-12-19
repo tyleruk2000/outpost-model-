@@ -46,6 +46,5 @@
  "web/src/features/knowledge/SearchComparison.tsx :: RankReview :: button :: Inspect {short(chunk.id)}": { "count": 1, "reason": "selection", "why": "Chooses which passage is described." },
  "web/src/features/knowledge/SearchComparison.tsx :: RankReview :: button :: Previous comparison passages": { "count": 1, "reason": "paging", "why": "Shows the previous page of passages." },
  "web/src/features/knowledge/SearchComparison.tsx :: RankReview :: button :: Next comparison passages": { "count": 1, "reason": "paging", "why": "Shows the next page of passages." },
- "web/src/features/knowledge/Teaching.tsx :: Teaching :: button :: {item}": { "count": 1, "reason": "view", "why": "Beginner, Technical and Developer change how much detail the page shows. Nothing is computed or saved." },
- "web/src/features/knowledge/History.tsx :: EvidenceActions :: button :: Review deletion": { "count": 1, "reason": "disclosure", "why": "Reads from the lab's own server what deleting this saved item would remove, and shows it with a confirmation; nothing is deleted until Delete is confirmed." }
+ "web/src/features/knowledge/Teaching.tsx :: Teaching :: button :: {item}": { "count": 1, "reason": "view", "why": "Beginner, Technical and Developer change how much detail the page shows. Nothing is computed or saved." }
 }

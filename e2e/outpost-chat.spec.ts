@@ -56,6 +56,22 @@ for (const [width, theme] of [[1440, "light"], [390, "dark"]] as const) {
     await expect(main.getByText("Ollama generation requires local-only configuration.")).toBeVisible();
     expect(started).toEqual({ models: ["qwen3:0.6b", "qwen3:1.7b"] });
     await fit();
+
+    // The case set is deleted through the shared preview, by keyboard (server: kind `outpost-chat-set`).
+    const opener = main.getByRole("button", { name: "Preview deleting this case set", exact: true });
+    await press(opener);
+    const question = main.getByRole("region", { name: "Delete “Recorded Outpost questions”?" });
+    await expect(question).toBeFocused();
+    await expect(question.getByText(/^outpost_chat\/sets\/[0-9a-f]{32}\.json$/)).toBeVisible();
+    await expect(question.getByText("It has no comparisons.", { exact: false })).toBeVisible();
+    await fit();
+    await page.keyboard.press("Escape");
+    await expect(question).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await press(opener);
+    await press(main.getByRole("region", { name: "Delete “Recorded Outpost questions”?" }).getByRole("button", { name: "Delete case set", exact: true }));
+    await expect(main.getByText(/^Deleted Case set “Recorded Outpost questions” \(1 case\)/)).toBeFocused();
+    await fit();
     expect(problems.filter(text => !text.includes("403"))).toEqual([]);
   });
 }

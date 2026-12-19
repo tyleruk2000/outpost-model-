@@ -6,11 +6,11 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../../api/client";
 import { CodeExcerpt } from "../../components/CodeExcerpt";
-import { ConfirmDeletion, type DeletionItem, type DeletionPreview } from "../../components/ConfirmDeletion";
+import { ConfirmDeletion, deletionDone, type DeletionPreview, serverDeletion } from "../../components/ConfirmDeletion";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -21,7 +21,7 @@ import { useDetail } from "../recorder/queries";
 import { includedLoading } from "../thinking/api";
 import type { RecorderStatus } from "../recorder/types";
 import { evidencePath, root, useCaseSet, useOverview, useRun } from "./queries";
-import type { CaseSet, Grade, Installed, OutpostGit, OutpostQuestions, Result, Run, RunDeletionPreview, SetDeletionPreview } from "./types";
+import type { CaseSet, Grade, Installed, OutpostGit, OutpostQuestions, Result, Run } from "./types";
 import "./outpostChat.css";
 
 const ms = (value: number | null | undefined) => value == null ? "Unavailable" : `${formatCount(Math.round(value))} ms`;
@@ -177,33 +177,25 @@ function SameAndDifferent({ set }: { set: CaseSet }) {
   </section>;
 }
 
-/** Delete a case set (and its comparisons) or one comparison with the lab's shared
- * deletion question (components/ConfirmDeletion): a preview that changes nothing, then a
- * confirmation that sends back the preview's token (outpost_chat/replay.py). */
-type SetShown = DeletionPreview & { raw: SetDeletionPreview };
-type RunShown = DeletionPreview & { raw: RunDeletionPreview };
-const replies = (n: number) => `${formatCount(n)} ${n === 1 ? "reply" : "replies"}`;
+/** Delete a case set (with its comparisons) or one comparison with the lab's shared
+ * deletion question (components/ConfirmDeletion) and the shared server routes
+ * (`/api/deletions/outpost-chat-set/<id>`, `/api/deletions/outpost-chat-comparison/<id>`,
+ * server/modellab/deletion_evidence_kinds.py): a preview that changes nothing, then a
+ * confirmation that sends back the preview's token. The page then says what went, in a
+ * line that takes focus, because the record that held the question is gone. */
+const comparisonsIn = (preview: DeletionPreview) => preview.items.filter(item => item.kind === "comparison").length;
 
-function DeleteSet({ set, onDeleted }: { set: CaseSet; onDeleted: () => void }) {
+function DeleteSet({ set, onDeleted }: { set: CaseSet; onDeleted: (words: string) => void }) {
   const client = useQueryClient();
-  async function load(): Promise<SetShown> {
-    const raw = await api.get<SetDeletionPreview>(`${root}/sets/${encodeURIComponent(set.id)}/delete-preview`);
-    const items: DeletionItem[] = [
-      { id: raw.id, name: `Case set “${raw.name}” (${formatCount(raw.cases)} ${raw.cases === 1 ? "case" : "cases"})`, bytes: raw.bytes },
-      ...raw.runs.map(r => ({ id: r.id, name: `Comparison of ${r.models.join(", ")} from ${r.created_at} (${replies(r.replies)})`, bytes: r.bytes })),
-    ];
-    return { raw, items, bytes: items.reduce((sum, item) => sum + (item.bytes ?? 0), 0), token: raw.token,
-      working: raw.running ? "A comparison of this case set is running" : null };
-  }
+  const route = serverDeletion("outpost-chat-set", set.id);
   return <div className="oc-block">
-    <ConfirmDeletion level={4} load={load}
-      title={shown => `Delete “${(shown as SetShown).raw.name}”?`}
-      describe={shown => { const raw = (shown as SetShown).raw; return <p>This deletes the case set with its copies of the recorded
-        requests{raw.runs.length ? <>, and {raw.runs.length === 1 ? "its comparison" : `its ${raw.runs.length} comparisons`} with every request and reply
-        kept for {raw.runs.length === 1 ? "it" : "them"}.</> : ". It has no comparisons."}</p>; }}
+    <ConfirmDeletion level={4} load={route.load} confirm={route.confirm}
+      title={`Delete “${set.name}”?`}
+      describe={preview => { const n = comparisonsIn(preview); return <p>This deletes the case set with its copies of the recorded
+        requests{n ? <>, and {n === 1 ? "its comparison" : `its ${formatCount(n)} comparisons`} with every request, reply and grade
+        kept for {n === 1 ? "it" : "them"}.</> : ". It has no comparisons."}</p>; }}
       keeps={<p>The recorded session in the recorder is not changed.</p>}
-      confirm={shown => api.post(`${root}/sets/${encodeURIComponent(set.id)}/delete`, { runs: (shown as SetShown).raw.runs.map(r => r.id), token: shown.token })}
-      onDeleted={() => { client.removeQueries({ queryKey: ["outpostChat", "set", set.id] }); void client.invalidateQueries({ queryKey: ["outpostChat"] }); onDeleted(); }}
+      onDeleted={(preview, result) => { client.removeQueries({ queryKey: ["outpostChat", "set", set.id] }); void client.invalidateQueries({ queryKey: ["outpostChat"] }); onDeleted(deletionDone(preview, result)); }}
       opener={(open, busy) => <Explained action="outpostChat.sets.preview_delete">
         {control => <button type="button" className="button" {...control} disabled={busy} onClick={open}>Preview deleting this case set</button>}
       </Explained>}
@@ -214,20 +206,15 @@ function DeleteSet({ set, onDeleted }: { set: CaseSet; onDeleted: () => void }) 
   </div>;
 }
 
-function DeleteRun({ run, onDeleted }: { run: Run; onDeleted: () => void }) {
+function DeleteRun({ run, onDeleted }: { run: Run; onDeleted: (words: string) => void }) {
   const client = useQueryClient();
-  async function load(): Promise<RunShown> {
-    const raw = await api.get<RunDeletionPreview>(`${root}/runs/${encodeURIComponent(run.id)}/delete-preview`);
-    return { raw, bytes: raw.bytes, token: raw.token, working: raw.running ? "This comparison is running" : null,
-      items: [{ id: raw.id, name: `Comparison of ${raw.models.join(", ")} from ${raw.created_at} (${replies(raw.replies)})`, bytes: raw.bytes }] };
-  }
+  const route = serverDeletion("outpost-chat-comparison", run.id);
   return <div className="oc-block">
-    <ConfirmDeletion level={4} load={load} title="Delete this comparison?"
-      describe={shown => { const raw = (shown as RunShown).raw; return <p>This deletes the comparison of {raw.models.join(" and ")} on “{raw.set_name}”
-        from {raw.created_at}: its {replies(raw.replies)}, your grades and the exact requests and responses kept for it.</p>; }}
+    <ConfirmDeletion level={4} load={route.load} confirm={route.confirm} title="Delete this comparison?"
+      describe={() => <p>This deletes the comparison of {run.models.map(m => m.name).join(" and ")} on “{run.set_name}” from {run.created_at}:
+        its replies, your grades and the exact requests and responses kept for it.</p>}
       keeps={<p>The case set stays.</p>}
-      confirm={shown => api.post(`${root}/runs/${encodeURIComponent(run.id)}/delete`, { confirm: true, token: shown.token })}
-      onDeleted={() => { client.removeQueries({ queryKey: ["outpostChat", "run", run.id] }); void client.invalidateQueries({ queryKey: ["outpostChat"] }); onDeleted(); }}
+      onDeleted={(preview, result) => { client.removeQueries({ queryKey: ["outpostChat", "run", run.id] }); void client.invalidateQueries({ queryKey: ["outpostChat"] }); onDeleted(deletionDone(preview, result)); }}
       opener={(open, busy) => <Explained action="outpostChat.results.preview_delete">
         {control => <button type="button" className="button" {...control} disabled={busy} onClick={open}>Preview deleting this comparison</button>}
       </Explained>}
@@ -236,6 +223,13 @@ function DeleteRun({ run, onDeleted }: { run: Run; onDeleted: () => void }) {
       </Explained>}
     />
   </div>;
+}
+
+/** The line saying what a deletion removed; it takes focus when it appears. */
+function Deleted({ words }: { words: string }) {
+  const line = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => { line.current?.focus(); }, [words]);
+  return <p className="note" role="status" tabIndex={-1} ref={line}>{words}</p>;
 }
 
 function Runner({ set, onStarted }: { set: CaseSet; onStarted: (id: string) => void }) {
@@ -423,7 +417,7 @@ function GapPanel({ run, set }: { run: Run; set: CaseSet }) {
   </section>;
 }
 
-function Results({ run, set, focus, onDeleted }: { run: Run; set: CaseSet; focus: boolean; onDeleted: () => void }) {
+function Results({ run, set, focus, onDeleted }: { run: Run; set: CaseSet; focus: boolean; onDeleted: (words: string) => void }) {
   const client = useQueryClient();
   const stop = useMutation({ networkMode: "always", retry: false, mutationFn: () => api.post(`${root}/runs/${encodeURIComponent(run.id)}/stop`),
     onSuccess: () => void client.invalidateQueries({ queryKey: ["outpostChat"] }) });
@@ -502,6 +496,8 @@ export function CompareView({ status }: { status: RecorderStatus }) {
   const [params, setParams] = useSearchParams();
   const overview = useOverview();
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
+  // What the last deletion removed, shown in the section it was made from.
+  const [deleted, setDeleted] = useState<{ from: "set" | "run"; words: string } | null>(null);
   const setId = params.get("set") ?? overview.data?.sets[0]?.id ?? "";
   const runId = params.get("run") ?? "";
   const set = useCaseSet(setId);
@@ -513,6 +509,11 @@ export function CompareView({ status }: { status: RecorderStatus }) {
     for (const [key, value] of Object.entries(values)) { if (value == null) next.delete(key); else next.set(key, value); }
     setParams(next);
     setFocusTarget(focus);
+    setDeleted(null);
+  };
+  const afterDeletion = (from: "set" | "run", values: Record<string, string | null>) => (words: string) => {
+    choose(values, "");
+    setDeleted({ from, words });
   };
   const runs = (overview.data?.runs ?? []).filter(r => !setId || r.set_id === setId);
   return <div className="oc-compare">
@@ -527,6 +528,7 @@ export function CompareView({ status }: { status: RecorderStatus }) {
     <OutpostList />
     {overview.data && <section className="rec-section" aria-labelledby="oc-set">
       <Target id="oc-set" focus={focusTarget === "oc-set"}>Case sets</Target>
+      {deleted?.from === "set" ? <Deleted words={deleted.words} /> : null}
       <p className="oc-small">Case sets and comparisons hold copies of your recorded requests, which can include your private documents’ passages. They are
         kept in {overview.data.kept_in ? <code>{overview.data.kept_in}</code> : "the lab’s data folder"}, listed on the <Link to="/storage">Storage</Link> page,
         and removed by deleting them here or by a full data reset.</p>
@@ -539,13 +541,14 @@ export function CompareView({ status }: { status: RecorderStatus }) {
         {set.isPending && <Loading label="Loading the case set" />}
         {set.isError && <ErrorState error={set.error} retry={() => void set.refetch()} />}
         {set.data && <SetDetail set={set.data} />}
-        {set.data && <DeleteSet set={set.data} onDeleted={() => choose({ set: null, run: null }, "oc-set")} />}
+        {set.data && <DeleteSet set={set.data} onDeleted={afterDeletion("set", { set: null, run: null })} />}
         {set.data?.skipped.length ? <p className="oc-small">{set.data.skipped.length} chosen turns were left out: {set.data.skipped[0]?.reason}</p> : null}
       </> : <Empty title="No case sets yet" hint="Freeze recorded turns above to make the first one." />}
     </section>}
     {set.data && <Runner set={set.data} onStarted={id => choose({ run: id }, "oc-results-target")} />}
     {overview.data && <section className="rec-section" aria-labelledby="oc-results-target">
       <Target id="oc-results-target" focus={focusTarget === "oc-results-target"}>Comparisons of this case set</Target>
+      {deleted?.from === "run" ? <Deleted words={deleted.words} /> : null}
       {runs.length ? <ul className="rec-list">{runs.map(r => <li key={r.id}>
         <button className="button button--small" data-no-explain="selection" aria-pressed={r.id === runId}
           onClick={() => choose({ run: r.id }, "oc-results")}>{r.created_at} · {r.models.map(m => m.name).join(", ")} · {r.state}</button></li>)}</ul>
@@ -554,6 +557,6 @@ export function CompareView({ status }: { status: RecorderStatus }) {
     {runId && run.isPending && <Loading label="Loading the comparison" />}
     {run.isError && <ErrorState error={run.error} retry={() => void run.refetch()} />}
     {run.data && runSet.data && <Results run={run.data} set={runSet.data} focus={focusTarget === "oc-results"}
-      onDeleted={() => choose({ run: null }, "oc-results-target")} />}
+      onDeleted={afterDeletion("run", { run: null })} />}
   </div>;
 }
