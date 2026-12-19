@@ -21,7 +21,7 @@ import { useDetail } from "../recorder/queries";
 import { includedLoading } from "../thinking/api";
 import type { RecorderStatus } from "../recorder/types";
 import { evidencePath, root, useCaseSet, useOverview, useRun } from "./queries";
-import type { CaseSet, Grade, Installed, OutpostGit, OutpostQuestions, Result, Run } from "./types";
+import type { CaseSet, Grade, Installed, OutpostGit, OutpostQuestions, Overview, Result, Run } from "./types";
 import "./outpostChat.css";
 
 const ms = (value: number | null | undefined) => value == null ? "Unavailable" : `${formatCount(Math.round(value))} ms`;
@@ -195,7 +195,16 @@ function DeleteSet({ set, onDeleted }: { set: CaseSet; onDeleted: (words: string
         requests{n ? <>, and {n === 1 ? "its comparison" : `its ${formatCount(n)} comparisons`} with every request, reply and grade
         kept for {n === 1 ? "it" : "them"}.</> : ". It has no comparisons."}</p>; }}
       keeps={<p>The recorded session in the recorder is not changed.</p>}
-      onDeleted={(preview, result) => { client.removeQueries({ queryKey: ["outpostChat", "set", set.id] }); void client.invalidateQueries({ queryKey: ["outpostChat"] }); onDeleted(deletionDone(preview, result)); }}
+      onDeleted={(preview, result) => {
+        // Drop the set from the cached list first: the page falls back to the list's first set,
+        // and the old list would ask the server for the deleted one (a 404).
+        client.setQueryData<Overview>(["outpostChat", "overview"], old => old && { ...old,
+          sets: old.sets.filter(item => item.id !== set.id), runs: old.runs.filter(item => item.set_id !== set.id) });
+        // Removing the deleted set's own query while it is still shown would make it fetch again;
+        // it is left out of the refresh and dropped once nothing shows it.
+        const gone = ["outpostChat", "set", set.id];
+        void client.invalidateQueries({ queryKey: ["outpostChat"], predicate: query => query.queryKey.join("\u0000") !== gone.join("\u0000") });
+        onDeleted(deletionDone(preview, result)); }}
       opener={(open, busy) => <Explained action="outpostChat.sets.preview_delete">
         {control => <button type="button" className="button" {...control} disabled={busy} onClick={open}>Preview deleting this case set</button>}
       </Explained>}

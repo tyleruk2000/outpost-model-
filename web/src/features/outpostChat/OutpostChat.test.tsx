@@ -249,9 +249,11 @@ it("compare: says who graded, the run order, the cache and loading, and deletes 
 it("compare: a case set is deleted with the comparisons its preview listed, by keyboard", async () => {
   const overview = { sets: [{ id: "set1", name: "Desk", created_at: created, case_count: 2, graded_by_outpost_rule: 1, models: [] }],
     runs: [], active: null, ollama_address: "http://127.0.0.1:11434", outpost_checkout: "/o" };
-  const requests = open({ [oc]: { body: overview }, [`${oc}/sets/set1`]: { body: caseSet },
+  let gone = false;  // as on the server, the list no longer holds the set once it is deleted
+  const requests = open({ [oc]: () => ({ body: gone ? { ...overview, sets: [] } : overview }), [`${oc}/sets/set1`]: { body: caseSet },
     [`${del}/outpost-chat-set/set1`]: { body: listing([comparisonItem, setItem], { token: "s".repeat(64) }) },
-    [`POST ${del}/outpost-chat-set/set1`]: { body: { deleted: [comparisonItem, setItem], files: 10, bytes: 28672, finished: [] } } }, "/recorder?view=compare&set=set1");
+    [`POST ${del}/outpost-chat-set/set1`]: () => { gone = true; return { body: { deleted: [comparisonItem, setItem], files: 10, bytes: 28672, finished: [] } }; } },
+    "/recorder?view=compare&set=set1");
   const opener = await screen.findByRole("button", { name: "Preview deleting this case set" });
   await userEvent.click(opener);
   const question = await screen.findByRole("region", { name: "Delete “Desk”?" });
@@ -267,6 +269,23 @@ it("compare: a case set is deleted with the comparisons its preview listed, by k
   const deleted = requests.mock.calls.find(([url, init]) => url === `${del}/outpost-chat-set/set1` && init?.method === "POST");
   expect(JSON.parse(String(deleted?.[1]?.body))).toEqual({ token: "s".repeat(64) });
   expect(await screen.findByText(/^Deleted Comparison of .*, Case set “Desk” \(2 cases\) \(10 files, 2\d kB\)\.$/)).toHaveFocus();
+});
+
+it("compare: once a case set is deleted the page does not ask for it again from the old list (a 404 in the browser)", async () => {
+  let gone = false;
+  const overview = { sets: [{ id: "set1", name: "Desk", created_at: created, case_count: 2, graded_by_outpost_rule: 1, models: [] }],
+    runs: [], active: null, ollama_address: "http://127.0.0.1:11434", outpost_checkout: "/o" };
+  const requests = open({ [oc]: () => ({ body: gone ? { ...overview, sets: [] } : overview }), [`${oc}/sets/set1`]: { body: caseSet },
+    [`${del}/outpost-chat-set/set1`]: { body: listing([setItem], { token: "s".repeat(64) }) },
+    [`POST ${del}/outpost-chat-set/set1`]: () => { gone = true; return { body: { deleted: [setItem], files: 1, bytes: 2048, finished: [] } }; } },
+    "/recorder?view=compare&set=set1");
+  const reads = () => requests.mock.calls.filter(([url, init]) => url === `${oc}/sets/set1` && (init?.method ?? "GET") === "GET").length;
+  await userEvent.click(await screen.findByRole("button", { name: "Preview deleting this case set" }));
+  const before = reads();
+  await userEvent.click(await screen.findByRole("button", { name: "Delete case set" }));
+  await screen.findByText(/^Deleted Case set “Desk”/);
+  await waitFor(() => expect(requests.mock.calls.filter(([url]) => url === oc).length).toBeGreaterThan(1));
+  expect(reads()).toBe(before);
 });
 
 it("compare: a refused deletion says why in place and keeps the question open", async () => {
