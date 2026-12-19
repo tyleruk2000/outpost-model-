@@ -1042,7 +1042,7 @@ Source: Hugging Face Transformers documentation, "Generation strategies"
 
 ### Multiply-accumulate (multiply-accumulates)
 
-Multiply two numbers, then add their product to a running total. Matrix products repeat this operation. The lab estimates how many the two GPT scoring passes need before admitting a comparison. [Counting lesson](concepts/ngram-baseline.md)
+Multiply two numbers, then add their product to a running total. Matrix products repeat this operation. The lab estimates how many the two GPT scoring passes need before admitting a comparison. In the microscope, Runs scoring, the Knowledge lab, Chat and generation (`POST /api/generate`), it estimates the multiply-adds (another name for these) a request to its own GPT needs before running it, and keeps each request within 600 million. [Counting lesson](concepts/ngram-baseline.md)
 
 ### Named volume
 
@@ -1317,8 +1317,9 @@ A nonlinear activation function that returns its input when positive and zero ot
 ### Reply budget (maximum new tokens)
 
 The most new tokens a single reply may write. Chat can end sooner at a newline,
-when you press Stop or when the request fails. The context window separately limits
-the input to each prediction. See [Chat and generation](chat-and-generation.md#context-and-reply-budget).
+when you press Stop or when the request fails. On the lab's own GPT, Chat lowers it
+when the reply would need more than 600 million estimated multiply-adds. The context
+window separately limits the input to each prediction. See [Chat and generation](chat-and-generation.md#context-and-reply-budget).
 
 ### Reproduce by hand (reproducing a number)
 

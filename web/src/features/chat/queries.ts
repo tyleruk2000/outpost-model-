@@ -8,9 +8,15 @@
 import { api, streamPost } from "../../api/client";
 import type { ChatEvent, ChatMeasurement, ChatRequest, ChatStepEvent, DoneEvent, PromptContext, PromptEvent, ReplyGeneration, Token } from "../../api/types";
 
+/** The reply limit the server used, when it lowered the one asked for to keep within its multiply-add limit. */
+export interface ReplyLimit {
+  maxNewTokens: number;
+  loweredFrom: number;
+}
+
 export interface ChatHandlers {
   /** The exact text the model was given, its token ids, and how it divides into parts against the model's context: always the stream's first event. */
-  onPrompt: (prompt: string, ids: number[] | null, context: PromptContext | null, generation?: ReplyGeneration, measurement?: ChatMeasurement) => void;
+  onPrompt: (prompt: string, ids: number[] | null, context: PromptContext | null, generation?: ReplyGeneration, measurement?: ChatMeasurement, limit?: ReplyLimit) => void;
   /** One step of generation, as it is made. */
   onStep: (step: ChatStepEvent) => void;
 }
@@ -27,13 +33,19 @@ export async function chat(body: ChatRequest, { onPrompt, onStep }: ChatHandlers
     body,
     (event) => {
       // A server from before prompts carried ids, or their parts, sends none.
-      if ("prompt" in event) onPrompt(event.prompt, event.ids ?? null, promptContext(event), event.generation, event.measurement);
+      if ("prompt" in event) onPrompt(event.prompt, event.ids ?? null, promptContext(event), event.generation, event.measurement, replyLimit(event));
       else if ("done" in event) done = event;
       else onStep(event);
     },
     { signal },
   );
   return done;
+}
+
+/** The lowered reply limit a prompt event reports, or undefined when the limit asked for was used. */
+function replyLimit(event: PromptEvent): ReplyLimit | undefined {
+  const { max_new_tokens: used, output_lowered_from: asked } = event;
+  return typeof used === "number" && typeof asked === "number" ? { maxNewTokens: used, loweredFrom: asked } : undefined;
 }
 
 /** The context a prompt event describes, or null if it says nothing of it (a server from before it did). */

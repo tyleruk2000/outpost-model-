@@ -461,10 +461,10 @@ export const exploreControls = {
     down: "A shorter race, quicker to run.",
     defaultValue: "20",
     defaultWhy: NO_REASON,
-    range: "1 to 500, the server's limit for one request (server/modellab/generation_limits.py GPT_LIMITS, read from GET /api/limits). A value outside, or an empty field, stays in the field with a message, and the race waits until it is corrected.",
+    range: "1 to 500, the server's limit for one request (server/modellab/generation_limits.py GPT_LIMITS, read from GET /api/limits). A value outside, or an empty field, stays in the field with a message, and the race waits until it is corrected. Each lap is also refused when it would need more than 600 million estimated multiply-adds; the lap without the cache runs the whole window every step, so it passes that limit first, and the message says how many tokens fit.",
     term: "Reply budget",
     notMeasured: "A length, not a measurement. The race measures each step's time on this computer.",
-    source: "web/src/features/explore/InferenceView.tsx Race",
+    source: "web/src/features/explore/InferenceView.tsx Race; server/modellab/chat/routes.py generate, work",
   },
   "explore.race.past_context": {
     kind: "action",

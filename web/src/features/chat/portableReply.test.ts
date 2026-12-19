@@ -85,3 +85,16 @@ it("takes the reply length limit from the server's GPT limits, not its own numbe
   expect(() => readPortableReply(at(20), narrower)).toThrow(/schema/);
   expect(readPortableReply(at(20), { ...gpt, maximum: 20 }).turns).toHaveLength(2);
 });
+
+it("keeps the limit a reply was asked for when the lab lowered it, and only a higher one", () => {
+  const gpt = limits.generation.gpt.max_new_tokens;
+  const lowered = (from: number) => {
+    const [you, model] = turns as [Turn, Extract<Turn, { role: "model" }>];
+    return JSON.stringify({ format: "model-lab-chat-reply", version: 1, runId, step: 0, selected: { turn: 1, step: 0 },
+      turns: [you, { role: "model", reply: { ...model.reply, loweredFrom: from } }] });
+  };
+  const [, read] = readPortableReply(lowered(100), gpt).turns;
+  expect(read).toMatchObject({ reply: { maxNewTokens: 20, loweredFrom: 100 } });
+  expect(() => readPortableReply(lowered(20), gpt)).toThrow(/schema/);
+  expect(() => readPortableReply(lowered(Number(gpt.maximum) + 1), gpt)).toThrow(/schema/);
+});
