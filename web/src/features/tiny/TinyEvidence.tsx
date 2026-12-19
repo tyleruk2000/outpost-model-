@@ -196,7 +196,7 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
     {trace.inputs && trace.targets && <div ref={example}>
       <TrainingExample key={position} inputs={trace.inputs} targets={trace.targets} pieces={pieces}
         position={position} select={selectExamplePosition} decoded={trace.decoded_input_and_final_target} exercise={mode === "Learn" && chapter===0}
-        source={`Captured Tiny update ${trace.step} · training split · ${windowStart(trace.start)}`}/>
+        source={`Captured Tiny update ${trace.step} · ${windowStart(trace.start)}`}/>
     </div>}
     {mode === "Learn" && chapter === 0 && hasExample && <LearningStory trace={trace} position={position}/>}
     {parameter && hasExample && <div className="tiny-actions"><button type="button" className="button" data-no-explain="view" onClick={pinReading}>{pin ? "Replace pinned reading" : "Pin this reading"}</button></div>}

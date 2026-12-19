@@ -15,7 +15,8 @@ export function formatCount(value: number): string {
  */
 export function windowStart(start: number | null | undefined): string {
   if (start === null || start === undefined) return "where this window starts was not recorded";
-  return start === 0 ? "this window starts at its first token" : `this window starts ${formatCount(start)} tokens in`;
+  if (start === 0) return "this window starts at the first token of the training split";
+  return `this window starts ${formatCount(start)} ${start === 1 ? "token" : "tokens"} into the training split`;
 }
 
 const rates = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 3, maximumFractionDigits: 20, useGrouping: false });

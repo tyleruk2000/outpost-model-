@@ -156,7 +156,7 @@ export function StageEvidence({ lesson, datasetName }: { lesson: Lesson; dataset
     <p>This decodes the displayed stored IDs, including the final target. It is a window in prepared training text, not necessarily a complete sentence.</p>
     <dl><dt>Dataset</dt><dd>{targets.dataset ? <>{datasetName ?? "Name unavailable"} <code>{targets.dataset.id.slice(0, 6)}</code></>
       : "Original dataset identity unavailable"}</dd>
-      <dt>Source position</dt><dd>In the training split, {windowStart(row.stream_start)}: the saved text is one long stream of token IDs, and this number counts the tokens before the window.</dd>
+      <dt>Source position</dt><dd>{windowStart(row.stream_start).replace(/^./, first => first.toUpperCase())}.{(row.stream_start ?? 0) > 0 && " The training split is saved as one long stream of token IDs; this counts the tokens before the window."}</dd>
       <dt>What was checked</dt><dd>The saved vocabulary and recorded encoded stream.</dd></dl>
     <p>Original source text and its exact character positions are not retained in this stream read. They are not reconstructed from the model’s weights.</p>
     {targets.dataset && <Link to={`/datasets/${targets.dataset.id}?view=data`}>Inspect the saved dataset and preparation record</Link>}
