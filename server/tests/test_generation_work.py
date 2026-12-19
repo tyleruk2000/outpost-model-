@@ -8,13 +8,18 @@ cache, the whole window runs every step. These tests check the estimate against 
 positions each real step reports it computed and reused.
 """
 
+import re
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 import torch
 
 from modellab.inspect.model_prompt_forward import forward_macs, generation_macs, step_macs
-from modellab.model.gpt import GPT, GPTConfig
+from modellab.inspect.model_prompt_types import MAX_MACS
+from modellab.model.gpt import GPT, PRESETS, GPTConfig
+from modellab.tokenisers.bpe import MAX_VOCAB_SIZE as BPE_MAX
+from modellab.tokenisers.word import MAX_VOCAB_SIZE as WORD_MAX
 from modellab.model.sampling import generate
 from modellab.tokenisers.char import CharTokeniser
 
@@ -56,6 +61,38 @@ def test_a_cached_step_runs_only_its_new_positions():
     assert forward_macs(build, 6, cached=5) == 2 * (12 * 8**2 + 2 * 6 * 8) + 8 * 10
     assert forward_macs(build, 6, cached=0) == forward_macs(build, 6)
     assert list(step_macs(build, 5, 2, use_cache=True)) == [forward_macs(build, 5), forward_macs(build, 6, cached=5)]
+
+
+WEB = Path(__file__).resolve().parents[2] / "web/src"
+
+
+def _lesson_run(vocab_size: int) -> SimpleNamespace:
+    """The run course 1 trains (`training/routes.py start_training_lesson`): the Tiny
+    preset with a 64-token context, every part switched on."""
+    return SimpleNamespace(**{key: PRESETS["tiny"][key] for key in ("n_layer", "n_embd")},
+                           block_size=64, vocab_size=vocab_size, use_mlp=True)
+
+
+def test_the_lessons_that_generate_fit_the_limit_on_the_course_run():
+    """Course 1's two generating steps, with their built-in settings, cannot pass the limit
+    on the run the course trains, whatever byte-pair or whole-word tokeniser it reads (at
+    most 8,192 tokens) and however many tokens it makes of the text (at most one per byte)."""
+    writes = (WEB / "content/courses/writes.ts").read_text()
+    continuing = (WEB / "features/courses/widgets/Continue.tsx").read_text()
+    opening = re.search(r'const SAMPLE_OPENING = "(.*)";', writes).group(1)
+    small, large = map(int, re.search(r'kind: "budget", prompt: SAMPLE_OPENING, budgets: \[(\d+), (\d+)\]', writes).groups())
+    new_tokens = int(re.search(r"export const NEW_TOKENS = (\d+);", continuing).group(1))
+    starters = set(re.findall(r'kind: "continue", starter: "([^"]+)"', writes))
+    assert small < large and starters
+    for vocab in (100, 300, 1024, BPE_MAX, WORD_MAX):
+        build = _lesson_run(vocab)
+        for length in range(1, len(opening.encode()) + 1):
+            assert generation_macs(build, length, large, use_cache=True) <= MAX_MACS, (vocab, length)
+        for starter in starters:
+            for length in range(1, len(starter.encode()) + 1):
+                assert generation_macs(build, length, new_tokens, use_cache=True) <= MAX_MACS, (vocab, length)
+    # The bound behind this: no step costs more than a pass over the whole 64-token window.
+    assert large * forward_macs(_lesson_run(BPE_MAX), 64) <= MAX_MACS
 
 
 def test_the_cache_is_cheaper_only_while_the_text_fits_the_context():

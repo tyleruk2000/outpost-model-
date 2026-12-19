@@ -201,9 +201,11 @@ Thirteen more text-and-quiz steps now work on the person's own lab (lab-dvd):
 - **Course 1**: the one question (V read from the model's own tokeniser), drawing 100 tokens
   from the model's chances in the browser (shares written as whole percentages of the 100),
   and the writing loop turn by turn at temperature 0. In the context-window lesson, “Reading
-  limit and writing limit” has the model write 500 tokens after the sample's opening at
-  temperature 0 (`POST /api/generate`) and counts the tokens it read for its 100th and its
-  500th (each step's computed plus reused positions) against its context; “Seeing further
+  limit and writing limit” has the model write 10 tokens after the sample's opening at
+  temperature 0 (`POST /api/generate`) and counts the tokens it read for its 5th and its
+  10th (each step's computed plus reused positions) against its context (500 and 100
+  until 19 December 2026, when generation took on the 600 million multiply-add limit,
+  which 500 tokens past a Tiny run's context would pass); “Seeing further
   back” sets the opening's characters beside the tokens the person's tokeniser makes of it
   (`POST /api/tokenisers/{id}/encode`), after a prediction of what 64 tokens hold.
 - **Course 2**: the predictions one update scores, from the run's own batch size and context.

@@ -545,16 +545,16 @@ export const writesCourse = {
               title: "Reading limit and writing limit",
               text: [
                 "A reply also has a budget: the most new tokens one request may write. That is a separate limit from the context.",
-                "Predict, then the lab has your model write 500 tokens after the sample's opening, at temperature 0, and counts the tokens it read for its 100th new token and for its 500th.",
+                "Predict, then the lab has your model write 10 tokens after the sample's opening, at temperature 0, and counts the tokens it read for its 5th new token and for its 10th.",
               ],
               terms: [["budget", "Reply budget"]],
               exercise: {
                 kind: "predict",
-                prompt: "You raise the reply budget from 100 to 500 new tokens. What changes?",
-                reveal: { kind: "budget", prompt: SAMPLE_OPENING, budgets: [100, 500] },
+                prompt: "You raise the reply budget from 5 to 10 new tokens. What changes?",
+                reveal: { kind: "budget", prompt: SAMPLE_OPENING, budgets: [5, 10] },
                 options: [
                   { text: "The reply may be longer; the model still reads only its context", right: true, why: "The budget limits how much is written. As the text grows past the context, the earliest tokens fall out of what the model reads." },
-                  { text: "The model can read five times as much", right: false, why: "How much the model reads is fixed by its context length, set when it was trained; a bigger budget only lets the text grow further past it." },
+                  { text: "The model can read twice as much", right: false, why: "How much the model reads is fixed by its context length, set when it was trained; a bigger budget only lets the text grow further past it." },
                 ],
                 afterwards: "Both counts came from your model just now. However long the text grows, each new token is predicted from at most the model's context length of tokens, the last ones.",
                 hint: "One limit is on reading, the other on writing.",
