@@ -136,6 +136,29 @@ describe("the captured training debugger", () => {
     expect(JSON.stringify(sessionStorage)).not.toContain(checksum);
   });
 
+  it("leads with the action, then with the captured evidence, and keeps every choice it was made with", async () => {
+    const user = userEvent.setup();
+    const moved = { ...capture, record: { ...capture.record, probe: { ...probe, position: 1 } } };
+    setup({ [`POST ${base}/status`]: { body: { ...response, capture: moved } } });
+    const follows = (first: Element, second: Element) =>
+      Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const requirements = screen.getByText("Choose a save that can be captured");
+    expect(follows(start(), requirements)).toBe(true);
+    await user.click(screen.getByText("Choose an input position and parameter window"));
+    const position = screen.getByRole("spinbutton", { name: "Input position" });
+    await user.clear(position);
+    await user.type(position, "1");
+    await user.click(start());
+    const evidence = await screen.findByRole("heading", { name: "Prepare the batch" });
+    const again = screen.getByRole("button", { name: "Run a new capture" });
+    expect(follows(evidence, again)).toBe(true);
+    expect(follows(again, screen.getByText("Choose a save that can be captured"))).toBe(true);
+    expect(screen.getByRole("spinbutton", { name: "Input position" })).toHaveValue(1);
+    expect(screen.getByRole("group", { name: "Follow one input" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Record one weight window" })).toBeInTheDocument();
+    expectEveryControlExplained();
+  });
+
   it("cancels an old request on a changed selection and discards its late frames", async () => {
     const user = userEvent.setup();
     let respond!: (result: { body: typeof response }) => void;

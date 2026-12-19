@@ -302,7 +302,7 @@ export function CapturedReplay({ capture, pieces }: { capture: CapturedStep; pie
     <ol className="debugger-stage-list" aria-label="Captured operations">
       {stages.map(([name], stage) => <li key={name}>
         <button type="button" className="button button--small" data-no-explain="selection" aria-current={stage === index ? "step" : undefined}
-          onClick={() => visit(stage)}>{name}</button>
+          onClick={() => visit(stage)}><span className="debugger-stage-list__number" aria-hidden="true">{stage + 1}</span>{name}</button>
       </li>)}
     </ol>
     <div className="debugger-controls">
