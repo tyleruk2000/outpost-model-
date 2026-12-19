@@ -5,7 +5,7 @@
  * for its model list, and sent requests, only when the person presses a button.
  */
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../../api/client";
@@ -21,7 +21,7 @@ import { useDetail } from "../recorder/queries";
 import { includedLoading } from "../thinking/api";
 import type { RecorderStatus } from "../recorder/types";
 import { evidencePath, root, useCaseSet, useOverview, useRun } from "./queries";
-import type { CaseSet, Grade, Installed, OutpostGit, OutpostQuestions, Result, Run } from "./types";
+import type { CaseSet, Grade, Installed, OutpostGit, OutpostQuestions, Overview, Result, Run } from "./types";
 import "./outpostChat.css";
 
 const ms = (value: number | null | undefined) => value == null ? "Unavailable" : `${formatCount(Math.round(value))} ms`;
@@ -185,8 +185,28 @@ function SameAndDifferent({ set }: { set: CaseSet }) {
  * line that takes focus, because the record that held the question is gone. */
 const comparisonsIn = (preview: DeletionPreview) => preview.items.filter(item => item.kind === "comparison").length;
 
+/**
+ * After a deletion has answered: take the record out of the list already on screen and out of
+ * the cache, then ask the server again for what is left. The deleted record is never asked for
+ * again: the server no longer has it and would answer 404. A case set takes its comparisons
+ * with it, as the server does. Returns the ids that are gone, so the screen stops selecting them
+ * at once (the address is cleared a moment later).
+ */
+function forget(client: QueryClient, gone: { set?: string; run?: string }): string[] {
+  const overview = client.getQueryData<Overview>(["outpostChat", "overview"]);
+  const runs = new Set((overview?.runs ?? []).filter(r => r.id === gone.run || r.set_id === gone.set).map(r => r.id));
+  if (gone.run) runs.add(gone.run);
+  if (overview) client.setQueryData<Overview>(["outpostChat", "overview"], { ...overview,
+    sets: overview.sets.filter(s => s.id !== gone.set), runs: overview.runs.filter(r => !runs.has(r.id)) });
+  client.removeQueries({ queryKey: ["outpostChat"], predicate: query => {
+    const [, kind, id] = query.queryKey;
+    return (kind === "set" && id === gone.set) || (kind === "run" && typeof id === "string" && runs.has(id));
+  } });
+  void client.invalidateQueries({ queryKey: ["outpostChat"] });
+  return [...(gone.set ? [gone.set] : []), ...runs];
+}
+
 function DeleteSet({ set, onDeleted }: { set: CaseSet; onDeleted: (words: string) => void }) {
-  const client = useQueryClient();
   const route = serverDeletion("outpost-chat-set", set.id);
   return <div className="oc-block">
     <ConfirmDeletion level={4} load={route.load} confirm={route.confirm}
@@ -195,7 +215,7 @@ function DeleteSet({ set, onDeleted }: { set: CaseSet; onDeleted: (words: string
         requests{n ? <>, and {n === 1 ? "its comparison" : `its ${formatCount(n)} comparisons`} with every request, reply and grade
         kept for {n === 1 ? "it" : "them"}.</> : ". It has no comparisons."}</p>; }}
       keeps={<p>The recorded session in the recorder is not changed.</p>}
-      onDeleted={(preview, result) => { client.removeQueries({ queryKey: ["outpostChat", "set", set.id] }); void client.invalidateQueries({ queryKey: ["outpostChat"] }); onDeleted(deletionDone(preview, result)); }}
+      onDeleted={(preview, result) => onDeleted(deletionDone(preview, result))}
       opener={(open, busy) => <Explained action="outpostChat.sets.preview_delete">
         {control => <button type="button" className="button" {...control} disabled={busy} onClick={open}>Preview deleting this case set</button>}
       </Explained>}
@@ -207,14 +227,13 @@ function DeleteSet({ set, onDeleted }: { set: CaseSet; onDeleted: (words: string
 }
 
 function DeleteRun({ run, onDeleted }: { run: Run; onDeleted: (words: string) => void }) {
-  const client = useQueryClient();
   const route = serverDeletion("outpost-chat-comparison", run.id);
   return <div className="oc-block">
     <ConfirmDeletion level={4} load={route.load} confirm={route.confirm} title="Delete this comparison?"
       describe={() => <p>This deletes the comparison of {run.models.map(m => m.name).join(" and ")} on “{run.set_name}” from {run.created_at}:
         its replies, your grades and the exact requests and responses kept for it.</p>}
       keeps={<p>The case set stays.</p>}
-      onDeleted={(preview, result) => { client.removeQueries({ queryKey: ["outpostChat", "run", run.id] }); void client.invalidateQueries({ queryKey: ["outpostChat"] }); onDeleted(deletionDone(preview, result)); }}
+      onDeleted={(preview, result) => onDeleted(deletionDone(preview, result))}
       opener={(open, busy) => <Explained action="outpostChat.results.preview_delete">
         {control => <button type="button" className="button" {...control} disabled={busy} onClick={open}>Preview deleting this comparison</button>}
       </Explained>}
@@ -498,8 +517,12 @@ export function CompareView({ status }: { status: RecorderStatus }) {
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   // What the last deletion removed, shown in the section it was made from.
   const [deleted, setDeleted] = useState<{ from: "set" | "run"; words: string } | null>(null);
-  const setId = params.get("set") ?? overview.data?.sets[0]?.id ?? "";
-  const runId = params.get("run") ?? "";
+  const client = useQueryClient();
+  // Ids deleted on this visit. They are never selected again, even for the moment before the address is cleared.
+  const [gone, setGone] = useState<readonly string[]>([]);
+  const here = (id: string | null | undefined) => id && !gone.includes(id) ? id : null;
+  const setId = here(params.get("set")) ?? overview.data?.sets.find(s => here(s.id))?.id ?? "";
+  const runId = here(params.get("run")) ?? "";
   const set = useCaseSet(setId);
   const run = useRun(runId);
   const runSet = useCaseSet(run.data?.set_id ?? "");
@@ -511,7 +534,9 @@ export function CompareView({ status }: { status: RecorderStatus }) {
     setFocusTarget(focus);
     setDeleted(null);
   };
-  const afterDeletion = (from: "set" | "run", values: Record<string, string | null>) => (words: string) => {
+  const afterDeletion = (from: "set" | "run", id: string, values: Record<string, string | null>) => (words: string) => {
+    const ids = forget(client, from === "set" ? { set: id } : { run: id });
+    setGone(before => [...before, ...ids]);
     choose(values, "");
     setDeleted({ from, words });
   };
@@ -541,7 +566,7 @@ export function CompareView({ status }: { status: RecorderStatus }) {
         {set.isPending && <Loading label="Loading the case set" />}
         {set.isError && <ErrorState error={set.error} retry={() => void set.refetch()} />}
         {set.data && <SetDetail set={set.data} />}
-        {set.data && <DeleteSet set={set.data} onDeleted={afterDeletion("set", { set: null, run: null })} />}
+        {set.data && <DeleteSet set={set.data} onDeleted={afterDeletion("set", set.data.id, { set: null, run: null })} />}
         {set.data?.skipped.length ? <p className="oc-small">{set.data.skipped.length} chosen turns were left out: {set.data.skipped[0]?.reason}</p> : null}
       </> : <Empty title="No case sets yet" hint="Freeze recorded turns above to make the first one." />}
     </section>}
@@ -557,6 +582,6 @@ export function CompareView({ status }: { status: RecorderStatus }) {
     {runId && run.isPending && <Loading label="Loading the comparison" />}
     {run.isError && <ErrorState error={run.error} retry={() => void run.refetch()} />}
     {run.data && runSet.data && <Results run={run.data} set={runSet.data} focus={focusTarget === "oc-results"}
-      onDeleted={afterDeletion("run", { run: null })} />}
+      onDeleted={afterDeletion("run", run.data.id, { run: null })} />}
   </div>;
 }
