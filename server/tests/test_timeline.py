@@ -428,6 +428,11 @@ def test_chances_refuse_a_candidate_outside_the_vocabulary(trained_lab, run):
     assert refused["code"] == "bad_candidates"
 
 
+def test_chances_refuse_a_candidate_named_twice_whose_share_would_be_counted_twice(trained_lab, run):
+    refused = error(chances(trained_lab, run["id"], text="Learn", candidates=[1, 1], steps=[30]))
+    assert refused["code"] == "bad_candidates"
+
+
 def test_the_map_route_takes_a_reference_step(trained_lab, run):
     found = ok(vocab_map(trained_lab, run["id"], [5, 10], reference_step=20))
     assert found["reference_step"] == 20

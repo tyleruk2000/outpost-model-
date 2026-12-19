@@ -509,6 +509,9 @@ def chances(
     if candidates is not None and not 0 < len(candidates) <= MAX_CHANCE_CANDIDATES:
         raise LabError("bad_candidates", f"Ask for between 1 and {MAX_CHANCE_CANDIDATES} candidate ids.",
                        "Send the candidates the first answer chose.")
+    if candidates is not None and len(set(candidates)) != len(candidates):
+        # A repeated id would be counted twice in `others`, and listed twice.
+        raise LabError("bad_candidates", "Name each candidate id once.", "Send the candidates the first answer chose.")
     run, covered, chosen = _timeline(data_dir, run_id, steps)
     skipped = _Skipped()
     answered, rows, others = [], [], []
