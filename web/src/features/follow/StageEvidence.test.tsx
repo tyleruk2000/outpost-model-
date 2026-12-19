@@ -82,6 +82,9 @@ it("names the source dataset, keeping its short id beside the name", () => {
   expect(screen.getByText("Review hen story")).toBeVisible();
   expect(screen.getByText("29cdd6")).toBeVisible();
   expect(screen.queryByText("29cdd6428fcb")).not.toBeInTheDocument();
+  // The stream offset in words: four tokens of the training split come before this window.
+  expect(screen.getByText(/In the training split, this window starts 4 tokens in/)).toBeVisible();
+  expect(screen.queryByText(/token offset/)).not.toBeInTheDocument();
 });
 
 it("shows a repeated token once in the dictionary and twice in the sequence", () => {

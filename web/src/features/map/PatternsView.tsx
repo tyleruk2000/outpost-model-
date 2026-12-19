@@ -138,10 +138,8 @@ export function PatternsView() {
 
   return <div className="patterns">
     <p className="patterns__intro">
-      Most AI systems are built from the same handful of ideas: test on data the model has not seen, look things up
-      before answering, keep work you will need again, measure how long a person waits. Each row below is one of
-      those ideas, called a pattern, with the name people use for it at work. Each is marked by what this lab does
-      with it, and the gaps are shown on purpose.
+      Each row below is one pattern, with the name people use for it at work, marked by what this lab does with
+      it; the gaps are shown on purpose.
     </p>
     <Coverage />
     <div className="patterns__layout">

@@ -133,8 +133,8 @@ export function LearningPath() {
   const paragraphEnd = lesson.body.indexOf("\n\n");
   const definition = paragraphEnd < 0 ? lesson.body : lesson.body.slice(0, paragraphEnd);
   const reading = paragraphEnd < 0 ? "" : lesson.body.slice(paragraphEnd + 2);
-  return <Page title="Learning path" lede="Start with no assumed knowledge. Follow a small model from examples to predictions, then connect those ideas to real applications.">
-    <section className="section" aria-label="Choose your starting point">
+  return <Page title="Learning path" lede={`${lessons.length} short lessons to read at your own pace, from text to a trained model to an application built on one, each with a picture, a check of your understanding and a link to the screen where you try it on your own lab.`}>
+    {index === 0 ? <section className="section" aria-label="Choose your starting point">
       <h2>First time here?</h2>
       <p>The start screen's guided course takes you from nothing to a small model of your own in six short lessons, one idea per step with an exercise on most: a dataset from the built-in sample, a tokeniser, a short training run, its chances for the next token, and a longer run that continues your phrase. Each lesson below explains the same ideas at your own pace.</p>
       <Link className="button button--primary" to="/start">Start here</Link>
@@ -142,6 +142,9 @@ export function LearningPath() {
       <p>Already have a saved model? Open its verified training example below.</p>
       <Link className="button" to="/learn/follow">Follow one real example through the model</Link>
     </section>
+      // After lesson 1 the same choices are one line, so the chosen lesson starts in the first screen.
+      : <section aria-label="Choose your starting point"><p>New here? <Link to="/start">Start here</Link> makes your first
+        model step by step. Have a saved model? <Link to="/learn/follow">Follow one real example through the model</Link>.</p></section>}
     <details className="learning-path__index"><summary>Choose a lesson · {index + 1} of {lessons.length}</summary>
     <nav className="learning-path__lessons" aria-label="Lessons">
       {lessons.map((entry, position) => <Link key={entry.id} to={`/learn?lesson=${entry.id}`} aria-current={lesson.id === entry.id ? "page" : undefined}>

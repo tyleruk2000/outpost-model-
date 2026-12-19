@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { formatValue } from "../../components/chart";
+import { windowStart } from "../../components/format";
 import { Explained } from "../../components/ControlHelp";
 import { count, type Depth, type Tensor, type Trace } from "./types";
 import { network, TinyNetwork, tokenText, type NodeId } from "./TinyVisualsNetwork";
@@ -195,7 +196,7 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
     {trace.inputs && trace.targets && <div ref={example}>
       <TrainingExample key={position} inputs={trace.inputs} targets={trace.targets} pieces={pieces}
         position={position} select={selectExamplePosition} decoded={trace.decoded_input_and_final_target} exercise={mode === "Learn" && chapter===0}
-        source={`Captured Tiny update ${trace.step} · training split · token offset ${trace.start ?? "unavailable"}`}/>
+        source={`Captured Tiny update ${trace.step} · training split · ${windowStart(trace.start)}`}/>
     </div>}
     {mode === "Learn" && chapter === 0 && hasExample && <LearningStory trace={trace} position={position}/>}
     {parameter && hasExample && <div className="tiny-actions"><button type="button" className="button" data-no-explain="view" onClick={pinReading}>{pin ? "Replace pinned reading" : "Pin this reading"}</button></div>}

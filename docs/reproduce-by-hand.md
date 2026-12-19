@@ -159,7 +159,8 @@ show token IDs: the inputs and targets are the training token file's IDs 0 to 23
 and 1 to 24, which the program reads directly. Stage 6 shows the saved model's
 size: 28,480 stored adjustable numbers and 113,920 bytes for step 90. That is
 every saved tensor's number of values added up, leaving out `head.weight`
-because it is the token table again, then times 4 bytes, one 32-bit number each:
+because it is the token table again, then times 4 bytes, one 32-bit number each. The check needs PyTorch: from `server/`,
+start `uv run --offline --no-sync python` and paste these lines:
 
 ```python
 import torch

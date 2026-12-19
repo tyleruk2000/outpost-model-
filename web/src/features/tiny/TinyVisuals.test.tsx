@@ -170,6 +170,8 @@ it("starts a captured update at the text and keeps the selected occurrence and p
   expect(summary).toHaveTextContent("-2 → -1.75");
   expect(within(summary).queryByText("aba")).not.toBeInTheDocument();
   expect(screen.getByLabelText("Decoded training window")).toHaveTextContent("aba");
+  expect(screen.getByText(/training split · (this window starts (at its first token|\d+ tokens in)|where this window starts was not recorded)/)).toBeInTheDocument();
+  expect(screen.queryByText(/token offset/)).not.toBeInTheDocument();
   expect(screen.queryByRole("region",{name:"Feed-forward network connections"})).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button",{name:"Position 1, token 1"}));
   expect(screen.getByRole("button",{name:"Position 1, token 1"})).toHaveFocus();
