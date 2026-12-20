@@ -17,6 +17,7 @@ import re
 import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 from typing import ClassVar, Self
 
@@ -492,6 +493,11 @@ def _refuse(message: str) -> LabError:
     return LabError("bad_config", message, "Change the setting named and start the run again.")
 
 
+def _written(value: int | float) -> str:
+    """A number as a refusal writes it: a plain decimal, never an exponent (0.00001, not 1e-05)."""
+    return str(value) if isinstance(value, int) else format(Decimal(repr(value)), "f")
+
+
 def _check_field(field: dict, value) -> None:
     """Raise `bad_config` naming the field if `value` is the wrong type or out of range."""
     name, type = field["name"], field["type"]
@@ -514,9 +520,9 @@ def _check_field(field: dict, value) -> None:
     if type == "text" and value == "":
         raise _refuse(f"{name} must not be empty.")
     if field["min"] is not None and value < field["min"]:
-        raise _refuse(f"{name} must be at least {field['min']}, not {value}.")
+        raise _refuse(f"{name} must be at least {_written(field['min'])}, not {_written(value)}.")
     if field["max"] is not None and value > field["max"]:
-        raise _refuse(f"{name} must be at most {field['max']}, not {value}.")
+        raise _refuse(f"{name} must be at most {_written(field['max'])}, not {_written(value)}.")
 
 
 def _unavailable(reason: str) -> LabError:

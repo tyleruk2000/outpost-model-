@@ -27,6 +27,7 @@ import shutil
 import time
 import uuid
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 
 import numpy as np
@@ -308,7 +309,7 @@ def _record(tree_id, run, record, last, rank, rate, base, tuned, adapted, adapte
          "learned": total, "changed": _changed(base, tuned)},
         {"id": "adapter", "kind": "adapter", "parents": ["base"], "label": f"Adapter (LoRA, rank {rank})",
          "how": f"Base frozen; A and B learned for {len(adapters)} attention layers on the same "
-                f"{run.config['steps']} batches, learning rate {rate:g}.",
+                f"{run.config['steps']} batches, learning rate {format(Decimal(f'{rate:.3g}'), 'f')}.",
          "learned": learned, "changed": 0},
         {"id": "merged", "kind": "merge", "parents": ["base", "adapter"], "label": "Adapter merged into base",
          "how": "Each adapted weight replaced by W0 + B @ A; nothing trained.",

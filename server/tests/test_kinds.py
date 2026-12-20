@@ -197,6 +197,13 @@ def test_validate_refuses_bad_values_and_names_the_field(change, field):
     assert field in caught.value.message
 
 
+def test_validate_writes_a_learning_rate_out_of_range_as_plain_decimals():
+    """A learner reads the refusal; 1e-05 would be scientific notation (lab-1tt)."""
+    with pytest.raises(LabError) as caught:
+        GPTKind().validate({**TINY_RUN_CONFIG, "learning_rate": 0.000001}, train_tokens=10_000, val_tokens=10_000)
+    assert caught.value.message == "learning_rate must be at least 0.00001, not 0.000001."
+
+
 def test_validate_refuses_a_missing_field():
     config = {key: value for key, value in TINY_RUN_CONFIG.items() if key != "warmup_steps"}
     with pytest.raises(LabError) as caught:
