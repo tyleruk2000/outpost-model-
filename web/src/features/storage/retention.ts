@@ -89,14 +89,22 @@ export const protectionText: Record<string, string> = {
 };
 export const reasonText = (reason: string) => protectionText[reason] ?? "Kept for a reason this screen cannot name";
 
-/** Why a file the planner did not protect is still kept: it fits in what the limit leaves. */
-export function decision(file: SavedFile): { word: "Remove" | "Keep"; why: string } {
+/**
+ * Why a file the planner did not protect is still kept: under a limit, it fits in what the limit
+ * leaves; under Keep all (the preview's policy when no limit is recorded or typed), nothing is removed.
+ */
+export function decision(file: SavedFile, policy?: Policy): { word: "Remove" | "Keep"; why: string } {
   if (file.would_remove) return { word: "Remove", why: "Does not fit in what the limit leaves after the kept files" };
   // "unsupported" alone keeps every file; the reasons that follow from it would only repeat it.
   if (file.protected.includes("unsupported")) return { word: "Keep", why: reasonText("unsupported") };
   if (file.protected.length) return { word: "Keep", why: file.protected.map(reasonText).join(". ") };
+  if (policy?.mode === "keep_all") return { word: "Keep", why: "No limit is recorded or previewed, so every file is kept" };
   return { word: "Keep", why: "Fits within the limit" };
 }
+
+/** Removed or kept files in step order, as the confirmation named them (the server lists removals newest first). */
+export const stepOrder = <T extends { format: SavedFile["format"]; step: number }>(files: T[]): T[] =>
+  [...files].sort((a, b) => a.step - b.step || (a.format === b.format ? 0 : a.format === "checkpoint" ? -1 : 1));
 
 /** Saves in step order, full checkpoints before snapshots at the same step. */
 export function inStepOrder(entries: SavedFile[]): SavedFile[] {
