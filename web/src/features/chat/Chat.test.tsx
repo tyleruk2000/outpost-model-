@@ -334,6 +334,17 @@ describe("Chat", () => {
     vi.restoreAllMocks();
   });
 
+  it("says at once when the address names a step the run no longer has, and how to go on", async () => {
+    // A saved-file limit removed step 150; the address still names it.
+    const net = fakeFetch(routes({ "/api/runs": { body: [run(NEW, { checkpoints: [100, 200] })] } }));
+    renderAt(`/chat?run=${NEW}&step=150`);
+    const note = await screen.findByRole("note", { name: "Step 150 is not saved" });
+    expect(note).toHaveTextContent(/This run’s saved steps do not include step 150, so Chat cannot reply from it/);
+    expect(within(note).getByRole("link", { name: "Open step 200, its latest saved step" }))
+      .toHaveAttribute("href", `/chat?run=${NEW}&step=200`);
+    expect(net.mock.calls.some(([address, init]) => String(address).includes("/api/chat") && init?.method === "POST")).toBe(false);
+  });
+
   it("chooses only models that advertise generation for the default and picker", async () => {
     fakeFetch(routes({
       "/api/runs": { body: [run(ENCODER, { kind: "embedding" }), run(NEW), run(OLD, { kind: "other-generator" })] },

@@ -195,6 +195,12 @@ itself, and you can resume one there if you want it. It enrols the copy and star
 and 8399, a port already in use, and a destination that already exists. Add `--no-start`
 to make the copy without starting it; the script prints the command that starts it.
 
+Starting the try-out lab runs the lab's own `scripts/start.sh`. That brings the server's
+and the web app's packages up to date and rebuilds the web app inside the repository's
+`web/dist` folder, which git ignores, so no tracked file changes. The try-out lab then
+takes a few seconds to start: about 15 seconds on this Mac on 20 December 2026, with the
+packages already installed. Open its address once it answers.
+
 Runs copied this way keep every saved file in the copy. The lab's record of each save
 names the folders it was written in, and copied folders are new folders, so the panel
 lists every copied save as not recorded by the lab, which no limit removes. To see
