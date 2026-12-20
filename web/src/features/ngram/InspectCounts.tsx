@@ -115,6 +115,14 @@ export function InspectCounts({ model, limits }: { model: Model; limits: Limits 
   const work = useRef<AbortController | null>(null);
   const continueButton = useRef<HTMLButtonElement>(null);
   useEffect(() => () => work.current?.abort(), []);
+  // After Stop, Continue text takes focus once it is drawn enabled again and Stop has gone,
+  // not on the next frame, which on a slow machine could come first and find it disabled.
+  const focusAfterStop = useRef(false);
+  useEffect(() => {
+    if (!focusAfterStop.current || mode) return;
+    focusAfterStop.current = false;
+    continueButton.current?.focus();
+  });
   const consent = usePrivateModelConsent(model.id, model.dataset_private ? {
     code: "private_training_data", dataset_id: model.dataset_id, dataset_name: model.dataset_name,
     message: `This model counted private writing from “${model.dataset_name}” and can repeat it word for word.`,
@@ -204,7 +212,7 @@ export function InspectCounts({ model, limits }: { model: Model; limits: Limits 
   function stop() {
     work.current?.abort(); setMode(undefined);
     setStatus("Stopped. The unfinished batch was discarded. Your last complete text is ready to use.");
-    requestAnimationFrame(() => continueButton.current?.focus());
+    focusAfterStop.current = true;
   }
   const draw = draws[drawIndex];
   return <>
