@@ -74,6 +74,6 @@ export function TaskList() {
     {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
     {query.data && (query.data.tasks.length > 0 ? <><p className="dl-meta">Each row follows a lab operation. A bar counts completed units out of the total for its current stage, such as training steps or passages. The next stage can count something different.</p><ul className="dl-rows">
       {query.data.tasks.map((task) => <TaskRow key={task.id} task={task} />)}
-    </ul></> : <Empty title="No tasks under way" hint="Dataset builds, tokeniser training, encoding, neuron indexing and training runs appear here while they run or wait." />)}
+    </ul></> : <Empty title="No tasks under way" hint="Dataset builds, tokeniser training, encoding, neuron indexing, training runs and the recorder’s work appear here while they run or wait." />)}
   </section>;
 }

@@ -101,8 +101,10 @@ describe("Downloads and tasks", () => {
   it("says, when nothing is downloading, exactly when a download would start and where to start one", async () => {
     open({ "/api/downloads": { body: { ...lists, in_progress: [] } } });
     const queue = await screen.findByRole("region", { name: "In progress" });
-    expect(within(queue).getByText("Nothing is downloading or waiting to download.")).toBeVisible();
-    expect(within(queue).getByText(/A download starts only\s+when a dataset needs a file larger than the 50 MB the lab fetches in one go/)).toBeVisible();
+    // Scoped to this queue: the recorder's Prepare and model download fetch files without it.
+    expect(within(queue).getByText("No dataset file is downloading or waiting to download.")).toBeVisible();
+    expect(within(queue).getByText(/A file joins this queue only\s+when a dataset needs a file larger than the 50 MB the lab fetches in one go/)).toBeVisible();
+    expect(within(queue).getByText(/The recorder’s model download and its Prepare connect out without this queue; they show under Tasks while they run/)).toBeVisible();
     expect(within(queue).getByRole("link", { name: "Datasets" })).toHaveAttribute("href", "/datasets");
   });
   it("says before saving that fewer slots stop none of the downloads already running", async () => {
