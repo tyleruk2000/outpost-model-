@@ -114,7 +114,8 @@ function Status({ run }: { run: RunInfo }) {
       <RunStatusWord status={run.status} />
       {run.archived && <span className="run-row__archive">Archived{run.archive_connected === false ? " · archive not connected" : ""}</span>}
       {run.status === "queued" && run.queue_position ? <span className="run-row__queue">{queueWords(run.queue_position)}</span> : null}
-      {run.status === "failed" && run.error ? <span className="run-row__error">{run.error.message}</span> : null}
+      {/* A stop with an error is one the lab made (low disk, say), so its reason is shown as a failure's is. */}
+      {(run.status === "failed" || run.status === "stopped") && run.error ? <span className="run-row__error">{run.error.message}</span> : null}
     </span>
   );
 }

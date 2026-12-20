@@ -151,6 +151,20 @@ describe("Runs list", () => {
     expect(paths.some((path) => path.includes("/metrics"))).toBe(false);
   });
 
+  it("gives the reason for a failed run and for a run the lab stopped, but not for a stop the person asked for", async () => {
+    fakeFetch(routes({ "/api/runs": { body: [
+      run({ status: "failed", error: { code: "location_offline", message: "The storage location 'Second drive' is disconnected or has changed.", hint: null } }),
+      run({ id: "bbbbbbbbbbbb", status: "stopped", error: { code: "disk_low", message: "Training stopped: only 4 MB is free on the saved-weights location 'Tiny drive'.", hint: null } }),
+      run({ id: "cccccccccccc", status: "stopped", error: null }),
+    ] } }));
+    renderAt("/runs");
+    const row = (id: string) => screen.getByRole("link", { name: id }).closest("tr") as HTMLElement;
+    expect(await screen.findByRole("link", { name: RUN_ID })).toBeInTheDocument();
+    expect(row(RUN_ID)).toHaveTextContent("disconnected or has changed");
+    expect(row("bbbbbbbbbbbb")).toHaveTextContent("Training stopped: only 4 MB is free");
+    expect(row("cccccccccccc").querySelector(".run-row__error")).toBeNull();
+  });
+
   it("names what each run trained on and says when validation losses can be compared", async () => {
     const trained = run({ config: { ...run().config, trained_on: { dataset_id: "dddddddddddd", dataset_name: "Review hen story" } } });
     fakeFetch(routes({ "/api/runs": { body: [trained, run({ id: "fedcba987654", last_val_loss: null })] } }));
