@@ -309,6 +309,8 @@ async def _until_gone(request: Request, read, *args):
     try:
         return await run_in_threadpool(read, *args, stopped=gone.is_set)
     finally:
+        # A managed lab's worker outlives a cancelled request: stop its sweep too.
+        gone.set()
         watcher.cancel()
         with suppress(asyncio.CancelledError):
             await watcher

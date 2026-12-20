@@ -599,3 +599,38 @@ def test_a_request_the_page_stops_waiting_for_opens_no_further_step(trained_lab,
     assert sent[0]["status"] == 409
     assert json.loads(sent[1]["body"])["error"]["code"] == "timeline_stopped"
     assert len(loads) == 1  # the step being opened when the page went, and no other
+
+
+def test_a_cancelled_timeline_request_stops_its_sweep_even_while_the_page_waits(monkeypatch):
+    """A managed lab's worker outlives a cancelled request (`retention_host` shields it),
+    so the route tells the sweep to stop when it ends for any reason, as the native
+    fine-tuning routes do; otherwise it would open every remaining step for nobody."""
+    from modellab.inspect import routes
+
+    async def shielded(function, *args, **kwargs):
+        return await asyncio.shield(asyncio.to_thread(function, *args, **kwargs))
+
+    monkeypatch.setattr(routes, "run_in_threadpool", shielded)
+    started, saw_stop = threading.Event(), threading.Event()
+
+    def read(*, stopped):
+        started.set()
+        for _ in range(500):
+            if stopped():
+                saw_stop.set()
+                return
+            threading.Event().wait(0.01)
+
+    class Waiting:
+        async def receive(self):
+            await asyncio.Event().wait()  # the page is still connected
+
+    async def exercise():
+        task = asyncio.create_task(routes._until_gone(Waiting(), read))
+        assert await asyncio.to_thread(started.wait, 5)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(exercise())
+    assert saw_stop.wait(2)
