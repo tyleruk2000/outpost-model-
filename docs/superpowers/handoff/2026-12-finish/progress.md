@@ -49,6 +49,11 @@ suite was not run: nothing under `examples/` and no source lock changed
 overlapped with agents' own test runs and with another project's browser tests; their
 failures were timeouts and every one passed when run again alone.
 
+**GitHub and the lab:** the push of 4fa21d38, which has all of this work, passed all
+three jobs on Linux (run 50677573808). The owner's lab on port 8321 was restarted on
+that commit on 20 December from `~/.modellab-owner-lab/4fa21d388a71`, with the same
+settings; nothing was busy in it, and the same seven runs are listed.
+
 **Still for the owner from this work:** the messages that say "token piece" inside
 source-locked files (`gpt2_contracts.py`, `gpt2_comparison.py`,
 `chat_lesson_contract.py`, `examples/standard_tools/gpt2_product/comparison.py`) need
