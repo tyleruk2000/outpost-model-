@@ -255,11 +255,24 @@ class DockerRuntime:
             if any(os.path.lexists(self.state / name) for name in ("active.json", "model-preparation.json")):
                 raise ValueError("Stop the owned recorder before preparing images.")
             temp = Path(directory)
+            if "outpost" in assets and not self.source.is_dir():
+                raise ValueError(
+                    "Prepare needs a copy of Outpost's source code (a Git checkout) at "
+                    f"{self.source}, beside the lab's own folder, and found none there. "
+                    "Nothing was built or downloaded.")
             endpoint = self._endpoint()
             receipt = self.state / "images.json"
             prepared = _read(receipt) if receipt.exists() else {}
             if prepared.get("endpoint") != endpoint or prepared.get("revision") != self.revision:
                 prepared = {"endpoint": endpoint, "revision": self.revision}
+            # Checked before Outpost is built, so a missing base costs no build and no download.
+            base = self._inspect(endpoint, "image", self.helper_base, optional=True) if "helper" in assets else None
+            if "helper" in assets and base is None:
+                raise RuntimeFailure(
+                    f"Docker does not have the image {self.helper_base}, which the recorder helper is "
+                    "built on. Prepare does not download it: to fetch it from its registry, run "
+                    f"docker pull {self.helper_base} and choose Prepare again. Nothing was built.",
+                    "recorder_helper_base")
             if "outpost" in assets:
                 archive = temp / "outpost.tar"
                 _run(["git", "-C", str(self.source), "archive", "--format=tar",
@@ -285,7 +298,6 @@ class DockerRuntime:
                     raise RuntimeFailure("The built Outpost image lacks the expected source provenance.")
                 prepared.update(outpost=candidate["Id"], archive_sha256=digest)
             if "helper" in assets:
-                base = self._inspect(endpoint, "image", self.helper_base)
                 context = temp / "helper"
                 code = context / "modellab/recorder"
                 code.mkdir(parents=True)
