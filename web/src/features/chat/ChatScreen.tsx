@@ -17,8 +17,9 @@ import type { RunInfo } from "../../api/types";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { inspectEncoderPath } from "../embeddings/scratchLinks";
-import { chooseRun, chooseStep, readParams } from "../explore/state";
+import { chooseRun, chooseStep, readParams, savedSteps } from "../explore/state";
 import { shortId } from "../runs/queries";
+import { formatCount } from "../../components/format";
 import { kindsQuery } from "../train/queries";
 import { ChatView } from "./ChatView";
 import { readChatHandoffKey, useChatHandoff } from "./chatHandoff";
@@ -120,5 +121,23 @@ export function ChatScreen() {
       />,
     );
   }
-  return frame(<><ArchiveNotice run={run} /><ChatView run={run} runs={available} step={step} /></>);
+  return frame(<><ArchiveNotice run={run} /><MissingStep run={run} step={step} /><ChatView run={run} runs={available} step={step} /></>);
+}
+
+/**
+ * The address can name a step the run no longer has (a saved-file limit removed it, or the
+ * address was typed). The step picker still shows it, so say so before anything is sent.
+ */
+function MissingStep({ run, step }: { run: RunInfo; step: number }) {
+  const saved = savedSteps(run);
+  if (saved.includes(step)) return null;
+  const latest = saved.at(-1);
+  const title = `Step ${formatCount(step)} is not saved`;
+  return <div className="note" role="note" aria-label={title}>
+    <p><strong>{title}.</strong> This run’s saved steps do not include step {formatCount(step)}, so Chat cannot reply from it.
+      A saved-file limit may have removed it.{" "}
+      {latest === undefined ? "This run has no saved step to talk to yet."
+        : <>Choose a saved step in the list below, or{" "}
+          <Link to={`/chat?run=${encodeURIComponent(run.id)}&step=${latest}`}>{`Open step ${formatCount(latest)}, its latest saved step`}</Link>.</>}</p>
+  </div>;
 }
