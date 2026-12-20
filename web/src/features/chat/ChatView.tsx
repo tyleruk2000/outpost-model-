@@ -211,7 +211,7 @@ export function ChatView({ run, runs, step }: ChatViewProps) {
             onValidityChange={setSettingsValid}
           />
           </div>
-          <p className="field__help">A reply stops after the maximum new tokens ({formatLimit(generation.gpt.max_new_tokens.default ?? 0)} unless you change it; the server takes up to {formatLimit(generation.gpt.max_new_tokens.maximum ?? 0)}), which keeps a model that never writes a new line from running endlessly. With a character tokeniser, a token is one character, not a word; byte-pair tokens can be shorter or longer. Stop ends a reply sooner.</p>
+          <p className="field__help">A reply stops after the maximum new tokens ({formatLimit(generation.gpt.max_new_tokens.default ?? 0)} unless you change it; the server takes up to {formatLimit(generation.gpt.max_new_tokens.maximum ?? 0)}), which keeps a model that never writes a new line from running endlessly. Unlike generation in Explore, which refuses a request needing more than an estimated 1.2 trillion multiply-adds, Chat keeps to no such limit: this maximum is only a ceiling, since a reply ends at its first line break, and a long conversation would otherwise stop working on larger models. With a character tokeniser, a token is one character, not a word; byte-pair tokens can be shorter or longer. Stop ends a reply sooner.</p>
           </>}</WithLimits>
           <Explained id="chat.view.measure">
             {control => <label className="choice"><input {...control} type="checkbox" checked={chosenSettings.measureInference ?? false}

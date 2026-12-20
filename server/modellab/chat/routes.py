@@ -13,6 +13,15 @@ names at least one part).
 Everything that can be wrong with a request is checked before the stream starts, so
 it is refused as an ordinary error. Something that goes wrong while the model is
 writing ends the stream with an `{"error": {...}}` event instead.
+
+On the lab's own GPT, generation keeps to a limit of 1.2 trillion estimated multiply-adds
+a request (`GENERATION_MAX_MACS`, sized so every preset can write a full request; the
+microscope, Runs scoring and the Knowledge lab keep to 600 million), estimated before the
+stream as the sampler will run it (`work`), and refuses a request over it with
+`generation_work_limit`, saying how many tokens fit. Chat keeps to no such limit (owner's
+decision of 19 December 2026): a reply's limit is a ceiling that ends at its first line
+break, and a long conversation would otherwise stop working on larger models. Another
+kind of model is not estimated.
 Runs with training input marked private require `"confirm_private": true` before
 either route loads the weights or starts its stream. This includes an initial
 save. A model trained on the dataset may repeat parts of its writing word for word.
@@ -35,7 +44,8 @@ from modellab.inspect.service import switch_off
 from modellab.kinds.base import GeneratingAdapter, require_ability, require_generating
 from modellab.kinds.registry import load_adapter
 from modellab.model.edits import Ablation
-from modellab.generation_limits import GPT_LIMITS
+from modellab.generation_limits import GENERATION_MAX_MACS, GPT_LIMITS
+from modellab.inspect.model_prompt_forward import step_macs
 from modellab.model.sampling import GenStep
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.prompt import prompt_ids
@@ -160,6 +170,65 @@ def _check_forced(options: GenerateOptions, vocab_size: int) -> None:
             )
 
 
+class Work(TypedDict):
+    """The estimated multiply-adds of writing every requested token, and how many of the
+    first tokens fit in generation's limit (`GENERATION_MAX_MACS`, 1.2 trillion)."""
+
+    estimate: int
+    fits: int
+
+
+def work(adapter: GeneratingAdapter, ids: list[int], options: GenerateOptions, ablated: bool = False) -> Work | None:
+    """How much calculation writing `options.max_new_tokens` after `ids` needs, for the
+    lab's own GPT; None for any other kind, whose calculation the lab does not know.
+
+    The estimate is `forward_macs` step by step, as the sampler runs it (`step_macs`):
+    the cache is used only when asked for, with the causal mask, and with nothing
+    switched off (`GPTAdapter.generate`).
+    """
+    from modellab.kinds.gpt_kind import GPTAdapter
+
+    if not isinstance(adapter, GPTAdapter):
+        return None
+    config = adapter.model.config
+    cache = options.use_cache and config.use_causal_mask and not ablated
+    estimate, fits = 0, 0
+    for cost in step_macs(config, len(ids), options.max_new_tokens, use_cache=cache):
+        estimate += cost
+        fits += estimate <= GENERATION_MAX_MACS
+    return Work(estimate=estimate, fits=fits)
+
+
+def _amount(count: int) -> str:
+    """`count` in words a person can read, rounded up: "640 million", "1.2 trillion".
+
+    Rounded up, so an estimate over the limit never reads as the limit itself. A count
+    that rounds up to a thousand of one unit is said in the next ("1 trillion", not
+    "1,000 billion")."""
+    millions = -(-count // 1_000_000)
+    if millions < 1_000:
+        return f"{millions:,} million"
+    for unit, name in ((1_000_000_000, "billion"), (1_000_000_000_000, "trillion")):
+        tenths = -(-count * 10 // unit)
+        if tenths < 10_000 or name == "trillion":
+            break
+    return f"{tenths // 10:,}{'' if tenths % 10 == 0 else f'.{tenths % 10}'} {name}"
+
+
+def _over_limit(message: str, hint: str) -> LabError:
+    return LabError("generation_work_limit", message, hint, status=413)
+
+
+def _refuse_generation(found: Work, input_tokens: int, options: GenerateOptions) -> LabError:
+    tokens = "token" if options.max_new_tokens == 1 else "tokens"
+    message = (f"Writing {options.max_new_tokens} new {tokens} after this {input_tokens}-token input needs about "
+               f"{_amount(found['estimate'])} estimated multiply-adds on this model, more than the lab's limit "
+               f"of {_amount(GENERATION_MAX_MACS)}.")
+    if found["fits"]:
+        return _over_limit(message, f"Ask for at most {found['fits']} new {'token' if found['fits'] == 1 else 'tokens'}, or use a shorter input or a smaller model.")
+    return _over_limit(message, "Not even one new token fits after this input: use a shorter input or a smaller model.")
+
+
 def _steps(
     adapter: GeneratingAdapter, ids: list[int], options: GenerateOptions, ablation: Ablation | None = None
 ) -> Iterator[GenStep]:
@@ -239,6 +308,11 @@ def generate(body: GenerateRequest, request: Request) -> StreamingResponse:
         if understood["count"] == 0:
             # Nothing switched off is the whole model, written as usual (with the cache).
             ablation = None
+    # The lab's multiply-add limit, before the stream: the person asked for this many
+    # tokens, so too many is refused, saying how many fit (as the microscope does).
+    found = work(adapter, ids, body, ablated=ablation is not None)
+    if found is not None and found["fits"] < body.max_new_tokens:
+        raise _refuse_generation(found, len(ids), body)
 
     def events() -> Iterator[str]:
         try:

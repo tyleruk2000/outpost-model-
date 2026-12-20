@@ -1042,7 +1042,7 @@ Source: Hugging Face Transformers documentation, "Generation strategies"
 
 ### Multiply-accumulate (multiply-accumulates)
 
-Multiply two numbers, then add their product to a running total. Matrix products repeat this operation. The lab estimates how many the two GPT scoring passes need before admitting a comparison. [Counting lesson](concepts/ngram-baseline.md)
+Multiply two numbers, then add their product to a running total. Matrix products repeat this operation. The lab estimates how many the two GPT scoring passes need before admitting a comparison. In the microscope, Runs scoring, the Knowledge lab and generation (`POST /api/generate`), it estimates the multiply-adds (another name for these) a request to its own GPT needs before running it. The first three keep each request within 600 million; generation keeps within 1.2 trillion, sized so the lab's own presets fit with a vocabulary of up to 8,192 tokens. Chat keeps to no such limit. [Counting lesson](concepts/ngram-baseline.md)
 
 ### Named volume
 

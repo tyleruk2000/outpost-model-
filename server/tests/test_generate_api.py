@@ -402,3 +402,108 @@ def test_a_snapshot_step_reports_its_context_too(lab):
     prompt = stream[0]
     assert prompt["window"] == trained["config"]["block_size"]
     assert prompt["total"] == len(prompt["ids"]) and prompt["dropped"] == 0
+
+
+# Generation's multiply-add limit (`generation_limits.py GENERATION_MAX_MACS`, 1.2 trillion),
+# estimated with `generation_macs` as the sampler will run it (owner's decisions of 19 December 2026).
+
+def build_of(lab, run) -> SimpleNamespace:
+    arch = lab.client.post("/api/inspect", json={"run_id": run["id"], "text": "a"}).json()["arch"]
+    return SimpleNamespace(n_layer=arch["n_layer"], n_embd=arch["n_embd"], vocab_size=arch["vocab_size"],
+                           block_size=arch["block_size"], use_mlp=arch["has_mlp"])
+
+
+def never_generate(monkeypatch):
+    def refused(self, ids, **options):
+        pytest.fail("A request over the multiply-add limit reached the model.")
+    monkeypatch.setattr(GPTAdapter, "generate", refused)
+
+
+def test_generation_over_the_multiply_add_limit_is_refused_before_the_model_writes(lab, run, monkeypatch):
+    from modellab.chat import routes
+    from modellab.inspect.model_prompt_forward import generation_macs
+
+    build, length = build_of(lab, run), len(encode(lab, run, PROMPT))
+    monkeypatch.setattr(routes, "GENERATION_MAX_MACS", generation_macs(build, length, 6, use_cache=True))
+    assert len(generate(lab, run, max_new_tokens=6)) == 7
+    never_generate(monkeypatch)
+    response = lab.client.post("/api/generate", json={"run_id": run["id"], "text": PROMPT, "max_new_tokens": 7})
+    assert error_code(response, 413) == "generation_work_limit"
+    error = response.json()["error"]
+    assert "7 new tokens" in error["message"] and f"{length}-token input" in error["message"]
+    assert "multiply-adds" in error["message"] and "at most 6 new tokens" in error["hint"]
+    assert "smaller model" in error["hint"]
+
+
+def test_a_model_larger_than_the_presets_is_refused_before_any_work(lab, run, monkeypatch):
+    """With the real limit: the trained run's checkpoint, reshaped (on PyTorch's "meta"
+    device, so nothing is computed) to 8 layers of width 384, larger than the Medium preset,
+    is refused 500 tokens past its context before the model is asked for anything."""
+    from modellab.chat import routes
+    from modellab.model.gpt import GPT, GPTConfig
+
+    real = routes.load_adapter
+
+    def larger(*args, **kwargs):
+        adapter = real(*args, **kwargs)
+        config = GPTConfig(vocab_size=adapter.model.config.vocab_size, n_layer=8, n_head=2, n_embd=384, block_size=256)
+        with torch.device("meta"):
+            return GPTAdapter(GPT(config), adapter.tokeniser)
+
+    monkeypatch.setattr(routes, "load_adapter", larger)
+    never_generate(monkeypatch)
+    response = lab.client.post("/api/generate", json={"run_id": run["id"], "text": PROMPT * 20, "max_new_tokens": 500,
+                                                       "use_cache": False})
+    assert error_code(response, 413) == "generation_work_limit"
+    error = response.json()["error"]
+    assert error["message"].startswith("Writing 500 new tokens after this ")
+    assert "about 2.1 trillion estimated multiply-adds on this model, more than the lab's limit of 1.2 trillion" in error["message"]
+    assert error["hint"].startswith("Ask for at most ")
+
+
+def test_without_the_cache_the_estimate_is_the_whole_window_each_step(lab, run, monkeypatch):
+    from modellab.chat import routes
+    from modellab.inspect.model_prompt_forward import generation_macs
+
+    build, length = build_of(lab, run), len(encode(lab, run, PROMPT))
+    monkeypatch.setattr(routes, "GENERATION_MAX_MACS", generation_macs(build, length, 6, use_cache=True))
+    body = {"run_id": run["id"], "text": PROMPT, "max_new_tokens": 6}
+    assert error_code(lab.client.post("/api/generate", json={**body, "use_cache": False}), 413) == "generation_work_limit"
+    # Switching parts off writes without the cache too (`GPTAdapter.generate`).
+    ablation = {"components": [{"kind": "head", "layer": 0, "head": 0}], "mode": "zero"}
+    assert error_code(lab.client.post("/api/generate", json={**body, "ablation": ablation}), 413) == "generation_work_limit"
+
+
+def test_chat_is_not_limited_past_the_context_on_a_medium_shaped_model(lab, run, monkeypatch):
+    """Chat keeps no multiply-add limit (owner's decision of 19 December 2026): a reply is a
+    ceiling that ends at its first line break, and a long conversation would otherwise stop
+    working on larger models. A conversation past the context of a Medium-shaped model
+    needs more than the limit for even one token; with the limit set lower than any
+    request needs, the trained run still replies in full, and the first event says
+    nothing of a lowered limit."""
+    from modellab.chat import routes
+    from modellab.inspect.model_prompt_forward import generation_macs
+    from modellab.model.gpt import PRESETS
+
+    medium = SimpleNamespace(**{key: PRESETS["medium"][key] for key in ("n_layer", "n_embd", "block_size")},
+                             vocab_size=300, use_mlp=True)
+    assert generation_macs(medium, medium.block_size + 1, 1, use_cache=True) > 600_000_000  # the old chat limit
+    monkeypatch.setattr(routes, "GENERATION_MAX_MACS", 1)
+    messages = [{"role": "you", "text": "The quick brown fox jumps. " * 4}]
+    stream = ok_stream(chat(lab, run, messages, max_new_tokens=20, temperature=0, inspect_reply=True))
+    first = stream[0]
+    assert first["total"] > first["window"]  # past the context
+    assert not {"output_lowered_from", "estimated_multiply_adds", "max_new_tokens"} & set(first)
+    assert first["generation"]["max_new_tokens"] == 20
+    assert stream[-1]["done"]
+
+
+def test_generation_says_when_not_even_one_token_fits(lab, run, monkeypatch):
+    from modellab.chat import routes
+
+    monkeypatch.setattr(routes, "GENERATION_MAX_MACS", 1)
+    never_generate(monkeypatch)
+    response = lab.client.post("/api/generate", json={"run_id": run["id"], "text": PROMPT, "max_new_tokens": 1})
+    assert error_code(response, 413) == "generation_work_limit"
+    assert response.json()["error"]["hint"].startswith("Not even one new token fits after this input")
+    assert response.json()["error"]["message"].startswith("Writing 1 new token after this ")

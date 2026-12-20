@@ -351,6 +351,21 @@ describe("the reply budget against the context, on the learner's own model", () 
     expect(screen.getByText(/it was reading from “w435w436w437w438w439w440”/)).toBeVisible();
   });
 
+  it("shows the lab's refusal in place when the newest model would pass the generation limit", async () => {
+    const refusal = { code: "generation_work_limit",
+      message: "Writing 500 new tokens after this 40-token input needs about 2.1 trillion estimated multiply-adds on this model, more than the lab's limit of 1.2 trillion.",
+      hint: "Ask for at most 297 new tokens, or use a shorter input or a smaller model." };
+    lab({
+      [`POST /api/runs/${FAKE_RUN.id}/encode`]: { body: { tokens: Array.from({ length: 40 }, (_, id) => ({ id, text: `p${id}` })), unknown: [] } },
+      "POST /api/generate": { status: 413, body: { error: refusal } },
+    });
+    open(`${WRITES}/context-window?step=4`);
+    await predict(/^The reply may be longer/);
+    expect(await screen.findByText(refusal.message)).toBeVisible();
+    expect(screen.getByText(refusal.hint)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+
   it("says the model read the whole text when it still fits its window", async () => {
     lab({
       "/api/runs": { body: [{ ...FAKE_RUN, config: { ...FAKE_RUN.config, block_size: 1024 } }] },
