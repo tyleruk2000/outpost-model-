@@ -1,6 +1,6 @@
 # Current state of the lab
 
-Where Model lab stands on 19 December 2026: what works, what has been measured, what
+Where Model lab stands on 20 December 2026: what works, what has been measured, what
 needs files or programs the lab does not ship with, and what is left. The
 [README](../README.md) describes each screen; the [learning path](learning-path.md)
 orders the ideas.
@@ -306,6 +306,14 @@ On 18 and 19 December three teaching reviews walked screens state by state on a 
 their own and checked the text against the code, each followed by a second agent's
 review (records in the ledger):
 
+- **A work limit on generation.** On the lab's own GPT, `POST /api/generate` (Explore
+  and the lessons) refuses a request over an estimated 1.2 trillion multiply-adds and
+  says how many tokens fit. The limit is sized so every preset can write a full
+  500-token request with a vocabulary of up to 8,192 tokens, so only a model larger
+  than the presets is refused; a Medium run on a character tokeniser with more than
+  8,743 distinct characters is the one exception. Chat, the OpenAI-compatible route
+  and course chat replies keep to no such limit, and other kinds of model are not
+  estimated. The microscope, Runs scoring and the Knowledge lab keep 600 million.
 - **Learning and supporting pages** (learning path, Tiny laboratory, Follow one
   example, Coding laboratory, Guides, Map, Settings, Storage, Downloads, Recorder,
   Fine-tuning): 58 states, 36 met as they were, 9 fixed, 6 findings, 7 not reached. The

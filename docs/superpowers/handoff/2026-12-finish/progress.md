@@ -8,6 +8,53 @@ per ticket or item, corrected in place where a fact was wrong. Evidence is the c
 and, where one exists, a short report next to the work. Earlier hand-over folders are
 history; nothing new is added to them.
 
+## The owner's answers of 19 December 2026, carried out
+
+The owner answered ledger items 12 to 15 below on 19 December and the work was done the
+same day and the next. `main` is at the commit that adds this section.
+
+| Work | Build commits | Second review | Notes |
+|---|---|---|---|
+| "Token" for a tokeniser's unit, everywhere (item 12: "token everywhere") | 525cbaee: 5f0402e3, 3d9d0324, e27ec58a, e8c3d779, dae80b84, 253a2f51 | c51f7505, 40e0265a, 84dfbb26, 890635d5, 8338fe8c, 659ffc13, 41b7c7a1 | About 1,430 lines on screens, in courses, server messages and guides. The glossary, the first course step and the Tokenisers Try it box introduce a token as a piece of text. The review found a dropped style class on the Tiny laboratory's recipe boxes, one ordinary "piece by piece" changed by mistake, and every diagram label in the guides, which the sweep had missed. |
+| README, `docs/CURRENT-STATE.md` and the guide heading "Where the expected next token comes from" | 59728a6a: adfd8a11, 18d1c7db, 0b5e8c2a | none | 54 README lines; every quoted button and heading checked against the source. |
+| Deleting knowledge evidence checks what refers to it (item 13: "check and refuse") | 078333bd: e7e259b0 | 71a76665 | Both agents searched the server and the web app and found nothing outside `knowledge_bases/` that reads a snapshot, search receipt or answer attempt back, so there is nothing to refuse today. Course progress records which snapshot or search passed a step, but nothing reads it back, so it does not block deletion (as for tokenisers and runs). Three guard tests fail if such a reference is added. |
+| A work limit on generation (item 14) | 924a7333: c8f13aa9, e5e999e5, fb7da7db, fcd07aa8; then, on the owner's two further answers, 281b89f9, c36382f6, 7605d85f, 705c435b, 382021c1, 046b51a3, 90ab6f59, e723a8f9, 88279632 | 1401e2ab, 62ff2d45, 0a9f16a9 | See below. |
+
+**The generation limit, as decided.** The owner first answered "yes, same limit". Built
+at 600 million, it cut a Medium run's chat reply and refused any chat past the model's
+context, so the owner chose "limit Generate only"; then, shown that Explore on a Medium
+run could not write one token past about 95 tokens of input, chose to raise the limit
+so the lab's own presets fit. Result: on the lab's own GPT, `POST /api/generate`
+(Explore and the lessons) refuses a request over an estimated 1.2 trillion
+multiply-adds (HTTP 413, `generation_work_limit`), saying how many tokens fit. The
+figure is the Medium preset's worst case (500 new tokens past its 256-token context,
+without the cache, at the tokenisers' vocabulary cap of 8,192: 1,179,648,000,000)
+rounded up; the owner was told "about 900 billion", which was the figure for a small
+vocabulary. One case passes it on a preset: a Medium run on a character tokeniser with
+more than 8,743 distinct characters. The microscope, Runs scoring and the Knowledge lab
+keep 600 million. Chat, `/v1/chat/completions` and course chat replies keep to no limit.
+GPT-2, Qwen and plug-in kinds on `/api/generate` are not estimated. Course 1's
+reply-budget step is unchanged (500 and 100 tokens).
+
+**Not reviewed by a second agent:** the README and current-state row above; the
+reviewers' own fix commits; bb7fef28 (the Knowledge lab's line after a deletion); and
+the coordinator's resolution of one merge conflict in `ChatView.tsx` (the Chat help
+sentence keeps both the limit's reason and the token wording).
+
+**Gates on the owner's Mac, 20 December 2026, at 924a7333:** server 6,773 passed, 38
+skipped (5 minutes 19 seconds); web 2,943 passed in 239 files, typecheck and build
+passed; end to end 192 tests, 182 passed and 10 skipped (9.7 minutes). The examples
+suite was not run: nothing under `examples/` and no source lock changed
+(`scripts/relock.py --check`: every lock unchanged). Two earlier full runs that day
+overlapped with agents' own test runs and with another project's browser tests; their
+failures were timeouts and every one passed when run again alone.
+
+**Still for the owner from this work:** the messages that say "token piece" inside
+source-locked files (`gpt2_contracts.py`, `gpt2_comparison.py`,
+`chat_lesson_contract.py`, `examples/standard_tools/gpt2_product/comparison.py`) need
+the owner's approval and a fresh acceptance to reword; the prose under `exercises/` and
+`examples/` was not swept.
+
 ## Run of 18 and 19 December 2026
 
 One coordinating agent worked through what the ledger and the tickets still listed.
@@ -177,13 +224,13 @@ Items 1 to 8 of the list of 7 December below still stand. Added by this run:
     disk) that this Mac could only stand in for; they stay open.
 11. **Turn on confined writes for the embeddings rerun** (lab-539) after one real rerun
     on a Mac with the MiniLM files.
-12. **"Piece" or "token":** the lab now says "unknown token" everywhere and "token" on
-    Train and Runs; about 1,400 other lines still say "piece". Sweep the rest or keep
-    "piece" as the beginner's word.
-13. **Should deleting knowledge evidence check other features that name it** (it does
-    not, as before)?
-14. **Should the 600-million multiply-add limit also apply to `/api/chat` and
-    `/api/generate`** on the lab's own runs?
+12. **"Piece" or "token":** answered ("token everywhere") and done; see the section
+    above this run's.
+13. **Should deleting knowledge evidence check other features that name it:** answered
+    ("check and refuse") and checked: nothing does; see the section above this run's.
+14. **A work limit on `/api/chat` and `/api/generate`:** answered and done:
+    generation has its own limit of 1.2 trillion, Chat none; see the section above
+    this run's.
 15. **Playwright's pinned browser:** answered on 19 December ("install the pinned
     browser"); build 1243 is installed on the Mac and local end-to-end runs need no
     temporary config. The owner also answered items 12 ("token everywhere"), 13 ("check
