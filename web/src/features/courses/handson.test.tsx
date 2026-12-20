@@ -402,6 +402,15 @@ describe("held-back text and two runs, from the learner's own lab", () => {
     expect(reveal).not.toHaveTextContent("not like for like");
   });
 
+  it("writes the two runs' learning rates as plain decimals, never rounded away to 0 (lab-1tt)", async () => {
+    const slower = { ...older, config: { ...older.config, steps: FAKE_RUN.config.steps, learning_rate: 0.0003 } };
+    lab({ ...two, "/api/runs": { body: [{ ...FAKE_RUN, config: { ...FAKE_RUN.config, learning_rate: 0.00006 } }, slower] }, [`/api/runs/${slower.id}/losses`]: losses(4.2) });
+    open(`${LEARNS}/held-back-text?step=5`);
+    const table = await screen.findByRole("table", { name: "The two runs' settings, the ones that differ first" });
+    const rate = within(table).getAllByRole("row")[1]!;
+    expect(within(rate).getAllByRole("cell").map(cell => cell.textContent)).toEqual(["0.00006", "0.0003"]);
+  });
+
   it("counts every setting that changes training or its measurement, clipping and batch drawing among them", async () => {
     const clipped = { ...older, config: { ...older.config, steps: FAKE_RUN.config.steps, grad_clip: 0.5, sampling: "epochs", eval_iters: 7 } };
     lab({ ...two, "/api/runs": { body: [FAKE_RUN, clipped] }, [`/api/runs/${clipped.id}/losses`]: losses(4.2) });

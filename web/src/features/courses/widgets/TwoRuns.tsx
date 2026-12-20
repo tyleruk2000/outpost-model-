@@ -7,6 +7,7 @@
  */
 import { useQueries, useQuery } from "@tanstack/react-query";
 import type { RunInfo, RunLosses, TokeniserInfo } from "../../../api/types";
+import { formatLearningRate } from "../../../components/format";
 import { LineChart } from "../../../components/LineChart";
 import { ErrorState, Loading } from "../../../components/StateViews";
 import { datasetsQuery } from "../../datasets/queries";
@@ -50,6 +51,7 @@ export function TwoRuns({ runs, show }: { runs: readonly RunInfo[] | undefined; 
     const value = run.config[key];
     if (key === "dataset_id") return datasets.data!.find(item => item.id === value)?.name ?? String(value);
     if (key === "tokeniser_id") { const tok = tokenisers.data!.find(item => item.id === value) as TokeniserInfo | undefined; return tok ? `${TOKENISER_TYPES[tok.type] ?? tok.type}, V ${tok.vocab_size.toLocaleString("en-GB")}` : String(value); }
+    if (key === "learning_rate" && typeof value === "number") return formatLearningRate(value);
     return typeof value === "number" ? value.toLocaleString("en-GB") : String(value ?? "—");
   };
   const rows = [...SETTINGS.filter(([key]) => differ.includes(key)), ...SETTINGS.filter(([key]) => !differ.includes(key))];
