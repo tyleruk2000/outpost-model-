@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes, useLocation } from "react-router";
-import { expect, it } from "vitest";
+import { beforeAll, expect, it } from "vitest";
 import { fakeFetch, type Routes as Replies } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp, testQueryClient } from "../../test/render";
@@ -14,6 +14,16 @@ const saved = (collection: string, id: string) => base + "/" + collection + "/" 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const requestBody = (init?: RequestInit) => JSON.parse(String(init?.body));
 const ollama = { kind: "ollama", model: "qwen:test", digest };
+
+// Saved answers link words to the glossary, which is loaded on demand. Under Vitest its first
+// load transforms and evaluates the glossary in this worker, about 200 ms on a busy Mac on
+// 20 December 2026, and is charged to whichever test is waiting when it settles: several
+// times that on the Mac loaded by several agents on 18 and 19 December, against one-second
+// waits. Loading it once here keeps each test's waits for what the screen itself does (as in
+// MicroscopeScreen.test.tsx).
+beforeAll(async () => {
+  await import("../guides/guideGlossary");
+});
 
 function Address() {
   const location = useLocation();

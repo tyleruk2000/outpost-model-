@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../api/client";
 import type { Download, DownloadHistory, DownloadLists } from "../../api/types";
@@ -37,6 +37,14 @@ function Rows({ downloads, empty, onLeaveGroup }: { downloads: Download[]; empty
 function SetAsideRow({ item, onRemoved }: { item: DownloadLists["set_aside"][number]; onRemoved: () => void }) {
   const [confirm, setConfirm] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  // Keeping the record returns focus to the removal button once it is drawn enabled again and
+  // the question has gone, not on the next frame, which on a slow machine need not come after.
+  const focusAfterKeep = useRef(false);
+  useEffect(() => {
+    if (!focusAfterKeep.current || confirm) return;
+    focusAfterKeep.current = false;
+    trigger.current?.focus();
+  });
   const client = useQueryClient();
   const remove = useMutation({
     mutationFn: () => api.delete(`/api/downloads/set-aside/${encodeURIComponent(item.id)}`),
@@ -51,8 +59,8 @@ function SetAsideRow({ item, onRemoved }: { item: DownloadLists["set_aside"][num
       <p>This removes the set-aside record and its download folder, including any partial file.</p>
       <div className="dl-actions">
         <button type="button" autoFocus data-no-explain="disclosure" className="button" disabled={remove.isPending} onClick={() => {
+          focusAfterKeep.current = true;
           setConfirm(false);
-          requestAnimationFrame(() => trigger.current?.focus());
         }}>Keep record</button>
         <Explained action="downloads.set_aside.remove">
           {control => <button type="button" className="button" {...control} disabled={remove.isPending} onClick={() => remove.mutate()}>Confirm removal</button>}

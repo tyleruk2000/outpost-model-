@@ -4,6 +4,7 @@ import { Route, Routes } from "react-router";
 import { expect, it, vi } from "vitest";
 import { fakeFetch, streamResponse, type Routes as Replies } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
+import { holdFrames } from "../../test/frames";
 import { renderWithApp } from "../../test/render";
 import { Layout } from "../../app/Layout";
 import { eventSources, fakeEventSource } from "../../test/fakes";
@@ -103,6 +104,61 @@ it("keeps focus on the saved-model choice once a deletion has settled", async ()
   await waitFor(() => expect(select).toHaveFocus());
   await new Promise(resolve => setTimeout(resolve, 50));
   expect(select).toHaveFocus();
+});
+// Focus that followed a change by waiting for the next frame raced the change itself on a slow
+// machine (the deletion above). These hold every frame: the focus must move once the change is
+// drawn, and stay there when the late frames run.
+it("gives the export button focus after a retried export succeeds, without waiting for a frame", async () => {
+  let tries = 0;
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  const make = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:export");
+  const frames = holdFrames();
+  try {
+    mount({ [path + "/export"]: () => ++tries === 1 ? { status: 409, body: { error: { code: "busy", message: "Export busy." } } } : { text: "{}" } });
+    await userEvent.click(await screen.findByRole("button", { name: "Export model" }));
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    retry.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByText("Model export is ready.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    await waitFor(() => expect(button("Export model")).toHaveFocus());
+    frames.run();
+    expect(button("Export model")).toHaveFocus();
+  } finally { frames.release(); make.mockRestore(); click.mockRestore(); }
+});
+it("gives the saved-model choice focus once a new fit has opened, without waiting for a frame", async () => {
+  let published = false;
+  const frames = holdFrames();
+  try {
+    mount({ [base]: () => ({ body: { models: published ? [model] : [], limits } }),
+      "POST /api/ngram/fit": { body: { job_id: "new" } },
+      "/api/ngram/jobs/new": () => {
+        published = true;
+        return { body: { state: "completed", stage: "saving", done: 50, total: 50, elapsed_seconds: 0.3, result: { model_id: id } } };
+      },
+    }, "/ngram");
+    await userEvent.click(await screen.findByRole("button", { name: "Fit counts" }));
+    await screen.findByRole("heading", { name: "Birds · trigram" });
+    await waitFor(() => expect(screen.getByLabelText("Saved model")).toHaveFocus());
+    frames.run();
+    expect(screen.getByLabelText("Saved model")).toHaveFocus();
+  } finally { frames.release(); }
+});
+it("gives Continue text focus after Stop, without waiting for a frame", async () => {
+  mount({ ["POST " + path + "/continue"]: () => new Response(new ReadableStream({ start(controller) {
+    controller.enqueue(new TextEncoder().encode('data: {"prompt_ids":[97]}\n\n'));
+  } })) });
+  await userEvent.type(await screen.findByLabelText("Prompt"), "a");
+  await userEvent.click(button("Continue text"));
+  const stop = await screen.findByRole("button", { name: "Stop" });
+  const frames = holdFrames();
+  try {
+    await userEvent.click(stop);
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    await waitFor(() => expect(button("Continue text")).toHaveFocus());
+    frames.run();
+    expect(button("Continue text")).toHaveFocus();
+  } finally { frames.release(); }
 });
 it("looks up an off-chart zero count only when requested, with a retained history and readable arithmetic", async () => {
   const calls: unknown[] = [];

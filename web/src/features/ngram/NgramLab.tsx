@@ -28,6 +28,16 @@ function SavedModel({ entry, limits, onDeleted }: { entry: ModelEntry; limits: L
   const download = useRef<HTMLButtonElement>(null);
   const work = useRef<AbortController | null>(null);
   useEffect(() => () => work.current?.abort(), []);
+  // After a retried export succeeds, the export button takes focus once the error and its
+  // retry button have left the screen, not on the next frame: on a slow machine that frame
+  // could come before the redraw, find focus still on the retry button and leave it there,
+  // to be lost when the button was removed.
+  const focusAfterRetry = useRef(false);
+  useEffect(() => {
+    if (!focusAfterRetry.current || failure) return;
+    focusAfterRetry.current = false;
+    if (document.activeElement === document.body || document.activeElement === null) download.current?.focus();
+  });
   // The shared preview and confirmation (server: the `ngram-model` kind in deletion_kinds.py).
   const deletion = serverDeletion("ngram-model", entry.id);
 
@@ -47,11 +57,9 @@ function SavedModel({ entry, limits, onDeleted }: { entry: ModelEntry; limits: L
       document.body.append(link);
       try { link.click(); } finally { link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000); }
       const retryHadFocus = document.activeElement?.closest('[role="alert"]') != null;
+      focusAfterRetry.current = retryHadFocus;
       setFailure(undefined);
       setNotice("Model export is ready.");
-      if (retryHadFocus) requestAnimationFrame(() => {
-        if (document.activeElement === document.body) download.current?.focus();
-      });
     } catch (error) {
       if (!controller.signal.aborted) setFailure({ error, action });
     } finally { if (!controller.signal.aborted) setBusy(false); }
@@ -117,6 +125,14 @@ export function NgramLab() {
     focusAfterRemoval.current = false;
     picker.current?.focus();
   });
+  // After a fit the choice takes focus once the new model is open, for the same reason: the
+  // fitting form that had focus moves below the open model, and is drawn again there.
+  const focusAfterFit = useRef<string>(undefined);
+  useEffect(() => {
+    if (!focusAfterFit.current || focusAfterFit.current !== modelId) return;
+    focusAfterFit.current = undefined;
+    picker.current?.focus();
+  });
   const removed = () => {
     focusAfterRemoval.current = true;
     select(""); setNotice("Saved model deleted."); void catalogue.refetch();
@@ -124,8 +140,8 @@ export function NgramLab() {
   const saved = async (id: string) => {
     await catalogue.refetch();
     if (!mounted.current || epoch !== selectionEpoch.current) return;
+    focusAfterFit.current = id;
     select(id);
-    requestAnimationFrame(() => picker.current?.focus());
   };
   const open = !!selected && !("error" in selected);
   const fit = data && <FitModel limits={data.limits} onSaved={saved} />;

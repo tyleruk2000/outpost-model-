@@ -1,5 +1,6 @@
 """Verify an optional CPU continuation without using the parent's RNG or prepared writes."""
 import io
+import time
 from contextlib import contextmanager
 from threading import Event
 from zipfile import ZipFile
@@ -155,6 +156,39 @@ def test_child_timeout_preserves_native_files_and_releases_admission(managed_roo
             proof = retention_continue.verify(managed_root, source)
             proof.check()
         assert tree(managed_root) == before
+
+
+def test_a_proof_on_a_busy_machine_is_not_refused_under_test(
+        managed_root, monkeypatch, _continued_training_proofs_tolerate_a_busy_machine):
+    """The lab allows a proof 20 seconds; the tests allow more (conftest.py). The proof's clock
+    jumps 21 seconds once its deadline is set, as a busy machine's slow child start would look
+    to it: under the lab's own limit the proof is refused; under the tests' limit it completes.
+    A fixed jump, not a faster clock, so the second half does not itself depend on load."""
+    import conftest
+    from modellab.training import retention_continue
+
+    lab_limit = _continued_training_proofs_tolerate_a_busy_machine
+    assert lab_limit == 20
+    assert retention_continue.TIMEOUT_SECONDS == conftest.PROOF_TIMEOUT_UNDER_TEST
+
+    def a_busy_start():
+        calls = 0
+
+        def clock():
+            nonlocal calls
+            calls += 1
+            return time.monotonic() + (0 if calls == 1 else 21)
+        return clock
+
+    with stopped_native(managed_root, monkeypatch) as (lab, _, source, _):
+        with lab.app.state.worker._host.active():
+            with monkeypatch.context() as patched:
+                patched.setattr(retention_continue, "TIMEOUT_SECONDS", lab_limit)
+                patched.setattr(retention_continue, "monotonic", a_busy_start())
+                with pytest.raises(LabError):
+                    retention_continue.verify(managed_root, source)
+            monkeypatch.setattr(retention_continue, "monotonic", a_busy_start())
+            retention_continue.verify(managed_root, source)
 
 
 def test_current_tokeniser_must_be_ready_like_native_continue(managed_root, monkeypatch):

@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
 
 // jsdom has no canvas: `getContext` would log "not implemented" for every heatmap.
@@ -13,6 +13,12 @@ HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElemen
 // These answer empty geometry, as a browser does for text that is not laid out.
 Object.defineProperty(Range.prototype, "getClientRects", { configurable: true, value: () => [] });
 Object.defineProperty(Range.prototype, "getBoundingClientRect", { configurable: true, value: () => new DOMRect() });
+
+// Testing Library waits one second by default for what a test expects to appear. On a machine
+// loaded by other work (several test runs at once on the owner's Mac, December 2026) such
+// waits ran past one second, and tests of screens that were right failed (lab-qxy). Two seconds leaves room; a test that waits for something that never comes still
+// fails, a second later. Tests that need longer say so with their own timeout.
+configure({ asyncUtilTimeout: 2000 });
 
 afterEach(() => {
   cleanup();
