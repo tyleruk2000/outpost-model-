@@ -42,6 +42,10 @@ test("opens the bundled public example on demand without model tools", async ({ 
   const narrowest = await report.locator("table").first().evaluate(table =>
     Math.min(...Array.from(table.querySelectorAll("tbody tr"), row => (row.children[1] as HTMLElement).getBoundingClientRect().width)));
   expect(narrowest).toBeGreaterThanOrEqual(160);
+  // On a wide screen the passage column is not held to its narrow-screen width.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect.poll(() => report.locator("table").first().evaluate(table =>
+    Math.max(...Array.from(table.querySelectorAll("tbody tr"), row => (row.children[1] as HTMLElement).getBoundingClientRect().width)))).toBeGreaterThan(320);
   expect(fetched.filter(path => path === endpoint + "/example")).toHaveLength(1);
   expect(fetched).not.toContain(endpoint + "/rerun");
   expect((await (await request.get(endpoint)).json()).revision).toBeNull();
