@@ -172,6 +172,7 @@ async function openPlayback() {
 }
 
 it("plays only recorded phases, pauses on manual selection and keeps the selected exact IDs after browser Back", async () => {
+  const nesting = vi.spyOn(console, "error");
   const net = fakeFetch(routes({ "/api/runs?read_only=true": { body: [run(NEW)] }, "POST /api/chat": playbackReply }));
   const view = await openPlayback();
   expect(view.getByRole("heading", { name: "Read the retained input" })).toBeVisible();
@@ -213,6 +214,9 @@ it("plays only recorded phases, pauses on manual selection and keeps the selecte
   await userEvent.click(screen.getByRole("link", { name: "Open this token in the model microscope" }));
   await userEvent.click(await screen.findByRole("button", { name: "Browser Back" }));
   expect(await screen.findByRole("region", { name: "Reply playback" })).toBeVisible();
+  // A paragraph holds only text and inline elements: a reply's actions carry their help, which
+  // is a paragraph inside a block, so the line that holds them must not be a paragraph.
+  expect(nesting.mock.calls.flat().map(String).filter(text => /descendant of|cannot contain a nested/.test(text))).toEqual([]);
   expect(getChatHandoff()?.key).toBe(key);
   expect(getChatHandoff()?.point.window?.ids).toEqual([9, 195]);
   expect(net.mock.calls.filter(([, init]) => init?.method === "POST").map(([path]) => path)).toEqual(["/api/chat"]);
