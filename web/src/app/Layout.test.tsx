@@ -246,6 +246,27 @@ describe("Layout", () => {
     expect(css).not.toMatch(/\.shell\[data-compact-header="true"\] \.shell__status/);
   });
 
+  it("closes the phone's Device fold when the person moves to another screen, as the menu does", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    fakeFetch({ "/api/system": { body: { ...system, machine: "learning-machine" } }, "/api/runs": { body: [] } });
+    renderWithApp(
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="*" element={<p>Example screen</p>} />
+        </Route>
+      </Routes>,
+      { path: "/learn" },
+    );
+    await screen.findByText("mps");
+    const toggle = within(screen.getByRole("banner")).getByRole("button", { name: "Computer and device" });
+    await userEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    // The device badge inside the fold opens its glossary entry: a new screen.
+    await userEvent.click(screen.getByText("mps").closest("a") as HTMLElement);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(document.getElementById("shell-status")).toHaveAttribute("data-open", "false");
+  });
+
   it("keeps network mode and a server that is not answering in view on a phone, outside the closed fold", async () => {
     fakeFetch({ "/api/system": { body: { ...system, network: true, machine: "learning-machine" } }, "/api/runs": { body: [] } });
     renderWithApp(
