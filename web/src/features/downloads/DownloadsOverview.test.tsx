@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { eventSources, fakeEventSource, fakeFetch, type Routes } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
+import { holdFrames } from "../../test/frames";
 import { renderWithApp } from "../../test/render";
 import { DownloadsOverview } from "./DownloadsOverview";
 
@@ -169,6 +170,24 @@ describe("Downloads and tasks", () => {
     expectEveryControlExplained();
     await user.click(screen.getByRole("button", { name: "Confirm removal" }));
     await waitFor(() => expect(requests.mock.calls.some(([url, init]) => url === "/api/downloads/set-aside/broken" && init?.method === "DELETE")).toBe(true));
+  });
+  it("returns focus to the removal button when the person keeps a set-aside record, without waiting for a frame", async () => {
+    // A focus move that waits for the next frame can race the redraw on a slow machine; this
+    // holds every frame, so focus must return as soon as the question has gone.
+    open({ "/api/downloads": { body: { ...lists, set_aside: [{ id: "broken", reason: "Unrecognised record" }] } } });
+    await screen.findByText("Unrecognised record");
+    const user = userEvent.setup();
+    const opener = screen.getByRole("button", { name: "Remove set-aside record" });
+    await user.click(opener);
+    expect(screen.getByRole("button", { name: "Keep record" })).toHaveFocus();
+    const frames = holdFrames();
+    try {
+      await user.keyboard("{Enter}");
+      expect(screen.queryByRole("group", { name: "Remove broken?" })).toBeNull();
+      await waitFor(() => expect(opener).toHaveFocus());
+      frames.run();
+      expect(opener).toHaveFocus();
+    } finally { frames.release(); }
   });
   it("refreshes the groups on a change of state and reads the board again after a lost connection", async () => {
     let active = true;
