@@ -327,36 +327,36 @@ describe("how much text a window of tokens holds, from the learner's own tokenis
 });
 
 describe("the reply budget against the context, on the learner's own model", () => {
-  /** 10 generation steps after a prompt of `prompt` tokens, each reporting the positions read as the sampler does: at most `window`. */
-  const steps = (prompt: number, window: number, text = (index: number) => `w${index}`) => Array.from({ length: 10 }, (_, index) => {
+  /** 500 generation steps after a prompt of `prompt` tokens, each reporting the positions read as the sampler does: at most `window`. */
+  const steps = (prompt: number, window: number, text = (index: number) => `w${index}`) => Array.from({ length: 500 }, (_, index) => {
     const read = Math.min(window, prompt + index);
     const cached = prompt + index <= window && index > 0;
     return `data: ${JSON.stringify({ index, token: { id: 300 + index, text: text(index) }, candidates: [], ms: 1, cache_used: cached || index === 0,
       computed_positions: cached ? 1 : read, reused_positions: cached ? read - 1 : 0 })}\n\n`;
   }).concat(`data: ${JSON.stringify({ done: true, text: "", total_ms: 500, ablated: false })}\n\n`);
 
-  it("has the model write 10 tokens and counts what it read for its 5th and its 10th", async () => {
+  it("has the model write 500 tokens and counts what it read for its 100th and its 500th", async () => {
     let asked: Record<string, unknown> = {};
     lab({
-      [`POST /api/runs/${FAKE_RUN.id}/encode`]: { body: { tokens: Array.from({ length: 70 }, (_, id) => ({ id, text: `p${id}` })), unknown: [] } },
-      "POST /api/generate": init => { asked = JSON.parse(String(init!.body)); return streamResponse(steps(70, 64)); },
+      [`POST /api/runs/${FAKE_RUN.id}/encode`]: { body: { tokens: Array.from({ length: 40 }, (_, id) => ({ id, text: `p${id}` })), unknown: [] } },
+      "POST /api/generate": init => { asked = JSON.parse(String(init!.body)); return streamResponse(steps(40, 64)); },
     });
     open(`${WRITES}/context-window?step=4`);
     await predict(/^The reply may be longer/);
-    expect(await screen.findByRole("group", { name: "Your prediction matches: writing its 10th token, your model read 64 tokens" })).toBeVisible();
-    expect(asked).toMatchObject({ run_id: FAKE_RUN.id, max_new_tokens: 10, temperature: 0, step: 500 });
-    // 5th token: 70 + 4 = 74 tokens so far, 64 read, 10 no longer fit; 10th: 79, 64, 15.
-    expect(screen.getByText(/For its 5th new token the text so far was 74 tokens: it read the last 64, and the first 10 no longer fitted\./)).toBeVisible();
-    expect(screen.getByText(/For its 10th new token the text so far was 79 tokens: it read the last 64, and the first 15 no longer fitted\./)).toBeVisible();
-    expect(screen.getByText(/it was reading from “p15p16p17p18p19p20”/)).toBeVisible();
+    expect(await screen.findByRole("group", { name: "Your prediction matches: writing its 500th token, your model read 64 tokens" })).toBeVisible();
+    expect(asked).toMatchObject({ run_id: FAKE_RUN.id, max_new_tokens: 500, temperature: 0, step: 500 });
+    // 100th token: 40 + 99 = 139 tokens so far, 64 read, 75 no longer fit; 500th: 539, 64, 475.
+    expect(screen.getByText(/For its 100th new token the text so far was 139 tokens: it read the last 64, and the first 75 no longer fitted\./)).toBeVisible();
+    expect(screen.getByText(/For its 500th new token the text so far was 539 tokens: it read the last 64, and the first 475 no longer fitted\./)).toBeVisible();
+    expect(screen.getByText(/it was reading from “w435w436w437w438w439w440”/)).toBeVisible();
   });
 
-  it("shows the lab's refusal in place when the newest model would pass the multiply-add limit", async () => {
+  it("shows the lab's refusal in place when the newest model would pass the generation limit", async () => {
     const refusal = { code: "generation_work_limit",
-      message: "Writing 10 new tokens after this 70-token input needs about 1,760 million estimated multiply-adds on this model, more than the lab's limit of 600 million.",
-      hint: "Ask for at most 3 new tokens, or use a shorter input or a smaller model." };
+      message: "Writing 500 new tokens after this 40-token input needs about 2.1 trillion estimated multiply-adds on this model, more than the lab's limit of 1.2 trillion.",
+      hint: "Ask for at most 297 new tokens, or use a shorter input or a smaller model." };
     lab({
-      [`POST /api/runs/${FAKE_RUN.id}/encode`]: { body: { tokens: Array.from({ length: 70 }, (_, id) => ({ id, text: `p${id}` })), unknown: [] } },
+      [`POST /api/runs/${FAKE_RUN.id}/encode`]: { body: { tokens: Array.from({ length: 40 }, (_, id) => ({ id, text: `p${id}` })), unknown: [] } },
       "POST /api/generate": { status: 413, body: { error: refusal } },
     });
     open(`${WRITES}/context-window?step=4`);
@@ -373,11 +373,11 @@ describe("the reply budget against the context, on the learner's own model", () 
       "POST /api/generate": () => streamResponse(steps(40, 1024)),
     });
     open(`${WRITES}/context-window?step=4`);
-    await predict(/^The model can read twice as much/);
-    expect(await screen.findByRole("group", { name: "Your prediction does not match: writing its 10th token, your model read 49 tokens" })).toBeVisible();
-    expect(screen.getByText(/For its 5th new token the text so far was 44 tokens: it read all of them\./)).toBeVisible();
-    // It read more for its 10th only because there was more text: never more than its context.
-    expect(screen.getByText("Your model's context, 1,024 tokens, is longer than the text grew here, so nothing fell out of it: it read more for its 10th token only because there was more to read, and it could never read more than 1,024.")).toBeVisible();
+    await predict(/^The model can read five times as much/);
+    expect(await screen.findByRole("group", { name: "Your prediction does not match: writing its 500th token, your model read 539 tokens" })).toBeVisible();
+    expect(screen.getByText(/For its 100th new token the text so far was 139 tokens: it read all of them\./)).toBeVisible();
+    // It read more for its 500th only because there was more text: never more than its context.
+    expect(screen.getByText("Your model's context, 1,024 tokens, is longer than the text grew here, so nothing fell out of it: it read more for its 500th token only because there was more to read, and it could never read more than 1,024.")).toBeVisible();
   });
 
   it("says in words why it does not have a model trained on private data write", async () => {
