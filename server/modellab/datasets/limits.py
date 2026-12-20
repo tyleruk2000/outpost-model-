@@ -1,4 +1,4 @@
-"""How many articles a ZIM source may ask for, defined once (lab-15p).
+"""How many articles a ZIM source may ask for, and how large an upload may be, defined once (lab-15p).
 
 `sources.py ZimSource` checks a request with these, `outpost.py read_zim` checks again
 when the build reads the archive, and `GET /api/limits` reports them under `datasets`,
@@ -9,7 +9,7 @@ dataset imports this.
 
 from dataclasses import dataclass
 
-from modellab.text_limits import ZIM_TITLE, fits
+from modellab.text_limits import PASTED_TEXT, ZIM_TITLE, fits
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,9 @@ class Count:
 ZIM_ARTICLE_COUNT = Count(1, 2000, 100)
 # Exact titles to read, one per line in the form.
 ZIM_TITLE_COUNT = Count(1, 2000)
+# The most one uploaded file may hold (`uploads.py`), the same as pasted text
+# (`sources.MAX_BYTES`); the upload form reads it from `GET /api/limits` (lab-ebu).
+UPLOAD_FILE_BYTES = PASTED_TEXT.bytes
 
 
 # The zero-width non-joiner and joiner (U+200C, U+200D). Persian and other scripts write
@@ -79,4 +82,5 @@ def zim_selection_problem(count: object, prefix: object, titles: object) -> str 
 
 def advertised() -> dict:
     """These limits, as `GET /api/limits` reports them."""
-    return {"zim_article_count": ZIM_ARTICLE_COUNT.advertised(), "zim_title_count": ZIM_TITLE_COUNT.advertised()}
+    return {"zim_article_count": ZIM_ARTICLE_COUNT.advertised(), "zim_title_count": ZIM_TITLE_COUNT.advertised(),
+            "upload_file_bytes": UPLOAD_FILE_BYTES}

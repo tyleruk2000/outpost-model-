@@ -384,6 +384,70 @@ describe("New dataset sources", () => {
     expect(screen.getByText("0 of 50,000,000 bytes")).toBeVisible();
   });
 
+  it("measures pasted text once per change, and not when another field changes (lab-ebu)", async () => {
+    const encode = vi.spyOn(TextEncoder.prototype, "encode");
+    try {
+      const { requests } = open();
+      await choose("text");
+      const pasted = "Café notes. ".repeat(20_000);
+      const measured = () => encode.mock.calls.filter(([text]) => text === pasted).length;
+      fireEvent.change(await screen.findByLabelText("Text"), { target: { value: pasted } });
+      expect(await screen.findByText(`${(pasted.length + 20_000).toLocaleString("en-GB")} of 50,000,000 bytes`)).toBeVisible();
+      expect(measured()).toBe(1);
+      await type("Title", "Notes");
+      expect(measured()).toBe(1);
+      await add();
+      await make();
+      expect(requests).toEqual([{ name: "Collected", sources: [{ type: "text", title: "Notes", text: pasted }] }]);
+      expect(measured()).toBe(1);
+    } finally {
+      encode.mockRestore();
+    }
+  });
+
+  it("refuses a file over the server's upload limit before sending it, and says the limit (lab-ebu)", async () => {
+    const transfers: unknown[] = [];
+    vi.stubGlobal("XMLHttpRequest", class { upload = {}; open() {} setRequestHeader() {} abort() {} send() { transfers.push(this); } });
+    const client = testQueryClient({ limits: false });
+    client.setQueryData(limitsQuery.queryKey, { ...LIMITS, datasets: { ...LIMITS.datasets, upload_file_bytes: 20_000_000 } });
+    open({}, client);
+    await choose("upload");
+    expect(screen.getByText(/Each file can be up to 20 MB\./)).toBeVisible();
+    expect(screen.queryByText(/50 MB/)).not.toBeInTheDocument();
+    const sized = (name: string, size: number) => Object.defineProperty(new File(["a"], name), "size", { value: size });
+    await userEvent.upload(screen.getByLabelText("Choose files"), sized("big.txt", 20_000_001));
+    expect(screen.getByRole("alert")).toHaveTextContent("This file exceeds the 20 MB upload limit.");
+    expect(transfers).toHaveLength(0);
+    await userEvent.upload(screen.getByLabelText("Choose files"), sized("fits.txt", 20_000_000));
+    expect(transfers).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("offers uploads while the upload limit is read, and a retry when it cannot be read (lab-ebu)", async () => {
+    let answer: "wait" | "fail" | "ok" = "wait";
+    let release = () => {};
+    const transfers: unknown[] = [];
+    vi.stubGlobal("XMLHttpRequest", class { upload = {}; open() {} setRequestHeader() {} abort() {} send() { transfers.push(this); } });
+    open({ "/api/limits": () => answer === "wait"
+      ? new Promise(resolve => { release = () => resolve({ status: 500, body: { error: { code: "broken", message: "Limits unavailable", hint: null } } }); })
+      : answer === "fail" ? { status: 500, body: { error: { code: "broken", message: "Limits unavailable", hint: null } } } : { body: LIMITS } },
+    testQueryClient({ limits: false }));
+    await choose("upload");
+    expect(screen.getByText(/Reading the upload limit/)).toBeVisible();
+    // The server checks the size too, so a file can be sent before the figure is known.
+    await userEvent.upload(screen.getByLabelText("Choose files"), new File(["hello"], "one.txt"));
+    expect(transfers).toHaveLength(1);
+    answer = "fail";
+    act(() => release());
+    const failed = (await screen.findAllByText("Limits unavailable")).at(-1)!.closest<HTMLElement>("[role='alert']")!;
+    expect(failed).toBeVisible();
+    expect(screen.getByLabelText("Choose files")).toBeEnabled();
+    answer = "ok";
+    await userEvent.click(within(failed).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/Each file can be up to 50 MB\./)).toBeVisible();
+    vi.unstubAllGlobals();
+  });
+
   it("shows the local public catalogue's licence and confirms a large file before adding", async () => {
     const text = { id: "book", url: "https://example.org/book", title: "Book", licence: "CC0", about: "A novel.",
       bytes: 1_500_000_000, needs_download: true };

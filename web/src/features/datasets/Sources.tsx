@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { type CountLimit, type TextLimit, useLimits } from "../../api/limits";
 import { systemQuery } from "../../api/queries";
@@ -8,7 +8,7 @@ import { ControlHelp, Explained, useExplained } from "../../components/ControlHe
 import { formatCount } from "../../components/format";
 import { describedBy } from "../../components/GenerationSettings";
 import { ErrorState, Loading } from "../../components/StateViews";
-import { TextLimitNote, textLimitProblem } from "../../components/TextLimitNote";
+import { measuredProblem, measureText, TextLimitNote, textLimitProblem } from "../../components/TextLimitNote";
 import { FolderPicker } from "../access/FolderPicker";
 import { OutpostMcpSource } from "./OutpostMcpSource";
 import { HubSource } from "./HubSource";
@@ -162,6 +162,13 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
   const [extensions, setExtensions] = useState<string[]>([]);
   const [selection, setSelection] = useState("article_count");
   const [typed, setTyped] = useState<Typed>({ title: "", text: "", prefix: "", titles: "" });
+  // Pasted text can be 50 MB, and measuring it takes time in proportion (lab-ebu). It is
+  // measured once per change, not when another field changes, and in a deferred render,
+  // so a keystroke shows at once and the count follows.
+  const pastedLimit = limits.data?.text.pasted_text;
+  const pastedText = useDeferredValue(typed.text);
+  const pasted = useMemo(() => kind === "text" && pastedLimit ? measureText(pastedText, pastedLimit) : null,
+    [kind, pastedText, pastedLimit]);
   if (needsMode && system.isPending) return <Loading label="Reading the server mode" />;
   if (needsMode && (system.isError || typeof system.data?.network !== "boolean")) {
     return <ErrorState error={system.error ?? new Error("The server did not report its network mode.")} retry={() => void system.refetch()} />;
@@ -177,7 +184,7 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
   const titles = titleLines(typed.titles);
   const problems = {
     title: textLimits ? textLimitProblem(typed.title.trim(), textLimits.pasted_title) : null,
-    text: textLimits ? textLimitProblem(typed.text, textLimits.pasted_text) : null,
+    text: pasted && pastedLimit ? measuredProblem(pasted, pastedLimit) : null,
     prefix: textLimits ? textLimitProblem(typed.prefix.trim(), textLimits.zim_title) : null,
     titles: textLimits && zimTitles ? titlesProblem(titles, zimTitles, textLimits.zim_title) : null,
   };
@@ -196,6 +203,11 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
     // Over a server limit: the note under the field says by how much; add nothing.
     const invalid = event.currentTarget.querySelector<HTMLElement>("[aria-invalid='true']");
     if (invalid) { invalid.focus(); return; }
+    // Text changed since its deferred count: measure what will be sent before adding it.
+    if (kind === "text" && pastedLimit && pastedText !== typed.text && textLimitProblem(typed.text, pastedLimit)) {
+      event.currentTarget.querySelector<HTMLElement>("textarea[name='text']")?.focus();
+      return;
+    }
     switch (kind) {
       case "folder":
         onAdd({ type: kind, path, ...(field("location_id") ? { location_id: field("location_id"),
@@ -242,8 +254,8 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
       <Explained id="datasets.source.text">
         {control => <div className="field"><span className="field__label"><label htmlFor={pastedTextId}>Text</label> (required)</span>
           <textarea {...control} id={pastedTextId} className="field__input" name="text" rows={5} required {...typing("text")}
-            aria-invalid={problems.text !== null || undefined} aria-describedby={describedBy(control, textLimits && limitIds.text)} />
-          {textLimits && <TextLimitNote id={limitIds.text} text={typed.text} limit={textLimits.pasted_text} />}</div>}
+            aria-invalid={problems.text !== null || undefined} aria-describedby={describedBy(control, pastedLimit && limitIds.text)} />
+          {pastedLimit && pasted && <TextLimitNote id={limitIds.text} measured={pasted} limit={pastedLimit} />}</div>}
       </Explained>
     </>}
     {kind === "site" && <>

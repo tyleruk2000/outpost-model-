@@ -92,6 +92,21 @@ def test_the_training_lesson_prompt_limit_is_the_shared_one():
     assert text_limits.advertised()["training_lesson_prompt"] == {"bytes": 1024, "characters": None}
 
 
+def test_the_upload_route_enforces_the_advertised_file_limit(lab, monkeypatch):
+    """`UploadSources.tsx` reads the figure from here, so it does not write "50 MB" (lab-ebu)."""
+    from modellab.datasets import limits as dataset_limits
+    from modellab.datasets import sources, uploads
+    advertised = lab.client.get("/api/limits").json()["datasets"]["upload_file_bytes"]
+    assert advertised == dataset_limits.UPLOAD_FILE_BYTES == sources.MAX_BYTES == 50_000_000
+    monkeypatch.setattr(uploads, "UPLOAD_FILE_BYTES", 1_000_000)
+    sent = lab.client.post("/api/uploads", files={"file": ("a.txt", b"a" * 1_000_000, "text/plain")})
+    assert sent.status_code == 200
+    refused = lab.client.post("/api/uploads", files={"file": ("b.txt", b"a" * 1_000_001, "text/plain")})
+    assert refused.status_code == 413
+    assert refused.json()["error"]["code"] == "upload_too_large"
+    assert "limit of 1 MB" in refused.json()["error"]["message"]
+
+
 def test_pasted_text_and_its_title_have_advertised_limits(lab):
     from modellab.datasets import sources
     advertised = lab.client.get("/api/limits").json()["text"]
@@ -114,6 +129,7 @@ def test_zim_titles_and_counts_are_defined_once_and_advertised(lab):
     assert body["datasets"] == {
         "zim_article_count": {"minimum": 1, "maximum": 2000, "suggested": 100},
         "zim_title_count": {"minimum": 1, "maximum": 2000, "suggested": None},
+        "upload_file_bytes": 50_000_000,
     }
     assert outpost.MAX_ARTICLES == dataset_limits.ZIM_ARTICLE_COUNT.maximum
     longest = text_limits.ZIM_TITLE.characters
