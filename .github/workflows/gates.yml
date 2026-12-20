@@ -108,3 +108,11 @@ jobs:
         run: pnpm --dir e2e exec playwright install --with-deps chromium
       - name: Run the end-to-end suite
         run: pnpm --dir e2e exec playwright test --trace off
+      # MODELLAB_E2E_RETENTION=1 makes e2e/serve.mjs enrol the suite's temporary data folder,
+      # which turns on saved-file removal and protection for every spec sharing that server.
+      # So the saved-file limit spec runs on its own here, with a fresh server and folder,
+      # and the suite above keeps testing an unenrolled lab, as the owner's is.
+      - name: Run the saved-file limit spec on its own enrolled temporary data folder
+        env:
+          MODELLAB_E2E_RETENTION: "1"
+        run: pnpm --dir e2e exec playwright test checkpoint-retention-preview.spec.ts --trace off

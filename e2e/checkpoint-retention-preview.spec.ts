@@ -5,6 +5,9 @@ import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { widenText } from "./widen-text";
 
+// The variable makes serve.mjs enrol the suite's temporary data folder, which changes the lab for
+// every spec on that server; so this spec runs in its own step (.github/workflows/gates.yml):
+// MODELLAB_E2E_RETENTION=1 pnpm --dir e2e exec playwright test checkpoint-retention-preview.spec.ts --trace off
 test.skip(process.env.MODELLAB_E2E_RETENTION !== "1", "Requires the disposable managed browser lab");
 
 async function savedRun(request: APIRequestContext) {
@@ -104,10 +107,24 @@ test("protects verified saves from two tabs, previews actual sizes, then removes
   const total = size("checkpoint", 0) + size("checkpoint", 3) + size("snapshot", 1) + size("snapshot", 2);
   await expect(preview.getByText(`${total.toLocaleString("en-GB")} bytes measured in 4 saved files.`)).toBeVisible();
   await expect(preview.getByText(/Protected by a browser tab/).first()).toBeVisible();
-  await preview.getByRole("textbox", { name: "Proposed limit in bytes", exact: true }).fill("1");
+  const field = preview.getByRole("textbox", { name: "Proposed limit in bytes", exact: true });
+  // A limit that cannot be used says why, read with the field.
+  await field.fill("1,000,000");
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(field).toHaveAccessibleDescription(/Type a whole number of bytes above zero, in digits only/);
+  await expect(preview.getByRole("button", { name: "Preview this limit", exact: true })).toBeDisabled();
+  await field.fill("1");
+  await expect(field).not.toHaveAttribute("aria-invalid");
   await preview.getByRole("button", { name: "Preview this limit", exact: true }).press("Enter");
   await expect(preview.getByRole("img", { name: /Snapshot at step 1, [0-9,]+ bytes, remove/ })).toBeVisible();
   await expect.poll(() => second.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  // At 390 px each saved file is one block: the table does not scroll sideways and every reason is on screen.
+  const table = preview.getByRole("region", { name: "Saved files", exact: true });
+  expect(await table.evaluate(box => box.scrollWidth <= box.clientWidth + 1)).toBe(true);
+  for (const why of await table.locator("td[data-label='Why']").all()) {
+    const edge = await why.boundingBox();
+    expect(edge!.x + edge!.width).toBeLessThanOrEqual(390);
+  }
   await preview.screenshot({ path: info.outputPath("saved-file-preview.png") });
   expect(existsSync(join(directory, "checkpoint-retention.json"))).toBe(false);
   expect(size("snapshot", 1) + size("snapshot", 2) + size("checkpoint", 0) + size("checkpoint", 3)).toBe(total);
@@ -124,6 +141,10 @@ test("protects verified saves from two tabs, previews actual sizes, then removes
   const expectedBytes = snapshots.reduce((sum, step) => sum + size("snapshot", step), 0);
   await preview.getByRole("button", { name: "Confirm and apply", exact: true }).press("Enter");
   await expect(preview.getByRole("heading", { name: `Removed ${snapshots.length} ${snapshots.length === 1 ? "file" : "files"}, ${expectedBytes.toLocaleString("en-GB")} bytes` })).toBeFocused();
+  // The result lists the removed files in the same step order as the question.
+  const removedHeading = `Removed ${snapshots.length} ${snapshots.length === 1 ? "file" : "files"}, ${expectedBytes.toLocaleString("en-GB")} bytes`;
+  const listed = await preview.getByRole("group", { name: removedHeading }).getByRole("listitem").allTextContents();
+  expect(listed.map(text => text.split(" · ")[0])).toEqual(named.map(text => text.split(" · ")[0]));
   // Exactly the named files are gone; the full checkpoints are untouched.
   for (const step of snapshots) expect(existsSync(join(directory, "snapshots", `step_${step}.pt`))).toBe(false);
   expect(existsSync(join(directory, "checkpoints", "step_0.pt")) && existsSync(join(directory, "checkpoints", "step_3.pt"))).toBe(true);
