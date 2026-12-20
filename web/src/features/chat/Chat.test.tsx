@@ -300,7 +300,10 @@ it("mounts the retained ID table only when opened and pages the exact rows of a 
 
 async function say(text: string) {
   const input = await screen.findByRole("textbox", { name: "Your message" });
-  await userEvent.type(input, text);
+  // Pasted, not typed: typing redrew the whole conversation once per character, about a second
+  // of each test's five on a busy Mac, and the first test ran out of time under load.
+  await userEvent.click(input);
+  await userEvent.paste(text);
   await userEvent.click(screen.getByRole("button", { name: "Send" }));
 }
 
@@ -1586,11 +1589,14 @@ it("keeps the server's last full UTF-8 decode after Stop and in the saved decisi
   try {
     renderAt(`/chat?run=${NEW}`);
     await say("Save the space");
-    await act(async () => {
-      stream.send(experimentPrompt(request!));
-      stream.send({ ...firstDecision("�", 195), reply_prefix: "�" });
-      stream.send({ ...step(1, "�", 169), reply_prefix: "é " });
-    });
+    // Stop keeps only what the page has read from the stream. Sending is not reading, so wait
+    // until the page shows the second step's decode before pressing Stop, rather than counting
+    // on the reads finishing within the same turn.
+    await waitFor(() => expect(request).toBeDefined());
+    stream.send(experimentPrompt(request!));
+    stream.send({ ...firstDecision("�", 195), reply_prefix: "�" });
+    stream.send({ ...step(1, "�", 169), reply_prefix: "é " });
+    expect(await screen.findByText("é", { selector: "p.chat-turn__text" })).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(liveRegion()).toHaveTextContent("Model (incomplete): é"));
     await userEvent.click(screen.getByRole("button", { name: "Explain this reply" }));
@@ -1598,6 +1604,9 @@ it("keeps the server's last full UTF-8 decode after Stop and in the saved decisi
     expect(within(region).getByLabelText("Exact reply text").textContent).toBe("é ");
     await userEvent.click(within(region).getByRole("button", { name: "Open this token in Explore" }));
     expect(getChatHandoff()?.point).toMatchObject({ replyText: "é ", canonicalPrefix: true });
+    // Opening a point is two navigations, the second after the first has settled
+    // (useOpenChatReceipt.ts); under load the click returned before the second, so wait for it.
+    expect(await screen.findByText("Explore opened")).toBeVisible();
     const address = new URL(screen.getByTestId("chat-location").textContent!, "http://localhost");
     expect(address.pathname).toBe("/explore");
     expect(address.searchParams.get("reply")).toBe(getChatHandoff()?.key);
