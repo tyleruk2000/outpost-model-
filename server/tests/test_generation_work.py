@@ -137,3 +137,14 @@ def test_an_amount_is_rounded_up_and_never_says_a_thousand_of_a_unit(count, said
     from modellab.chat.routes import _amount
 
     assert _amount(count) == said
+
+
+def test_a_character_tokeniser_fits_the_medium_preset_up_to_8743_distinct_characters():
+    """A character tokeniser has no cap: its vocabulary is its distinct characters plus the
+    unknown token. The Medium preset's full request at its worst fits up to 8,743 of them
+    (a vocabulary of 8,744); a text with more is the one way a preset can pass the limit,
+    as `docs/chat-and-generation.md` says."""
+    assert CharTokeniser([chr(0x4E00 + n) for n in range(8_743)]).vocab_size == 8_744
+    assert _worst(_preset("medium", 8_744)) <= GENERATION_MAX_MACS < _worst(_preset("medium", 8_745))
+    docs = (Path(__file__).resolve().parents[2] / "docs/chat-and-generation.md").read_text()
+    assert "8,743 distinct characters" in docs

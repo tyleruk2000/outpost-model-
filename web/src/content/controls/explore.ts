@@ -401,7 +401,7 @@ export const exploreControls = {
   "explore.step.next": {
     kind: "action",
     label: "Next token",
-    does: "Asks the server to write one more token with the temperature, top-k and seed above (and any parts switched off), showing its candidates. Generation on the lab's own GPT keeps to an estimated 1.2 trillion multiply-adds a request, a limit sized so the lab's own presets can always write a full request; the server refuses a request over it before the model writes, saying how many tokens fit.",
+    does: "Asks the server to write one more token with the temperature, top-k and seed above (and any parts switched off), showing its candidates. Generation on the lab's own GPT keeps to an estimated 1.2 trillion multiply-adds a request, a limit sized so the lab's own presets can write a full request with a vocabulary of up to 8,192 tokens; the server refuses a request over it before the model writes, saying how many tokens fit.",
     undo: "Start again drops everything written; nothing is saved to the run.",
     connectsOut: false,
     source: "web/src/features/explore/StepThrough.tsx; server/modellab/chat/routes.py generate, work; server/modellab/generation_limits.py GENERATION_MAX_MACS; server/modellab/model/sampling.py generate",
@@ -409,7 +409,7 @@ export const exploreControls = {
   "explore.step.run": {
     kind: "action",
     label: "Run 20",
-    does: "Asks the server to write the next 20 tokens with the same settings, one step after another. Generation on the lab's own GPT keeps to an estimated 1.2 trillion multiply-adds a request, a limit sized so the lab's own presets can always write a full request; the server refuses a request over it before the model writes, saying how many tokens fit.",
+    does: "Asks the server to write the next 20 tokens with the same settings, one step after another. Generation on the lab's own GPT keeps to an estimated 1.2 trillion multiply-adds a request, a limit sized so the lab's own presets can write a full request with a vocabulary of up to 8,192 tokens; the server refuses a request over it before the model writes, saying how many tokens fit.",
     undo: "Stop ends it part-way; Start again drops everything written.",
     connectsOut: false,
     source: "web/src/features/explore/StepThrough.tsx (RUN_LENGTH); server/modellab/chat/routes.py generate, work; server/modellab/generation_limits.py GENERATION_MAX_MACS; server/modellab/model/sampling.py generate",
@@ -461,7 +461,7 @@ export const exploreControls = {
     down: "A shorter race, quicker to run.",
     defaultValue: "20",
     defaultWhy: NO_REASON,
-    range: "1 to 500, the server's limit for one request (server/modellab/generation_limits.py GPT_LIMITS, read from GET /api/limits). A value outside, or an empty field, stays in the field with a message, and the race waits until it is corrected. Each lap is also refused when it would need more than an estimated 1.2 trillion multiply-adds, a limit sized so the lab's own presets can always write 500 tokens; only a larger model passes it, the lap without the cache first, and the message says how many tokens fit.",
+    range: "1 to 500, the server's limit for one request (server/modellab/generation_limits.py GPT_LIMITS, read from GET /api/limits). A value outside, or an empty field, stays in the field with a message, and the race waits until it is corrected. Each lap is also refused when it would need more than an estimated 1.2 trillion multiply-adds, a limit sized so the lab's own presets can write 500 tokens with a vocabulary of up to 8,192 tokens; a larger model can pass it, the lap without the cache at a shorter length than the lap with it, and the message says how many tokens fit.",
     term: "Reply budget",
     notMeasured: "A length, not a measurement. The race measures each step's time on this computer.",
     source: "web/src/features/explore/InferenceView.tsx Race; server/modellab/chat/routes.py generate, work; server/modellab/generation_limits.py GENERATION_MAX_MACS",

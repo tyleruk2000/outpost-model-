@@ -122,12 +122,12 @@ GPT_LIMITS = GenerationLimits(
 
 # The most estimated multiply-adds one generation request (`POST /api/generate`) may need
 # on the lab's own GPT (`chat/routes.py work`), estimated with `inspect/model_prompt_forward.py
-# generation_macs`. Sized so every preset (`model/gpt.py PRESETS`) can always write a full
-# request (owner's decision of 19 December 2026), and only a model larger than the presets
-# is refused. The worst case is the Medium preset (6 layers, width 288, context 256) at the
-# largest documented vocabulary (8,192 tokens, the cap of the byte-pair and whole-word
-# tokenisers; a character tokeniser's vocabulary is its distinct characters, covered up to
-# 8,744): 500 tokens (`GPT_LIMITS.max_new_tokens`) after an input past the context without
+# generation_macs`. Sized so every preset (`model/gpt.py PRESETS`) can write a full request
+# (owner's decision of 19 December 2026), and a model larger than the presets is refused.
+# The worst case is the Medium preset (6 layers, width 288, context 256) at the largest
+# capped vocabulary (8,192 tokens, the cap of the byte-pair and whole-word tokenisers; a
+# character tokeniser has no cap: its vocabulary is its distinct characters plus the unknown
+# token, and Medium fits up to 8,743 characters, a vocabulary of 8,744): 500 tokens (`GPT_LIMITS.max_new_tokens`) after an input past the context without
 # the cache, so every step runs the whole 256-token window:
 # 500 * (6 * (12 * 256 * 288**2 + 2 * 256**2 * 288) + 256 * 288 * 8192) = 1,179,648,000,000.
 # Rounded up to 1.2 trillion. Separate from the 600 million (`inspect/model_prompt_types.py

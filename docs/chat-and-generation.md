@@ -43,12 +43,15 @@ reply and the other controls how much goes into each prediction.
 
 On the lab's own GPT, `POST /api/generate` (Explore and the lessons that have a model
 write) keeps to a second limit: one request may need at most **1.2 trillion estimated
-multiply-adds**. The limit is sized so every one of the lab's presets can always write a
-full request: the worst case is the Medium preset at an 8,192-token vocabulary writing
-500 tokens with every step over its whole 256-token window, about 1.18 trillion
-(`server/modellab/generation_limits.py` `GENERATION_MAX_MACS`). So it stops only a model
-larger than the presets. It is not the 600 million the microscope, Runs scoring and the
-Knowledge lab keep to. The server estimates a request before the model writes anything,
+multiply-adds**. The limit is sized so every one of the lab's presets can write a
+full request with a vocabulary of up to 8,192 tokens, the cap of the byte-pair and
+whole-word tokenisers: the worst case is the Medium preset at 8,192 tokens writing 500
+tokens with every step over its whole 256-token window, about 1.18 trillion
+(`server/modellab/generation_limits.py` `GENERATION_MAX_MACS`). So it stops a model
+larger than the presets. A preset can pass it in one case: a character tokeniser has no
+cap, and with more than 8,743 distinct characters (a vocabulary of more than 8,744, with
+the unknown token), Medium's full request past its context needs more. It is not the 600
+million the microscope, Runs scoring and the Knowledge lab keep to. The server estimates a request before the model writes anything,
 step by step as the sampler will run it (`server/modellab/inspect/model_prompt_forward.py`
 `step_macs`): while the text fits the context and the key-value cache is on, a step runs
 only its new token; without the cache, with parts switched off, or once the text is
