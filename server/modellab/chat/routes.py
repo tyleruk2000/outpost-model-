@@ -14,7 +14,7 @@ Everything that can be wrong with a request is checked before the stream starts,
 it is refused as an ordinary error. Something that goes wrong while the model is
 writing ends the stream with an `{"error": {...}}` event instead.
 
-On the lab's own GPT generation keeps to a limit of 1.2 trillion estimated multiply-adds
+On the lab's own GPT, generation keeps to a limit of 1.2 trillion estimated multiply-adds
 a request (`GENERATION_MAX_MACS`, sized so every preset can write a full request; the
 microscope, Runs scoring and the Knowledge lab keep to 600 million), estimated before the
 stream as the sampler will run it (`work`), and refuses a request over it with
@@ -200,11 +200,18 @@ def work(adapter: GeneratingAdapter, ids: list[int], options: GenerateOptions, a
 
 
 def _amount(count: int) -> str:
-    """`count` in words a person can read, rounded up: "640 million", "1.2 trillion"."""
-    if count < 1_000_000_000:
-        return f"{-(-count // 1_000_000):,} million"
-    unit, name = (1_000_000_000_000, "trillion") if count >= 1_000_000_000_000 else (1_000_000_000, "billion")
-    tenths = -(-count * 10 // unit)
+    """`count` in words a person can read, rounded up: "640 million", "1.2 trillion".
+
+    Rounded up, so an estimate over the limit never reads as the limit itself. A count
+    that rounds up to a thousand of one unit is said in the next ("1 trillion", not
+    "1,000 billion")."""
+    millions = -(-count // 1_000_000)
+    if millions < 1_000:
+        return f"{millions:,} million"
+    for unit, name in ((1_000_000_000, "billion"), (1_000_000_000_000, "trillion")):
+        tenths = -(-count * 10 // unit)
+        if tenths < 10_000 or name == "trillion":
+            break
     return f"{tenths // 10:,}{'' if tenths % 10 == 0 else f'.{tenths % 10}'} {name}"
 
 

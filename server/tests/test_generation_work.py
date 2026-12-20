@@ -118,3 +118,22 @@ def test_the_cache_is_cheaper_only_while_the_text_fits_the_context():
     # Past the context the sampler recomputes the whole window, cache or not.
     assert generation_macs(build, 80, 10, use_cache=True) == generation_macs(build, 80, 10, use_cache=False)
     assert generation_macs(build, 10, 10, use_cache=True) < generation_macs(build, 10, 10, use_cache=False)
+
+
+@pytest.mark.parametrize(("count", "said"), [
+    (640_000_000, "640 million"),
+    (999_999_999, "1 billion"),  # rounded up to a thousand million, said in the next unit
+    (1_000_000_000, "1 billion"),
+    (1_450_000_000, "1.5 billion"),
+    (999_950_000_000, "1 trillion"),
+    (999_999_999_999, "1 trillion"),
+    (1_000_000_000_000, "1 trillion"),
+    (1_179_648_000_000, "1.2 trillion"),
+    (1_200_000_000_000, "1.2 trillion"),
+    (2_013_000_000_000, "2.1 trillion"),
+    (12_345_600_000_000_000, "12,345.6 trillion"),
+])
+def test_an_amount_is_rounded_up_and_never_says_a_thousand_of_a_unit(count, said):
+    from modellab.chat.routes import _amount
+
+    assert _amount(count) == said
