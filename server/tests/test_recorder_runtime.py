@@ -320,6 +320,79 @@ def test_prepare_builds_only_archived_files_and_preserves_checkout(tmp_path, mon
         rt.prepare(["outpost"])
 
 
+def test_prepare_names_the_missing_outpost_checkout_in_plain_words(tmp_path, monkeypatch):
+    # Seen in a browser on 20 December 2026: without this, the screen showed git's own
+    # "fatal: cannot change to ..." line.
+    source = tmp_path / "no-outpost-here"
+    rt = runtime(tmp_path, outpost_source=source)
+    monkeypatch.setattr(rt, "_endpoint", lambda: "unix:///fixture")
+    with pytest.raises(ValueError) as caught:
+        rt.prepare()
+    message = str(caught.value)
+    assert message.startswith("Prepare needs a copy of Outpost's source code")
+    assert str(source) in message and "fatal" not in message
+    assert not (rt.state / "images.json").exists()
+
+
+def test_prepare_names_the_missing_helper_base_image_and_does_not_fetch_it(tmp_path, monkeypatch):
+    from modellab.recorder.runtime import RuntimeFailure
+
+    # Checked before Outpost is built: a missing base costs no build and no download.
+    rt = runtime(tmp_path, outpost_source=tmp_path)
+    monkeypatch.setattr(rt, "_endpoint", lambda: "unix:///fixture")
+    monkeypatch.setattr("modellab.recorder.runtime._run", lambda *a, **k: pytest.fail("nothing is archived or built"))
+    def inspect(endpoint, kind, name, optional=False):
+        if optional:
+            return None
+        raise RuntimeFailure("Error: No such image: " + name)
+    monkeypatch.setattr(rt, "_inspect", inspect)
+    monkeypatch.setattr(rt, "_build", lambda *a: pytest.fail("nothing is built without the base image"))
+    with pytest.raises(RuntimeFailure) as caught:
+        rt.prepare()
+    message = str(caught.value)
+    assert message.startswith("Docker does not have the image ghcr.io/astral-sh/uv:python3.13-bookworm-slim")
+    assert "docker pull ghcr.io/astral-sh/uv:python3.13-bookworm-slim" in message
+    assert "Prepare does not download it" in message
+
+
+def test_start_names_a_missing_ollama_image_in_plain_words_and_starts_nothing(tmp_path, monkeypatch):
+    # Seen in a browser on 20 December 2026: Start showed Docker's "No such image: ollama/ollama:latest".
+    import json
+    from modellab.recorder.runtime import RuntimeFailure
+
+    models = tmp_path / "models"
+    (models / "blobs").mkdir(parents=True)
+    (models / "manifests").mkdir()
+    captures = tmp_path / "captures"
+    captures.mkdir()
+    rt = runtime(tmp_path, capture_root=captures, model_root=models)
+    rt.state.mkdir(mode=0o700)
+    ids = {"outpost": "sha256:" + "1"*64, "helper": "sha256:" + "2"*64}
+    (rt.state / "images.json").write_text(json.dumps(
+        {"endpoint": "unix:///fixture", "revision": rt.revision, "archive_sha256": "a"*64, **ids}))
+    monkeypatch.setattr(rt, "_endpoint", lambda: "unix:///fixture")
+    def inspect(endpoint, kind, name, optional=False):
+        for role, image in ids.items():
+            if name == image:
+                labels = {"io.modellab.recorder.role": role, "org.opencontainers.image.revision": rt.revision,
+                          "io.modellab.recorder.archive-sha256": "a"*64}
+                return {"Id": image, "Config": {"Labels": labels}}
+        if optional:
+            return None
+        raise RuntimeFailure("Error response from daemon: No such image: " + name)
+    monkeypatch.setattr(rt, "_inspect", inspect)
+    monkeypatch.setattr(rt, "_docker", lambda *a, **k: pytest.fail("nothing is started"))
+    with pytest.raises(RuntimeFailure) as caught:
+        rt.start("demo", "qwen3:0.6b", captures, models)
+    message = str(caught.value)
+    assert message.startswith("Docker does not have the Ollama image Start runs (ollama/ollama:latest)")
+    # The download button's label depends on what is installed, so both labels it can show are named.
+    assert "Start never downloads it" in message and "under Get a local model" in message
+    for label in ("Download Qwen3 0.6B and Ollama", "Check or restore Qwen3 and Ollama", "Retry model download"):
+        assert label in message
+    assert not (rt.state / "active.json").exists()
+
+
 def test_prepare_does_not_overwrite_verified_receipt_if_image_is_missing(tmp_path, monkeypatch):
     from modellab.recorder.runtime import RuntimeFailure
 

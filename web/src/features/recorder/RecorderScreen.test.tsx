@@ -42,6 +42,39 @@ it("only reads on entry, explains missing images, and submits Prepare only when 
   await userEvent.click(screen.getByRole("button", { name: "Prepare" }));
   expect(requests.mock.calls.some(([url, init]) => url === root + "/prepare" && init?.method === "POST")).toBe(true);
 });
+it("moves keyboard focus to the operation's status when the pressed button becomes disabled", async () => {
+  // Seen in a browser on 20 December 2026: after Prepare, focus fell to the page body.
+  const running = { ...op, kind: "prepare", session_id: null, turn_id: null };
+  let prepared = false;
+  open({ [root]: () => ({ body: prepared ? { ...status, operation: running } : status }),
+    [`POST ${root}/prepare`]: () => { prepared = true; return { body: { operation: running } }; } });
+  const prepare = await screen.findByRole("button", { name: "Prepare" });
+  prepare.focus();
+  await userEvent.keyboard("{Enter}");
+  await waitFor(() => expect(document.activeElement).toHaveTextContent(/^Preparing images · running/));
+  expect(prepare).toBeDisabled();
+});
+it("says while Prepare runs what it builds, where it can connect, and that it cannot be stopped here", async () => {
+  // Seen in a browser on 20 December 2026: a running Prepare showed only "Preparing images · running".
+  open({ [root]: { body: { ...status, operation: { ...op, kind: "prepare", session_id: null, turn_id: null } } } });
+  const line = await screen.findByText(/^Prepare builds the Outpost image/);
+  expect(line).toHaveTextContent("Docker Hub, the npm registry, GitHub and Hugging Face");
+  // A repeat Prepare reuses an Outpost image that matches the pinned commit (runtime.py prepare).
+  expect(line).toHaveTextContent("unless Docker already has one built from the pinned commit");
+  expect(line).toHaveTextContent("no progress bar");
+  expect(line).toHaveTextContent("cannot be stopped from the lab");
+  expect(line).toHaveTextContent("20 minutes");
+  expect(screen.getByRole("button", { name: "Stop setup" })).toBeDisabled();
+});
+it("names every place building the Outpost image can connect to in Prepare's help", async () => {
+  open({ [root]: { body: status } });
+  await userEvent.click(await screen.findByRole("button", { name: "Help with Prepare" }));
+  const help = screen.getByRole("region", { name: "About Prepare" });
+  for (const place of ["Docker Hub", "docker/dockerfile:1", "node:26-bookworm-slim", "npm registry", "codeload.github.com",
+    "huggingface.co and the file storage it sends downloads to", "all-MiniLM-L6-v2", "ghcr.io/astral-sh/uv:python3.13-bookworm-slim"]) {
+    expect(help).toHaveTextContent(place);
+  }
+});
 it("puts setup before the visible architecture diagram and keeps the separate-library scope in view", async () => {
   const requests = open({ [root]: { body: status } });
   const prepare = await screen.findByRole("button", { name: "Prepare" });
