@@ -34,6 +34,35 @@ ZIM_ARTICLE_COUNT = Count(1, 2000, 100)
 ZIM_TITLE_COUNT = Count(1, 2000)
 
 
+# The zero-width non-joiner and joiner (U+200C, U+200D). Persian and other scripts write
+# words with them, and emoji sequences such as a family are joined by them. Python's
+# `str.isprintable` refuses them, as it refuses every format character (lab-5dj).
+_JOINERS = frozenset("‌‍")
+
+
+def _visible(character: str) -> bool:
+    return character.isprintable() and not character.isspace()
+
+
+def readable_title(text: str, *, prefix: bool = False) -> bool:
+    """Whether a ZIM title or prefix is printable text that cannot hide in a log or a list.
+
+    As `str.isprintable`, which refuses control characters, line breaks and invisible
+    marks such as right-to-left overrides and zero-width spaces, except that a
+    zero-width non-joiner or joiner may stand between two visible characters. A prefix
+    may also end with one after a visible character, as a word typed so far does. Alone,
+    at the start, doubled or beside a space it joins nothing, so it is still refused."""
+    for index, character in enumerate(text):
+        if character in _JOINERS:
+            before = index > 0 and _visible(text[index - 1])
+            after = _visible(text[index + 1]) if index + 1 < len(text) else prefix
+            if not (before and after):
+                return False
+        elif not character.isprintable():
+            return False
+    return True
+
+
 def zim_selection_problem(count: object, prefix: object, titles: object) -> str | None:
     """Why this choice of ZIM articles is refused, or None when it is allowed."""
     if sum(value is not None for value in (count, prefix, titles)) != 1:
@@ -43,7 +72,7 @@ def zim_selection_problem(count: object, prefix: object, titles: object) -> str 
     if titles is not None and (not isinstance(titles, list) or not ZIM_TITLE_COUNT.allows(len(titles))):
         return f"Choose between {ZIM_TITLE_COUNT.minimum} and {ZIM_TITLE_COUNT.maximum:,} article titles."
     for text in [prefix] if prefix is not None else titles or []:
-        if not isinstance(text, str) or not text.strip() or not text.isprintable() or not fits(text, ZIM_TITLE):
+        if not isinstance(text, str) or not text.strip() or not readable_title(text, prefix=prefix is not None) or not fits(text, ZIM_TITLE):
             return f"Choose a readable article title or title prefix of at most {ZIM_TITLE.characters} characters."
     return None
 

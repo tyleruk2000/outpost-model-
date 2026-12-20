@@ -130,3 +130,30 @@ def test_zim_titles_and_counts_are_defined_once_and_advertised(lab):
                       {"title_prefix": " "}, {"titles": ["no break"]}):
         with pytest.raises(ValidationError):
             zim(**selection)
+
+
+# A Persian word written with a zero-width non-joiner (U+200C), and an emoji family joined
+# by zero-width joiners (U+200D). Python's `str.isprintable` refuses both marks (lab-5dj).
+PERSIAN = "می‌خواهم"
+FAMILY = "\U0001f468‍\U0001f469‍\U0001f467"
+
+
+def test_zim_titles_may_join_two_visible_characters_with_a_zero_width_joiner_or_non_joiner():
+    from modellab.datasets import sources
+
+    def zim(**selection):
+        return sources.ZimSource(type="zim", path="/a.zim", **selection)
+
+    assert zim(titles=[PERSIAN, FAMILY, "Heart ❤️‍\U0001f525"]).titles
+    # A prefix may stop just after the mark, as a word typed so far does.
+    assert zim(title_prefix=PERSIAN[:3]).title_prefix == "می‌"
+    assert zim(title_prefix=PERSIAN[:2]).title_prefix
+    with pytest.raises(ValidationError):
+        zim(titles=[PERSIAN[:3]])
+    # Still refused: the marks on their own, at the start, doubled or beside a space, and every
+    # other invisible or control character, such as a zero-width space or a right-to-left override.
+    for text in ("‍", "‌", "‍abc", " ‌", "a‌‌b", "a‌‌", "a ‍b", "a‍ b",
+                 "a​b", "a‮b", "a⁦b", "a\nb", "a\x1b[31mb", "a\x00b", "a﻿b"):
+        for selection in ({"titles": [text]}, {"title_prefix": text}):
+            with pytest.raises(ValidationError):
+                zim(**selection)

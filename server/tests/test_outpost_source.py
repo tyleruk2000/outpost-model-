@@ -110,7 +110,11 @@ assert separator == '--'
 with os.fdopen(os.dup(int(pathlib.Path(archive).name)), 'rb') as source:
     assert source.read() == b'local fixture'
 items = [(1, 'Picture', 'image/png', b'bad'), (2, 'Alpha', 'text/html', b'<p>First</p>'),
-         (3, 'Beta', 'text/plain', b'Second'), (4, 'Alphabet', 'text/html', b'<p>Third</p>')]
+         (3, 'Beta', 'text/plain', b'Second'), (4, 'Alphabet', 'text/html', b'<p>Third</p>'),
+         # Joined with a zero-width non-joiner (Persian) and zero-width joiners (an emoji family).
+         (5, 'Mi\\u200cKhaham \\u0645\\u06cc\\u200c\\u062e\\u0648\\u0627\\u0647\\u0645', 'text/plain', b'Persian'),
+         (6, 'Family \\U0001f468\\u200d\\U0001f469\\u200d\\U0001f467', 'text/plain', b'Emoji')]
+sys.stdout.reconfigure(encoding='utf-8')
 if command == 'list' and option == '--details':
     for idx, title, mime, data in items:
         print(f'path: folder/{idx}\\n* title:          {title}\\n* idx:            {idx}\\n* type:           item')
@@ -129,6 +133,10 @@ else:
     ({"article_count": 1}, ["First"]),
     ({"title_prefix": "Alph"}, ["First", "Third"]),
     ({"titles": ["Beta"]}, ["Second"]),
+    # lab-5dj: titles with U+200C and U+200D can be chosen, by title and by prefix.
+    ({"titles": ["Family \U0001f468‍\U0001f469‍\U0001f467", "Mi‌Khaham می‌خواهم"]},
+     ["Persian", "Emoji"]),
+    ({"title_prefix": "Mi‌K"}, ["Persian"]),
 ])
 def test_local_zim_selects_by_actual_title_and_reads_article_bytes_only(zim, selection, expected):
     before = tree(zim.parent)
