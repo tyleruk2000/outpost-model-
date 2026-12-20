@@ -42,6 +42,11 @@ export function queueWords(position: number): string {
   return position === 1 ? "next in the queue" : `${ordinal(position)} in the queue`;
 }
 
+/** When a queued run at `position` (or an unknown place) starts, in words. */
+export function queueStart(position: number | null | undefined): string {
+  return position === 1 ? "starts when the run training now ends" : "starts when the runs before it end";
+}
+
 /** The chosen runs, oldest first: the order they were made in, so a baseline comes before its variant. */
 export function oldestFirst(runs: RunInfo[], ids: string[]): string[] {
   return runs

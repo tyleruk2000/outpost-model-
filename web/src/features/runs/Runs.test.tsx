@@ -754,6 +754,24 @@ describe("Run view", () => {
     expectEveryControlExplained();
   });
 
+  it("offers Stop for a queued run, says its place, and takes it out of the queue", async () => {
+    const user = userEvent.setup();
+    let stopped = false;
+    fakeFetch(routes({
+      [`/api/runs/${RUN_ID}`]: { body: run({ status: "queued", step: 0, queue_position: 2 }) },
+      [`POST /api/runs/${RUN_ID}/stop`]: () => { stopped = true; return { body: run({ status: "stopped", step: 0 }) }; },
+    }));
+    renderAt(`/runs/${RUN_ID}`);
+    const header = await screen.findByRole("region", { name: "Run status" });
+    expect(header).toHaveTextContent("It has not started: it is second in the queue and starts when the runs before it end. Stop takes it out of the queue.");
+    expect(header).not.toHaveTextContent("Pause waits between updates");
+    expect(screen.queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
+    expectEveryControlExplained();
+    await user.click(within(header).getByRole("button", { name: "Stop" }));
+    expect(stopped).toBe(true);
+    expect(screen.queryByText("Saving a checkpoint, then stopping…")).not.toBeInTheDocument();
+  });
+
   it("shows a failed run's error and hint above its kept metrics, and carries it on", async () => {
     const user = userEvent.setup();
     const failed = run({

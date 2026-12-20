@@ -22,6 +22,7 @@ import { switchesOn } from "../train/form";
 import { kindsQuery } from "../train/queries";
 import { metricsKey } from "./metrics";
 import { isActive, RESUMABLE, type RunAction, runAction, runActionKey } from "./queries";
+import { queueStart, queueWords } from "./RunList";
 import { RunStatusWord } from "./RunStatusWord";
 import { useNarrowScreen } from "./useNarrowScreen";
 
@@ -109,7 +110,10 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
   });
 
   // Pause, Resume and Stop are explained only while the run can still use them.
-  const about = <p className="run-header__note"><GlossedText text={"This run is one training attempt created on Train. A step updates the weights once; the progress count shows updates completed, not a percentage of knowledge learned." + (active ? " Pause waits between updates; Resume carries on. Stop ends the attempt and saves a checkpoint when possible." : "")} terms={[["checkpoint", "Checkpoint"], ["weights", "Parameter"], ["step", "Step"]]} /></p>;
+  // A queued run has not started, so only Stop applies: it takes the run out of the queue.
+  const queued = run.status === "queued";
+  const place = `it ${run.queue_position ? `is ${queueWords(run.queue_position)} and ` : ""}${queueStart(run.queue_position)}`;
+  const about = <p className="run-header__note"><GlossedText text={"This run is one training attempt created on Train. A step updates the weights once; the progress count shows updates completed, not a percentage of knowledge learned." + (queued ? ` It has not started: ${place}. Stop takes it out of the queue.` : active ? " Pause waits between updates; Resume carries on. Stop ends the attempt and saves a checkpoint when possible." : "")} terms={[["checkpoint", "Checkpoint"], ["weights", "Parameter"], ["step", "Step"]]} /></p>;
   return (
     <section className="run-header" aria-label="Run status">
       <ArchiveNotice run={run} restore />
@@ -117,7 +121,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
         {run.token_location_connected ? " Connected." : " Disconnected. Reconnect that folder before continuing training. Saved weights on a connected disk can still be opened."}</p>}
       {/* On a phone the paragraph is folded, so the loss curve starts in the first screen. */}
       {narrow ? <details className="run-header__about">
-        <summary>{active ? "What a step, Pause and Stop mean" : "What a step means"}</summary>
+        <summary>{queued ? "What a step and Stop mean" : active ? "What a step, Pause and Stop mean" : "What a step means"}</summary>
         {about}
       </details> : about}
       <div className="run-header__status">
@@ -148,7 +152,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
         {run.status === "paused" ? <Explained action="runs.run.resume">
           {control => <button {...control} {...props("resume", true)}>Resume</button>}
         </Explained> : null}
-        {run.status === "running" || run.status === "paused" ? <Explained action="runs.run.stop">
+        {run.status === "running" || run.status === "paused" || queued ? <Explained action="runs.run.stop">
           {control => <button {...control} {...props("stop")}>Stop</button>}
         </Explained> : null}
         {canContinue && privateContinue && <Explained id="runs.run.confirm_private">

@@ -152,8 +152,8 @@
   "runs.run.stop": {
    "kind": "action",
    "label": "Stop",
-   "does": "Ends this training attempt after the update it is on (a paused run stops at once) and saves a full checkpoint where it reached, unless that step is already saved.",
-   "undo": "Continue can carry the run on later from that checkpoint.",
+   "does": "Ends this training attempt after the update it is on (a paused run stops at once) and saves a full checkpoint where it reached, unless that step is already saved. A queued run has not started: Stop takes it out of the queue at once, with nothing to save.",
+   "undo": "Continue can carry the run on later from that checkpoint, or start a stopped queued run from step 0.",
    "connectsOut": false,
    "source": "web/src/features/runs/queries.ts runAction; server/modellab/training/worker.py stop; server/modellab/training/loop.py train_gpt (should_stop)"
   },

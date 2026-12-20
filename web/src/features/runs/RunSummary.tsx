@@ -11,6 +11,7 @@ import { formatCount } from "../../components/format";
 import { SummaryStrip, type SummaryItem } from "../../components/SummaryStrip";
 import { sessionTime } from "./Hardware";
 import { describeShape, formatLoss, isActive, trainedOnName } from "./queries";
+import { queueStart, queueWords } from "./RunList";
 import { RunStatusWord } from "./RunStatusWord";
 import { useNarrowScreen } from "./useNarrowScreen";
 
@@ -25,10 +26,16 @@ export interface RunSummaryProps {
   /** The tokeniser's vocabulary size; null when unknown. */
   vocabSize: number | null;
   vocabLoading: boolean;
+  /** The run names a tokeniser the lab no longer has (its record answered 404). */
+  tokeniserMissing?: boolean;
 }
 
 function statusLine(run: RunInfo): string {
-  if (run.status === "queued") return "Waiting for its turn to train.";
+  if (run.status === "queued") {
+    if (!run.queue_position) return "Waiting for its turn to train.";
+    const place = queueWords(run.queue_position);
+    return `${place.charAt(0).toUpperCase()}${place.slice(1)}: it ${queueStart(run.queue_position)}.`;
+  }
   if (isActive(run)) return "The numbers on this page change as it trains.";
   return `Ended at update ${formatCount(run.step)} of ${formatCount(run.total_steps)}.`;
 }
@@ -47,7 +54,7 @@ function trainingTime(run: RunInfo): string {
   return `Training time: ${said}, every session added up. A pause counts; the time between stopping and carrying on does not.`;
 }
 
-export function RunSummary({ run, kindName, steps, evals, vocabSize, vocabLoading }: RunSummaryProps) {
+export function RunSummary({ run, kindName, steps, evals, vocabSize, vocabLoading, tokeniserMissing = false }: RunSummaryProps) {
   // On a phone the full strip is about 550 px tall and pushes the loss curve out of the
   // first screen. There it shows only the updates and the two losses (what was trained,
   // and on what, are in the title's line; the status is in the run header below it).
@@ -70,7 +77,9 @@ export function RunSummary({ run, kindName, steps, evals, vocabSize, vocabLoadin
       // The title's line above links the dataset; here it is named once more, as plain text.
       value: dataset ?? "Not recorded for this run",
       detail: vocabSize ? <>Its <GlossaryTerm term="Tokeniser">tokeniser</GlossaryTerm> has a vocabulary of {formatCount(vocabSize)} <GlossaryTerm term="Token">tokens</GlossaryTerm>.</>
-        : vocabLoading ? "Loading the vocabulary size…" : <>The <GlossaryTerm term="Tokeniser">tokeniser</GlossaryTerm>’s vocabulary size is unknown.</>,
+        : vocabLoading ? "Loading the vocabulary size…"
+        : tokeniserMissing ? <>Its <GlossaryTerm term="Tokeniser">tokeniser</GlossaryTerm> {String(config.tokeniser_id)} is no longer in the lab, so its vocabulary size is not shown here. Each saved step keeps its own copy of the tokeniser, so Explore and Chat still open them.</>
+        : <>The <GlossaryTerm term="Tokeniser">tokeniser</GlossaryTerm>’s vocabulary size is unknown.</>,
     },
     {
       label: "For",
