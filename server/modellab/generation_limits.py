@@ -120,6 +120,21 @@ GPT_LIMITS = GenerationLimits(
     top_k_beyond_vocabulary=True,
 )
 
+# The most estimated multiply-adds one generation request (`POST /api/generate`) may need
+# on the lab's own GPT (`chat/routes.py work`), estimated with `inspect/model_prompt_forward.py
+# generation_macs`. Sized so every preset (`model/gpt.py PRESETS`) can always write a full
+# request (owner's decision of 19 December 2026), and only a model larger than the presets
+# is refused. The worst case is the Medium preset (6 layers, width 288, context 256) at the
+# largest documented vocabulary (8,192 tokens, the cap of the byte-pair and whole-word
+# tokenisers; a character tokeniser's vocabulary is its distinct characters, covered up to
+# 8,744): 500 tokens (`GPT_LIMITS.max_new_tokens`) after an input past the context without
+# the cache, so every step runs the whole 256-token window:
+# 500 * (6 * (12 * 256 * 288**2 + 2 * 256**2 * 288) + 256 * 288 * 8192) = 1,179,648,000,000.
+# Rounded up to 1.2 trillion. Separate from the 600 million (`inspect/model_prompt_types.py
+# MAX_MACS`) that the microscope, Runs scoring and the Knowledge lab keep to. Chat keeps to
+# no limit: a reply is a ceiling that ends at its first line break.
+GENERATION_MAX_MACS = 1_200_000_000_000
+
 # Named difference: the microscope's prompt route (`inspect/model_prompt_types.py
 # Sample`) has a separate greedy mode, so its sample mode starts above the greedy
 # range and needs a top-k of at least 1 (leaving it out keeps every token), up to the

@@ -14,13 +14,14 @@ Everything that can be wrong with a request is checked before the stream starts,
 it is refused as an ordinary error. Something that goes wrong while the model is
 writing ends the stream with an `{"error": {...}}` event instead.
 
-On the lab's own GPT generation keeps to the lab's limit of 600 million estimated
-multiply-adds a request (`MAX_MACS`, as the microscope, Runs scoring and the Knowledge
-lab do), estimated before the stream as the sampler will run it (`work`), and refuses a
-request over it with `generation_work_limit`, saying how many tokens fit. Chat keeps to
-no such limit (owner's decision of 19 December 2026): a reply's limit is a ceiling that
-ends at its first line break, and a long conversation would otherwise stop working on
-larger models. Another kind of model is not estimated.
+On the lab's own GPT generation keeps to a limit of 1.2 trillion estimated multiply-adds
+a request (`GENERATION_MAX_MACS`, sized so every preset can write a full request; the
+microscope, Runs scoring and the Knowledge lab keep to 600 million), estimated before the
+stream as the sampler will run it (`work`), and refuses a request over it with
+`generation_work_limit`, saying how many tokens fit. Chat keeps to no such limit (owner's
+decision of 19 December 2026): a reply's limit is a ceiling that ends at its first line
+break, and a long conversation would otherwise stop working on larger models. Another
+kind of model is not estimated.
 Runs with training input marked private require `"confirm_private": true` before
 either route loads the weights or starts its stream. This includes an initial
 save. A model trained on the dataset may repeat parts of its writing word for word.
@@ -43,9 +44,8 @@ from modellab.inspect.service import switch_off
 from modellab.kinds.base import GeneratingAdapter, require_ability, require_generating
 from modellab.kinds.registry import load_adapter
 from modellab.model.edits import Ablation
-from modellab.generation_limits import GPT_LIMITS
+from modellab.generation_limits import GENERATION_MAX_MACS, GPT_LIMITS
 from modellab.inspect.model_prompt_forward import step_macs
-from modellab.inspect.model_prompt_types import MAX_MACS
 from modellab.model.sampling import GenStep
 from modellab.tokenisers.base import Tokeniser
 from modellab.tokenisers.prompt import prompt_ids
@@ -172,7 +172,7 @@ def _check_forced(options: GenerateOptions, vocab_size: int) -> None:
 
 class Work(TypedDict):
     """The estimated multiply-adds of writing every requested token, and how many of the
-    first tokens fit in the lab's limit (`MAX_MACS`, 600 million)."""
+    first tokens fit in generation's limit (`GENERATION_MAX_MACS`, 1.2 trillion)."""
 
     estimate: int
     fits: int
@@ -195,12 +195,17 @@ def work(adapter: GeneratingAdapter, ids: list[int], options: GenerateOptions, a
     estimate, fits = 0, 0
     for cost in step_macs(config, len(ids), options.max_new_tokens, use_cache=cache):
         estimate += cost
-        fits += estimate <= MAX_MACS
+        fits += estimate <= GENERATION_MAX_MACS
     return Work(estimate=estimate, fits=fits)
 
 
-def _millions(count: int) -> str:
-    return f"{-(-count // 1_000_000):,} million"
+def _amount(count: int) -> str:
+    """`count` in words a person can read, rounded up: "640 million", "1.2 trillion"."""
+    if count < 1_000_000_000:
+        return f"{-(-count // 1_000_000):,} million"
+    unit, name = (1_000_000_000_000, "trillion") if count >= 1_000_000_000_000 else (1_000_000_000, "billion")
+    tenths = -(-count * 10 // unit)
+    return f"{tenths // 10:,}{'' if tenths % 10 == 0 else f'.{tenths % 10}'} {name}"
 
 
 def _over_limit(message: str, hint: str) -> LabError:
@@ -210,8 +215,8 @@ def _over_limit(message: str, hint: str) -> LabError:
 def _refuse_generation(found: Work, input_tokens: int, options: GenerateOptions) -> LabError:
     tokens = "token" if options.max_new_tokens == 1 else "tokens"
     message = (f"Writing {options.max_new_tokens} new {tokens} after this {input_tokens}-token input needs about "
-               f"{_millions(found['estimate'])} estimated multiply-adds on this model, more than the lab's limit "
-               f"of {_millions(MAX_MACS)}.")
+               f"{_amount(found['estimate'])} estimated multiply-adds on this model, more than the lab's limit "
+               f"of {_amount(GENERATION_MAX_MACS)}.")
     if found["fits"]:
         return _over_limit(message, f"Ask for at most {found['fits']} new {'token' if found['fits'] == 1 else 'tokens'}, or use a shorter input or a smaller model.")
     return _over_limit(message, "Not even one new token fits after this input: use a shorter input or a smaller model.")

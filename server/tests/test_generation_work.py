@@ -16,6 +16,7 @@ import pytest
 import torch
 
 from modellab.inspect.model_prompt_forward import forward_macs, generation_macs, step_macs
+from modellab.generation_limits import GENERATION_MAX_MACS, GPT_LIMITS
 from modellab.inspect.model_prompt_types import MAX_MACS
 from modellab.model.gpt import GPT, PRESETS, GPTConfig
 from modellab.tokenisers.bpe import MAX_VOCAB_SIZE as BPE_MAX
@@ -64,35 +65,52 @@ def test_a_cached_step_runs_only_its_new_positions():
 
 
 WEB = Path(__file__).resolve().parents[2] / "web/src"
+FULL_REQUEST = GPT_LIMITS.max_new_tokens.maximum  # 500, the most one generation request may ask for
 
 
-def _lesson_run(vocab_size: int) -> SimpleNamespace:
-    """The run course 1 trains (`training/routes.py start_training_lesson`): the Tiny
-    preset with a 64-token context, every part switched on."""
-    return SimpleNamespace(**{key: PRESETS["tiny"][key] for key in ("n_layer", "n_embd")},
-                           block_size=64, vocab_size=vocab_size, use_mlp=True)
+def _preset(name: str, vocab_size: int, **changes) -> SimpleNamespace:
+    """A run of the preset `name` with every part switched on (the MLP is the costly part)."""
+    shape = {key: PRESETS[name][key] for key in ("n_layer", "n_embd", "block_size")}
+    return SimpleNamespace(**{**shape, **changes}, vocab_size=vocab_size, use_mlp=True)
 
 
-def test_the_lessons_that_generate_fit_the_limit_on_the_course_run():
-    """Course 1's two generating steps, with their built-in settings, cannot pass the limit
-    on the run the course trains, whatever byte-pair or whole-word tokeniser it reads (at
-    most 8,192 tokens) and however many tokens it makes of the text (at most one per byte)."""
+def _worst(build) -> int:
+    """A full request at its worst: 500 tokens after an input past the context, without the
+    cache, so every step runs the whole window."""
+    return generation_macs(build, build.block_size + 1, FULL_REQUEST, use_cache=False)
+
+
+def test_every_preset_writes_a_full_request_at_its_worst_within_the_generation_limit():
+    """The generation limit is sized from the largest preset at the largest documented
+    vocabulary (byte-pair and whole-word tokenisers stop at 8,192 tokens), and is the
+    round number just above it."""
+    for name in PRESETS:
+        for vocab in (2, 100, 1024, BPE_MAX, WORD_MAX):
+            assert _worst(_preset(name, vocab)) <= GENERATION_MAX_MACS, (name, vocab)
+    worst = _worst(_preset("medium", max(BPE_MAX, WORD_MAX)))
+    assert worst == FULL_REQUEST * forward_macs(_preset("medium", 8192), 256) == 1_179_648_000_000
+    assert GENERATION_MAX_MACS - worst < 100_000_000_000
+    # The other users of the estimate keep their own, smaller limit.
+    assert MAX_MACS == 600_000_000 < GENERATION_MAX_MACS
+
+
+def test_a_model_larger_than_the_presets_passes_the_generation_limit():
+    assert _worst(_preset("medium", 30, n_layer=8, n_embd=384)) > GENERATION_MAX_MACS
+    assert _worst(_preset("medium", 8192, block_size=1024)) > GENERATION_MAX_MACS
+
+
+def test_the_lessons_that_generate_fit_the_generation_limit_on_the_course_run():
+    """Course 1's reply-budget step and "Continue my phrase" cannot pass the generation
+    limit on the run the course trains (the Tiny preset with a 64-token context,
+    `training/routes.py start_training_lesson`), whatever its tokeniser and however long
+    the input: no step costs more than a pass over the whole window at 8,192 tokens."""
     writes = (WEB / "content/courses/writes.ts").read_text()
     continuing = (WEB / "features/courses/widgets/Continue.tsx").read_text()
-    opening = re.search(r'const SAMPLE_OPENING = "(.*)";', writes).group(1)
     small, large = map(int, re.search(r'kind: "budget", prompt: SAMPLE_OPENING, budgets: \[(\d+), (\d+)\]', writes).groups())
     new_tokens = int(re.search(r"export const NEW_TOKENS = (\d+);", continuing).group(1))
-    starters = set(re.findall(r'kind: "continue", starter: "([^"]+)"', writes))
-    assert small < large and starters
-    for vocab in (100, 300, 1024, BPE_MAX, WORD_MAX):
-        build = _lesson_run(vocab)
-        for length in range(1, len(opening.encode()) + 1):
-            assert generation_macs(build, length, large, use_cache=True) <= MAX_MACS, (vocab, length)
-        for starter in starters:
-            for length in range(1, len(starter.encode()) + 1):
-                assert generation_macs(build, length, new_tokens, use_cache=True) <= MAX_MACS, (vocab, length)
-    # The bound behind this: no step costs more than a pass over the whole 64-token window.
-    assert large * forward_macs(_lesson_run(BPE_MAX), 64) <= MAX_MACS
+    assert (small, large) == (100, 500)
+    window = forward_macs(_preset("tiny", max(BPE_MAX, WORD_MAX), block_size=64), 64)
+    assert large * window <= GENERATION_MAX_MACS and new_tokens * window <= GENERATION_MAX_MACS
 
 
 def test_the_cache_is_cheaper_only_while_the_text_fits_the_context():
