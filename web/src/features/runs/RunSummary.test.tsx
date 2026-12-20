@@ -52,6 +52,12 @@ describe("RunSummary", () => {
     expect(item("Status")).toHaveTextContent("The numbers on this page change as it trains.");
   });
 
+  it("says a paused run is waiting, not changing", () => {
+    renderWithApp(<RunSummary run={{ ...RUN, status: "paused", step: 6356, total_steps: 100000, hardware_summary: null }}
+      kindName={null} steps={[]} evals={[]} vocabSize={30} vocabLoading={false} />);
+    expect(item("Status")).toHaveTextContent("Paused after update 6,356 of 100,000. Nothing changes until you press Resume.");
+  });
+
   it("says a queued run's place in the queue", () => {
     renderWithApp(<RunSummary run={{ ...RUN, status: "queued", step: 0, queue_position: 1, hardware_summary: null }}
       kindName={null} steps={[]} evals={[]} vocabSize={30} vocabLoading={false} />);

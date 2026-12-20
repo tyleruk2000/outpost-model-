@@ -36,6 +36,7 @@ function statusLine(run: RunInfo): string {
     const place = queueWords(run.queue_position);
     return `${place.charAt(0).toUpperCase()}${place.slice(1)}: it ${queueStart(run.queue_position)}.`;
   }
+  if (run.status === "paused") return `Paused after update ${formatCount(run.step)} of ${formatCount(run.total_steps)}. Nothing changes until you press Resume.`;
   if (isActive(run)) return "The numbers on this page change as it trains.";
   return `Ended at update ${formatCount(run.step)} of ${formatCount(run.total_steps)}.`;
 }
