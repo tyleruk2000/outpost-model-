@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
-import { fakeFetch } from "../../test/fakes";
+import { fakeFetch, LIMITS } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
-import { renderWithApp } from "../../test/render";
+import { renderWithApp, testQueryClient } from "../../test/render";
+import { limitsQuery } from "../../api/limits";
 import { ArchiveUpload } from "./ArchiveUpload";
 
 /** The Include checkbox in the row whose file is `path`: each row names its file in a row header. */
@@ -93,4 +94,17 @@ it("requires an explicit field when selecting a structured export", async () => 
   expect(screen.getByRole("button", { name: "Add selected files" })).toBeDisabled();
   await userEvent.type(screen.getByLabelText("Text column for selected ZIP files"), "Notes");
   expect(screen.getByRole("button", { name: "Add selected files" })).toBeEnabled();
+});
+it("states the server's upload limit in the ZIP size limits, and none while it is unknown (lab-ebu review)", async () => {
+  fakeFetch({ "/api/uploads/abc/archive": { body: { name: "Notion.zip", entries } } });
+  const client = testQueryClient({ limits: false });
+  client.setQueryData(limitsQuery.queryKey, { ...LIMITS, datasets: { ...LIMITS.datasets, upload_file_bytes: 20_000_000 } });
+  const { unmount } = renderWithApp(<ArchiveUpload id="abc" onAdd={vi.fn()} onDone={vi.fn()} />, { client });
+  expect(await screen.findByText(/^Up to 20 MB uploaded, 2,048 entries,/)).toBeInTheDocument();
+  expect(screen.queryByText(/50 MB/)).not.toBeInTheDocument();
+  unmount();
+  fakeFetch({ "/api/uploads/abc/archive": { body: { name: "Notion.zip", entries } }, "/api/limits": () => new Promise(() => {}) });
+  renderWithApp(<ArchiveUpload id="abc" onAdd={vi.fn()} onDone={vi.fn()} />, { client: testQueryClient({ limits: false }) });
+  expect(await screen.findByText(/^Up to 2,048 entries, 16 MiB per file/)).toBeInTheDocument();
+  expect(screen.queryByText(/MB uploaded/)).not.toBeInTheDocument();
 });
