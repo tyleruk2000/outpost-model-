@@ -20,6 +20,18 @@ it("explains the access token and the sign-in button without sending anything", 
   expect(fetch).not.toHaveBeenCalledWith("/api/access", expect.anything());
 });
 
+it("shows a refused token as an error that says what to do, and keeps the field to correct it", async () => {
+  fakeFetch({ "POST /api/access": { status: 401, body: { error: { code: "access_required", message: "The token was not accepted.",
+    hint: "Copy the whole token. After several tries, wait 30 seconds." } } } });
+  renderWithApp(<AccessPage />);
+  await userEvent.type(screen.getByLabelText("Access token"), "wrong-token{Enter}");
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveClass("state--error");
+  expect(alert).toHaveTextContent("The token was not accepted.");
+  expect(alert).toHaveTextContent("Copy the whole token. After several tries, wait 30 seconds.");
+  expect(screen.getByLabelText("Access token")).toHaveFocus();
+});
+
 it("explains the shared folder and subfolder lists, and Up one folder only moves the listing", async () => {
   fakeFetch({
     "/api/browse?path=%2Fshare": { body: { path: "/share", folders: ["/share/books"] } },
