@@ -67,6 +67,22 @@ def _datasets_read_in_the_build_thread(monkeypatch):
     monkeypatch.setattr(builds, "READ_IN_CHILD", False)
 
 
+# The lab allows a continued-training proof 20 seconds (retention_continue.TIMEOUT_SECONDS),
+# most of it a child process starting Python and PyTorch: about 2 seconds of 2.6 on the
+# owner's Mac on 20 December 2026 while other agents loaded it. With several suites running
+# at once that start outgrew the 20 seconds and the proof tests failed, though nothing was
+# wrong. The limit is CPU time measured on the wall clock, with no event to wait on instead,
+# so tests allow more; the tests of the limit itself shorten the child's time directly.
+PROOF_TIMEOUT_UNDER_TEST = 120
+
+
+@pytest.fixture(autouse=True)
+def _continued_training_proofs_tolerate_a_busy_machine(monkeypatch):
+    from modellab.training import retention_continue
+
+    monkeypatch.setattr(retention_continue, "TIMEOUT_SECONDS", PROOF_TIMEOUT_UNDER_TEST)
+
+
 @pytest.fixture
 def child_reads(monkeypatch):
     """Background dataset builds read in a child process, as in the running lab."""

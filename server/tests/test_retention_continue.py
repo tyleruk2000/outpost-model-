@@ -1,5 +1,6 @@
 """Verify an optional CPU continuation without using the parent's RNG or prepared writes."""
 import io
+import time
 from contextlib import contextmanager
 from threading import Event
 from zipfile import ZipFile
@@ -155,6 +156,21 @@ def test_child_timeout_preserves_native_files_and_releases_admission(managed_roo
             proof = retention_continue.verify(managed_root, source)
             proof.check()
         assert tree(managed_root) == before
+
+
+def test_a_proof_on_a_busy_machine_is_not_refused_under_test(managed_root, monkeypatch):
+    """The proof's clock runs ten times fast here, as a machine ten times slower would look
+    to it: under the lab's own 20 seconds this refused (failing first); under the tests'
+    longer limit (conftest.py) it completes. The child's own wait is real time throughout."""
+    import conftest
+    from modellab.training import retention_continue
+
+    start = retention_continue.monotonic()
+    monkeypatch.setattr(retention_continue, "monotonic", lambda: start + 10 * (time.monotonic() - start))
+    with stopped_native(managed_root, monkeypatch) as (lab, _, source, _):
+        with lab.app.state.worker._host.active():
+            assert retention_continue.TIMEOUT_SECONDS == conftest.PROOF_TIMEOUT_UNDER_TEST
+            retention_continue.verify(managed_root, source)
 
 
 def test_current_tokeniser_must_be_ready_like_native_continue(managed_root, monkeypatch):
