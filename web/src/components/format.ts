@@ -29,11 +29,14 @@ const rates = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 3, maxi
  */
 export function formatLearningRate(value: number, { exact = false } = {}): string {
   if (!exact) return rates.format(value);
-  const written = String(value);
-  const exponent = /e-(\d+)$/.exec(written);
-  if (!exponent) return written;
-  const mantissa = written.slice(0, exponent.index).split(".")[1] ?? "";
-  return value.toFixed(Math.min(100, Number(exponent[1]) + mantissa.length));
+  // JavaScript's shortest round-trip digits, moved past the exponent by hand: toFixed
+  // stops at 100 places and would drop the digits of a smaller number.
+  const written = String(Number(value));
+  const parts = /^(-?)(\d)(?:\.(\d+))?e([+-]\d+)$/.exec(written);
+  if (!parts) return written;
+  const [, sign, lead, rest = "", power] = parts;
+  const digits = lead! + rest, shift = Number(power);
+  return sign + (shift < 0 ? `0.${"0".repeat(-shift - 1)}${digits}` : digits.padEnd(shift + 1, "0"));
 }
 
 /** A ratio to two decimal places: 3.25. */
