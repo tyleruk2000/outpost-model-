@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 
 // Generation's limit of 1.2 trillion estimated multiply-adds is sized so the lab's own presets
-// always fit: a Medium-shaped run writes in Explore's step-through with its whole context full.
+// fit with a vocabulary of up to 8,192 tokens: a Medium-shaped run writes in Explore's step-through with its whole context full.
 // A model larger than the presets is refused, in place in Explore's race, saying how many tokens
 // fit. Chat keeps to no such limit, so a conversation past the context still replies.
 test("a Medium-shaped run writes with a full context, a larger model is refused, and Chat is not limited", async ({ page, request, context, baseURL }, info) => {
