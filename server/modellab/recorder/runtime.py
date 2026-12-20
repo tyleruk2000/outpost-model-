@@ -255,11 +255,24 @@ class DockerRuntime:
             if any(os.path.lexists(self.state / name) for name in ("active.json", "model-preparation.json")):
                 raise ValueError("Stop the owned recorder before preparing images.")
             temp = Path(directory)
+            if "outpost" in assets and not self.source.is_dir():
+                raise ValueError(
+                    "Prepare needs a copy of Outpost's source code (a Git checkout) at "
+                    f"{self.source}, beside the lab's own folder, and found none there. "
+                    "Nothing was built or downloaded.")
             endpoint = self._endpoint()
             receipt = self.state / "images.json"
             prepared = _read(receipt) if receipt.exists() else {}
             if prepared.get("endpoint") != endpoint or prepared.get("revision") != self.revision:
                 prepared = {"endpoint": endpoint, "revision": self.revision}
+            # Checked before Outpost is built, so a missing base costs no build and no download.
+            base = self._inspect(endpoint, "image", self.helper_base, optional=True) if "helper" in assets else None
+            if "helper" in assets and base is None:
+                raise RuntimeFailure(
+                    f"Docker does not have the image {self.helper_base}, which the recorder helper is "
+                    "built on. Prepare does not download it: to fetch it from its registry, run "
+                    f"docker pull {self.helper_base} and choose Prepare again. Nothing was built.",
+                    "recorder_helper_base")
             if "outpost" in assets:
                 archive = temp / "outpost.tar"
                 _run(["git", "-C", str(self.source), "archive", "--format=tar",
@@ -285,7 +298,6 @@ class DockerRuntime:
                     raise RuntimeFailure("The built Outpost image lacks the expected source provenance.")
                 prepared.update(outpost=candidate["Id"], archive_sha256=digest)
             if "helper" in assets:
-                base = self._inspect(endpoint, "image", self.helper_base)
                 context = temp / "helper"
                 code = context / "modellab/recorder"
                 code.mkdir(parents=True)
@@ -677,7 +689,16 @@ class DockerRuntime:
                     raise ValueError("The prepared image's identity does not match its receipt.")
                 images[role] = reference
             from .model_assets import offline_image
-            images["ollama"] = self._inspect(endpoint, "image", offline_image(self, model, endpoint))["Id"]
+            ollama = offline_image(self, model, endpoint)
+            found = self._inspect(endpoint, "image", ollama, optional=True)
+            if found is None:
+                raise RuntimeFailure(
+                    f"Docker does not have the Ollama image Start runs ({ollama}). Start never downloads it. "
+                    "Choose the download button under Get a local model (Download Qwen3 0.6B and Ollama, "
+                    "Check or restore Qwen3 and Ollama, or Retry model download), which fetches Ollama's "
+                    "official image, then Start again. Nothing was started.",
+                    "recorder_ollama_image")
+            images["ollama"] = found["Id"]
             if not IMAGE.fullmatch(images["ollama"]):
                 raise ValueError("Expected a local Ollama image ID.")
             handle = RuntimeHandle(session_id, uuid.uuid4().hex)

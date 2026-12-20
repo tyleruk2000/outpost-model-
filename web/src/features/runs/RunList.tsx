@@ -33,13 +33,22 @@ import { switchesOn } from "../train/form";
 import { experimentPath, kindsQuery } from "../train/queries";
 import { guideHref } from "../guides/guideSlugs";
 import { ordinal } from "../train/queue";
-import { comparePath, describeShape, formatLoss, trainedOnName } from "./queries";
+import { comparePath, describeShape, formatLoss, stoppedByLab, trainedOnName } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";
 import { useNarrowScreen } from "./useNarrowScreen";
 
 /** A queued run's place in words: "next in the queue", "second in the queue". */
 export function queueWords(position: number): string {
   return position === 1 ? "next in the queue" : `${ordinal(position)} in the queue`;
+}
+
+/**
+ * When a queued run at `position` (or an unknown place) starts, in words. Not "when the
+ * run training now ends": a queued run can wait while nothing trains (an auxiliary task
+ * holds the training slot, or the queue is held after a stop for low disk; worker.py).
+ */
+export function queueStart(position: number | null | undefined): string {
+  return position === 1 ? "starts when the lab is next free to train" : "waits for the runs ahead of it";
 }
 
 /** The chosen runs, oldest first: the order they were made in, so a baseline comes before its variant. */
@@ -109,7 +118,8 @@ function Status({ run }: { run: RunInfo }) {
       <RunStatusWord status={run.status} />
       {run.archived && <span className="run-row__archive">Archived{run.archive_connected === false ? " · archive not connected" : ""}</span>}
       {run.status === "queued" && run.queue_position ? <span className="run-row__queue">{queueWords(run.queue_position)}</span> : null}
-      {run.status === "failed" && run.error ? <span className="run-row__error">{run.error.message}</span> : null}
+      {/* A stop the lab made (low disk) gives its reason, as a failure does. */}
+      {(run.status === "failed" || stoppedByLab(run)) && run.error ? <span className="run-row__error">{run.error.message}</span> : null}
     </span>
   );
 }

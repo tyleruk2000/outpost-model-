@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../../api/client";
 import type { Download, DownloadHistory, DownloadLists } from "../../api/types";
@@ -37,6 +37,14 @@ function Rows({ downloads, empty, onLeaveGroup }: { downloads: Download[]; empty
 function SetAsideRow({ item, onRemoved }: { item: DownloadLists["set_aside"][number]; onRemoved: () => void }) {
   const [confirm, setConfirm] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  // Keeping the record returns focus to the removal button once it is drawn enabled again and
+  // the question has gone, not on the next frame, which on a slow machine need not come after.
+  const focusAfterKeep = useRef(false);
+  useEffect(() => {
+    if (!focusAfterKeep.current || confirm) return;
+    focusAfterKeep.current = false;
+    trigger.current?.focus();
+  });
   const client = useQueryClient();
   const remove = useMutation({
     mutationFn: () => api.delete(`/api/downloads/set-aside/${encodeURIComponent(item.id)}`),
@@ -51,8 +59,8 @@ function SetAsideRow({ item, onRemoved }: { item: DownloadLists["set_aside"][num
       <p>This removes the set-aside record and its download folder, including any partial file.</p>
       <div className="dl-actions">
         <button type="button" autoFocus data-no-explain="disclosure" className="button" disabled={remove.isPending} onClick={() => {
+          focusAfterKeep.current = true;
           setConfirm(false);
-          requestAnimationFrame(() => trigger.current?.focus());
         }}>Keep record</button>
         <Explained action="downloads.set_aside.remove">
           {control => <button type="button" className="button" {...control} disabled={remove.isPending} onClick={() => remove.mutate()}>Confirm removal</button>}
@@ -95,13 +103,14 @@ export function DownloadGroups({ lists }: { lists: DownloadLists }) {
     <section className="dl-section" aria-labelledby="downloads-in-progress">
       <h2 id="downloads-in-progress" tabIndex={-1} ref={progressHeading}>In progress</h2>
       {lists.in_progress.length > 0 && <p className="dl-meta">Each row follows one file from its source to the lab. A filled bar shows received bytes out of the expected size. The status tells you whether the file still has checks to finish.</p>}
-      <Rows downloads={lists.in_progress} empty="Nothing is downloading or waiting to download." onLeaveGroup={() => progressHeading.current?.focus()} />
-      {lists.in_progress.length === 0 && <p className="dl-meta">Uploaded or pasted text and the built-in sample never use this queue. A download starts only
+      <Rows downloads={lists.in_progress} empty="No dataset file is downloading or waiting to download." onLeaveGroup={() => progressHeading.current?.focus()} />
+      {lists.in_progress.length === 0 && <p className="dl-meta">Uploaded or pasted text and the built-in sample never use this queue. A file joins this queue only
         when a dataset needs a file larger than the 50 MB the lab fetches in one go, or whose size its server does not
         state, from a web address, a public text or Hugging Face, and you confirm it; or when you send any file from those to a
         storage location other than the lab data folder; or when you start a Hugging Face split's files under Download a
         Hugging Face dataset on this page. Start one from <Link to="/datasets">Datasets</Link> with New dataset, or plan
-        a Hub split here.</p>}
+        a Hub split here. The recorder’s model download and its Prepare connect out without this queue; they show
+        under Tasks while they run.</p>}
     </section>
     <section className="dl-section" aria-labelledby="download-attention">
       <h2 id="download-attention" tabIndex={-1} ref={attentionHeading}>Needs attention</h2>

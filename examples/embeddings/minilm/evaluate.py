@@ -163,7 +163,7 @@ def _split_record(split):
         # projected input fits that limit; exact token counts depend on its bytes.
         _int(encoding[label + "_stretches"], 50_000 * total, "stretch count", total)
         same_json(encoding[label + "_omitted_utf16_units"], 0, "projected omission count")
-        _int(encoding[label + "_unknown_pieces"], 50_000 * total, "unknown pieces")
+        _int(encoding[label + "_unknown_pieces"], 50_000 * total, "unknown-token count")
     ids = []
     judged = hits = ranked_known = 0
     for row in rows:

@@ -55,6 +55,27 @@ it("says what a button does, whether it can be undone and whether it connects ou
   expect(panel.getByText("No. It stays on this computer.")).toBeVisible();
 });
 
+it("shows an entry's own answer about connecting out once, and puts Yes before a bare destination", async () => {
+  // Entries that give their own answer ("Yes: …", "Only if …", "It can: …") read "Yes: Yes: …"
+  // or "Yes: It can: …" when the panel added its own "Yes:" in front.
+  const user = userEvent.setup();
+  const cases: [string, string, string][] = [
+    ["downloads.item.resume", "Resume", "Yes: the web server this download comes from."],
+    ["recorder.setup.prepare", "Prepare", "It can: building the Outpost image"],
+    ["storage.item.archive", "Archive", "Only if the archive folder is on a mounted network share."],
+    ["access.signin.open", "Open lab", "Yes: the computer running the lab"],
+  ];
+  for (const [id, label, start] of cases) {
+    const { unmount } = renderWithApp(<Explained action={id}>{control => <button type="button" {...control}>{label}</button>}</Explained>);
+    await user.click(screen.getByRole("button", { name: "Help with " + label }));
+    const panel = screen.getByRole("region", { name: "About " + label });
+    const answer = within(panel).getByText("Connects out", { exact: true }).nextElementSibling;
+    expect(answer?.textContent?.startsWith(start), `${id}: ${answer?.textContent}`).toBe(true);
+    expect(answer?.textContent).not.toMatch(/^Yes: (Yes|It|Only)\b/);
+    unmount();
+  }
+});
+
 it("shows the server's measured text where the entry says the measurement is there", async () => {
   const user = userEvent.setup();
   renderWithApp(<ControlHelp id="train.gpt.block_size" describedId="context-help"

@@ -5,6 +5,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import type { RunInfo, RunStepRow } from "../../../api/types";
+import { formatLearningRate } from "../../../components/format";
 import { LineChart } from "../../../components/LineChart";
 import { ErrorState, Loading } from "../../../components/StateViews";
 import { runMetrics } from "../labData";
@@ -35,9 +36,9 @@ export function Schedule({ run, peak: showPeak }: { run: RunInfo; peak: boolean 
   if (!peak || !last) return <p className="course-widget__note">Your run has recorded no update yet.</p>;
   return <figure className="course-widget">
     <LineChart series={[{ name: "Learning rate", points: rows.map(row => ({ x: row.step, y: row.lr })) }]} xLabel="Update" yLabel="Learning rate" height={160}
-      formatY={value => figure(value, 3)} {...(showPeak ? { markers: [{ x: peak.step, label: "Peak" }], labelMarkers: true } : {})} />
+      formatY={formatLearningRate} {...(showPeak ? { markers: [{ x: peak.step, label: "Peak" }], labelMarkers: true } : {})} />
     <figcaption>The learning rate your newest run trained from scratch used at each of its {rows.length.toLocaleString("en-GB")} updates, as it recorded them; its warm-up setting is <span className="num">{String(run.config.warmup_steps ?? "not recorded")}</span> updates.
       {" "}Focus the chart and use the arrow keys to read each update's value.
-      {showPeak && <>{" "}Its peak, <span className="num">{figure(peak.lr, 3)}</span>, was at update <span className="num">{peak.step.toLocaleString("en-GB")}</span>; at its last update, <span className="num">{last.step.toLocaleString("en-GB")}</span>, it was <span className="num">{figure(last.lr, 3)}</span>{share === undefined ? "" : <>, <span className="num">{figure(share, 3)}</span> of the peak</>}.</>}</figcaption>
+      {showPeak && <>{" "}Its peak, <span className="num">{formatLearningRate(peak.lr)}</span>, was at update <span className="num">{peak.step.toLocaleString("en-GB")}</span>; at its last update, <span className="num">{last.step.toLocaleString("en-GB")}</span>, it was <span className="num">{formatLearningRate(last.lr)}</span>{share === undefined ? "" : <>, <span className="num">{figure(share, 3)}</span> of the peak</>}.</>}</figcaption>
   </figure>;
 }
