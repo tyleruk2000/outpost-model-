@@ -100,7 +100,7 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
   // An empty field is not a mistake yet; anything else that cannot be a limit says why, read with the field.
   const targetProblem = target === "" || validTarget ? undefined : /^[1-9][0-9]*$/.test(target)
     ? `That is more than this screen can count exactly: type at most ${size(Number.MAX_SAFE_INTEGER)}, in digits only.`
-    : "Type a whole number of bytes above zero, in digits only: for example 1000000, not 1,000,000 or 1e6.";
+    : "Type a whole number of bytes above zero, in digits only and not starting with 0: for example 1000000, not 1,000,000 or 1e6.";
   const submittedLimit = preview?.preview_policy.mode === "limit_bytes" ? preview.preview_policy : undefined;
   const held = preview?.totals.held;
   const removable = preview?.totals.removable.exact_bytes;

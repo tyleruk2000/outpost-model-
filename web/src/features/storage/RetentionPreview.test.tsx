@@ -257,6 +257,10 @@ describe("Saved files and their limit", () => {
       expect(field).toHaveAccessibleDescription(/Type a whole number of bytes above zero, in digits only/);
       expect(panel.getByRole("button", { name: "Preview this limit" })).toBeDisabled();
     }
+    // Digits with a leading 0 are refused too, and the message says so rather than only "digits only".
+    await user.clear(field);
+    await user.type(field, "0100");
+    expect(field).toHaveAccessibleDescription(/not starting with 0/);
     await user.clear(field);
     await user.type(field, "9999999999999999");
     expect(field).toHaveAccessibleDescription(/at most 9,007,199,254,740,991/);
@@ -267,12 +271,29 @@ describe("Saved files and their limit", () => {
     expect(panel.getByRole("button", { name: "Preview this limit" })).toBeEnabled();
   });
 
-  it("says why each file is kept when no limit is recorded or previewed", async () => {
+  it("says why each unprotected file is kept when Keep all is previewed", async () => {
     show();
     const { panel } = await openPanel();
     const table = within(panel.getByRole("region", { name: "Saved files" }));
     expect(table.queryByText("Fits within the limit")).toBeNull();
-    expect(table.getByRole("cell", { name: "No limit is recorded or previewed, so every file is kept" })).toBeVisible();
+    expect(table.getByRole("cell", { name: "This preview keeps every saved file" })).toBeVisible();
+  });
+
+  it("gives a keep-all reason that stays true while a recorded limit is being turned off", async () => {
+    const recorded = { version: 1 as const, mode: "limit_bytes" as const, limit_bytes: 280_000, keep_initial: true, keep_final: true };
+    show({
+      [`POST ${base}/preview`]: { body: view(undefined, { recorded_policy: recorded, policy_status: "recorded" }) },
+      // The server's fresh preview for turning the limit off: Keep all previewed, the limit still recorded.
+      [`POST ${base}/propose`]: { body: { preview: view(undefined, { recorded_policy: recorded, policy_status: "recorded" }),
+        token: "t".repeat(32), expires_in_seconds: 60 } },
+    });
+    const { user, panel } = await openPanel();
+    await user.click(panel.getByRole("button", { name: "Turn the limit off" }));
+    await panel.findByRole("heading", { name: "Turn the limit off and keep every saved file?" });
+    expect(panel.getByText("Recorded limit 280,000 bytes.")).toBeVisible();
+    const table = within(panel.getByRole("region", { name: "Saved files" }));
+    expect(table.queryByText(/No limit is recorded/)).toBeNull();
+    expect(table.getByRole("cell", { name: "This preview keeps every saved file" })).toBeVisible();
   });
 
   it("names each cell by its column, so a phone can show a row as one block without the header", async () => {

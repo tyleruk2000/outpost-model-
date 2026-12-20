@@ -91,14 +91,15 @@ export const reasonText = (reason: string) => protectionText[reason] ?? "Kept fo
 
 /**
  * Why a file the planner did not protect is still kept: under a limit, it fits in what the limit
- * leaves; under Keep all (the preview's policy when no limit is recorded or typed), nothing is removed.
+ * leaves; under Keep all, nothing is removed. Keep all is previewed when no limit is recorded, when the
+ * recorded policy cannot be read, and while a recorded limit is being turned off, so the reason names none of them.
  */
 export function decision(file: SavedFile, policy?: Policy): { word: "Remove" | "Keep"; why: string } {
   if (file.would_remove) return { word: "Remove", why: "Does not fit in what the limit leaves after the kept files" };
   // "unsupported" alone keeps every file; the reasons that follow from it would only repeat it.
   if (file.protected.includes("unsupported")) return { word: "Keep", why: reasonText("unsupported") };
   if (file.protected.length) return { word: "Keep", why: file.protected.map(reasonText).join(". ") };
-  if (policy?.mode === "keep_all") return { word: "Keep", why: "No limit is recorded or previewed, so every file is kept" };
+  if (policy?.mode === "keep_all") return { word: "Keep", why: "This preview keeps every saved file" };
   return { word: "Keep", why: "Fits within the limit" };
 }
 
