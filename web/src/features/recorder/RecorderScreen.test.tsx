@@ -42,6 +42,18 @@ it("only reads on entry, explains missing images, and submits Prepare only when 
   await userEvent.click(screen.getByRole("button", { name: "Prepare" }));
   expect(requests.mock.calls.some(([url, init]) => url === root + "/prepare" && init?.method === "POST")).toBe(true);
 });
+it("moves keyboard focus to the operation's status when the pressed button becomes disabled", async () => {
+  // Seen in a browser on 20 December 2026: after Prepare, focus fell to the page body.
+  const running = { ...op, kind: "prepare", session_id: null, turn_id: null };
+  let prepared = false;
+  open({ [root]: () => ({ body: prepared ? { ...status, operation: running } : status }),
+    [`POST ${root}/prepare`]: () => { prepared = true; return { body: { operation: running } }; } });
+  const prepare = await screen.findByRole("button", { name: "Prepare" });
+  prepare.focus();
+  await userEvent.keyboard("{Enter}");
+  await waitFor(() => expect(document.activeElement).toHaveTextContent(/^Preparing images · running/));
+  expect(prepare).toBeDisabled();
+});
 it("says while Prepare runs what it builds, where it can connect, and that it cannot be stopped here", async () => {
   // Seen in a browser on 20 December 2026: a running Prepare showed only "Preparing images · running".
   open({ [root]: { body: { ...status, operation: { ...op, kind: "prepare", session_id: null, turn_id: null } } } });

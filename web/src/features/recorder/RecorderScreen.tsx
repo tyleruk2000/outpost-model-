@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../../api/client";
 import { useLiveEvents } from "../../api/events";
@@ -47,6 +48,17 @@ export function RecorderScreen() {
   const operation = current?.operation;
   const receipt = action.data?.operation;
   const busy = action.isPending || operation?.state === "running";
+  // The pressed button is disabled while its operation runs, which drops keyboard focus to
+  // the page. Move it to the operation's status instead, unless the person has moved on.
+  const operationStatus = useRef<HTMLDivElement>(null);
+  const shownId = operation?.id;
+  useEffect(() => {
+    const focused = document.activeElement;
+    if (!receipt || shownId !== receipt.id) return;
+    if (!focused || focused === document.body || (focused instanceof HTMLButtonElement && focused.disabled)) {
+      operationStatus.current?.focus();
+    }
+  }, [receipt, shownId]);
   return <Page title="Outpost recorder" lede="Outpost is a separate app that answers questions about your documents by asking a local model. Watch the exact messages it sends and the reply it turns into an answer."
     actions={<Link to="/guides/outpost-recorder">Recorder guide</Link>}>
     <div className="recorder">
@@ -59,7 +71,7 @@ export function RecorderScreen() {
       {receipt && receipt.id !== operation?.id && receipt.session_id && receipt.turn_id && <p>
         The latest operation has changed. <Link to={`/recorder?session=${encodeURIComponent(receipt.session_id)}&turn=${encodeURIComponent(receipt.turn_id)}`}>Inspect the turn you submitted</Link>
       </p>}
-      {current && <>{operation && <div className="rec-operation" aria-live="polite">
+      {current && <>{operation && <div className="rec-operation" aria-live="polite" tabIndex={-1} ref={operationStatus}>
         <strong>{jobs[operation.kind]} · {operation.state}</strong>
         {operation.kind === "prepare" && operation.state === "running" && <p>{preparing}</p>}
         {operation.error && <p role="alert">{operation.error}</p>}
