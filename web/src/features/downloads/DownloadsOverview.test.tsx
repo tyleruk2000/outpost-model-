@@ -153,6 +153,15 @@ describe("Downloads and tasks", () => {
     expect(within(board).queryByRole("progressbar")).toBeNull();
     expect(within(board).queryByText(/0 of 3|steps\/s|left/)).toBeNull();
   });
+  it("names the recorder's stages in words rather than their internal names", async () => {
+    // Seen in a browser on 20 December 2026: a running Prepare read "Running · prepare".
+    const prepare = { ...task, id: "recorder:op", kind: "recorder", title: "Prepare recorder images", subject: {},
+      stage: "prepare", label: null, done: null, total: null, unit: null, rate_per_second: null, eta_seconds: null };
+    open({ "/api/tasks": { body: { tasks: [prepare] } } });
+    const board = screen.getByRole("region", { name: "Tasks" });
+    expect(await within(board).findByText("Running · Building Docker images")).toBeVisible();
+    expect(within(board).queryByText(/· prepare$/)).toBeNull();
+  });
   it("loads older history only when asked and confirms before removing a set-aside record", async () => {
     const history = Array.from({ length: 20 }, (_, i) => ({ ...measured, state: "completed", id: String(i), title: "History " + i }));
     const older = { ...history[0], id: "older", title: "An older text" };
