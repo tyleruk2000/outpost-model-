@@ -731,7 +731,7 @@
   "runs.timeline.step": {
    "kind": "setting",
    "label": "Step",
-   "short": "Chooses which of the run's saved steps every view of the timeline shows: the map, the attention row, the surprise and the sample.",
+   "short": "Chooses which of the run's saved steps every view of the timeline shows: the map, the attention row, the surprise, the sample and, once you follow them, the next-token chances.",
    "up": "A later saved step, after more updates.",
    "down": "An earlier saved step.",
    "defaultValue": "The first step listed",
@@ -864,7 +864,7 @@
   "runs.timeline.chances": {
    "kind": "action",
    "label": "Follow the next-token chances",
-   "does": "For the attention panel's prompt, finds the five likeliest next tokens at the timeline's last step, then reads those same token IDs' chances at every saved step, opening one saved model at a time. Nothing is saved.",
+   "does": "For the attention panel's prompt, finds the five likeliest next tokens at the timeline's last step (if it cannot be opened, the latest step before it that can), then reads those same token IDs' chances at every saved step, opening one saved model at a time. Nothing is saved.",
    "undo": "Nothing to undo: it only reads.",
    "connectsOut": false,
    "source": "web/src/features/runs/TimelineChances.tsx chancesSource; server/modellab/inspect/timeline.py chances"

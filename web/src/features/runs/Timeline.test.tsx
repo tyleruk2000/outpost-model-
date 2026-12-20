@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { KindInfo, RunInfo, TimelineAttention, TimelineSurprise, TimelineVocabMap } from "../../api/types";
+import { runsControls } from "../../content/controls/runs";
 import { fakeEventSource, jsonResponse } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
@@ -175,6 +176,10 @@ function fakeServer({ run = makeRun(STEPS), kinds = [gpt], gone = [], covered = 
       if (path === `/api/runs/${RUN}/timeline/chances` && method === "POST") {
         (seen.chances ??= []).push({ body });
         const steps = answer((body.steps as number[] | null) ?? null);
+        if (steps.steps.length === 0) {
+          // As the server does when none of the steps asked for could be opened.
+          return jsonResponse(404, { error: { code: "checkpoint_not_found", message: `None of the steps asked for (${steps.missing.join(", ")}) could be opened.`, hint: null } });
+        }
         const candidates = (body.candidates as number[] | null | undefined) ?? [3, 1];
         return jsonResponse(200, {
           ...steps, tokens: TOKENS, position: TOKENS.length - 1, truncated: false, unknown: [], candidates,
@@ -235,6 +240,24 @@ describe("Timeline", () => {
     expect(within(table).getByRole("row", { name: /Every other token 75\.0%/ })).toBeInTheDocument();
     expect(within(table).getByRole("row", { name: /^space 1 10\.0%/ })).toBeInTheDocument();
     expectEveryControlExplained();
+  });
+
+  it("chooses the candidates at the latest step that opens when the last ones cannot be read", async () => {
+    const seen = fakeServer({ gone: [150, 140] });
+    renderAt();
+    await waitFor(() => expect(shownStep()).toMatch(/of 13/)); // the two gone steps have no frames
+    const panel = within(screen.getByRole("region", { name: "Next-token chances" }));
+    await userEvent.click(panel.getByRole("button", { name: "Follow the next-token chances" }));
+    expect(await panel.findByText(/the five tokens likeliest at step 130/)).toBeInTheDocument();
+    expect(panel.getByText(/Steps 140 and 150 could not be opened/)).toBeInTheDocument();
+    expect(panel.queryByRole("alert")).not.toBeInTheDocument();
+    expect(seen.chances?.slice(0, 3).map(({ body }) => body.steps)).toEqual([[150], [140], [130]]);
+    expect(seen.chances?.[3]?.body).toMatchObject({ candidates: [3, 1], steps: STEPS.slice(0, 12) });
+  });
+
+  it("says in the step's help that it moves the next-token chances too", () => {
+    expect(runsControls["runs.timeline.step"].short).toMatch(/the next-token chances/);
+    expect(runsControls["runs.timeline.chances"].does).toMatch(/if it cannot be opened, the latest step before it that can/);
   });
 
   it("names a candidate as every other screen names a token, the unknown token included", () => {
