@@ -20,11 +20,19 @@ export function BuildProgress({ id }: { id: string }) {
   useLiveEvents((event) => {
     if (event.type === "dataset.progress" && event.dataset_id === id && event.stage !== "convert") setProgress(event);
   }, { onResync: () => setProgress(null) });
+  const unit = progress ? progressUnits[progress.stage] ?? progress.stage : "";
   return <section className="section" aria-labelledby="build-title">
     <h2 className="section__title" id="build-title">Building the dataset</h2>
-    {progress?.stage === "spark" ? <p>{progress.label ?? "Preparing text with local Spark."}</p> : progress ? <p>
-      {progress.label && <>{progress.label} · </>}{formatCount(progress.done)}
-      {progress.total != null && <> of {formatCount(progress.total)}</>} {progressUnits[progress.stage] ?? progress.stage}
+    <p>The lab is reading the sources into training and validation text. The build carries on if you leave this page; when it is ready, this page offers Make a tokeniser from it.</p>
+    {progress?.stage === "spark" ? <p>{progress.label ?? "Preparing text with local Spark."}</p> : progress ? <p className="progress dataset-build__progress">
+      {progress.total != null && progress.total > 0 && <span className="progress__bar" role="progressbar" aria-label={`${unit.charAt(0).toUpperCase()}${unit.slice(1)} read`}
+        aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
+        <span className="progress__fill" style={{ inlineSize: `${Math.min(100, (progress.done / progress.total) * 100)}%` }} />
+      </span>}
+      <span className="progress__text">
+        {progress.label && <>{progress.label} · </>}{formatCount(progress.done)}
+        {progress.total != null && <> of {formatCount(progress.total)}</>} {unit}
+      </span>
     </p> : <p>Waiting for the next progress update.</p>}
     <Link to="/downloads">Downloads and tasks</Link>
   </section>;

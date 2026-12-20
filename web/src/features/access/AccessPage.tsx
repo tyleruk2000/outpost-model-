@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react";
 import { api, ApiError } from "../../api/client";
 import { Explained } from "../../components/ControlHelp";
 import { ExplainPanel } from "../../components/ExplainPanel";
+import { ErrorState } from "../../components/StateViews";
 import { requireAccess } from "./session";
 import "./AccessPage.css";
 
@@ -10,19 +11,19 @@ export function AccessPage() {
   const queries = useQueryClient();
   const [token, setToken] = useState("");
   const [waiting, setWaiting] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<Error | null>(null);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!token.trim() || waiting) return;
     setWaiting(true);
-    setError("");
+    setError(null);
     try {
       await api.post("/api/access", { token: token.trim() });
       await queries.cancelQueries();
       queries.clear();
       requireAccess(false);
     } catch (problem) {
-      setError(problem instanceof ApiError ? [problem.message, problem.hint].filter(Boolean).join(" ") : "Could not open the lab. Try again.");
+      setError(problem instanceof ApiError ? problem : new Error("Could not open the lab. Try again."));
       setWaiting(false);
     }
   }
@@ -39,7 +40,7 @@ export function AccessPage() {
         {control => <button {...control} className="button button--primary" disabled={!token.trim() || waiting}>Open lab</button>}
       </Explained>
       {waiting && <p role="status">Checking your token…</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && <ErrorState error={error} />}
     </form>
     <details><summary>Where do I find the token?</summary>
       <p>On the computer running the lab, look in the terminal where you started it. The first start prints the token. Later starts print the path to the file that holds it. If someone else runs the lab, ask them for the token.</p>

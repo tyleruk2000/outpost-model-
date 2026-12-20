@@ -1,13 +1,15 @@
 import { writeFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import type { DatasetInfo } from "../web/src/api/types";
-import { formatBytes, formatCount } from "../web/src/components/format";
+import { formatBytes, formatCount, formatReading } from "../web/src/components/format";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 
+// The exact samples table keeps six significant figures; every other reading is written with formatReading.
 const numbers = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 6 });
-const seconds = (ms: number | null) => ms === null ? "Unavailable" : `${numbers.format(ms / 1000)} s`;
-const memory = (bytes: number | null) => bytes === null ? "Unavailable" : `${numbers.format(bytes / 1024 ** 2)} MiB`;
-const percentage = (value: number | null) => value === null ? "Unavailable" : `${numbers.format(value)}%`;
+const format = (exact: boolean) => exact ? numbers.format : formatReading;
+const seconds = (ms: number | null, exact = false) => ms === null ? "Unavailable" : `${format(exact)(ms / 1000)} s`;
+const memory = (bytes: number | null, exact = false) => bytes === null ? "Unavailable" : `${format(exact)(bytes / 1024 ** 2)} MiB`;
+const percentage = (value: number | null, exact = false) => value === null ? "Unavailable" : `${format(exact)(value)}%`;
 
 type SavedDataset = DatasetInfo & { data_files: { bytes: number }[] };
 
@@ -114,8 +116,8 @@ test("reads a real dataset build report by keyboard and matches its saved measur
   await expect(samples).toHaveCount(evidence.samples.length + 1);
   for (const [index, sample] of evidence.samples.entries()) {
     const row = samples.nth(index + 1);
-    await expect(row.getByRole("rowheader")).toHaveText(seconds(sample.elapsed_ms));
-    await expect(row.getByRole("cell")).toHaveText([percentage(sample.cpu_percent), memory(sample.rss_bytes), String(sample.process_count)]);
+    await expect(row.getByRole("rowheader")).toHaveText(seconds(sample.elapsed_ms, true));
+    await expect(row.getByRole("cell")).toHaveText([percentage(sample.cpu_percent, true), memory(sample.rss_bytes, true), String(sample.process_count)]);
   }
   const toggleJson = report.getByText("Saved report JSON", { exact: true });
   await toggleJson.press("Enter");

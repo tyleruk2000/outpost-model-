@@ -39,6 +39,17 @@ export function formatLearningRate(value: number, { exact = false } = {}): strin
   return sign + (shift < 0 ? `0.${"0".repeat(-shift - 1)}${digits}` : digits.padEnd(shift + 1, "0"));
 }
 
+const readings = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 3, maximumFractionDigits: 1, roundingPriority: "morePrecision" });
+
+/**
+ * A measured reading (seconds, MiB, a percentage) to three significant figures, but never
+ * fewer digits than one decimal place gives, so a whole number keeps every digit:
+ * 0.239, 52.1, 2, 1,234.6.
+ */
+export function formatReading(value: number): string {
+  return readings.format(value);
+}
+
 /** A ratio to two decimal places: 3.25. */
 export function formatRatio(value: number): string {
   return ratios.format(value);

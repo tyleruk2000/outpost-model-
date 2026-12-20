@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatLearningRate, windowStart } from "./format";
+import { formatBytes, formatLearningRate, formatReading, windowStart } from "./format";
 
 describe("formatBytes", () => {
   it("writes gigabytes to one decimal", () => {
@@ -96,5 +96,15 @@ describe("windowStart", () => {
   it("says when the start was not recorded", () => {
     expect(windowStart(null)).toBe("where this window starts was not recorded");
     expect(windowStart(undefined)).toBe("where this window starts was not recorded");
+  });
+});
+
+describe("formatReading", () => {
+  it("writes a measured reading to three significant figures, never dropping a whole digit", () => {
+    expect(formatReading(0.238953)).toBe("0.239");
+    expect(formatReading(52.0781)).toBe("52.1");
+    expect(formatReading(2)).toBe("2");
+    expect(formatReading(1234.56)).toBe("1,234.6");
+    expect(formatReading(0.0004567)).toBe("0.000457");
   });
 });

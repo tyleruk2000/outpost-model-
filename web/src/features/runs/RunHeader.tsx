@@ -21,7 +21,8 @@ import { useRecentUpdates } from "../microscope/metrics/recentUpdates";
 import { switchesOn } from "../train/form";
 import { kindsQuery } from "../train/queries";
 import { metricsKey } from "./metrics";
-import { isActive, RESUMABLE, type RunAction, runAction, runActionKey } from "./queries";
+import { isActive, RESUMABLE, type RunAction, runAction, runActionKey, stoppedByLab } from "./queries";
+import { queueStart, queueWords } from "./RunList";
 import { RunStatusWord } from "./RunStatusWord";
 import { useNarrowScreen } from "./useNarrowScreen";
 
@@ -99,6 +100,9 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
   const fraction = run.total_steps > 0 ? Math.min(1, step / run.total_steps) : 0;
   const busy = action.isPending;
   const canContinue = run.kind !== "gpt2_lora" && resumable && !run.archived && run.checkpoint_location_connected !== false && run.token_location_connected !== false;
+  // The named location that keeps Continue away while it is disconnected, if any.
+  const offlinePlace = run.checkpoint_location_connected === false ? String(run.config.checkpoint_location_name ?? "its saved-weights location")
+    : run.token_location_connected === false ? String(run.config.token_location_name ?? "its token-file location") : null;
 
   /** What every run control's button shares; its `data-action` comes from the `Explained` around it. */
   const props = (name: RunAction, primary = false) => ({
@@ -109,7 +113,10 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
   });
 
   // Pause, Resume and Stop are explained only while the run can still use them.
-  const about = <p className="run-header__note"><GlossedText text={"This run is one training attempt created on Train. A step updates the weights once; the progress count shows updates completed, not a percentage of knowledge learned." + (active ? " Pause waits between updates; Resume carries on. Stop ends the attempt and saves a checkpoint when possible." : "")} terms={[["checkpoint", "Checkpoint"], ["weights", "Parameter"], ["step", "Step"]]} /></p>;
+  // A queued run has not started, so only Stop applies: it takes the run out of the queue.
+  const queued = run.status === "queued";
+  const place = `it ${run.queue_position ? `is ${queueWords(run.queue_position)} and ` : ""}${queueStart(run.queue_position)}`;
+  const about = <p className="run-header__note"><GlossedText text={"This run is one training attempt created on Train. A step updates the weights once; the progress count shows updates completed, not a percentage of knowledge learned." + (queued ? ` It has not started: ${place}. Stop takes it out of the queue.` : active ? " Pause waits between updates; Resume carries on. Stop ends the attempt and saves a checkpoint when possible." : "")} terms={[["checkpoint", "Checkpoint"], ["weights", "Parameter"], ["step", "Step"]]} /></p>;
   return (
     <section className="run-header" aria-label="Run status">
       <ArchiveNotice run={run} restore />
@@ -117,7 +124,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
         {run.token_location_connected ? " Connected." : " Disconnected. Reconnect that folder before continuing training. Saved weights on a connected disk can still be opened."}</p>}
       {/* On a phone the paragraph is folded, so the loss curve starts in the first screen. */}
       {narrow ? <details className="run-header__about">
-        <summary>{active ? "What a step, Pause and Stop mean" : "What a step means"}</summary>
+        <summary>{queued ? "What a step and Stop mean" : active ? "What a step, Pause and Stop mean" : "What a step means"}</summary>
         {about}
       </details> : about}
       <div className="run-header__status">
@@ -140,6 +147,45 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
           Built with parts removed: {removed.join(", ")}. See Break it on the Train screen for what each leaves out.
         </p>
       ) : null}
+      {/* Why the run ended or what to watch, before the buttons that act on it. */}
+      {run.status === "failed" && run.error ? (
+        <div className="run-failure" role="alert">
+          <p className="run-failure__title">The run failed after step {formatCount(run.step)}</p>
+          <p>{run.error.message}</p>
+          {run.error.hint ? <p className="run-failure__hint">{run.error.hint}</p> : null}
+          <p className="run-failure__footer">
+            <code>{run.error.code}</code> Its metrics up to then are kept below
+            {run.kind === "gpt2_lora" || run.archived || lastCheckpoint === undefined ? "."
+              : offlinePlace !== null ? `. Once ${offlinePlace} is connected again it can carry on from its checkpoint at step ${formatCount(lastCheckpoint)}.`
+              : `, and it can carry on from its checkpoint at step ${formatCount(lastCheckpoint)}.`}
+          </p>
+        </div>
+      ) : null}
+      {run.status === "stopped" && run.error && !stoppedByLab(run) ? (
+        <p className="run-header__note">
+          It failed earlier, after step {formatCount(run.step)}: {run.error.message} It was then stopped while it waited in the queue to carry on.
+        </p>
+      ) : null}
+      {stoppedByLab(run) && run.error ? (
+        <div className="run-failure" role="alert">
+          <p className="run-failure__title">The lab stopped the run after step {formatCount(run.step)}</p>
+          <p>{run.error.message}</p>
+          {run.error.hint ? <p className="run-failure__hint">{run.error.hint}</p> : null}
+          {run.error.code === "disk_low" ? <StorageLink /> : null}
+          {run.error.detail ? <p className="run-failure__hint">What failed: {run.error.detail}</p> : null}
+          <p className="run-failure__footer">
+            <code>{run.error.code}</code>
+          </p>
+        </div>
+      ) : null}
+      {active && run.warning ? (
+        <div className="run-warning" role="status">
+          <p className="run-warning__title">{run.warning.code === "disk_low" ? "The disk is running low" : "Something to know"}</p>
+          <p>{run.warning.message}</p>
+          {run.warning.hint ? <p className="run-failure__hint">{run.warning.hint}</p> : null}
+          {run.warning.code === "disk_low" ? <StorageLink /> : null}
+        </div>
+      ) : null}
       {canContinue && privateContinue && <p className="note" id={`run-private-${run.id}`}>{privateContinue.message}</p>}
       <div className="run-header__controls">
         {run.status === "running" && !stopAsked ? <Explained action="runs.run.pause">
@@ -148,7 +194,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
         {run.status === "paused" ? <Explained action="runs.run.resume">
           {control => <button {...control} {...props("resume", true)}>Resume</button>}
         </Explained> : null}
-        {run.status === "running" || run.status === "paused" ? <Explained action="runs.run.stop">
+        {run.status === "running" || run.status === "paused" || queued ? <Explained action="runs.run.stop">
           {control => <button {...control} {...props("stop")}>Stop</button>}
         </Explained> : null}
         {canContinue && privateContinue && <Explained id="runs.run.confirm_private">
@@ -167,35 +213,6 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
           <ErrorState error={action.error} />
         </div>
       ) : null}
-      {run.status === "failed" && run.error ? (
-        <div className="run-failure" role="alert">
-          <p className="run-failure__title">The run failed after step {formatCount(run.step)}</p>
-          <p>{run.error.message}</p>
-          {run.error.hint ? <p className="run-failure__hint">{run.error.hint}</p> : null}
-          <p className="run-failure__footer">
-            <code>{run.error.code}</code> Its metrics up to then are kept below
-            {run.kind !== "gpt2_lora" && !run.archived && lastCheckpoint !== undefined ? `, and it can carry on from its checkpoint at step ${lastCheckpoint}.` : "."}
-          </p>
-        </div>
-      ) : null}
-      {run.status === "stopped" && run.error ? (
-        <div className="run-failure" role="alert">
-          <p className="run-failure__title">The lab stopped the run after step {formatCount(run.step)}</p>
-          <p>{run.error.message}</p>
-          {run.error.hint ? <p className="run-failure__hint">{run.error.hint}</p> : null}
-          {run.error.detail ? <p className="run-failure__hint">What failed: {run.error.detail}</p> : null}
-          <p className="run-failure__footer">
-            <code>{run.error.code}</code>
-          </p>
-        </div>
-      ) : null}
-      {active && run.warning ? (
-        <div className="run-warning" role="status">
-          <p className="run-warning__title">{run.warning.code === "disk_low" ? "The disk is running low" : "Something to know"}</p>
-          <p>{run.warning.message}</p>
-          {run.warning.hint ? <p className="run-failure__hint">{run.warning.hint}</p> : null}
-        </div>
-      ) : null}
       {run.kind === "gpt" && run.status === "failed" && run.error?.code === "loss_not_finite" ? (
         <p className="run-header__note">
           Carrying on takes the same batches again with the same settings, so it would most likely break down at the same step.{" "}
@@ -209,10 +226,15 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
         <p className="run-header__note">
           {run.status === "stopped" ? "Stopped" : "Cut off when the lab stopped"} at step {formatCount(run.step)}.{" "}
           {run.kind === "gpt2_lora" ? "Continue requires a verified saved state and current access. Open GPT-2 fine-tuning to check them." : lastCheckpoint !== undefined
-            ? `It can carry on from its checkpoint at step ${lastCheckpoint}; the steps after it are taken again.`
+            ? `${offlinePlace !== null ? `Once ${offlinePlace} is connected again it` : "It"} can carry on from its checkpoint at step ${formatCount(lastCheckpoint)}; the steps after it are taken again.`
             : "It has no checkpoint yet, so carrying on starts again from step 0."}
         </p>
       ) : null}
     </section>
   );
+}
+
+/** Where the space a low disk needs can be freed: Storage lists every run and saved step with its size. */
+function StorageLink() {
+  return <p className="run-failure__hint"><Link to="/storage">Open Storage</Link> to see what each run and saved step takes up, and delete what you no longer need.</p>;
 }

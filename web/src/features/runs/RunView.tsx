@@ -286,7 +286,8 @@ export function RunView() {
   return (
     <Page title={title} lede={lede} focusTitle={arrived}>
       {!encoder && metrics.data !== undefined && <RunSummary run={info} kindName={kinds.data?.find((kind) => kind.id === info.kind)?.name ?? null}
-        steps={metrics.data.steps} evals={metrics.data.evals} vocabSize={tokeniser.data?.vocab_size ?? null} vocabLoading={tokeniser.isLoading} />}
+        steps={metrics.data.steps} evals={metrics.data.evals} vocabSize={tokeniser.data?.vocab_size ?? null} vocabLoading={tokeniser.isLoading}
+        tokeniserMissing={tokeniser.error instanceof ApiError && tokeniser.error.code === "tokeniser_not_found"} />}
       <RunHeader key={`header-${info.id}`} run={info} latest={metrics.data?.steps[metrics.data.steps.length - 1]} />
       {evidence && <section className="section corpus corpus-stack" aria-label="Encoder training evidence">
         <h2 className="section__title">Saved training corpus</h2>
