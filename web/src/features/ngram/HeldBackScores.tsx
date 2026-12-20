@@ -5,6 +5,8 @@ import { readOnlyRunsQuery } from "../../api/queries";
 import type { RunInfo } from "../../api/types";
 import { Explained } from "../../components/ControlHelp";
 import { ExplainPanel } from "../../components/ExplainPanel";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
+import { runOptionLabel, useRecordNames } from "../../components/recordNames";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { savedSteps } from "../explore/state";
 import { archiveOffline } from "../storage/ArchiveNotice";
@@ -35,6 +37,7 @@ function Scores({ data }: { data: Evaluation }) {
     <p>Token indices {data.first_index} to {data.last_index} inclusive. Token zero supplies the first history. Every score below uses these same targets in order.</p>
     <p>Target ID fingerprint (SHA-256) <code>{data.target_id_sha256}</code></p>
     {data.reference && <p>Reference GPT run <Link to={'/runs/' + data.reference.run_id}>{data.reference.run_id}</Link>, saved step {data.reference.step}.</p>}
+    <p>Each target contributes −ln(the probability assigned to the actual next token). A <GlossaryTerm term="Nat">nat</GlossaryTerm> is the unit of loss when the logarithm is the natural one (base e); one nat is about 1.443 bits. Lower mean loss means the model generally gave the observed tokens more probability. <GlossaryTerm term="Perplexity">Perplexity</GlossaryTerm> is e raised to the mean loss: the number of equally likely choices that would give the same loss. Four equally likely choices give a loss of ln(4), about 1.386 nats per target, and a perplexity of 4.</p>
     <div className="ngram-score-grid">{keys.map(key => {
       const score = data.scores[key]!;
       const perplexity = Math.exp(score.mean_nats_per_target);
@@ -43,7 +46,6 @@ function Scores({ data }: { data: Evaluation }) {
         <p>Perplexity {Number.isFinite(perplexity) ? number(perplexity) : `exp(${number(score.mean_nats_per_target)})`}</p>
       </article>;
     })}</div>
-    <p>Each target contributes −ln(the probability assigned to the actual next token). A nat is the unit when we use the natural logarithm. Lower mean loss means the model generally gave the observed tokens more probability. Perplexity is the exponential of that mean. Four equally likely choices give a loss of ln(4), about 1.386 nats per target, and a perplexity of 4.</p>
     {data.reference && <p>The first two policies allow the same amount of history. The last asks what changes when this GPT can read further back.</p>}
     <p>A short passage can favour a particular pattern. These numbers measure prediction on that passage. Answer quality and factual accuracy need their own tests.</p>
     <details><summary>Per-target examples</summary>
@@ -73,6 +75,7 @@ function unavailable(run: RunInfo, model: Model): string | undefined {
 }
 export function HeldBackScores({ model }: { model: Model }) {
   const runs = useQuery(readOnlyRunsQuery);
+  const names = useRecordNames();
   const [runId, setRunId] = useState("");
   const [step, setStep] = useState<number>();
   const job = useJob<Evaluation>();
@@ -97,11 +100,11 @@ export function HeldBackScores({ model }: { model: Model }) {
     {runs.isError ? <ErrorState error={runs.error} retry={() => void runs.refetch()} /> : runs.isPending ? <Loading label="Loading reference runs" /> : <>
       {!ready.length && <p>No eligible saved GPT step is available. You can score the N-gram on its own.</p>}
       {rows.some(row => row.reason) && <details><summary>Unavailable GPT runs</summary><ul>
-        {rows.filter(row => row.reason).map(({ run: item, reason }) => <li key={item.id}><Link to={'/runs/' + item.id}>{item.id}</Link> · {reason}</li>)}
+        {rows.filter(row => row.reason).map(({ run: item, reason }) => <li key={item.id}><Link to={'/runs/' + item.id}>{runOptionLabel(item, names)}</Link> · {reason}</li>)}
       </ul></details>}
       {run && <fieldset disabled={job.busy} className="ngram-fields"><legend>Reference weights</legend>
         <Explained id="ngram.score.run">{control => <label>GPT run<select {...control} value={run.id} onChange={e => { setRunId(e.target.value); setStep(undefined); }}>
-          {ready.map(({ run: item }) => <option key={item.id} value={item.id}>{item.id}</option>)}</select></label>}</Explained>
+          {ready.map(({ run: item }) => <option key={item.id} value={item.id}>{runOptionLabel(item, names)}</option>)}</select></label>}</Explained>
         <Explained id="ngram.score.step">{control => <label>Saved step<select {...control} value={chosenStep} onChange={e => setStep(Number(e.target.value))}>
           {steps.map(s => <option key={s} value={s}>{s}</option>)}</select></label>}</Explained>
         <Explained action="ngram.score.compare">{control => <button {...control} className="button" disabled={chosenStep === undefined} onClick={() => score(true)}>Compare on the same targets</button>}</Explained>

@@ -7,6 +7,7 @@ import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { Layout } from "../../app/Layout";
 import { eventSources, fakeEventSource } from "../../test/fakes";
+import { undefinedAtFirstUse } from "../../test/glossaryFirstUse";
 import { NgramLab, seconds } from "./NgramLab";
 
 const id = "a".repeat(32);
@@ -290,6 +291,37 @@ it("measures solo and paired policies on identical targets and names their evide
   expect(references).toEqual([null, { run_id: run.id, step: 4 }]);
   expectEveryControlExplained();
 });
+it("names saved models and reference runs with a short id, never the full id (lab-bnc)", async () => {
+  const run = { id: "123123123123", kind: "gpt", config: { dataset_id: model.dataset_id, tokeniser_id: model.tokeniser_id, input_evidence: evidence }, checkpoints: [4, 8] };
+  mount({ "/api/runs?read_only=true": { body: [run, { ...run, id: "456456456456", config: { dataset_id: model.dataset_id, tokeniser_id: model.tokeniser_id } }] } });
+  const models = await screen.findByLabelText("Saved model");
+  const modelNames = within(models).getAllByRole("option").map(option => option.textContent);
+  expect(modelNames).toContain("Birds · trigram · aaaaaa");
+  expect(modelNames).toContain("Unavailable · bbbbbb");
+  expect(modelNames.some(name => name?.includes(id) || name?.includes(other))).toBe(false);
+  const runs = await screen.findByLabelText("GPT run");
+  await waitFor(() => expect(within(runs).getByRole("option")).toHaveTextContent("Birds · byte-pair tokeniser · 123123"));
+  expect(within(runs).getByRole("option")).toHaveValue(run.id);
+  await userEvent.click(screen.getByText("Unavailable GPT runs"));
+  const unavailable = screen.getByRole("link", { name: /456456/ });
+  expect(unavailable).toHaveTextContent("Birds · byte-pair tokeniser · 456456");
+  expect(unavailable).toHaveAttribute("href", "/runs/456456456456");
+});
+it("links nats and perplexity to the glossary where the scores first show them, and says what each is (lab-1tt)", async () => {
+  const digest = "f".repeat(64);
+  const result = { model_id: id, input_evidence: evidence, target_count: 2, first_index: 1, last_index: 2, target_id_sha256: digest, reference: null,
+    scores: { ngram_short: { history_rule: "Up to 2 preceding tokens", max_history: 2, mean_nats_per_target: 0.7 } },
+    examples: [{ index: 1, target_id: 97, losses: { ngram_short: 0.4 }, history_lengths: { ngram_short: 1 } }] };
+  mount({ ["POST " + path + "/evaluate"]: { body: { job_id: "eval" } },
+    "/api/ngram/jobs/eval": { body: { state: "completed", stage: "scoring", done: 2, total: 2, elapsed_seconds: 0.2, result } } });
+  await userEvent.click(await screen.findByRole("button", { name: "Score N-gram" }));
+  const scores = await screen.findByLabelText("Measured scores");
+  await waitFor(() => expect(undefinedAtFirstUse(scores).filter(word => /^(Nat|Perplexity) /.test(word))).toEqual([]));
+  expect(within(scores).getAllByRole("link", { name: /^nat$/i })[0]).toHaveAttribute("href", expect.stringContaining("/guides/glossary"));
+  expect(within(scores).getAllByRole("link", { name: /^perplexity$/i })[0]).toHaveAttribute("href", expect.stringContaining("/guides/glossary"));
+  expect(scores).toHaveTextContent(/A nat is the unit of loss/);
+  expect(scores).toHaveTextContent(/Perplexity is e raised to the mean loss/);
+});
 it("serves loading, recoverable catalogue errors, missing and individually disconnected inputs", async () => {
   let loads = 0;
   let resolve!: () => void;
@@ -380,7 +412,7 @@ it("keeps the mounted lesson, header, hardware and live updates on a read-only r
   await screen.findByRole("group", { name: "Hardware now" });
   await userEvent.click(screen.getByText("Unavailable GPT runs"));
   expect(screen.getByText(/pending saved-weight operation/i)).toBeVisible();
-  expect(screen.getByRole("link", { name: run.id })).toHaveAttribute("href", "/runs/" + run.id);
+  expect(screen.getByRole("link", { name: /123123$/ })).toHaveAttribute("href", "/runs/" + run.id);
   act(() => eventSources[0]?.emit({ type: "run.step", run_id: run.id, step: 2, loss: 1, lr: .003, grad_norm: 1, tokens_per_s: 9000 }));
   await screen.findByText("step 2 / 4");
   const count = () => net.mock.calls.filter(([url]) => url === "/api/runs?read_only=true").length;
