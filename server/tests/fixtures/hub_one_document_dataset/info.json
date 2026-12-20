@@ -1,0 +1,602 @@
+{
+  "id": "1c4bc465a0cc",
+  "name": "Hub stories, one document",
+  "source_dir": null,
+  "files": [
+    {
+      "path": "Field notes",
+      "chars": 89,
+      "source": 0,
+      "format": "text"
+    },
+    {
+      "path": "lab/stories (default, validation)",
+      "chars": 278,
+      "source": 1,
+      "format": "parquet"
+    }
+  ],
+  "skipped": [],
+  "train_chars": 334,
+  "val_chars": 37,
+  "created_at": "2026-12-20T23:38:18+00:00",
+  "preview": "The mast faces north east.\n\nThe radio sits on the shelf by the door, under the barometer.\n\nV0\nValid 0.\n\nV1\nValid 1.\n\nV2\nValid 2.\n\nV3\nValid 3.\n\nV4\nValid 4.\n\nV5\nValid 5.\n\nV6\nValid 6.\n\nV7\nValid 7.\n\nV8\nValid 8.\n\nV9\nValid 9.\n\nV10\nValid 10.\n\nV11\nValid 11.\n\nV12\nValid 12.\n\nV13\nValid 13.\n\nV14\nValid 14.\n\nV15\nValid 15.\n\nV16\nValid 16.\n\nV17\nValid 17.\n\nV18\nValid 18.\n\nV19\nValid 19.",
+  "sources": [
+    {
+      "type": "text",
+      "label": "Field notes",
+      "files": 1,
+      "chars": 89
+    },
+    {
+      "type": "hub",
+      "label": "lab/stories (default, validation)",
+      "hub_id": "lab/stories",
+      "renamed_from": null,
+      "revision": "0123abcd0123abcd0123abcd0123abcd0123abcd",
+      "parquet_revision": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00",
+      "config": "default",
+      "split": "validation",
+      "columns": [
+        "title",
+        "text"
+      ],
+      "join": "\n\n",
+      "rows": 20,
+      "rows_total": 20,
+      "empty_rows": 0,
+      "complete": true,
+      "taken": "all 20 rows",
+      "note": null,
+      "max_bytes": 50000000,
+      "bytes": 278,
+      "licence": "mit",
+      "fetched_at": "2026-12-20T23:38:18+00:00",
+      "url": "http://127.0.0.1:58674/datasets/lab/stories",
+      "parquet_files": [
+        {
+          "url": "http://127.0.0.1:58674/datasets/lab/stories/resolve/c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00/default/validation/0000.parquet",
+          "bytes": 1285
+        }
+      ],
+      "files": 1,
+      "chars": 278
+    }
+  ],
+  "stats": {
+    "word_ranks": [
+      [
+        1,
+        20
+      ],
+      [
+        2,
+        5
+      ],
+      [
+        3,
+        1
+      ],
+      [
+        4,
+        1
+      ],
+      [
+        5,
+        1
+      ],
+      [
+        6,
+        1
+      ],
+      [
+        7,
+        1
+      ],
+      [
+        8,
+        1
+      ],
+      [
+        9,
+        1
+      ],
+      [
+        10,
+        1
+      ],
+      [
+        11,
+        1
+      ],
+      [
+        12,
+        1
+      ],
+      [
+        13,
+        1
+      ],
+      [
+        14,
+        1
+      ],
+      [
+        15,
+        1
+      ],
+      [
+        16,
+        1
+      ],
+      [
+        17,
+        1
+      ],
+      [
+        18,
+        1
+      ],
+      [
+        19,
+        1
+      ],
+      [
+        20,
+        1
+      ],
+      [
+        21,
+        1
+      ],
+      [
+        22,
+        1
+      ],
+      [
+        23,
+        1
+      ],
+      [
+        24,
+        1
+      ],
+      [
+        25,
+        1
+      ],
+      [
+        26,
+        1
+      ],
+      [
+        27,
+        1
+      ],
+      [
+        28,
+        1
+      ],
+      [
+        29,
+        1
+      ],
+      [
+        30,
+        1
+      ],
+      [
+        31,
+        1
+      ],
+      [
+        32,
+        1
+      ],
+      [
+        33,
+        1
+      ],
+      [
+        34,
+        1
+      ],
+      [
+        35,
+        1
+      ],
+      [
+        36,
+        1
+      ],
+      [
+        37,
+        1
+      ],
+      [
+        38,
+        1
+      ],
+      [
+        39,
+        1
+      ],
+      [
+        41,
+        1
+      ],
+      [
+        42,
+        1
+      ],
+      [
+        43,
+        1
+      ],
+      [
+        45,
+        1
+      ],
+      [
+        46,
+        1
+      ],
+      [
+        48,
+        1
+      ],
+      [
+        49,
+        1
+      ],
+      [
+        51,
+        1
+      ],
+      [
+        52,
+        1
+      ],
+      [
+        54,
+        1
+      ]
+    ],
+    "line_lengths": {
+      "min": 0,
+      "max": 61,
+      "counts": [
+        40,
+        0,
+        20,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "chars": 367,
+    "words": 77,
+    "lines": 62,
+    "top_chars": [
+      [
+        "\n",
+        60
+      ],
+      [
+        "V",
+        40
+      ],
+      [
+        " ",
+        35
+      ],
+      [
+        "a",
+        25
+      ],
+      [
+        "1",
+        24
+      ],
+      [
+        "d",
+        23
+      ],
+      [
+        ".",
+        22
+      ],
+      [
+        "i",
+        22
+      ],
+      [
+        "l",
+        21
+      ],
+      [
+        "e",
+        11
+      ],
+      [
+        "t",
+        8
+      ],
+      [
+        "h",
+        7
+      ],
+      [
+        "s",
+        6
+      ],
+      [
+        "o",
+        6
+      ],
+      [
+        "r",
+        6
+      ],
+      [
+        "0",
+        4
+      ],
+      [
+        "2",
+        4
+      ],
+      [
+        "3",
+        4
+      ],
+      [
+        "4",
+        4
+      ],
+      [
+        "5",
+        4
+      ]
+    ],
+    "top_words": [
+      [
+        "valid",
+        20
+      ],
+      [
+        "the",
+        5
+      ],
+      [
+        "mast",
+        1
+      ],
+      [
+        "faces",
+        1
+      ],
+      [
+        "north",
+        1
+      ],
+      [
+        "east",
+        1
+      ],
+      [
+        "radio",
+        1
+      ],
+      [
+        "sits",
+        1
+      ],
+      [
+        "on",
+        1
+      ],
+      [
+        "shelf",
+        1
+      ],
+      [
+        "by",
+        1
+      ],
+      [
+        "door",
+        1
+      ],
+      [
+        "under",
+        1
+      ],
+      [
+        "barometer",
+        1
+      ],
+      [
+        "v0",
+        1
+      ],
+      [
+        "0",
+        1
+      ],
+      [
+        "v1",
+        1
+      ],
+      [
+        "1",
+        1
+      ],
+      [
+        "v2",
+        1
+      ],
+      [
+        "2",
+        1
+      ]
+    ],
+    "distinct_chars": 33,
+    "word_fragments": false,
+    "by_format": [
+      {
+        "format": "parquet",
+        "chars": 278,
+        "share": 0.7574931880108992
+      },
+      {
+        "format": "text",
+        "chars": 89,
+        "share": 0.24250681198910082
+      }
+    ],
+    "by_source": [
+      {
+        "source": 0,
+        "chars": 89,
+        "share": 0.24250681198910082
+      },
+      {
+        "source": 1,
+        "chars": 278,
+        "share": 0.7574931880108992
+      }
+    ]
+  },
+  "status": "ready",
+  "error": null,
+  "format_version": 2,
+  "data_files": [
+    {
+      "path": "data/train-00000-of-00001.parquet",
+      "split": "train",
+      "rows": 21,
+      "bytes": 2134,
+      "sha256": "b95a12dee486116ec90ceaeac2f25af491286b406346e283438a6aaf368dea27"
+    },
+    {
+      "path": "data/validation-00000-of-00001.parquet",
+      "split": "validation",
+      "rows": 3,
+      "bytes": 1836,
+      "sha256": "e4bc9b7cd0d3ea21477161e9192a1001711f9b1a7b51338064ec14aa18173e76"
+    }
+  ],
+  "splits": {
+    "train": {
+      "rows": 21,
+      "chars": 334,
+      "text_sha256": "99b7c0db7ae21de878f6969d0764b4980045683e856ecc2cb65f28245d634943"
+    },
+    "validation": {
+      "rows": 3,
+      "chars": 37,
+      "text_sha256": "065db45a3c96bda489cb64fdd5e1a33cf40771cf2b412f57bf8f975c68a452bb"
+    }
+  },
+  "split_rule": {
+    "rule": "The last 10% of each document, by characters, is held back for validation.",
+    "validation_fraction": 0.1,
+    "unit": "document",
+    "seed": null
+  },
+  "cleaning": {
+    "steps": [],
+    "passages_in": 22,
+    "passages_out": 22
+  },
+  "fingerprint": "af1fd75e473daa3d576f9af9207c79ea874d2c7bf1f58cf94392a6b61ebdad83",
+  "converted": null,
+  "private": false,
+  "processor": "python",
+  "processor_receipt": null,
+  "build_report": {
+    "version": 1,
+    "attempt_id": "ccbf41494990451a83baf8a0149bd406",
+    "processor": "python",
+    "outcome": "ready",
+    "started_at": "2026-12-20T23:38:18.441639+00:00",
+    "ended_at": "2026-12-20T23:38:18.470337+00:00",
+    "wall_ms": 28.685208,
+    "observed_ms": 28.665583,
+    "cpu_ms": 19.129584,
+    "orchestration_cpu_ms": 19.129584,
+    "child_cpu_ms": null,
+    "peak_sampled_rss_bytes": null,
+    "gpu": "not_used",
+    "minimum_sample_interval_ms": 250,
+    "samples_dropped": 0,
+    "stages": [
+      {
+        "stage": "sources",
+        "start_ms": 0.033833,
+        "end_ms": 22.060291
+      },
+      {
+        "stage": "read",
+        "start_ms": 22.060291,
+        "end_ms": 26.297875
+      },
+      {
+        "stage": "publish",
+        "start_ms": 26.297875,
+        "end_ms": 28.665583
+      }
+    ],
+    "samples": [
+      {
+        "elapsed_ms": 0.033833,
+        "cpu_percent": 106.03552744362013,
+        "rss_bytes": null,
+        "process_count": 0
+      },
+      {
+        "elapsed_ms": 22.060291,
+        "cpu_percent": 58.96242600603328,
+        "rss_bytes": null,
+        "process_count": 0
+      },
+      {
+        "elapsed_ms": 26.297875,
+        "cpu_percent": 88.95889733395256,
+        "rss_bytes": null,
+        "process_count": 0
+      },
+      {
+        "elapsed_ms": 28.665583,
+        "cpu_percent": 98.68898529717347,
+        "rss_bytes": null,
+        "process_count": 0
+      }
+    ],
+    "coverage": {
+      "cpu": "complete",
+      "memory": "unavailable",
+      "children_started": 0,
+      "children_observed": 0,
+      "children_completed": 0,
+      "descendants_observed": 0,
+      "descendants_may_be_unobserved": false,
+      "download_worker_excluded": true
+    },
+    "output": {
+      "record_files": 2,
+      "record_bytes": 3970
+    }
+  }
+}
