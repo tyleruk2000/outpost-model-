@@ -772,6 +772,27 @@ describe("Run view", () => {
     expect(screen.queryByText("Saving a checkpoint, then stopping…")).not.toBeInTheDocument();
   });
 
+  it("says a failed run can carry on only once its disconnected saved weights are back", async () => {
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({
+      status: "failed", step: 4000, checkpoints: [2000], checkpoint_location_connected: false,
+      config: { ...run().config, checkpoint_location_id: "abc", checkpoint_location_name: "Second drive" },
+      error: { code: "location_offline", message: "The storage location 'Second drive' is disconnected or has changed.", hint: "Reconnect the original folder at its registered path and try again." },
+    }) } }));
+    renderAt(`/runs/${RUN_ID}`);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Its metrics up to then are kept below. Once Second drive is connected again it can carry on from its checkpoint at step 2,000.");
+    expect(screen.queryByRole("button", { name: /Continue from step/ })).not.toBeInTheDocument();
+  });
+
+  it("says a stopped run waits for its disconnected token file before carrying on", async () => {
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({
+      status: "stopped", step: 1500, checkpoints: [1200], token_location_connected: false,
+      config: { ...run().config, token_location_name: "Fast drive" },
+    }) } }));
+    renderAt(`/runs/${RUN_ID}`);
+    expect(await screen.findByText("Stopped at step 1,500. Once Fast drive is connected again it can carry on from its checkpoint at step 1,200; the steps after it are taken again.")).toBeInTheDocument();
+  });
+
   it("shows a failed run's error and hint above its kept metrics, and carries it on", async () => {
     const user = userEvent.setup();
     const failed = run({
