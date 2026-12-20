@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { type CountLimit, type TextLimit, useLimits } from "../../api/limits";
 import { systemQuery } from "../../api/queries";
@@ -162,13 +162,14 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
   const [extensions, setExtensions] = useState<string[]>([]);
   const [selection, setSelection] = useState("article_count");
   const [typed, setTyped] = useState<Typed>({ title: "", text: "", prefix: "", titles: "" });
-  // Pasted text can be 50 MB, and measuring it takes time in proportion (lab-ebu). It is
-  // measured once per change, not when another field changes, and in a deferred render,
-  // so a keystroke shows at once and the count follows.
+  // Pasted text can be 50 MB, and measuring it takes time in proportion (lab-ebu): it is
+  // measured once per change of the text, not when another field changes. Not deferred
+  // (useDeferredValue): measured in Chromium, the count of a 50 MB paste then took about
+  // 17 s to follow a change rather than about 1 s, as each pause of the background render
+  // let the browser lay out the textarea again.
   const pastedLimit = limits.data?.text.pasted_text;
-  const pastedText = useDeferredValue(typed.text);
-  const pasted = useMemo(() => kind === "text" && pastedLimit ? measureText(pastedText, pastedLimit) : null,
-    [kind, pastedText, pastedLimit]);
+  const pasted = useMemo(() => kind === "text" && pastedLimit ? measureText(typed.text, pastedLimit) : null,
+    [kind, typed.text, pastedLimit]);
   if (needsMode && system.isPending) return <Loading label="Reading the server mode" />;
   if (needsMode && (system.isError || typeof system.data?.network !== "boolean")) {
     return <ErrorState error={system.error ?? new Error("The server did not report its network mode.")} retry={() => void system.refetch()} />;
@@ -203,11 +204,6 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
     // Over a server limit: the note under the field says by how much; add nothing.
     const invalid = event.currentTarget.querySelector<HTMLElement>("[aria-invalid='true']");
     if (invalid) { invalid.focus(); return; }
-    // Text changed since its deferred count: measure what will be sent before adding it.
-    if (kind === "text" && pastedLimit && pastedText !== typed.text && textLimitProblem(typed.text, pastedLimit)) {
-      event.currentTarget.querySelector<HTMLElement>("textarea[name='text']")?.focus();
-      return;
-    }
     switch (kind) {
       case "folder":
         onAdd({ type: kind, path, ...(field("location_id") ? { location_id: field("location_id"),
