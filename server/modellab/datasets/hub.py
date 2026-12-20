@@ -30,7 +30,10 @@ file's `lfs.oid`), one request, made only when a file needs a download. No code 
 viewer has not converted (often one with a loading script) is refused. Decoding
 Parquet is the CPU-heavy part, so it runs in the build's child process
 (`hub_rows.read_parquet`, through `build_process.py`), and `pyarrow` is imported only
-there. What counts as text, and how a row becomes a passage, is in `hub_rows.py`.
+there. What counts as text, and how a row becomes a passage, is in `hub_rows.py`. Each
+row is kept as a document of its own, and its rows are held back for validation whole
+(`records.RowSplit`); a dataset made before 20 December 2026 kept the split as one
+document and keeps it so (docs/data-pipeline.md, "The row rule").
 
 How the Hub's answers are read: a 429, or a 5xx other than 501, means the Hub is busy
 or limiting requests (`hub_busy`: try again later), never that a dataset is unusable;
@@ -65,6 +68,9 @@ PREVIEW_CHARS = 1000  # the most of one cell shown in a preview
 CARD_PARAGRAPHS = 3  # paragraphs of the dataset card shown
 SEARCH_LIMIT = 100  # the most results one search may ask for
 API_MAX_BYTES = 5_000_000  # the most one answer of the Hub's API or viewer may hold
+# Each row is a document, and documents are joined by a blank line (`records.SEPARATOR`):
+# the text limit counts it between rows, as it counted the old "Between rows" choice.
+ROW_SEPARATOR = "\n\n"
 
 
 def _now() -> str:
@@ -791,9 +797,13 @@ def _reuse_notes(reused: int, read: int, changed: int) -> list[str]:
 def gather(
     source, kept: Path, number: int, should_stop, progress_for, decode, fetch=fetch_file, download=None, room=None, take=None, give=None, place_all=False,
     reuse=None,
-) -> tuple[Path, dict]:
-    """Take a `HubSource`'s text into `kept/<number>-<name>.txt`; returns that file and a
-    summary of where it came from (its provenance).
+) -> tuple[Path, dict, dict]:
+    """Take a `HubSource`'s rows into `kept/<number>-<name>.jsonl`, one line of JSON per
+    row; returns that file, a summary of where it came from (its provenance) and what it
+    holds: {"rows" (rows taken), "chars" (their characters), "bytes" (their UTF-8 bytes
+    with a blank line between rows, as `max_bytes` counts them)}. Each row becomes a
+    document of its own when the dataset is read (`build_process.read_files`), held back
+    whole or not at all (`records.RowSplit`).
 
     `progress_for(stage, label)` gives a `(done, total)` callback; `decode(entry)` runs
     `hub_rows.read_parquet` on one file (in the child process) and returns its result;
@@ -877,9 +887,10 @@ def gather(
     unchecked = 0
 
     name = safe_file_name(f"{source.id.replace('/', '-')}-{source.config}-{source.split}", "hub")
-    text_path = resolve_inside(kept, f"{number}-{name}.txt")
+    # One line of JSON per row taken: the rows are documents of their own (`records.RowSplit`).
+    text_path = resolve_inside(kept, f"{number}-{name}.jsonl")
     text_path.write_bytes(b"")
-    written = rows = empty = 0
+    written = rows = empty = taken_rows = row_chars = 0
     full = False
     stopped: str | None = None  # why the taking ended before the split did, other than the limit
     used = []
@@ -949,8 +960,8 @@ def gather(
                 break
         try:
             result = decode({
-                **location, "text": str(text_path), "columns": [list(column) for column in columns],
-                "join": source.join, "budget": source.max_bytes, "written": written, "label": label,
+                **location, "rows": str(text_path), "columns": [list(column) for column in columns],
+                "join": ROW_SEPARATOR, "budget": source.max_bytes, "written": written, "label": label,
             })  # fmt: skip
         finally:
             if borrowed is not None:
@@ -959,6 +970,8 @@ def gather(
                 part.unlink(missing_ok=True)  # the text taken is kept, not the Parquet file
         rows += result["rows"]
         empty += result["empty"]
+        taken_rows += result["taken"]
+        row_chars += result["chars"]
         written = result["written"]
         used_commits.add(file["commit"])
         if downloaded and sha256 is None:
@@ -1001,8 +1014,8 @@ def gather(
         "config": source.config,
         "split": source.split,
         "columns": [name for name, _ in columns],
-        "join": source.join,
         "rows": rows,
+        "documents": taken_rows,
         "rows_total": rows_total,
         "empty_rows": empty,
         "complete": complete,
@@ -1015,4 +1028,4 @@ def gather(
         "url": page_url(dataset_id),
         "parquet_files": used,
     }
-    return text_path, summary
+    return text_path, summary, {"rows": taken_rows, "chars": row_chars, "bytes": written}

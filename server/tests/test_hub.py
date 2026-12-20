@@ -23,7 +23,7 @@ import pyarrow.parquet
 import pytest
 
 from modellab.app import create_app
-from modellab.datasets import builds, hub, hub_rows
+from modellab.datasets import builds, hub, hub_rows, records
 from modellab.datasets import fetch as fetching
 from modellab.datasets.store import create_dataset, load_split, read_dataset
 from modellab.hosts import PAGE_HEADER
@@ -493,8 +493,8 @@ def test_a_build_takes_whole_rows_up_to_max_bytes_and_fetches_no_more_files(lab,
     assert len("\n\n".join(passages).encode()) <= 1000 < len("\n\n".join([*passages, story(len(passages))]).encode())
     assert summary["taken"] == f"first {summary['rows']} rows of 300" and summary["complete"] is False
     assert fetched_files(site) == ["/storage/lab/stories/train/0000.parquet"]  # the rest were not needed
-    # Every passage is in the dataset, split as any text is: the last tenth to validation.
-    assert text_of(lab, made["id"]).replace("|", "") == "\n\n".join(passages)
+    # Every passage is in the dataset, a row a document: whole rows at the end are held back.
+    assert text_of(lab, made["id"]).replace("|", "\n\n") == "\n\n".join(passages)
 
 
 def test_a_build_records_provenance_and_licence(lab, site):
@@ -510,25 +510,142 @@ def test_a_build_records_provenance_and_licence(lab, site):
     assert summary["parquet_files"] == [{"url": f"{site.base}/datasets/lab/stories/resolve/{CONVERSION}/default/validation/0000.parquet",
                                          "bytes": len(_BYTES[("lab/stories", "validation", 0)])}]  # fmt: skip
     kept = sorted(path.name for path in (lab.data_dir / "datasets" / info.id / "sources").iterdir())
-    assert kept == ["1-lab-stories-default-validation.txt"]  # the text taken, not the Parquet file
+    assert kept == ["1-lab-stories-default-validation.jsonl"]  # the rows taken, not the Parquet file
+    lines = (lab.data_dir / "datasets" / info.id / "sources" / kept[0]).read_text(encoding="utf-8").splitlines()
+    assert [json.loads(line) for line in lines] == [f"Valid {i}." for i in range(20)]  # one row a line
+    assert summary["documents"] == 20 and "join" not in summary
 
 
 def test_a_build_takes_files_in_order_until_the_split_ends(lab, site):
     info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text")["id"])
     assert info.sources[0]["taken"] == "all 300 rows"
     assert fetched_files(site) == [f"/storage/lab/stories/train/000{i}.parquet" for i in range(3)]
-    assert text_of(lab, info.id).replace("|", "") == "\n\n".join(story(i) for i in range(300))
+    assert text_of(lab, info.id).replace("|", "\n\n") == "\n\n".join(story(i) for i in range(300))
 
 
-def test_two_columns_make_one_passage_a_row_joined_as_asked(lab, site):
-    info = wait_built(lab, make(lab, id="lab/stories", split="validation", columns=["title", "text"], join="\n---\n")["id"])
-    assert text_of(lab, info.id).replace("|", "") == "\n---\n".join(f"V{i}\nValid {i}." for i in range(20))
+def test_two_columns_make_one_passage_a_row_a_line_each(lab, site):
+    info = wait_built(lab, make(lab, id="lab/stories", split="validation", columns=["title", "text"])["id"])
+    assert text_of(lab, info.id).replace("|", "\n\n") == "\n\n".join(f"V{i}\nValid {i}." for i in range(20))
+
+
+def test_rows_are_documents_and_the_last_rows_are_held_back_whole(lab, site):
+    info = wait_built(lab, make(lab, id="lab/stories", split="validation", columns=["title", "text"])["id"])
+    rows = [f"V{i}\nValid {i}." for i in range(20)]
+    # 240 characters of rows: the last tenth starts at 216, inside row 18 ("V18\nValid 18.",
+    # characters 214 to 227), nearer its start, so rows 18 and 19 are held back whole.
+    assert sum(map(len, rows)) == 240 and records.RowSplit(20, 240).cut == 216
+    assert load_split(lab.data_dir, info.id, "train") == "\n\n".join(rows[:18])
+    assert load_split(lab.data_dir, info.id, "val") == "\n\n".join(rows[18:])
+    assert info.split_rule == records.split_rule(hub_rows=True) and info.split_rule["hub_unit"] == "row"
+    hashes = {name: split["text_sha256"] for name, split in info.splits.items()}
+    assert info.fingerprint == records.fingerprint(hashes, [], info.split_rule)
+    (entry,) = info.files
+    assert entry["stored_documents"] == {"train": 18, "val": 2}
+    assert entry["chars"] == info.train_chars + info.val_chars
+    # Each row is a document in the records: its own document index, starting at 0.
+    folder = lab.data_dir / "datasets" / info.id
+    train_rows = list(records.iter_rows(records.split_files(folder, info.data_files, "train")))
+    assert [row["doc_index"] for row in train_rows] == list(range(18))
+    assert {row["position"] for row in train_rows} == {0} and {row["doc"] for row in train_rows} == {entry["path"]}
+
+
+def test_a_split_of_one_row_trains_on_it_and_holds_back_nothing(lab, site):
+    budget = len(story(0).encode())  # room for the first row only
+    info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text", max_bytes=budget)["id"])
+    assert info.status == "ready", info.error
+    assert (info.sources[0]["rows"], info.sources[0]["documents"]) == (1, 1)
+    assert load_split(lab.data_dir, info.id, "train") == story(0)
+    assert load_split(lab.data_dir, info.id, "val") == ""
+    assert info.files[0]["stored_documents"] == {"train": 1, "val": 1}  # an empty held-back part is still a row
+
+
+def test_a_hub_split_beside_other_sources_keeps_their_rule_and_its_own(lab, site):
+    note = "The mast faces north east.\n\nThe radio sits on the shelf by the door, under the barometer."
+    r = lab.client.post("/api/datasets", json={"name": "mixed", "sources": [
+        {"type": "text", "title": "Field notes", "text": note},
+        {"type": "hub", "config": "default", "id": "lab/stories", "split": "validation", "columns": ["title", "text"]},
+    ]})  # fmt: skip
+    info = wait_built(lab, r.json()["id"])
+    assert info.status == "ready", info.error
+    rows = [f"V{i}\nValid {i}." for i in range(20)]
+    cut = len(note) - int(len(note) * 0.1)  # the note: its last tenth, as ever
+    assert load_split(lab.data_dir, info.id, "train") == "\n\n".join([note[:cut], *rows[:18]])
+    assert load_split(lab.data_dir, info.id, "val") == "\n\n".join([note[cut:], *rows[18:]])
+    assert info.split_rule["hub_unit"] == "row" and "stored_documents" not in info.files[0]
+
+
+def test_an_export_of_a_row_split_dataset_imports_with_the_same_rows(lab, site, tmp_path):
+    r = lab.client.post("/api/datasets", json={"name": "mixed", "sources": [
+        {"type": "text", "title": "Field notes", "text": "The mast faces north east.\n\nThe radio sits by the door."},
+        {"type": "hub", "config": "default", "id": "lab/stories", "split": "validation", "columns": ["title", "text"]},
+    ]})  # fmt: skip
+    made = wait_built(lab, r.json()["id"])
+    folder = tmp_path / "exported"
+    exported = lab.client.post(f"/api/datasets/{made.id}/export", json={"folder": str(folder)})
+    assert exported.status_code == 200, exported.text
+    assert json.loads((folder / "model-lab-export.json").read_text())["stored_split_rows"] is True
+    again = lab.client.post("/api/datasets", json={"name": "again", "sources": [{"type": "folder", "path": str(folder)}]})
+    restored = wait_built(lab, again.json()["id"])
+    assert restored.status == "ready", restored.error
+    for short in records.FILE_SPLITS:
+        before = records.iter_rows(records.split_files(lab.data_dir / "datasets" / made.id, made.data_files, short))
+        after = records.iter_rows(records.split_files(lab.data_dir / "datasets" / restored.id, restored.data_files, short))
+        assert [{k: row[k] for k in ("text", "doc", "doc_index", "position")} for row in after] == [
+            {k: row[k] for k in ("text", "doc", "doc_index", "position")} for row in before]
+    assert restored.splits == made.splits and restored.split_rule["stored_split_rows"] is True
+
+
+def test_a_knowledge_source_reads_each_row_as_a_record(lab, site):
+    from modellab.knowledge.source import read_snapshot
+    from modellab.knowledge.types import PreviewRequest
+
+    info = wait_built(lab, make(lab, id="lab/stories", split="validation", columns=["title", "text"])["id"])
+    snapshot = read_snapshot(lab.data_dir, PreviewRequest(dataset_id=info.id), check_stop=lambda: None)
+    texts = [record.text for record in snapshot.records]
+    assert texts == [f"V{i}\nValid {i}." for i in range(20)]
+
+
+def test_a_dataset_without_a_hub_split_records_the_rule_it_always_did(lab):
+    r = lab.client.post("/api/datasets", json={"name": "notes", "sources": [{"type": "text", "title": "n", "text": "x" * 200}]})
+    info = wait_built(lab, r.json()["id"])
+    assert info.split_rule == records.SPLIT_RULE and "hub_unit" not in info.split_rule
+
+
+def test_cleaning_works_a_row_at_a_time_and_drops_rows_it_empties(lab, site):
+    r = lab.client.post("/api/datasets", json={"name": "clean", "cleaning": [{"name": "min_length", "min_chars": 9}], "sources": [
+        {"type": "hub", "config": "default", "id": "lab/stories", "split": "validation", "column": "text"},
+    ]})  # fmt: skip
+    info = wait_built(lab, r.json()["id"])
+    assert info.status == "ready", info.error
+    kept = [f"Valid {i}." for i in range(10, 20)]  # "Valid 0." to "Valid 9." are 8 characters
+    assert info.files[0]["stored_documents"] == {"train": 9, "val": 1}
+    assert load_split(lab.data_dir, info.id, "train") + "\n\n" + load_split(lab.data_dir, info.id, "val") == "\n\n".join(kept)
+    assert not list((lab.data_dir / "datasets" / info.id).rglob(".hub-rows-*"))  # the cleaned copy is removed
+
+
+def test_a_failed_request_with_an_old_separator_says_why_it_cannot_be_retried(lab, site):
+    info = wait_built(lab, make(lab, id="lab/gated", split="train", column="text")["id"])
+    assert info.status == "failed"
+    kept = lab.data_dir / "datasets" / info.id / builds.REQUEST_FILE
+    request = json.loads(kept.read_text(encoding="utf-8"))
+    request["sources"][0]["join"] = " "  # as the "Between rows" choice could write it before
+    kept.write_text(json.dumps(request), encoding="utf-8")
+    r = lab.client.post(f"/api/datasets/{info.id}/retry")
+    assert r.status_code == 409 and "document of its own" in r.json()["error"]["message"]
+
+
+def test_a_separator_other_than_a_blank_line_is_refused(lab, site):
+    r = lab.client.post("/api/datasets", json={"name": "hub", "sources": [
+        {"type": "hub", "config": "default", "id": "lab/stories", "split": "validation", "column": "text", "join": " "},
+    ]})  # fmt: skip
+    assert r.status_code == 422 and "a document of its own" in r.text
+    assert fetched_files(site) == []
 
 
 def test_conversations_and_lists_of_texts_are_flattened(lab, site):
     info = wait_built(lab, make(lab, id="lab/chat", split="train", columns=["messages", "tags"])["id"])
     assert info.status == "ready", info.error
-    assert text_of(lab, info.id).replace("|", "").startswith("user: Hi 0\nassistant: Hello 0\na\nb\n\nuser: Hi 1")
+    assert text_of(lab, info.id).replace("|", "\n\n").startswith("user: Hi 0\nassistant: Hello 0\na\nb\n\nuser: Hi 1")
 
 
 @pytest.mark.parametrize(
@@ -564,7 +681,7 @@ def test_a_cut_in_the_second_file_takes_the_first_whole(lab, site):
     assert (summary["rows"], summary["taken"], summary["bytes"]) == (150, "first 150 rows of 300", budget)
     assert summary["note"] == f"Stopped at the limit of {budget:,} bytes of text."
     assert fetched_files(site) == ["/storage/lab/stories/train/0000.parquet", "/storage/lab/stories/train/0001.parquet"]
-    assert text_of(lab, info.id).replace("|", "") == "\n\n".join(story(i) for i in range(150))
+    assert text_of(lab, info.id).replace("|", "\n\n") == "\n\n".join(story(i) for i in range(150))
 
 
 def test_a_split_that_could_fetch_more_than_50_mb_is_refused_unconfirmed_fetching_nothing(lab, site):
@@ -823,7 +940,7 @@ def test_a_split_with_files_over_the_limit_is_downloaded_once_confirmed(lab, sit
     site.requests.clear()
     info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text", confirmed_bytes=sum(sizes))["id"])
     assert info.status == "ready", info.error
-    assert text_of(lab, info.id).replace("|", "") == "\n\n".join(story(i) for i in range(300))
+    assert text_of(lab, info.id).replace("|", "\n\n") == "\n\n".join(story(i) for i in range(300))
     # The checksums come from the Hub's file tree at the conversion's commit, one request.
     assert [path for path in site.requests if "/tree/" in path] == [f"/api/datasets/lab/stories/tree/{CONVERSION}/default/train"]
     downloads = downloads_api.for_dataset(info.id)

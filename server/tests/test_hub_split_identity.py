@@ -17,6 +17,7 @@ import pytest
 
 from modellab.datasets import records
 from modellab.datasets.store import dataset_dir, get_dataset, split_texts
+from test_hub import hub_site, site, wait_built  # noqa: F401
 
 FIXTURE = Path(__file__).parent / "fixtures" / "hub_one_document_dataset"
 # What the fixture's manifest said when it was made; written out here so that a change to
@@ -74,3 +75,20 @@ def test_an_old_hub_dataset_keeps_its_split_the_last_tenth_of_the_whole_split(la
     # Under that rule a row is cut in two: the held-back text starts inside a row.
     held = hub_text[len(hub_text) - int(len(hub_text) * 0.1):]
     assert texts["val"].endswith(held) and not held.startswith("V")
+
+
+def test_making_the_same_sources_again_uses_the_row_rule_and_leaves_the_old_dataset_as_it_was(lab, old, site):
+    before = (lab.data_dir / "datasets" / old["id"] / "info.json").read_bytes()
+    note = (FIXTURE / "sources" / "1-Field notes.txt").read_text(encoding="utf-8")
+    r = lab.client.post("/api/datasets", json={"name": "Hub stories, rows", "sources": [
+        {"type": "text", "title": "Field notes", "text": note},
+        {"type": "hub", "config": "default", "id": "lab/stories", "split": "validation", "columns": ["title", "text"]},
+    ]})  # fmt: skip
+    new = wait_built(lab, r.json()["id"])
+    assert new.status == "ready", new.error
+    assert new.split_rule["hub_unit"] == "row" and new.fingerprint != FINGERPRINT
+    # The same text, held back differently: the note's validation part is the same, the
+    # Hub split's is two whole rows rather than the last tenth of its text.
+    assert new.splits["validation"]["text_sha256"] != old["splits"]["validation"]["text_sha256"]
+    assert (lab.data_dir / "datasets" / old["id"] / "info.json").read_bytes() == before
+    assert get_dataset(lab.data_dir, old["id"]).split_rule == OLD_RULE

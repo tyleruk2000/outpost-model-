@@ -250,7 +250,10 @@ def write_export(manifest, out, progress, *, dataset, info, identity, zipped):
         found = folder.stat()
         if (found.st_dev, found.st_ino) != tuple(identity):
             raise _damaged()
-        retained = bool((info.split_rule or {}).get("stored_split_rows"))
+        # A Hub split read a row a document (`records.RowSplit`) has several documents in
+        # each split: an import keeps those rows as they are, as it keeps imported ones.
+        retained = bool((info.split_rule or {}).get("stored_split_rows")) or any(
+            "stored_documents" in doc for doc in info.files)
         fallback = (
             (info.format_version == 1 or info.converted is not None) and not _legacy_layout_matches(folder, info)
         )

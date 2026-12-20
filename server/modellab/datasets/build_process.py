@@ -212,6 +212,10 @@ def read_files(
             if "stored_documents" in entry:
                 doc["stored_documents"] = entry["stored_documents"]
             doc["source_chars"] = {int(index) + entry["source_base"]: count for index, count in entry["stored_source_chars"].items()}
+        if "stored_documents" in entry and "hub_rows" in entry:
+            # A Hub split: one entry, a document per row in each split (as an export keeps it).
+            doc["stored_documents"] = entry["stored_documents"]
+            doc["source_chars"] = {entry["source"]: chars}
         if entry.get("linked"):
             doc["original"] = {"relative": entry["relative"], "version": entry["version"], "kind": entry["kind"],
                                "path": entry["path"], "chars": chars}
@@ -226,7 +230,10 @@ def read_files(
                            "Choose fewer or smaller documents.")
 
     for done, entry, handle in _opened_files(manifest, skipped, progress):
-        size = entry["download"].size if "download" in entry else os.fstat(handle.fileno()).st_size
+        if "hub_rows" in entry:
+            size = entry["hub_rows"]["bytes"]  # the text taken; its JSON lines escape some characters
+        else:
+            size = entry["download"].size if "download" in entry else os.fstat(handle.fileno()).st_size
         read += size
         if read > cap:
             raise LabError(
@@ -234,6 +241,20 @@ def read_files(
                 f"The sources come to more than {cap:,} bytes, the most a dataset may take (stopped at {entry['path']}).",
                 "Make the dataset from fewer or smaller sources, or start the lab with a larger MODELLAB_MAX_DATASET_BYTES.",
             )
+        if "hub_rows" in entry:
+            if _spark_input is not None:
+                raise spark.invalid_input()  # Spark takes no Hub source (`spark.SOURCE_TYPES`)
+            outcome = _read_hub_rows(entry, handle, out, cleaner, stats, train, val, count_text)
+            if outcome is None:
+                skipped.append({"path": entry["path"], "reason": "Cleaning removed every passage of it.", "source": entry["source"]})
+            else:
+                chars, start = outcome
+                if len(preview) < PREVIEW_CHARS:
+                    preview = (preview + (SEPARATOR if files else "") + start)[:PREVIEW_CHARS]
+                add_file(entry, chars)
+            if progress is not None:
+                progress(done, len(manifest), entry["path"])
+            continue
         if size > STREAM_ABOVE_BYTES and entry["kind"] == "text":
             if _spark_input is not None:
                 raise spark.input_limit()
@@ -328,10 +349,11 @@ def read_files(
         result.update(cleaning_steps=cleaner.recorded(), spark_input=_spark_input.metadata())
     else:
         train_result, val_result = train.close(), val.close()
-        split_rule = None
-        if not cleaner.steps and any("stored_rows" in entry for entry in manifest):
-            split_rule = {"rule": "Retain the imported training and validation rows. Hold back the final tenth of each new document.",
-                          "unit": "document", "validation_fraction": None, "seed": None, "stored_split_rows": True}
+        # Without a Hub split or imported rows this is exactly `records.SPLIT_RULE`, as ever.
+        split_rule = records.split_rule(
+            hub_rows=any("hub_rows" in entry for entry in manifest),
+            stored=not cleaner.steps and any("stored_rows" in entry for entry in manifest),
+        )
         result.update(_record_summary(train_result, val_result, cleaner.recorded(), split_rule))
     (out / "result.json").write_text(json.dumps(result), encoding="utf-8")
     return result
@@ -339,6 +361,98 @@ def read_files(
 
 def _record_summary(train: dict, val: dict, cleaning: list[dict], split_rule: dict | None = None) -> dict:
     return {"train_chars": train["chars"], "val_chars": val["chars"], **records.describe(train, val, cleaning, split_rule)}
+
+
+def _row_lines(stream):
+    """The rows of a Hub source's file (`hub.gather`): one JSON string a line."""
+    for line in stream:
+        row = json.loads(line)
+        if not isinstance(row, str):
+            raise LabError("source_changed", "A Hub source's saved rows could not be read.", "Make the dataset again.")
+        yield row
+
+
+def _read_hub_rows(entry: Entry, handle, out: Path, cleaner: Cleaner, stats: TextStats, train, val, count_text) -> tuple[int, str] | None:
+    """A Hub split's rows, each a document of its own, held back whole (`records.RowSplit`).
+
+    The rule needs the rows' number and characters before the first is placed. Without
+    cleaning they are what the decoder counted (`entry["hub_rows"]`), checked as the rows
+    go by; with cleaning, a first pass cleans each row (a row it empties is dropped) into
+    a temporary file beside the records, counting them, and the second reads that. Either
+    way a row at a time is held in memory, so a split of millions of rows needs no more
+    than its longest row. Statistics are counted over the rows joined by a blank line,
+    the text the dataset holds before it is split.
+
+    Returns (the characters this entry gives the splits, the start of its text), or None
+    when cleaning removed every row. The entry's `stored_documents` says how many
+    documents (rows) each split holds; a split with no row held back gets one empty
+    document, as a short document's empty part does, so the joins come back.
+    """
+    temporary = None
+    if cleaner.steps:
+        temporary = out / f".hub-rows-{entry['source']}.jsonl"
+        rows = chars = 0
+        with open(temporary, "w", encoding="utf-8", newline="\n") as kept:
+            for row in _row_lines(handle):
+                count_text(len(row.encode("utf-8")))
+                cleaned = cleaner.clean(row)
+                if cleaned:
+                    kept.write(json.dumps(cleaned, ensure_ascii=False) + "\n")
+                    rows += 1
+                    chars += len(cleaned)
+        if rows == 0:
+            temporary.unlink()
+            return None
+    else:
+        rows, chars = entry["hub_rows"]["rows"], entry["hub_rows"]["chars"]
+    cut = records.RowSplit(rows, chars)
+    placed = {"train": 0, "val": 0}
+    sides = {"train": 0, "val": 0}  # characters of each split's part, blank lines between rows included
+    seen = seen_chars = 0
+    start = ""
+
+    def joined(lines):
+        nonlocal seen, seen_chars, start
+        buffered, size = [], 0
+        for row in lines:
+            if temporary is None:
+                count_text(len(row.encode("utf-8")))
+                cleaner.clean(row)  # counts its passages in the funnel; with no steps it changes nothing
+            split = "val" if cut.held_back(len(row)) else "train"
+            writer = val if split == "val" else train
+            writer.add(writer.next_document, entry["source"], entry["path"], 0, row)
+            sides[split] += (len(SEPARATOR) if placed[split] else 0) + len(row)
+            placed[split] += 1
+            if len(start) < PREVIEW_CHARS:
+                start = (start + (SEPARATOR if seen else "") + row)[:PREVIEW_CHARS]
+            buffered.append((SEPARATOR if seen else "") + row)
+            size += len(buffered[-1])
+            seen += 1
+            seen_chars += len(row)
+            if size >= CLEAN_CHARS:
+                yield "".join(buffered)
+                buffered, size = [], 0
+        if buffered:
+            yield "".join(buffered)
+
+    try:
+        if temporary is None:
+            stats.add_stream(joined(_row_lines(handle)))
+        else:
+            with open(temporary, "rb") as stream:
+                stats.add_stream(joined(_row_lines(stream)))
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    if (seen, seen_chars) != (rows, chars):
+        raise LabError("source_changed", f"The saved rows of {entry['path']} changed while the dataset was being made.",
+                       "Make the dataset again.")
+    if not placed["val"]:
+        # One row: it trains, and the held-back part of this split is empty.
+        val.add(val.next_document, entry["source"], entry["path"], sides["train"], "")
+        placed["val"] = 1
+    entry["stored_documents"] = dict(placed)
+    return sides["train"] + sides["val"], start
 
 
 def prepare_spark_files(manifest, out: Path, progress: Progress, *, cleaning=None) -> None:

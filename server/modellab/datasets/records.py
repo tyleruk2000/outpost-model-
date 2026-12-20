@@ -56,6 +56,64 @@ SPLIT_RULE = {
     "unit": "document",
     "seed": None,  # the rule takes nothing at random, so there is no seed
 }
+# The row rule (from 20 December 2026): a Hugging Face Hub split is read as one document
+# per row, and its rows are held back whole (`RowSplit`). A dataset that reads a Hub
+# split records it as `hub_unit: "row"` in its split rule; one made before, without that
+# record, kept each Hub split as one document cut by `SPLIT_RULE`, and keeps it so.
+HUB_ROWS = (
+    "Each row of a Hugging Face Hub split is a document of its own, and its rows are held back whole: "
+    "the split is cut at the row boundary nearest the start of its last 10% of characters, and the rows after "
+    "the cut go to validation."
+)
+_STORED_RULE = "Retain the imported training and validation rows. Hold back the final tenth of each new document."
+
+
+def split_rule(*, hub_rows: bool = False, stored: bool = False) -> dict:
+    """The split rule a new dataset records: `SPLIT_RULE`, unless it read a Hub split
+    (`hub_rows`: the row rule is added) or kept an imported dataset's rows (`stored`).
+    A dataset with neither records exactly `SPLIT_RULE`, as every dataset did before, so
+    its fingerprint is what it always was."""
+    if stored:
+        rule = {"rule": _STORED_RULE, "unit": "document", "validation_fraction": None, "seed": None, "stored_split_rows": True}
+    else:
+        rule = dict(SPLIT_RULE)
+    if hub_rows:
+        rule["rule"] = f"{rule['rule']} {HUB_ROWS}"
+        rule["hub_unit"] = "row"
+    return rule
+
+
+class RowSplit:
+    """Which rows of one Hub split are held back for validation, whole, decided a row
+    at a time in the split's order, so millions of rows need no more memory than one.
+
+    `rows` is how many rows there are and `chars` their characters (the rows' own, not
+    the blank lines put between them). The cut is where the last tenth of those
+    characters starts, worked as `split_texts` works it (`chars - int(chars * 0.1)`),
+    moved to the nearest row boundary (on a tie, the earlier one, so the row is held
+    back). With two rows or more the first always trains and the last is always held
+    back; a single row trains, and nothing of it is held back.
+    """
+
+    def __init__(self, rows: int, chars: int) -> None:
+        self.rows = rows
+        self.cut = chars - int(chars * SPLIT_RULE["validation_fraction"])
+        self._index = self._start = 0
+
+    def held_back(self, length: int) -> bool:
+        """Whether the next row, `length` characters long, is held back."""
+        index, start = self._index, self._start
+        end = start + length
+        self._index, self._start = index + 1, end
+        if self.rows < 2 or index == 0:
+            return False
+        if index == self.rows - 1:
+            return True
+        if end <= self.cut:
+            return False
+        if start >= self.cut:
+            return True
+        return self.cut - start <= end - self.cut
 
 
 def passages(text: str, start: int = 0) -> Iterator[tuple[int, str]]:
