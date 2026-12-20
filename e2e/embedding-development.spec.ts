@@ -28,6 +28,20 @@ test("opens the bundled public example on demand without model tools", async ({ 
   await expect(report.getByText("122 of 127 eligible")).toBeVisible();
   await expect(report.getByRole("figure", { name: "Follow this question from text to score" })).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  // The tables stay readable at 390 px (lab-1tt): a number or a one-word label never breaks
+  // across lines, and the passage column keeps room for words; a wider table scrolls in its box.
+  const broken = await report.evaluate(element => Array.from(element.querySelectorAll("table td, table th"), cell => {
+    const text = cell.textContent?.trim() ?? "";
+    if (!/^[\p{L}\d.,%@−-]+( (ms|s|MB))?$/u.test(text) || cell.querySelector("details, small")) return null;
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    const tops = new Set(Array.from(range.getClientRects(), rect => Math.round(rect.top)));
+    return tops.size > 1 ? text : null;
+  }).filter(Boolean));
+  expect(broken).toEqual([]);
+  const narrowest = await report.locator("table").first().evaluate(table =>
+    Math.min(...Array.from(table.querySelectorAll("tbody tr"), row => (row.children[1] as HTMLElement).getBoundingClientRect().width)));
+  expect(narrowest).toBeGreaterThanOrEqual(160);
   expect(fetched.filter(path => path === endpoint + "/example")).toHaveLength(1);
   expect(fetched).not.toContain(endpoint + "/rerun");
   expect((await (await request.get(endpoint)).json()).revision).toBeNull();
