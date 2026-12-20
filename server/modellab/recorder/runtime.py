@@ -693,8 +693,10 @@ class DockerRuntime:
             found = self._inspect(endpoint, "image", ollama, optional=True)
             if found is None:
                 raise RuntimeFailure(
-                    f"Docker does not have the Ollama image {ollama}. Start never downloads it: choose "
-                    "Download Qwen3 0.6B and Ollama, which fetches it, then Start again. Nothing was started.",
+                    f"Docker does not have the Ollama image Start runs ({ollama}). Start never downloads it. "
+                    "Choose the download button under Get a local model (Download Qwen3 0.6B and Ollama, "
+                    "Check or restore Qwen3 and Ollama, or Retry model download), which fetches Ollama's "
+                    "official image, then Start again. Nothing was started.",
                     "recorder_ollama_image")
             images["ollama"] = found["Id"]
             if not IMAGE.fullmatch(images["ollama"]):

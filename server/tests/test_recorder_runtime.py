@@ -385,8 +385,11 @@ def test_start_names_a_missing_ollama_image_in_plain_words_and_starts_nothing(tm
     with pytest.raises(RuntimeFailure) as caught:
         rt.start("demo", "qwen3:0.6b", captures, models)
     message = str(caught.value)
-    assert message.startswith("Docker does not have the Ollama image ollama/ollama:latest")
-    assert "Start never downloads it" in message and "Download Qwen3 0.6B and Ollama" in message
+    assert message.startswith("Docker does not have the Ollama image Start runs (ollama/ollama:latest)")
+    # The download button's label depends on what is installed, so both labels it can show are named.
+    assert "Start never downloads it" in message and "under Get a local model" in message
+    for label in ("Download Qwen3 0.6B and Ollama", "Check or restore Qwen3 and Ollama", "Retry model download"):
+        assert label in message
     assert not (rt.state / "active.json").exists()
 
 
