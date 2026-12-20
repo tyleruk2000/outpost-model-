@@ -173,3 +173,16 @@ def test_zim_titles_may_join_two_visible_characters_with_a_zero_width_joiner_or_
         for selection in ({"titles": [text]}, {"title_prefix": text}):
             with pytest.raises(ValidationError):
                 zim(**selection)
+
+
+def test_a_zim_title_over_the_limit_is_refused_before_it_is_read_character_by_character(monkeypatch):
+    """`readable_title` walks a title in Python; a 50 MB prefix must not be walked (lab-5dj review)."""
+    from modellab.datasets import limits as dataset_limits
+    walked = []
+    monkeypatch.setattr(dataset_limits, "readable_title", lambda text, **_: walked.append(len(text)) or True)
+    longest = text_limits.ZIM_TITLE.characters
+    assert dataset_limits.zim_selection_problem(None, "a" * 20_000_000, None)
+    assert dataset_limits.zim_selection_problem(None, None, ["a" * (longest + 1)])
+    assert walked == []
+    assert dataset_limits.zim_selection_problem(None, "a" * longest, None) is None
+    assert walked == [longest]

@@ -75,7 +75,9 @@ def zim_selection_problem(count: object, prefix: object, titles: object) -> str 
     if titles is not None and (not isinstance(titles, list) or not ZIM_TITLE_COUNT.allows(len(titles))):
         return f"Choose between {ZIM_TITLE_COUNT.minimum} and {ZIM_TITLE_COUNT.maximum:,} article titles."
     for text in [prefix] if prefix is not None else titles or []:
-        if not isinstance(text, str) or not text.strip() or not readable_title(text, prefix=prefix is not None) or not fits(text, ZIM_TITLE):
+        # Size first: `readable_title` walks the text a character at a time.
+        if (not isinstance(text, str) or not text.strip() or not fits(text, ZIM_TITLE)
+                or not readable_title(text, prefix=prefix is not None)):
             return f"Choose a readable article title or title prefix of at most {ZIM_TITLE.characters} characters."
     return None
 
