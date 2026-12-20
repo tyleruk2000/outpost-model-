@@ -99,7 +99,7 @@ export function PredictionInputs({ lesson, batchAverage = false }: { lesson: Les
   return <p>The mask that blocks later positions is off. This calculation can read later input tokens, including the expected next token.</p>;
 }
 
-export function PredictionReadout({ lesson, logits }: { lesson: Lesson; logits: boolean }) {
+export function PredictionReadout({ lesson, logits, canCapture = true }: { lesson: Lesson; logits: boolean; canCapture?: boolean }) {
   const recorded = lesson.capture?.record;
   const observed = lesson.prompt?.primary.evidence;
   const evaluation = observed?.kind === "prediction" ? observed : undefined;
@@ -114,7 +114,7 @@ export function PredictionReadout({ lesson, logits }: { lesson: Lesson; logits: 
   // The whole vocabulary is read only when a candidate shown is named by neither the window nor the prediction.
   const needsVocabulary = shown.some(entry => !known.some(piece => piece.id === entry.id));
   const vocabulary = useLessonVocabulary(lesson.targets.tokeniser, needsVocabulary);
-  if (!values) return <p>Calculate a prediction or capture an update to see the actual scores here.</p>;
+  if (!values) return <p>Calculate a prediction{canCapture && " or capture an update"} to see the actual scores here.</p>;
   const name = candidateNamer(known, vocabulary, lesson.targets.tokeniser.type);
   const limit = Math.max(...shown.map(entry => logits ? Math.abs(entry.score) : entry.chance)) || 1;
   const caption = logits ? "Raw output scores" : "Next-token probabilities";
