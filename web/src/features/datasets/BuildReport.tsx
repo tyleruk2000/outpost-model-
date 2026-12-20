@@ -1,16 +1,17 @@
 /** Explain the bounded observations saved by one dataset preparation attempt. */
 import { Link } from "react-router";
 import type { DatasetBuildReport, DatasetInfo } from "../../api/types";
-import { formatBytes, formatCount, formatDate } from "../../components/format";
+import { formatBytes, formatCount, formatDate, formatReading } from "../../components/format";
 import { LearningFlow } from "../../components/LearningFlow";
 import { LineChart } from "../../components/LineChart";
 import { TableScroll } from "../../components/TableScroll";
 import { datasetIsReady } from "./queries";
 import "./build-report.css";
 
+// The exact samples keep six significant figures (their table says so); every other reading three.
 const numbers = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 6 });
-const seconds = (ms: number | null) => ms === null ? "Unavailable" : `${numbers.format(ms / 1000)} s`;
-const memory = (bytes: number | null) => bytes === null ? "Unavailable" : `${numbers.format(bytes / 1024 ** 2)} MiB`;
+const seconds = (ms: number | null, exact = false) => ms === null ? "Unavailable" : `${(exact ? numbers.format : formatReading)(ms / 1000)} s`;
+const memory = (bytes: number | null, exact = false) => bytes === null ? "Unavailable" : `${(exact ? numbers.format : formatReading)(bytes / 1024 ** 2)} MiB`;
 const stageNames = { sources: "Collect sources", read: "Extract, clean and split", spark: "Split with Spark", publish: "Save records" };
 const stageMeaning = {
   sources: "Locate or prepare the selected sources so the reader can open them.",
@@ -44,12 +45,12 @@ function ResourcePlots({ report }: { report: DatasetBuildReport }) {
       Missing readings are not zero. Use the arrow keys on a chart to read a recorded value.</p>
     <div className="build-report__plots">
       <div>{cpu.length > 1 ? <LineChart series={[{ name: "Observed CPU", points: cpu, dots: true, connect: false }]}
-        xLabel="Seconds since build start" yLabel="CPU (%)" formatY={value => `${numbers.format(value)}%`} /> :
-        <p>{cpu[0] ? `One CPU observation at ${numbers.format(cpu[0].x)} s: ${numbers.format(cpu[0].y)}%.` : "No CPU samples were recorded."}</p>}
+        xLabel="Seconds since build start" yLabel="CPU (%)" formatY={value => `${formatReading(value)}%`} /> :
+        <p>{cpu[0] ? `One CPU observation at ${formatReading(cpu[0].x)} s: ${formatReading(cpu[0].y)}%.` : "No CPU samples were recorded."}</p>}
         <p>100% means one logical CPU fully occupied over the sampling interval; multiple workers can exceed 100%. This is not the percentage of the whole computer.</p></div>
       <div>{ram.length > 1 ? <LineChart series={[{ name: "Observed worker memory", points: ram, dots: true, colour: 2, connect: false }]}
-        xLabel="Seconds since build start" yLabel="Resident memory (MiB)" formatY={value => `${numbers.format(value)} MiB`} /> :
-        <p>{ram[0] ? `One memory observation at ${numbers.format(ram[0].x)} s: ${numbers.format(ram[0].y)} MiB.` : "No worker memory samples were recorded."}</p>}
+        xLabel="Seconds since build start" yLabel="Resident memory (MiB)" formatY={value => `${formatReading(value)} MiB`} /> :
+        <p>{ram[0] ? `One memory observation at ${formatReading(ram[0].x)} s: ${formatReading(ram[0].y)} MiB.` : "No worker memory samples were recorded."}</p>}
         <p>Resident memory means pages currently held in RAM. Workers hold Python, libraries and temporary text, so a small source file can need much more working memory than its saved size.
           One MiB is 1,048,576 bytes. Adding workers can count shared pages more than once, so this is not exclusive physical RAM.</p></div>
     </div>
@@ -105,9 +106,9 @@ export function BuildReport({ dataset }: { dataset: DatasetInfo }) {
         <TableScroll label="Recorded resource samples"><table className="data-table">
           <caption>Recorded resource samples</caption>
           <thead><tr><th scope="col">Elapsed</th><th scope="col">CPU</th><th scope="col">Worker memory</th><th scope="col">Processes with memory readings</th></tr></thead>
-          <tbody>{report.samples.length ? report.samples.map((row, index) => <tr key={index}><th scope="row">{seconds(row.elapsed_ms)}</th>
+          <tbody>{report.samples.length ? report.samples.map((row, index) => <tr key={index}><th scope="row">{seconds(row.elapsed_ms, true)}</th>
             <td>{row.cpu_percent === null ? "Unavailable" : `${numbers.format(row.cpu_percent)}%`}</td>
-            <td>{memory(row.rss_bytes)}</td><td>{row.process_count}</td></tr>) :
+            <td>{memory(row.rss_bytes, true)}</td><td>{row.process_count}</td></tr>) :
             <tr><td colSpan={4}>No resource samples were recorded.</td></tr>}</tbody>
         </table></TableScroll>
         <p>Coordination thread CPU: {seconds(report.orchestration_cpu_ms)}. Observed child CPU: {seconds(report.child_cpu_ms)}.
