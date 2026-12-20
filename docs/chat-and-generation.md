@@ -42,17 +42,21 @@ reply can keep writing while the window slides. One limit controls work for a
 reply and the other controls how much goes into each prediction.
 
 On the lab's own GPT, `POST /api/generate` (Explore and the lessons that have a model
-write) keeps to a second limit: one request may need at most **600 million estimated
-multiply-adds**, the limit the microscope, Runs scoring and the Knowledge lab already
-keep to. The server estimates a request before the model writes anything, step by step
-as the sampler will run it (`server/modellab/inspect/model_prompt_forward.py`
-`step_macs`): while the text fits the context and the key-value cache is on, a step
-runs only its new token; without the cache, with parts switched off, or once the text
-is longer than the context, every step runs the whole window. A request over the limit
-is refused before it starts, and the message says how many tokens would fit. Chat keeps
-to no such limit: its maximum is only a ceiling, since a reply ends at its first line
-break, and a long conversation would otherwise stop working on larger models, so a long
-reply is slower instead. Models of other kinds are not estimated.
+write) keeps to a second limit: one request may need at most **1.2 trillion estimated
+multiply-adds**. The limit is sized so every one of the lab's presets can always write a
+full request: the worst case is the Medium preset at an 8,192-token vocabulary writing
+500 tokens with every step over its whole 256-token window, about 1.18 trillion
+(`server/modellab/generation_limits.py` `GENERATION_MAX_MACS`). So it stops only a model
+larger than the presets. It is not the 600 million the microscope, Runs scoring and the
+Knowledge lab keep to. The server estimates a request before the model writes anything,
+step by step as the sampler will run it (`server/modellab/inspect/model_prompt_forward.py`
+`step_macs`): while the text fits the context and the key-value cache is on, a step runs
+only its new token; without the cache, with parts switched off, or once the text is
+longer than the context, every step runs the whole window. A request over the limit is
+refused before it starts, and the message says how many tokens would fit. Chat keeps to
+no such limit: its maximum is only a ceiling, since a reply ends at its first line break,
+and a long conversation would otherwise stop working on larger models, so a long reply is
+slower instead. Models of other kinds are not estimated.
 
 Open **Explore context** beside the conversation to inspect the selected reply.
 Its exact script shows what the app assembled before generation. Its token view

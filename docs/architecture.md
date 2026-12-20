@@ -452,8 +452,10 @@ The essentials of the main requests and answers:
   `{role: "you" | "model", text}` ending with yours. Native Chat offers optional
   `inspect_reply` for the revision and draw evidence and `measure_inference` for
   process-scoped measurements. Both are off by default at the API.
-- On the lab's own GPT, `POST /api/generate` keeps to the 600 million estimated
-  multiply-add limit (`MAX_MACS`), estimated before the stream as the sampler runs
+- On the lab's own GPT, `POST /api/generate` keeps to a limit of 1.2 trillion estimated
+  multiply-adds (`generation_limits.py GENERATION_MAX_MACS`, sized so every preset can
+  write a full 500-token request; the microscope, Runs scoring and the Knowledge lab keep
+  to 600 million, `MAX_MACS`), estimated before the stream as the sampler runs
   (`step_macs`), and refuses a request over it with HTTP 413 and
   `generation_work_limit`, whose hint says how many new tokens fit. `POST /api/chat`,
   `POST /v1/chat/completions` and `POST /api/courses/chat-reply` do not apply the
