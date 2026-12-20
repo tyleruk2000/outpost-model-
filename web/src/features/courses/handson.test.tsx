@@ -411,6 +411,15 @@ describe("held-back text and two runs, from the learner's own lab", () => {
     expect(within(rate).getAllByRole("cell").map(cell => cell.textContent)).toEqual(["0.00006", "0.0003"]);
   });
 
+  it("writes every other differing setting with all its digits, so two different values never both read 0", async () => {
+    const decayed = { ...older, config: { ...older.config, steps: FAKE_RUN.config.steps, weight_decay: 0.0002 } };
+    lab({ ...two, "/api/runs": { body: [{ ...FAKE_RUN, config: { ...FAKE_RUN.config, weight_decay: 0.0001 } }, decayed] }, [`/api/runs/${decayed.id}/losses`]: losses(4.2) });
+    open(`${LEARNS}/held-back-text?step=5`);
+    const table = await screen.findByRole("table", { name: "The two runs' settings, the ones that differ first" });
+    const decay = within(table).getAllByRole("row")[1]!;
+    expect(within(decay).getAllByRole("cell").map(cell => cell.textContent)).toEqual(["0.0001", "0.0002"]);
+  });
+
   it("counts every setting that changes training or its measurement, clipping and batch drawing among them", async () => {
     const clipped = { ...older, config: { ...older.config, steps: FAKE_RUN.config.steps, grad_clip: 0.5, sampling: "epochs", eval_iters: 7 } };
     lab({ ...two, "/api/runs": { body: [FAKE_RUN, clipped] }, [`/api/runs/${clipped.id}/losses`]: losses(4.2) });
