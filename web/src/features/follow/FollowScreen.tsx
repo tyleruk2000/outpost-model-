@@ -310,7 +310,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
           {readingMode === "Explore" && lesson.stage !== 5 && <ArchitectureEvidence manifest={lesson.observation.manifest} inputIds={row!.inputs} technical={false} />}
           {lesson.stage===0 && readingMode==="Learn" && <button className="button" type="button" data-no-explain="navigation" onClick={()=>visit(6)}>Follow this token into its embedding</button>}
           <StageEvidence lesson={readingMode === "Inspect" ? {...lesson, depth:"technical"} : lesson}
-            datasetName={dataset.data?.id === lesson.targets.dataset?.id ? dataset.data?.name : undefined} />
+            datasetName={dataset.data?.id === lesson.targets.dataset?.id ? dataset.data?.name : undefined} captureUnavailable={captureUnavailable} />
           {readingMode === "Learn" && <button className="button" type="button" data-no-explain="view" onClick={() => changeLesson({readingMode:"Inspect"})}>How was this calculated?</button>}
           {lesson.stage >= 6 && lesson.stage <= 16 && <>{captureUnavailable ? <p>{captureUnavailable} You can still inspect saved predictions. <Link to="/tiny-laboratory">Initialise a Tiny model for a captured update</Link>.</p> :
             <ProbeControls lesson={lesson} busy={!!busy} load={() => void loadWeights(lesson)} />}</>}

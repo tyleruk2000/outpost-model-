@@ -4,6 +4,9 @@ build and read the index of what each MLP neuron responds to, map the vocabulary
 find a token's neighbours, and follow a head, the map and a passage's surprise across
 a run's saved steps (the timeline)."""
 
+import asyncio
+from contextlib import suppress
+from threading import Event
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request, Response
@@ -11,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from modellab.inspect import attribution, neuron_lesson, neurons, service, surprise, timeline, trace, training_lesson
 from modellab.generation_limits import GPT_LIMITS
+from modellab.retention_host import run_in_threadpool
 
 router = APIRouter()
 
@@ -290,17 +294,40 @@ def neighbours(run_id: str, body: NeighboursRequest, request: Request) -> list[d
     return service.neighbours(request.app.state.data_dir, run_id, body.step, body.token_id, body.k)
 
 
+async def _until_gone(request: Request, read, *args):
+    """Run a timeline read off the event loop, telling it to stop opening saved steps
+    once the page stops waiting (the person cancelled or left), as the native
+    fine-tuning routes do: each request can open a dozen saved models."""
+    gone = Event()
+
+    async def watch_connection():
+        while (await request.receive())["type"] != "http.disconnect":
+            pass
+        gone.set()
+
+    watcher = asyncio.create_task(watch_connection())
+    try:
+        return await run_in_threadpool(read, *args, stopped=gone.is_set)
+    finally:
+        # A managed lab's worker outlives a cancelled request: stop its sweep too.
+        gone.set()
+        watcher.cancel()
+        with suppress(asyncio.CancelledError):
+            await watcher
+
+
 @router.post("/api/runs/{run_id}/timeline/attention")
-def timeline_attention(run_id: str, body: TimelineAttentionRequest, request: Request) -> dict:
+async def timeline_attention(run_id: str, body: TimelineAttentionRequest, request: Request) -> dict:
     """`{tokens, position, rows, entropy, uniform_entropy, steps, all_steps, missing, ...}`:
     one head's attention row for one token, at each step asked for."""
-    return timeline.attention(
-        request.app.state.data_dir, run_id, body.text, body.ids, body.position, body.layer, body.head, body.steps
+    return await _until_gone(
+        request, timeline.attention,
+        request.app.state.data_dir, run_id, body.text, body.ids, body.position, body.layer, body.head, body.steps,
     )
 
 
 @router.get("/api/runs/{run_id}/timeline/vocab-map")
-def timeline_vocab_map(
+async def timeline_vocab_map(
     run_id: str,
     request: Request,
     steps: Annotated[list[int] | None, Query()] = None,
@@ -309,20 +336,21 @@ def timeline_vocab_map(
     """`{steps, frames, explained, fit, tokens, shown, of, chosen_by, reference_step,
     all_steps, missing, unreadable}`: the vocabulary map at each step asked for, turned
     to match the reference step's."""
-    return timeline.vocab_map(request.app.state.data_dir, run_id, steps, reference_step)
+    return await _until_gone(request, timeline.vocab_map, request.app.state.data_dir, run_id, steps, reference_step)
 
 
 @router.post("/api/runs/{run_id}/timeline/chances")
-def timeline_chances(run_id: str, body: TimelineChancesRequest, request: Request) -> dict:
+async def timeline_chances(run_id: str, body: TimelineChancesRequest, request: Request) -> dict:
     """`{tokens, position, candidates, candidate_tokens, chances, others, steps, all_steps,
     missing, unreadable}`: the same candidates' next-token chances at each step asked for."""
-    return timeline.chances(
-        request.app.state.data_dir, run_id, body.text, body.ids, body.position, body.candidates, body.steps
+    return await _until_gone(
+        request, timeline.chances,
+        request.app.state.data_dir, run_id, body.text, body.ids, body.position, body.candidates, body.steps,
     )
 
 
 @router.post("/api/runs/{run_id}/timeline/surprise")
-def timeline_surprise(run_id: str, body: TimelineSurpriseRequest, request: Request) -> dict:
+async def timeline_surprise(run_id: str, body: TimelineSurpriseRequest, request: Request) -> dict:
     """`{tokens, unknown, uniform_loss, mean_loss, losses, steps, all_steps, missing}`:
     each token's surprise at each step asked for."""
-    return timeline.surprise(request.app.state.data_dir, run_id, body.text, body.ids, body.steps)
+    return await _until_gone(request, timeline.surprise, request.app.state.data_dir, run_id, body.text, body.ids, body.steps)

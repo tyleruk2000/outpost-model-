@@ -2,7 +2,7 @@
  * The same candidate next tokens followed across a run's saved steps: for the
  * attention panel's prompt, each candidate's chance at every step read
  * (`POST /api/runs/{id}/timeline/chances`). The candidates are the five likeliest at
- * the timeline's last step, so the same IDs are followed back to the first. Each
+ * the timeline's last step that opens, so the same IDs are followed back to the first. Each
  * chance comes from a softmax over the whole vocabulary, as Explore's odds do; the
  * rest of the vocabulary's share is shown beside them. Read only when asked, since it
  * opens every step's file once more.
@@ -10,7 +10,7 @@
 
 import { useMemo, useState } from "react";
 import type { QueryKey } from "@tanstack/react-query";
-import { api } from "../../api/client";
+import { ApiError, api } from "../../api/client";
 import type { TimelineChances, TimelineChancesRequest, Token } from "../../api/types";
 import { Explained } from "../../components/ControlHelp";
 import { formatCount, formatProbability } from "../../components/format";
@@ -19,14 +19,17 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { pieceName } from "../learning/TrainingExample";
 import { runPath } from "./queries";
-import { framesInOrder, type TimelineSource, type TimelineText, useTimeline } from "./timelineHelpers";
+import { framesInOrder, listSteps, type TimelineSource, type TimelineText, useTimeline } from "./timelineHelpers";
 
 export interface ChancesFrame {
   chances: number[];
   others: number;
 }
 
-export type ChancesMeta = Pick<TimelineChances, "tokens" | "position" | "truncated" | "candidates" | "candidate_tokens">;
+/** One answer, with the step whose likeliest tokens became the candidates and the later steps that could not be opened for that. */
+export type ChancesAnswer = TimelineChances & { chosen_at: number; passed_over: number[] };
+
+export type ChancesMeta = Pick<ChancesAnswer, "tokens" | "position" | "truncated" | "candidates" | "candidate_tokens" | "chosen_at" | "passed_over">;
 
 function textKey(prompt: TimelineText): string {
   return "ids" in prompt ? `ids:${prompt.ids.join(",")}` : `text:${prompt.text}`;
@@ -36,24 +39,41 @@ export function chancesKey(runId: string, prompt: TimelineText): QueryKey {
   return ["runs", runId, "timeline", "chances", textKey(prompt)];
 }
 
+/** Whether `error` says the step asked for could not be opened (its file is gone or unreadable). */
+function notOpened(error: unknown): boolean {
+  return error instanceof ApiError && error.code === "checkpoint_not_found";
+}
+
 /**
  * The first request asks the timeline's last step alone which candidates are likeliest;
- * every request after it, that one's included, names those candidates and the prompt's ids.
+ * if that step cannot be opened, the step before it, and so on back to the first.
+ * Every request after it, that one's included, names those candidates and the prompt's ids.
  */
-export function chancesSource(runId: string, prompt: TimelineText, last: number): TimelineSource<TimelineChances, ChancesFrame, ChancesMeta> {
+export function chancesSource(runId: string, prompt: TimelineText, covered: number[]): TimelineSource<ChancesAnswer, ChancesFrame, ChancesMeta> {
   const path = `${runPath(runId)}/timeline/chances`;
+  const choose = async (signal: AbortSignal): Promise<ChancesMeta> => {
+    const passed: number[] = [];
+    for (const step of [...covered].reverse()) {
+      try {
+        const first = await api.post<TimelineChances>(path, { ...prompt, position: null, steps: [step] } satisfies TimelineChancesRequest, { signal });
+        return { ...first, chosen_at: step, passed_over: passed.reverse() };
+      } catch (error) {
+        // Any other refusal (the prompt, the run) is the same at every step.
+        if (!notOpened(error) || step === covered[0]) throw error;
+        passed.push(step);
+      }
+    }
+    throw new Error("The timeline has no steps to read.");
+  };
   return {
     fetch: async (steps, meta, signal) => {
-      let known = meta;
-      if (!known) {
-        const first = await api.post<TimelineChances>(path, { ...prompt, position: null, steps: [last] } satisfies TimelineChancesRequest, { signal });
-        known = first;
-      }
+      const known = meta ?? await choose(signal);
       const body: TimelineChancesRequest = { ids: known.tokens.map((token) => token.id), position: known.position, candidates: known.candidates, steps };
-      return api.post<TimelineChances>(path, body, { signal });
+      const answer = await api.post<TimelineChances>(path, body, { signal });
+      return { ...answer, chosen_at: known.chosen_at, passed_over: known.passed_over };
     },
-    split: ({ tokens, position, truncated, candidates, candidate_tokens, steps, chances, others }) => ({
-      meta: { tokens, position, truncated, candidates, candidate_tokens },
+    split: ({ tokens, position, truncated, candidates, candidate_tokens, chosen_at, passed_over, steps, chances, others }) => ({
+      meta: { tokens, position, truncated, candidates, candidate_tokens, chosen_at, passed_over },
       frames: steps.map((step, k) => [step, { chances: chances[k] ?? [], others: others[k] ?? 0 }]),
     }),
   };
@@ -69,8 +89,7 @@ export function candidateName(token: Token): string {
 }
 
 function Chances({ runId, prompt, covered, step }: { runId: string; prompt: TimelineText; covered: number[]; step: number | undefined }) {
-  const last = covered.at(-1) ?? 0;
-  const query = useTimeline(chancesKey(runId, prompt), chancesSource(runId, prompt, last), covered);
+  const query = useTimeline(chancesKey(runId, prompt), chancesSource(runId, prompt, covered), covered);
   const frames = useMemo(() => (query.data ? framesInOrder(query.data) : []), [query.data]);
   const meta = query.data?.meta;
   const series = useMemo(
@@ -88,7 +107,8 @@ function Chances({ runId, prompt, covered, step }: { runId: string; prompt: Time
   return (
     <div className="timeline-view">
       <p className="timeline__figures">
-        After the last token of the prompt, the five tokens likeliest at step {formatCount(last)}, followed back through every step read.
+        After the last token of the prompt, the five tokens likeliest at step {formatCount(meta.chosen_at)}, followed back through every step read.
+        {meta.passed_over.length > 0 ? ` ${capitalised(listSteps(meta.passed_over, formatCount))} could not be opened, so the candidates were chosen at the latest step that could.` : ""}
         {meta.truncated ? " The prompt was longer than the model's context, so only its last tokens were read." : ""}
         {query.data && !query.data.complete ? ` Read ${formatCount(frames.length)} of ${formatCount(covered.length)} steps.` : ""}
       </p>
@@ -116,6 +136,10 @@ function Chances({ runId, prompt, covered, step }: { runId: string; prompt: Time
       ) : null}
     </div>
   );
+}
+
+function capitalised(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export function ChancesPanel({ runId, prompt, covered, step }: { runId: string; prompt: TimelineText; covered: number[]; step: number | undefined }) {

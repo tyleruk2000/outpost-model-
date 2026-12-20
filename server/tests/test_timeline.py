@@ -6,8 +6,11 @@ head's row on a fixed prompt, the vocabulary map turned to match the last step's
 surprise of a fixed passage.
 """
 
+import asyncio
+import json
 import math
 import shutil
+import threading
 from itertools import pairwise
 
 import pytest
@@ -539,3 +542,95 @@ def test_a_substituted_snapshot_loses_only_its_frame(trained_lab, run):
     with pytest.raises(LabError) as exc:
         load_verified_gpt(store, info, 2, expected_evidence=info.config["input_evidence"], max_checkpoint_bytes=10_000_000)
     assert exc.value.code == "input_evidence_mismatch"
+
+
+# A page that stops waiting stops the sweep
+
+
+@pytest.mark.parametrize("view", ["attention", "vocab-map", "surprise", "chances"])
+def test_a_request_the_page_stops_waiting_for_opens_no_further_step(trained_lab, run, monkeypatch, view):
+    """Each route opens up to a dozen saved models. Once the page has gone (the person
+    cancelled, or left), the sweep opens no further step, as Explore's prompt and the
+    native fine-tuning preparation stop when their request goes."""
+    opened, release = threading.Event(), threading.Event()
+    loads = []
+    real = GPTKind.load
+
+    def load(self, info, checkpoint, data_dir, device):
+        loads.append(checkpoint.name)
+        if len(loads) == 1:
+            opened.set()
+            assert release.wait(10)
+        return real(self, info, checkpoint, data_dir, device)
+
+    monkeypatch.setattr(GPTKind, "load", load)
+    steps = [5, 10, 15, 20, 25, 30]
+    body = {"text": PASSAGE if view == "surprise" else PROMPT, "steps": steps}
+    if view == "attention":
+        body |= {"layer": 0, "head": 0}
+    payload = b"" if view == "vocab-map" else json.dumps(body).encode()
+    query = "&".join(f"steps={step}" for step in steps).encode() if view == "vocab-map" else b""
+
+    async def exercise():
+        sent, received = [], False
+
+        async def receive():
+            nonlocal received
+            if not received:
+                received = True
+                return {"type": "http.request", "body": payload}
+            assert await asyncio.to_thread(opened.wait, 10)
+            # The watcher sees the disconnect before the held step is let go.
+            asyncio.get_running_loop().call_soon(release.set)
+            return {"type": "http.disconnect"}
+
+        async def send(message):
+            sent.append(message)
+
+        scope = {"type": "http", "method": "GET" if view == "vocab-map" else "POST",
+                 "path": f"/api/runs/{run['id']}/timeline/{view}", "root_path": "", "scheme": "http",
+                 "http_version": "1.1", "query_string": query,
+                 "headers": [(b"host", b"testserver"), (b"content-type", b"application/json")],
+                 "client": ("127.0.0.1", 1234), "server": ("testserver", 80)}
+        await asyncio.wait_for(trained_lab.app(scope, receive, send), timeout=15)
+        return sent
+
+    sent = asyncio.run(exercise())
+    assert sent[0]["status"] == 409
+    assert json.loads(sent[1]["body"])["error"]["code"] == "timeline_stopped"
+    assert len(loads) == 1  # the step being opened when the page went, and no other
+
+
+def test_a_cancelled_timeline_request_stops_its_sweep_even_while_the_page_waits(monkeypatch):
+    """A managed lab's worker outlives a cancelled request (`retention_host` shields it),
+    so the route tells the sweep to stop when it ends for any reason, as the native
+    fine-tuning routes do; otherwise it would open every remaining step for nobody."""
+    from modellab.inspect import routes
+
+    async def shielded(function, *args, **kwargs):
+        return await asyncio.shield(asyncio.to_thread(function, *args, **kwargs))
+
+    monkeypatch.setattr(routes, "run_in_threadpool", shielded)
+    started, saw_stop = threading.Event(), threading.Event()
+
+    def read(*, stopped):
+        started.set()
+        for _ in range(500):
+            if stopped():
+                saw_stop.set()
+                return
+            threading.Event().wait(0.01)
+
+    class Waiting:
+        async def receive(self):
+            await asyncio.Event().wait()  # the page is still connected
+
+    async def exercise():
+        task = asyncio.create_task(routes._until_gone(Waiting(), read))
+        assert await asyncio.to_thread(started.wait, 5)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(exercise())
+    assert saw_stop.wait(2)

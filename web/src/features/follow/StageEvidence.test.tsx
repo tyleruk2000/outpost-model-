@@ -241,6 +241,13 @@ it("asks for a prediction before the loss stage has a number to work from", () =
   expect(screen.getByText(/Calculate this prediction to see the loss for this one position/)).toBeVisible();
 });
 
+it.each([6, 7, 8, 10, 11, 12, 13, 14])("stage %s offers no capture on a save that cannot make one", stage => {
+  const blocked = "This is the final scheduled step: it has no next training update.";
+  render(<QueryClientProvider client={client}><MemoryRouter><StageEvidence lesson={{ ...lesson, stage }} captureUnavailable={blocked} /></MemoryRouter></QueryClientProvider>);
+  expect(document.body).not.toHaveTextContent(/capture (an|one isolated) update/i);
+  expect(document.body).toHaveTextContent(stage === 8 || stage >= 13 ? /which this save cannot make/ : /Calculate (this|a|the selected) prediction/);
+});
+
 it.each([10, 11])("stage %s names every candidate, outside the window too, from the verified vocabulary", async stage => {
   const read = fakeFetch({ [vocabularyUrl]: { body: savedVocabulary } });
   // A recorded capture carries no pieces of its own: only the window's rows (a, space) are known.
