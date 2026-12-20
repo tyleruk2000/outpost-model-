@@ -59,6 +59,8 @@ it("says while Prepare runs what it builds, where it can connect, and that it ca
   open({ [root]: { body: { ...status, operation: { ...op, kind: "prepare", session_id: null, turn_id: null } } } });
   const line = await screen.findByText(/^Prepare builds the Outpost image/);
   expect(line).toHaveTextContent("Docker Hub, the npm registry, GitHub and Hugging Face");
+  // A repeat Prepare reuses an Outpost image that matches the pinned commit (runtime.py prepare).
+  expect(line).toHaveTextContent("unless Docker already has one built from the pinned commit");
   expect(line).toHaveTextContent("no progress bar");
   expect(line).toHaveTextContent("cannot be stopped from the lab");
   expect(line).toHaveTextContent("20 minutes");
@@ -69,7 +71,7 @@ it("names every place building the Outpost image can connect to in Prepare's hel
   await userEvent.click(await screen.findByRole("button", { name: "Help with Prepare" }));
   const help = screen.getByRole("region", { name: "About Prepare" });
   for (const place of ["Docker Hub", "docker/dockerfile:1", "node:26-bookworm-slim", "npm registry", "codeload.github.com",
-    "huggingface.co", "all-MiniLM-L6-v2", "ghcr.io/astral-sh/uv:python3.13-bookworm-slim"]) {
+    "huggingface.co and the file storage it sends downloads to", "all-MiniLM-L6-v2", "ghcr.io/astral-sh/uv:python3.13-bookworm-slim"]) {
     expect(help).toHaveTextContent(place);
   }
 });
