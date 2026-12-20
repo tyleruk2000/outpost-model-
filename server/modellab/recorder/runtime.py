@@ -689,7 +689,14 @@ class DockerRuntime:
                     raise ValueError("The prepared image's identity does not match its receipt.")
                 images[role] = reference
             from .model_assets import offline_image
-            images["ollama"] = self._inspect(endpoint, "image", offline_image(self, model, endpoint))["Id"]
+            ollama = offline_image(self, model, endpoint)
+            found = self._inspect(endpoint, "image", ollama, optional=True)
+            if found is None:
+                raise RuntimeFailure(
+                    f"Docker does not have the Ollama image {ollama}. Start never downloads it: choose "
+                    "Download Qwen3 0.6B and Ollama, which fetches it, then Start again. Nothing was started.",
+                    "recorder_ollama_image")
+            images["ollama"] = found["Id"]
             if not IMAGE.fullmatch(images["ollama"]):
                 raise ValueError("Expected a local Ollama image ID.")
             handle = RuntimeHandle(session_id, uuid.uuid4().hex)
