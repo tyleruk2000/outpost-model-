@@ -109,7 +109,7 @@ for arm in evidence["arms"]:
     print("Reply:", repr(arm["text"]))
     if arm["error"]:
         print("Stream error:", arm["error"])
-        print("Recorded pieces:", [piece["text"] for piece in arm["generated_pieces"]])
+        print("Recorded tokens:", [piece["text"] for piece in arm["generated_pieces"]])
     print("Retained input IDs:", arm["initial_retained_ids"])
     print("First decision:", arm["first_decision"])
     reconstruction = arm["reconstruction"]
