@@ -3,6 +3,8 @@ import { expect, it } from "vitest";
 import { fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { expectEveryControlExplained } from "../../test/explained";
+import { expectGlossaryAtFirstUse } from "../../test/glossaryFirstUse";
+import { glossaryAnchor } from "../guides/guideGlossary";
 import TinyLaboratory from "./TinyLaboratory";
 import { TinyEvidence } from "./TinyEvidence";
 import type { Detail } from "./types";
@@ -247,6 +249,13 @@ it("links the form's training words to the glossary where they first appear", as
   // Linking a word keeps the control's description the same text.
   expect(screen.getByLabelText("Planned updates")).toHaveAccessibleDescription(/^The run's fixed number of training updates/);
   expectEveryControlExplained();
+  // The form's own prose links its model words too (lab-1tt): every first use is one action from its entry.
+  const form = screen.getByRole("region", { name: "Initialise a tiny model" });
+  for (const [name, term] of [["weights", "Parameter"], ["step 0", "Step"], ["layer", "Layers"], ["attention head", "Attention heads"],
+    ["token", "Token"], ["input positions", "Context length"], ["CPU", "CPU"], ["dataset", "Dataset"], ["tokeniser", "Tokeniser"]] as const) {
+    expect(await within(form).findByRole("link", { name })).toHaveAttribute("href", `/guides/glossary#${glossaryAnchor(term)}`);
+  }
+  expectGlossaryAtFirstUse(form);
 });
 
 it("reads a repeated prediction as a rounded percentage", async () => {

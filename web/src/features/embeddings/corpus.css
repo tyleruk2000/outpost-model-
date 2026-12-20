@@ -9,6 +9,14 @@
 }
 
 .corpus { overflow-wrap: anywhere; }
+/* Table cells wrap only between words, so a number or a one-word label never breaks
+   inside itself at 390 px; a table too wide for the screen scrolls in its own box. */
+.corpus :is(td, th) { overflow-wrap: break-word; }
+/* On a narrow screen a column of passage text keeps room for a few words beside the
+   numbers; a wider screen lets it take the room its text needs. */
+@media (max-width: 48rem) {
+  .corpus .corpus-table__text { min-inline-size: 11rem; inline-size: 11rem; }
+}
 .corpus > .corpus-stack { gap: var(--space-5); }
 .corpus h2 { color: var(--ink-1); font-size: var(--text-lg); }
 .corpus h2.corpus-heading { color: var(--ink-1); font-size: var(--text-xl); }

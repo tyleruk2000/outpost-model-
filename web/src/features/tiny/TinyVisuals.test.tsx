@@ -249,6 +249,12 @@ it("keeps the reading mode and the followed position in the address, so a reload
   expect(screen.getByText(/We follow position 1\./)).toBeVisible();
 });
 
+it("writes the save's learning rate as a plain decimal (lab-1tt)", () => {
+  renderWithApp(<TinyEvidence trace={{ ...captured, lr: 0.0029985422529712845, grad_norm: 1.5, clip: 1 }} depth="Beginner" />);
+  fireEvent.click(screen.getByText("How to read this save"));
+  expect(screen.getByText(/^Learning rate/)).toHaveTextContent(/^Learning rate 0\.003 · Combined gradient size/);
+});
+
 it("ignores a mode or position in the address that this trace cannot show", () => {
   renderWithApp(<TinyEvidence trace={captured} depth="Beginner" />, { path: "/tiny-laboratory?mode=wrong&position=9" });
   expect(screen.getByRole("button", { name: "Learn" })).toHaveAttribute("aria-pressed", "true");

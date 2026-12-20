@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { formatValue } from "../../components/chart";
-import { windowStart } from "../../components/format";
+import { formatLearningRate, windowStart } from "../../components/format";
 import { Explained } from "../../components/ControlHelp";
 import { count, type Depth, type Tensor, type Trace } from "./types";
 import { network, TinyNetwork, tokenText, type NodeId } from "./TinyVisualsNetwork";
@@ -284,7 +284,7 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
         <p>The model predicts the next token at each position. Loss measures the penalty for those predictions. Gradients tell AdamW how to adjust the weights. Predictions compares the same training input again after the save.</p>}
       <p>Weight values {count(trace.weight_bytes)} bytes · Optimiser tensors {count(trace.optimiser_bytes)} bytes ·
         Recorded training-forward arrays {count(trace.activation_bytes)} bytes. This subtotal excludes the separate post-update prediction. Runtime overhead was not measured.</p>
-      {trace.lr !== undefined && <p>Learning rate {trace.lr}
+      {trace.lr !== undefined && <p>Learning rate {formatLearningRate(trace.lr)}
         {trace.grad_norm !== undefined && <> · Combined gradient size {formatValue(trace.grad_norm)}</>}
         {trace.clip !== undefined && <> · Clipping limit {trace.clip}</>}</p>}
     </details>

@@ -113,6 +113,14 @@ it("starts one real lesson with the selected saved IDs and opens the admitted ru
   expect(await screen.findByText(`Admitted run ${RUN}`)).toBeInTheDocument();
 });
 
+it("names each tokeniser choice by its method, size and short id, not its full id (lab-bnc)", async () => {
+  fakeFetch(routes());
+  view(`/train/lesson?dataset_id=${DATA}&tokeniser_id=${TOK}`, false);
+  await screen.findByRole("button", { name: "Start short training run" });
+  const choice = within(screen.getByLabelText("Saved tokeniser")).getByRole("option", { name: /222222/ });
+  expect(choice).toHaveTextContent("Character · 24 tokens · 222222");
+  expect(choice.textContent).not.toContain(TOK);
+});
 it("preselects the newest ready dataset and tokeniser and carries the learner's phrase to the run page", async () => {
   sessionStorage.clear();
   fakeFetch(routes({

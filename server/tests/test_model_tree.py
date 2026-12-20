@@ -91,6 +91,16 @@ def test_private_data_needs_confirmation_to_grow_and_to_open(lab, tmp_path):
     assert lab.client.get(f"/api/model-tree/trees/{status['tree_id']}?confirm_private=true").status_code == 200
 
 
+def test_the_adapter_says_its_learning_rate_as_a_plain_decimal(lab, tmp_path):
+    """0.00005, not 5e-05: the learner reads it beside the tree (lab-1tt)."""
+    _, child = fine_tune(lab, tmp_path)
+    status = wait(lab, lab.client.post(GROW, json={"run_id": child["id"], "rank": 1, "learning_rate": 0.00005}).json()["job_id"])
+    assert status["state"] == "completed", status
+    tree = lab.client.get(f"/api/model-tree/trees/{status['tree_id']}").json()
+    adapter = next(node for node in tree["nodes"] if node["id"] == "adapter")
+    assert adapter["how"].endswith("batches, learning rate 0.00005.")
+
+
 def test_only_finished_native_fine_tunes_grow_and_bad_requests_are_refused(lab, tmp_path):
     parent, _ = fine_tune(lab, tmp_path)
     status = wait(lab, lab.client.post(GROW, json={"run_id": parent["id"]}).json()["job_id"])

@@ -8,6 +8,7 @@ import { partNumber } from "../../components/partNumbers";
 import { LineChart } from "../../components/LineChart";
 import { TableScroll } from "../../components/TableScroll";
 import { guideHref } from "../guides/guideSlugs";
+import { formatLearningRate } from "../../components/format";
 import { bytes, figure, type NodeId, type Tree, type TreeNode } from "./api";
 
 export const treeGuide = guideHref("docs/concepts/model-tree.md");
@@ -191,7 +192,7 @@ function AdapterDetail({ tree, byId }: { tree: Tree; byId: Record<NodeId, TreeNo
   const better = node.held_back_loss < full.held_back_loss;
   return <>
     <p>An <GlossaryTerm term="LoRA">adapter (LoRA)</GlossaryTerm> leaves every base weight as it was and learns, for each of the {tree.architecture.n_layer * tree.recipe.adapted_layers.length} attention layers it adapts, two thin matrices B and A whose matrix product B @ A (@ is how Python writes it) is added to that layer’s weight. It learned {count(node.learned)} numbers, {figure(100 * node.learned / node.parameters, 2)}% of the model’s {count(node.parameters)}, and its file is {bytes(node.file_bytes)} against the base’s {bytes(base.file_bytes)}. But an adapter is not a model on its own: to run it you load the base file and the adapter file together.</p>
-    <p>Trained on exactly the batches the full fine-tune saw, in the same order, for {tree.recipe.steps} updates at learning rate {figure(tree.recipe.adapter_learning_rate)} (the full fine-tune used {figure(tree.recipe.fine_tune_learning_rate)}). Its held-back loss is {figure(node.held_back_loss)} against the full fine-tune’s {figure(full.held_back_loss)} and the base’s {figure(base.held_back_loss)}: {better ? "it did better than the full fine-tune here." : "here it learned less than the full fine-tune. With far fewer numbers to move, and B starting at zero, it learned less in the same updates at this learning rate; try a higher learning rate or rank and grow again."}</p>
+    <p>Trained on exactly the batches the full fine-tune saw, in the same order, for {tree.recipe.steps} updates at learning rate {formatLearningRate(tree.recipe.adapter_learning_rate)} (the full fine-tune used {formatLearningRate(tree.recipe.fine_tune_learning_rate)}). Its held-back loss is {figure(node.held_back_loss)} against the full fine-tune’s {figure(full.held_back_loss)} and the base’s {figure(base.held_back_loss)}: {better ? "it did better than the full fine-tune here." : "here it learned less than the full fine-tune. With far fewer numbers to move, and B starting at zero, it learned less in the same updates at this learning rate; try a higher learning rate or rank and grow again."}</p>
     <LowRankPicture tree={tree} />
     <ChangePicture tree={tree} which="adapter" />
     <h3>The adapter’s training loss, update by update</h3>

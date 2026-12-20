@@ -6,6 +6,7 @@ import type { DatasetInfo, RunInfo, TokeniserInfo } from "../../api/types";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { newestDatasetAndTokeniser } from "../../components/newest";
+import { tokeniserOptionLabel } from "../../components/recordNames";
 import { keepLessonPhrase } from "./lessonPhrase";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
@@ -13,7 +14,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
 import { guideHref } from "../guides/guideSlugs";
 import { runQuery } from "../runs/queries";
-import { tokenisersQuery, typeLabel } from "../tokenisers/queries";
+import { tokenisersQuery } from "../tokenisers/queries";
 import "./trainingLesson.css";
 
 const stages: FlowStep[] = [
@@ -121,7 +122,7 @@ function LessonInputs({ datasets, tokenisers, initial }: {
           data-explain="train.lesson.tokeniser" aria-describedby={`${tokeniserHelp.help.describedId} ${helpId}`}
           onChange={event => changeInputs({ ...choice, tokeniser_id: event.target.value })}>
           <option value="">Choose a tokeniser fitted on this dataset</option>
-          {matching.map(item => <option key={item.id} value={item.id}>{typeLabel(item.type)} · {item.vocab_size} tokens · {item.id}</option>)}
+          {matching.map(item => <option key={item.id} value={item.id}>{tokeniserOptionLabel(item)}</option>)}
         </select>
       </label>
       <ControlHelp {...tokeniserHelp.help} />

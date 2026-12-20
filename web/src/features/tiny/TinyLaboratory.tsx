@@ -87,7 +87,7 @@ function NewModel({opened}: {opened: (id: string) => void}) {
     ...(datasetId ? {} : { recipe_tokeniser: recipeTokeniser })};
   return <section className="tiny-panel" aria-label="Initialise a tiny model">
     <h2 id="tiny-model-setup" tabIndex={-1}>Start before the first update</h2>
-    <p>Choose the text and the number of updates you may want later. Initialise prepares the text and saves the starting weights at step 0. You choose when to start training.</p>
+    <p>Choose the text and the number of updates you may want later. Initialise prepares the text and saves the starting <GlossaryTerm term="Parameter">weights</GlossaryTerm> at <GlossaryTerm term="Step">step 0</GlossaryTerm>. You choose when to start training.</p>
     <form onSubmit={e => { e.preventDefault(); void action.run(JSON.stringify(body), (key, signal) => api.post<Detail>(base, {...body, request_id: key}, {signal}), run => opened(run.id)); }}>
       <div className="tiny-fields">
         <Explained id="tiny.new.training_text">{control => <label>Training text <select {...control} value={datasetId} disabled={action.pending} onChange={e => {setDataset(e.target.value); setTokeniser(""); setConfirmed(false);}}>
@@ -110,7 +110,7 @@ function NewModel({opened}: {opened: (id: string) => void}) {
       {datasetId && !match.length && <p>No ready matching tokeniser. <Link to="/tokenisers">Open Tokenisers</Link></p>}
       {selected && selected.vocab_size > 128 && <p>This vocabulary exceeds the 128-entry lesson limit. <Link to="/train">Use ordinary Train</Link>.</p>}
       {/* tiny/service.py initialise creates the recipe's dataset and tokeniser afresh each time (lab-wwg). */}
-      {!datasetId && <p className="section__note">Each Initialise with the built-in recipe makes a new copy of its dataset and tokeniser, even when an earlier
+      {!datasetId && <p className="section__note">Each Initialise with the built-in recipe makes a new copy of its <GlossaryTerm term="Dataset">dataset</GlossaryTerm> and <GlossaryTerm term="Tokeniser">tokeniser</GlossaryTerm>, even when an earlier
         copy is saved. Extra copies can be deleted in <Link to="/tokenisers">Tokenisers</Link> and then <Link to="/datasets">Datasets</Link>, once no run
         uses them (a dataset is kept while a tokeniser fitted on it exists; a run made here is deleted from its page in Runs).</p>}
       <Explained action="tiny.new.initialise">{control => <button {...control} className="button button--primary" disabled={action.pending || !!(datasetId && (!selected || selected.vocab_size > 128)) || (dataset?.private && !confirmed)}>Initialise</button>}</Explained>
@@ -119,8 +119,9 @@ function NewModel({opened}: {opened: (id: string) => void}) {
     {action.error != null && <ErrorState error={action.error}/>}
     {(datasets.error || tokenisers.error) && <ErrorState error={datasets.error || tokenisers.error}/>}
     {!datasetId && <RecipeTokenisation />}
-    <p>One layer, one attention head, eight numbers per token and sixteen input positions. The input table also scores the outputs. Training uses one window at a time,
-      {" "}<GlossaryTerm term="float32">float32</GlossaryTerm> numbers (four bytes each) on the CPU and no <GlossaryTerm term="dropout">dropout</GlossaryTerm> (no values are zeroed at random).
+    <p>One <GlossaryTerm term="Layers">layer</GlossaryTerm>, one <GlossaryTerm term="Attention heads">attention head</GlossaryTerm>, eight numbers per <GlossaryTerm term="Token">token</GlossaryTerm> and
+      sixteen <GlossaryTerm term="Context length">input positions</GlossaryTerm>. The input table also scores the outputs. Training uses one window at a time,
+      {" "}<GlossaryTerm term="float32">float32</GlossaryTerm> numbers (four bytes each) on the <GlossaryTerm term="CPU">CPU</GlossaryTerm> and no <GlossaryTerm term="dropout">dropout</GlossaryTerm> (no values are zeroed at random).
       {" "}The planned number of updates sets the learning-rate schedule.</p>
   </section>;
 }

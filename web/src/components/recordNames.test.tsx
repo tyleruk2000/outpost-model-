@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { RunInfo, TokeniserInfo } from "../api/types";
 import { fakeFetch } from "../test/fakes";
 import { testQueryClient } from "../test/render";
-import { noNames, runName, runOptionLabel, tokeniserName, useRecordNames } from "./recordNames";
+import { noNames, runName, runOptionLabel, tokeniserName, tokeniserOptionLabel, useRecordNames } from "./recordNames";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -23,6 +23,11 @@ it("names a tokeniser by its method and the dataset it was fitted on", () => {
   expect(tokeniserName(tokeniser("c2bce932076b", "bpe", 300), names, { size: true })).toBe("Byte-pair · Review hen story · 300 entries");
   // A dataset the lab no longer lists keeps its short id, so two tokenisers stay distinguishable.
   expect(tokeniserName(tokeniser("c2bce932076b", "char", 30, "abcdef123456"), names)).toBe("Character · dataset abcdef");
+});
+
+it("names a tokeniser choice among one dataset's tokenisers by its method, size and short id", () => {
+  expect(tokeniserOptionLabel(tokeniser("abcdef123456", "bpe", 1300))).toBe("Byte-pair · 1,300 tokens · abcdef");
+  expect(tokeniserOptionLabel(tokeniser("abcdef123456", "char", 1))).toBe("Character · 1 token · abcdef");
 });
 
 it("names a run by its dataset and tokeniser method, falling back to its short id", () => {

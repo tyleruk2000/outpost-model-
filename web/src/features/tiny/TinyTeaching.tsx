@@ -5,6 +5,7 @@ import { pieceName } from "../learning/TrainingExample";
 import { rounded, roundedPair } from "./format";
 import type { Trace } from "./types";
 import { partNumber } from "../../components/partNumbers";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 
 export const percentage = (value: number) => new Intl.NumberFormat("en-GB", { style: "percent", maximumFractionDigits: 2 }).format(value);
 
@@ -39,7 +40,7 @@ export function LearningStory({ trace, position }: { trace: Trace; position: num
       <li><strong>2 · Expected next token</strong><span>{pieceWords(trace.vocabulary ?? [], target)}</span><small>Token ID {target}. This is the answer supplied by the dataset.</small></li>
       <li><strong>3 · Guess before learning</strong><span>{before === undefined ? "Not recorded" : percentage(before)}</span><small>Probability assigned to that correct next token. {highest !== undefined && <>Highest-scored token: {pieceWords(trace.vocabulary ?? [], highest)} ({percentage(choices[highest]!)}). This is a prediction ranking, not a sampled reply.</>}</small></li>
       <li><strong>4 · Measure the error</strong>
-        <span>Position {partNumber(position)} loss {positionLoss === undefined ? "unavailable" : `${rounded(positionLoss)} nats`}</span>
+        <span>Position {partNumber(position)} loss {positionLoss === undefined ? "unavailable" : <>{rounded(positionLoss)} <GlossaryTerm term="Nat">nats</GlossaryTerm></>}</span>
         {trace.loss !== undefined && <span>Batch mean {rounded(trace.loss)} nats over all {trace.targets.length} input {trace.targets.length === 1 ? "position" : "positions"}</span>}
         {before !== undefined && before > 0 && <span>Check by hand: −ln({Number(before.toPrecision(4))}) ≈ {(-Math.log(before)).toFixed(3)}, minus the natural logarithm of the chance in step 3.</span>}
         <small>The loss grows when the model gives the expected token a smaller chance. The update uses the average over all input positions.</small>

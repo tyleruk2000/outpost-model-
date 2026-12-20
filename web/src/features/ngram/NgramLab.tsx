@@ -14,6 +14,7 @@ import { InspectCounts } from "./InspectCounts";
 import { modelPath, modelQuery, serviceError, type Limits, type ModelEntry } from "./api";
 import "./ngram.css";
 import { formatCount } from "../../components/format";
+import { shortId } from "../../components/recordNames";
 
 /** A short duration, readable: milliseconds below one second (0.0036 s reads 3.6 ms). */
 export function seconds(value: number): string {
@@ -145,8 +146,8 @@ export function NgramLab() {
         <section className="ngram-section" aria-labelledby="saved-heading"><h2 id="saved-heading">Saved count models</h2>
           <Explained id="ngram.saved.model">{control => <label>Saved model<select {...control} ref={picker} value={modelId ?? ""} onChange={e => select(e.target.value)}>
             <option value="">Choose a model</option>
-            {modelId && !selected && <option value={modelId}>Missing model · {modelId}</option>}
-            {data.models.map(entry => <option key={entry.id} value={entry.id}>{"error" in entry ? "Unavailable" : entry.dataset_name + " · " + (entry.order === 2 ? "bigram" : "trigram")} · {entry.id}</option>)}
+            {modelId && !selected && <option value={modelId}>Missing model · {shortId(modelId)}</option>}
+            {data.models.map(entry => <option key={entry.id} value={entry.id}>{"error" in entry ? "Unavailable" : entry.dataset_name + " · " + (entry.order === 2 ? "bigram" : "trigram")} · {shortId(entry.id)}</option>)}
           </select></label>}</Explained>
           <button className="button" data-no-explain="view" onClick={() => void catalogue.refetch()}>Reload saved models</button>
           <div role="status">{notice || (catalogue.isFetching ? "Reading saved headers…" : "")}</div>

@@ -170,12 +170,12 @@ function DevelopmentRanks({ corpus, revision, collection, index, recorded }: {
         <th scope="col">Cold first searches</th><th scope="col">Warm observations</th><th scope="col">Index build</th>
         <th scope="col">Model and tokeniser</th><th scope="col">Index database</th></tr></thead>
       <tbody>{options.map(([id, measured]) => measured.resources && <tr key={id}>
-        <th scope="row">{names[id]}</th><td>{measured.resources.p50_ms.toFixed(1)} ms</td>
-        <td>{measured.resources.p95_ms.toFixed(1)} ms</td>
-        <td>{measured.resources.cold_original_ms.map(value => value.toFixed(1)).join(", ")} ms</td>
-        <td>{measured.resources.warm_observations}</td><td>{(measured.resources.build_ms / 1000).toFixed(2)} s</td>
-        <td>{(measured.resources.model_bytes / 1e6).toFixed(2)} MB</td>
-        <td>{(measured.resources.index_bytes / 1e6).toFixed(2)} MB</td>
+        <th scope="row">{names[id]}</th><td className="data-table__num">{measured.resources.p50_ms.toFixed(1)} ms</td>
+        <td className="data-table__num">{measured.resources.p95_ms.toFixed(1)} ms</td>
+        <td className="data-table__num">{measured.resources.cold_original_ms.map(value => value.toFixed(1)).join(", ")} ms</td>
+        <td className="data-table__num">{measured.resources.warm_observations}</td><td className="data-table__num">{(measured.resources.build_ms / 1000).toFixed(2)} s</td>
+        <td className="data-table__num">{(measured.resources.model_bytes / 1e6).toFixed(2)} MB</td>
+        <td className="data-table__num">{(measured.resources.index_bytes / 1e6).toFixed(2)} MB</td>
       </tr>)}</tbody>
     </table></TableScroll></details>}
     {!!collection.comparisons.length && <TableScroll label="Paired changes in known-gain nDCG at 5"><table>
@@ -184,8 +184,8 @@ function DevelopmentRanks({ corpus, revision, collection, index, recorded }: {
       <tbody>{collection.comparisons.map(({ before, after, changes }) => {
         const change = changes.ndcg_at_5;
         return change && <tr key={before + "/" + after}><td>{names[before]}</td><td>{names[after]}</td>
-          <td>{change.wins}</td><td>{change.ties}</td><td>{change.losses}</td>
-          <td>{change.wins + change.ties + change.losses}</td></tr>;
+          <td className="data-table__num">{change.wins}</td><td className="data-table__num">{change.ties}</td><td className="data-table__num">{change.losses}</td>
+          <td className="data-table__num">{change.wins + change.ties + change.losses}</td></tr>;
       })}</tbody>
     </table></TableScroll>}
     </details>
@@ -224,7 +224,7 @@ function QuestionReading({ reading, hybrid, question }: { reading: Reading; hybr
         <thead><tr><th scope="col">Rank</th><th scope="col">{hybrid ? "Library item and shown passage" : "Passage"}</th>
           <th scope="col">{hybrid ? "Route score" : "Cosine"}</th><th scope="col">Grade</th><th scope="col">Known gain at this rank</th></tr></thead>
         <tbody>{reading.ranking.map(row => <tr key={row.id}>
-          <td>{row.rank}</td><td>{row.text}
+          <td className="data-table__num">{row.rank}</td><td className="corpus-table__text">{row.text}
             {row.why && <small className="development-result-why">{row.why}</small>}
             {row.sources && <small className="development-result-why">
               {row.sources.map(source => source === "keyword" ? "Words" : source === "semantic" ? "Meaning" : source).join(" + ")}
@@ -233,7 +233,7 @@ function QuestionReading({ reading, hybrid, question }: { reading: Reading; hybr
               {row.passage.heading && <strong>{row.passage.heading}</strong>}
               <p>{row.passage.segments.map((segment, i) => segment.hit ? <mark key={i}>{segment.text}</mark> : segment.text)}</p>
             </details>}
-          </td><td>{row.score.toFixed(4)}</td><td>{row.grade === null ? "Unjudged" : <GradeLabel grade={row.grade} />}</td>
+          </td><td className="data-table__num">{row.score.toFixed(4)}</td><td>{row.grade === null ? "Unjudged" : <GradeLabel grade={row.grade} />}</td>
           <td>{discountedGain(row)?.toFixed(3) ?? (row.rank > 5 ? "Outside first five" : "Unknown")}</td>
         </tr>)}</tbody>
       </table></TableScroll>
