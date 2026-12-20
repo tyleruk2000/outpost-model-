@@ -18,6 +18,12 @@ const jobs: Record<OperationKind, string> = {
   import: "Importing a document", turn: "Recording a turn",
 };
 
+/** What a running Prepare is doing (server/modellab/recorder/runtime.py prepare, _build). */
+const preparing = "Prepare builds the Outpost image from the local Outpost checkout, then the recorder helper with no network. "
+  + "Building Outpost can connect out to Docker Hub, the npm registry, GitHub and Hugging Face for anything Docker has not cached. "
+  + "The lab does not read Docker’s build progress, so there is no progress bar. Prepare cannot be stopped from the lab: "
+  + "each image build is given up to 20 minutes and fails after that. Closing this page leaves it running.";
+
 export function RecorderScreen() {
   const client = useQueryClient();
   const status = useRecorderStatus();
@@ -55,6 +61,7 @@ export function RecorderScreen() {
       </p>}
       {current && <>{operation && <div className="rec-operation" aria-live="polite">
         <strong>{jobs[operation.kind]} · {operation.state}</strong>
+        {operation.kind === "prepare" && operation.state === "running" && <p>{preparing}</p>}
         {operation.error && <p role="alert">{operation.error}</p>}
         {operation.session_id && operation.turn_id && <Link to={`/recorder?session=${encodeURIComponent(operation.session_id)}&turn=${encodeURIComponent(operation.turn_id)}`}>Inspect this turn</Link>}
         {operation.kind === "turn" && operation.state === "running" && operation.session_id && operation.turn_id && <>
