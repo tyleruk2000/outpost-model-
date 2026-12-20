@@ -158,18 +158,36 @@ def test_child_timeout_preserves_native_files_and_releases_admission(managed_roo
         assert tree(managed_root) == before
 
 
-def test_a_proof_on_a_busy_machine_is_not_refused_under_test(managed_root, monkeypatch):
-    """The proof's clock runs ten times fast here, as a machine ten times slower would look
-    to it: under the lab's own 20 seconds this refused (failing first); under the tests'
-    longer limit (conftest.py) it completes. The child's own wait is real time throughout."""
+def test_a_proof_on_a_busy_machine_is_not_refused_under_test(
+        managed_root, monkeypatch, _continued_training_proofs_tolerate_a_busy_machine):
+    """The lab allows a proof 20 seconds; the tests allow more (conftest.py). The proof's clock
+    jumps 21 seconds once its deadline is set, as a busy machine's slow child start would look
+    to it: under the lab's own limit the proof is refused; under the tests' limit it completes.
+    A fixed jump, not a faster clock, so the second half does not itself depend on load."""
     import conftest
     from modellab.training import retention_continue
 
-    start = retention_continue.monotonic()
-    monkeypatch.setattr(retention_continue, "monotonic", lambda: start + 10 * (time.monotonic() - start))
+    lab_limit = _continued_training_proofs_tolerate_a_busy_machine
+    assert lab_limit == 20
+    assert retention_continue.TIMEOUT_SECONDS == conftest.PROOF_TIMEOUT_UNDER_TEST
+
+    def a_busy_start():
+        calls = 0
+
+        def clock():
+            nonlocal calls
+            calls += 1
+            return time.monotonic() + (0 if calls == 1 else 21)
+        return clock
+
     with stopped_native(managed_root, monkeypatch) as (lab, _, source, _):
         with lab.app.state.worker._host.active():
-            assert retention_continue.TIMEOUT_SECONDS == conftest.PROOF_TIMEOUT_UNDER_TEST
+            with monkeypatch.context() as patched:
+                patched.setattr(retention_continue, "TIMEOUT_SECONDS", lab_limit)
+                patched.setattr(retention_continue, "monotonic", a_busy_start())
+                with pytest.raises(LabError):
+                    retention_continue.verify(managed_root, source)
+            monkeypatch.setattr(retention_continue, "monotonic", a_busy_start())
             retention_continue.verify(managed_root, source)
 
 

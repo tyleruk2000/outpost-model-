@@ -78,9 +78,12 @@ PROOF_TIMEOUT_UNDER_TEST = 120
 
 @pytest.fixture(autouse=True)
 def _continued_training_proofs_tolerate_a_busy_machine(monkeypatch):
+    """Returns the lab's own limit, for the test that checks it is still enforced."""
     from modellab.training import retention_continue
 
+    lab_limit = retention_continue.TIMEOUT_SECONDS
     monkeypatch.setattr(retention_continue, "TIMEOUT_SECONDS", PROOF_TIMEOUT_UNDER_TEST)
+    return lab_limit
 
 
 @pytest.fixture
