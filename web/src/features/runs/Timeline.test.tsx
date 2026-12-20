@@ -255,6 +255,21 @@ describe("Timeline", () => {
     expect(seen.chances?.[3]?.body).toMatchObject({ candidates: [3, 1], steps: STEPS.slice(0, 12) });
   });
 
+  it("reads the open next-token chances again too when the timeline is read again with the same steps", async () => {
+    const seen = fakeServer({ gone: [140] });
+    renderAt();
+    await waitFor(() => expect(shownStep()).toMatch(/of 14/));
+    const panel = within(screen.getByRole("region", { name: "Next-token chances" }));
+    await userEvent.click(panel.getByRole("button", { name: "Follow the next-token chances" }));
+    expect(await panel.findByText(/the five tokens likeliest at step 150/)).toBeInTheDocument();
+    await waitFor(() => expect(seen.chances).toHaveLength(3));
+    await userEvent.click(screen.getByRole("button", { name: "Read the timeline again" }));
+    await waitFor(() => expect(seen.chances).toHaveLength(6));
+    expect(await panel.findByText(/the five tokens likeliest at step 150/)).toBeInTheDocument();
+    expect(panel.queryByText("Reading the chances at each step")).not.toBeInTheDocument();
+    expect(runsControls["runs.timeline.read_again"].does).toMatch(/the surprise and, once you follow them, the next-token chances/);
+  });
+
   it("says in the step's help that it moves the next-token chances too", () => {
     expect(runsControls["runs.timeline.step"].short).toMatch(/the next-token chances/);
     expect(runsControls["runs.timeline.chances"].does).toMatch(/if it cannot be opened, the latest step before it that can/);

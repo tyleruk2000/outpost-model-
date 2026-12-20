@@ -776,7 +776,7 @@ export const runsControls = {
   "runs.timeline.read_again": {
     kind: "action",
     label: "Read the timeline again",
-    does: "Reads the run's list of saved steps again, discards every frame already read in all three views, and reads every listed step again from the saved models.",
+    does: "Reads the run's list of saved steps again, discards every frame already read from the saved models (the map, the attention row, the surprise and, once you follow them, the next-token chances), and reads every listed step again.",
     undo: "Nothing to undo: it only reads.",
     connectsOut: false,
     source: "web/src/features/runs/Timeline.tsx readSteps",
