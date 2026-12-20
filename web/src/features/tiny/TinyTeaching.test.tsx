@@ -34,6 +34,14 @@ it("follows the actual target and guesses without treating a changed cell as the
   expect(story).toHaveTextContent('0.11');
 });
 
+it("links nats to the glossary where the story first measures a loss (lab-1tt)", async () => {
+  renderWithApp(<LearningStory trace={trace} position={0} />);
+  const story = screen.getByRole("region", { name: "What happened in this learning step" });
+  const link = await within(story).findByRole("link", { name: "nats" });
+  expect(link).toHaveAttribute("href", "/guides/glossary#nat-nats");
+  expect(link.closest("span")).toHaveTextContent(/^Position 0 loss 2\.303 nats$/);
+});
+
 it("names a space, a line break and the unknown token in words in the story, where a symbol would be too small to read", () => {
   const spaced: Trace = { ...trace, inputs: [0, 1, 2], targets: [1, 2, 3], vocabulary: ["�", "\n", " ", "a"],
     forward: { probabilities: { shape: [1, 3, 4], values: [0.7, 0.1, 0.1, 0.1, 0.1, 0.1, 0.6, 0.2, 0.25, 0.25, 0.25, 0.25] } },

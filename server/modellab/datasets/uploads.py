@@ -16,7 +16,8 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from modellab.datasets.sources import MAX_BYTES, resolve_inside, safe_file_name
+from modellab.datasets.limits import UPLOAD_FILE_BYTES
+from modellab.datasets.sources import resolve_inside, safe_file_name
 from modellab.errors import LabError
 
 UPLOAD_KEEP = timedelta(hours=24)
@@ -51,7 +52,7 @@ def _now() -> str:
 def _too_large(what: str) -> LabError:
     return LabError(
         "upload_too_large",
-        f"{what} is larger than the limit of 50 MB.",
+        f"{what} is larger than the limit of {UPLOAD_FILE_BYTES / 1_000_000:g} MB.",
         "Split it into smaller files, or put it in a folder and add the folder as a source.",
         status=413,
     )
@@ -107,7 +108,7 @@ class _UploadWriter:
         if not self.writing:
             return
         self.size += end - start
-        if self.size > MAX_BYTES:
+        if self.size > UPLOAD_FILE_BYTES:
             raise _too_large("The file")
         self.file.write(data[start:end])
 
@@ -140,7 +141,7 @@ async def receive_upload(
     """Store the one file in a multipart request body as an upload, as its bytes arrive.
 
     The body is read a chunk at a time and the file written as it comes, so memory holds
-    only the chunk in hand; once the file passes `MAX_BYTES` the rest is not read.
+    only the chunk in hand; once the file passes `UPLOAD_FILE_BYTES` the rest is not read.
     Raises `upload_too_large` (413), `upload_not_multipart`, `upload_one_file`,
     `upload_no_file` or `upload_malformed`.
     """
@@ -156,7 +157,7 @@ async def receive_upload(
             "Send the file as a form field of type file.",
         )
     # The rest of the body (field names, part headers, the boundary) is small; allow for it.
-    body_limit = MAX_BYTES + 64 * 1024
+    body_limit = UPLOAD_FILE_BYTES + 64 * 1024
     if content_length and content_length.isdecimal() and int(content_length) > body_limit:
         raise _too_large("The upload")  # said so up front: refused without reading it
 

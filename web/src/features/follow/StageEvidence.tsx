@@ -20,7 +20,7 @@ import { pieceDisplay, PredictionChange, PredictionInputs, PredictionReadout } f
 import { selectLessonInput, type Lesson } from "./session";
 import { partNumber } from "../../components/partNumbers";
 
-function EmbeddingReadout({ lesson, row }: { lesson: Lesson; row: TargetRow }) {
+function EmbeddingReadout({ lesson, row, canCapture }: { lesson: Lesson; row: TargetRow; canCapture: boolean }) {
   const [feature, setFeature] = useState(0);
   const model = lesson.observation.manifest;
   const record = lesson.capture?.record;
@@ -34,7 +34,7 @@ function EmbeddingReadout({ lesson, row }: { lesson: Lesson; row: TargetRow }) {
   const width = addition ? Math.min(token?.length ?? 0, addition.position.length, addition.combined.length) : token?.length ?? 0;
   if (!token || !width || (addPosition && !addition)) {
     return <p>{skipPosition ? "Position embeddings are switched off in this saved model. Only the token row is used. " : ""}
-      Calculate the selected prediction or capture an update to reveal the actual lookup values.</p>;
+      Calculate the selected prediction{canCapture && " or capture an update"} to reveal the actual lookup values.</p>;
   }
   const piece = row.pieces[lesson.position]!;
   const positionIndex = record?.probe.position ?? lesson.prompt?.input.position;
@@ -107,7 +107,12 @@ function NamedChange({ lesson, technical }: { lesson: Lesson; technical: boolean
     name={name} unnamed={unnamedReason(vocabulary)} technical={technical} />;
 }
 
-export function StageEvidence({ lesson, datasetName }: { lesson: Lesson; datasetName?: string }) {
+/**
+ * `captureUnavailable` says why this save cannot make a captured update (a final step, a
+ * weights-only file, a model over the debugger's limits); the stage then names only what can be done.
+ */
+export function StageEvidence({ lesson, datasetName, captureUnavailable }: { lesson: Lesson; datasetName?: string; captureUnavailable?: string | null }) {
+  const canCapture = !captureUnavailable;
   const { stage, targets, observation, capture } = lesson;
   const model = observation.manifest; const row = targets.rows[lesson.row]!;
   const record = capture?.record;
@@ -180,9 +185,9 @@ export function StageEvidence({ lesson, datasetName }: { lesson: Lesson; dataset
     onRow={row => selectLessonInput({ row, position: 0 })}
     onPosition={position => selectLessonInput({ position })} />;
   if (stage === 5) return <ArchitectureEvidence manifest={model} inputIds={row.inputs} technical={lesson.depth !== "beginner"} />;
-  if (stage === 6 || stage === 7) return <EmbeddingReadout lesson={lesson} row={row} />;
-  if (stage === 10 || stage === 11) return <PredictionReadout lesson={lesson} logits={stage === 10} />;
-  if (stage === 12) return <LossFromPrediction lesson={lesson} />;
+  if (stage === 6 || stage === 7) return <EmbeddingReadout lesson={lesson} row={row} canCapture={canCapture} />;
+  if (stage === 10 || stage === 11) return <PredictionReadout lesson={lesson} logits={stage === 10} canCapture={canCapture} />;
+  if (stage === 12) return <LossFromPrediction lesson={lesson} canCapture={canCapture} />;
   if (stage === 17) return <>
     <p>Generation uses the model’s saved step {model.step}. Each chosen token becomes part of the input for the next decision.</p>
     {lesson.generation ? <><ol className="follow-generation" aria-label="Generated continuation decisions">
@@ -197,5 +202,6 @@ export function StageEvidence({ lesson, datasetName }: { lesson: Lesson; dataset
       </details></>
       : <p>Choose Generate three tokens to run inference deliberately. Moving to this stage does not generate anything.</p>}
   </>;
+  if (!canCapture) return <p>This operation’s actual training values need a captured update, which this save cannot make: see the note below.</p>;
   return <p>Capture one isolated update to inspect this operation’s actual training values. No update runs merely because you opened this stage.</p>;
 }

@@ -216,8 +216,11 @@ function LabLayout() {
   // purpose and first action come first; on a wider screen the button is hidden.
   const [statusOpen, setStatusOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
-  // Choosing a screen closes the phone's menu, so the new screen is what shows.
-  useLayoutEffect(() => setMenuOpen(false), [pathname]);
+  // Choosing a screen closes the phone's menu and its Device fold, so the new screen is what shows.
+  useLayoutEffect(() => {
+    setMenuOpen(false);
+    setStatusOpen(false);
+  }, [pathname]);
   const readOnly = ngram !== null || microscope !== null || ((chat !== null || recordedExplore !== null) && new URLSearchParams(search).has("reply"));
   return (
     <div className="shell" data-compact-header={lessonScreen ? "true" : undefined}>

@@ -86,9 +86,23 @@ rect.space-part { fill: var(--space-fill); }
 .retention-command { margin: 0; padding: var(--space-2) var(--space-3); background: var(--surface-sunken); border-radius: var(--radius-md);
   overflow-x: auto; max-inline-size: 100%; font-family: var(--font-mono); font-size: var(--text-sm); }
 .retention-command code { white-space: pre; }
-/* On a phone the table scrolls inside its own box rather than breaking words letter by letter. */
+/* On a wide screen the table keeps its columns; on a phone each file becomes one block, each cell named by
+   its column (as ConfirmDeletion does), so the reason it is kept reads without scrolling sideways. */
 .retention-table { min-inline-size: 40rem; overflow-wrap: normal; }
 .retention-table td:last-child { min-inline-size: 16rem; }
+@media (max-width: 40rem) {
+  .retention-table { min-inline-size: 0; inline-size: 100%; }
+  .retention-table thead { display: none; }
+  .retention-table tbody, .retention-table tr { display: block; }
+  .retention-table tr { padding-block: var(--space-2); border-block-end: var(--line-width) solid var(--line-1); }
+  .retention-table td, .retention-table td.data-table__num, .retention-table td:last-child {
+    display: block; min-inline-size: 0; padding-block: 0; border: 0; text-align: start; overflow-wrap: break-word;
+  }
+  /* `.data-table__num` aligns numbers to the end with !important; in a stacked block they start with their label. */
+  .retention-table td.data-table__num { text-align: start !important; }
+  .retention-table td::before { content: attr(data-label) ": "; color: var(--ink-2); }
+}
+.retention-limit-problem { margin: 0; color: var(--status-danger-ink); }
 .saved-steps { display: grid; gap: var(--space-2); margin: 0; min-inline-size: 0; }
 .saved-steps__title { margin: 0; font-size: var(--text-md); color: var(--ink-1); }
 .saved-steps__scroll { overflow-x: auto; max-inline-size: 100%; }

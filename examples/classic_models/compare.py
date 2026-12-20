@@ -5,7 +5,7 @@ never needs it):
 
     uv run python compare.py [path/to/text.txt]
 
-With no path it uses the lab's README. The text is read one character per piece (a
+With no path it uses the lab's README. The text is read one character per token (a
 character tokeniser), the first 90% becomes the training rows and the next 128
 positions the held-back rows, as on the Classic models screen. It prints each pair of
 results (held-back log loss, leaf shares, inertia or intercept) and how far apart they are.
@@ -25,7 +25,7 @@ HELD = 128
 
 
 def tables(text: str):
-    """(train, held) tables from `text`, one character per piece."""
+    """(train, held) tables from `text`, one character per token."""
     pieces = sorted(set(text))
     ids = np.array([pieces.index(c) for c in text])
     facts = table.piece_facts(pieces)

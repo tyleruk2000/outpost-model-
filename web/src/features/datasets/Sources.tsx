@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { type CountLimit, type TextLimit, useLimits } from "../../api/limits";
 import { systemQuery } from "../../api/queries";
@@ -8,7 +8,7 @@ import { ControlHelp, Explained, useExplained } from "../../components/ControlHe
 import { formatCount } from "../../components/format";
 import { describedBy } from "../../components/GenerationSettings";
 import { ErrorState, Loading } from "../../components/StateViews";
-import { TextLimitNote, textLimitProblem } from "../../components/TextLimitNote";
+import { measuredProblem, measureText, TextLimitNote, textLimitProblem } from "../../components/TextLimitNote";
 import { FolderPicker } from "../access/FolderPicker";
 import { OutpostMcpSource } from "./OutpostMcpSource";
 import { HubSource } from "./HubSource";
@@ -162,6 +162,14 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
   const [extensions, setExtensions] = useState<string[]>([]);
   const [selection, setSelection] = useState("article_count");
   const [typed, setTyped] = useState<Typed>({ title: "", text: "", prefix: "", titles: "" });
+  // Pasted text can be 50 MB, and measuring it takes time in proportion (lab-ebu): it is
+  // measured once per change of the text, not when another field changes. Not deferred
+  // (useDeferredValue): measured in Chromium, the count of a 50 MB paste then took about
+  // 17 s to follow a change rather than about 1 s, as each pause of the background render
+  // let the browser lay out the textarea again.
+  const pastedLimit = limits.data?.text.pasted_text;
+  const pasted = useMemo(() => kind === "text" && pastedLimit ? measureText(typed.text, pastedLimit) : null,
+    [kind, typed.text, pastedLimit]);
   if (needsMode && system.isPending) return <Loading label="Reading the server mode" />;
   if (needsMode && (system.isError || typeof system.data?.network !== "boolean")) {
     return <ErrorState error={system.error ?? new Error("The server did not report its network mode.")} retry={() => void system.refetch()} />;
@@ -177,7 +185,7 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
   const titles = titleLines(typed.titles);
   const problems = {
     title: textLimits ? textLimitProblem(typed.title.trim(), textLimits.pasted_title) : null,
-    text: textLimits ? textLimitProblem(typed.text, textLimits.pasted_text) : null,
+    text: pasted && pastedLimit ? measuredProblem(pasted, pastedLimit) : null,
     prefix: textLimits ? textLimitProblem(typed.prefix.trim(), textLimits.zim_title) : null,
     titles: textLimits && zimTitles ? titlesProblem(titles, zimTitles, textLimits.zim_title) : null,
   };
@@ -242,8 +250,8 @@ function LocalSource({ kind, onAdd }: { kind: LocalKind; onAdd: AddSource }) {
       <Explained id="datasets.source.text">
         {control => <div className="field"><span className="field__label"><label htmlFor={pastedTextId}>Text</label> (required)</span>
           <textarea {...control} id={pastedTextId} className="field__input" name="text" rows={5} required {...typing("text")}
-            aria-invalid={problems.text !== null || undefined} aria-describedby={describedBy(control, textLimits && limitIds.text)} />
-          {textLimits && <TextLimitNote id={limitIds.text} text={typed.text} limit={textLimits.pasted_text} />}</div>}
+            aria-invalid={problems.text !== null || undefined} aria-describedby={describedBy(control, pastedLimit && limitIds.text)} />
+          {pastedLimit && pasted && <TextLimitNote id={limitIds.text} measured={pasted} limit={pastedLimit} />}</div>}
       </Explained>
     </>}
     {kind === "site" && <>

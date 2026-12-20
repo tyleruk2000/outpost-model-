@@ -2,7 +2,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { ApiError, uploadFile } from "../../api/client";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
-import { ErrorState } from "../../components/StateViews";
+import { useLimits } from "../../api/limits";
+import { formatBytes } from "../../components/format";
+import { ErrorState, Loading } from "../../components/StateViews";
 import { type AddSource, ColumnField, columnFrom } from "./SourceFields";
 
 import { TemporaryUploads, temporaryUploadsKey } from "./TemporaryUploads";
@@ -17,6 +19,9 @@ export function UploadSources({ onAdd, onImportPending }: { onAdd: AddSource; on
   const [files, setFiles] = useState<Transfer[]>([]);
   const removeHelp = useExplained("datasets.upload.remove", "action");
   const client = useQueryClient();
+  // The server's limit on one file (`GET /api/limits`), so the page does not copy it (lab-ebu).
+  const limits = useLimits();
+  const fileLimit = limits.data?.datasets.upload_file_bytes;
   const sequence = useRef(0);
   const importing = useRef(new Set<number>());
   const pending = (key: number, value: boolean) => {
@@ -33,8 +38,9 @@ export function UploadSources({ onAdd, onImportPending }: { onAdd: AddSource; on
   function choose(selected: FileList | null) {
     for (const file of Array.from(selected ?? [])) {
       const key = sequence.current++;
-      const tooBig = file.size > 50_000_000;
-      const error = tooBig ? new ApiError({ status: 413, code: "upload_too_large", message: "This file exceeds the 50 MB upload limit.",
+      // Until the limit is read, the server's own check refuses a file over it.
+      const tooBig = fileLimit !== undefined && file.size > fileLimit;
+      const error = tooBig ? new ApiError({ status: 413, code: "upload_too_large", message: `This file exceeds the ${formatBytes(fileLimit)} upload limit.`,
         hint: "Split it into smaller files, or choose a folder source." }) : undefined;
       setFiles(current => [...current, { key, name: file.name, percent: 0, error }]);
       if (tooBig) continue;
@@ -58,7 +64,9 @@ export function UploadSources({ onAdd, onImportPending }: { onAdd: AddSource; on
     <TemporaryUploads diagram list />
     <div className="source-drop" onDragOver={event => event.preventDefault()}
       onDrop={event => { event.preventDefault(); choose(event.dataTransfer.files); }}>
-      <p>Choose files or drop files here. Each file can be up to 50 MB. For a ZIP, including a Notion Markdown &amp; CSV export, the lab shows its contents so you can select which files to add.</p>
+      <p>Choose files or drop files here.{fileLimit !== undefined && ` Each file can be up to ${formatBytes(fileLimit)}.`} For a ZIP, including a Notion Markdown &amp; CSV export, the lab shows its contents so you can select which files to add.</p>
+      {limits.isPending && <Loading label="Reading the upload limit" />}
+      {limits.isError && <ErrorState error={limits.error} retry={() => void limits.refetch()} />}
       <Explained id="datasets.upload.files">
         {control => <label className="field"><span className="field__label">Choose files</span>
           <input {...control} type="file" multiple onChange={event => { choose(event.target.files); event.target.value = ""; }} /></label>}

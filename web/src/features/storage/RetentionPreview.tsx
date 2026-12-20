@@ -3,11 +3,12 @@ import { Link } from "react-router";
 import { api, ApiError } from "../../api/client";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
+import { describedBy } from "../../components/GenerationSettings";
 import { TableScroll } from "../../components/TableScroll";
 import { guideHref } from "../guides/guideSlugs";
 import { runPath } from "../runs/queries";
 import {
-  count, decision, ENROL_COMMAND, fileName, inStepOrder, kindName, removals, sameFiles, size,
+  count, decision, ENROL_COMMAND, fileName, inStepOrder, kindName, removals, sameFiles, size, stepOrder,
   type Applied, type Checked, type FinishedRecords, type Policy, type Preview, type Proposal, type SavedFile, type Settled,
 } from "./retention";
 import { LimitMeter, SavedStepsPicture } from "./SavedStepsPicture";
@@ -23,7 +24,7 @@ const placementText = {
   unresolved: "Some files differ from the recorded inventory.",
 };
 
-function SavedFileTable({ entries }: { entries: SavedFile[] }) {
+function SavedFileTable({ entries, policy }: { entries: SavedFile[]; policy: Policy }) {
   const [shown, setShown] = useState(pageSize);
   if (!entries.length) return <p>This run has no saved files yet. Saves appear here once training writes them.</p>;
   const rows = inStepOrder(entries);
@@ -35,15 +36,15 @@ function SavedFileTable({ entries }: { entries: SavedFile[] }) {
           <th scope="col" className="data-table__num">Size</th><th scope="col">Size is</th><th scope="col">Why</th></tr></thead>
         <tbody>
           {rows.slice(0, shown).map(file => {
-            const { word, why } = decision(file);
+            const { word, why } = decision(file, policy);
+            // Each cell names its column (`data-label`): on a phone a row becomes one block and the header is hidden.
             return <tr key={`${file.format}-${file.step}`}>
-              <td className="data-table__num">{count(file.step)}</td>
-              <td>{kindName(file.format)}</td>
-              {/* Kept or removed comes before the sizes, so a phone shows it without scrolling the table. */}
-              <td className="retention-table__word">{word === "Remove" ? <strong>Removed</strong> : "Kept"}</td>
-              <td className="data-table__num">{file.bytes == null ? "Unknown" : size(file.bytes)}</td>
-              <td>{file.byte_source === "measured" ? "Measured now" : file.byte_source === "recorded" ? "Last recorded" : "Unknown"}</td>
-              <td>{why}</td>
+              <td className="data-table__num" data-label="Step">{count(file.step)}</td>
+              <td data-label="Kind">{kindName(file.format)}</td>
+              <td className="retention-table__word" data-label="Would be">{word === "Remove" ? <strong>Removed</strong> : "Kept"}</td>
+              <td className="data-table__num" data-label="Size">{file.bytes == null ? "Unknown" : size(file.bytes)}</td>
+              <td data-label="Size is">{file.byte_source === "measured" ? "Measured now" : file.byte_source === "recorded" ? "Last recorded" : "Unknown"}</td>
+              <td data-label="Why">{why}</td>
             </tr>;
           })}
         </tbody>
@@ -96,6 +97,10 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
   const [actionError, setActionError] = useState<unknown>();
   const proposed = Number(target);
   const validTarget = /^[1-9][0-9]*$/.test(target) && Number.isSafeInteger(proposed);
+  // An empty field is not a mistake yet; anything else that cannot be a limit says why, read with the field.
+  const targetProblem = target === "" || validTarget ? undefined : /^[1-9][0-9]*$/.test(target)
+    ? `That is more than this screen can count exactly: type at most ${size(Number.MAX_SAFE_INTEGER)}, in digits only.`
+    : "Type a whole number of bytes above zero, in digits only and not starting with 0: for example 1000000, not 1,000,000 or 1e6.";
   const submittedLimit = preview?.preview_policy.mode === "limit_bytes" ? preview.preview_policy : undefined;
   const held = preview?.totals.held;
   const removable = preview?.totals.removable.exact_bytes;
@@ -252,13 +257,13 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
         <h5 ref={outcome} tabIndex={-1} id={id + "-result"}>{applied.removed.length
           ? `Removed ${count(applied.removed.length)} ${applied.removed.length === 1 ? "file" : "files"}, ${size(applied.removed_bytes)}`
           : "No files removed"}</h5>
-        {applied.removed.length > 0 && <FileList files={applied.removed} />}
+        {applied.removed.length > 0 && <FileList files={stepOrder(applied.removed)} />}
         <p>{applied.policy.mode === "limit_bytes"
           ? `This run’s recorded limit is now ${size(applied.policy.limit_bytes)}. It is used only when you press Review removal again; nothing is removed on its own.`
-          : "This run now keeps every saved file."} Each size is the file’s length measured just before it was removed.</p>
+          : "This run now keeps every saved file."}{applied.removed.length > 0 && " Each size is the file’s length measured just before it was removed."}</p>
         {applied.stopped && <>
           <ErrorState error={new ApiError({ status: 0, ...applied.stopped })} />
-          {applied.not_removed.length > 0 && <><p>The removal stopped there, so these confirmed files were kept:</p><FileList files={applied.not_removed} /></>}
+          {applied.not_removed.length > 0 && <><p>The removal stopped there, so these confirmed files were kept:</p><FileList files={stepOrder(applied.not_removed)} /></>}
         </>}
       </div>}
       {settled && <div className="retention-result" role="group" aria-labelledby={id + "-settled"}>
@@ -345,17 +350,20 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
             <dt>Snapshot</dt><dd>{size(preview.estimate.snapshot_bytes)}</dd>
           </dl>
         </details>}
-        <SavedFileTable entries={preview.entries} />
+        <SavedFileTable entries={preview.entries} policy={preview.preview_policy} />
 
         {canLimit && <form className="storage-form" onSubmit={event => {
           event.preventDefault();
           if (formPolicy && !loading) look(formPolicy);
         }}>
           <Explained id="storage.retention.limit" live={held ? <p>{size(held.measured_bytes)} measured in this run’s saved files when last checked.</p> : undefined}>
-            {control => <label className="field">Proposed limit in bytes
+            {control => <>{/* The problem sits outside the label, so the field keeps its name and reads the problem as its description. */}
+            <label className="field">Proposed limit in bytes
               <input {...control} type="text" inputMode="numeric" autoComplete="off" value={target} maxLength={16}
+                aria-invalid={targetProblem ? true : undefined} aria-describedby={describedBy(control, targetProblem && id + "-limit-problem")}
                 onChange={event => setTarget(event.target.value)} />
-            </label>}
+            </label>
+            {targetProblem && <p className="field__help retention-limit-problem" id={id + "-limit-problem"}>{targetProblem}</p>}</>}
           </Explained>
           <p>The starting save (step 0, the model before its first training update) is always kept. Lessons read it: the
             first-batch lesson takes the first update again from it, and before-and-after comparisons score it against a later step.</p>

@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { api } from "../../api/client";
+import { useLimits } from "../../api/limits";
 import { ErrorState } from "../../components/StateViews";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { type AddSource } from "./SourceFields";
 import { NotesSnapshot } from "./NotesSnapshot";
-import { formatCount } from "../../components/format";
+import { formatBytes, formatCount } from "../../components/format";
 
 type Entry = { path: string; bytes: number; selectable: boolean; reason: string | null };
 type Preview = { name: string; entries: Entry[] };
@@ -21,6 +22,8 @@ export function ArchiveUpload({ id, onAdd, onDone, onPendingChange }: { id: stri
   const rowId = useId();
   const importing = useRef(false);
   const controller = useRef<AbortController | null>(null);
+  // The server's limit on one upload (`GET /api/limits`); `UploadSources` shows its loading and error states.
+  const fileLimit = useLimits().data?.datasets.upload_file_bytes;
 
   useEffect(() => {
     const abort = new AbortController();
@@ -76,7 +79,7 @@ export function ArchiveUpload({ id, onAdd, onDone, onPendingChange }: { id: stri
             <th scope="row" id={`${rowId}-${index}`}>{item.path}</th><td>{formatCount(item.bytes)}</td><td>{item.reason ?? "Available; text checked when dataset is made"}</td>
           </tr>)}</tbody></table>
       </div></>}
-      <details><summary>ZIP size limits</summary><p>Up to 50 MB uploaded, 2,048 entries, 16 MiB per file and 64 MiB expanded in total. Very highly compressed archives, encrypted files and unsafe paths are refused. For larger exports, unzip locally and use a folder source.</p></details>
+      <details><summary>ZIP size limits</summary><p>Up to {fileLimit !== undefined && `${formatBytes(fileLimit)} uploaded, `}2,048 entries, 16 MiB per file and 64 MiB expanded in total. Very highly compressed archives, encrypted files and unsafe paths are refused. For larger exports, unzip locally and use a folder source.</p></details>
       {structured && <><Explained id="datasets.zip.column">
         {control => <label className="field"><span className="field__label">Text column for selected ZIP files</span>
           <input {...control} className="field__input" name="archive_column" value={column}

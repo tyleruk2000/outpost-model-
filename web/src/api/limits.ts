@@ -77,6 +77,8 @@ export interface Limits {
   datasets: {
     zim_article_count: CountLimit;
     zim_title_count: CountLimit;
+    /** The most one uploaded file may hold, in bytes (`POST /api/uploads`). */
+    upload_file_bytes: number;
   };
 }
 

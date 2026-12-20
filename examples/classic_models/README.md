@@ -17,7 +17,7 @@ uv run python compare.py notes.txt  # or any UTF-8 text file
 uv run pytest test_agreement.py
 ```
 
-`compare.py` reads the text one character per piece, builds the same five-column table
+`compare.py` reads the text one character per token, builds the same five-column table
 as the Classic models screen (the first 90% for training, the next 128 positions held
 back), and fits each model twice: once with the lab's code and once with scikit-learn.
 

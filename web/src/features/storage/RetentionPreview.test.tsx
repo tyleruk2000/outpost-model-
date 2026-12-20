@@ -240,7 +240,88 @@ describe("Saved files and their limit", () => {
     expect(await panel.findByRole("heading", { name: "Turn the limit off and keep every saved file?" })).toBeVisible();
     await user.click(panel.getByRole("button", { name: "Confirm and apply" }));
     expect(await panel.findByText(/This run now keeps every saved file/)).toBeVisible();
+    // Nothing was removed, so nothing was measured before removal.
+    expect(panel.queryByText(/measured just before it was removed/)).toBeNull();
     expect(posts(requests)).toContainEqual([`${base}/propose`, { policy: { version: 1, mode: "keep_all" } }]);
+  });
+
+  it("says what a limit must be, read with the field, when the typed limit cannot be used", async () => {
+    show();
+    const { user, panel } = await openPanel();
+    const field = panel.getByRole("textbox", { name: "Proposed limit in bytes" });
+    expect(field).not.toHaveAttribute("aria-invalid");
+    for (const typed of ["1,000,000", "1e6", "abc", "0", "-5", "1.5"]) {
+      await user.clear(field);
+      await user.type(field, typed);
+      expect(field).toHaveAttribute("aria-invalid", "true");
+      expect(field).toHaveAccessibleDescription(/Type a whole number of bytes above zero, in digits only/);
+      expect(panel.getByRole("button", { name: "Preview this limit" })).toBeDisabled();
+    }
+    // Digits with a leading 0 are refused too, and the message says so rather than only "digits only".
+    await user.clear(field);
+    await user.type(field, "0100");
+    expect(field).toHaveAccessibleDescription(/not starting with 0/);
+    await user.clear(field);
+    await user.type(field, "9999999999999999");
+    expect(field).toHaveAccessibleDescription(/at most 9,007,199,254,740,991/);
+    await user.clear(field);
+    await user.type(field, "1000000");
+    expect(field).not.toHaveAttribute("aria-invalid");
+    expect(field).not.toHaveAccessibleDescription(/Type a whole number/);
+    expect(panel.getByRole("button", { name: "Preview this limit" })).toBeEnabled();
+  });
+
+  it("says why each unprotected file is kept when Keep all is previewed", async () => {
+    show();
+    const { panel } = await openPanel();
+    const table = within(panel.getByRole("region", { name: "Saved files" }));
+    expect(table.queryByText("Fits within the limit")).toBeNull();
+    expect(table.getByRole("cell", { name: "This preview keeps every saved file" })).toBeVisible();
+  });
+
+  it("gives a keep-all reason that stays true while a recorded limit is being turned off", async () => {
+    const recorded = { version: 1 as const, mode: "limit_bytes" as const, limit_bytes: 280_000, keep_initial: true, keep_final: true };
+    show({
+      [`POST ${base}/preview`]: { body: view(undefined, { recorded_policy: recorded, policy_status: "recorded" }) },
+      // The server's fresh preview for turning the limit off: Keep all previewed, the limit still recorded.
+      [`POST ${base}/propose`]: { body: { preview: view(undefined, { recorded_policy: recorded, policy_status: "recorded" }),
+        token: "t".repeat(32), expires_in_seconds: 60 } },
+    });
+    const { user, panel } = await openPanel();
+    await user.click(panel.getByRole("button", { name: "Turn the limit off" }));
+    await panel.findByRole("heading", { name: "Turn the limit off and keep every saved file?" });
+    expect(panel.getByText("Recorded limit 280,000 bytes.")).toBeVisible();
+    const table = within(panel.getByRole("region", { name: "Saved files" }));
+    expect(table.queryByText(/No limit is recorded/)).toBeNull();
+    expect(table.getByRole("cell", { name: "This preview keeps every saved file" })).toBeVisible();
+  });
+
+  it("names each cell by its column, so a phone can show a row as one block without the header", async () => {
+    show();
+    const { panel } = await openPanel();
+    const table = within(panel.getByRole("region", { name: "Saved files" }));
+    const row = table.getAllByRole("row")[1]!;
+    expect(within(row).getAllByRole("cell").map(cell => cell.dataset.label)).toEqual(["Step", "Kind", "Would be", "Size", "Size is", "Why"]);
+  });
+
+  it("lists removed files in step order, as the question did", async () => {
+    const policy = { version: 1, mode: "limit_bytes", limit_bytes: 1, keep_initial: true, keep_final: true };
+    const several = [file("checkpoint", 0, 10, { protected: ["initial"] }), file("snapshot", 1, 20, { would_remove: true }),
+      file("snapshot", 2, 30, { would_remove: true }), file("checkpoint", 3, 40, { protected: ["published"] })];
+    show({
+      [`POST ${base}/propose`]: { body: { preview: view({ limit_bytes: 1 }, { entries: several }), token: "t".repeat(32), expires_in_seconds: 60 } },
+      // The server lists them in the order it removed them, newest first.
+      [`POST ${base}/apply`]: { body: { policy, removed: [{ format: "snapshot", step: 2, bytes: 30 }, { format: "snapshot", step: 1, bytes: 20 }],
+        removed_bytes: 50, not_removed: [], stopped: null } },
+    });
+    const { user, panel } = await openPanel();
+    await user.type(panel.getByRole("textbox", { name: "Proposed limit in bytes" }), "1");
+    await user.click(panel.getByRole("button", { name: "Review removal" }));
+    const asked = within(await panel.findByRole("group", { name: "Remove 2 files, 50 bytes?" })).getAllByRole("listitem").map(item => item.textContent);
+    await user.click(panel.getByRole("button", { name: "Confirm and apply" }));
+    const result = within(await panel.findByRole("group", { name: "Removed 2 files, 50 bytes" }));
+    expect(result.getAllByRole("listitem").map(item => item.textContent)).toEqual(asked);
+    expect(asked).toEqual(["Snapshot at step 1 · 20 bytes", "Snapshot at step 2 · 30 bytes"]);
   });
 
   it("finishes an interrupted removal from its own button", async () => {

@@ -78,7 +78,7 @@
 }
 
 .minilm-rank-controls table td {
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .development-corpora {

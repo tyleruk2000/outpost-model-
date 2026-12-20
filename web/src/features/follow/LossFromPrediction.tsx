@@ -14,12 +14,12 @@ function short(value: number) {
  * calculated: training's cross-entropy at one position is −ln(chance of the target)
  * (`server/modellab/model/gpt.py`, `F.cross_entropy` on the raw scores).
  */
-export function LossFromPrediction({ lesson }: { lesson: Lesson }) {
+export function LossFromPrediction({ lesson, canCapture = true }: { lesson: Lesson; canCapture?: boolean }) {
   const evidence = lesson.prompt?.primary.evidence;
   const row = lesson.targets.rows[lesson.row]!;
   const target = row.targets[lesson.position];
   const chance = evidence?.kind === "prediction" && target !== undefined ? evidence.probabilities[target] : undefined;
-  if (chance === undefined || !(chance > 0)) return <p>Calculate this prediction to see the loss for this one position worked out from its chance. Capture one isolated update to see the loss training itself recorded.</p>;
+  if (chance === undefined || !(chance > 0)) return <p>Calculate this prediction to see the loss for this one position worked out from its chance.{canCapture && " Capture one isolated update to see the loss training itself recorded."}</p>;
   const loss = -Math.log(chance);
   const answer = row.pieces[lesson.position + 1];
   const low = Math.min(0.01, chance / 2);

@@ -295,19 +295,19 @@ def reading_lines(comparison):
     """Use the recorded measurements verbatim, with rounded values for Terminal."""
     candidates = comparison.get("candidates")
     require(isinstance(candidates, list) and candidates and all(isinstance(piece, dict) for piece in candidates),
-            "The comparison did not report next-piece chances.")
+            "The comparison did not report next-token chances.")
     matched, windows_line = loss_windows_line(comparison)
     lines = [windows_line]
     for side in ("earlier", "later"):
         record = comparison[side]
         step = record["step"]
         leading = [piece for piece in candidates if type(piece.get(f"{side}_rank")) is int and piece[f"{side}_rank"] == 1]
-        require(len(leading) == 1, f"Expected one leading piece at step {step}.")
+        require(len(leading) == 1, f"Expected one leading token at step {step}.")
         piece = leading[0]
         probability = piece.get(f"{side}_prob")
         require(isinstance(piece.get("text"), str) and finite_number(probability) and 0 <= probability <= 1,
-                f"The leading piece at step {step} has no valid probability.")
-        lines.append(f"Step {step} leading piece: {piece['text']!r} ({probability:.2%}).")
+                f"The leading token at step {step} has no valid probability.")
+        lines.append(f"Step {step} leading token: {piece['text']!r} ({probability:.2%}).")
         lines.extend(saved_measurement_lines(step, record["evaluation"], matched))
     lines.append(f"Weight change: {comparison['weight']['delta']:+.6g}.")
     return lines

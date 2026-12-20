@@ -74,7 +74,7 @@ function CaptureForm({ busy, again, onCapture }: {
       <div className="debugger-groups">
       <fieldset className="debugger-group">
         <legend>Follow one input</legend>
-        <p className="debugger-group__note">Which sequence of the next batch is followed through the forward pass, which position in it is traced, and which layer and attention head are recorded for that position.</p>
+        <p className="debugger-group__note">Which sequence of the next batch is followed through the forward pass, which position in it is traced, and which layer and attention head are recorded for that position. Indices start at 0, here and in the weight window: batch row 0 is the first sequence.</p>
         <div className="debugger-fields">
           <Explained id="microscope.debugger.batch_row">
             {control => <label className="field">

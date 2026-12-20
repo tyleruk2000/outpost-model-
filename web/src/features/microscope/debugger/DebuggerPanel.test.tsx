@@ -159,6 +159,17 @@ describe("the captured training debugger", () => {
     expectEveryControlExplained();
   });
 
+  it("says indices start at 0 before the first index field", async () => {
+    const user = userEvent.setup();
+    setup({});
+    await user.click(screen.getByText("Choose an input position and parameter window"));
+    const input = within(screen.getByRole("group", { name: "Follow one input" }));
+    const note = input.getByText(/Indices start at 0/);
+    const first = input.getByRole("spinbutton", { name: "Batch row" });
+    expect(Boolean(note.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(screen.getAllByText(/Indices start at 0/)).toHaveLength(1);
+  });
+
   it("rounds the colour scale's ends while the cell readouts keep the recorded value", async () => {
     const user = userEvent.setup();
     const long = -0.02820904739201069;
