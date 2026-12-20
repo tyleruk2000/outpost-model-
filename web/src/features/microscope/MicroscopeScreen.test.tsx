@@ -87,9 +87,19 @@ const flush = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
 // each first load transforms and evaluates the module graph in this worker, which took up
 // to about a second on a busy two-core runner: charged to the first test's wait, or, for a
 // load a finished test started, to whichever test the worker was running when it settled.
-// Loading both once here keeps every test's wait for what the screen itself does.
+// Loading both once here keeps every test's wait for what the screen itself does. The same
+// holds for the panels the screen loads on demand and for the Follow screen a test opens from
+// here. On 18 and 19 December 2026, with several agents loading the Mac, the one-second wait
+// for "Follow this example" ran out while the Follow screen's code was still loading: measured
+// on 20 December, that load took 200 to 500 ms of the wait on a busy Mac; loaded here first,
+// the wait took 20 to 45 ms.
 beforeAll(async () => {
-  await Promise.all([import("./MicroscopeScreen"), import("../guides/guideGlossary")]);
+  await Promise.all([
+    import("./MicroscopeScreen"), import("../guides/guideGlossary"), import("../follow/FollowScreen"),
+    import("./architecture/ArchitecturePanel"), import("./targets/TargetPanel"),
+    import("./tokenFrequencies/TokenFrequencyPanel"), import("./embeddings/EmbeddingsPanel"),
+    import("./debugger/DebuggerPanel"), import("./prompt/PromptPanel"), import("./metrics/TrainingMeasurementsPanel"),
+  ]);
 });
 
 beforeEach(() => {
