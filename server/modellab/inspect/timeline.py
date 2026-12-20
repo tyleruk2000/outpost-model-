@@ -17,6 +17,8 @@ they arrive. Every response says which steps the whole timeline covers
 (`all_steps`), which it answered (`steps`) and which it could not open (`missing`:
 a step the run does not have, a file removed meanwhile, or one that would not load,
 which is also listed in `unreadable`). One bad file costs its frame, not the request.
+Once the page stops waiting for a request (the person cancelled or left), its sweep
+opens no further step and the request ends with `timeline_stopped`.
 
 The sweep loads each step straight through the run's kind and lets it go before the
 next, rather than through `registry.load_adapter`: that keeps the two models Explore
@@ -24,7 +26,7 @@ last used in memory, and a sweep would push them out and fill memory on the way.
 """
 
 import math
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -52,6 +54,24 @@ MAX_MAP_TOKENS = 2_000  # the most points a frame of the map draws
 # get past a damaged file or two, few enough that a run whose files all fail is
 # refused in well under a second.
 REFERENCE_TRIES = 5
+
+
+def _never() -> bool:
+    return False
+
+
+# Whether the page has stopped waiting (the route watches its connection): asked before
+# every step is opened, so a cancelled or abandoned request opens no further model.
+Stopped = Callable[[], bool]
+
+
+def _stopped() -> LabError:
+    return LabError(
+        "timeline_stopped",
+        "The timeline stopped reading saved steps because the page stopped waiting for them.",
+        "Read the timeline again when you are ready.",
+        status=409,
+    )
 
 
 def thin(steps: list[int], limit: int = MAX_STEPS) -> list[int]:
@@ -151,13 +171,17 @@ class _Skipped:
     unreadable: list[int] = field(default_factory=list)
 
 
-def _sweep(data_dir: Path, run: RunInfo, steps: list[int], skipped: _Skipped) -> Iterator[tuple[int, ModelAdapter]]:
+def _sweep(
+    data_dir: Path, run: RunInfo, steps: list[int], skipped: _Skipped, stopped: Stopped = _never
+) -> Iterator[tuple[int, ModelAdapter]]:
     """Each of `steps` the run has, loaded in turn as `(step, adapter)`, each checked
     to offer the timeline. A step whose own file is at fault is recorded in `skipped`
     and passed over: one the run does not have, one whose file is gone by the time it
     is opened, and one whose file the kind cannot read (`STEP_FILE_ERRORS`, recorded as
     `unreadable` too). One bad file costs its frame, not the whole timeline. Any other
     failure (the run's tokeniser, a fault in the code) fails the request as it is.
+    Before each step is opened it asks `stopped`, and raises `timeline_stopped` once
+    the page has gone.
 
     Only one model is held at a time (two while the next is loading): the sweep drops
     its reference after each yield, and the caller drops its own before asking for the
@@ -165,6 +189,8 @@ def _sweep(data_dir: Path, run: RunInfo, steps: list[int], skipped: _Skipped) ->
     """
     store = RunStore(data_dir)
     for step in steps:
+        if stopped():
+            raise _stopped()
         if step not in run.steps_available:
             skipped.missing.append(step)
             continue
@@ -225,6 +251,7 @@ def attention(
     layer: int,
     head: int,
     steps: list[int] | None = None,
+    stopped: Stopped = _never,
 ) -> dict:
     """One head's attention row for one token of a prompt, at each step asked for.
 
@@ -246,7 +273,7 @@ def attention(
     skipped = _Skipped()
     answered, rows, entropies = [], [], []
     prompt = None
-    for step, adapter in _sweep(data_dir, run, chosen, skipped):
+    for step, adapter in _sweep(data_dir, run, chosen, skipped, stopped):
         if prompt is None:
             # Every step of a run has the same tokeniser and shape, so the prompt and
             # the head are checked once, on the first step opened.
@@ -291,7 +318,9 @@ def attention(
     }
 
 
-def _reference(data_dir: Path, run: RunInfo, asked: int | None) -> tuple[int, tuple[Tensor, float], Tokeniser, _Skipped]:
+def _reference(
+    data_dir: Path, run: RunInfo, asked: int | None, stopped: Stopped = _never
+) -> tuple[int, tuple[Tensor, float], Tokeniser, _Skipped]:
     """The step every frame of the map is turned to match, its map
     (`service.pca_points`), the run's tokeniser, and the later steps passed over
     because their files were missing or unreadable.
@@ -312,7 +341,7 @@ def _reference(data_dir: Path, run: RunInfo, asked: int | None) -> tuple[int, tu
     candidates = [asked] if asked is not None else run.steps_available[-REFERENCE_TRIES:][::-1]
     skipped = _Skipped()
     for candidate in candidates:
-        for step, adapter in _sweep(data_dir, run, [candidate], skipped):
+        for step, adapter in _sweep(data_dir, run, [candidate], skipped, stopped):
             return step, pca_points(adapter.embedding_table()), adapter.tokeniser, skipped
     if asked is not None:
         why = "could not be read" if asked in skipped.unreadable else "was no longer available"
@@ -340,7 +369,11 @@ def _listed(steps: list[int]) -> str:
 
 
 def vocab_map(
-    data_dir: Path, run_id: str, steps: list[int] | None = None, reference_step: int | None = None
+    data_dir: Path,
+    run_id: str,
+    steps: list[int] | None = None,
+    reference_step: int | None = None,
+    stopped: Stopped = _never,
 ) -> dict:
     """The vocabulary map at each step asked for, each frame turned to match one
     reference step: the run's final step, unless `reference_step` names another.
@@ -383,7 +416,7 @@ def vocab_map(
     `checkpoint_not_found` when no frame could be opened (see `_reference`).
     """
     run, covered, chosen = _timeline(data_dir, run_id, steps)
-    reference_step, reference_map, tokeniser, passed_over = _reference(data_dir, run, reference_step)
+    reference_step, reference_map, tokeniser, passed_over = _reference(data_dir, run, reference_step, stopped)
     skipped = _Skipped()
     # The reference and any later candidates have already been tried.
     skipped.missing.extend(step for step in passed_over.missing if step in chosen)
@@ -391,7 +424,7 @@ def vocab_map(
     # Every point of each step (V, 2) is small, so all are kept and turned at the end.
     found: dict[int, tuple[Tensor, float]] = {reference_step: reference_map}
     to_load = [step for step in chosen if step != reference_step and step not in passed_over.missing]
-    for step, adapter in _sweep(data_dir, run, to_load, skipped):
+    for step, adapter in _sweep(data_dir, run, to_load, skipped, stopped):
         found[step] = pca_points(adapter.embedding_table())
         del adapter  # before the next is loaded: one model at a time
     answered = [step for step in chosen if step in found]
@@ -430,7 +463,12 @@ def vocab_map(
 
 
 def surprise(
-    data_dir: Path, run_id: str, text: str | None, ids: list[int] | None, steps: list[int] | None = None
+    data_dir: Path,
+    run_id: str,
+    text: str | None,
+    ids: list[int] | None,
+    steps: list[int] | None = None,
+    stopped: Stopped = _never,
 ) -> dict:
     """How surprised the model is by each token of a passage, at each step asked for.
 
@@ -451,7 +489,7 @@ def surprise(
     skipped = _Skipped()
     answered, losses, means = [], [], []
     passage = None
-    for step, adapter in _sweep(data_dir, run, chosen, skipped):
+    for step, adapter in _sweep(data_dir, run, chosen, skipped, stopped):
         require_ability(adapter, "surprise")
         if passage is None:
             passage = prompt_ids(adapter.tokeniser, adapter.describe()["vocab_size"], text, ids)
@@ -492,6 +530,7 @@ def chances(
     position: int | None,
     candidates: list[int] | None,
     steps: list[int] | None = None,
+    stopped: Stopped = _never,
 ) -> dict:
     """The next-token chances of the same candidate ids for one prompt, at each step asked for.
 
@@ -516,7 +555,7 @@ def chances(
     skipped = _Skipped()
     answered, rows, others = [], [], []
     prompt = None
-    for step, adapter in _sweep(data_dir, run, chosen, skipped):
+    for step, adapter in _sweep(data_dir, run, chosen, skipped, stopped):
         if prompt is None:
             prompt = resolve_prompt(adapter, text, ids, position)
             tokeniser = adapter.tokeniser
