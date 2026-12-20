@@ -163,6 +163,26 @@ it("moves focus along the outline without waiting for a frame", async () => {
   } finally { frames.release(); }
 });
 
+it("does not pull focus back to the outline after a key that leaves the selection where it was", async () => {
+  // Home on the first box selects what is already selected, so nothing is drawn again; a focus
+  // move kept waiting for that redraw would fire on the next unrelated one, such as a new depth.
+  const user = userEvent.setup();
+  mount({
+    "POST /api/classic/fit": { body: { job_id: "j1" } },
+    "/api/classic/jobs/j1": { body: { state: "completed", stage: "gpt", done: 0, total: 0, elapsed_seconds: 0.5, result: fit } },
+  });
+  await user.click(await screen.findByRole("button", { name: "Build the table and fit" }));
+  const outline = await screen.findByRole("tree", { name: "Decision tree of depth 3, as an outline" });
+  within(outline).getAllByRole("treeitem")[0]!.focus();
+  await user.keyboard("{Home}");
+  expect(within(outline).getAllByRole("treeitem")[0]).toHaveFocus();
+  const depth = screen.getByRole("combobox", { name: "Tree depth" });
+  depth.focus();
+  await user.selectOptions(depth, "1");
+  expect(await screen.findByRole("tree", { name: "Decision tree of depth 1, as an outline" })).toBeInTheDocument();
+  expect(depth).toHaveFocus();
+});
+
 it("shows a failed fit as an error with its hint", async () => {
   const user = userEvent.setup();
   mount({

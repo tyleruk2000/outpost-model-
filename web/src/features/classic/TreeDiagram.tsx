@@ -123,6 +123,9 @@ export function TreeOutline({ nodes, selected, onSelect, path, kind, label }: {
   });
   const move = (index: number | undefined) => {
     if (index === undefined) return;
+    // Selecting the box already selected draws nothing again, so the effect would not run until
+    // some unrelated redraw, and would then pull focus back here: focus that box at once instead.
+    if (index === current) { items.current.get(index)?.focus(); return; }
     focusAfterMove.current = index;
     onSelect(index);
   };
