@@ -78,8 +78,17 @@
   gap: var(--space-3) var(--space-5);
 }
 
+/* The bar gives way on a phone so "step 1,382 of 100,000" stays inside the box. */
+.run-header__status,
+.run-header__status .progress {
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
 .run-header__bar {
   inline-size: 14rem;
+  flex: 0 1 14rem;
+  min-inline-size: 4rem;
 }
 
 .run-header__speed {

@@ -144,6 +144,38 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
           Built with parts removed: {removed.join(", ")}. See Break it on the Train screen for what each leaves out.
         </p>
       ) : null}
+      {/* Why the run ended or what to watch, before the buttons that act on it. */}
+      {run.status === "failed" && run.error ? (
+        <div className="run-failure" role="alert">
+          <p className="run-failure__title">The run failed after step {formatCount(run.step)}</p>
+          <p>{run.error.message}</p>
+          {run.error.hint ? <p className="run-failure__hint">{run.error.hint}</p> : null}
+          <p className="run-failure__footer">
+            <code>{run.error.code}</code> Its metrics up to then are kept below
+            {run.kind !== "gpt2_lora" && !run.archived && lastCheckpoint !== undefined ? `, and it can carry on from its checkpoint at step ${lastCheckpoint}.` : "."}
+          </p>
+        </div>
+      ) : null}
+      {run.status === "stopped" && run.error ? (
+        <div className="run-failure" role="alert">
+          <p className="run-failure__title">The lab stopped the run after step {formatCount(run.step)}</p>
+          <p>{run.error.message}</p>
+          {run.error.hint ? <p className="run-failure__hint">{run.error.hint}</p> : null}
+          {run.error.code === "disk_low" ? <StorageLink /> : null}
+          {run.error.detail ? <p className="run-failure__hint">What failed: {run.error.detail}</p> : null}
+          <p className="run-failure__footer">
+            <code>{run.error.code}</code>
+          </p>
+        </div>
+      ) : null}
+      {active && run.warning ? (
+        <div className="run-warning" role="status">
+          <p className="run-warning__title">{run.warning.code === "disk_low" ? "The disk is running low" : "Something to know"}</p>
+          <p>{run.warning.message}</p>
+          {run.warning.hint ? <p className="run-failure__hint">{run.warning.hint}</p> : null}
+          {run.warning.code === "disk_low" ? <StorageLink /> : null}
+        </div>
+      ) : null}
       {canContinue && privateContinue && <p className="note" id={`run-private-${run.id}`}>{privateContinue.message}</p>}
       <div className="run-header__controls">
         {run.status === "running" && !stopAsked ? <Explained action="runs.run.pause">
@@ -171,35 +203,6 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
           <ErrorState error={action.error} />
         </div>
       ) : null}
-      {run.status === "failed" && run.error ? (
-        <div className="run-failure" role="alert">
-          <p className="run-failure__title">The run failed after step {formatCount(run.step)}</p>
-          <p>{run.error.message}</p>
-          {run.error.hint ? <p className="run-failure__hint">{run.error.hint}</p> : null}
-          <p className="run-failure__footer">
-            <code>{run.error.code}</code> Its metrics up to then are kept below
-            {run.kind !== "gpt2_lora" && !run.archived && lastCheckpoint !== undefined ? `, and it can carry on from its checkpoint at step ${lastCheckpoint}.` : "."}
-          </p>
-        </div>
-      ) : null}
-      {run.status === "stopped" && run.error ? (
-        <div className="run-failure" role="alert">
-          <p className="run-failure__title">The lab stopped the run after step {formatCount(run.step)}</p>
-          <p>{run.error.message}</p>
-          {run.error.hint ? <p className="run-failure__hint">{run.error.hint}</p> : null}
-          {run.error.detail ? <p className="run-failure__hint">What failed: {run.error.detail}</p> : null}
-          <p className="run-failure__footer">
-            <code>{run.error.code}</code>
-          </p>
-        </div>
-      ) : null}
-      {active && run.warning ? (
-        <div className="run-warning" role="status">
-          <p className="run-warning__title">{run.warning.code === "disk_low" ? "The disk is running low" : "Something to know"}</p>
-          <p>{run.warning.message}</p>
-          {run.warning.hint ? <p className="run-failure__hint">{run.warning.hint}</p> : null}
-        </div>
-      ) : null}
       {run.kind === "gpt" && run.status === "failed" && run.error?.code === "loss_not_finite" ? (
         <p className="run-header__note">
           Carrying on takes the same batches again with the same settings, so it would most likely break down at the same step.{" "}
@@ -219,4 +222,9 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
       ) : null}
     </section>
   );
+}
+
+/** Where the space a low disk needs can be freed: Storage lists every run and saved step with its size. */
+function StorageLink() {
+  return <p className="run-failure__hint"><Link to="/storage">Open Storage</Link> to see what each run and saved step takes up, and delete what you no longer need.</p>;
 }

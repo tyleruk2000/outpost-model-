@@ -333,4 +333,26 @@ describe("Run header and the disk", () => {
     expect(alert).toHaveTextContent("disk_low");
     expect(alert).toHaveTextContent("What failed: RuntimeError: [enforce fail at inline_container.cc:671]");
   });
+
+  it("puts the reason before Continue and links to Storage, where the space can be freed", async () => {
+    const stopped = run({
+      status: "stopped", step: 40, checkpoints: [40],
+      error: { code: "disk_low", message: "Training stopped: only 10 MB is free.", hint: "Free some space, then carry the run on." },
+    });
+    fakeFetch(routes([], stopped));
+    renderRun();
+    const alert = await screen.findByRole("alert");
+    const storage = within(alert).getByRole("link", { name: "Open Storage" });
+    expect(storage).toHaveAttribute("href", "/storage");
+    expect(alert).toHaveTextContent("Open Storage to see what each run and saved step takes up, and delete what you no longer need.");
+    const carryOn = screen.getByRole("button", { name: "Continue from step 40" });
+    expect(alert.compareDocumentPosition(carryOn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("links the low-disk warning to Storage too", async () => {
+    fakeFetch(routes([], run({ warning: { code: "disk_low", message: "Only 300 MB is free.", hint: "Free some space." } })));
+    renderRun();
+    const warning = (await screen.findByText("The disk is running low")).closest("[role=status]") as HTMLElement;
+    expect(within(warning).getByRole("link", { name: "Open Storage" })).toHaveAttribute("href", "/storage");
+  });
 });
