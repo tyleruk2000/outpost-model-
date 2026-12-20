@@ -106,7 +106,11 @@ go in order (h1, h2, h3) with no skipped level. Prose keeps to `--measure` (68ch
 A 4px grid (`--space-1` 2px to `--space-8` 48px). Header across the top, menu down the
 left, the screen in a column of `--space-5` gaps. Below 48rem (a phone) the header and
 menu stack above the screen and nothing may be wider than the window
-(`e2e/wide-text.spec.ts` guards it with the widest system fonts).
+(`e2e/wide-text.spec.ts` guards it with the widest system fonts). Wider than that the
+header keeps to its one row while a run trains (`e2e/header-layout.spec.ts`): the run's
+readout is two short lines over its bar, the computer and device stand one above the
+other (below 80rem they fold behind the Device button and open over the page), and the
+theme switch's line is one "?" away, as on a phone.
 
 ## Elevation & Depth
 
