@@ -21,7 +21,7 @@ import { useRecentUpdates } from "../microscope/metrics/recentUpdates";
 import { switchesOn } from "../train/form";
 import { kindsQuery } from "../train/queries";
 import { metricsKey } from "./metrics";
-import { isActive, RESUMABLE, type RunAction, runAction, runActionKey } from "./queries";
+import { isActive, RESUMABLE, type RunAction, runAction, runActionKey, stoppedByLab } from "./queries";
 import { queueStart, queueWords } from "./RunList";
 import { RunStatusWord } from "./RunStatusWord";
 import { useNarrowScreen } from "./useNarrowScreen";
@@ -161,7 +161,12 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
           </p>
         </div>
       ) : null}
-      {run.status === "stopped" && run.error ? (
+      {run.status === "stopped" && run.error && !stoppedByLab(run) ? (
+        <p className="run-header__note">
+          It failed earlier, after step {formatCount(run.step)}: {run.error.message} It was then stopped while it waited in the queue to carry on.
+        </p>
+      ) : null}
+      {stoppedByLab(run) && run.error ? (
         <div className="run-failure" role="alert">
           <p className="run-failure__title">The lab stopped the run after step {formatCount(run.step)}</p>
           <p>{run.error.message}</p>

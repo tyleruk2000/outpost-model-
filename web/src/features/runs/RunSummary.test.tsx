@@ -62,11 +62,19 @@ describe("RunSummary", () => {
     renderWithApp(<RunSummary run={{ ...RUN, status: "queued", step: 0, queue_position: 1, hardware_summary: null }}
       kindName={null} steps={[]} evals={[]} vocabSize={30} vocabLoading={false} />);
     expect(item("Status")).toHaveTextContent("Queued");
-    expect(item("Status")).toHaveTextContent("Next in the queue: it starts when the run training now ends.");
+    expect(item("Status")).toHaveTextContent("Next in the queue: it starts when the lab is next free to train.");
+  });
+
+  it("says an older run's saved steps need the deleted tokeniser, as they have no copy of it", () => {
+    // Before input evidence was recorded, a GPT step was opened with the lab's tokeniser (gpt_kind.py load).
+    renderWithApp(<RunSummary run={{ ...RUN, config: { ...RUN.config, tokeniser_id: "a73cf51e0af6" } }} kindName={null}
+      steps={[step(1, 3.415)]} evals={[]} vocabSize={null} vocabLoading={false} tokeniserMissing />);
+    expect(item("On")).toHaveTextContent("Its tokeniser a73cf51e0af6 is no longer in the lab, so its vocabulary size is not shown here. This run's saved steps were made before each kept its own copy of the tokeniser, so Explore and Chat cannot open them without it.");
+    expect(item("On")).not.toHaveTextContent("still open");
   });
 
   it("says a deleted tokeniser is gone and that the saved steps keep their own copy", () => {
-    renderWithApp(<RunSummary run={{ ...RUN, config: { ...RUN.config, tokeniser_id: "a73cf51e0af6" } }} kindName={null}
+    renderWithApp(<RunSummary run={{ ...RUN, config: { ...RUN.config, tokeniser_id: "a73cf51e0af6", input_evidence: { version: 1 } } }} kindName={null}
       steps={[step(1, 3.415)]} evals={[]} vocabSize={null} vocabLoading={false} tokeniserMissing />);
     expect(item("On")).toHaveTextContent("Its tokeniser a73cf51e0af6 is no longer in the lab, so its vocabulary size is not shown here. Each saved step keeps its own copy of the tokeniser, so Explore and Chat still open them.");
     expect(item("On")).not.toHaveTextContent("unknown");

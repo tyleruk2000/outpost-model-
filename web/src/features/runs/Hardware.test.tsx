@@ -334,6 +334,19 @@ describe("Run header and the disk", () => {
     expect(alert).toHaveTextContent("What failed: RuntimeError: [enforce fail at inline_container.cc:671]");
   });
 
+  it("does not say the lab stopped a failed run that the person stopped while it waited to carry on", async () => {
+    // The server keeps the old failure on show when a queued continuation is stopped (worker.py stop).
+    const stopped = run({
+      status: "stopped", step: 12, checkpoints: [10],
+      error: { code: "loss_not_finite", message: "The loss became NaN at step 12.", hint: "Lower the learning rate." },
+    });
+    fakeFetch(routes([], stopped));
+    renderRun();
+    const header = await screen.findByRole("region", { name: "Run status" });
+    expect(header).not.toHaveTextContent("The lab stopped the run");
+    expect(header).toHaveTextContent("It failed earlier, after step 12: The loss became NaN at step 12. It was then stopped while it waited in the queue to carry on.");
+  });
+
   it("puts the reason before Continue and links to Storage, where the space can be freed", async () => {
     const stopped = run({
       status: "stopped", step: 40, checkpoints: [40],

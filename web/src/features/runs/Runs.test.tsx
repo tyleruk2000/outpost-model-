@@ -156,6 +156,8 @@ describe("Runs list", () => {
       run({ status: "failed", error: { code: "location_offline", message: "The storage location 'Second drive' is disconnected or has changed.", hint: null } }),
       run({ id: "bbbbbbbbbbbb", status: "stopped", error: { code: "disk_low", message: "Training stopped: only 4 MB is free on the saved-weights location 'Tiny drive'.", hint: null } }),
       run({ id: "cccccccccccc", status: "stopped", error: null }),
+      // A failed run carried on, then stopped by the person while it waited in the queue, keeps its old error (worker.py stop).
+      run({ id: "dddddddddddd", status: "stopped", error: { code: "loss_not_finite", message: "The loss became NaN at step 12.", hint: null } }),
     ] } }));
     renderAt("/runs");
     const row = (id: string) => screen.getByRole("link", { name: id }).closest("tr") as HTMLElement;
@@ -163,6 +165,7 @@ describe("Runs list", () => {
     expect(row(RUN_ID)).toHaveTextContent("disconnected or has changed");
     expect(row("bbbbbbbbbbbb")).toHaveTextContent("Training stopped: only 4 MB is free");
     expect(row("cccccccccccc").querySelector(".run-row__error")).toBeNull();
+    expect(row("dddddddddddd")).not.toHaveTextContent("The loss became NaN");
   });
 
   it("names what each run trained on and says when validation losses can be compared", async () => {
@@ -777,7 +780,7 @@ describe("Run view", () => {
     }));
     renderAt(`/runs/${RUN_ID}`);
     const header = await screen.findByRole("region", { name: "Run status" });
-    expect(header).toHaveTextContent("It has not started: it is second in the queue and starts when the runs before it end. Stop takes it out of the queue.");
+    expect(header).toHaveTextContent("It has not started: it is second in the queue and waits for the runs ahead of it. Stop takes it out of the queue.");
     expect(header).not.toHaveTextContent("Pause waits between updates");
     expect(screen.queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
     expectEveryControlExplained();

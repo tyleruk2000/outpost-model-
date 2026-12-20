@@ -79,7 +79,10 @@ export function RunSummary({ run, kindName, steps, evals, vocabSize, vocabLoadin
       value: dataset ?? "Not recorded for this run",
       detail: vocabSize ? <>Its <GlossaryTerm term="Tokeniser">tokeniser</GlossaryTerm> has a vocabulary of {formatCount(vocabSize)} <GlossaryTerm term="Token">tokens</GlossaryTerm>.</>
         : vocabLoading ? "Loading the vocabulary size…"
-        : tokeniserMissing ? <>Its <GlossaryTerm term="Tokeniser">tokeniser</GlossaryTerm> {String(config.tokeniser_id)} is no longer in the lab, so its vocabulary size is not shown here. Each saved step keeps its own copy of the tokeniser, so Explore and Chat still open them.</>
+        : tokeniserMissing ? <>Its <GlossaryTerm term="Tokeniser">tokeniser</GlossaryTerm> {String(config.tokeniser_id)} is no longer in the lab, so its vocabulary size is not shown here. {
+          // A step saved with input evidence carries the tokeniser's bytes; an older one is opened with the lab's (gpt_kind.py load).
+          "input_evidence" in config ? "Each saved step keeps its own copy of the tokeniser, so Explore and Chat still open them."
+            : "This run's saved steps were made before each kept its own copy of the tokeniser, so Explore and Chat cannot open them without it."}</>
         : <>The <GlossaryTerm term="Tokeniser">tokeniser</GlossaryTerm>’s vocabulary size is unknown.</>,
     },
     {
