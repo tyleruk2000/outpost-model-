@@ -24,10 +24,16 @@ const rates = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 3, maxi
 /**
  * A learning rate as a plain decimal to three significant figures, never with an
  * exponent: 0.0003, 0.000667, 0.003. Every screen writes learning rates this way, so
- * the text beside a chart reads like its axis.
+ * the text beside a chart reads like its axis. With `exact`, every digit of the recorded
+ * value is kept (0.00029999999, 0.000000125), for tables of raw readings.
  */
-export function formatLearningRate(value: number): string {
-  return rates.format(value);
+export function formatLearningRate(value: number, { exact = false } = {}): string {
+  if (!exact) return rates.format(value);
+  const written = String(value);
+  const exponent = /e-(\d+)$/.exec(written);
+  if (!exponent) return written;
+  const mantissa = written.slice(0, exponent.index).split(".")[1] ?? "";
+  return value.toFixed(Math.min(100, Number(exponent[1]) + mantissa.length));
 }
 
 /** A ratio to two decimal places: 3.25. */

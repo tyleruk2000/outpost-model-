@@ -43,6 +43,13 @@ describe("formatLearningRate", () => {
     expect(formatLearningRate(1e-7)).toBe("0.0000001");
     expect(formatLearningRate(0)).toBe("0");
   });
+
+  it("keeps every recorded digit when asked for the exact value, still without an exponent", () => {
+    expect(formatLearningRate(2.9999999e-4, { exact: true })).toBe("0.00029999999");
+    expect(formatLearningRate(1.25e-7, { exact: true })).toBe("0.000000125");
+    expect(formatLearningRate(0.003, { exact: true })).toBe("0.003");
+    expect(formatLearningRate(0, { exact: true })).toBe("0");
+  });
 });
 
 describe("no number or time written in the browser's own locale (lab-hhq.11)", () => {
