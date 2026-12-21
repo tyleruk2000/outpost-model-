@@ -90,6 +90,10 @@ class DatasetInfo:
     processor: Processor = "python"
     processor_receipt: dict | None = None
     build_report: dict | None = None
+    # A dataset a control lab sent to this machine (`fleet/peer_receive.py`):
+    # {"controller", "controller_name", "at", "train", "validation"}, the last two the
+    # split hashes the control lab announced. None for every dataset made here.
+    received_from: dict | None = None
 
     def __post_init__(self) -> None:
         if self.build_report is not None:

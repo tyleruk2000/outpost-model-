@@ -93,9 +93,10 @@ export function shortId(id: string): string {
 
 const losses = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
-/** A loss to three decimal places: 2.314. */
+/** A loss to three decimal places: 2.314. From a million up, in powers of ten (1.000e+300):
+ * a machine may report any finite number, and one written out in full widens the page. */
 export function formatLoss(value: number): string {
-  return losses.format(value);
+  return Number.isFinite(value) && Math.abs(value) >= 1e6 ? value.toExponential(3) : losses.format(value);
 }
 
 /**

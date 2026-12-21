@@ -1,0 +1,7 @@
+{
+ "web/src/features/fleet/AddMachine.tsx :: AddMachine :: button :: Show the key": { "count": 1, "reason": "view", "why": "Shows or hides the key typed in the field. It sends nothing and changes nothing." },
+ "web/src/features/fleet/AddMachine.tsx :: AddMachine :: button :: Cancel": { "count": 1, "reason": "disclosure", "why": "Closes the add form and empties its key field. Nothing is sent." },
+ "web/src/features/fleet/SendRun.tsx :: SendPreview :: button :: Close": { "count": 1, "reason": "disclosure", "why": "Closes the send panel after a refused preview, which left nothing to drop. Nothing is sent." },
+ "web/src/features/fleet/SendRun.tsx :: SendProgress :: button :: Close": { "count": 2, "reason": "disclosure", "why": "Closes the send panel after a send ended or was abandoned. Nothing is sent and the send's record stays." },
+ "web/src/features/fleet/RemoteRun.tsx :: StopRun :: button :: Keep it running": { "count": 1, "reason": "disclosure", "why": "Closes the question about stopping the run. Nothing is sent." }
+}

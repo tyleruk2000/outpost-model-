@@ -95,6 +95,8 @@
 }
 
 .dataset-meta { color: var(--ink-2); font-size: var(--text-sm); }
+/* A control lab's name may be 80 characters without a space. */
+.dataset-received { min-width: 0; overflow-wrap: anywhere; }
 .dataset-private {
   display: inline-block;
   padding-inline: var(--space-2);

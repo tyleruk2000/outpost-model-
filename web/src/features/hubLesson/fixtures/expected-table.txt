@@ -1,0 +1,5 @@
+Picture 640 x 480 pixels; grid 352 x 352; threshold 0.50
+phrase | highest score | square (row, column) | pixel (x, y) | mean score | squares at or above | share | box (x0, y0, x1, y1) | lowest logit | highest logit
+a cat | 0.9595 | (96, 228) | (415, 131) | 0.3634 | 47041 | 37.97% | (19, 27, 639, 462) | -8.228 | 3.165
+a remote | 0.9355 | (63, 47) | (86, 86) | 0.0169 | 1602 | 1.29% | (44, 72, 166, 113) | -8.410 | 2.675
+a blanket | 0.7489 | (206, 161) | (293, 281) | 0.2195 | 16186 | 13.06% | (4, 126, 637, 413) | -5.871 | 1.093

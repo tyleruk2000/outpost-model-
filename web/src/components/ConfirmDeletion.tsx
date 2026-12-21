@@ -21,7 +21,7 @@
  * shared `components.deletion.*` entries are used.
  */
 
-import { type KeyboardEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { Explained } from "./ControlHelp";
 import { formatBytes, formatCount } from "./format";
@@ -110,12 +110,15 @@ export interface ConfirmDeletionProps {
   emptyText?: string;
   /** The words for a deletion the server confirmed. */
   doneText?: (preview: DeletionPreview, result: DeletionResult | unknown) => string;
+  /** Told when the preview opens (loading or shown) and when it closes, so a screen can
+   * hold back its own work that would make the preview stale (the Machines screen's timed checks). */
+  onOpenChange?: (open: boolean) => void;
 }
 
 type Phase = { at: "closed" } | { at: "loading" } | { at: "failed"; error: unknown } | { at: "shown"; preview: DeletionPreview };
 
 export function ConfirmDeletion(props: ConfirmDeletionProps) {
-  const { title, describe, keeps, load, confirm, onDeleted, unavailable, level = 3, opener, deleteButton, doneText, emptyText } = props;
+  const { title, describe, keeps, load, confirm, onDeleted, unavailable, level = 3, opener, deleteButton, doneText, emptyText, onOpenChange } = props;
   const [phase, setPhase] = useState<Phase>({ at: "closed" });
   const [pending, setPending] = useState(false);
   const [removeError, setRemoveError] = useState<unknown>(null);
@@ -164,6 +167,11 @@ export function ConfirmDeletion(props: ConfirmDeletionProps) {
       error => { setPending(false); setRemoveError(error); },
     );
   };
+
+  const isOpen = phase.at !== "closed";
+  const openChange = useRef(onOpenChange);
+  openChange.current = onOpenChange;
+  useEffect(() => { openChange.current?.(isOpen); }, [isOpen]);
 
   // Focus before paint, so the question is where the keyboard is the moment it appears.
   useLayoutEffect(() => { if (phase.at === "shown") panel.current?.focus(); }, [phase.at]);

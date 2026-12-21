@@ -61,12 +61,15 @@ COLLECTIONS = {
     "uploads": "Uploaded copies",
     "courses": "Course progress: the steps you finished in each course and the answers kept for review",
     "notes": "Notes collections: numbered snapshots of imported note exports and their page text",
+    "hub-models": "Use a model from the Hub: the downloaded CLIPSeg model files and the example picture",
+    "hub-lesson": "Use a model from the Hub: the latest run's picture, phrases and results",
     "downloads": "Downloads, partial files, history and download settings",
+    "fleet": "Machines added to this lab with their keys, copies of results fetched from them, and records of runs other control labs sent here",
     "settings.json": "Lab settings, including storage location connections, the archive connection and chat API switch",
 }
 # Some workers remove their task-register entry before their last write. Keep this
 # list alongside the actual thread names whenever adding a new background writer.
-WRITER_PREFIXES = ("gpt2-", "chat-tuning-assets-", "dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-", "outpost-chat-", "agents-", "model-tree-")
+WRITER_PREFIXES = ("gpt2-", "chat-tuning-assets-", "hub-lesson-", "dataset-", "tokeniser-", "run-", "convert-", "neurons-", "storage-", "download-", "knowledge-", "outpost-chat-", "agents-", "model-tree-")
 WRITER_NAMES = {"encode", "queue-hand-over"}
 
 
@@ -189,6 +192,8 @@ def _assert_idle(state):
     if preparation is not None and preparation.active():
         raise busy()
     if (state.worker.work_status()[2] or (getattr(state, "gpt2_jobs", None) is not None and state.gpt2_jobs.active()) or state.chat_assets.busy() or state.chat_runs.busy
+            or (getattr(state, "hub_assets", None) is not None and state.hub_assets.busy())
+            or (getattr(state, "hub_runs", None) is not None and state.hub_runs.busy())
             or active_session_count(state.data_dir) or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
             or state.projection_jobs.occupied or state.token_frequency_jobs.occupied or state.prompt_work.occupied):
         raise busy()
@@ -303,6 +308,9 @@ def reset(body: ResetRequest, request: Request):
                 # Through safefs, by descriptor, as every file operation under downloads/
                 # must be: a link in an entry's place is removed as a link, and no link
                 # inside one is followed (`Folder.remove_folder`).
+                # The Hub lesson's published folders are read-only (0500): writable again first.
+                from modellab.hub_lesson.assets import make_removable
+                make_removable(root)
                 with Folder.at(root) as holder:
                     for entry in entries:
                         holder.remove_folder(entry["path"])
@@ -322,6 +330,8 @@ def reset(body: ResetRequest, request: Request):
             reopen_downloads()
             state.chat_assets, state.chat_runs = chat_services.open_services(
                 state.data_dir, state.worker, state.downloads)
+            if getattr(state, "hub_assets", None) is not None:
+                state.hub_assets.forget_failures()
             state.gpt2_assets, state.gpt2_jobs = gpt2_services.open_services(
                 state.data_dir, state.worker, state.bus, host=host,
                 acceptance=state.gpt2_assets.executor.acceptance)

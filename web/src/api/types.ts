@@ -6,6 +6,8 @@
  * request may leave out are optional.
  */
 
+import type { HubLessonEvent } from "../features/hubLesson/types";
+
 // ---------------------------------------------------------------- errors
 
 /** The body of every refused request: `errors.py` (`LabError`, and FastAPI's 422s as `invalid_request`). */
@@ -371,6 +373,8 @@ export interface DatasetInfo {
   processor_receipt?: SparkDatasetReceipt | null;
   /** Latest preparation attempt only; absent for builds made before measurement. */
   build_report?: DatasetBuildReport | null;
+  /** Set only on a machine, for a dataset a control lab sent it (fleet access). */
+  received_from?: { controller: string; controller_name: string; at: string; train: string; validation: string } | null;
 }
 
 /** Observations of preparation, not model training or whole-machine resource use. */
@@ -713,6 +717,8 @@ export interface RunInfo {
   hardware_summary?: HardwareSummary | null;
   /** Something to know while the run trains (the disk running low); cleared when it next starts. */
   warning?: ErrorInfo | null;
+  /** The lab that sent this run here over the fleet API (`fleet/received.py`), its name cleaned; null for a run made here. */
+  sent_by?: { name: string } | null;
 }
 
 /** Which guided experiment a run belongs to, and its part in it: `training/runs.py` `RunInfo.experiment`. */
@@ -1184,7 +1190,7 @@ export interface RecorderEvent {
   turn_id: string | null;
   cancel_requested: boolean;
 }
-export type LabEvent = { type: "lab.reset" } | StorageProgress | RunEvent | TokeniserEvent | EncodingProgressEvent | NeuronsEvent | DatasetWorkEvent | DownloadEvent | RecorderEvent;
+export type LabEvent = { type: "lab.reset" } | StorageProgress | RunEvent | TokeniserEvent | EncodingProgressEvent | NeuronsEvent | DatasetWorkEvent | DownloadEvent | RecorderEvent | HubLessonEvent;
 
 // ---------------------------------------------------------------- inspection
 

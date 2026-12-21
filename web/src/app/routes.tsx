@@ -115,6 +115,11 @@ export const appRoutes: RouteObject[] = [
             HydrateFallback: () => <Loading label="Loading the model tree" />,
           },
           {
+            path: "hub-model/*",
+            lazy: async () => ({ Component: (await import("../features/hubLesson/HubLesson")).HubLesson }),
+            HydrateFallback: () => <Loading label="Loading the Hub lesson" />,
+          },
+          {
             path: "embeddings/inspect",
             lazy: async () => ({ Component: (await import("../features/embeddings/ScratchScreen")).EncoderInspect }),
             HydrateFallback: () => <Loading label="Loading encoder inspection" />,
@@ -192,6 +197,16 @@ export const appRoutes: RouteObject[] = [
             path: "storage",
             lazy: async () => ({ Component: (await import("../features/storage/StorageScreen")).StorageScreen }),
             HydrateFallback: () => <Loading label="Loading storage" />,
+          },
+          {
+            path: "machines",
+            lazy: async () => ({ Component: (await import("../features/fleet/Machines")).Machines }),
+            HydrateFallback: () => <Loading label="Loading machines" />,
+          },
+          {
+            path: "machines/:machine/runs/:run",
+            lazy: async () => ({ Component: (await import("../features/fleet/RemoteRun")).RemoteRun }),
+            HydrateFallback: () => <Loading label="Loading the copy" />,
           },
           {
             path: "map",

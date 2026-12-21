@@ -3,9 +3,6 @@
 import os
 import platform
 import shutil
-import subprocess
-from importlib import metadata
-from functools import cache
 
 import psutil
 from collections.abc import AsyncIterator, Iterable
@@ -24,8 +21,11 @@ from modellab.recorder.service import RecorderService
 from modellab.fine_tuning import gpt2_routes, gpt2_services, gpt2_run_routes
 from modellab import access, deletion, events, reset_data, retention_host, settings, storage_routes, tasks
 from modellab.chat import routes as chat_routes
-from modellab.config import REPO_ROOT, WEB_DIST, Network, apply_torch_threads, available_devices, network_settings, pick_device, torch_threads
+from modellab.config import WEB_DIST, Network, apply_torch_threads, available_devices, network_settings, pick_device, torch_threads
 from modellab.datasets import encoded, export_routes
+from modellab.fleet import compare as fleet_compare
+from modellab.fleet import controller_routes as fleet_controller_routes
+from modellab.fleet.identity import existing_machine_identity, load_fleet_peer
 from modellab.datasets import routes as datasets_routes
 from modellab.datasets import sources, store
 from modellab.downloads import routes as downloads_routes
@@ -72,6 +72,9 @@ from modellab.kinds import routes as kinds_routes
 from modellab.classic import routes as classic_routes
 from modellab.classic.service import ClassicService
 from modellab.model_tree import routes as model_tree_routes
+from modellab.hub_lesson import assets as hub_lesson_assets
+from modellab.hub_lesson import routes as hub_lesson_routes
+from modellab.hub_lesson import runs as hub_lesson_runs
 from modellab.model_tree.service import ModelTreeService
 from modellab.ngram import routes as ngram_routes
 from modellab.ngram.service import NgramService
@@ -89,20 +92,17 @@ from modellab.training import one_step, retention_preview_routes, retention_reti
 from modellab.training import routes as runs_routes
 from modellab.training.runs import RunStore
 from modellab.training.worker import TrainingWorker, mark_interrupted_runs
+# Re-exported: it lived here before `modellab/version.py`, and callers import it from here.
+from modellab.version import software_version  # noqa: F401
 
 system_router = APIRouter()
 
 
-@cache
-def software_version():
-    """The installed package version and, in a checkout, the commit running here."""
-    version = metadata.version("modellab")
-    try:
-        result = subprocess.run(["git", "-C", str(REPO_ROOT), "rev-parse", "--short", "HEAD"],
-                                capture_output=True, text=True, timeout=1, check=True)
-        return version + "+" + result.stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return version
+def _downloads_or_refusal(state):
+    """The lab's download manager, or the reason it could not start (`downloads_unavailable`)."""
+    if state.downloads is None:
+        raise state.downloads_failure or downloads.unavailable("it did not start")
+    return state.downloads
 
 
 @system_router.get("/api/system")
@@ -128,7 +128,8 @@ def system(request: Request, response: Response) -> dict:
     # does not acquire any lease or issue permission to stop a changing system.
     busy = bool(training_busy or task_count or download_count or any(inspections.values())
                 or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.recorder.activity_busy
-                or state.chat_assets.busy() or state.chat_runs.busy or unsettled_chat_jobs)
+                or state.chat_assets.busy() or state.chat_runs.busy or unsettled_chat_jobs or state.hub_assets.busy()
+                or state.hub_runs.busy())
     response.headers["Cache-Control"] = "no-store"
     return {
         "network": state.network.enabled,
@@ -151,7 +152,20 @@ def system(request: Request, response: Response) -> dict:
         "torch_version": torch.__version__,
         "data_dir": str(request.app.state.data_dir),
         "threads": request.app.state.threads,
+        "fleet": _fleet_summary(state),
     }
+
+
+def _fleet_summary(state) -> dict:
+    """Whether this lab is a machine, its fleet identity if it has one (a control lab's
+    is made at its first add, so it may have none), and its key's short id (never the key)."""
+    if state.fleet is not None:
+        return {"peer": True, "machine": state.fleet.machine, "short_key_id": state.fleet.short_key_id}
+    try:
+        machine = existing_machine_identity(state.data_dir)
+    except LabError:
+        machine = None
+    return {"peer": False, "machine": machine, "short_key_id": None}
 
 
 # How long stopping the lab waits for a training run to save and stop. Less than the
@@ -306,11 +320,14 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         await stop_owned(app.state.qwen_preparation.close)
         await stop_owned(gpt2_services.close_services, app.state.gpt2_assets, app.state.gpt2_jobs)
         await stop_owned(_close_chat_assets, app.state.chat_assets)
+        await stop_owned(app.state.hub_assets.close)
         # A download stops where it is and carries on from its partial file next time.
         await stop_owned(downloads.close_service, data_dir)
         # Shutting down stops the run cleanly: it saves a checkpoint, is "stopped",
         # and can carry on next time. Waited for off the event loop, which keeps
         # serving, and for at most STOP_RUN_SECONDS.
+        # A Hub lesson run is stopped and its model process reaped before the slot's owner stops.
+        await stop_owned(app.state.hub_runs.close)
         await stop_owned(app.state.worker.shutdown, STOP_RUN_SECONDS)
         await stop_owned(app.state.chat_runs.close)
         await stop_owned(stop_local_sessions, data_dir)
@@ -344,6 +361,10 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         app.state.close_unstarted = lambda: host.close(unstarted=True)
     app.state.network = network
     app.state.access = access.Access(data_dir) if network.enabled and network.require_access_token else None
+    # Fleet access (MODELLAB_FLEET_PEER=1): the key and identity are made or checked here,
+    # so a bad key file stops the start with its message, as a bad access token does.
+    # Off, nothing fleet-related is made or served.
+    app.state.fleet = load_fleet_peer(data_dir) if network.fleet_peer else None
     app.state.data_dir = data_dir
     app.state.embedding_corpus_lock = Lock()
     app.state.embedding_inspect_lock = Lock()
@@ -398,10 +419,16 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.reset_gate = reset_data.ResetGate()
     app.add_middleware(reset_data.ResetMiddleware, gate=app.state.reset_gate)
     if network.enabled:
-        app.add_middleware(access.AccessMiddleware, access=app.state.access, binding=binding)
+        app.add_middleware(access.AccessMiddleware, access=app.state.access, binding=binding,
+                           fleet_peer=app.state.fleet is not None)
         app.include_router(access.signin_router)
         app.include_router(openai_routes.settings_router)
     app.include_router(access.router)
+    if app.state.fleet is not None:
+        # Between the Host and origin checks (outside) and the access check (inside):
+        # the machine API is signed with the fleet key, never the browser's token.
+        from modellab.fleet import peer_mount
+        peer_mount.add_peer_middleware(app, app.state.fleet)
     # Outermost, so it covers every route: the API, the event stream and the web app's files.
     app.add_middleware(TrustedHostMiddleware, allowed=network.hosts if allowed_hosts is None else allowed_hosts)
     # Around the whole stack, so refusals and the server's own unexpected-error replies
@@ -426,7 +453,21 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         app.state.downloads_failure = error
     app.state.chat_assets, app.state.chat_runs = chat_services.open_services(
         data_dir, app.state.worker, app.state.downloads)
+    app.state.hub_assets = hub_lesson_assets.HubAssets(data_dir, downloads=lambda: _downloads_or_refusal(app.state))
+    # A Hub lesson download the lab's stopping cut short: wait for it again (starts nothing).
+    app.state.hub_assets.rejoin()
+    # Hub lesson runs: the start-up sweep of earlier job folders happens here (starts nothing).
+    app.state.hub_runs = hub_lesson_runs.HubRuns(
+        data_dir, app.state.worker, app.state.bus,
+        model_state=lambda: hub_lesson_assets.files_state(data_dir, "model", app.state.hub_assets))
     store.fail_interrupted_builds(data_dir, app.state.downloads)
+    # No fleet upload outlives the lab that announced it: its staging goes (fleet/incoming/).
+    from modellab.fleet.peer_receive import clear_incoming
+    clear_incoming(data_dir)
+    # Nor does an export a control lab made to send (fleet/outbox/); a send that still
+    # needs it makes it again. Nothing is sent or asked at start-up.
+    from modellab.fleet.send import clear_outbox
+    clear_outbox(data_dir)
     # The tasks list keeps up with the progress events of the lab's background work.
     app.state.tasks = tasks.TaskBoard(data_dir, app.state.worker, app.state.recorder, app.state.knowledge, app.state.gpt2_jobs)
     app.state.tasks.qwen_preparation = app.state.qwen_preparation
@@ -437,9 +478,12 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
 
     # Every router is registered here.
     app.include_router(system_router)
+    if app.state.fleet is not None:
+        peer_mount.include_peer_routes(app)
     app.include_router(ngram_routes.router)
     app.include_router(classic_routes.router)
     app.include_router(model_tree_routes.router)
+    app.include_router(hub_lesson_routes.router)
     app.include_router(embeddings_routes.router)
     app.include_router(development_routes.router)
     app.include_router(minilm_routes.router)
@@ -485,6 +529,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(settings.router)
     app.include_router(reset_data.router)
     app.include_router(deletion.router)
+    app.include_router(fleet_controller_routes.router)
+    app.include_router(fleet_compare.router)
     app.include_router(storage_routes.router)
     app.include_router(retention_preview_routes.router)
     app.include_router(locations.router)

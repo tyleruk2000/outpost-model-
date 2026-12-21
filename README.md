@@ -1302,8 +1302,8 @@ See the [reference guide](docs/resources.md#visual-learning-library).
 2. **Other models and comparison.** Partly built. The Knowledge-base lab, its
    **Thinking on and off** screen and the Outpost recorder talk to a local Ollama.
    Comparing other runtimes' outputs, inspections and costs is planned.
-3. **A fleet of machines.** Planned. Run jobs on several lab machines and compare
-   training and resource measurements.
+3. **A fleet of machines.** First release built: send a GPT run to another lab, follow
+   it and compare it with the same run here ([guide](docs/concepts/a-fleet-of-machines.md)).
 4. **Embedding model lab.** Corpus preparation, exact lookup, scratch encoder
    training, pinned MiniLM adaptation, exact saved inspection and comparison of
    passage rankings are built. Optional ONNX export is checked against the
@@ -1327,8 +1327,9 @@ See the [reference guide](docs/resources.md#visual-learning-library).
    (`examples/standard_tools/chat_export/`, with a pinned llama.cpp checkout in the
    git-ignored `tools/llama.cpp`); the previewed **Import into Ollama** button was
    verified against a separate temporary Ollama and with fakes, not yet against your own
-   Ollama store. Saving on Stop in the chat lesson is not built: the save steps are fixed
-   by the lesson's measured recipe.
+   Ollama store. The chat lesson saves on Stop: a run stopped between its
+   scheduled saves saves the step it reached, and **Continue from latest save** carries
+   on from it; such a save is not exported.
 6. **Knowledge-base lab.** Compare word, scratch-encoder and verified local
    MiniLM retrieval, plus native or local Ollama answers on manually imported documents. Hybrid search,
    reranking and adaptation comparisons remain future work.
@@ -1341,8 +1342,9 @@ The next projects the owner chose on 6 December 2026 are built: thinking models,
 Outpost chat through the lab, more data sources in one format, an engineering patterns
 tab, the agents lab, models that are not neural networks, notes against retrieval
 (**Learn or look up**, on the lab's own small GPTs and on Qwen3-0.6B), the model tree
-and a browser agent. Not built: using a model from the Hub through its card and example
-code (SAM 3 as the example). Everything stays local: no hosted model API is planned.
+and a browser agent. **Use a model from the Hub** (`/hub-model`) reads CLIPSeg's card and
+example code, runs it on your own picture (macOS with the optional `examples/hub_models`
+environment) and reproduces it with a script; SAM 3 is explained and not run. Everything stays local: no hosted model API is planned.
 What is left is in [the current state](docs/CURRENT-STATE.md#what-is-left).
 
 The [model-kind interface](docs/adding-a-model-kind.md) supports future adapter

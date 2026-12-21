@@ -15,9 +15,12 @@ COPY runtime/recorder ./runtime/recorder
 COPY runtime/chat_tuning/README.md ./runtime/chat_tuning/README.md
 COPY runtime/chat_tuning_device/README.md ./runtime/chat_tuning_device/README.md
 COPY runtime/chat_notes/README.md ./runtime/chat_notes/README.md
+COPY runtime/hub_models/README.md runtime/hub_models/measurement.json ./runtime/hub_models/
 COPY server/modellab ./server/modellab
 COPY server/tests/test_kinds.py server/tests/test_examples.py server/tests/test_recorder_proxy.py \
      server/tests/test_knowledge_example.py server/tests/test_changed_note_experiment.py ./server/tests/
+# `pnpm build` type-checks the web's tests too, and one reads this fixture.
+COPY server/tests/fixtures/course_run_choice.json ./server/tests/fixtures/
 COPY web ./web
 RUN pnpm --dir web build
 
@@ -57,6 +60,10 @@ RUN groupadd --gid 10001 modellab && \
     install -d -o modellab -g modellab /data
 COPY --from=server-build /opt/venv /opt/venv
 COPY --from=server-build /app/server/modellab ./modellab
+# The commit this image was built from, as `git archive` would write it, so the lab can
+# report it (server/modellab/version.py): LAB_COMMIT=$(git rev-parse HEAD) docker compose build
+ARG LAB_COMMIT=
+RUN if [ -n "$LAB_COMMIT" ]; then printf '%s\n' "$LAB_COMMIT" > modellab/_archive_commit.txt; fi
 COPY --from=web-build /app/web/dist /app/web/dist
 # The server checks the GPT-2 product policy at start-up.
 COPY runtime/gpt2_product /app/runtime/gpt2_product

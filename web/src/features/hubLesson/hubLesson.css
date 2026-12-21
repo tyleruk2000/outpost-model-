@@ -1,0 +1,1150 @@
+/* Use a model from the Hub (`/hub-model`): the step list beside one step at a time. */
+
+.hub-lesson {
+  display: grid;
+  grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.hub-lesson__body,
+.hub-first,
+.hub-card-step,
+.hub-kinds,
+.hub-step,
+.hub-purpose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+:is(.hub-lesson__body, .hub-first, .hub-card-step, .hub-kinds, .hub-step, .hub-purpose, .hub-panel) > * {
+  min-inline-size: 0;
+}
+
+.hub-purpose {
+  margin-block-end: var(--space-5);
+}
+
+.hub-prose,
+.hub-panel p {
+  margin: 0;
+  max-inline-size: var(--measure);
+  overflow-wrap: anywhere;
+}
+
+.hub-purpose .hub-prose {
+  font-size: var(--text-lg);
+}
+
+.hub-first p {
+  margin: 0;
+}
+
+.hub-quiet {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+/* The step list: Panel index style (DESIGN.md), a sticky rail beside the step. */
+
+.hub-steps {
+  position: sticky;
+  inset-block-start: calc(var(--header-height) + var(--space-3));
+  min-inline-size: 0;
+}
+
+.hub-steps__toggle {
+  display: none;
+}
+
+.hub-steps__caption {
+  margin: 0 0 var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.hub-steps__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hub-steps__link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-width) solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--ink-1);
+  text-decoration: none;
+}
+
+.hub-steps__link:hover {
+  background: var(--surface-hover);
+}
+
+.hub-steps__link:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* The step shown: the button's on state (DESIGN.md, Buttons). */
+.hub-steps__link--here,
+.hub-steps__link--here:hover {
+  border-color: var(--accent);
+  background: var(--surface-selected);
+  color: var(--accent-ink);
+}
+
+.hub-steps__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-weight: var(--weight-medium);
+}
+
+.hub-steps__link--here .hub-steps__title {
+  font-weight: var(--weight-bold);
+}
+
+.hub-steps__number {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.hub-steps__link--here .hub-steps__number {
+  color: inherit;
+}
+
+.hub-steps__line {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.hub-steps__chevron {
+  color: var(--ink-2);
+}
+
+/* One step. */
+
+.hub-step__position {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.hub-step__title {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.hub-step__title:focus {
+  outline: none;
+}
+
+.hub-step__title:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.hub-step__neighbours {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block-start: var(--space-4);
+  border-block-start: var(--line-width) solid var(--line-1);
+  font-size: var(--text-sm);
+}
+
+.hub-step__next {
+  margin-inline-start: auto;
+}
+
+/* Sections of a step. */
+
+.hub-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+}
+
+.hub-panel :is(h3, h4) {
+  margin: 0;
+}
+
+.hub-panel h3 {
+  font-size: var(--text-lg);
+}
+
+.hub-panel h4 {
+  font-size: var(--text-md);
+}
+
+.hub-state {
+  font-weight: var(--weight-bold);
+}
+
+.hub-state--ready {
+  color: var(--status-ok-ink);
+}
+
+.hub-state--problem {
+  color: var(--status-danger-ink);
+}
+
+.hub-off {
+  padding: var(--space-3) var(--space-4);
+  background: var(--status-info-wash);
+  border: var(--line-width) solid var(--status-info);
+  border-radius: var(--radius-md);
+}
+
+.hub-refusal-title {
+  color: var(--status-danger-ink);
+}
+
+.hub-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.hub-progress progress {
+  inline-size: min(100%, 20rem);
+  accent-color: var(--accent);
+}
+
+.hub-address {
+  overflow-wrap: anywhere;
+}
+
+.hub-card {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.hub-card__text {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-md);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Wide enough that no word breaks; on a phone the table scrolls sideways in its box. */
+.hub-facts {
+  min-inline-size: 54rem;
+}
+
+.hub-kinds__table {
+  min-inline-size: 50rem;
+}
+
+.hub-facts caption,
+.hub-kinds__table caption {
+  text-align: start;
+}
+
+.hub-facts th[scope="row"] {
+  white-space: nowrap;
+}
+
+.hub-facts td,
+.hub-kinds__table td {
+  vertical-align: top;
+}
+
+.hub-facts__where,
+.hub-facts__why {
+  min-inline-size: 12rem;
+  color: var(--ink-2);
+}
+
+.hub-facts code,
+.hub-kinds__table code {
+  overflow-wrap: normal;
+}
+
+.hub-check__result {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+/* Step 2, Read the code: the card map, then an example a line at a time. */
+
+.hub-code-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.hub-code-step > *,
+.hub-code-step .hub-panel > * {
+  min-inline-size: 0;
+}
+
+.hub-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.hub-panel :is(.hub-after, .hub-changes) h4 {
+  margin: 0 0 var(--space-2);
+}
+
+.hub-after,
+.hub-changes {
+  display: grid;
+  gap: var(--space-2);
+  padding-block-start: var(--space-4);
+  border-block-start: var(--line-width) solid var(--line-1);
+}
+
+.hub-after p,
+.hub-changes p,
+.hub-changes ol {
+  margin: 0;
+  max-inline-size: var(--measure);
+}
+
+.hub-changes ol {
+  display: grid;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-5);
+}
+
+.hub-after__code {
+  justify-self: start;
+  max-inline-size: 100%;
+  padding: var(--space-2) var(--space-4);
+  overflow-x: auto;
+  background: var(--code-surface);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+}
+
+.hub-not-run {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  background: var(--status-info-wash);
+  border: var(--line-width) solid var(--status-info);
+  border-radius: var(--radius-md);
+}
+
+.hub-not-run p,
+.hub-not-run ul {
+  margin: 0;
+  max-inline-size: var(--measure);
+}
+
+.hub-not-run ul {
+  padding-inline-start: var(--space-5);
+}
+
+.hub-not-run__title {
+  font-weight: var(--weight-bold);
+  color: var(--status-info-ink);
+}
+
+/* The card map: the card's headings as a nested list, the one block to read in the on state. */
+
+.card-map__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card-map__list .card-map__list {
+  margin-block-start: var(--space-2);
+  padding-inline-start: var(--space-4);
+}
+
+.card-map__block,
+.card-map__divider {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.card-map__block--level-3 {
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--line-1);
+  border-radius: var(--radius-md);
+}
+
+.card-map__divider-name {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  color: var(--ink-2);
+}
+
+.card-map__name {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.card-map__block--level-3 > .card-map__name {
+  font-weight: var(--weight-bold);
+}
+
+.card-map__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.card-map__note {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+/* The block this page explains: the button's on state (DESIGN.md), with the words "Read this one". */
+.card-map__block--chosen {
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-selected);
+  border: var(--line-width) solid var(--accent);
+  border-radius: var(--radius-md);
+}
+
+.card-map__block--chosen > .card-map__name,
+.card-map__mark {
+  font-weight: var(--weight-bold);
+  color: var(--accent-ink);
+}
+
+.card-map__block--chosen > .card-map__note {
+  color: var(--ink-1);
+}
+
+/* An example a line at a time: the code beside its explanation (below it on a narrow screen). */
+
+.line-explainer {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.line-explainer__code {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+/* Long lines scroll inside the code's own box, never the page. */
+.line-explainer__list {
+  padding-block: var(--space-2);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  background: var(--code-surface);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+}
+
+.line-explainer__list:focus {
+  outline: none;
+}
+
+.line-explainer__list:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.line-explainer__group + .line-explainer__group {
+  margin-block-start: var(--space-2);
+}
+
+.line-explainer__step {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  color: var(--ink-2);
+}
+
+.line-explainer__option,
+.line-explainer__blank {
+  inline-size: max-content;
+  min-inline-size: 100%;
+  padding-inline: var(--space-1) var(--space-3);
+  border-inline-start: 2px solid transparent;
+}
+
+.line-explainer__option {
+  cursor: pointer;
+}
+
+.line-explainer__option:hover {
+  background: var(--surface-hover);
+}
+
+/* The selected code line: the selected surface and a side rule, the one place DESIGN.md allows one. */
+.line-explainer__option--selected,
+.line-explainer__option--selected:hover {
+  background: var(--surface-selected);
+  border-inline-start-color: var(--accent);
+}
+
+.line-explainer__list:focus-visible .line-explainer__option--selected {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+
+.line-explainer__line {
+  display: flex;
+  align-items: baseline;
+}
+
+.line-explainer__number {
+  flex: none;
+  min-inline-size: 5ch;
+  padding-inline-end: var(--space-3);
+  text-align: end;
+  color: var(--ink-3);
+  user-select: none;
+}
+
+.line-explainer__text {
+  white-space: pre;
+  color: var(--ink-1);
+}
+
+.line-explainer__blank {
+  block-size: 1.5em;
+}
+
+.line-explainer__printed {
+  display: block;
+  padding-inline-start: calc(5ch + var(--space-3));
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  color: var(--ink-2);
+}
+
+.line-explainer__option--output .line-explainer__text {
+  color: var(--ink-2);
+}
+
+/* The explanation: the highlighted card (DESIGN.md), kept in view beside a long example. */
+.line-explainer__panel {
+  position: sticky;
+  inset-block-start: calc(var(--header-height) + var(--space-3));
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding: var(--space-4);
+  background: var(--section-surface);
+  border: var(--line-width) solid var(--section-line);
+  border-radius: var(--radius-md);
+}
+
+.line-explainer__panel h4 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.line-explainer__where {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+.line-explainer__quote {
+  padding: var(--space-2) var(--space-3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--code-surface);
+  border-radius: var(--radius-md);
+}
+
+.line-explainer__parts {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.line-explainer__parts dt {
+  margin-block-start: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  color: var(--ink-1);
+}
+
+.line-explainer__parts dt:first-child {
+  margin-block-start: 0;
+}
+
+.line-explainer__parts dd {
+  margin: 0;
+  max-inline-size: var(--measure);
+  overflow-wrap: anywhere;
+}
+
+.line-explainer__measured,
+.line-explainer__not-run {
+  display: block;
+  margin-block-start: var(--space-2);
+}
+
+.line-explainer__measured {
+  font-weight: var(--weight-medium);
+}
+
+.line-explainer__not-run,
+.line-explainer__source {
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+/* On a narrow screen the step list folds into one button that names the step shown. */
+@media (max-width: 60rem) {
+  .line-explainer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .line-explainer__panel {
+    position: static;
+  }
+
+  .hub-lesson {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .hub-steps {
+    position: static;
+  }
+
+  .hub-steps__toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    inline-size: 100%;
+    min-block-size: var(--control-height);
+    padding: var(--space-2) var(--space-3);
+    font: inherit;
+    font-weight: var(--weight-medium);
+    color: var(--ink-1);
+    text-align: start;
+    background: var(--surface-panel);
+    border: var(--line-width) solid var(--line-control);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+  }
+
+  .hub-steps__toggle:focus-visible {
+    outline: var(--focus-width) solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .hub-steps__body {
+    display: none;
+  }
+
+  .hub-steps--open .hub-steps__body {
+    display: block;
+    margin-block-start: var(--space-3);
+  }
+
+  .hub-steps__link {
+    min-block-size: var(--control-height);
+  }
+
+  .hub-panel {
+    padding: var(--space-4);
+  }
+}
+
+/* On a phone each line of code is a touch target of the control height. */
+@media (max-width: 48rem) {
+  .line-explainer__option {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-block-size: var(--control-height);
+  }
+}
+
+/* Step 3, Run it here. */
+
+.hub-run-step,
+.hub-readiness,
+.hub-chooser,
+.hub-chosen,
+.hub-result,
+.hub-result-picture,
+.hub-outcome {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.hub-run-step {
+  gap: var(--space-4);
+}
+
+:is(.hub-run-step, .hub-readiness, .hub-chooser, .hub-chosen, .hub-result, .hub-result-picture, .hub-outcome) > * {
+  min-inline-size: 0;
+}
+
+.hub-outcome h4,
+.hub-measured h4 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.hub-choice,
+.hub-phrases {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.hub-choice legend,
+.hub-phrases legend {
+  padding: 0;
+  margin-block-end: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.hub-choice__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+}
+
+.hub-choice__option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-height);
+  cursor: pointer;
+}
+
+.hub-phrases {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.hub-phrases p {
+  margin: 0;
+}
+
+.hub-phrases__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-3);
+}
+
+.hub-phrases__fields input {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.hub-chosen input[type="file"] {
+  max-inline-size: 100%;
+}
+
+.hub-privacy {
+  padding: var(--space-3) var(--space-4);
+  background: var(--status-info-wash);
+  border: var(--line-width) solid var(--status-info);
+  border-radius: var(--radius-md);
+}
+
+.hub-privacy p {
+  margin: 0;
+  max-inline-size: var(--measure);
+}
+
+.hub-privacy__title {
+  font-weight: var(--weight-bold);
+}
+
+.hub-refusal {
+  margin: 0;
+  color: var(--status-danger-ink);
+}
+
+.hub-preview {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  justify-items: start;
+}
+
+.hub-preview__canvas {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 20rem;
+  inline-size: auto;
+  block-size: auto;
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-sm);
+}
+
+/* The stages, as a list that fills in. */
+
+.hub-stages {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: stage;
+}
+
+.hub-stages__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  padding-block: var(--space-1);
+  border-block-end: var(--line-width) solid var(--line-1);
+  counter-increment: stage;
+  font-variant-numeric: tabular-nums;
+}
+
+.hub-stages__item::before {
+  content: counter(stage) ".";
+  color: var(--ink-3);
+  min-inline-size: 1.5em;
+}
+
+.hub-stages__name {
+  font-weight: var(--weight-medium);
+}
+
+.hub-stages__state {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.hub-stages__item--done .hub-stages__state {
+  color: var(--status-ok-ink);
+}
+
+.hub-stages__seconds {
+  margin-inline-start: auto;
+}
+
+.hub-stages__shapes {
+  flex-basis: 100%;
+  padding-inline-start: 1.5em;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* The picture with each phrase's mask: one box at the picture's shape, the layers stretched over it. */
+
+.hub-mask {
+  /* The casing outside each mask's outline: a dark ring (ink-1 in the light theme,
+     ink-inverse in the dark) for a light picture, and a light ring outside it (the other of
+     the two) for a dark picture. */
+  --hub-mask-casing: var(--ink-1);
+  --hub-mask-casing-light: var(--ink-inverse);
+  position: relative;
+  inline-size: min(100%, calc(32rem * var(--hub-mask-width) / var(--hub-mask-height)), 48rem);
+  aspect-ratio: var(--hub-mask-width) / var(--hub-mask-height);
+  background: var(--surface-sunken);
+  /* A shadow, not a border: a border would sit inside the aspect-ratio box and squeeze the
+     picture and its masks out of the picture's proportions. */
+  box-shadow: 0 0 0 var(--line-width) var(--line-2);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+:root[data-theme="dark"] .hub-mask {
+  --hub-mask-casing: var(--ink-inverse);
+  --hub-mask-casing-light: var(--ink-1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hub-mask {
+    --hub-mask-casing: var(--ink-inverse);
+    --hub-mask-casing-light: var(--ink-1);
+  }
+}
+
+.hub-mask:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.hub-mask > span[aria-hidden="true"]:first-child,
+.hub-mask__picture,
+.hub-mask__layer {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.hub-mask__layer {
+  image-rendering: pixelated;
+}
+
+.hub-mask__layer[hidden] {
+  display: none;
+}
+
+.hub-mask__loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.hub-mask__cursor {
+  position: absolute;
+  min-inline-size: var(--space-2);
+  min-block-size: var(--space-2);
+  outline: var(--focus-width) solid var(--focus-ring);
+  box-shadow: 0 0 0 var(--focus-width) var(--surface-panel);
+}
+
+.hub-mask__readout {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.hub-legend {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hub-legend__item {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+}
+
+.hub-legend__swatch {
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+  margin-block-start: var(--space-1);
+  border-radius: var(--radius-sm);
+  border: var(--focus-width) solid var(--swatch);
+  background: color-mix(in srgb, var(--swatch) 40%, transparent);
+}
+
+.hub-legend__swatch[data-series="1"] { --swatch: var(--series-1); }
+.hub-legend__swatch[data-series="2"] { --swatch: var(--series-2); }
+.hub-legend__swatch[data-series="3"] { --swatch: var(--series-3); }
+.hub-legend__swatch[data-series="4"] { --swatch: var(--series-4); }
+
+.hub-legend__show {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--space-6);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.hub-legend__text {
+  overflow-wrap: anywhere;
+}
+
+.hub-legend__name {
+  font-weight: var(--weight-bold);
+}
+
+.hub-threshold__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.hub-threshold__row input {
+  inline-size: min(100%, 20rem);
+  accent-color: var(--accent);
+}
+
+.hub-threshold__value {
+  min-inline-size: 3ch;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-bold);
+}
+
+.hub-mask-table__note {
+  margin: 0;
+  max-inline-size: var(--measure);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+/* Short, so it does not centre itself across the table's scrolled width. */
+.hub-mask-table__caption {
+  text-align: start;
+  white-space: nowrap;
+}
+
+.hub-mask-table th[scope="row"] {
+  white-space: nowrap;
+}
+
+.hub-mask-table td {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.hub-measured {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.hub-measured__list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.hub-measured__list div {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.hub-measured__list dt {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.hub-measured__list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 48rem) {
+  .hub-measured__list div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .hub-legend__show {
+    min-block-size: var(--control-height);
+  }
+}
+
+/* Step 4, Run it yourself: the commands, each with its Copy and what its parts mean. */
+
+.hub-yourself {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+.hub-yourself > * {
+  min-inline-size: 0;
+}
+
+.hub-command {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding-block-start: var(--space-4);
+  border-block-start: var(--line-width) solid var(--line-1);
+}
+
+.hub-command__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.hub-command__text {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-md);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The printed table keeps its lines; on a phone it scrolls sideways inside its box. */
+.hub-command__text--output {
+  overflow-x: auto;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.hub-command__copied {
+  min-block-size: 1lh;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.hub-command__copied:empty {
+  min-block-size: 0;
+}
+
+.hub-needs,
+.hub-parts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  max-inline-size: var(--measure);
+}
+
+/* Step 3's recorded result, opened on request before any run of your own. */
+
+.hub-recorded__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: 0 var(--space-5) var(--space-5);
+  min-inline-size: 0;
+}
+
+.hub-recorded__body > * {
+  min-inline-size: 0;
+}
+
+.hub-recorded__body h4 {
+  margin: 0;
+}

@@ -302,7 +302,12 @@ def test_the_run_this_lab_is_running_now_is_not_shown_as_left_running_and_cannot
         time.sleep(0.01)
     [run_id] = run_ids
     try:
-        shown = lab.client.get(f"/api/agents/runs/{run_id}").json()
+        # The run's id is listed as active a moment before its record is first saved.
+        for _ in range(200):
+            shown = lab.client.get(f"/api/agents/runs/{run_id}").json()
+            if "state" in shown:
+                break
+            time.sleep(0.01)
         assert shown["state"] == "running" and "left_running" not in shown
         [listed] = [r for r in lab.client.get("/api/agents").json()["runs"] if r["id"] == run_id]
         assert listed["state"] == "running" and "left_running" not in listed

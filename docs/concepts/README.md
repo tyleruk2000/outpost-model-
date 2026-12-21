@@ -33,6 +33,7 @@ commonly have.
 | 23 | [Classic models](classic-models.md) | Logistic regression, decision trees, gradient boosting, k-means and least squares on your own data, beside the count model and a GPT. | Classic models | `classic/table.py`, `classic/tree.py`, `classic/boosting.py` |
 | 24 | [Browser agents](browser-agents.md) | A goal, the page as text, one action at a time, the host's checks, an approval point and an outcome checked on the site, in a simulated browser over an authored shop. | Agents lab → Browser agent | `agents/browser.py`, `agents/browser_runs.py` |
 | 25 | [Learn or look up](learn-or-look-up.md) | The same questions answered by a model trained on notes and by retrieval; what happens when a note changes. | Knowledge-base lab → Learn or look up | `learn_lookup/runs.py`, `learn_lookup/arms.py` |
+| 26 | [A fleet of machines](a-fleet-of-machines.md) | Send a run to another computer running the lab, follow it, compare it with the same run here; what the signed messages protect. | Machines; a run's page → Run these settings on another machine | `fleet/protocol.py`, `fleet/send.py`, `fleet/compare.py` |
 
 Paths are under `server/modellab/`. The app itself carries shorter versions of the same
 explanations, in each screen's "What you are looking at" panel, with the code beside

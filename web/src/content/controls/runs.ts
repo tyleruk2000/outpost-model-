@@ -216,6 +216,19 @@ export const runsControls = {
     notMeasured: A_VIEW,
     source: "web/src/features/runs/CompareRuns.tsx Samples",
   },
+  "runs.compare.target_loss": {
+    kind: "setting",
+    label: "Target validation loss",
+    short: "Chooses the validation loss each run's training-step time is measured to: the seconds of its steps from step 1 to its first evaluation at or below this loss.",
+    up: "A higher loss is reached earlier, so the time covers fewer steps and more of it is the first steps' setting up.",
+    down: "A lower loss needs more steps; a run that never reached it shows \"not reached\".",
+    defaultValue: "The higher of the runs' final validation losses",
+    defaultWhy: "So that every run compared reached it (server/modellab/fleet/compare.py compare_entries, and the design's \"Time to a validation loss\").",
+    range: "Any number above 0 up to 1,000,000; an empty box uses the default. A run with a step that has no row or no time up to the target shows that a step's time is missing instead of a sum that would be too small.",
+    term: "Training-step time to a loss",
+    notMeasured: "A choice of where to stop adding each run's recorded step times, not a measurement.",
+    source: "web/src/features/runs/FleetComparison.tsx SpeedAndMemory; server/modellab/fleet/compare.py step_time_to_loss",
+  },
 
   // ---------------------------------------------------------------- compare saved models
   "runs.saved.step": {

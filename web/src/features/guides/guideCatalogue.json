@@ -51,6 +51,7 @@
       "docs/concepts/classic-models.md",
       "docs/concepts/model-tree.md",
       "docs/concepts/gpu-infrastructure.md",
+      "docs/concepts/a-fleet-of-machines.md",
       "docs/concepts/one-training-format.md"
     ]
   },
@@ -81,6 +82,7 @@
       "docs/pretrained-encoders.md",
       "docs/experiments.md",
       "docs/which-tool-runs-which-model.md",
+      "docs/use-a-model-from-the-hub.md",
       "docs/export-for-ollama.md"
     ]
   },
@@ -138,6 +140,7 @@
       "examples/classic_models/README.md",
       "examples/embeddings/README.md",
       "examples/embeddings/minilm/README.md",
+      "examples/hub_models/README.md",
       "examples/data_tools/spark/README.md",
       "examples/data_tools/delta/README.md",
       "examples/data_tools/mlflow/README.md",
@@ -156,6 +159,7 @@
       "runtime/chat_tuning/README.md",
       "runtime/chat_tuning_device/README.md",
       "runtime/chat_notes/README.md",
+      "runtime/hub_models/README.md",
       "CONTRIBUTING.md",
       "THIRD-PARTY.md"
     ]

@@ -30,10 +30,15 @@ localhost. [Docker's port-publishing guide](https://docs.docker.com/engine/netwo
 Run the following commands from the repository.
 
 ```sh
-docker compose build
+LAB_COMMIT=$(git rev-parse HEAD) docker compose build
 docker compose up -d
 docker compose ps
 ```
+
+`LAB_COMMIT` writes the commit the image was built from into the image, so the lab
+reports it with its version (as a checkout and a copy made with `git archive` do). A
+fleet comparison uses it to tell whether two labs run the same code. Without it the
+image reports the package version alone.
 
 When the service is healthy, open <http://127.0.0.1:8321>. The default configuration
 publishes the port on the Docker host's loopback address. The lab checks the Host
@@ -141,7 +146,7 @@ and builds with the CUDA 13.2 edition of PyTorch. [NVIDIA Container Toolkit setu
 · [NVIDIA CUDA 13.2 driver requirements](https://docs.nvidia.com/cuda/archive/13.2.0/cuda-toolkit-release-notes/)
 
 ```sh
-docker compose -f compose.yaml -f compose.gpu.yaml up -d --build
+LAB_COMMIT=$(git rev-parse HEAD) docker compose -f compose.yaml -f compose.gpu.yaml up -d --build
 ```
 
 The regular build and start commands switch back to the CPU image. Both builds
