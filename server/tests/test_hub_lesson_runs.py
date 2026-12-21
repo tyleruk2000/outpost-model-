@@ -343,6 +343,19 @@ def test_unsupported_platform_without_sandbox_exec(tmp_path, monkeypatch):
         assert error(post(lab, ["a cat"])) == (409, "unsupported_platform")
 
 
+def test_unsupported_platform_says_what_works_here(tmp_path, monkeypatch):
+    """On Linux the script of step 4 runs; in the lab's Docker container it cannot (no uv,
+    no files), so the hint must not say it does."""
+    monkeypatch.setattr(catalogue, "SANDBOX_EXEC", tmp_path / "no-sandbox-exec")
+    with running_lab(tmp_path / "data") as lab:
+        lab.app.state.hub_runs.model_state = lambda: "ready"
+        monkeypatch.delenv("MODELLAB_CONTAINER", raising=False)
+        assert "step 4's commands can run CLIPSeg without the lab" in post(lab, ["a cat"]).json()["error"]["hint"]
+        monkeypatch.setenv("MODELLAB_CONTAINER", "1")
+        hint = post(lab, ["a cat"]).json()["error"]["hint"]
+        assert "outside the lab's Docker container" in hint and "runs CLIPSeg without the lab" not in hint
+
+
 def test_environment_missing_is_said(tmp_path, monkeypatch):
     present = tmp_path / "sandbox-exec"
     present.write_text("")

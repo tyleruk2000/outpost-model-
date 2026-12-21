@@ -89,10 +89,13 @@ def too_large(width: int, height: int) -> LabError:
 
 
 def unsupported_platform() -> LabError:
+    # In the lab's Docker container step 4's script cannot run either (no uv, no files).
+    works = ("The card, code and kinds steps work here; step 4's script runs on a Mac with Apple silicon or a Linux "
+             "computer outside the lab's Docker container." if assets.downloads_off()
+             else "The card, code and script steps work here; step 4's commands can run CLIPSeg without the lab.")
     return LabError("unsupported_platform",
                     "Running the model needs macOS's sandbox-exec, which this computer does not have.",
-                    "The card, code and script steps work here; step 4's script runs CLIPSeg without the lab.",
-                    status=409)
+                    works, status=409)
 
 
 def environment_missing(python: Path) -> LabError:

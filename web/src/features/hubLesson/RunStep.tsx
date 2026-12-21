@@ -75,9 +75,11 @@ const toStep1 = <Link to={stepPath("card")} state={{ focusStep: true }}>Step 1, 
 // ---------------------------------------------------------------- what keeps the step from running
 
 /** No `sandbox-exec`: said with `MacOnly` off macOS (it reads `/api/system` for the system's name). */
-function NoSandbox() {
+function NoSandbox({ container }: { container: boolean }) {
   const notMac = useNotMac();
-  const why = <>the lab starts its model process under macOS’s <code>sandbox-exec</code>, which keeps it offline. Step 4’s script runs CLIPSeg from Terminal, and steps 1, 2 and 5 work here.</>;
+  const why = <>the lab starts its model process under macOS’s <code>sandbox-exec</code>, which keeps it offline. {container
+    ? "Step 4 shows the commands to run on a Mac with Apple silicon or a Linux computer outside the container, and steps 1, 2 and 5 work here."
+    : "Step 4’s commands can run CLIPSeg from Terminal, and steps 1, 2 and 5 work here."} Below, a recorded result of the example picture shows what a run gives.</>;
   return notMac
     ? <MacOnly feature="Running CLIPSeg here" why={why} />
     : <Empty title="Not available on this computer" hint={<>This computer has no <code>/usr/bin/sandbox-exec</code>. Running CLIPSeg here runs only where it has: {why}</>} />;
@@ -85,7 +87,7 @@ function NoSandbox() {
 
 function Readiness({ status }: { status: HubLessonStatus }) {
   const blocks: ReactNode[] = [];
-  if (!status.sandbox) blocks.push(<NoSandbox key="sandbox" />);
+  if (!status.sandbox) blocks.push(<NoSandbox key="sandbox" container={status.downloads_off} />);
   if (!status.environment.absolute) {
     blocks.push(<Empty key="environment" title="MODELLAB_HUB_MODELS_PYTHON is not a full path" hint={<>
       It is set to <code className="hub-address">{status.environment.python}</code>. The model process starts in a folder of its

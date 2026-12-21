@@ -185,7 +185,7 @@ function TurnedOff({ size }: { size: string }) {
 
 /** Without `sandbox-exec` (Linux) the files still serve the card and step 4's script. */
 function NoSandbox() {
-  return <p className="hub-off" role="note">This computer has no <code>sandbox-exec</code>, so step 3 cannot run CLIPSeg here. Once downloaded, the files still let this step show the card’s text, and step 4’s script runs CLIPSeg on them from Terminal.</p>;
+  return <p className="hub-off" role="note">This computer has no <code>sandbox-exec</code>, so step 3 cannot run CLIPSeg here. Once downloaded, the files still let this step show the card’s text, and step 4’s commands can run CLIPSeg on them from Terminal.</p>;
 }
 
 function ModelCardText() {
