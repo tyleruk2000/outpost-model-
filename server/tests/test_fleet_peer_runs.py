@@ -766,3 +766,21 @@ def test_real_client_receives_each_new_refusal_as_an_error(machine, monkeypatch)
     assert refused(lambda: fleet.hardware(run_id, rows - 1)) == ("metrics_unreadable", 500)
     assert delete_item(machine.client, "run", run_id).status_code == 200
     assert refused(lambda: fleet.run(run_id)) == ("fleet_run_deleted", 410)
+
+
+def test_a_refusal_is_answered_again_even_once_the_run_would_fit(machine):
+    """The queue was full; once it has room, a retry of the same request id still gets
+    the refusal (a new try is a new request id), and other content is a reused id."""
+    occupying = _occupy(machine)
+    config = {**SHORT, "dataset_id": machine.ids[0], "tokeniser_id": machine.ids[1]}
+    queued = [machine.client.post("/api/runs", json={"kind": "gpt", "config": config}).json()["id"] for _ in range(10)]
+    refused = machine.post_run(_rid(120))
+    assert refused.status_code == 409 and _code(refused) == "queue_full"
+    for run_id in queued:
+        machine.client.post(f"/api/runs/{run_id}/stop")
+    again = machine.post_run(_rid(120))
+    assert (again.status_code, again.json()) == (409, refused.json())
+    other = machine.post_run(_rid(120), {**SHORT, "seed": 3})
+    assert other.status_code == 409 and _code(other) == "fleet_request_reused"
+    assert machine.post_run(_rid(121)).status_code == 200
+    machine.client.post(f"/api/runs/{occupying}/stop")
