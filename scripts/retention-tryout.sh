@@ -11,7 +11,8 @@
 # 8321 and 8399 are refused. --no-start prepares the copy and stops there.
 #
 # Left out of the copy: `access-token` (the real lab's sign-in secret), `fleet-key` and
-# `fleet-machine-id` (its fleet key and machine identity, which a copy must not share), and any
+# `fleet-machine-id` (its fleet key and machine identity, which a copy must not share), the
+# `fleet` folder (the machines it added with their keys, and fleet records), and any
 # enrolment record (`.retention-enrolment`, `.retention-admission`); the copy gets its
 # own. Removed from the copy's `settings.json`: the archive folder and the named storage
 # locations, so the copy cannot reach files the real lab keeps outside its data folder.
@@ -110,7 +111,7 @@ say "     to $copy"
 for entry in "$source_dir"/* "$source_dir"/.[!.]* "$source_dir"/..?*; do
   [ -e "$entry" ] || [ -L "$entry" ] || continue
   case "$(basename -- "$entry")" in
-    access-token | fleet-key | fleet-machine-id | .retention-enrolment | .retention-admission) continue ;;
+    access-token | fleet-key | fleet-machine-id | fleet | .retention-enrolment | .retention-admission) continue ;;
   esac
   cp $copy_flags "$entry" "$copy/" ||
     fail "Copying '$entry' failed. Nothing in '$source_dir' was changed; delete the partial copy with: rm -rf '$copy'"
