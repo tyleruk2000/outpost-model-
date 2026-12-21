@@ -281,3 +281,14 @@ Task 7, built 21 December 2026:
 - The controls registry entries (`web/src/content/controls/hubLesson.ts`) name `web/src/features/hubLesson/queries.ts` and `downloads/service.py` as their source, because task 2's and task 3's modules did not exist yet; those tasks point them at `assets.py` and `hub_check.py`.
 - Glossary: task 7 added "Model card" and "Gated model" (and pointed "Gated dataset" to it); task 10 adds the spec's other entries.
 - `/api/hub-lesson` was missing from `guideApiPaths.json` (task 1's route); task 7 added it.
+
+Integration of tasks 2, 3, 4 and 7, and their review, 21 December 2026:
+
+- `GET /api/hub-lesson/card` → `{"text"}` (`assets.model_card`): the folder must match its receipt by `stat`, then `README.md` alone is read and must have its recorded size and SHA-256; 409 `hub_model_not_downloaded` or `hub_model_files_changed`; `Cache-Control: no-store`. Listed in `guideApiPaths.json`.
+- Downloads stay on without `sandbox-exec` (the card's text and step 4's script use the files on Linux). They are off only in the lab's Docker container (`MODELLAB_CONTAINER=1`, where neither step 3 nor `uv` exists): the status sends `downloads_off: true` and both POST routes refuse with 409 `hub_downloads_off`; the card step shows "Download turned off in the lab's Docker container". This is the design's "download turned off (Docker setting)" state.
+- The lab stopping mid-download no longer cancels the lesson's Downloads entries (Downloads carries them on at the next start, as every download); at start `HubAssets.rejoin()` waits for them again when every file of a kind has a matching entry, so the status reads "downloading", not "absent". It starts nothing itself.
+- Work folders in `hub-models/` are `.stage-<kind>-…` and `.old-<kind>-…`; each publish clears only its own kind's.
+- Check the Hub now passes a fact's `now` on only as text of at most 200 characters, a number or true/false (else null), and `main_revision` only as 40 hex digits.
+- A pinned file's name must match `[A-Za-z0-9][A-Za-z0-9._-]{0,127}` and is never `receipt.json`.
+- The web's tests use the routes' real replies: `web/src/features/hubLesson/fixtures/status.json` and `check.json`, kept equal to the routes by `test_the_web_tests_use_the_status_routes_real_reply` and `test_the_web_tests_use_the_routes_real_reply`. Task 5 changes `latest_run` and must update `status.json` (and the type) in the same commit; the test says so.
+- `examples/hub_models/README.md` is listed in the guides catalogue (`guideCatalogue.json`, `catalogue.ts`).
