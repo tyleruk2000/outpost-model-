@@ -21,6 +21,8 @@
  * Stop asks first and relays the machine's answer, or says the run continues there when
  * the machine could not be reached. Forget this copy is the shared deletion preview; the
  * run on the machine is not stopped. A copy offers nothing that needs the run's weights.
+ * While the run here that it was sent from still exists, the page links the comparison
+ * of the two (`/runs/compare?ids=<local>,m:<machine>:<run>`).
  */
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,7 +36,7 @@ import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { LossChart } from "../runs/RunCharts";
-import { formatLoss, RUN_STATUS_LABELS } from "../runs/queries";
+import { comparePath, formatLoss, RUN_STATUS_LABELS, runQuery } from "../runs/queries";
 import { RunStatusWord } from "../runs/RunStatusWord";
 import { fetchCopy, followRemoteRun, type RemoteRunView, remoteRunQuery, remoteRunsQuery, stopRemoteRun } from "./api";
 import { usePageVisible } from "./autoCheck";
@@ -256,6 +258,10 @@ export function RemoteRun() {
   const navigate = useNavigate();
   const query = useQuery({ ...remoteRunQuery(machine, run), enabled: valid });
   const view = query.data;
+  // The run here it was sent from, asked of this lab only (never the machine), so the
+  // comparison is offered only while that run still exists.
+  const sentFrom = typeof view?.from_run === "string" && RUN.test(view.from_run) ? view.from_run : null;
+  const sentFromRun = useQuery({ ...runQuery(sentFrom ?? ""), enabled: sentFrom !== null, retry: false });
   const copy = useCopyRows(machine, run, valid && query.isSuccess);
   const [followError, setFollowError] = useState<Fields | null>(null);
   // Rows still on the machine (a full page, or a copy to fetch again) when the last answer
@@ -320,7 +326,8 @@ export function RemoteRun() {
   const settings = object(view.settings) ?? {};
   const data = object(view.data) ?? {};
   const copyFacts = object(view.copy) ?? {};
-  const fromRun = typeof view.from_run === "string" && RUN.test(view.from_run) ? view.from_run : null;
+  const fromRun = sentFrom;
+  const compareHref = fromRun && sentFromRun.isSuccess ? comparePath([fromRun, `m:${machine}:${run}`]) : null;
   const devices = Array.isArray(environment.devices) ? environment.devices.slice(0, 16).map(item => shown(item, 40)).filter(Boolean).join(", ") : null;
   const state = view.machine_removed ? stateWords("fleet_machine_removed", {}, { machineName })
     : followError ? stateWords(stateCode(followError) ?? "", followError, { machineName, serverWords: { message: shown(followError.message, 300) ?? "", hint: shown(followError.hint, 300) ?? "" } })
@@ -369,6 +376,7 @@ export function RemoteRun() {
             {control => <button {...control} type="button" className="button" onClick={() => { void fetchNow(); }}>Fetch the latest now</button>}
           </Explained> : null}
           {!view.machine_removed ? <StopRun view={view} machineName={machineName} offered={status !== null && ACTIVE.has(status)} /> : null}
+          {compareHref ? <Link className="button" to={compareHref}>Compare with the run it was sent from</Link> : null}
         </div>
       </section>
 
