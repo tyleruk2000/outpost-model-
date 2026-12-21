@@ -98,6 +98,60 @@ export interface RunSummary {
   error: { code: string; message: string; hint: string | null } | null;
 }
 
+/** One of the model process's own stages, as its reply records it (`clipseg_segment.Stage`). */
+export interface ReplyStage {
+  name: string;
+  seconds: number;
+  shapes: Record<string, number[]>;
+  dtypes: Record<string, string>;
+}
+
+/** The model process's reply (`examples/hub_models/child.py`, protocol 1). It carries no metadata of the picture. */
+export interface ChildReply {
+  protocol: number;
+  ok: true;
+  /** The picture's size after its EXIF rotation, as the model process opened it: draw at this size. */
+  image_width: number;
+  image_height: number;
+  grid: number;
+  phrases: number;
+  token_counts: number[];
+  logits_min: number[];
+  logits_max: number[];
+  stages: ReplyStage[];
+  versions: Record<string, string>;
+  classes: { tokenizer: string; image_processor: string };
+}
+
+/** `GET /api/hub-lesson/runs/latest` (`runs.HubRuns.latest`); 404 `hub_run_absent` when there is none. */
+export interface RunResult extends RunSummary {
+  picture: "own" | "example";
+  phrases: string[];
+  picture_type: "png" | "jpeg";
+  /** From the picture's header, before any EXIF rotation: not the size to draw at. */
+  picture_width: number;
+  picture_height: number;
+  /** Seconds since 1970, from the lab's clock. */
+  started_at: number;
+  finished_at: number | null;
+  /** Null until the run finished. */
+  reply: ChildReply | null;
+  /** Base64 of the scores, float32 little-endian, phrases × 352 × 352; null until the run finished. */
+  maps: string | null;
+  peak_rss_bytes: number | null;
+  rss_sample_count: number | null;
+  sample_interval_ms: number;
+  seconds: number | null;
+  device: string;
+  model_revision: string;
+  limits: { deadline_seconds: number; rss_backstop_bytes: number };
+}
+
+/** The run's events on the lab's event stream: neither carries the picture or a phrase. */
+export type HubLessonEvent =
+  | { type: "hub_lesson.stage"; run_id: string; stage: RunStage["name"]; seconds: number }
+  | { type: "hub_lesson.run"; run: RunSummary | null };
+
 /** `GET /api/hub-lesson`. */
 export interface HubLessonStatus {
   recorded_on: string;

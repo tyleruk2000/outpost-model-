@@ -6,6 +6,8 @@
  * request may leave out are optional.
  */
 
+import type { HubLessonEvent } from "../features/hubLesson/types";
+
 // ---------------------------------------------------------------- errors
 
 /** The body of every refused request: `errors.py` (`LabError`, and FastAPI's 422s as `invalid_request`). */
@@ -1183,7 +1185,7 @@ export interface RecorderEvent {
   turn_id: string | null;
   cancel_requested: boolean;
 }
-export type LabEvent = { type: "lab.reset" } | StorageProgress | RunEvent | TokeniserEvent | EncodingProgressEvent | NeuronsEvent | DatasetWorkEvent | DownloadEvent | RecorderEvent;
+export type LabEvent = { type: "lab.reset" } | StorageProgress | RunEvent | TokeniserEvent | EncodingProgressEvent | NeuronsEvent | DatasetWorkEvent | DownloadEvent | RecorderEvent | HubLessonEvent;
 
 // ---------------------------------------------------------------- inspection
 

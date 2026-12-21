@@ -98,7 +98,7 @@ it("says a step that does not exist is not one", async () => {
 });
 
 it("says plainly which steps are not built yet", async () => {
-  mount("/hub-model/run");
+  mount("/hub-model/yourself");
   expect(await screen.findByRole("heading", { name: "This step is not built yet" })).toBeInTheDocument();
 });
 

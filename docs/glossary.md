@@ -611,6 +611,18 @@ A pause in training to measure without learning: the loss averaged over 20 batch
 each split, a 200-token sample, and every parameter's size and spread. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
+### EXIF (picture metadata)
+
+Data a camera or phone stores in a JPEG (and sometimes a PNG) beside its pixels: when and
+with what it was taken, often where (a GPS position), and which way up to show it (its
+orientation). The Hub lesson's model process uses only the orientation: it turns the
+picture the right way up with Pillow's `ImageOps.exif_transpose` before CLIPSeg sees it
+(`examples/hub_models/clipseg_segment.py`, `open_picture`), and the run step turns its
+drawing the same way (`createImageBitmap` with `imageOrientation: "from-image"`). The lab
+sends none of it off the computer, but keeps the picture as it was chosen, EXIF
+included, in the run's job folder until the run is cleared or replaced by the next one,
+or the lab removes it when it starts, once it is 24 hours old.
+
 ### Fan-out and gather (parallel workers, orchestrator-workers)
 
 Splitting a task into parts, sending each part to its own model calls at the same time, then joining the answers. Anthropic's "Building effective agents" calls a version of this orchestrator-workers and parallelisation (https://www.anthropic.com/research/building-effective-agents). Whether the calls really run at once depends on the server. See the [agents lab](concepts/agents.md).
