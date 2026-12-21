@@ -362,7 +362,7 @@ describe("a run that ended without a result", () => {
     ["hub_model_files_unreadable", "The model process could not load CLIPSeg's files.", "The model’s files could not be loaded"],
     ["hub_model_files_changed", "The model files changed after they were checked.", "The model’s files changed"],
     ["hub_run_deadline", "The run did not finish within its time limit, so the lab ended it.", "The run passed its time limit of 30 s"],
-    ["hub_run_memory", "The model process used more memory than the lab allows it, so the lab ended it.", "The run passed its memory limit of 4 GiB"],
+    ["hub_run_memory", "The model process used more memory than the lab allows it, so the lab ended it.", "The run passed its memory limit of 3.5 GiB"],
     ["hub_run_wrote_too_much", "The model process wrote more files than the lab allows it, so the lab ended it.", "The model process wrote too much"],
     ["hub_run_reply_too_large", "The model process sent a reply larger than the lab accepts, so the lab ended it.", "The model process’s reply was refused"],
     ["hub_run_bad_reply", "The model process ended without a reply the lab could read.", "The model process’s reply was refused"],
@@ -573,7 +573,7 @@ describe("the result", () => {
     expect(measured).toHaveTextContent("the highest of 8 samples taken every 125 ms; sampled, so a short peak can be missed");
     expect(measured).toHaveTextContent("cpu");
     expect(measured).toHaveTextContent("999e0328d9e10b484360c477313983f9afdd7050");
-    expect(measured).toHaveTextContent("The lab ends a run after 30 s, or when its model process holds more than 4 GiB");
+    expect(measured).toHaveTextContent("The lab ends a run after 30 s, or when its model process holds more than 3.5 GiB");
   });
 
   it("moves a cursor over the squares by keyboard and reads every phrase's score there", async () => {
