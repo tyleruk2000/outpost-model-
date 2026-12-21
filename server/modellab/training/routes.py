@@ -13,6 +13,7 @@ from modellab import hardware, locations
 from modellab.datasets import provenance
 from modellab.datasets.store import get_dataset
 from modellab.errors import LabError
+from modellab.fleet import received
 from modellab.kinds import registry
 from modellab.tokenisers.store import get_tokeniser
 from modellab.training import experiments, one_step
@@ -91,14 +92,20 @@ def _worker(request: Request) -> TrainingWorker:
 
 
 def _run(request: Request, run_id: str) -> dict:
-    """The stored run as JSON, with its status, latest step and checkpoint steps."""
-    return asdict(_store(request).get(run_id))
+    """The stored run as JSON, with its status, latest step and checkpoint steps, and
+    `sent_by`: `{"name"}` of the control lab that sent it here, or None (fleet/received.py)."""
+    run = asdict(_store(request).get(run_id))
+    name = received.sender(request.app.state.data_dir, run_id)
+    return {**run, "sent_by": {"name": name} if name is not None else None}
 
 
 @router.get("/api/runs")
 def runs(request: Request, read_only: bool = False) -> list[dict]:
-    """Every run, newest first. Read-only metadata leaves interrupted weight operations untouched."""
-    return [asdict(run) for run in _store(request).list(read_only=read_only)]
+    """Every run, newest first. Read-only metadata leaves interrupted weight operations
+    untouched. `sent_by` as in `_run`."""
+    sent = received.senders(request.app.state.data_dir)
+    return [{**asdict(run), "sent_by": {"name": sent[run.id]} if run.id in sent else None}
+            for run in _store(request).list(read_only=read_only)]
 
 
 @router.post("/api/runs")

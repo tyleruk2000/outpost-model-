@@ -255,7 +255,8 @@ def test_deleting_a_run_removes_its_record_with_it(lab):
 
 
 def test_record_is_written_only_by_gpt_admission():
-    """Static guard: the record is written only where ordinary GPT runs are admitted, so no
+    """Static guard: the record is written only where ordinary GPT runs are admitted (the
+    fleet's admission of a sent run among them), so no
     GPT-2, chat tuning, Qwen, embedding or MiniLM run folder ever gets the file."""
     import modellab
 
@@ -263,7 +264,7 @@ def test_record_is_written_only_by_gpt_admission():
     callers = sorted(str(path.relative_to(root)) for path in root.rglob("*.py")
                      if "record_environment(" in path.read_text(encoding="utf-8")
                      and path.name != "environment.py")
-    assert callers == ["fine_tuning/native.py", "tiny/service.py", "training/routes.py"]
+    assert callers == ["fine_tuning/native.py", "fleet/received.py", "tiny/service.py", "training/routes.py"]
 
 
 def test_record_is_written_under_the_workers_lock(lab, tmp_path, monkeypatch):

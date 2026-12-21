@@ -94,9 +94,13 @@ def status(request: Request) -> dict:
 
 
 def sent_by(data_dir, run_id: str, asking: str) -> bool:
-    """Whether the control lab `asking` sent this run. No run is received before task 6,
-    which answers from its records of received runs."""
-    return False
+    """Whether the control lab `asking` sent this run, from the records of received runs."""
+    from modellab.fleet import received
+
+    try:
+        return received.sent_by(data_dir, run_id, asking)
+    except (OSError, ValueError):
+        return False
 
 
 def _active_run(state, worker, run_id: str, asking: str) -> dict | None:
