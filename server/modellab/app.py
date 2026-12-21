@@ -72,6 +72,7 @@ from modellab.kinds import routes as kinds_routes
 from modellab.classic import routes as classic_routes
 from modellab.classic.service import ClassicService
 from modellab.model_tree import routes as model_tree_routes
+from modellab.hub_lesson import routes as hub_lesson_routes
 from modellab.model_tree.service import ModelTreeService
 from modellab.ngram import routes as ngram_routes
 from modellab.ngram.service import NgramService
@@ -440,6 +441,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(ngram_routes.router)
     app.include_router(classic_routes.router)
     app.include_router(model_tree_routes.router)
+    app.include_router(hub_lesson_routes.router)
     app.include_router(embeddings_routes.router)
     app.include_router(development_routes.router)
     app.include_router(minilm_routes.router)
