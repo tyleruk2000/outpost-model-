@@ -1,7 +1,7 @@
 /**
  * Saved records that have no row of their own under Stored items: knowledge practice
  * attempts, thinking runs, course progress, embedding corpora, MiniLM exports, ONNX comparisons and
- * older development reports, chat model exports, model trees, GPT-2 and Qwen copies, own example sets, their preparations,
+ * older development reports, chat model exports, model trees, GPT-2 and Qwen copies, the Hub lesson's downloads, own example sets, their preparations,
  * own-examples training runs, notes snapshots, recorder captures, Outpost case sets and comparisons, and knowledge-base snapshots, searches and answer attempts. Each group lists what is saved with the size measured now, what
  * still uses it, and deletes one through the lab's shared deletion question
  * (components/ConfirmDeletion, server/modellab/deletion_kinds.py).
@@ -44,6 +44,8 @@ const GROUPS = [
     what: "Each GPT-2 preparation of a prose dataset: the training and validation documents as prepared and the record of what was left out, made from one copy and one dataset. A preparation a GPT-2 run was started from cannot be deleted while that run exists." },
   { kind: "qwen-copy", title: "Qwen copy", where: "/train/chat-tuning", place: "Train, Fine-tune a chat model",
     what: "The lab's checked copy of the Qwen3-0.6B model files that the chat lesson and training on your own examples read. It cannot be deleted while a chat lesson run or an own-examples preparation or training run names it. The chat lesson's prepared inputs kept beside it stay." },
+  { kind: "hub-lesson-download", title: "Hub lesson downloads", where: "/hub-model/card", place: "Use a model from the Hub, Read the card",
+    what: "The CLIPSeg model files and the example picture that Use a model from the Hub downloaded, each checked by its size and SHA-256 and kept read-only. Deleting them frees the space; download them again from the card step. Nothing is deleted while they are being downloaded, checked or read by a run." },
   { kind: "qwen-example-set", title: "Own example sets", where: "/train/fine-tune", place: "Train, Fine-tune, Own chat examples for Qwen",
     what: "Each saved set of your own chat examples: the file you uploaded, the checked rows, and the record of what was saved and whether it may be used, which can hold private text. A set that an own-examples preparation, training run or comparison names cannot be deleted while that record exists, and none is deleted while its examples are being read." },
   { kind: "qwen-preparation", title: "Own-examples preparations", where: "/train/fine-tune", place: "Train, Fine-tune, Own chat examples for Qwen",
