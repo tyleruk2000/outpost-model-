@@ -802,7 +802,9 @@ The computer running a service or container. A browser may be on a different com
 A secret from a person's Hugging Face account that lets a program download what that
 account may open, such as the files of a [gated model](#gated-model) the account was
 approved for. transformers sends it when `token` is given or after `hf auth login`
-(transformers v4.57.6, `modeling_utils.py` lines 4474–4476). The lab handles no Hub
+(transformers v4.57.6, `modeling_utils.py` lines 4474–4476), and the Hub's own library
+reads it from the `HF_TOKEN` environment variable first (huggingface_hub 0.36.2,
+`utils/_auth.py`, `get_token`). The lab handles no Hub
 token: the Hub lesson's model process refuses to run if `HF_TOKEN` or
 `HUGGING_FACE_HUB_TOKEN` is in its environment (`examples/hub_models/child.py`).
 
@@ -1013,8 +1015,8 @@ The score a pixel or square must pass to count as part of a
 [segmentation mask](#segmentation-mask). SAM 3's post-processing turns each mask's
 logits into scores with a sigmoid and keeps the pixels above `mask_threshold`, 0.5 by
 default (transformers v5.0.0, `models/sam3/image_processing_sam3_fast.py` lines 867, 910
-and 939). The lab does the same to CLIPSeg's scores, keeping the squares at or above a
-threshold the person chooses (`examples/hub_models/clipseg_segment.py`, `statistics`).
+and 939). The lab does something similar with CLIPSeg's scores, keeping the squares at or
+above a threshold the person chooses (`examples/hub_models/clipseg_segment.py`, `statistics`).
 
 ### MCP (Model Context Protocol)
 

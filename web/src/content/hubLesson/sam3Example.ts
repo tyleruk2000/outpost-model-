@@ -92,7 +92,7 @@ const explanations: ExplainedLine[] = [
   {
     kind: "code", lines: [59, 60], text: "# Segment using text prompt\ninputs = processor(images=image, text=\"ear\", return_tensors=\"pt\").to(device)", step: "prepare",
     why: "This turns one picture and one phrase, “ear”, into the tensors SAM 3 reads, on the same device as the model: PyTorch cannot combine tensors that sit on different devices.",
-    what: "The image processor resizes the picture, to 1,008 × 1,008 pixels by the library’s default, and records the size it had before. The tokeniser pads the phrase to 32 tokens. `.to(device)` moves every tensor to `device`.",
+    what: "The image processor resizes the picture, to 1,008 × 1,008 pixels unless the model’s own settings say otherwise (the lab has not read them), and records the size it had before. The tokeniser pads the phrase to 32 tokens. `.to(device)` moves every tensor to `device`.",
     goesIn: "One picture and one phrase. CLIPSeg’s example needed a copy of the picture for each phrase; this one takes one of each.",
     comesOut: "`inputs`, holding `pixel_values`, `original_sizes` (the picture’s size in pixels, height first), `input_ids` and `attention_mask`.",
     terms: [["tensors", "Tensor"], ["device", "Device"], ["image processor", "Image processor"], ["tokeniser", "Tokeniser"], ["pads", "Padding"], ["tokens", "Token"]],
@@ -103,7 +103,7 @@ const explanations: ExplainedLine[] = [
     why: "The same job as `torch.inference_mode()` in CLIPSeg’s example: results only, with no record kept for working out gradients. Of the two, `torch.no_grad()` is the less strict.",
     what: "Runs SAM 3 on the picture and the phrase.",
     goesIn: "Every tensor in `inputs`, by name.",
-    comesOut: "`outputs`, holding `pred_masks` (a mask of logits for each candidate object), `pred_boxes` (a box for each), `pred_logits` (a score for each) and `presence_logits` (whether anything matching the phrase is in the picture at all).",
+    comesOut: "`outputs`, holding among other fields `pred_masks` (a mask of logits for each candidate object), `pred_boxes` (a box for each), `pred_logits` (a score for each, as a logit) and `presence_logits` (whether anything matching the phrase is in the picture at all).",
     terms: [["gradients", "Gradient"], ["tensor", "Tensor"], ["mask", "Segmentation mask"], ["logits", "Logit"]],
     source: "torch 2.15.0: `torch/autograd/grad_mode.py` lines 22–33 (`no_grad`) and 213–222 (`inference_mode`, “more restrictive”); transformers v5.0.0: `models/sam3/modeling_sam3.py` lines 153–190 (the output’s fields) and 2218–2228 (`forward`)",
   },
@@ -137,7 +137,7 @@ const explanations: ExplainedLine[] = [
   {
     kind: "code", lines: [69, 69], text: "    mask_threshold=0.5,", step: "use",
     why: "A mask comes out of the model as logits; this decides which pixels count as part of the object.",
-    what: "This mask threshold works pixel by pixel: each mask’s logits go through a sigmoid, the mask is resized, and a pixel counts as the object where its score is above 0.5. The lab does the same to CLIPSeg’s scores, with a threshold you choose.",
+    what: "This mask threshold works pixel by pixel: each mask’s logits go through a sigmoid, the mask is resized, and a pixel counts as the object where its score is above 0.5. The lab does something similar with CLIPSeg’s scores: a sigmoid, then a threshold you choose, with no resizing.",
     goesIn: "0.5, which is also the library’s default.",
     comesOut: "Masks of 0s and 1s.",
     terms: [["mask", "Segmentation mask"], ["logits", "Logit"], ["mask threshold", "Mask threshold"], ["sigmoid", "Sigmoid"]],
