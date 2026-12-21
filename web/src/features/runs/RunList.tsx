@@ -35,6 +35,7 @@ import { guideHref } from "../guides/guideSlugs";
 import { ordinal } from "../train/queue";
 import { comparePath, describeShape, formatLoss, stoppedByLab, trainedOnName } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";
+import { SentRuns } from "../fleet/SentRuns";
 import { useNarrowScreen } from "./useNarrowScreen";
 
 /** A queued run's place in words: "next in the queue", "second in the queue". */
@@ -103,6 +104,12 @@ function TrainedOn({ run }: { run: RunInfo }) {
   return <span className="run-row__experiment">Trained on {name}</span>;
 }
 
+/** Who sent the run here, for a run another lab sent over the fleet API; nothing for a run made here. */
+export function SentBy({ run }: { run: RunInfo }) {
+  if (!run.sent_by) return null;
+  return <span className="run-row__experiment">Sent by {run.sent_by.name || "another lab"}</span>;
+}
+
 function Experiment({ run }: { run: RunInfo }) {
   if (!run.experiment) return null;
   return (
@@ -165,6 +172,7 @@ function RunRow({ run, removed, chosen, onChoose, helpId }: RowProps) {
       <th scope="row" className="data-table__mono">
         <Link to={run.id} id={runNameId(run)} data-run-focus={`open-${run.id}`}>{run.id}</Link>
         <TrainedOn run={run} />
+        <SentBy run={run} />
         <Experiment run={run} />
       </th>
       <td>
@@ -198,6 +206,7 @@ function RunItem({ run, removed, chosen, onChoose, helpId }: RowProps) {
         <Status run={run} />
       </div>
       <TrainedOn run={run} />
+      <SentBy run={run} />
       <Experiment run={run} />
       <dl className="run-item__facts">
         <div>
@@ -346,6 +355,7 @@ export function RunList() {
       <p><Link to="/learn/follow">Follow one example through the model</Link> · See why each stage exists, using the same saved inputs.</p>
       {deletedRun ? <p className="note" ref={deletion} role="status" tabIndex={-1}>Deleted run {deletedRun}.</p> : null}
       {content}
+      <SentRuns />
       <ExplainPanel topic="training_loop" />
     </Page>
   );

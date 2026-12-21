@@ -16,6 +16,8 @@ export interface ApiErrorInit {
   code: string;
   message: string;
   hint?: string | null;
+  /** The error's other fields, beside its code (a fleet refusal's `reason`, say). */
+  fields?: Readonly<Record<string, unknown>>;
 }
 
 /** An error the server sent (or one standing in for a server that did not answer). */
@@ -23,13 +25,17 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly hint: string | null;
+  /** The error object's fields other than code, message and hint, as the server sent them
+   * (unchecked: a screen that reads one checks its type). */
+  readonly fields: Readonly<Record<string, unknown>>;
 
-  constructor({ status, code, message, hint = null }: ApiErrorInit) {
+  constructor({ status, code, message, hint = null, fields = {} }: ApiErrorInit) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.hint = hint;
+    this.fields = fields;
   }
 }
 
@@ -61,7 +67,8 @@ async function errorFromResponse(response: Response, generation: number): Promis
   }
   if (info) {
     if (response.status === 401 && info.code === "access_required" && generation === sessionGeneration()) requireAccess(true);
-    return new ApiError({ status: response.status, code: info.code, message: info.message, hint: info.hint ?? null });
+    const { code, message, hint, ...fields } = info as ErrorInfo & Record<string, unknown>;
+    return new ApiError({ status: response.status, code, message, hint: hint ?? null, fields });
   }
   return new ApiError({
     status: response.status,

@@ -206,10 +206,12 @@ def test_a_locked_address_waits_longer_for_each_refusal(network, monkeypatch):
     assert gate.delay("192.0.2.51") == access.DELAY_SECONDS
 
 
-def test_remote_protection_covers_the_registered_route_table(network, monkeypatch):
+@pytest.mark.parametrize("fleet", ["0", "1"])
+def test_remote_protection_covers_the_registered_route_table(network, monkeypatch, fleet):
     from modellab import access
     import re
 
+    monkeypatch.setenv("MODELLAB_FLEET_PEER", fleet)  # with fleet access on, its unsigned routes are refused too
     _, data = network
     app = create_app(data)
     monkeypatch.setattr(access, "DELAY_SECONDS", 0)
@@ -237,6 +239,7 @@ def test_remote_protection_covers_the_registered_route_table(network, monkeypatc
             paths.add(full)
         assert {"/api/events", "/api/storage/locations", "/api/settings/reset", "/v1/chat/completions",
                 "/api/hub-lesson/check"} <= paths
+        assert ("/api/fleet/peer/v1/status" in paths) == (fleet == "1")
         # An initial burst of anonymous page requests never spends the sign-in budget.
         signed = api.post("/api/access", json={"token": (data / "access-token").read_text().strip()})
         assert signed.status_code == 200

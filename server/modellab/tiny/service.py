@@ -13,6 +13,7 @@ from modellab.kinds import registry
 from modellab.tiny import journal
 from modellab.tiny.runner import reconcile
 from modellab.tokenisers.store import create_tokeniser, get_tokeniser
+from modellab.training.environment import record_environment
 from modellab.training.worker import NewRun, check_can_train
 
 RECIPE = "the red hen sat on the mat.\nthe red cat sat on the mat.\n"
@@ -192,6 +193,8 @@ def initialise(worker, key, horizon, dataset_id, tokeniser_id, confirmed, recipe
                     raise journal.problem("The saved admission intent and its reservation disagree.")
             stack.pop_all()
             worker.create_runs([NewRun("gpt", config, inputs, run_id=run_id, tiny=True)])
+            # The run is made; its environment record "when queued" (a failure is only logged).
+            record_environment(worker.data_dir, run_id, lock=worker._changed)
         return _request(worker, run_id, op)
 
 

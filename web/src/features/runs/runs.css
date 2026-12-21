@@ -467,6 +467,12 @@
   font-family: var(--font-sans);
   font-size: var(--text-sm);
   color: var(--ink-2);
+  /* A lab's or dataset's name of 80 characters without a space breaks rather than widen a phone's page. */
+  overflow-wrap: anywhere;
+}
+
+.run-header__sent-by {
+  overflow-wrap: anywhere;
 }
 
 /* Deleting a run or its snapshots: each through the shared question (components/ConfirmDeletion). */
@@ -536,6 +542,15 @@
 .compare-warnings ul {
   margin: var(--space-2) 0 0;
   padding-inline-start: var(--space-5);
+}
+
+.compare-reasons {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}
+
+.compare-target {
+  max-inline-size: 16rem;
 }
 
 .compare-warnings__title {

@@ -186,7 +186,8 @@ nothing there. It copies it into a new folder in the temporary directory; on a M
 the copy is on the same volume as the data folder, it is made of clones, which share the
 original's space until one side changes. Anywhere else the copy takes the full size, so
 the script first checks there is room for it and stops if there is not. It
-leaves out `access-token` and any enrolment, removes the archive folder and named storage
+leaves out `access-token`, `fleet-key`, `fleet-machine-id`, the `fleet` folder (the machines
+the lab added, with their keys) and any enrolment, removes the archive folder and named storage
 locations from the copy's `settings.json`, and leaves out any link that points outside the
 copy (such as a downloads folder kept on another drive), so the copy cannot reach files
 kept outside it. A download left unfinished (queued, or cut off mid-transfer) would carry

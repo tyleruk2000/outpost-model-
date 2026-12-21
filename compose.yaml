@@ -2,6 +2,9 @@ services:
   lab:
     build:
       context: .
+      args:
+        # The commit to report as the lab's version; see docs/docker.md.
+        LAB_COMMIT: ${LAB_COMMIT:-}
     init: true
     environment:
       MODELLAB_BIND: "0.0.0.0"

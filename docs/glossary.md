@@ -3240,3 +3240,157 @@ llama.cpp v1.1.1, read 6 December 2026). Ollama does not quantise a GGUF file wh
 it imports one (https://docs.ollama.com/import, read 6 December 2026). The two
 Qwen3 models in the owner's Ollama are Q4_K_M; the lab's chat export is F16 and is
 not quantised. See [Export for Ollama](export-for-ollama.md#what-was-not-done).
+
+### Control lab
+
+The lab you use to add other labs as machines and check them, on its Machines screen. It
+keeps each machine's address, pinned identity and fleet key in its own data folder, and
+it asks a machine anything only while answering its own page: when you add the machine,
+when you open Machines (then every 10 seconds while that screen is in view) and when you
+press its Check, and while a send or the copy of a remote run is open (then every 2
+seconds while it is in view). Nothing is asked while the page is hidden or closed. It can
+send a GPT run's settings, with its dataset and tokeniser when the machine lacks them, for
+the machine to train, and keeps a copy of each run's rows as fetched.
+
+### Fleet (fleet of machines)
+
+Several computers that each run Model lab, used from one of them, the control lab. Each
+other computer is a machine, added by its address and its fleet key.
+
+### Fleet access (`MODELLAB_FLEET_PEER`)
+
+A start-up setting, off by default, that lets a lab answer signed requests from a control
+lab that holds its fleet key, under `/api/fleet/peer/v1/`. With it off, those addresses
+answer as any unknown address does: "not found", or in network mode with the access token
+on, a request for the token. It can be on with network mode, or alone, in
+which case the lab answers only on its own computer and is reached through an SSH tunnel.
+See [using an SSH tunnel](running-on-another-machine.md#use-an-ssh-tunnel).
+
+### Fleet key
+
+A 256-bit secret a lab makes on its first start with fleet access on, kept as 64 lowercase
+hex characters in the file `fleet-key` in its data folder, readable only by its owner.
+The lab never prints it: its start-up lines print the file's path, the command that reads
+it and its short id (the first 12 hex characters of the key's SHA-256). A control lab that
+holds it signs its requests with it and checks the answers with it; the key itself never
+crosses the network. Anyone who holds it can use that lab's fleet access, which is how a
+control lab makes a machine train. Separate from the access token.
+
+### Fleet protocol version
+
+A whole number naming the shape of the messages labs exchange as a fleet: 1 in this
+version. Two labs work together only when theirs are the same; if they differ, the
+Machines screen names both and says to update the older lab. Their lab versions may
+differ.
+
+### Lab version
+
+The version of the Model lab code a lab runs: its package version and the commit it was
+made from (`version` in `/api/system`, for example `0.1.0+41c5934`). A git checkout asks
+git; a copy made with `git archive` reads the commit git wrote into
+`server/modellab/_archive_commit.txt`, and the container the one its build was given
+(`LAB_COMMIT`). A copy that knows no commit reports the package version alone, and then
+two copies of different code look the same. Two labs of different lab versions with the
+same fleet protocol version still work together, and the Machines screen says that their
+versions differ; a comparison of runs says the versions differ only when both name a
+commit, and that it cannot tell when either does not.
+
+### Machine identity
+
+A random 128-bit number, kept as 32 hex characters in the file `fleet-machine-id` in a
+lab's data folder, made once. A control lab pins a machine's identity when it adds it; if a
+different identity later answers at that address, the control lab sends it nothing more
+and says the identity changed. A copied data folder copies the identity too.
+
+### Message signature (HMAC)
+
+A code computed from a message and a secret key and sent with the message, so that whoever
+holds the key can check the message came from a holder of the key and was not changed on
+the way. Fleet requests and answers are signed with HMAC-SHA256 and the fleet key. A
+signature does not hide the message: anyone who sees the traffic can read it. HMAC is
+defined in RFC 2104 (<https://www.rfc-editor.org/rfc/rfc2104>, read 21 December 2026):
+"a mechanism for message authentication using cryptographic hash functions".
+
+### Nonce
+
+A number used once. Each fleet request carries a fresh random 128-bit nonce, and a machine
+refuses a nonce it has accepted in the last 660 seconds, so a recorded request cannot be
+sent to it again in that time. It keeps them in memory, so a restart forgets them; each
+fleet request is written so that doing it a second time changes nothing more.
+
+### Replay attack (replayed request)
+
+Sending a recorded message again to make it act a second time. A fleet request carries
+the time and a nonce under its signature: a machine refuses a time more than 300 seconds
+from its own clock and a nonce it has already accepted in the last 660 seconds since it
+last started.
+
+### Remote run
+
+A run a control lab sent to a machine, which trains there in that machine's lab. The
+control lab keeps a record of what it sent and a copy of the run's rows as fetched; the
+run itself, with its weights and saves, stays on the machine. Its page is
+`/machines/<machine>/runs/<run>`, and the Runs screen lists it under "Sent to other
+machines". Its status, step and figures are what the machine reported.
+
+### Copy as fetched
+
+The rows of a remote run that the control lab fetched from the machine, each kept with the
+time it was fetched, in `fleet/runs/<machine>/<run>/` in the control lab's data folder.
+It is what the remote run's page draws, and it stays readable when the machine is off.
+If the machine's rows stop matching it (the run was carried on there), it is fetched
+again from the start. It has a cap; a full copy keeps what it has, and the run's full
+record stays on the machine. Forgetting the copy does not stop the run on the machine.
+
+### Clock difference
+
+How far a machine's clock is from the control lab's, in seconds. A machine refuses a
+request whose time is more than 300 seconds from its own clock (part of the protection
+against a replay attack), and its signed refusal says what time it has, so the Machines
+screen can say how far ahead or behind it is.
+
+### Training-step time to a loss (training-step time to reach a loss)
+
+How long a run's training steps took to bring its validation loss down to a chosen
+target, in seconds of that run's own machine: the sum of each step's own measured
+`step_duration_s`, from step 1 to the first evaluation whose validation loss is at or
+below the target. Evaluations and saves are left out (a step's time does not include
+them) and step rows carry no wall-clock time, so it is never a difference between two
+machines' clocks. When a step up to the target has no row or no time, the comparison
+says so instead of giving a sum that would be too small. The comparison of runs uses the
+higher of the runs' final validation losses as the default target, so every run reached
+it (`server/modellab/fleet/compare.py step_time_to_loss`).
+
+### Warm-up (first steps of a run, after warm-up)
+
+The first steps of a training run, which also set up memory and, on a graphics processor,
+prepare its programs, so they are slower than the steps after them. The comparison of runs
+gives the median speed of the steps numbered above 10 as "after warm-up", beside the mean
+over every step; 10 is this lab's choice, not a measured boundary
+(`server/modellab/fleet/compare.py median_after_warmup`). Not the same as the learning
+rate's [warm-up steps](#warm-up-steps-warmup_steps-warm-up), a setting.
+
+### Fleet machine (machine of a fleet)
+
+Another computer running Model lab, started with fleet access on and added to a control
+lab with its address and fleet key; on screen it is simply a machine. It trains the runs a
+control lab sends in its own queue, beside its own runs, and keeps their weights and saves
+on its own disk; its person sees them in its Runs screen as "Sent by" the control lab's
+name and can stop or delete them there. See [a fleet of machines](concepts/a-fleet-of-machines.md).
+
+### Encryption (encrypted)
+
+Turning a message into a form only the holder of a key can turn back into the original,
+so that someone who sees it on the way cannot read it. Not the same as a [message
+signature](#message-signature-hmac), which shows who made a message and that it was not
+changed but leaves it readable. The lab's own connections are plain HTTP, not encrypted;
+an [SSH tunnel](#ssh-tunnel) or a private network tool that encrypts adds it.
+
+### SSH tunnel
+
+A connection through SSH (Secure Shell, the program for signing in to another computer)
+that carries another program's traffic, encrypted, between a port on your computer and an
+address on the other one. `ssh -N -L 127.0.0.1:8322:127.0.0.1:8321 name@lab-machine` makes
+`http://127.0.0.1:8322` on your computer lead to port 8321 on the lab machine. See [using
+an SSH tunnel](running-on-another-machine.md#use-an-ssh-tunnel) and [encrypting fleet
+traffic](concepts/a-fleet-of-machines.md#encrypt-the-traffic-with-an-ssh-tunnel).

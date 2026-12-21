@@ -64,6 +64,7 @@ export const navItems: NavItem[] = [
   { path: "/resources", label: "Resources", group: "practise", utility: true },
   { path: "/downloads", label: "Downloads and tasks", group: "lab", utility: true, relatedPaths: ["/downloads/:id"] },
   { path: "/storage", label: "Storage", group: "lab", utility: true },
+  { path: "/machines", label: "Machines", group: "lab", utility: true },
   { path: "/settings", label: "Settings", group: "lab", utility: true },
 ];
 

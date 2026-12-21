@@ -9,6 +9,9 @@ Each run directory holds:
 - `hardware.jsonl`: what the machine was doing while it trained, a `run.hardware` row
   every two seconds (see `modellab/hardware.py`), kept apart from the metrics so the
   charts and losses never read through them;
+- `environment.json`: for an ordinary GPT run made since 21 December 2026 only, the lab
+  and library versions, devices and platform when the run was queued (see
+  `training/environment.py`); written once, beside the files above, never inside them;
 - `checkpoints/step_<N>.pt`: the saved model and optimiser after step N (a full
   checkpoint: enough to explore the model or carry training on);
 - `snapshots/step_<N>.pt`: the model's weights alone after step N (about a third of

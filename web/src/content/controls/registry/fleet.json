@@ -1,0 +1,284 @@
+{
+ "controls": {
+  "fleet.add.name": {
+   "kind": "setting",
+   "label": "Name",
+   "short": "What this lab calls the machine in its list. It is kept only here; the machine reports its own name separately, which the card shows as \"It calls itself\".",
+   "choices": [
+    [
+     "Any name",
+     "Shown on the machine's card and in its Check and Remove buttons."
+    ],
+    [
+     "Left empty",
+     "Refused with \"Give the machine a name.\" before anything is sent."
+    ]
+   ],
+   "defaultValue": "Empty",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the form never suggests a name, so you choose one that tells your machines apart.",
+   "range": "Up to 80 characters; the server removes control and direction-changing characters and cuts the rest at 80 (server/modellab/fleet/machines.py NAME_LIMIT). Two machines may share a name; each is told apart by its identity.",
+   "term": null,
+   "noTermReason": "A label you choose for your own list has no wider name.",
+   "notMeasured": "A label, not an amount.",
+   "source": "web/src/features/fleet/AddMachine.tsx submit; server/modellab/fleet/controller_routes.py add_machine; server/modellab/fleet/machines.py NAME_LIMIT"
+  },
+  "fleet.add.address": {
+   "kind": "setting",
+   "label": "Address",
+   "short": "Where this lab connects to reach the machine's lab: http://, a host name or IP address, a colon and the port. The lab connects there when you add the machine, when you open Machines and every 10 seconds while that screen is in view, and when you press Check.",
+   "choices": [
+    [
+     "http://name:port",
+     "Accepted, for example http://192.168.1.20:8321, http://desk.local:8321 or http://[fd00::1]:8321. The name is looked up at each connection."
+    ],
+    [
+     "https://, a path, a user, a query or no port",
+     "Refused before any connection, with what is wrong."
+    ],
+    [
+     "A refused address",
+     "Link-local, multicast, broadcast, unspecified and cloud metadata addresses, and this lab's own port on this computer, are refused before any connection."
+    ]
+   ],
+   "defaultValue": "Empty",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the field shows http://192.168.1.20:8321 as an example only.",
+   "range": "At most 300 characters, written as http://host:port with a port from 1 to 65535 (server/modellab/fleet/addresses.py parse_address). An IPv4 address must be four numbers from 0 to 255; an IPv6 address goes in brackets. A name that resolves to a refused address is refused as a whole (resolve). One machine per address: a second add at the same address is refused.",
+   "term": null,
+   "noTermReason": "The lab's own form of address (scheme, host and port only) has no single wider name.",
+   "notMeasured": "An address, not an amount.",
+   "source": "web/src/features/fleet/AddMachine.tsx submit; server/modellab/fleet/addresses.py parse_address, resolve; server/modellab/fleet/machines.py check_room"
+  },
+  "fleet.add.key": {
+   "kind": "setting",
+   "label": "Fleet key",
+   "short": "The other machine's secret, from the file fleet-key in its data folder. This lab signs each request with it and checks each answer with it; the key itself is never sent across the network.",
+   "choices": [
+    [
+     "The machine's key",
+     "The machine answers the signed hello, and this lab keeps the key in its own data folder, readable only by its owner, to sign every later request to that machine."
+    ],
+    [
+     "Any other key",
+     "The machine refuses the request; nothing is stored."
+    ],
+    [
+     "Not 64 characters of 0 to 9 and a to f",
+     "Refused with \"That is not a fleet key.\" before anything is sent."
+    ]
+   ],
+   "defaultValue": "Empty",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the key is never filled in; it is read on the other computer with the command its start-up lines print.",
+   "range": "Exactly 64 lowercase hex characters; spaces or a line end around it are ignored (server/modellab/fleet/controller_routes.py _key). The field is emptied as soon as the add finishes or fails. After an add, only the key's short id (the first 12 hex characters of its SHA-256) is shown.",
+   "term": "Fleet key",
+   "notMeasured": "A secret to type, not an amount.",
+   "source": "web/src/features/fleet/AddMachine.tsx AddMachine, forgetKey; server/modellab/fleet/controller_routes.py _key; server/modellab/fleet/machines.py add, key",
+   "technical": "The key is sent once, in the body of POST /api/fleet/machines on this lab's own address, and stored as fleet/keys/<identity>.key with permissions 0600. Neither the page nor any answer, log line or error holds it afterwards. Whoever holds it can use the machine's fleet access."
+  },
+  "fleet.add.add": {
+   "kind": "action",
+   "label": "Add the machine",
+   "does": "Checks the address, sends the machine one signed hello and, if it answers signed with the key, keeps the machine with its identity pinned.",
+   "undo": "Remove the machine on its card. Nothing on the machine changes either way.",
+   "connectsOut": "Yes: the address you typed, once, for the hello.",
+   "source": "web/src/features/fleet/AddMachine.tsx submit; server/modellab/fleet/controller_routes.py add, add_machine; server/modellab/fleet/client.py FleetClient"
+  },
+  "fleet.machine.check": {
+   "kind": "action",
+   "label": "Check",
+   "does": "Asks the machine once what it is and what it is doing (a signed hello, then status), and keeps what it said with the time.",
+   "undo": "Nothing to undo: it only reads, and the machine changes nothing.",
+   "connectsOut": "Yes: that machine's address, once for each press.",
+   "source": "web/src/features/fleet/MachineCard.tsx check; server/modellab/fleet/controller_routes.py check_machine; server/modellab/fleet/machines.py remember"
+  },
+  "fleet.machine.remove_ask": {
+   "kind": "action",
+   "label": "Remove",
+   "does": "Lists what removing the machine would delete here, measured now. Nothing changes until you confirm.",
+   "undo": "Close the list with Keep it.",
+   "connectsOut": false,
+   "source": "web/src/features/fleet/MachineCard.tsx MachineCard; server/modellab/deletion_fleet_kinds.py _machine_listing"
+  },
+  "fleet.machine.remove": {
+   "kind": "action",
+   "label": "Remove the machine",
+   "does": "Deletes this lab's record of the machine and its copy of the machine's key. Nothing on the machine changes.",
+   "undo": "Add the machine again with its key.",
+   "connectsOut": false,
+   "source": "web/src/features/fleet/MachineCard.tsx MachineCard; server/modellab/deletion_fleet_kinds.py _machine_listing, _machine_lock"
+  },
+  "fleet.send.machine": {
+   "kind": "setting",
+   "label": "Send to",
+   "short": "Which added machine would train this run's settings. Choosing one asks it nothing; the machines listed are this lab's own records from the Machines screen.",
+   "choices": [
+    [
+     "A machine",
+     "See what would be sent then asks that machine which of this run's data it already holds."
+    ],
+    [
+     "None chosen",
+     "See what would be sent does nothing until a machine is chosen."
+    ]
+   ],
+   "defaultValue": "None chosen",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the panel never chooses a machine for you, so nothing is asked of a machine you did not pick.",
+   "range": "One of the machines added on Machines whose record this lab can read (server/modellab/fleet/machines.py list_machines). A machine whose identity changed is listed, and the preview refuses it without connecting.",
+   "term": null,
+   "noTermReason": "Choosing one of your own machines has no wider name.",
+   "notMeasured": "A choice, not an amount.",
+   "source": "web/src/features/fleet/SendRun.tsx ChooseMachine; server/modellab/fleet/controller_routes.py send_preview, pinned"
+  },
+  "fleet.send.preview": {
+   "kind": "action",
+   "label": "See what would be sent",
+   "does": "Asks the chosen machine which of this run's data it already holds (a signed hello, then have), makes the dataset's export here if the machine lacks it, and lists everything that would leave. Nothing of the run or its data leaves.",
+   "undo": "Cancel drops the list and the export made for it. Nothing changed on the machine.",
+   "connectsOut": "Yes: the chosen machine's address, for hello and have.",
+   "source": "web/src/features/fleet/SendRun.tsx SendRun; server/modellab/fleet/send.py preview"
+  },
+  "fleet.send.device": {
+   "kind": "setting",
+   "label": "Device",
+   "short": "Where the machine trains the run: auto lets that machine's lab choose as it does for its own runs; a named device is one the machine reported in its hello.",
+   "choices": [
+    [
+     "auto",
+     "The machine's lab chooses: a model under 1 million parameters goes to the CPU, a larger one to the accelerator it has (training/device.py)."
+    ],
+    [
+     "A device the machine reported",
+     "That device, for example cpu, mps or cuda. One the machine did not report is refused before anything is sent."
+    ]
+   ],
+   "defaultValue": "auto",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: auto is the same choice the Train screen starts with.",
+   "range": "auto or a name the machine reported (server/modellab/fleet/send.py confirm refuses any other with fleet_device_unavailable). It replaces the device setting of the run's settings sent.",
+   "term": "Device",
+   "notMeasured": "A choice of where to compute, not an amount.",
+   "source": "web/src/features/fleet/SendRun.tsx SendPreview; server/modellab/fleet/send.py confirm"
+  },
+  "fleet.send.send_data": {
+   "kind": "setting",
+   "label": "Send the data listed above",
+   "short": "Whether this send carries the dataset export and the tokeniser listed, which the machine does not hold. A run there cannot train without them, so sending waits for this tick.",
+   "choices": [
+    [
+     "Ticked",
+     "The listed export and tokeniser are sent before the run, one step at a time while this page is open."
+    ],
+    [
+     "Not ticked",
+     "Nothing is sent; pressing send says the data is needed."
+    ]
+   ],
+   "defaultValue": "Not ticked",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: data leaves this computer only when you tick it for that send.",
+   "range": "Shown only when the machine lacks the dataset or the tokeniser (its have answer). Refused without the tick (server/modellab/fleet/send.py confirm, fleet_data_needed).",
+   "term": null,
+   "noTermReason": "A yes or no for one send has no wider name.",
+   "notMeasured": "A choice, not an amount.",
+   "source": "web/src/features/fleet/SendRun.tsx SendPreview; server/modellab/fleet/send.py confirm"
+  },
+  "fleet.send.confirm_private": {
+   "kind": "setting",
+   "label": "Send this private data",
+   "short": "Your confirmation, for this one send, that a dataset marked private, or a tokeniser made from private writing, may leave this computer for that machine without encryption.",
+   "choices": [
+    [
+     "Ticked",
+     "The private data is sent with this send only. If the machine later loses it, it is not sent again without a new confirmation."
+    ],
+    [
+     "Not ticked",
+     "Nothing is sent; pressing send says the data is private."
+    ]
+   ],
+   "defaultValue": "Not ticked",
+   "defaultWhy": "The code records no reason for this default. Observed, not a reason: the confirmation is never remembered or filled in, so it is asked every time.",
+   "range": "Shown only when what would be sent is private. Refused without the tick (server/modellab/fleet/send.py confirm, private_dataset). A send whose machine loses private data stops (fleet_private_resend) rather than sending it again.",
+   "term": "Private dataset",
+   "notMeasured": "A confirmation, not an amount.",
+   "source": "web/src/features/fleet/SendRun.tsx SendPreview; server/modellab/fleet/send.py confirm, _failed"
+  },
+  "fleet.send.confirm": {
+   "kind": "action",
+   "label": "Send",
+   "does": "Confirms exactly what is listed. The data, the tokeniser and the run then leave one step at a time, each taken by this page while it is open and in view, every 2 seconds.",
+   "undo": "Abandon this send stops it before the run is queued; what already reached the machine stays there. A queued run is stopped from its page.",
+   "connectsOut": "Yes: the chosen machine's address, one request for each step, only while this page is open and in view.",
+   "source": "web/src/features/fleet/SendRun.tsx SendPreview, SendProgress; server/modellab/fleet/send.py confirm, advance"
+  },
+  "fleet.send.cancel": {
+   "kind": "action",
+   "label": "Cancel",
+   "does": "Drops this list and the dataset export made here for it. Nothing was sent.",
+   "undo": "See what would be sent again.",
+   "connectsOut": false,
+   "source": "web/src/features/fleet/SendRun.tsx SendPreview; server/modellab/fleet/send.py abandon"
+  },
+  "fleet.send.abandon": {
+   "kind": "action",
+   "label": "Abandon this send",
+   "does": "Ends a send that has not queued the run, and removes its export here. Whatever already reached the machine stays there.",
+   "undo": "Not undone: look at what would be sent again for a new send.",
+   "connectsOut": false,
+   "source": "web/src/features/fleet/SendRun.tsx SendProgress, EarlierSends; server/modellab/fleet/send.py abandon"
+  },
+  "fleet.send.continue": {
+   "kind": "action",
+   "label": "Continue",
+   "does": "Takes a send that stopped part-way one step further now, then every 2 seconds while this page is open and in view.",
+   "undo": "Abandon this send.",
+   "connectsOut": "Yes: the send's machine, one request for each step.",
+   "source": "web/src/features/fleet/SendRun.tsx SendProgress, EarlierSends; server/modellab/fleet/send.py advance"
+  },
+  "fleet.send.look_again": {
+   "kind": "action",
+   "label": "Look again",
+   "does": "Asks the machine again which of this run's data it holds and lists what would leave now, for a new send.",
+   "undo": "Cancel drops the new list.",
+   "connectsOut": "Yes: the machine's address, for hello and have.",
+   "source": "web/src/features/fleet/SendRun.tsx LookAgain; server/modellab/fleet/send.py preview"
+  },
+  "fleet.remote.fetch": {
+   "kind": "action",
+   "label": "Fetch the latest now",
+   "does": "Asks the machine once for the run's state and any rows newer than the copy, and adds them to the copy here. While the run is unsettled this page also asks every 2 seconds, and only while it is open and in view.",
+   "undo": "Nothing to undo: rows fetched stay in the copy until you forget it.",
+   "connectsOut": "Yes: the run's machine, one signed request for the state and one for each page of new rows.",
+   "source": "web/src/features/fleet/RemoteRun.tsx RemoteRun; server/modellab/fleet/remote_runs.py follow"
+  },
+  "fleet.remote.stop_ask": {
+   "kind": "action",
+   "label": "Stop",
+   "does": "Asks whether to stop the run on its machine. Nothing is sent until you confirm.",
+   "undo": "Keep it running closes the question.",
+   "connectsOut": false,
+   "source": "web/src/features/fleet/RemoteRun.tsx StopRun"
+  },
+  "fleet.remote.stop": {
+   "kind": "action",
+   "label": "Stop the run there",
+   "does": "Asks the machine to stop the run with its own Stop: a running run ends after the update it is on and saves a checkpoint unless that step is saved; a queued run leaves the queue. The page then says what the machine answered, or that it could not be reached.",
+   "undo": "Not from this lab: a copy cannot continue a run. The run's own lab can continue it from its checkpoint.",
+   "connectsOut": "Yes: the run's machine, one signed request.",
+   "source": "web/src/features/fleet/RemoteRun.tsx StopRun; server/modellab/fleet/remote_runs.py stop; server/modellab/fleet/peer_run_routes.py stop"
+  },
+  "fleet.remote.forget_ask": {
+   "kind": "action",
+   "label": "Forget this copy",
+   "does": "Lists what forgetting the copy would delete here: the record of the send and the rows fetched. Nothing is deleted yet.",
+   "undo": "Cancel closes the list.",
+   "connectsOut": false,
+   "source": "web/src/features/fleet/RemoteRun.tsx RemoteRun; server/modellab/deletion_fleet_kinds.py _remote_listing, _remote_lock"
+  },
+  "fleet.remote.forget": {
+   "kind": "action",
+   "label": "Forget the copy",
+   "does": "Deletes this lab's copy of the run as listed. The run on the machine is not stopped and nothing there changes.",
+   "undo": "Not undone. The run's own record stays on its machine.",
+   "connectsOut": false,
+   "source": "web/src/features/fleet/RemoteRun.tsx RemoteRun; server/modellab/deletion_fleet_kinds.py _remote_listing, _remote_lock"
+  }
+ }
+}

@@ -12,6 +12,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../docs/superpowers/handoff/2026-12-01-knowledge-base/task-4-provider-report.md",
   "../../../../docs/superpowers/handoff/2026-12-01-knowledge-base/RESUME.md",
   "../../../../docs/superpowers/specs/2026-11-28-model-lab-design.md",
+  "../../../../server/modellab/fleet/{protocol,peer_auth,send,compare}.py",
   "../../../../examples/data_tools/spark/process.py",
   "../../../../examples/data_tools/delta/lesson.py",
   "../../../../examples/data_tools/mlflow/{record.py,serve.py}",

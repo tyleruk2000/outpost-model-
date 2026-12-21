@@ -7,6 +7,7 @@
 
 import type { MeasuredCheck, RunConfig, RunInfo, RunLossEval, RunLosses, TrainedOn } from "../../api/types";
 import type { ChartSeries } from "../../components/LineChart";
+import { shown } from "../fleet/MachineCard";
 import { shortId } from "./queries";
 
 // ---------------------------------------------------------------- settings
@@ -177,7 +178,13 @@ export function trainedOnDiff(runs: RunInfo[]): { rows: TrainedOnRow[]; warnings
   return { rows, warnings };
 }
 
-/** The native trainer repeats its sampled windows when these exact inputs and settings agree. */
+/**
+ * The native trainer repeats its sampled windows when these exact inputs and settings
+ * agree: the recorded text of both splits (`text_sha256.train` and `.validation`, as
+ * `datasets/provenance.py trained_on` records them), the tokeniser, the seed, the batch,
+ * the context, the mask and how windows are drawn (`sampling`; "random" when a record
+ * predates it, as the server reads it).
+ */
 export function matchedLossWindows(runs: RunInfo[]): boolean {
   const digest = /^[a-f0-9]{64}$/;
   function population(run: RunInfo) {
@@ -185,10 +192,10 @@ export function matchedLossWindows(runs: RunInfo[]): boolean {
     const { seed, batch_size, block_size, use_causal_mask } = run.config;
     if (run.kind !== "gpt" || !record || !digest.test(record.dataset_fingerprint) ||
         !digest.test(record.tokeniser_sha256) || !digest.test(record.text_sha256?.train ?? "") ||
-        !digest.test(record.text_sha256?.val ?? "") ||
+        !digest.test(record.text_sha256?.validation ?? "") ||
         ![seed, batch_size, block_size].every(value => typeof value === "number" && Number.isSafeInteger(value))) return null;
     return JSON.stringify([record.dataset_fingerprint, record.tokeniser_sha256, record.text_sha256.train,
-      record.text_sha256.val, seed, batch_size, block_size, use_causal_mask !== false]);
+      record.text_sha256.validation, seed, batch_size, block_size, use_causal_mask !== false, record.sampling ?? "random"]);
   }
   const known = runs.map(population);
   return known[0] !== null && known.every(value => value === known[0]);
@@ -302,5 +309,278 @@ export function checkHolds(
       return Math.abs(v - b) < value;
     default:
       return null;
+  }
+}
+
+// ---------------------------------------------------------------- runs on other machines
+
+/** The most runs compared at once (`server/modellab/fleet/compare.py MAX_RUNS`). */
+export const MAX_COMPARED = 8;
+
+/** One id of `?ids=`: a run made here, or `m:<machine>:<run>` for a copy of a run sent to a machine. */
+export interface CompareEntry {
+  key: string;
+  machine: string | null;
+  run: string;
+}
+
+const LOCAL_ID = /^[0-9a-f]{12}$/;
+const REMOTE_ID = /^m:([0-9a-f]{32}):([0-9a-f]{12})$/;
+
+/**
+ * The ids in the address, each once, in order, each in full: a run id of 12
+ * characters 0 to 9 and a to f, or `m:<32 of them>:<12 of them>`. Spaces around an id
+ * and empty places are ignored, as before. Anything else, or more than
+ * `MAX_COMPARED` when one is a run on a machine (the server's limit; a comparison of
+ * runs made here has never had one), is refused with words that say why; fewer than
+ * two is not an error (the page asks for more).
+ */
+export function parseCompareIds(value: string | null): { entries: CompareEntry[]; error: string | null } {
+  const parts = (value ?? "").split(",").map((part) => part.trim()).filter(Boolean);
+  const entries: CompareEntry[] = [];
+  for (const part of parts) {
+    const remote = REMOTE_ID.exec(part);
+    if (!LOCAL_ID.test(part) && !remote) {
+      return { entries: [], error: "The address names something that is not a run: each must be a run id of 12 characters 0 to 9 and a to f, or m:<machine>:<run> for a run sent to a machine." };
+    }
+    if (!entries.some((entry) => entry.key === part)) {
+      entries.push(remote ? { key: part, machine: remote[1] as string, run: remote[2] as string } : { key: part, machine: null, run: part });
+    }
+  }
+  if (entries.length > MAX_COMPARED && entries.some((entry) => entry.machine !== null)) return { entries: [], error: `The address names ${entries.length} runs; at most ${MAX_COMPARED} are compared at once.` };
+  return { entries, error: null };
+}
+
+/** `GET /api/fleet/compare`: one run as the comparison read it (`fleet/compare.py _run_view`). */
+export interface ComparedRun {
+  key: string;
+  where: "here" | "machine";
+  run_id: string;
+  kind: string;
+  status: string | null;
+  step: number | null;
+  total_steps: number | null;
+  /** For a run on a machine: which, its name here, and when it was last heard from and asked. */
+  machine: { id: string; name: string; removed: boolean; heard_at: number | null; checked_at: number | null; lab_version_now: string | null } | null;
+  settings: Record<string, string | number | boolean | null>;
+  environment: { lab_version: string | null; torch_version: string | null; python_version: string | null; operating_system: string | null; machine: string | null; recorded_at: string | null; devices: string[]; threads: number | null } | null;
+  summary: { peak_rss_bytes: number | null; peak_gpu_bytes: number | null; mean_tokens_per_s: number | null; duration_s: number | null; device: string | null } | null;
+  device: string | null;
+  final_val_loss: number | null;
+  rows: { steps: number; evals: number; set_aside: number; complete: boolean; damaged: boolean; capped: boolean; diverged: boolean };
+  measures: { mean_tokens_per_s: number | null; median_tokens_per_s_after_warmup: number | null; steps_after_warmup: number; step_time_to_target: number | null; target_reached_at_step: number | null };
+  /** A copy's evaluations for the chart and samples; null for a run made here (it has its own `/losses`). */
+  evals: RunLossEval[] | null;
+  evals_thinned: boolean;
+  tokens_per_step: number | null;
+}
+
+/** How `run` compares with `against` at the steps both recorded. */
+export interface LossMatch {
+  run: string;
+  against: string;
+  steps_compared: number;
+  evals_compared: number;
+  identical: boolean;
+  first_difference: { step: number; what: "training batch" | "validation"; values: [number, number]; difference: number } | null;
+  largest_difference: number | null;
+  differing: number;
+}
+
+export interface CompareReason {
+  code: string;
+  run: string | null;
+}
+
+/** `GET /api/fleet/compare`. */
+export interface FleetComparison {
+  runs: ComparedRun[];
+  warmup_steps: number;
+  target: { value: number | null; default: number | null; chosen: boolean };
+  like_for_like: { settings_checked: string[]; settings_differ: string[]; same_settings: boolean; same_data: boolean | null };
+  losses: LossMatch[];
+  versions: { state: "same" | "differ" | "unknown"; values: (string | null)[] };
+  devices: { values: (string | null)[]; same_kind: boolean | null };
+  reasons: CompareReason[];
+}
+
+// Reading the answer. The server checked every value it read from a copy; the page
+// checks again before any arithmetic or chart, so a value that is not what it should be
+// is shown as unknown and never reaches a sum, a scale or the DOM as anything but text.
+
+type Raw = Record<string, unknown>;
+
+const object = (value: unknown): Raw | null => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Raw) : null);
+const finite = (value: unknown, low = Number.NEGATIVE_INFINITY, high = Number.POSITIVE_INFINITY): number | null =>
+  typeof value === "number" && Number.isFinite(value) && value >= low && value <= high ? value : null;
+const whole = (value: unknown): number | null => (typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null);
+const flag = (value: unknown): boolean => value === true;
+/** Text from a machine: cleaned of control and direction characters and cut, as the Machines screen does. */
+const words = (value: unknown, limit: number): string | null => shown(value, limit);
+const ids = (value: unknown, pattern: RegExp): string | null => (typeof value === "string" && pattern.test(value) ? value : null);
+
+function readEval(value: unknown): RunLossEval | null {
+  const row = object(value);
+  if (!row) return null;
+  const step = whole(row.step);
+  const train = finite(row.train_loss, 0, 1e6);
+  const val = finite(row.val_loss, 0, 1e6);
+  if (step === null || train === null || val === null) return null;
+  // A sample is model output and keeps its line breaks; it is only ever React text.
+  return { step, train_loss: train, val_loss: val, sample: typeof row.sample === "string" ? row.sample.slice(0, 4000) : "" };
+}
+
+function readRun(value: unknown): ComparedRun | null {
+  const run = object(value);
+  if (!run) return null;
+  const key = typeof run.key === "string" && (LOCAL_ID.test(run.key) || REMOTE_ID.test(run.key)) ? run.key : null;
+  const runId = ids(run.run_id, LOCAL_ID);
+  if (key === null || runId === null) return null;
+  const machine = object(run.machine);
+  const environment = object(run.environment);
+  const summary = object(run.summary);
+  const rows = object(run.rows) ?? {};
+  const measures = object(run.measures) ?? {};
+  const settings: ComparedRun["settings"] = {};
+  for (const [name, setting] of Object.entries(object(run.settings) ?? {}).slice(0, 64)) {
+    if (!/^[a-z_]{1,64}$/.test(name)) continue;
+    if (typeof setting === "string") settings[name] = setting.slice(0, 4000);
+    else if (typeof setting === "boolean" || setting === null || finite(setting) !== null) settings[name] = setting as number | boolean | null;
+  }
+  const evals = Array.isArray(run.evals) ? run.evals.slice(0, 2000).map(readEval).filter((row): row is RunLossEval => row !== null) : null;
+  return {
+    key, where: run.where === "machine" && machine ? "machine" : "here", run_id: runId,
+    kind: words(run.kind, 40) ?? "unknown", status: words(run.status, 20), step: whole(run.step), total_steps: whole(run.total_steps),
+    machine: machine ? {
+      id: ids(machine.id, /^[0-9a-f]{32}$/) ?? "", name: words(machine.name, 80) ?? "a machine", removed: flag(machine.removed),
+      heard_at: whole(machine.heard_at), checked_at: whole(machine.checked_at), lab_version_now: words(machine.lab_version_now, 80),
+    } : null,
+    settings,
+    environment: environment ? {
+      lab_version: words(environment.lab_version, 80), torch_version: words(environment.torch_version, 80),
+      python_version: words(environment.python_version, 80), operating_system: words(environment.operating_system, 200),
+      machine: words(environment.machine, 80), recorded_at: words(environment.recorded_at, 40),
+      devices: Array.isArray(environment.devices) ? environment.devices.slice(0, 16).map((device) => words(device, 16)).filter((device): device is string => device !== null) : [],
+      threads: whole(environment.threads),
+    } : null,
+    summary: summary ? {
+      peak_rss_bytes: whole(summary.peak_rss_bytes), peak_gpu_bytes: whole(summary.peak_gpu_bytes),
+      mean_tokens_per_s: finite(summary.mean_tokens_per_s, 0), duration_s: finite(summary.duration_s, 0), device: words(summary.device, 16),
+    } : null,
+    device: words(run.device, 16),
+    final_val_loss: finite(run.final_val_loss, 0, 1e6),
+    rows: {
+      steps: whole(rows.steps) ?? 0, evals: whole(rows.evals) ?? 0, set_aside: whole(rows.set_aside) ?? 0, complete: flag(rows.complete),
+      damaged: flag(rows.damaged), capped: flag(rows.capped), diverged: flag(rows.diverged),
+    },
+    measures: {
+      mean_tokens_per_s: finite(measures.mean_tokens_per_s, 0, 1e12), median_tokens_per_s_after_warmup: finite(measures.median_tokens_per_s_after_warmup, 0, 1e12),
+      steps_after_warmup: whole(measures.steps_after_warmup) ?? 0, step_time_to_target: finite(measures.step_time_to_target, 0, 1e15),
+      target_reached_at_step: whole(measures.target_reached_at_step),
+    },
+    evals, evals_thinned: flag(run.evals_thinned), tokens_per_step: whole(run.tokens_per_step),
+  };
+}
+
+function readMatch(value: unknown): LossMatch | null {
+  const match = object(value);
+  if (!match || typeof match.run !== "string" || typeof match.against !== "string") return null;
+  const first = object(match.first_difference);
+  const values = Array.isArray(first?.values) ? first.values.map((one) => finite(one)) : [];
+  const step = whole(first?.step);
+  const difference = finite(first?.difference, 0);
+  const firstDifference = first && step !== null && difference !== null && values.length === 2 && values.every((one) => one !== null)
+    ? { step, what: first.what === "validation" ? "validation" as const : "training batch" as const, values: values as [number, number], difference }
+    : null;
+  return {
+    run: match.run, against: match.against, steps_compared: whole(match.steps_compared) ?? 0, evals_compared: whole(match.evals_compared) ?? 0,
+    identical: flag(match.identical) && firstDifference === null, first_difference: firstDifference,
+    largest_difference: finite(match.largest_difference, 0), differing: whole(match.differing) ?? 0,
+  };
+}
+
+/** The comparison as the page uses it, every value checked; null if it is not one. */
+export function readComparison(value: unknown): FleetComparison | null {
+  const answer = object(value);
+  if (!answer || !Array.isArray(answer.runs)) return null;
+  const runs = answer.runs.slice(0, MAX_COMPARED).map(readRun);
+  if (runs.length < 1 || runs.some((run) => run === null)) return null;
+  const target = object(answer.target) ?? {};
+  const like = object(answer.like_for_like) ?? {};
+  const names = (list: unknown) => (Array.isArray(list) ? list.filter((name): name is string => typeof name === "string" && /^[a-z_]{1,64}$/.test(name)) : []);
+  const versions = object(answer.versions) ?? {};
+  const devices = object(answer.devices) ?? {};
+  const state = versions.state === "same" || versions.state === "differ" ? versions.state : "unknown";
+  return {
+    runs: runs as ComparedRun[],
+    warmup_steps: whole(answer.warmup_steps) ?? 10,
+    target: { value: finite(target.value, 0, 1e6), default: finite(target.default, 0, 1e6), chosen: flag(target.chosen) },
+    like_for_like: {
+      settings_checked: names(like.settings_checked), settings_differ: names(like.settings_differ),
+      same_settings: flag(like.same_settings), same_data: like.same_data === true ? true : like.same_data === false ? false : null,
+    },
+    losses: Array.isArray(answer.losses) ? answer.losses.slice(0, MAX_COMPARED).map(readMatch).filter((match): match is LossMatch => match !== null) : [],
+    versions: { state, values: Array.isArray(versions.values) ? versions.values.slice(0, MAX_COMPARED).map((one) => words(one, 80)) : [] },
+    devices: {
+      values: Array.isArray(devices.values) ? devices.values.slice(0, MAX_COMPARED).map((one) => words(one, 16)) : [],
+      same_kind: devices.same_kind === true ? true : devices.same_kind === false ? false : null,
+    },
+    reasons: Array.isArray(answer.reasons)
+      ? answer.reasons.slice(0, 200).flatMap((reason) => {
+        const found = object(reason);
+        return found && typeof found.code === "string" && /^[a-z_]{1,40}$/.test(found.code)
+          ? [{ code: found.code, run: typeof found.run === "string" ? found.run : null }] : [];
+      })
+      : [],
+  };
+}
+
+/** How a compared run is named on the page: its short id, and the machine's name for a run on one. */
+export function comparedLabel(run: ComparedRun): string {
+  return run.machine ? `${run.machine.name} · ${shortId(run.run_id)}` : shortId(run.run_id);
+}
+
+/** Where a compared run's own page is: the remote run page for a run on a machine. */
+export function comparedHref(run: ComparedRun, anchor = ""): string {
+  return run.machine ? `/machines/${run.machine.id}/runs/${run.run_id}` : `/runs/${run.run_id}${anchor}`;
+}
+
+/**
+ * Why a comparison of speed or loss is not meaningful yet, in words about the run named.
+ * `label` names the run; `machine` its machine, for a run on one.
+ */
+export function reasonWords(code: string, label: string, machine: string | null, settingsDiffer: string[] = []): string {
+  const where = machine ? ` (as last fetched from ${machine})` : "";
+  switch (code) {
+    case "not_gpt":
+      return `${label} is not a GPT run, and only GPT runs record the step times and environment this comparison needs.`;
+    case "not_heard":
+      return `Nothing has been fetched yet about ${label} from ${machine ?? "its machine"}. Open its page to fetch its rows.`;
+    case "still_training":
+      return `${label} was still training or waiting${where}, so its numbers will change.${machine ? " Open its page to fetch the rest." : ""}`;
+    case "run_failed":
+      return `${label} did not finish${where}: it failed or was interrupted, so its numbers cover only part of the run.`;
+    case "copy_damaged":
+      return `Part of the copy of ${label} kept here could not be read, so the rows after it were left out.`;
+    case "copy_capped":
+      return `The copy of ${label} is full (a copy keeps at most 200,000 rows of each kind). The rest stays on ${machine ?? "its machine"}.`;
+    case "copy_diverged":
+      return `${machine ?? "The machine"} rewrote some of ${label}'s rows (the run was carried on there), so the copy will be fetched again from the start when its page is opened.`;
+    case "rows_set_aside":
+      return `Some of ${label}'s rows held a value that is not a usable number, or repeated a step, and were set aside.`;
+    case "steps_missing":
+      return `${label} has no row for some of its steps${where}, so sums over its steps would come out too small.`;
+    case "data_unrecorded":
+      return `${label} has no record of exactly which text and tokeniser it trained on${where}.`;
+    case "environment_missing":
+      return `${label} has no record of the lab and PyTorch versions and threads it was queued with${where}.`;
+    case "hardware_missing":
+      return `${label} has no hardware summary${where} (it is written when a run ends), so its peak memory is unknown.`;
+    case "different_settings":
+      return `The runs were trained with different settings (${settingsDiffer.join(", ") || "see below"}), so their speed and losses differ for that reason too.`;
+    case "different_data":
+      return "The runs trained on different text or with a different tokeniser, so their losses are not measured on the same thing.";
+    default:
+      return `${label}: ${code.replace(/_/g, " ")}.`;
   }
 }

@@ -149,17 +149,19 @@ def _info(directory, dataset_id):
     return info, (found.st_dev, found.st_ino)
 
 
-@router.post("/api/datasets/{dataset_id}/export")
-def export_dataset(dataset_id: str, options: ExportRequest, request: Request):
-    """Build the local export in a resource-limited child, with the original splits."""
-    directory = dataset_dir(request.app.state.data_dir, dataset_id)
+def _approved(directory, dataset_id):
     try:
-        info, identity = _info(directory, dataset_id)
+        return _info(directory, dataset_id)
     except (OSError, KeyError, ValueError, TypeError, RecursionError) as error:
         raise LabError("dataset_unreadable", "The dataset manifest cannot be read safely.", "Check its files or build it again.") from error
-    if info.private and not options.confirm_private:
-        raise LabError("private_dataset", f"Dataset {info.name!r} is private. Exporting it includes its original writing.",
-                       "Confirm that you want to export this private dataset.", 409)
+
+
+def _private(info):
+    return LabError("private_dataset", f"Dataset {info.name!r} is private. Exporting it includes its original writing.",
+                    "Confirm that you want to export this private dataset.", 409)
+
+
+def _checker(directory, dataset_id, info, identity):
     def check_dataset():
         # The worker only exports the approved manifest. If a legacy tool or a
         # hand edit changes the private mark before release, its card no longer
@@ -172,6 +174,60 @@ def export_dataset(dataset_id: str, options: ExportRequest, request: Request):
         if current_id != identity or current.private != info.private:
             raise LabError("dataset_changed", f"The identity or private mark of dataset {info.name!r} changed during export.",
                            "Check its private mark and export the current dataset again.", 409)
+    return check_dataset
+
+
+def _write(data_dir, directory, info, identity, output, *, zipped):
+    """Run the export child into the empty folder `output`; the disk reserve it kept."""
+    service = downloads.available(data_dir)
+    reserve = service.reserve() if service else downloads.DISK_RESERVE_BYTES
+    chars = info.train_chars + info.val_chars
+    if chars > 2 * max_dataset_bytes():
+        raise LabError("dataset_unreadable", "The dataset has an invalid recorded size.", "Check its manifest.")
+    # Plain text plus JSON lines and Parquet, then the zip or final copy.
+    # Recheck the staging disk during the child and the destination as we copy.
+    with Folder.at(output) as stage:
+        _room(stage, chars * (4 if zipped else 3), reserve)
+    builds._read_in_child(
+        [{"file": str(directory / "info.json")}], output, lambda: False, lambda *_: None, read=write_export,
+        data_dir=data_dir, disk_path=output, estimated_bytes=chars,
+        options={"dataset": str(directory), "info": asdict(info), "identity": identity, "zipped": zipped},
+    )
+    return reserve
+
+
+def export_to_outbox(data_dir: Path, dataset_id: str, folder: Path, *, confirm_private: bool) -> Path:
+    """For the fleet only (`fleet/send.py`): the dataset's export ZIP, made by the same
+    export child as `POST /api/datasets/{id}/export`, in `folder`, an empty folder the
+    caller made private (0700) inside the data folder (`fleet/outbox/<request id>/`).
+
+    Returns `folder/dataset.zip`, permissions 0600; the unzipped copy the child also
+    writes is removed. A private dataset needs `confirm_private`, as the browser's export
+    does. Nothing here connects anywhere; the caller removes the folder when it is done.
+    """
+    directory = dataset_dir(data_dir, dataset_id)
+    info, identity = _approved(directory, dataset_id)
+    if info.private and not confirm_private:
+        raise _private(info)
+    check_dataset = _checker(directory, dataset_id, info, identity)
+    _write(data_dir, directory, info, identity, folder, zipped=True)
+    check_dataset()
+    with Folder.anchored(Path(folder)) as out:
+        out.remove_folder("export")
+        out.unlink("result.json")
+        with out.open("dataset.zip", "rb") as archive:
+            os.fchmod(archive.fileno(), 0o600)
+    return Path(folder) / "dataset.zip"
+
+
+@router.post("/api/datasets/{dataset_id}/export")
+def export_dataset(dataset_id: str, options: ExportRequest, request: Request):
+    """Build the local export in a resource-limited child, with the original splits."""
+    directory = dataset_dir(request.app.state.data_dir, dataset_id)
+    info, identity = _approved(directory, dataset_id)
+    if info.private and not options.confirm_private:
+        raise _private(info)
+    check_dataset = _checker(directory, dataset_id, info, identity)
 
     with ExitStack() as stack:
         dest = Path(options.folder) if options.folder is not None else None
@@ -197,20 +253,7 @@ def export_dataset(dataset_id: str, options: ExportRequest, request: Request):
         temporary = tempfile.TemporaryDirectory(prefix="modellab-export-")
         try:
             output = Path(temporary.name)
-            service = downloads.available(request.app.state.data_dir)
-            reserve = service.reserve() if service else downloads.DISK_RESERVE_BYTES
-            chars = info.train_chars + info.val_chars
-            if chars > 2 * max_dataset_bytes():
-                raise LabError("dataset_unreadable", "The dataset has an invalid recorded size.", "Check its manifest.")
-            # Plain text plus JSON lines and Parquet, then the zip or final copy.
-            # Recheck the staging disk during the child and the destination as we copy.
-            with Folder.at(output) as stage:
-                _room(stage, chars * (4 if dest is None else 3), reserve)
-            builds._read_in_child(
-                [{"file": str(directory / "info.json")}], output, lambda: False, lambda *_: None, read=write_export,
-                data_dir=request.app.state.data_dir, disk_path=output, estimated_bytes=chars,
-                options={"dataset": str(directory), "info": asdict(info), "identity": identity, "zipped": dest is None},
-            )
+            reserve = _write(request.app.state.data_dir, directory, info, identity, output, zipped=dest is None)
             check_dataset()
             if dest is None:
                 return _Download(temporary, dataset_id)

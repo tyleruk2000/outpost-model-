@@ -55,6 +55,43 @@ The lab accepts a browser request only from a page at the address the request wa
 
 A local forwarding service can make remote traffic appear to come from the lab computer itself. Keep such a service private and authenticated. The lab uses the address of the actual connection for its local exemption.
 
+## Let another lab send this computer runs (fleet access)
+
+Another lab, the control lab, can send this lab GPT runs to train if this lab is started
+with fleet access on. [A fleet of machines](concepts/a-fleet-of-machines.md) walks through
+it, with what crosses the network and what it protects.
+
+1. Start the lab with `MODELLAB_FLEET_PEER=1`. With network mode, other computers on the
+   network can reach it:
+
+   ```sh
+   MODELLAB_NETWORK=1 MODELLAB_ROOTS="$HOME/lab-texts" MODELLAB_FLEET_PEER=1 scripts/start.sh
+   ```
+
+   Without network mode, `MODELLAB_FLEET_PEER=1 scripts/start.sh` answers only on this
+   computer, and the control lab reaches it through an SSH tunnel (step 3).
+2. The terminal says where the fleet key is and the command that reads it, such as
+   `cat /home/me/modellab/data/fleet-key`, and the key's short id. It never prints
+   the key. Run that command on this computer and type the key into the control lab's
+   **Machines → Add a machine**. Type it on the control lab's own computer, or reach the
+   control lab through an SSH tunnel: a page reached over plain HTTP from another computer
+   sends what you type across the network readable.
+3. The messages between the two labs are signed with the key but not encrypted: anyone who
+   can see the traffic can read the data and settings sent and the results that come back.
+   To encrypt them, run on the control lab's computer, with your SSH login on this one:
+
+   ```sh
+   ssh -N -L 127.0.0.1:18421:127.0.0.1:8321 name@lab-machine
+   ```
+
+   and add the machine there as `http://127.0.0.1:18421`.
+
+A copy of this data folder (a cloned card, a backup restored into a second container)
+holds the same `fleet-machine-id`, `fleet-key` and `fleet` folder, so it would act as the
+same machine and the same control lab. Delete all three in the copy before its first start.
+To cut off every control lab that has the key, stop the lab, delete `fleet-key` and start
+it again; it makes a new key.
+
 ## Choose whether this deployment requires an access token
 
 `MODELLAB_REQUIRE_ACCESS_TOKEN` defaults to `1`: network connections need the

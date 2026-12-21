@@ -47,6 +47,7 @@ import { timelinePath } from "./Timeline";
 import { TrainingLessonResult } from "./TrainingLessonResult";
 import { isTrainingLesson } from "./trainingLessonModel";
 import { savedSteps } from "../explore/state";
+import { SendRun } from "../fleet/SendRun";
 
 /** The teaching topics of the run view, in the order of the sections they explain. */
 const TOPICS: ExplainTopic[] = ["loss", "learning_rate", "training_loop", "gradients", "checkpoints", "hardware", "bottlenecks"];
@@ -339,6 +340,7 @@ export function RunView() {
         />
         {encoder && <a className="run-section__explain-link" href="#explain-encoder-checkpoints">What a saved encoder update holds</a>}
       </RunSection>
+      {info.kind === "gpt" && <SendRun runId={info.id} />}
       <RunSection title="Delete">
         <h2 className="section__title">Delete</h2>
         <DeleteRun run={info} />

@@ -16,13 +16,25 @@ export type Route = { status?: number; body?: unknown; text?: string; headers?: 
 /** A route answers with a `Route`, a `Response`, or a promise of either (one that never settles stands for a slow server). */
 export type Routes = Record<string, Route | ((init: RequestInit | undefined) => Route | Response | Promise<Route | Response>)>;
 
+/**
+ * Lists a lab with no machine and nothing sent answers, read by the Runs screen and a
+ * run's page without contacting any machine: every fake answers them unless a test
+ * gives its own, so a screen that reads them looks as it did before fleet sending.
+ */
+const NOTHING_SENT: Record<string, Route> = {
+  "/api/fleet/runs": { body: [] },
+  "/api/fleet/sends": { body: [] },
+  "/api/fleet/machines": { body: [] },
+};
+
 /** Replace `fetch` with one that answers `"METHOD /path"` (or `"/path"` for GET) from `routes`. */
 export function fakeFetch(routes: Routes) {
   const mock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const path = url.replace(/^https?:\/\/[^/]+/, "");
     const method = (init?.method ?? "GET").toUpperCase();
-    const found = routes[`${method} ${path}`] ?? (method === "GET" ? routes[path] ?? (path === "/api/limits" ? { body: LIMITS } : undefined) : undefined);
+    const found = routes[`${method} ${path}`] ?? (method === "GET"
+      ? routes[path] ?? (path === "/api/limits" ? { body: LIMITS } : NOTHING_SENT[path]) : undefined);
     if (found === undefined) {
       return jsonResponse(404, { error: { code: "not_in_test", message: `No fake for ${method} ${path}`, hint: null } });
     }

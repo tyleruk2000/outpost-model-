@@ -51,6 +51,7 @@
       "docs/concepts/classic-models.md",
       "docs/concepts/model-tree.md",
       "docs/concepts/gpu-infrastructure.md",
+      "docs/concepts/a-fleet-of-machines.md",
       "docs/concepts/one-training-format.md"
     ]
   },

@@ -64,6 +64,7 @@ COLLECTIONS = {
     "hub-models": "Use a model from the Hub: the downloaded CLIPSeg model files and the example picture",
     "hub-lesson": "Use a model from the Hub: the latest run's picture, phrases and results",
     "downloads": "Downloads, partial files, history and download settings",
+    "fleet": "Machines added to this lab with their keys, copies of results fetched from them, and records of runs other control labs sent here",
     "settings.json": "Lab settings, including storage location connections, the archive connection and chat API switch",
 }
 # Some workers remove their task-register entry before their last write. Keep this
