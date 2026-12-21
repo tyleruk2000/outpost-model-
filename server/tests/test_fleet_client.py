@@ -292,6 +292,23 @@ def test_a_protocol_header_in_other_digits_is_a_plain_state(value, claimed):
     assert error.detail["machine_protocol"] == claimed and error.detail["verified"] is False
 
 
+@pytest.mark.parametrize(
+    "headers", [{"content-type": "text/html"}, {"content-type": "text/html", "content-encoding": "gzip"}])
+def test_an_unsigned_large_or_encoded_page_is_not_a_lab(headers):
+    # A web server at a mistyped port: no fleet header, so "not a Model lab", never
+    # "check that both labs run the same version".
+    import gzip
+
+    page = b"<html>" + b"x" * (32 * 1024) + b"</html>"
+    if "content-encoding" in headers:
+        page = gzip.compress(page)
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, content=page, headers=headers))
+    fleet = FleetClient(Address("127.0.0.1", 18421), KEY, CONTROLLER, machine=None, own_port=OWN_PORT,
+                        transport=transport)
+    error = error_of(lambda: fleet.hello("Laptop"))
+    assert error.code == "fleet_not_a_lab" and error.detail == {"status": 200}
+
+
 def test_protocol_mismatch_is_marked_as_the_machines_unverified_claim(fake):
     fake.mode = "protocol_2"
     error = error_of(make_client(fake).status)

@@ -562,7 +562,16 @@ class FleetClient:
                 with client.stream(method, url, headers=headers, content=content) as response:
                     status = response.status_code
                     answer_headers = response.headers
-                    raw = _read(response, cap, deadline)
+                    try:
+                        raw = _read(response, cap, deadline)
+                    except FleetError as error:
+                        # Too large or encoded, and carrying no signed answer header:
+                        # something other than a lab answered, which is all it shows.
+                        if error.code in {"fleet_answer_too_large", "fleet_answer_invalid"} and not any(
+                            answer_headers.get_list(name) for name in _SIGNED_ANSWER_HEADERS
+                        ):
+                            raise _not_a_lab(status) from None
+                        raise
             except FleetError:
                 raise
             except (httpcore.TimeoutException, httpcore.NetworkError, httpcore.ProtocolError,
