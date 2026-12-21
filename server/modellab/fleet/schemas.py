@@ -565,8 +565,8 @@ _TYPED_NUMBERS = frozenset({
 _TYPED_COUNTS = frozenset({
     "input_tokens", "rss_bytes", "system_free_bytes", "system_total_bytes", "disk_free_bytes", "run_bytes",
     "threads", "torch_threads", "logical_cores", "physical_cores", "epoch", "start_step", "steps", "logical_bytes",
-    "session",
 })
+# `session` on hardware and phases rows is a hex id (a string), so it is not typed here.
 
 
 def _row_key(key: Any, field: str) -> str:

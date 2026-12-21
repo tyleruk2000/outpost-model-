@@ -755,6 +755,20 @@ def test_pages_refuse_rows_that_do_not_fit(row):
     invalid_field(lambda: schemas.metrics_page(_page([row]), after=0, run_id=RUN))
 
 
+def test_hardware_pages_read_rows_as_the_lab_writes_them():
+    # Shapes from hardware.HardwareSampler and training/timing.py: `session` is a hex
+    # string there, not a count.
+    hardware_row = {"type": "run.hardware", "run_id": RUN, "step": 12, "elapsed_s": 3.5, "session": "0123456789ab",
+                    "t": 1766232000.25, "cpu_percent": None, "threads": 9, "torch_threads": 4, "logical_cores": 8,
+                    "physical_cores": 4, "rss_bytes": 10**9, "system_free_bytes": 2 * 10**9,
+                    "system_total_bytes": 8 * 10**9, "gpu": None, "disk_free_bytes": 10**11, "run_bytes": 10**6}
+    phases_row = {"type": "run.phases", "run_id": RUN, "session": "0123456789abcdef0123456789abcdef", "start_step": 1,
+                  "step": 12, "steps": 12, "seconds": {"data": 0.1, "forward": 0.5}, "elapsed_s": 3.5, "device": "cpu",
+                  "location_name": None, "read_mode": "memory", "logical_bytes": 4096, "logical_mb_per_s": None}
+    page = schemas.hardware_page(_page([hardware_row, phases_row]), after=0, run_id=RUN)
+    assert [row["session"] for row in page.rows] == ["0123456789ab", "0123456789abcdef0123456789abcdef"]
+
+
 def test_pages_are_bounded_and_their_cursor_exact():
     row = {"type": "run.hardware", "step": 1}
     invalid_field(lambda: schemas.hardware_page(_page([row] * 2001), after=0, run_id=RUN))
