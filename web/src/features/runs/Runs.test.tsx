@@ -228,6 +228,24 @@ describe("Runs list", () => {
     await waitFor(() => expect(row).toHaveTextContent("Parts removed: No MLP"));
     expect(screen.getByRole("link", { name: RUN_ID }).closest("tr")).not.toHaveTextContent("Parts removed");
   });
+
+  it("marks a run another lab sent, by that lab's name, in the table and on a phone", async () => {
+    const match = Object.assign(new EventTarget(), { matches: false });
+    vi.stubGlobal("matchMedia", () => match);
+    const sent = run({ id: "fedcba987654", sent_by: { name: "Office lab" } });
+    fakeFetch(routes({ "/api/runs": { body: [run({ sent_by: null }), sent] } }));
+    renderAt("/runs");
+    const row = (await screen.findByRole("link", { name: "fedcba987654" })).closest("tr") as HTMLElement;
+    expect(row).toHaveTextContent("Sent by Office lab");
+    expect(screen.getByRole("link", { name: RUN_ID }).closest("tr")).not.toHaveTextContent("Sent by");
+    act(() => {
+      match.matches = true;
+      match.dispatchEvent(new Event("change"));
+    });
+    const item = screen.getByRole("link", { name: "fedcba987654" }).closest("li") as HTMLElement;
+    expect(item).toHaveTextContent("Sent by Office lab");
+    expect(screen.getByRole("link", { name: RUN_ID }).closest("li")).not.toHaveTextContent("Sent by");
+  });
 });
 
 describe("Run view", () => {
@@ -307,6 +325,21 @@ describe("Run view", () => {
     renderAt(`/runs/${RUN_ID}`);
     expect(await screen.findByText(/Built with parts removed: No causal mask, No layer norm/)).toBeInTheDocument();
     expect(screen.getAllByText("Practise this workflow in Terminal")).toHaveLength(1);
+  });
+
+  it("says which lab sent a run here, and that it can be stopped or deleted here", async () => {
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({ sent_by: { name: "Office lab" } }) } }));
+    renderAt(`/runs/${RUN_ID}`);
+    expect(await screen.findByText(/^Sent by Office lab\. It trains in this lab like any other run, and you can stop or delete it here\.$/))
+      .toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Stop" })).toBeEnabled();
+  });
+
+  it("says nothing of a sender for a run made here", async () => {
+    fakeFetch(routes());
+    renderAt(`/runs/${RUN_ID}`);
+    await screen.findByRole("button", { name: "Stop" });
+    expect(screen.queryByText(/Sent by/)).not.toBeInTheDocument();
   });
 
   it("says it is loading", () => {

@@ -763,6 +763,8 @@ def test_pages_keep_rows_checked_and_text_cleaned():
     assert page.next == 12
     assert page.rows[1]["sample"] == "line one\nline two[31m"
     assert page.rows[0]["layer_grad_norms"] == {"blocks.0.attn": 0.5}
+    spaced = {"type": "run.step", "step": 1, "layer_grad_norms": {"block 1": 0.5, "final layer norm": 0.25}}
+    assert list(schemas.metrics_page(_page([spaced]), after=0, run_id=RUN).rows) == [spaced]
 
 
 @pytest.mark.parametrize(
@@ -776,6 +778,14 @@ def test_pages_keep_rows_checked_and_text_cleaned():
         {"type": "run.step", "step": 1, "loss": "3.5"},
         {"type": "run.step", "step": 1, "input_tokens": 2.5},
         {"type": "run.step", "step": 1, "../x": 1},
+        # Spaces only as the lab writes them ("final layer norm"): never at an end or two
+        # together, so a key cannot pass for another ("loss " for "loss").
+        {"type": "run.step", "step": 1, "loss ": 1.0},
+        {"type": "run.step", "step": 1, " loss": 1.0},
+        {"type": "run.step", "step": 1, "layer_grad_norms": {"block  1": 0.5}},
+        {"type": "run.step", "step": 1, "layer_grad_norms": {" ": 0.5}},
+        {"type": "run.step", "step": 1, "layer_grad_norms": {"block\t1": 0.5}},
+        {"type": "run.step", "step": 1, "layer_grad_norms": {"block\u00a01": 0.5}},
         {"type": "run.step", "step": 1, "__proto__": {"polluted": 1}},
         {"type": "run.step", "step": 1, "phases": {"constructor": {"prototype": 1}}},
         {"type": "run.step", "step": 1, "deep": [[[[[[[[[[1]]]]]]]]]]},
