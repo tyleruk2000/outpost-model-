@@ -157,8 +157,15 @@ class FakeMachine:
     def route(self, method: str, path: str, query: str, body: bytes, controller: str) -> tuple[int, object]:
         parts = path[len(protocol.PEER_PREFIX):].split("/")
         args = protocol.parse_query(query)
-        payload = json.loads(body) if method == "POST" and body else None
+        try:
+            payload = json.loads(body) if method == "POST" and body else None
+        except ValueError:
+            return 422, _error("invalid_request", "The request was not valid.")
         if method == "POST" and parts == ["hello"]:
+            # As the real machine reads it: exactly {"controller_name": text}.
+            if type(payload) is not dict or payload.keys() != {"controller_name"} \
+                    or type(payload["controller_name"]) is not str:
+                return 422, _error("invalid_request", "The request was not valid.")
             return 200, self._hello()
         if method == "GET" and parts == ["status"]:
             queued = sum(1 for run in self.runs.values() if run["status"] == "queued")

@@ -75,6 +75,13 @@ VARIANTS = {
     "no_host": (lambda key: _replace(_request(key), b"host", None), (400, "bad_host")),
     "two_hosts": (lambda key: _add(_request(key), (b"host", HOST.encode())), (400, "bad_host")),
     "old_time": (lambda key: _request(key, time=1), (401, "fleet_clock")),
+    # Signed requests whose hello body is not {"controller_name": text} (security review of task 8).
+    "hello_not_json": (lambda key: _request(key, body=b"nope"), (422, "invalid_request")),
+    "hello_a_list": (lambda key: _request(key, body=b"[]"), (422, "invalid_request")),
+    "hello_empty_object": (lambda key: _request(key, body=b"{}"), (422, "invalid_request")),
+    "hello_name_not_text": (lambda key: _request(key, body=b'{"controller_name": 5}'), (422, "invalid_request")),
+    "hello_unknown_field": (lambda key: _request(key, body=b'{"controller_name": "L", "x": 1}'),
+                            (422, "invalid_request")),
     "body_differs_from_the_signed_one": (
         lambda key: (*_request(key)[:4], HELLO.replace(b"Laptop", b"Laptoq")), (400, "fleet_body_mismatch")),
 }
