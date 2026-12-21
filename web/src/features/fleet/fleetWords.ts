@@ -122,11 +122,15 @@ function quoted(path: string): string {
  * The words for `code` with its `fields`. `machineName` labels a machine's own words;
  * `dataDir` (this lab's data folder, from `/api/system`) completes the chmod command.
  * `serverWords` is used only for a code this screen does not know (the lab's own words).
+ * `afterConfirming` marks the end of a send already under way: something (at least the
+ * dataset's announcement) may have left, so its words say nothing more was sent.
  */
 export function stateWords(code: string, fields: Fields = {}, options: {
   machineName?: string; dataDir?: string | null; adding?: boolean; serverWords?: { message: string; hint: string | null };
+  afterConfirming?: boolean;
 } = {}): StateWords {
-  const { machineName = "The machine", dataDir, adding = false } = options;
+  const { machineName = "The machine", dataDir, adding = false, afterConfirming = false } = options;
+  const nothing = afterConfirming ? "Nothing more was sent" : "Nothing was sent";
   switch (code) {
     case "reachable":
       return { title: "Reachable", tone: "ok", what: "The machine answered, signed with its key.", next: "" };
@@ -263,7 +267,7 @@ export function stateWords(code: string, fields: Fields = {}, options: {
     // ------------------------------------------------ sending a run (send.py, client.py)
     case "fleet_send_changed":
       return { title: "Changed since you looked", tone: "warn",
-        what: "Nothing was sent. What would be sent changed after you looked at it: the run, its settings, its data or its private mark, the machine's address or key, or the export this lab made (it is made again after this lab restarts).",
+        what: `${nothing}. What would be sent changed after you looked at it: the run, its settings, its data or its private mark, the machine's address or key, or the export this lab made (it is made again after this lab restarts).`,
         next: "Look at what would be sent again, then send it." };
     case "fleet_address_changed": {
       const now = text(fields.kind, CODE);
@@ -276,7 +280,7 @@ export function stateWords(code: string, fields: Fields = {}, options: {
     }
     case "fleet_export_changed":
       return { title: "Export changed", tone: "warn",
-        what: "Nothing was sent: the dataset export waiting in this lab is not the one you confirmed.",
+        what: `${nothing}: the dataset export waiting in this lab is not the one you confirmed.`,
         next: "Abandon this send, then look at what would be sent again." };
     case "fleet_preview_expired":
       return { title: "Too old to send", tone: "warn",

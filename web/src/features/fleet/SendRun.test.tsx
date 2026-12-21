@@ -338,6 +338,15 @@ describe("Send from a run: the steps, driven by the open page", () => {
     expect(posted(network, ADVANCE)).toHaveLength(1);
   });
 
+  it("a send that stopped because something changed after data left says nothing more was sent", async () => {
+    await confirmed({ [ADVANCE]: { body: sendView({ state: "refused", step: "refused", left_on_machine: ["dataset"],
+      error: { code: "fleet_send_changed", message: "m", hint: "h" } }) } });
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Nothing more was sent");
+    expect(alert).not.toHaveTextContent("Nothing was sent");
+    expect(alert).toHaveTextContent("Left on Desk: the dataset");
+  });
+
   it("private data the machine lost is not sent again: the words say so and ask again", async () => {
     await confirmed({ [ADVANCE]: { body: sendView({ state: "refused", step: "refused", error: {
       code: "fleet_private_resend", message: "m", hint: "h" } }) } });

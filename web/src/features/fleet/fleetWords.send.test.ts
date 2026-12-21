@@ -43,6 +43,13 @@ describe("the words of a send and of a copy, from their codes", () => {
     expect(words.what).toContain("private network");
   });
 
+  it.each(["fleet_send_changed", "fleet_export_changed"])("%s part-way through a confirmed send says nothing more was sent, not nothing", code => {
+    // The dataset's name, size and private mark leave with its announcement, before the upload.
+    const words = stateWords(code, {}, { ...named, afterConfirming: true });
+    expect(words.what).toMatch(/^Nothing more was sent/);
+    expect(words.what).not.toMatch(/Nothing was sent/);
+  });
+
   it("a dataset too large to send names both sizes", () => {
     const words = stateWords("fleet_data_too_large", { bytes: 60_000_000, limit: 50_000_000 }, named);
     expect(words.what).toContain("60,000,000 bytes");

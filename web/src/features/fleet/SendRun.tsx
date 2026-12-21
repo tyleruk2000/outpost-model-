@@ -82,10 +82,11 @@ function errorWords(error: unknown, machineName: string): StateWords {
     message: "The lab's server did not answer.", hint: "Check that the lab's server is running, then try again." } });
 }
 
-function recordWords(error: Record<string, unknown>, machineName: string): StateWords {
+/** What stopped a send. `afterConfirming`: the send was under way, so something may have left. */
+function recordWords(error: Record<string, unknown>, machineName: string, afterConfirming = false): StateWords {
   const code = typeof error.code === "string" ? error.code : "";
   const message = shown(error.message, 300) ?? "Something went wrong.";
-  return stateWords(code, error, { machineName, serverWords: { message, hint: shown(error.hint, 300) ?? "" } });
+  return stateWords(code, error, { machineName, afterConfirming, serverWords: { message, hint: shown(error.hint, 300) ?? "" } });
 }
 
 /** What a send left on the machine, in words. */
@@ -500,7 +501,7 @@ function SendProgress({ initial, onLookAgain, onClose, onChanged }: {
   const left = leftWords(send.left_on_machine, machineName);
   const resent = resendWords(send.resends);
   const remote = send.remote_run;
-  const kept = send.state === "confirmed" && send.error ? recordWords(send.error, machineName) : null;
+  const kept = send.state === "confirmed" && send.error ? recordWords(send.error, machineName, true) : null;
   const failed = failure ? errorWords(failure, machineName) : null;
 
   return (
@@ -536,7 +537,7 @@ function SendProgress({ initial, onLookAgain, onClose, onChanged }: {
       </div> : null}
 
       {send.state === "refused" ? <>
-        <Words words={send.error ? recordWords(send.error, machineName) : stateWords("", {}, { machineName })} machineName={machineName} alert>
+        <Words words={send.error ? recordWords(send.error, machineName, true) : stateWords("", {}, { machineName })} machineName={machineName} alert>
           {left ? <p>{left}</p> : null}
         </Words>
         {resent ? <p>{resent}</p> : null}
@@ -639,7 +640,7 @@ function EarlierSends({ runId, following, onContinue }: { runId: string; followi
   return <>
     {open.map(send => {
       const machineName = machineNameOf(send);
-      const kept = send.error ? recordWords(send.error, machineName) : null;
+      const kept = send.error ? recordWords(send.error, machineName, true) : null;
       return (
         <div key={send.request_id} className="fleet-card__words">
           <p>A send of this run to {machineName} has not finished: it stopped at “{stepWords(send.step, machineName)}”. Nothing happens to it until you continue it here.</p>
