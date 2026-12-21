@@ -20,6 +20,7 @@ no such file; `read_environment` returns None for them, which screens show as
 import json
 import logging
 import platform
+from contextlib import AbstractContextManager, nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -75,16 +76,26 @@ def _write(data_dir: Path, run_id: str, record: dict) -> None:
     with Folder.at(data_dir) as data_folder, data_folder.folder("runs") as runs, runs.folder(run_id) as run:
         if run.lstat("config.json") is None:
             raise FileNotFoundError(f"run {run_id} has no settings")
-        run.write(FILENAME, data, durable=True)
+        try:
+            run.write(FILENAME, data, durable=True)
+        except BaseException:
+            run.unlink(f".{FILENAME}.tmp")  # the name `Folder.write` writes to first
+            raise
 
 
-def record_environment(data_dir: Path, run_id: str, *, threads: int | None = None) -> dict | None:
+def record_environment(data_dir: Path, run_id: str, *, threads: int | None = None,
+                       lock: AbstractContextManager = nullcontext()) -> dict | None:
     """Write `runs/<run_id>/environment.json` for a GPT run just admitted, and return the
     record; None, with a warning in the log, if it could not be written. Never raises:
-    the run is already made and stays as it is."""
+    the run is already made and stays as it is.
+
+    `lock`: the training worker's lock (`worker._changed`), held only while the file is
+    written, so that a run stopped and deleted at once (deletion holds the same lock)
+    is never written into while its folder is being set aside or removed."""
     try:
         record = describe(threads=threads)
-        _write(Path(data_dir), run_id, record)
+        with lock:
+            _write(Path(data_dir), run_id, record)
         return record
     except Exception as error:  # noqa: BLE001 - a missing record must never lose the run
         log.warning("Could not record the environment of run %s: %s", run_id, error)

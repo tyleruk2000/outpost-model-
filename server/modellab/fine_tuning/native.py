@@ -414,7 +414,7 @@ def start(worker: "TrainingWorker", body: StartRequest, cancelled) -> "RunInfo":
             [run] = worker.create_runs([NewRun("gpt", config, prepared.inputs, run_id=run_id,
                                               native=NativeAdmission(stage, run_id, prepared, prepared.starting, cancelled))])
             # The run is made; its environment record "when queued" (a failure is only logged).
-            record_environment(data_dir, run.id)
+            record_environment(data_dir, run.id, lock=worker._changed)
             return run
     except EncodeStopped as error:
         raise _cancelled() from error

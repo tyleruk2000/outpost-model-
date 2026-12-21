@@ -194,7 +194,7 @@ def initialise(worker, key, horizon, dataset_id, tokeniser_id, confirmed, recipe
             stack.pop_all()
             worker.create_runs([NewRun("gpt", config, inputs, run_id=run_id, tiny=True)])
             # The run is made; its environment record "when queued" (a failure is only logged).
-            record_environment(worker.data_dir, run_id)
+            record_environment(worker.data_dir, run_id, lock=worker._changed)
         return _request(worker, run_id, op)
 
 

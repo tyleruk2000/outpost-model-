@@ -133,7 +133,8 @@ def _admit_run(request: Request, kind: str, config: dict) -> dict:
 def _record_environment(request: Request, run_id: str) -> None:
     """Write the GPT run's environment record, "when the run was queued" (see
     `training/environment.py`). A failure is logged and leaves the run as it is."""
-    record_environment(request.app.state.data_dir, run_id, threads=request.app.state.threads)
+    record_environment(request.app.state.data_dir, run_id, threads=request.app.state.threads,
+                       lock=_worker(request)._changed)
 
 
 @router.post("/api/training-lesson/runs")

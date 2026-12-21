@@ -263,3 +263,67 @@ def test_record_is_written_only_by_gpt_admission():
                      if "record_environment(" in path.read_text(encoding="utf-8")
                      and path.name != "environment.py")
     assert callers == ["fine_tuning/native.py", "tiny/service.py", "training/routes.py"]
+
+
+def test_record_is_written_under_the_workers_lock(lab, tmp_path, monkeypatch):
+    """No Stop then Delete can remove or stage the run's folder while its record is being
+    written into it: deletion takes the same lock (`deletion_run_kinds._lock`)."""
+    worker = lab.app.state.worker
+    held = []
+    real = environment._write
+
+    def write(*args):
+        held.append(worker._changed._is_owned())
+        real(*args)
+
+    monkeypatch.setattr(environment, "_write", write)
+    run_id = start(lab, sample_config(lab, steps=2))["id"]
+    tiny = lab.client.post("/api/tiny-laboratory/runs", json={"request_id": uuid.uuid4().hex, "horizon": 1})
+    assert tiny.status_code == 200, tiny.json()
+    parent, _, new_data = authored_inputs(lab, tmp_path)
+    request = selection(lab, parent, new_data)
+    child = admit(lab, request, prepared(lab, request))
+    for each in (run_id, tiny.json()["id"], child):
+        assert_recorded(lab, each)
+        wait_for_status(lab.client, each, *SETTLED)
+    assert held and all(held), held
+
+
+def test_a_failed_write_leaves_no_temporary_file(tmp_path, monkeypatch):
+    run = tmp_path / "runs" / "0123456789ab"
+    run.mkdir(parents=True)
+    (run / "config.json").write_text("{}", encoding="utf-8")
+
+    def refuse(descriptor):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(os, "fsync", refuse)
+    assert record_environment(tmp_path, "0123456789ab", threads=2) is None
+    assert sorted(os.listdir(run)) == ["config.json"]
+
+
+def test_lab_version_names_only_the_labs_own_checkout(tmp_path, monkeypatch):
+    """A copy without its own `.git` (made with `git archive`, or in a container) inside
+    another repository reports the package version alone, never the other one's commit."""
+    import shutil
+    import subprocess
+    from importlib import metadata
+
+    import pytest
+
+    from modellab import version
+
+    if shutil.which("git") is None:
+        pytest.skip("git is not installed")
+    outer = tmp_path / "outer"
+    copy = outer / "copy"
+    copy.mkdir(parents=True)
+    git = ["git", "-c", "user.name=lab", "-c", "user.email=lab@example.invalid", "-C", str(outer)]
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "outer"], check=True)
+    monkeypatch.setattr(version, "REPO_ROOT", copy)
+    assert version.software_version.__wrapped__() == metadata.version("modellab")
+    # In its own checkout it adds the commit, and nothing but hexadecimal digits.
+    monkeypatch.setattr(version, "REPO_ROOT", outer)
+    own = version.software_version.__wrapped__()
+    assert re.fullmatch(re.escape(metadata.version("modellab")) + r"\+[0-9a-f]{7,40}", own), own
