@@ -11,6 +11,13 @@ It verifies every request the way the design's "Verifying a request" says, in th
 order, by calling the T1 module (`modellab.fleet.protocol`): header syntax, protocol,
 key id and signature (refusals unsigned), then time, nonce and the body's hash
 (refusals signed). Answers are signed with `protocol.answer_text` and `protocol.sign`.
+It is as strict as the real machine (`peer_auth._check_syntax`), which
+`test_fleet_fake_parity.py` checks request by request: at most 64 headers and 16 KiB
+of them, ASCII only, no `Transfer-Encoding`, `Content-Length` written plainly and
+required on POST and PUT, no body on GET, each operation's request cap (unsigned 413
+`fleet_too_large`), and the Host's syntax in step 1, before the protocol and key id.
+With `allowed_hosts`, a Host whose name is not listed is refused first, unsigned
+`400 bad_host`, as the real lab's `TrustedHostMiddleware` does.
 
 Use:
 
@@ -48,12 +55,14 @@ Use:
 import gzip
 import hashlib
 import json
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from modellab.fleet import protocol
 from modellab.fleet.addresses import Address
+from modellab.hosts import host_name
 
 KEY = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
 MACHINE = "a1" * 16
@@ -73,6 +82,20 @@ _PATTERNS = {
     protocol.H_BODY: protocol.HEX64,
     protocol.H_SIGNATURE: protocol.HEX64,
 }
+_SYNTAX = {protocol.H_PROTOCOL: re.compile(r"[0-9]{1,6}"), **_PATTERNS, "Host": protocol.HOST}
+_CONTENT_LENGTH = re.compile(r"0|[1-9][0-9]{0,9}")
+MAX_HEADERS = 64
+MAX_HEADER_BYTES = 16 * 1024
+_SEGMENT = "[a-z0-9-]+"
+# Each operation's request cap, as the design's operation table gives it (and the real
+# machine declares with `PeerRoutes.operation`); any other path accepts no body.
+_REQUEST_CAPS = tuple(
+    (method, re.compile(re.escape(protocol.PEER_PREFIX) + path.replace("{id}", _SEGMENT)), cap)
+    for method, path, cap in (
+        ("POST", "hello", 4 * 1024), ("POST", "have", 8 * 1024), ("POST", "datasets", 4 * 1024),
+        ("PUT", "datasets/{id}", 50_000_000), ("PUT", "tokenisers", 8 * 1024 * 1024), ("POST", "runs", 64 * 1024),
+    )
+)
 _UNSIGNED_MODES = {"unsigned", "access_off_404", "not_a_lab_html", "protocol_2", "key_rejected", "redirect", "unsigned_lies"}
 
 
@@ -84,8 +107,10 @@ class FakeMachine:
     """A fake machine on 127.0.0.1; see the module's docstring for its modes."""
 
     def __init__(self, mode: str = "good", *, key: str = KEY, machine: str = MACHINE, drip_s: float = 5.0,
-                 redirect_to: str | None = None, metric_rows: int = 2500, page_rows: int = 2000):
+                 redirect_to: str | None = None, metric_rows: int = 2500, page_rows: int = 2000,
+                 allowed_hosts=None):
         self.mode = mode
+        self.allowed_hosts = None if allowed_hosts is None else {name.lower() for name in allowed_hosts}
         self.key = key
         self.machine = machine
         self.drip_s = drip_s
@@ -132,8 +157,15 @@ class FakeMachine:
     def route(self, method: str, path: str, query: str, body: bytes, controller: str) -> tuple[int, object]:
         parts = path[len(protocol.PEER_PREFIX):].split("/")
         args = protocol.parse_query(query)
-        payload = json.loads(body) if method == "POST" and body else None
+        try:
+            payload = json.loads(body) if method == "POST" and body else None
+        except ValueError:
+            return 422, _error("invalid_request", "The request was not valid.")
         if method == "POST" and parts == ["hello"]:
+            # As the real machine reads it: exactly {"controller_name": text}.
+            if type(payload) is not dict or payload.keys() != {"controller_name"} \
+                    or type(payload["controller_name"]) is not str:
+                return 422, _error("invalid_request", "The request was not valid.")
             return 200, self._hello()
         if method == "GET" and parts == ["status"]:
             queued = sum(1 for run in self.runs.values() if run["status"] == "queued")
@@ -242,12 +274,14 @@ class _Handler(BaseHTTPRequestHandler):
         with fake._lock:
             fake.requests.append(received)
         lengths = self.headers.get_all("Content-Length") or []
-        if self.headers.get_all("Transfer-Encoding"):
-            return self._send(401, _error("fleet_signature", "Chunked requests are refused."), signed=None)
         if mode in _UNSIGNED_MODES:
-            body = self._read_body(lengths)
+            body = self._read_body(lengths) if not self.headers.get_all("Transfer-Encoding") else b""
             received["body"] = body
             return self._unsigned(mode, path, query)
+        if fake.allowed_hosts is not None:
+            hosts = self.headers.get_all("Host") or []
+            if host_name(hosts[0] if len(hosts) == 1 else "") not in fake.allowed_hosts:
+                return self._send(400, _error("bad_host", "Not this machine's own name for the lab."), signed=None)
         problem = self._check_headers(path, query, lengths)
         if problem is not None:
             return self._send(*problem, signed=None)
@@ -273,36 +307,55 @@ class _Handler(BaseHTTPRequestHandler):
         return self._signed(status, self._hostile(mode, path, status, answer), values)
 
     def _read_body(self, lengths: list[str]) -> bytes:
-        if len(lengths) == 1 and lengths[0].isdigit():
+        if len(lengths) == 1 and _CONTENT_LENGTH.fullmatch(lengths[0]):
             return self.rfile.read(int(lengths[0]))
         return b""
 
     def _check_headers(self, path: str, query: str, lengths: list[str]):
-        """Steps 1 to 4 of the design's verification order; an unsigned refusal or None."""
+        """Steps 1 to 4 of the design's verification order, as strict as the real
+        machine's (`peer_auth._check_syntax`); an unsigned refusal or None."""
         fake = self.fake
         refusal = (401, _error("fleet_signature", "The request was not signed as the fleet protocol says."))
-        for name in _REQUEST_HEADERS:
-            values = self.headers.get_all(name) or []
-            if len(values) != 1:
+        # 1. Syntax and caps, from the headers alone.
+        if self.command not in protocol.METHODS:
+            return refusal
+        items = self.headers.items()
+        if len(items) > MAX_HEADERS:
+            return refusal
+        total = 0
+        for name, value in items:
+            total += len(name) + len(value)
+            if total > MAX_HEADER_BYTES or not name.isascii() or not value.isascii():
                 return refusal
-        if self.command not in protocol.METHODS or protocol.PATH.fullmatch(path) is None:
+        if self.headers.get_all("Transfer-Encoding"):
+            return refusal
+        for name, pattern in _SYNTAX.items():
+            values = self.headers.get_all(name) or []
+            if len(values) != 1 or pattern.fullmatch(values[0]) is None:
+                return refusal
+        if protocol.PATH.fullmatch(path) is None:
             return refusal
         try:
             protocol.parse_query(query)
         except ValueError:
             return refusal
-        if len(lengths) > 1 or (lengths and not lengths[0].isdigit()):
+        if len(lengths) > 1 or (lengths and _CONTENT_LENGTH.fullmatch(lengths[0]) is None):
             return refusal
-        for name, pattern in _PATTERNS.items():
-            if pattern.fullmatch(self.headers.get(name)) is None:
-                return refusal
+        if not lengths and self.command != "GET":
+            return refusal
+        declared = int(lengths[0]) if lengths else 0
+        if self.command == "GET" and declared:
+            return refusal
+        cap = next((cap for method, pattern, cap in _REQUEST_CAPS
+                    if method == self.command and pattern.fullmatch(path)), 0)
+        if declared > cap:
+            return 413, _error("fleet_too_large", "Larger than this machine accepts for that operation.")
+        # 2. Protocol. 3. Key id. 4. Signature.
         if self.headers.get(protocol.H_PROTOCOL) != "1":
             return 409, _error("fleet_protocol_mismatch", "Another protocol.", machine_protocol=1)
         if self.headers.get(protocol.H_KEY) != protocol.short_key_id(fake.key):
             return 401, _error("fleet_key_rejected", "Not this machine's key.")
-        hosts = self.headers.get_all("Host") or []
-        if len(hosts) != 1 or protocol.HOST.fullmatch(hosts[0]) is None:
-            return refusal
+        hosts = self.headers.get_all("Host")
         text = protocol.request_text(
             method=self.command, host=hosts[0], path=path, query=query, time=self.headers.get(protocol.H_TIME),
             nonce=self.headers.get(protocol.H_NONCE), controller=self.headers.get(protocol.H_CONTROLLER),

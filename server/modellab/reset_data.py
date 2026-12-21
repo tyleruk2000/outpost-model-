@@ -62,6 +62,7 @@ COLLECTIONS = {
     "courses": "Course progress: the steps you finished in each course and the answers kept for review",
     "notes": "Notes collections: numbered snapshots of imported note exports and their page text",
     "downloads": "Downloads, partial files, history and download settings",
+    "fleet": "Machines added to this lab with their keys, copies of results fetched from them, and records of runs other control labs sent here",
     "settings.json": "Lab settings, including storage location connections, the archive connection and chat API switch",
 }
 # Some workers remove their task-register entry before their last write. Keep this

@@ -23,7 +23,8 @@ from modellab import access, deletion, events, reset_data, retention_host, setti
 from modellab.chat import routes as chat_routes
 from modellab.config import WEB_DIST, Network, apply_torch_threads, available_devices, network_settings, pick_device, torch_threads
 from modellab.datasets import encoded, export_routes
-from modellab.fleet.identity import load_fleet_peer
+from modellab.fleet import controller_routes as fleet_controller_routes
+from modellab.fleet.identity import existing_machine_identity, load_fleet_peer
 from modellab.datasets import routes as datasets_routes
 from modellab.datasets import sources, store
 from modellab.downloads import routes as downloads_routes
@@ -139,7 +140,20 @@ def system(request: Request, response: Response) -> dict:
         "torch_version": torch.__version__,
         "data_dir": str(request.app.state.data_dir),
         "threads": request.app.state.threads,
+        "fleet": _fleet_summary(state),
     }
+
+
+def _fleet_summary(state) -> dict:
+    """Whether this lab is a machine, its fleet identity if it has one (a control lab's
+    is made at its first add, so it may have none), and its key's short id (never the key)."""
+    if state.fleet is not None:
+        return {"peer": True, "machine": state.fleet.machine, "short_key_id": state.fleet.short_key_id}
+    try:
+        machine = existing_machine_identity(state.data_dir)
+    except LabError:
+        machine = None
+    return {"peer": False, "machine": machine, "short_key_id": None}
 
 
 # How long stopping the lab waits for a training run to save and stop. Less than the
@@ -485,6 +499,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(settings.router)
     app.include_router(reset_data.router)
     app.include_router(deletion.router)
+    app.include_router(fleet_controller_routes.router)
     app.include_router(storage_routes.router)
     app.include_router(retention_preview_routes.router)
     app.include_router(locations.router)

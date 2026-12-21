@@ -140,6 +140,9 @@ data/
 ├── access-token           owner-only token when network mode is enabled
 ├── fleet-key              owner-only fleet key, made at the first start with MODELLAB_FLEET_PEER=1
 ├── fleet-machine-id       this lab's fleet identity (a machine's, or a control lab's at its first add)
+├── fleet/                 a control lab's machines (folders 0700, made at its first add)
+│   ├── machines/<identity>.json  name, address, pinned identity, short key id, last check and its time
+│   └── keys/<identity>.key       that machine's fleet key, owner-only (0600), never shown again
 ├── datasets/<id>/
 │   ├── info.json          the manifest: name, sources (with each address and fetch time), files
 │   │                      read and skipped, cleaning steps and their funnel, the record files with

@@ -25,8 +25,9 @@ One exchange, in order:
 6. Verify the answer **before any of its content is used**, as the design's
    verification order says: an answer carrying none of the signed answer headers is
    unsigned and is mapped only to the plain states the design lists (fleet access off,
-   key refused, protocol mismatch as the machine's unverified claim, otherwise not a
-   lab), reading nothing of it but its status and a fully matched error code. Any other
+   key refused, protocol mismatch as the machine's unverified claim, a name the
+   machine's lab does not answer to, otherwise not a lab), reading nothing of it but
+   its status and a fully matched error code. Any other
    answer must carry all four answer headers once each and well formed, hash to its
    body header, and verify over the request's nonce and signature and this control
    lab's id; a good signature from another identity than the pinned one is
@@ -590,7 +591,7 @@ class FleetClient:
     def _verified(self, status: int, headers: httpx.Headers, raw: bytes, nonce: str, signature: str,
                   expect: tuple[int, ...]) -> tuple[str, bytes]:
         if not any(headers.get_list(name) for name in _SIGNED_ANSWER_HEADERS):
-            raise _unsigned(status, raw)
+            raise _unsigned(status, raw, self.address.host)
         protocols = headers.get_list(protocol.H_PROTOCOL)
         if len(protocols) != 1:
             raise _answer_unsigned("headers")
@@ -722,7 +723,20 @@ def _one(headers: httpx.Headers, name: str, pattern) -> str:
     return values[0]
 
 
-def _unsigned(status: int, raw: bytes) -> FleetError:
+def _host_refused(host: str) -> FleetError:
+    return FleetError(
+        "fleet_host_refused",
+        f"The address answered that it does not accept the name it was asked by ({host}). The answer was not "
+        "signed, so this is what it said, not something checked.",
+        "If a Model lab runs there, start it in network mode with that name or address in MODELLAB_HOSTS. A lab "
+        "not in network mode (or in the container) answers only to 127.0.0.1 and localhost: reach it through an "
+        "SSH tunnel and add the tunnel's 127.0.0.1 address instead.",
+        status=502,
+        detail={"host": host},
+    )
+
+
+def _unsigned(status: int, raw: bytes, host: str) -> FleetError:
     """The plain state for an unsigned answer, read from its status and error code only."""
     code = None
     machine_protocol = None
@@ -741,13 +755,18 @@ def _unsigned(status: int, raw: bytes) -> FleetError:
         claimed = error.get("machine_protocol")
         if type(claimed) is int and 0 <= claimed <= 1_000_000:
             machine_protocol = claimed
-    if status == 404 and code == "not_found":
+    if (status, code) in {(404, "not_found"), (401, "access_required")}:
+        # A lab with fleet access on refuses every unsigned machine-API request itself,
+        # before its browser access check: so that check's 401 (network mode with the
+        # access token on) means fleet access is off there, as the plain 404 does.
         return FleetError(
             "fleet_access_off",
             "A Model lab answers there but fleet access is off.",
             "Restart that lab with fleet access on (the Machines screen shows the command), then check again.",
             status=502,
         )
+    if status == 400 and code == "bad_host":
+        return _host_refused(host)
     if status == 401 and code in {"fleet_key_rejected", "fleet_signature"}:
         return FleetError(
             "fleet_key_rejected",
