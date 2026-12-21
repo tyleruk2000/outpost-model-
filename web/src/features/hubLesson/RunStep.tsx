@@ -81,13 +81,16 @@ function NoSandbox({ container }: { container: boolean }) {
     ? "Step 4 shows the commands to run on a Mac with Apple silicon or a Linux computer outside the container, and steps 1, 2 and 5 work here."
     : "Step 4’s commands can run CLIPSeg from Terminal, and steps 1, 2 and 5 work here."} Below, a recorded result of the example picture shows what a run gives.</>;
   return notMac
-    ? <MacOnly feature="Running CLIPSeg here" why={why} />
-    : <Empty title="Not available on this computer" hint={<>This computer has no <code>/usr/bin/sandbox-exec</code>. Running CLIPSeg here runs only where it has: {why}</>} />;
+    ? <MacOnly feature="This step" why={why} />
+    : <Empty title="Not available on this computer" hint={<>This computer has no <code>/usr/bin/sandbox-exec</code>. This step runs only where it has: {why}</>} />;
 }
 
 function Readiness({ status }: { status: HubLessonStatus }) {
+  // Without sandbox-exec nothing installed or downloaded lets the step run here, so that is all it says.
+  if (!status.sandbox) {
+    return <section className="hub-panel hub-readiness" aria-label="Before this step can run"><NoSandbox container={status.downloads_off} /></section>;
+  }
   const blocks: ReactNode[] = [];
-  if (!status.sandbox) blocks.push(<NoSandbox key="sandbox" container={status.downloads_off} />);
   if (status.environment.absolute === false) {
     blocks.push(<Empty key="environment" title="MODELLAB_HUB_MODELS_PYTHON is not a full path" hint={<>
       It is set to <code className="hub-address">{status.environment.python}</code>. The model process starts in a folder of its

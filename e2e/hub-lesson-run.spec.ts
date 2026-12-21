@@ -145,7 +145,9 @@ test("says what keeps step 3 from running in this lab, and reads only the status
   const readiness = main.getByRole("region", { name: "Before this step can run" });
   await expect(readiness.getByRole("heading", { name: first })).toBeVisible();
   if (status.sandbox && !status.environment.present) await expect(readiness).toContainText("uv sync --locked --python 3.13");
-  await expect(readiness.getByRole("heading", { name: "CLIPSeg is not downloaded yet" })).toBeVisible();
+  // Without sandbox-exec nothing downloaded would let the step run, so only the platform is said.
+  if (status.sandbox) await expect(readiness.getByRole("heading", { name: "CLIPSeg is not downloaded yet" })).toBeVisible();
+  else await expect(readiness.getByRole("heading", { name: "CLIPSeg is not downloaded yet" })).toHaveCount(0);
   await expect(main.getByRole("button", { name: "Run", exact: true })).toHaveCount(0);
   await expect(main.getByText("No run yet")).toBeVisible();
   await noPageScroll(page, 390);

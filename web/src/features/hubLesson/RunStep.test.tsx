@@ -197,17 +197,23 @@ describe("before a run", () => {
 describe("what keeps the step from running", () => {
   it("says it is not available where the computer has no sandbox-exec", async () => {
     mount({ sandbox: false }, { "/api/system": { body: { operating_system: "Linux", container: false } } });
-    const notice = await screen.findByText(/^This lab is running on Linux\. Running CLIPSeg here runs only on macOS/);
+    const notice = await screen.findByText(/^This lab is running on Linux\. This step runs only on macOS/);
     expect(notice).toHaveTextContent("Step 4’s commands can run CLIPSeg from Terminal");
     expect(screen.getAllByText("Not available on this computer")).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Run" })).toBeNull();
+    // Nothing installed or downloaded would let it run here, so the page does not ask for either.
+    expect(screen.queryByText("The lesson’s environment is not installed")).toBeNull();
+    expect(screen.queryByText("CLIPSeg is not downloaded yet")).toBeNull();
   });
 
   it("in the lab's Docker container does not say step 4's script runs here", async () => {
     mount({ sandbox: false, downloads_off: true }, { "/api/system": { body: { operating_system: "Linux", container: true } } });
-    const notice = await screen.findByText(/Running CLIPSeg here runs only on macOS/);
+    const notice = await screen.findByText(/This step runs only on macOS/);
     expect(notice).toHaveTextContent("Step 4 shows the commands to run on a Mac with Apple silicon or a Linux computer outside the container");
     expect(notice).not.toHaveTextContent("Step 4’s commands can run CLIPSeg from Terminal");
+    // The container can neither install the environment nor download the files: no step that cannot be taken.
+    expect(screen.queryByText("The lesson’s environment is not installed")).toBeNull();
+    expect(screen.queryByText("CLIPSeg is not downloaded yet")).toBeNull();
   });
 
   it("gives the exact commands when the lesson's environment is not installed", async () => {
