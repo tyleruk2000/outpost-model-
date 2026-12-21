@@ -190,6 +190,15 @@ def test_too_little_free_memory_refuses(lab):
     assert lab.app.state.worker._auxiliary is None and lab.app.state.hub_runs.summary() is None
 
 
+def test_the_memory_refusal_states_the_lab_limit_and_never_rounds_available_up():
+    from modellab.hub_lesson.runs import memory_low
+
+    # 3.5 GiB is the measured limit; ".0f" made it "4 GiB", and 3.46 GiB available read "3.5"
+    message = memory_low(int(3.46 * 1024**3), process.LIMITS.minimum_available_bytes).message
+    assert message == ("This computer has 3.4 GiB of memory available; a run needs at least 3.5 GiB.")
+    assert memory_low(2 * 1024**3, 2 * 1024**3).message.endswith("needs at least 2.0 GiB.")
+
+
 @pytest.mark.parametrize(("state", "code"), [("absent", "hub_model_not_downloaded"),
                                              ("downloading", "hub_model_downloading"),
                                              ("changed", "hub_model_files_changed")])
