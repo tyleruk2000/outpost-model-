@@ -124,7 +124,7 @@ def _not_a_lab(status: int) -> FleetError:
 def _answer_unsigned(why: str) -> FleetError:
     return FleetError(
         "fleet_answer_unsigned",
-        "The machine's answer was not signed with this machine's key, so it was not used.",
+        "The machine's answer was not signed with the machine's key, so it was not used.",
         "Check again. If it keeps happening, something between the two labs may be changing the traffic.",
         status=502,
         detail={"check": why},

@@ -274,6 +274,8 @@ def test_own_port_is_refused_everywhere_when_own_addresses_cannot_be_read(monkey
     with pytest.raises(FleetError) as caught:
         resolve(parse_address(f"http://192.168.1.20:{OWN_PORT}"), own_port=OWN_PORT)
     assert caught.value.detail["rule"] == "own_port"
+    # It does not claim the address is this lab, which it could not tell.
+    assert "could not be read" in caught.value.message and "leads to this lab" not in caught.value.message
     assert resolve(parse_address("http://192.168.1.20:8321"), own_port=OWN_PORT).kind == "private"
 
 

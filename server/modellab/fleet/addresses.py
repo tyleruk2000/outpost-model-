@@ -364,9 +364,16 @@ def resolve(address: Address, *, own_port: int, deadline: float | None = None) -
             continue
         rule = _rule(ip, port=address.port, own_port=own_port, own=own, broadcast=broadcast)
         if rule is not None:
+            if rule == "own_port" and own is None:
+                message = (
+                    "That port is this lab's own, and this computer's addresses could not be read to tell "
+                    "whether the address is this computer, so the lab does not connect to it."
+                )
+            else:
+                message = f"That address leads to {_RULE_WORDS[rule]}, which the lab does not connect to."
             raise FleetError(
                 "fleet_address_refused",
-                f"That address leads to {_RULE_WORDS[rule]}, which the lab does not connect to.",
+                message,
                 "Use the address of the other machine's lab.",
                 status=400,
                 detail={"rule": rule},
