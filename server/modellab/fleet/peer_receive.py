@@ -27,9 +27,10 @@ Where it is kept, and the rules that clear it:
   building), and each needs `DISK_FLOOR` plus twice its size free, counting the others
   in progress, before it is accepted and again before its bytes are written.
 
-The received dataset is an ordinary dataset of the machine, marked `received_from`, which
-its Datasets screen shows; its person deletes it there, and Delete lab data and Storage
-cover it (`datasets/`) and the staging (`fleet/`).
+The received dataset is an ordinary dataset of the machine, marked as received by the file
+`received.json` in its folder (`datasets/received_mark.py`; never in its `info.json`),
+which its Datasets screen shows as "Received from …"; its person deletes it there, and
+Delete lab data and Storage cover it (`datasets/`) and the staging (`fleet/`).
 """
 
 import hashlib
@@ -664,6 +665,7 @@ def _mismatch() -> dict:
 def settle(data_dir: Path, dataset_id: str) -> None:
     """Once a received dataset is ready: compare its split hashes with the announced
     ones, and delete it through the ordinary deletion if they differ."""
+    from modellab.datasets import received_mark
     from modellab.datasets.store import delete_dataset, read_dataset, split_text_sha256
 
     with _settling:
@@ -671,8 +673,8 @@ def settle(data_dir: Path, dataset_id: str) -> None:
             info = read_dataset(data_dir, dataset_id)
         except LabError:
             return
-        received = info.received_from
-        if info.status != "ready" or type(received) is not dict:
+        received = received_mark.mark(data_dir, dataset_id)
+        if info.status != "ready" or received is None:  # not received, or its mark cannot be read: kept as it is
             return
         try:
             splits = (split_text_sha256(data_dir, info, "train"), split_text_sha256(data_dir, info, "val"))
@@ -701,6 +703,7 @@ def _shown(data_dir: Path, text, limit: int) -> str | None:
 
 def dataset_status(data_dir: Path, asking: str, dataset_id: str) -> dict:
     """`GET datasets/{dataset_id}`, for a dataset received from the control lab asking."""
+    from modellab.datasets import received_mark
     from modellab.datasets.store import read_dataset
 
     unknown = _refusal("fleet_dataset_unknown", "This machine holds no dataset with that id received from you.",
@@ -717,11 +720,12 @@ def dataset_status(data_dir: Path, asking: str, dataset_id: str) -> dict:
         refused = registry.refused.get(dataset_id)
     if refused is not None and refused[0] == asking:
         return {"status": "refused", "error": refused[1], "train": None, "validation": None}
-    if info is None or type(info.received_from) is not dict or info.received_from.get("controller") != asking:
+    received = received_mark.mark(data_dir, dataset_id) if info is not None else None
+    if info is None or received is None or received["controller"] != asking:
         raise unknown
     answer = {"status": info.status, "error": None, "train": None, "validation": None}
     if info.status == "ready":
-        answer.update(train=info.received_from["train"], validation=info.received_from["validation"])
+        answer.update(train=received["train"], validation=received["validation"])
     elif info.status == "failed":
         error = info.error if type(info.error) is dict else {}
         code = error.get("code")
@@ -739,6 +743,7 @@ def dataset_status(data_dir: Path, asking: str, dataset_id: str) -> dict:
 def receive_tokeniser(data_dir: Path, asking: str, *, tokeniser: str, train: str, validation: str,
                       raw: bytes) -> dict:
     """`PUT tokenisers`: keep the tokeniser, fitted on the ready dataset of those hashes."""
+    from modellab.datasets import received_mark
     from modellab.tokenisers.store import receive_tokeniser as keep
 
     if hashlib.sha256(raw).hexdigest() != tokeniser:
@@ -754,7 +759,7 @@ def receive_tokeniser(data_dir: Path, asking: str, *, tokeniser: str, train: str
             return {"tokeniser_id": digests[tokeniser]}
     _check_disk(data_dir, len(raw), 0)
     # Fitted on the dataset this control lab sent, when it sent one.
-    mine = [info for info in holders if type(info.received_from) is dict and info.received_from.get("controller") == asking]
+    mine = [info for info in holders if (received_mark.mark(data_dir, info.id) or {}).get("controller") == asking]
     dataset = (mine or holders)[0]
     try:
         kept = keep(data_dir, raw, dataset_id=dataset.id)

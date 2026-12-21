@@ -68,6 +68,7 @@ from modellab.datasets import extract as ex
 from modellab.datasets import fetch as fe
 from modellab.datasets import hub, hub_rows, records, spark
 from modellab.datasets import outpost_mcp_receipts as receipts
+from modellab.datasets import received_mark
 from modellab.datasets import sources as src
 from modellab.datasets import uploads as up
 from modellab.datasets.cleaning import CleaningStep, stored_steps
@@ -1049,9 +1050,6 @@ def _finished(info: DatasetInfo, sources: list, summaries: list[dict], result: d
     for summary in summaries:
         if summary.pop("_import_private", False):
             private = True
-        if info.received_from is not None and "imported_from" in summary:
-            # Not the staging folder it was unpacked into, which is gone once it is built.
-            summary["imported_from"] = received_label(info.received_from)
         summary.update(files=0, chars=0)
     for entry in result["files"]:
         for source, chars in entry.get("source_chars", {entry["source"]: entry["chars"]}).items():
@@ -1311,6 +1309,11 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
                                     data_dir=data_dir, report=report)
         else:
             result = READ(manifest, staging, progress, **options)
+        received, mark = received_mark.state(data_dir, info.id)
+        for summary in summaries if received else ():
+            if "imported_from" in summary:
+                # Not the staging folder it was unpacked into, which is gone once it is built.
+                summary["imported_from"] = received_label(mark or {})
         finished = _finished(info, sources, summaries, result)
         _record_stage(data_dir, info, build, "publish")
         # These files can be large. Flush the outputs before taking either publication
@@ -1630,8 +1633,10 @@ def fail_interrupted_builds(data_dir: Path, service=None) -> None:
 
 
 def _in_background(data_dir: Path, info: DatasetInfo, sources: list, bus, cleaning: list[dict], *,
-                   label: str | None = None, after: Callable[[str], None] | None = None) -> DatasetInfo:
-    """List `info` as building, keep what was asked for, and start building it."""
+                   label: str | None = None, after: Callable[[str], None] | None = None,
+                   received: dict | None = None) -> DatasetInfo:
+    """List `info` as building, keep what was asked for, and start building it.
+    `received`: the mark of a dataset a control lab sent, kept before its `info.json`."""
     info = replace(
         info,
         status="building",
@@ -1642,7 +1647,9 @@ def _in_background(data_dir: Path, info: DatasetInfo, sources: list, bus, cleani
                  for source in sources],
     )
     directory = _datasets_dir(data_dir) / info.id
-    directory.mkdir(parents=True, exist_ok=True)
+    directory.mkdir(parents=True, exist_ok=received is None)
+    if received is not None:
+        received_mark.write_mark(directory, received)
     request = {"name": info.name, "sources": [source.model_dump() for source in sources], "cleaning": cleaning,
                "processor": info.processor}
     _write_json(directory / REQUEST_FILE, request)
@@ -1736,6 +1743,8 @@ def build_received_export(data_dir: Path, folder: Path, *, name: str, private: b
     if (Path(folder).is_symlink() or not resolved.is_dir() or not resolved.is_relative_to(incoming)
             or resolved == incoming):
         raise ValueError("a received export must be a folder inside the fleet's incoming folder")
+    if not received_mark.valid(received_from):
+        raise ValueError("a received export needs a whole received mark")
     info = DatasetInfo(
         id=uuid.uuid4().hex[:12],
         name=name,
@@ -1748,12 +1757,11 @@ def build_received_export(data_dir: Path, folder: Path, *, name: str, private: b
         preview="",
         format_version=records.FORMAT_VERSION,
         private=private,
-        received_from=dict(received_from),
     )
     sources = [src.ExportSource(type="export", path=str(resolved))]
     _check_room(data_dir, *_planned(data_dir, sources, [], info.id), "", except_dataset=info.id)
     return _in_background(data_dir, info, sources, bus or _Publisher(), [], label=received_label(received_from),
-                          after=after)
+                          after=after, received=dict(received_from))
 
 
 def retry_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
@@ -1770,7 +1778,7 @@ def retry_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
                 "Only a dataset that failed, was cancelled or was interrupted can be retried.",
                 status=409,
             )
-        if info.received_from is not None:
+        if received_mark.is_received(data_dir, dataset_id):
             raise LabError(
                 "dataset_not_retryable",
                 f"The dataset {info.name!r} was sent by a control lab, and what it sent is not kept, so it cannot be "

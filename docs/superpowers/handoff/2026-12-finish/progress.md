@@ -125,6 +125,28 @@ guides' glossary auto-linker links common words in the wrong sense. A reviewer b
 ran a test lab on all interfaces on port 18383 with a temporary data folder; the owner
 was told.
 
+**A regression from the fleet merge, found and fixed on 21 December.** The fleet added
+`received_from` to `DatasetInfo`, and the source-locked `gpt2_preparation.py` (line 162)
+compares a dataset's raw `info.json` with `asdict(info)`, so from 7f1d3d14 GPT-2
+preparation refused every dataset stored before the merge. No test on `main` caught it;
+the agent preparing the Hub rows branch did. Fixed without a locked edit or a migration:
+the mark now lives in `datasets/<id>/received.json` (`datasets/received_mark.py`),
+`DatasetInfo` has its pre-fleet fields, and `test_dataset_record_shape.py` pins them, with
+a dataset made by the pre-fleet lab as a fixture (52663163, 68954df8, ab3016f6, 57c39879).
+Reviewed by a second agent with eight datasets made by the code at 658a1609: all prepare
+here and all are refused at 7f1d3d14. The review fixed a high fault in the fix itself: an
+`info.json` carrying a `received_from` key was honoured as the mark, so a planted key let
+any key holder delete the person's own dataset; the key is now ignored (55c04232); and a
+linked dataset folder no longer counts as received (31e626da). Those two fixes were not
+reviewed again. The owner's lab never ran a build between 7f1d3d14 and this fix. Left: a
+crash between writing `received.json` and `info.json` leaves a folder only Delete lab data
+clears, as for any build that crashes before its record.
+
+**GitHub, later on 21 December.** The push of the fleet (6fd97314) failed on one spec,
+`wide-text.spec.ts` (courses 2 and 3): it pressed Enter on a computed answer before the
+lab had worked it out. The spec now waits for Check (310552da), and that push passed all
+three jobs, the fleet specs among them.
+
 **Saving on Stop in chat tuning (lab-0ha item 2), merged at e468a191.** An owner-approved
 change to locked files. Built (2e10387b to eb8b5058), reviewed (aa6e6703, 0cf68dab),
 measured on CPU and MPS on the owner's Mac on 21 December (705f9455, f89ff622, d65ff4e1)
@@ -169,6 +191,11 @@ dataset by grouping rows, the locked `fine_tuning/gpt2_preparation.py` accepting
 rule and eight token-wording lines in locked files (e8117531 to 62c46557, review 1869c43e,
 adc5754f). Three locks move (`chat_export`, `gpt2_product`, `gpt2_tuning`), so it waits
 for the real GPT-2 acceptance and the `chat_export` re-confirmation.
+
+**Gates on the Mac, 21 December, with the received-mark fix merged.** Server 8,085 passed
+and 44 skipped. Web 3,445 tests, typecheck and build clean. End to end 214 tests: 204
+passed and 10 skipped; the saved-file limits spec on its own, 1 passed. Examples 629
+passed and 9 skipped. Every lock unchanged. Nothing failed.
 
 **Gates on the Mac, 21 December, at 7f1d3d14.** Server 8,067 passed, 44 skipped and 1
 failed: `test_encoded.py::test_abandoned_queued_claim_releases_only_its_encoder_waiter`,

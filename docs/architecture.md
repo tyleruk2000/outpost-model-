@@ -163,6 +163,8 @@ data/
 │   ├── sources/           a copy of each uploaded, pasted or downloaded file, as it came
 │   │                      (for a Hub source, the text taken from its rows, not the Parquet files)
 │   ├── request.json       what was asked for, kept until the dataset is ready (to retry it)
+│   ├── received.json      only on a machine, for a dataset a control lab sent: that lab's identity
+│   │                      and name, when, and the announced split hashes; never part of info.json
 │   └── encoded/<tokeniser>/
 │       ├── manifest.json  dtype, tokeniser hash, each split's tokens, shards and what they were made from
 │       ├── train-00000.bin       that split as token ids, flat uint16 (or uint32), made once
@@ -266,7 +268,12 @@ answer after that. The operations are `hello`, `status`, `have` (`peer_routes.py
 receiving a dataset export and a tokeniser (`peer_data_routes.py`, `peer_receive.py`), and
 queuing, reading and stopping the runs a control lab sent (`peer_run_routes.py`,
 `received.py`); a sent run joins the machine's own queue through the same admission checks
-as the browser's. The control lab is any lab: its browser API under `/api/fleet/`
+as the browser's. A received dataset is an ordinary dataset with one more file,
+`received.json` (`datasets/received_mark.py`), which the Datasets screen, the retry
+refusal and the machine's rules for its sender read. It is kept beside `info.json`, not
+in it, because `DatasetInfo` is stored whole and the source-locked GPT-2 preparation
+admits a dataset only if its `info.json` equals that record exactly
+(`server/tests/test_dataset_record_shape.py`). The control lab is any lab: its browser API under `/api/fleet/`
 (`controller_routes.py`) adds and checks machines (`machines.py`), previews and advances
 sends (`send.py`), follows, stops and copies remote runs (`remote_runs.py`) and compares
 them (`compare.py`). It connects to a machine only while answering a request from its own

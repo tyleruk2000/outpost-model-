@@ -90,16 +90,32 @@ class DatasetInfo:
     processor: Processor = "python"
     processor_receipt: dict | None = None
     build_report: dict | None = None
-    # A dataset a control lab sent to this machine (`fleet/peer_receive.py`):
-    # {"controller", "controller_name", "at", "train", "validation"}, the last two the
-    # split hashes the control lab announced. None for every dataset made here.
-    received_from: dict | None = None
+    # Do not add, remove or rename a field: every dataset's info.json holds exactly these,
+    # and the source-locked GPT-2 preparation admits a dataset only if its info.json equals
+    # asdict(DatasetInfo) (`tests/test_dataset_record_shape.py`). Keep a new fact about a
+    # dataset in its own file beside info.json, as `received_mark.py` does.
 
     def __post_init__(self) -> None:
         if self.build_report is not None:
             from modellab.datasets.build_report import validated_report
 
             self.build_report = validated_report(self.build_report)
+
+
+def _accept_short_lived_mark(init):
+    """`DatasetInfo(**stored)` also reads an info.json written on 21 December 2026 by the
+    short-lived version that kept the fleet's mark in it as `received_from`: the key is
+    dropped here and ignored everywhere (only `received.json` marks a dataset as received,
+    `received_mark.py`)."""
+
+    def __init__(self, *args, received_from=None, **kwargs) -> None:
+        init(self, *args, **kwargs)
+
+    __init__.__doc__ = init.__doc__
+    return __init__
+
+
+DatasetInfo.__init__ = _accept_short_lived_mark(DatasetInfo.__init__)
 
 
 def _datasets_dir(data_dir: Path) -> Path:
