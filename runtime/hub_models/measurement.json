@@ -1086,7 +1086,206 @@
     "job_write_bytes": 67108864,
     "job_write_rule": "unchanged: 64 MiB, now also each file's limit in the kernel (RLIMIT_FSIZE)"
   },
-  "source_lock": "2f30608860bfb970617af5b01554bee9dbe3ee030e41f3974b439a4b38500360",
-  "independent_review": null,
-  "review": "Not yet reviewed by a second agent."
+  "source_lock": "4f9a6dfd7708b230d3ff5f0d037b653ed3d42d6d9b6378937137f0151d9c9fb3",
+  "independent_review": {
+    "reviewed_on": "2026-12-21",
+    "by": "a second agent, independent of the one that measured, on the same Mac (Darwin, 12 CPUs, 34,359,738,368 bytes by GET /api/system), with its own lab on a spare port and its own disposable data folder holding a copy of the same verified files",
+    "source_lock_measured": "2f30608860bfb970617af5b01554bee9dbe3ee030e41f3974b439a4b38500360",
+    "lock_change": "Two members added, no member's bytes changed: examples/hub_models/reproduce.json (this record states what its commands gave) and server/modellab/tuning/chat_process.py (the supervisor builds the fence, the child's environment, including its 4 threads, and the reaping from it; it is in the chat device probe's and chat evaluator's locks for the same reason). The runs below were made with exactly the bytes the new identity names.",
+    "runs": [
+      {
+        "name": "v1-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 3.21,
+        "peak_sampled_rss_bytes": 1168556032,
+        "rss_samples": 25,
+        "load_averages_after": "6.48 7.85 10.93",
+        "image": [
+          640,
+          480
+        ]
+      },
+      {
+        "name": "v2-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 3.192,
+        "peak_sampled_rss_bytes": 1083277312,
+        "rss_samples": 24,
+        "load_averages_after": "7.27 7.97 10.94",
+        "image": [
+          640,
+          480
+        ]
+      },
+      {
+        "name": "v3-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 3.342,
+        "peak_sampled_rss_bytes": 968851456,
+        "rss_samples": 25,
+        "load_averages_after": "7.57 8.02 10.94",
+        "image": [
+          640,
+          480
+        ]
+      },
+      {
+        "name": "v4-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 2.876,
+        "peak_sampled_rss_bytes": 969555968,
+        "rss_samples": 22,
+        "load_averages_after": "7.52 8.00 10.92",
+        "image": [
+          640,
+          480
+        ]
+      },
+      {
+        "name": "v5-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 3.091,
+        "peak_sampled_rss_bytes": 972095488,
+        "rss_samples": 23,
+        "load_averages_after": "7.38 7.95 10.86",
+        "image": [
+          640,
+          480
+        ]
+      },
+      {
+        "name": "v6-big-jpg-4",
+        "picture": "a 4,096 x 4,096 JPEG of the example picture scaled up (3,158,432 bytes)",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket",
+          "a sofa"
+        ],
+        "state": "finished",
+        "seconds": 3.511,
+        "peak_sampled_rss_bytes": 1819328512,
+        "rss_samples": 27,
+        "load_averages_after": "7.40 7.94 10.82",
+        "image": [
+          4096,
+          4096
+        ],
+        "note": "the highest sampled peak of any run in this record"
+      },
+      {
+        "name": "v10-big-png-4",
+        "picture": "big-png",
+        "phrases": [
+          "a yellow circle",
+          "a blue square",
+          "a brown box",
+          "the sky"
+        ],
+        "state": "finished",
+        "seconds": 3.745,
+        "peak_sampled_rss_bytes": 1657995264,
+        "rss_samples": 29,
+        "load_averages_after": "11.01 8.78 10.95",
+        "image": [
+          4096,
+          4096
+        ],
+        "note": "the same picture and phrases as r7, f7 and f15: scores equal to f15's value for value"
+      },
+      {
+        "name": "v8-exif6",
+        "picture": "exif6",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 3.381,
+        "peak_sampled_rss_bytes": 1086046208,
+        "rss_samples": 26,
+        "load_averages_after": "7.74 7.99 10.79",
+        "image": [
+          640,
+          480
+        ],
+        "note": "the same JPEG bytes as r6 and f6: scores equal to f6's value for value"
+      },
+      {
+        "name": "v9-exif8",
+        "picture": "a JPEG of the example picture stored turned and marked with EXIF orientation 8",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 3.085,
+        "peak_sampled_rss_bytes": 942440448,
+        "rss_samples": 23,
+        "load_averages_after": "7.55 7.94 10.74",
+        "image": [
+          640,
+          480
+        ],
+        "note": "reported 640 x 480: turned the right way up"
+      },
+      {
+        "name": "v11-stop",
+        "picture": "example",
+        "phrases": [
+          "a cat"
+        ],
+        "state": "stopped",
+        "seconds": 1.374,
+        "peak_sampled_rss_bytes": 274137088,
+        "rss_samples": 10,
+        "load_averages_after": "10.45 8.70 10.91",
+        "note": "Stop pressed 1.5 s after the start"
+      }
+    ],
+    "found": [
+      "Every run of the example picture with its three phrases (v1 to v5) gave maps.f32 with SHA-256 eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff, the web fixture's bytes; the statistics at 0.5 (highest score, its square and pixel, mean, squares at or above, share, box, lowest and highest logits) equal example_statistics exactly, as segment's own statistics() computes them.",
+      "Finished runs took 2.9 to 4.3 s (the deadline's clock) with load averages of 6 to 11 on 12 CPUs; consistent with series 2 and 3. The record's spread for finished runs is 2.7 to 18.9 s: the first run after the download was 16.8 s and the slowest 18.9 s, both in series 1 under heavier load.",
+      "Sampled peaks were 0.94 to 1.82 GB. v6 (a 4,096 x 4,096 JPEG, four phrases) peaked at 1,819,328,512 bytes, 1% above highest_peak; the backstop's rule gives the same 3.5 GiB with it counted (2.07 times that peak).",
+      "The EXIF orientation 6 JPEG gave f6's scores value for value (largest difference from the example 0.196); orientation 8 also reported 640 x 480.",
+      "Refusals: a 4,097 x 8 PNG gave 422 hub_picture_too_large and an 8 x 8 GIF 422 hub_picture_unreadable, before any process. Stop ended the run at once with no child left.",
+      "The safetensors header: 462 float32 tensors (150,747,746 values) and 2 int64 tensors (the text and vision position ids, 274 values); 8 + 56,312 + 602,990,984 + 2,192 bytes = 603,049,496.",
+      "Reproduce: reproduce.json's commands, run as written from the repository root under sandbox-exec with every network operation denied, exited 0 and printed the lab's table, text-equal to the measurer's.",
+      "Sandbox: the child's refusals in these runs were three of the four in sandbox_refusals (file-write-data /dev/dtracehelper, file-read-data /private/tmp, network-bind local:*:0); the home folder's text-encoding file did not appear. Under the final launcher and profile a probe child could not connect, resolve a name, send a datagram, read access-token, fleet-key, a dataset, another job, the data folder's listing, the home folder or the repository outside examples/hub_models, could not write outside output/ and cache/, could not run /bin/sh, and could not signal the lab; its process, group and session were the one the lab started, the native flock's descriptor was open in it, its file-size limit was the limit soft and hard and could not be raised, a write past it failed with EFBIG at exactly the limit (Python ignores SIGXFSZ), and its environment was runtime_environment's allow-list plus the two variables the child's own Python adds at start (LC_CTYPE=C.UTF-8 and __CF_USER_TEXT_ENCODING).",
+      "Every number in runs, slowest_finished_run, highest_peak, download and the fixture was traced to the measurer's saved replies and Downloads records; no user name or home path is in this record, the fixture or the lock."
+    ]
+  },
+  "review": "Reviewed by a second agent on 21 December 2026: measured again independently with the same results (independent_review)."
 }

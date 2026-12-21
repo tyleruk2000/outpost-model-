@@ -2,7 +2,9 @@
   "examples/hub_models/child.py": "ffae5e84a3ac5e0e1dfe6e6fad1c6da927d236aa17faf59c245753b727e23677",
   "examples/hub_models/clipseg_segment.py": "4a4b7c6e89742b5710271f80db1f268cc58fe5ce476837a9f7f852cec7cd777d",
   "examples/hub_models/pyproject.toml": "8b3f65192cf227cfdea378714fa72fd09826b65bf5898119fe5481aa545e77b7",
+  "examples/hub_models/reproduce.json": "b964a5c9341c026b57e0582d86f5d88a1b24ae5bb319e1df483075d954a1d896",
   "examples/hub_models/uv.lock": "0d56810c18a9ad9024b987908314dc5b5414957faf49bc15854995e40f31394c",
   "server/modellab/hub_lesson/manifest.json": "556034dd5214fff2fe71e8b6a26f61d98c5e20db1526c96b5354d1057b79f537",
-  "server/modellab/hub_lesson/process.py": "5f947280619a83e76a1a55fad67509731c186a46c268994218c0b5fd30e7d336"
+  "server/modellab/hub_lesson/process.py": "5f947280619a83e76a1a55fad67509731c186a46c268994218c0b5fd30e7d336",
+  "server/modellab/tuning/chat_process.py": "45787cfdea7cb657b0af6fce8d8628a0c298a74da5a253cb7841847037842349"
 }

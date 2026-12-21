@@ -1088,8 +1088,9 @@ counts them. The chat export's lock
 `examples/standard_tools/chat_export/`, the guard that fences them and the pinned
 toolchain record; a changed, missing or linked file refuses. The Hub lesson's lock
 (`runtime/hub_models/source-hashes.json`) names its child and `segment` code, their
-environment's `pyproject.toml` and `uv.lock`, the supervisor (`hub_lesson/process.py`)
-and the pinned manifest; `runtime/hub_models/measurement.json`, the first real
+environment's `pyproject.toml` and `uv.lock`, the Reproduce commands (`reproduce.json`),
+the supervisor (`hub_lesson/process.py`) and `tuning/chat_process.py`, from which it
+takes the sandbox's base rules and the child's environment, and the pinned manifest; `runtime/hub_models/measurement.json`, the first real
 measurement on the owner's Mac, records that identity and the rule behind each limit in
 `process.Limits`, and `test_hub_lesson_measurement.py` fails if either drifts.
 

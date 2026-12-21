@@ -19,13 +19,21 @@ MEASUREMENT = json.loads((LOCK / "measurement.json").read_bytes())
 FIXTURES = REPO_ROOT / "web" / "src" / "features" / "hubLesson" / "fixtures"
 GIB, MIB = 1024**3, 1024**2
 
+# The code whose bytes decide what the record states: the child and what it imports, its
+# environment's pins, the supervisor and the module from which it takes the sandbox's base
+# rules, the child's environment (including its thread count) and the reaping, the pinned
+# manifest, and the Reproduce commands the record says gave the lab's table. Not the routes, the picture
+# header or the job folders' guard: they decide which requests start a run, which unit
+# tests check, not what a run measures.
 MEMBERS = {
     "examples/hub_models/child.py",
     "examples/hub_models/clipseg_segment.py",
     "examples/hub_models/pyproject.toml",
     "examples/hub_models/uv.lock",
+    "examples/hub_models/reproduce.json",
     "server/modellab/hub_lesson/process.py",
     "server/modellab/hub_lesson/manifest.json",
+    "server/modellab/tuning/chat_process.py",
 }
 
 
@@ -40,17 +48,25 @@ def _finished():
     return [run for run in MEASUREMENT["runs"] if run["state"] == "finished"]
 
 
+def _rules(runs):
+    slowest = max(run["seconds"] for run in runs if run["state"] == "finished")
+    highest = max(run["peak_sampled_rss_bytes"] for run in runs)
+    return (max(60, math.ceil(3 * slowest / 10) * 10),
+            max(2 * GIB, math.ceil(2 * highest / (256 * MIB)) * 256 * MIB))
+
+
 def test_limits_follow_the_measurement():
     slowest = max(run["seconds"] for run in _finished())
     highest = max(run["peak_sampled_rss_bytes"] for run in MEASUREMENT["runs"])
-    deadline = max(60, math.ceil(3 * slowest / 10) * 10)
-    backstop = max(2 * GIB, math.ceil(2 * highest / (256 * MIB)) * 256 * MIB)
+    deadline, backstop = _rules(MEASUREMENT["runs"])
     assert process.LIMITS.deadline_seconds == deadline == MEASUREMENT["limits"]["deadline_seconds"]
     assert process.LIMITS.rss_backstop_bytes == backstop == MEASUREMENT["limits"]["rss_backstop_bytes"]
     assert process.LIMITS.minimum_available_bytes == backstop == MEASUREMENT["limits"]["minimum_available_bytes"]
     assert process.LIMITS.job_write_bytes == MEASUREMENT["limits"]["job_write_bytes"]
     assert MEASUREMENT["slowest_finished_run"]["seconds"] == slowest
     assert MEASUREMENT["highest_peak"]["bytes"] == highest
+    # The independent review's own runs, counted too, give the same limits.
+    assert _rules(MEASUREMENT["runs"] + MEASUREMENT["independent_review"]["runs"]) == (deadline, backstop)
 
 
 def test_the_lock_names_the_plans_members_and_matches_them():
@@ -69,8 +85,12 @@ def test_measurement_names_the_current_lock():
 
 def test_the_measurement_is_honest_about_its_review_and_its_scope():
     assert MEASUREMENT["measured_on"] == "2026-12-21"
-    assert MEASUREMENT["independent_review"] is None
-    assert MEASUREMENT["review"] == "Not yet reviewed by a second agent."
+    review = MEASUREMENT["independent_review"]
+    assert review["reviewed_on"] == "2026-12-21" and review["runs"] and review["found"]
+    # The review measured the code the current identity names; the first measurement named
+    # the identity before two members were added (no member's bytes changed).
+    assert review["source_lock_measured"] == "2f30608860bfb970617af5b01554bee9dbe3ee030e41f3974b439a4b38500360"
+    assert MEASUREMENT["review"].startswith("Reviewed by a second agent on 21 December 2026")
     assert set(MEASUREMENT["machine"]) >= {"operating_system", "cpu_count", "memory_bytes"}
     assert MEASUREMENT["device"] == "cpu"
 
