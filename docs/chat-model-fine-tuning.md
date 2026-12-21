@@ -113,10 +113,15 @@ adapter dropout and AdamW learning rate 0.0002. It saves steps 0, 1, 4, 8 and 12
 Step 1 contains the detailed update capture. Later losses describe their own
 batches; they are not additional captures of the same coordinate calculation.
 
-**Stop** takes effect at a completed update boundary. **Continue from latest
-save** restores the latest verified saved state and carries on towards the
-original goal. Selecting an earlier step for reading does not change the state
-that Continue will use.
+**Stop** takes effect at a completed update boundary. If the run stops at a step
+the schedule does not save, it saves that step first, with its adapter, AdamW
+state and random state, so no completed update is lost. Such a save is listed as
+saved at Stop. It is not the recipe's result: the held-back comparison runs only
+after all 12 updates, and only the scheduled saves can be exported. If the lab has
+to end the run while it saves, or the save fails, nothing partial is kept and the
+earlier saves remain. **Continue from latest save** restores the latest verified saved state,
+scheduled or saved at Stop, and carries on towards the original goal. Selecting
+an earlier step for reading does not change the state that Continue will use.
 
 Stored tensor bytes, checkpoint file bytes, sampled process memory and sampled
 accelerator memory have different scopes. A memory sample is not a hard

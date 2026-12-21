@@ -328,6 +328,7 @@ def drive(ctx):
         if step is None:
             publish(ctx, native, inputs, native.command('save', {}))
             step = 0
+        saved_step = step
         while step < 12:
             ctx.wait_if_paused()  # never called by NativeWorker watchdog/check_stop
             forced_stop(); native.check_stop()
@@ -340,9 +341,14 @@ def drive(ctx):
                 raise invalid()
             if step in c.RECIPE['save_steps']:
                 publish(ctx, native, inputs, native.command('save', {}))
+                saved_step = step
             ctx.report({'type':'run.step', 'run_id':ctx.run.id, 'step':step, 'loss': update['loss']})
             if ctx.should_stop():
                 break
+        if step != saved_step:
+            # Stopped between scheduled saves: keep the completed updates. The save is
+            # published whole and checked, or not at all if the lab forces the child to end.
+            publish(ctx, native, inputs, native.command('save', {'stop': True}))
         native.close()
         ctx.pause_health = None
         if step == 12:

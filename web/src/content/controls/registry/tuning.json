@@ -112,8 +112,8 @@
   "tuning.run.stop": {
    "kind": "action",
    "label": "Stop",
-   "does": "Stops the run at the next completed update. Only steps 0, 1, 4, 8 and 12 are saved, so updates after the last save are lost.",
-   "undo": "Continue from latest save restores the last save and repeats the lost updates.",
+   "does": "Stops the run once the update in progress has finished. If that step has no scheduled save (the recipe saves steps 0, 1, 4, 8 and 12), the run saves it first, so no completed update is lost.",
+   "undo": "Continue from latest save carries on from that save.",
    "connectsOut": false,
    "source": "web/src/features/runs/queries.ts runAction; server/modellab/tuning/chat_run.py"
   },
@@ -136,7 +136,7 @@
   "tuning.run.continue": {
    "kind": "action",
    "label": "Continue from latest save",
-   "does": "Queues the stopped run again from its latest save (step 0, 1, 4, 8 or 12), with its optimiser state, and repeats any updates made after it. It does not use the step selected for reading.",
+   "does": "Queues the stopped run again from its latest save (a scheduled save or the one made at Stop), with its optimiser state, and repeats any updates made after it. It does not use the step selected for reading.",
    "undo": "It can be stopped again; saved steps are kept.",
    "connectsOut": false,
    "source": "web/src/features/runs/queries.ts runAction; server/modellab/tuning/chat_run.py (restore_before_rewind)"
@@ -149,6 +149,10 @@
     [
      "0, 1, 4, 8 or 12",
      "The steps the recipe saves; only those that exist are listed."
+    ],
+    [
+     "Another step up to 11",
+     "Saved when Stop was pressed between the recipe's saves; listed as saved at Stop."
     ]
    ],
    "defaultValue": "None: you choose one",

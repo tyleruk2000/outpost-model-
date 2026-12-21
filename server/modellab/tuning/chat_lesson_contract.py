@@ -53,6 +53,8 @@ RECIPE = {
               'weight_decay': 0.01, 'amsgrad': False, 'maximize': False,
               'foreach': False, 'capturable': False, 'differentiable': False, 'fused': False},
 }
+# Stop saves the completed update it stopped at when the schedule has no save there.
+STOP_SAVE_STEPS = tuple(step for step in range(1, RECIPE['updates']) if step not in RECIPE['save_steps'])
 # These are supervisor ceilings, not performance predictions or hard allocator bounds.
 # Preparation/load caps retain the accepted 600 s pilot ceiling; inference remains
 # unavailable until Task 4 measures its own bounded execution and disk inventory.
@@ -606,8 +608,8 @@ class Checkpoint(Strict):
     def complete_step(self):
         if (self.file_bytes is None) != (self.file_bytes_unavailable_reason is not None):
             raise ValueError('absent file size requires its reason; observed size has no absence reason')
-        if self.step not in RECIPE['save_steps'] or self.next_cursor != self.step:
-            raise ValueError('checkpoint step/cursor must match the fixed completed cadence')
+        if (self.step not in RECIPE['save_steps'] and self.step not in STOP_SAVE_STEPS) or self.next_cursor != self.step:
+            raise ValueError('checkpoint step/cursor must match the fixed completed cadence or a save at Stop')
         if (self.step == 0) != (self.optimiser == 'empty'):
             raise ValueError('only step zero has empty optimiser state')
         if self.capture is not None and (self.step != 1 or self.capture.optimiser_step != self.step):
@@ -1021,7 +1023,7 @@ class RunEvidence(Strict):
     run_id: RunId
     identity: RunIdentity
     revision: Digest
-    saved_steps: Annotated[tuple[Step, ...], Field(max_length=5)]
+    saved_steps: Annotated[tuple[Step, ...], Field(max_length=13)]
     comparison_status: Literal['pending', 'running', 'complete', 'incomplete', 'unavailable']
     comparison_reason: Text | None
     model_observation: NativeOpenObservation | None = None
@@ -1035,8 +1037,8 @@ class RunEvidence(Strict):
                 or self.model_observation.identity != self.identity):
             raise ValueError('native observation belongs to another run or identity')
         if list(self.saved_steps) != sorted(set(self.saved_steps)) or any(
-                step not in RECIPE['save_steps'] for step in self.saved_steps):
-            raise ValueError('saved step catalogue must follow the declared cadence')
+                step not in RECIPE['save_steps'] and step not in STOP_SAVE_STEPS for step in self.saved_steps):
+            raise ValueError('saved step catalogue must follow the declared cadence or saves at Stop')
         if self.comparison_status in ('unavailable', 'incomplete') and not self.comparison_reason:
             raise ValueError('unavailable evidence needs a reason')
         return self
@@ -1063,14 +1065,16 @@ def contract_schemas() -> dict:
 def disk_budget() -> dict:
     """Bound Gate 2 destination writes independently of an existing source copy.
 
-    Two bundle-sized slots cover published and staged input. Five retained
-    checkpoints plus one atomic temporary use the measured sub-16-MiB cap.
+    Two bundle-sized slots cover published and staged input. Up to thirteen
+    retained checkpoints (five scheduled, eight saved at Stop) plus one atomic
+    temporary use the measured sub-16-MiB cap.
     Six per-case/aggregate records and two bounded preparation envelopes reserve
     space before cleanup headroom. Caller must inspect every affected volume;
     export derivatives have a separate, not-yet-admitted budget.
     """
     components = {'asset_slots_bytes': 2 * ASSET_BYTES,
-                  'checkpoint_slots_bytes': 6 * STAGE_LIMITS['checkpoint_bytes'],
+                  'checkpoint_slots_bytes': (len(RECIPE['save_steps']) + len(STOP_SAVE_STEPS) + 1)
+                  * STAGE_LIMITS['checkpoint_bytes'],
                   'receipt_slots_bytes': 8 * MAX_RECEIPT_BYTES,
                   'cleanup_reserve_bytes': STAGE_LIMITS['cleanup_reserve_bytes']}
     return {**components, 'admission_required_bytes': sum(components.values()),

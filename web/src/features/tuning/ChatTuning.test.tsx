@@ -235,19 +235,57 @@ it('says the answer-targets stage takes the tokens of one joined example',async(
  await user.click(await screen.findByRole('button',{name:'Answer targets'}));
  expect(screen.getByRole('region',{name:'Selected learning stage'})).toHaveTextContent('The tokens of one joined example.');
 });
-it('says before Stop how many completed updates come after the latest save and would be lost',async()=>{
+it('says before Stop that it saves the completed updates after the latest save',async()=>{
  setup({['/api/runs/'+id]:{body:{...run,step:3}}},`?run=${id}&step=1`);
- expect(await screen.findByText('Completed step 3. The latest save is step 1, so stopping now loses 2 updates; Continue from latest save repeats them. The recipe saves only at steps 0, 1, 4, 8 and 12.')).toBeVisible();
+ expect(await screen.findByText('Completed step 3. The latest save is step 1. Stop lets the update in progress finish, then saves the step it has reached, so no completed update is lost. The recipe saves at steps 0, 1, 4, 8 and 12, and Stop adds a save where it stops.')).toBeVisible();
 });
 it('says Stop loses nothing when the latest save is the completed step',async()=>{
  setup({},`?run=${id}&step=1`);
- expect(await screen.findByText('Completed step 1. The latest save is step 1, so stopping now loses no updates. The recipe saves only at steps 0, 1, 4, 8 and 12.')).toBeVisible();
+ expect(await screen.findByText('Completed step 1. The latest save is step 1, so stopping now loses no updates. The recipe saves at steps 0, 1, 4, 8 and 12, and Stop adds a save where it stops.')).toBeVisible();
 });
-it('says nothing about lost updates before Stop while the saves cannot be read, rather than claiming none',async()=>{
+it('before the first save says only that no update has been made, since the step 0 save may still be published after Stop',async()=>{
+ setup({['/api/runs/'+id]:{body:{...run,step:0,checkpoints:[]}},[root+'/runs/'+id]:{body:{...f.run_evidence,saved_steps:[]}}},`?run=${id}`);
+ expect(await screen.findByText('Completed step 0. No save is published yet and no update has been made, so stopping now loses no training. The recipe saves at steps 0, 1, 4, 8 and 12, and Stop adds a save where it stops.')).toBeVisible();
+});
+it('says nothing about saves before Stop while the saves cannot be read, rather than claiming any',async()=>{
  setup({[root+'/runs/'+id]:{status:500,body:{code:'internal',message:'Saved evidence could not be read.'}},['/api/runs/'+id]:{body:{...run,step:3}}},`?run=${id}`);
  expect(await screen.findByRole('button',{name:'Stop'})).toBeVisible();
  expect(screen.queryByText(/No save is published yet/)).toBeNull();
- expect(screen.queryByText(/so stopping now loses/)).toBeNull();
+ expect(screen.queryByText(/The latest save is/)).toBeNull();
+});
+const stopSaved={...f.step_evidence,checkpoint:{...f.step_evidence.checkpoint,step:6,next_cursor:6,capture:null,capture_unavailable_reason:'The selected step has no nominated coordinate capture.'}};
+function stoppedAtSix(search=`?run=${id}&step=6`){
+ return setup({['/api/runs/'+id]:{body:{...run,status:'stopped',step:6,checkpoints:[0,1,4,6]}},
+  [root+'/runs/'+id]:{body:{...f.run_evidence,saved_steps:[0,1,4,6]}},
+  [`${root}/runs/${id}/steps/6?revision=${f.run_evidence.revision}`]:{body:stopSaved}},search);
+}
+it('labels a save made at Stop and says the stopped run is not the recipe result',async()=>{
+ const {fetch}=stoppedAtSix();
+ expect(await screen.findByText('The latest save is step 6, saved when Stop was pressed. This is not the recipe’s result: the held-back comparison runs only after all 12 updates. Continue from latest save carries on from step 6.')).toBeVisible();
+ expect(screen.getByRole('option',{name:'6 · saved at Stop'})).toBeInTheDocument();
+ expect(screen.getByRole('option',{name:'4'})).toBeInTheDocument();
+ expect(await screen.findByText('Step 6 was saved when Stop was pressed; the recipe’s schedule has no save here.')).toBeVisible();
+ expect(screen.getByRole('button',{name:'Continue from latest save'})).toBeVisible();
+ expectEveryControlExplained();
+ expect(writes(fetch)).toHaveLength(0);
+});
+it('does not offer to export a save made at Stop',async()=>{
+ const {fetch}=stoppedAtSix();
+ expect(await screen.findByText('Only the recipe’s scheduled saves (steps 0, 1, 4, 8 and 12) can be exported. Step 6 was saved at Stop: continue the run to reach step 8.')).toBeVisible();
+ expect(fetch.mock.calls.some(([url])=>String(url).includes('/export'))).toBe(false);
+});
+it('points a save made at Stop to the scheduled save after it when that save exists, not to Continue',async()=>{
+ setup({['/api/runs/'+id]:{body:{...run,status:'stopped',step:10,checkpoints:[0,1,4,6,8,10]}},
+  [root+'/runs/'+id]:{body:{...f.run_evidence,saved_steps:[0,1,4,6,8,10]}},
+  [`${root}/runs/${id}/steps/6?revision=${f.run_evidence.revision}`]:{body:stopSaved}},`?run=${id}&step=6`);
+ expect(await screen.findByText('Only the recipe’s scheduled saves (steps 0, 1, 4, 8 and 12) can be exported. Step 6 was saved at Stop; the scheduled save after it, step 8, can be chosen above.')).toBeVisible();
+ expect(screen.queryByText(/continue the run to reach step 8/)).toBeNull();
+});
+it('chooses a save made at Stop by keyboard',async()=>{
+ stoppedAtSix(`?run=${id}`);const user=userEvent.setup();
+ const select=await screen.findByRole('combobox',{name:'Saved step'});
+ select.focus();await user.selectOptions(select,'6');
+ expect(await screen.findByText('Step 6 was saved when Stop was pressed; the recipe’s schedule has no save here.')).toBeVisible();
 });
 
 it('on Linux, as in the Docker image, says the lesson cannot run here and turns the model download off (lab-9bu)',async()=>{
