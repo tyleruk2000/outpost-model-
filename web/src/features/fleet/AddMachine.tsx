@@ -143,7 +143,7 @@ export function AddMachine({ onAdded, onClose }: { onAdded: (machine: MachineVie
           <strong>Signed, not encrypted.</strong> Every message between the two labs carries
           a <GlossaryTerm term="Message signature">message signature</GlossaryTerm> made with the fleet key, so nobody
           without the key can change or forge one. Nothing is encrypted: anyone who can see the network traffic between
-          the two computers can read what is sent. Today that is what the machine reports about itself; once runs can be
+          the two computers can read what is sent. Today that is this lab's name and identity, and what the machine reports about itself and what it is doing; once runs can be
           sent, it will be a run's settings and its data too. To encrypt it, reach the machine through
           an <Link to={TUNNEL_GUIDE}>SSH tunnel</Link> or a private network such as Tailscale.
         </p>

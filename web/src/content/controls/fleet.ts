@@ -29,7 +29,7 @@ export const fleetControls = {
   "fleet.add.address": {
     kind: "setting",
     label: "Address",
-    short: "Where this lab connects to reach the machine's lab: http://, a host name or IP address, a colon and the port. The lab connects there once, when you add the machine, and again only when you press Check.",
+    short: "Where this lab connects to reach the machine's lab: http://, a host name or IP address, a colon and the port. The lab connects there when you add the machine, when you open Machines and every 10 seconds while that screen is in view, and when you press Check.",
     choices: [
       ["http://name:port", "Accepted, for example http://192.168.1.20:8321, http://desk.local:8321 or http://[fd00::1]:8321. The name is looked up at each connection."],
       ["https://, a path, a user, a query or no port", "Refused before any connection, with what is wrong."],

@@ -3092,8 +3092,10 @@ not quantised. See [Export for Ollama](export-for-ollama.md#what-was-not-done).
 
 The lab you use to add other labs as machines and check them, on its Machines screen. It
 keeps each machine's address, pinned identity and fleet key in its own data folder, and
-it asks a machine anything only while answering its own page: when you add the machine or
-press its Check, never on a timer. This version cannot send runs to a machine.
+it asks a machine anything only while answering its own page: when you add the machine,
+when you open Machines (then every 10 seconds while that screen is in view) and when you
+press its Check. Nothing is asked while the page is hidden or closed. This version cannot
+send runs to a machine.
 
 ### Fleet (fleet of machines)
 
@@ -3104,7 +3106,8 @@ other computer is a machine, added by its address and its fleet key.
 
 A start-up setting, off by default, that lets a lab answer signed requests from a control
 lab that holds its fleet key, under `/api/fleet/peer/v1/`. With it off, those addresses
-answer "not found", as any unknown page does. It can be on with network mode, or alone, in
+answer as any unknown address does: "not found", or in network mode with the access token
+on, a request for the token. It can be on with network mode, or alone, in
 which case the lab answers only on its own computer and is reached through an SSH tunnel.
 See [using an SSH tunnel](running-on-another-machine.md#use-an-ssh-tunnel).
 
@@ -3152,13 +3155,15 @@ defined in RFC 2104 (<https://www.rfc-editor.org/rfc/rfc2104>, read 21 December 
 
 A number used once. Each fleet request carries a fresh random 128-bit nonce, and a machine
 refuses a nonce it has accepted in the last 660 seconds, so a recorded request cannot be
-sent to it again in that time.
+sent to it again in that time. It keeps them in memory, so a restart forgets them; each
+fleet request is written so that doing it a second time changes nothing more.
 
 ### Replay attack (replayed request)
 
 Sending a recorded message again to make it act a second time. A fleet request carries
 the time and a nonce under its signature: a machine refuses a time more than 300 seconds
-from its own clock and a nonce it has already accepted in the last 660 seconds.
+from its own clock and a nonce it has already accepted in the last 660 seconds since it
+last started.
 
 ### Clock difference
 

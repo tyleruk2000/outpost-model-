@@ -25,7 +25,7 @@
   "fleet.add.address": {
    "kind": "setting",
    "label": "Address",
-   "short": "Where this lab connects to reach the machine's lab: http://, a host name or IP address, a colon and the port. The lab connects there once, when you add the machine, and again only when you press Check.",
+   "short": "Where this lab connects to reach the machine's lab: http://, a host name or IP address, a colon and the port. The lab connects there when you add the machine, when you open Machines and every 10 seconds while that screen is in view, and when you press Check.",
    "choices": [
     [
      "http://name:port",

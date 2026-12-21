@@ -75,7 +75,8 @@ function HowItIsProtected() {
         number used once, with a <GlossaryTerm term="Message signature">message signature</GlossaryTerm> over all of them
         made with the fleet key. The machine refuses a time more than 300 seconds from its own clock (the screen then
         shows the <GlossaryTerm term="Clock difference">clock difference</GlossaryTerm>) and a nonce it has accepted in
-        the last 660 seconds, so a recorded request cannot be sent again: a <GlossaryTerm term="Replay attack">replay</GlossaryTerm>.
+        the last 660 seconds, so a recorded request cannot be sent again while the machine keeps running:
+        a <GlossaryTerm term="Replay attack">replay</GlossaryTerm>.
         Its answer is signed too, and this lab checks that it came from the <GlossaryTerm term="Machine identity">machine
         identity</GlossaryTerm> it pinned when the machine was added. Two labs work together only when their <GlossaryTerm
         term="Fleet protocol version">fleet protocol version</GlossaryTerm> is the same; their <GlossaryTerm
