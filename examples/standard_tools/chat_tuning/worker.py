@@ -71,7 +71,8 @@ def main():
             row=rows[model.step%4]
             result=model.update({**row,'positions_sha256':digest([row['input_ids'],row['labels']])})
         elif command=='save':
-            if payload or model is None or model.step not in (0,1,4,8,12):raise ValueError('save cadence or state')
+            # Scheduled saves take no payload; Stop saves a completed update between them.
+            if model is None or payload not in ({},{'stop':True}) or (model.step in (0,1,4,8,12))==bool(payload):raise ValueError('save cadence or state')
             from chat_tuning.checkpoint import save
             model.samples.read('checkpoint')
             mps_observation=model.samples.samples[-1] if model.device=='mps' else None
@@ -79,7 +80,7 @@ def main():
             result=save(job/'output'/f'step-{model.step}.safetensors',model.step,model.named,model.optimizer,identity,evidence)
             result['mps_observation']=mps_observation
         elif command=='restore':
-            if model is None or model.step!=0 or set(payload)!={'step','sha256'} or type(payload['step'])!=int or payload['step'] not in (0,1,4,8,12):raise ValueError('restore state')
+            if model is None or model.step!=0 or set(payload)!={'step','sha256'} or type(payload['step'])!=int or not 0<=payload['step']<=12:raise ValueError('restore state')
             from chat_tuning.checkpoint import restore
             result=restore(job/'restore.safetensors',payload['step'],model.named,model.optimizer,identity,payload['sha256'])
             model.step=payload['step'];model.last=result['manifest']['evidence']
