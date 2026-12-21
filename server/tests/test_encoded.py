@@ -286,7 +286,7 @@ def test_abandoned_queued_claim_releases_only_its_encoder_waiter(lab, monkeypatc
         assert entered.wait(2)
         worker.start_queued()
         key = (lab.data_dir, dataset_id, tokeniser_id, split, "local")
-        wait_for(lambda: encoded._jobs[key].waiters == 2)
+        wait_for(lambda: getattr(encoded._jobs.get(key), "waiters", 0) == 2)
         if abandon == "shutdown":
             worker.shutdown()
         elif abandon == "stop":
