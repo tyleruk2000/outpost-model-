@@ -314,6 +314,8 @@ def assert_jobs_settled(data_dir):
             _gpt2_jobs(data, budget)
             _qwen_prepare_jobs(data, data_dir, budget)
             _export_jobs(data, budget)
+            from modellab.hub_lesson.jobs import inspect_jobs  # the Hub lesson's run folders
+            inspect_jobs(data, budget)
     except (OSError, ValueError, TypeError, RecursionError) as error:
         raise LabError(
             'chat_ownership_unresolved',

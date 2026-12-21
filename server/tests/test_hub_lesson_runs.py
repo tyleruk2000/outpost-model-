@@ -324,7 +324,9 @@ def test_system_reports_busy_during_a_run(lab):
     assert lab.client.get("/api/system").json()["activity"]["busy"] is True
     with pytest.raises(LabError) as refused:
         reset_data._assert_idle(lab.app.state)
-    assert refused.value.code == "reset_busy"
+    # The prior-job guard answers first, as it does for a running chat job: the child was
+    # started and its end is not yet confirmed.
+    assert refused.value.code == "chat_ownership_unresolved"
     lab.client.post(f"{URL}/{summary['id']}/stop")
     assert lab.client.get("/api/system").json()["activity"]["busy"] is False
 
@@ -443,18 +445,10 @@ def test_sweep_keeps_an_unconfirmed_folder_while_the_flock_is_held(tmp_path):
     assert not job.exists() and hub.summary() is None
 
 
-def test_inspect_jobs_is_ready_for_the_locked_guard(tmp_path, monkeypatch):
-    """`jobs.inspect_jobs` is what the owner-approved line in `chat_ownership.assert_jobs_settled`
-    will call. Here that line is added by wrapping `_export_jobs`, after which it stands."""
+def test_the_locked_guard_settles_hub_lesson_folders(tmp_path):
+    """`chat_ownership.assert_jobs_settled` calls `jobs.inspect_jobs` (the owner-approved line)."""
     from modellab.tuning import chat_ownership
 
-    export_jobs = chat_ownership._export_jobs
-
-    def with_the_line(data, budget):
-        export_jobs(data, budget)
-        from modellab.hub_lesson.jobs import inspect_jobs; inspect_jobs(data, budget)  # noqa: E702, I001
-
-    monkeypatch.setattr(chat_ownership, "_export_jobs", with_the_line)
     data = tmp_path / "data"
     data.mkdir()
     chat_ownership.assert_jobs_settled(data)  # nothing there
@@ -471,19 +465,12 @@ def test_inspect_jobs_is_ready_for_the_locked_guard(tmp_path, monkeypatch):
         assert refused.value.code == "chat_ownership_unresolved"
 
 
-def test_inspect_jobs_ignores_a_hidden_plain_file_only(tmp_path, monkeypatch):
+def test_inspect_jobs_ignores_a_hidden_plain_file_only(tmp_path):
     """Finder writes `.DS_Store` (and `._name` copies on some drives) into a folder a person
     opens. Such a plain file can hold no child, so it must not block every model job; a
     hidden folder, a link or any other unexpected name still does."""
     from modellab.tuning import chat_ownership
 
-    export_jobs = chat_ownership._export_jobs
-
-    def with_the_line(data, budget):
-        export_jobs(data, budget)
-        jobs.inspect_jobs(data, budget)
-
-    monkeypatch.setattr(chat_ownership, "_export_jobs", with_the_line)
     data = tmp_path / "data"
     data.mkdir()
     _settled_job(data, "a" * 32)

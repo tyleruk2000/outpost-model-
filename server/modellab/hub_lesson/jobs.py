@@ -21,8 +21,9 @@ each is at most 10 MiB of picture, 1,982,464 bytes of scores, a 64 KiB reply and
 child may write (`process.Limits.job_write_bytes`). Delete lab data removes `hub-lesson/`
 (`reset_data.COLLECTIONS`), and Storage's "Where the space goes" lists it by that name.
 
-The locked prior-job guard (`tuning/chat_ownership.assert_jobs_settled`) does not look
-here yet. `inspect_jobs` is written for it; see the note at that function.
+The locked prior-job guard (`tuning/chat_ownership.assert_jobs_settled`) looks here too,
+through `inspect_jobs` (added with the owner's approval of 21 December 2026): a folder whose
+child was started and whose exit is not confirmed refuses native work until it settles.
 """
 
 from __future__ import annotations
@@ -223,15 +224,10 @@ def inspect_jobs(data: int, budget) -> None:
     ValueError if any Hub lesson job folder had a child started and has no confirmed
     receipt. `data` is the guard's open data folder and `budget` its `_Budget`.
 
-    NOT YET CALLED. The owner approved adding it in a separate locked batch (the
-    `gpt2_product` lock). The exact line to add to `assert_jobs_settled`, after
-    `_export_jobs(data, budget)` and at the same indentation:
-
-        from modellab.hub_lesson.jobs import inspect_jobs; inspect_jobs(data, budget)
-
-    Until then the bounded version holds: the child ends itself (its deadline plus 10 s,
-    or when its parent changes), and the start-up `sweep` keeps an unconfirmed folder while
-    the native flock is held.
+    Called by the guard after `_export_jobs(data, budget)`, inside its `try`, so what this
+    raises (`ValueError`, `OSError`) becomes the guard's 409 `chat_ownership_unresolved`
+    (owner's approval of 21 December 2026; the line is in the `gpt2_product` lock). With no
+    `hub-lesson/` folder it costs one `stat`.
 
     One difference from the chat guard's own layouts, which refuse every unexpected name:
     a plain file whose name starts with a dot is passed over. Finder writes `.DS_Store`

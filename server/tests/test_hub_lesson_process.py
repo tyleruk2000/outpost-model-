@@ -272,13 +272,6 @@ def test_a_receipt_that_cannot_be_written_leaves_a_confirmed_folder_settled(data
     assert worker.events[-2:] == ["confirm_teardown", "release"]
     job = job_of(data, summary)
     assert jobs.settled(job)
-    export_jobs = chat_ownership._export_jobs
-
-    def with_the_line(folder, budget):
-        export_jobs(folder, budget)
-        jobs.inspect_jobs(folder, budget)
-
-    monkeypatch.setattr(chat_ownership, "_export_jobs", with_the_line)
     chat_ownership.assert_jobs_settled(data)
 
 
@@ -375,13 +368,6 @@ def test_a_process_that_never_started_leaves_its_folder_settled(data, tmp_path, 
     assert worker.events[-2:] == ["confirm_teardown", "release"]
     job = job_of(data, summary)
     assert jobs.settled(job)
-    export_jobs = chat_ownership._export_jobs
-
-    def with_the_line(folder, budget):
-        export_jobs(folder, budget)
-        jobs.inspect_jobs(folder, budget)
-
-    monkeypatch.setattr(chat_ownership, "_export_jobs", with_the_line)
     chat_ownership.assert_jobs_settled(data)
 
 
