@@ -118,7 +118,7 @@ export function CardMap({ card }: { card: { recorded_on: string; source_page: st
   return (
     <section className="hub-panel card-map" aria-labelledby={`${id}-title`}>
       <h3 id={`${id}-title`}>SAM 3’s card: which block to read</h3>
-      <p>SAM 3’s card holds about twenty blocks of example code, and most people stop there. You need one block: the transformers “Text-Only Prompts” example for a picture and a phrase. The others are variations: other prompts, several pictures at once (a <GlossaryTerm term="Batch">batch</GlossaryTerm>), video, or the other library. Each note below says only what its heading names.</p>
+      <p>SAM 3’s card holds about twenty blocks of example code. You need one block: the transformers “Text-Only Prompts” example for a picture and a phrase. The others are variations: other prompts, several pictures at once (a <GlossaryTerm term="Batch">batch</GlossaryTerm>), video, or the other library. Each note below says only what its heading names.</p>
       <p className="hub-quiet">The card’s section headings, recorded from <a href={card.source_page} rel="noreferrer">{page}</a> on {recordedDate(card.recorded_on)}. This is a record of the page on that date, not the live page; the card’s own text and code are not copied here.</p>
       <ul className="card-map__list card-map__list--top" aria-label="The card’s headings, in its order">
         {tree(card.headings).map((node, index) => node.heading.level <= 2

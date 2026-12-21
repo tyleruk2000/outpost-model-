@@ -1,11 +1,12 @@
 /**
  * One pinned example, a line at a time (Use a model from the Hub, step 2). The code is a
- * listbox: each code line, or small group of lines, is an option, grouped by the steps
- * every Hub example has (load, prepare, call, use), numbered as in the library's own
- * file. Choosing a line (click, or the arrow keys, Home and End while the code has
+ * listbox: each code line, or small group of lines, is an option, grouped by the four
+ * things such an example does (load, prepare, call, use), numbered as in the library's
+ * own file. Choosing a line (click, or the arrow keys, Home and End while the code has
  * focus) shows its explanation beside the code, or below it on a narrow screen: why it
  * is there first, then what it does, what goes in and what comes out, and the file and
- * lines it was checked against.
+ * lines it was checked against. The focus stays on the code; a status line reads the
+ * new line's "why" and "what" aloud.
  *
  * With `measured` (a run's tensors, from the child's `stages`), "What comes out" also
  * shows the shapes and number types the run recorded, marked with when. Without it, only
@@ -93,6 +94,16 @@ export function Prose({ text, terms }: { text: string; terms: readonly GlossedWo
 const range = ([first, last]: readonly [number, number]) => first === last ? `line ${first}` : `lines ${first} to ${last}`;
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
+/** Teaching text as plain words, for the status line: backticks dropped. */
+const plain = (text: string) => text.replace(/`([^`]*)`/g, "$1");
+
+/** What the status line reads aloud when the choice changes. */
+function announcement(explained: ExplainedLine): string {
+  return explained.kind === "output"
+    ? `${capital(range(explained.lines))}, printed by the library’s example. ${plain(explained.what)}`
+    : `${capital(range(explained.lines))}. Why it is there: ${plain(explained.why)} What it does: ${plain(explained.what)}`;
+}
+
 function optionName(explained: ExplainedLine): string {
   const code = explained.text.split("\n").map((line) => line.trim()).join(" ");
   return explained.kind === "output"
@@ -141,6 +152,8 @@ export function LineExplainer({ example, measured, measuredAt }: {
 }) {
   const id = useId();
   const [selected, setSelected] = useState(0);
+  // Empty until the person chooses a line, so opening the step reads nothing out.
+  const [said, setSaid] = useState("");
   const scrollOnChange = useRef(false);
   const explainedLine = useExplained("hubLesson.code.line");
   const optionId = (index: number) => `${id}-line-${index}`;
@@ -153,6 +166,12 @@ export function LineExplainer({ example, measured, measuredAt }: {
     document.getElementById(optionId(selected))?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   });
 
+  const choose = (index: number) => {
+    if (index === selected) return;
+    setSelected(index);
+    setSaid(announcement(example.explanations[index]!));
+  };
+
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
@@ -162,7 +181,7 @@ export function LineExplainer({ example, measured, measuredAt }: {
     if (!move) return;
     event.preventDefault();
     scrollOnChange.current = true;
-    setSelected((here) => move(here, last));
+    choose(move(selected, last));
   };
 
   const label = `${example.model}’s example, transformers ${example.tag}, ${example.path.split("/").at(-1)} lines ${example.firstLine} to ${example.lastLine}${example.notRun ? ", not run in the lab" : ""}`;
@@ -200,7 +219,7 @@ export function LineExplainer({ example, measured, measuredAt }: {
                   explained={example.explanations[run.at]!}
                   lines={run.lines}
                   selected={run.at === selected}
-                  onChoose={() => setSelected(run.at!)}
+                  onChoose={() => choose(run.at!)}
                 />)}
             </div>
           ))}
@@ -208,6 +227,7 @@ export function LineExplainer({ example, measured, measuredAt }: {
         <ControlHelp {...explainedLine.help} />
       </div>
       <Explanation id={panelId} explained={explained} example={example} measured={measured} measuredAt={measuredAt} />
+      <p role="status" className="visually-hidden">{said}</p>
     </div>
   );
 }

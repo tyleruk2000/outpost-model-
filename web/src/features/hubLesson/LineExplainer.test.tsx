@@ -10,12 +10,12 @@ import { LineExplainer, measuredFromStages } from "./LineExplainer";
 const listbox = () => screen.getByRole("listbox", { name: /CLIPSeg’s example/ });
 const panel = () => screen.getByRole("region", { name: /^Explanation of line/ });
 
-it("shows the example as a list of lines, numbered as in the library's file, grouped by the steps of every Hub example", () => {
+it("shows the example as a list of lines, numbered as in the library's file, grouped by the four things such an example does", () => {
   renderWithApp(<LineExplainer example={CLIPSEG_EXAMPLE} />);
   const list = listbox();
   expect(list).toHaveAttribute("tabindex", "0");
   const groups = within(list).getAllByRole("group").map((group) => group.getAttribute("aria-label"));
-  expect(groups).toEqual(["Step 1, load: the libraries, the processor and the model", "Step 2, prepare the inputs", "Step 3, call the model"]);
+  expect(groups).toEqual(["Load: the libraries, the processor and the model", "Prepare the inputs", "Call the model"]);
   const options = within(list).getAllByRole("option");
   expect(options).toHaveLength(CLIPSEG_EXAMPLE.explanations.length);
   expect(options[0]).toHaveAccessibleName("Line 1251: import torch");
@@ -60,6 +60,23 @@ it("moves through the lines with the arrow keys, Home and End, and the explanati
   await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}{Enter}");
   expect(panel()).toHaveAccessibleName("Explanation of line 1255");
   expect(document.activeElement).toBe(list);
+});
+
+it("reads out the new line's explanation when the choice changes, and leaves the focus on the code", async () => {
+  const user = userEvent.setup();
+  renderWithApp(<LineExplainer example={CLIPSEG_EXAMPLE} />);
+  const list = listbox();
+  const said = screen.getByRole("status");
+  // Nothing is read out until the person chooses a line.
+  expect(said).toBeEmptyDOMElement();
+  list.focus();
+  await user.keyboard("{ArrowDown}");
+  expect(said).toHaveTextContent(/^Line 1252\. Why it is there: Transformers examples like this one load two things/);
+  expect(said).toHaveTextContent("What it does: Takes two names from the transformers library.");
+  expect(said.querySelector("code, a")).toBeNull();
+  expect(document.activeElement).toBe(list);
+  await user.click(within(list).getByRole("option", { name: /^Line 1269,/ }));
+  expect(said).toHaveTextContent(/^Line 1269, printed by the library’s example\. The library’s example prints this/);
 });
 
 it("chooses a line by click, and explains it purpose first, in four parts, with its source", async () => {
@@ -110,8 +127,8 @@ it("says SAM 3's example is not run in the lab and shows no shapes for it", asyn
   renderWithApp(<LineExplainer example={SAM3_EXAMPLE} />);
   const list = screen.getByRole("listbox", { name: /SAM 3’s example.*not run in the lab/ });
   expect(within(list).getAllByRole("group").map((group) => group.getAttribute("aria-label"))).toEqual([
-    "Step 1, load: the libraries, the processor and the model", "Step 2, prepare the inputs", "Step 3, call the model",
-    "Step 4, turn the output into something useful",
+    "Load: the libraries, the processor and the model", "Prepare the inputs", "Call the model",
+    "Use the output: turn it into something useful",
   ]);
   expect(within(list).getAllByRole("option")[0]).toHaveAccessibleName("Line 45: from transformers import Sam3Processor, Sam3Model");
   await user.click(within(list).getByRole("option", { name: /^Line 70:/ }));

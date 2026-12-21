@@ -9,6 +9,7 @@ const card = lessonStatus().sam3_card;
 it("says it is a record of the card's headings on a date, from a named page, not the live page", () => {
   renderWithApp(<CardMap card={card} />);
   const map = screen.getByRole("region", { name: "SAM 3’s card: which block to read" });
+  expect(map).not.toHaveTextContent("most people");
   expect(map).toHaveTextContent("You need one block: the transformers “Text-Only Prompts” example for a picture and a phrase.");
   expect(map).toHaveTextContent("The others are variations: other prompts, several pictures at once (a batch), video, or the other library.");
   expect(map).toHaveTextContent("recorded from huggingface.co/facebook/sam3 on 21 December 2026");

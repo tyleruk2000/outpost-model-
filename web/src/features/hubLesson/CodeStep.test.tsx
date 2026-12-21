@@ -5,6 +5,7 @@ import { beforeEach, expect, it } from "vitest";
 import { fakeEventSource, fakeFetch, type Routes as Replies } from "../../test/fakes";
 import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { renderWithApp } from "../../test/render";
+import { CodeStep } from "./CodeStep";
 import { HubLesson } from "./HubLesson";
 import { lessonStatus } from "./statusFixture";
 
@@ -23,7 +24,7 @@ const requested = (net: ReturnType<typeof fakeFetch>) => net.mock.calls.map(([in
 
 it("says what the step is for before any term, then maps SAM 3's card, then explains the example", async () => {
   const net = mount();
-  const purpose = await screen.findByText(/^The example code on a model’s page is where most people get lost/);
+  const purpose = await screen.findByText(/^This step explains, a line at a time, the kind of example code a model’s page on the Hugging Face Hub shows/);
   const map = screen.getByRole("region", { name: "SAM 3’s card: which block to read" });
   const example = screen.getByRole("region", { name: "The example, line by line" });
   expect(purpose.compareDocumentPosition(map) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -37,15 +38,31 @@ it("says what the step is for before any term, then maps SAM 3's card, then expl
 it("says how the excerpt is shown and where it comes from, with its exact lines", async () => {
   mount();
   const example = await screen.findByRole("region", { name: "The example, line by line" });
-  expect(example).toHaveTextContent("Shown as Python: the docstring’s indentation and its >>> and ... prompts are left out");
+  expect(example).toHaveTextContent("Shown as Python: the docstring’s indentation and its >>> and ... prompts (the marks Python shows before each line typed into it) are left out");
   const source = within(example).getByRole("link", { name: "src/transformers/models/clipseg/modeling_clipseg.py, lines 1251 to 1269" });
   expect(source).toHaveAttribute("href", "https://github.com/huggingface/transformers/blob/v4.57.6/src/transformers/models/clipseg/modeling_clipseg.py#L1251-L1269");
   expect(example).toHaveTextContent("transformers v4.57.6");
+  expect(example).toHaveTextContent("The lab runs this example with the three changes listed after it, not exactly as written.");
+});
+
+it("shows a run's measured shapes beside CLIPSeg's lines and never beside SAM 3's", async () => {
+  const user = userEvent.setup();
+  fakeFetch({});
+  const measured = { "call.logits": { shape: [3, 352, 352], dtype: "float32" } };
+  renderWithApp(<CodeStep status={lessonStatus()} measured={measured} measuredAt="14:02" />);
+  const example = screen.getByRole("region", { name: "The example, line by line" });
+  await user.click(within(example).getByRole("option", { name: /^Line 1267:/ }));
+  expect(example).toHaveTextContent("From your run at 14:02");
+  await user.click(within(example).getByRole("button", { name: "SAM 3: not run in the lab" }));
+  for (const option of within(example).getAllByRole("option")) {
+    await user.click(option);
+    expect(example).not.toHaveTextContent(/from your run/i);
+  }
 });
 
 it("says the example stops at the logits, and that the sigmoid and threshold after it are the lab's", async () => {
   mount();
-  const after = await screen.findByRole("region", { name: "Step 4, turn the output into something useful: not in this example" });
+  const after = await screen.findByRole("region", { name: "Use the output: turn it into something useful, not in this example" });
   expect(after).toHaveTextContent("The library’s example stops at the logits");
   expect(after).toHaveTextContent("scores = torch.sigmoid(logits)");
   expect(after).toHaveTextContent("examples/hub_models/clipseg_segment.py");
@@ -90,6 +107,7 @@ it("says which locked versions the lab uses instead of installing the newest", a
   mount();
   const versions = await screen.findByRole("region", { name: "Installing the libraries" });
   expect(versions).toHaveTextContent("pip install transformers");
+  expect(versions).toHaveTextContent("does not install PyTorch or Pillow");
   expect(versions).toHaveTextContent("transformers 4.57.6");
   expect(versions).toHaveTextContent("torch 2.15.0");
   expect(versions).toHaveTextContent("pillow 13.0.0");

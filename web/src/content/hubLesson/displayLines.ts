@@ -21,14 +21,17 @@ export interface DisplayLine {
   sourceLine: number;
 }
 
-/** The steps every Hub example has, in order. */
+/**
+ * The four things a transformers example like these two does, in order. Not numbered, so
+ * they are not read as the lesson's own steps.
+ */
 export type ExampleStep = "load" | "prepare" | "call" | "use";
 
 export const STEP_NAMES: Record<ExampleStep, string> = {
-  load: "Step 1, load: the libraries, the processor and the model",
-  prepare: "Step 2, prepare the inputs",
-  call: "Step 3, call the model",
-  use: "Step 4, turn the output into something useful",
+  load: "Load: the libraries, the processor and the model",
+  prepare: "Prepare the inputs",
+  call: "Call the model",
+  use: "Use the output: turn it into something useful",
 };
 
 /** A word in an explanation linked to a glossary entry at its first use there: [word as written, entry]. */
