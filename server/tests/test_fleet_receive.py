@@ -784,6 +784,27 @@ def test_a_linked_fleet_folder_is_never_followed(fleet_env, tmp_path, source):
                                                                "keep.txt"]
 
 
+def test_a_fleet_folder_others_can_open_is_made_private(source, machine, monkeypatch):
+    # Made by another task (the control lab's machines) or by hand with a wider mode. The
+    # mode is set through the opened folder, not by path: some systems have no `lchmod`
+    # (`os.chmod(..., follow_symlinks=False)` raises NotImplementedError there).
+    (machine.data_dir / "fleet").mkdir(mode=0o755)
+    os.chmod(machine.data_dir / "fleet", 0o755)
+    chmod = os.chmod
+
+    def no_lchmod(path, mode, *, dir_fd=None, follow_symlinks=True):
+        if not follow_symlinks:
+            raise NotImplementedError("chmod: follow_symlinks unavailable on this platform")
+        return chmod(path, mode, dir_fd=dir_fd, follow_symlinks=follow_symlinks)
+
+    monkeypatch.setattr(os, "chmod", no_lchmod)
+    dataset_id = notes(source)["id"]
+    received_id = send(machine, exported(source, dataset_id), *hashes(source, dataset_id))
+    assert settled(machine, received_id)["status"] == "ready"
+    for folder in (machine.data_dir / "fleet", machine.data_dir / "fleet" / "incoming"):
+        assert (folder.stat().st_mode & 0o777) == 0o700
+
+
 def test_delete_lab_data_and_storage_cover_the_fleet_folder(source, machine):
     from modellab.reset_data import COLLECTIONS
 

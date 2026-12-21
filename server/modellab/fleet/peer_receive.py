@@ -341,12 +341,20 @@ def _private_folder(path: Path, *, fresh: bool = False) -> None:
     except FileExistsError:
         if fresh:
             raise
-    found = os.lstat(path)
-    if not stat.S_ISDIR(found.st_mode) or found.st_uid != os.getuid():
-        raise LabError("fleet_storage_unsafe", f"{path.name} in the data folder is not a folder this lab made.",
-                       "Remove it from the data folder, then send the data again.", status=500)
-    if stat.S_IMODE(found.st_mode) & 0o077:
-        os.chmod(path, 0o700, follow_symlinks=False)
+    unsafe = LabError("fleet_storage_unsafe", f"{path.name} in the data folder is not a folder this lab made.",
+                      "Remove it from the data folder, then send the data again.", status=500)
+    try:  # opened, never followed: checked and made private through the open folder itself
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+    except OSError:
+        raise unsafe from None
+    try:
+        found = os.fstat(descriptor)
+        if not stat.S_ISDIR(found.st_mode) or found.st_uid != os.getuid():
+            raise unsafe
+        if stat.S_IMODE(found.st_mode) & 0o077:
+            os.fchmod(descriptor, 0o700)
+    finally:
+        os.close(descriptor)
 
 
 def _upload_folder(data_dir: Path, upload: str) -> Path:
