@@ -138,6 +138,7 @@
       "examples/classic_models/README.md",
       "examples/embeddings/README.md",
       "examples/embeddings/minilm/README.md",
+      "examples/hub_models/README.md",
       "examples/data_tools/spark/README.md",
       "examples/data_tools/delta/README.md",
       "examples/data_tools/mlflow/README.md",
