@@ -39,6 +39,7 @@ no longer counts as this lab's (`fleet_not_yours`) is marked with the time it wa
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import threading
@@ -247,9 +248,65 @@ def _record(folder: Folder, machine: str, run_id: str) -> dict:
     return record
 
 
-def _report_view(report: dict | None) -> dict:
-    report = report if type(report) is dict else {}
-    return report
+_ERROR_KEYS = 16
+_SETTING_TEXT = 4000
+
+
+def _report_view(report, run_id: str) -> dict:
+    """The report kept in `status.json`, read again through `schemas.run_report` (the
+    file may be damaged, altered or older than this code): a report that no longer reads
+    gives only its status, when that is one of the known words (a stop records only the
+    status the machine answered)."""
+    if type(report) is not dict:
+        return {}
+    try:
+        checked = schemas.run_report({**report, "run_id": run_id}, run_id=run_id)
+    except (FleetError, RecursionError, TypeError, ValueError, KeyError):
+        status = report.get("status")
+        return {"status": status} if status in schemas.RUN_STATUSES else {}
+    return _report_dict(checked)
+
+
+def _kept_error(body):
+    """An error body kept in `status.json`, as this lab wrote it: a matched code, its
+    words cleaned and cut, and only flat checked values beside them; else None."""
+    if type(body) is not dict or type(body.get("code")) is not str or _STATE.fullmatch(body["code"]) is None:
+        return None
+    kept = {}
+    for key, value in list(body.items())[:_ERROR_KEYS]:
+        if type(key) is not str or _STATE.fullmatch(key) is None:
+            continue
+        if type(value) is str:
+            kept[key] = clean_text(value, schemas.MESSAGE_LIMIT)
+        elif value is None or type(value) is bool or (type(value) is int and abs(value) <= schemas.MAX_INT):
+            kept[key] = value
+    if type(kept.get("message")) is not str:
+        return None
+    return kept
+
+
+def _kept_settings(settings) -> dict:
+    """The settings kept in `record.json` (this lab's own, as sent): flat values only."""
+    if type(settings) is not dict:
+        return {}
+    kept = {}
+    for key, value in list(settings.items())[:64]:
+        if type(key) is not str or _STATE.fullmatch(key) is None:
+            continue
+        if type(value) is str:
+            kept[key] = clean_text(value, _SETTING_TEXT)
+        elif value is None or type(value) is bool or (type(value) is int and abs(value) <= schemas.MAX_INT):
+            kept[key] = value
+        elif type(value) is float and math.isfinite(value):
+            kept[key] = value
+    return kept
+
+
+def _kept_data(data):
+    if type(data) is not dict or any(type(data.get(key)) is not str or protocol.HEX64.fullmatch(data[key]) is None
+                                     for key in ("train", "validation", "tokeniser")):
+        return None
+    return {key: data[key] for key in ("train", "validation", "tokeniser")}
 
 
 def view(data_dir: Path, record: dict, status: dict, *, names: dict[str, str] | None = None) -> dict:
@@ -259,10 +316,10 @@ def view(data_dir: Path, record: dict, status: dict, *, names: dict[str, str] | 
     if names is None:
         names = {shown["machine"]: shown["name"] for shown in machines.list_machines(data_dir)
                  if not shown.get("damaged")}
-    report = _report_view(status.get("report"))
+    report = _report_view(status.get("report"), record["run_id"])
     summary = report.get("hardware_summary") if type(report.get("hardware_summary")) is dict else None
     environment = report.get("environment") if type(report.get("environment")) is dict else None
-    settings = record.get("settings") if type(record.get("settings")) is dict else {}
+    settings = _kept_settings(record.get("settings"))
     device = (summary or {}).get("device") or (settings.get("device") if type(settings.get("device")) is str else None)
     last_state = status.get("last_state") if type(status.get("last_state")) is str \
         and _STATE.fullmatch(status["last_state"]) else None
@@ -279,7 +336,7 @@ def view(data_dir: Path, record: dict, status: dict, *, names: dict[str, str] | 
         "sent_at": _int(record.get("sent_at")),
         "private": record.get("private") is True,
         "settings": settings,
-        "data": record.get("data") if type(record.get("data")) is dict else None,
+        "data": _kept_data(record.get("data")),
         "status": run_status,
         "step": _int(report.get("step")),
         "total_steps": _int(report.get("total_steps")),
@@ -293,11 +350,11 @@ def view(data_dir: Path, record: dict, status: dict, *, names: dict[str, str] | 
         "heard_at": _int(status.get("heard_at")),
         "checked_at": _int(status.get("checked_at")),
         "last_state": last_state,
-        "last_error": status.get("last_error") if type(status.get("last_error")) is dict else None,
+        "last_error": _kept_error(status.get("last_error")),
         "deleted_on_machine_at": _int(status.get("deleted_on_machine_at")),
         "not_yours_at": _int(status.get("not_yours_at")),
         "stop_asked_at": _int(status.get("stop_asked_at")),
-        "stop_error": status.get("stop_error") if type(status.get("stop_error")) is dict else None,
+        "stop_error": _kept_error(status.get("stop_error")),
         "settled": run_status in SETTLED,
         "copy": {
             "metrics_rows": status["metrics"]["rows"], "hardware_rows": status["hardware"]["rows"],
@@ -639,7 +696,13 @@ def _read_rows(folder: Folder, name: str, counts: dict, run_id: str, stream: str
         with folder.open(name, "rb") as file:
             index = 0
             read = 0
-            for line in file:
+            budget = min(counts["bytes"], MAX_COPY_BYTES)
+            while read < budget:
+                # Never more than the bytes counted: a line without its end (a damaged
+                # or altered file) is not read past the copy's size.
+                line = file.readline(budget - read + 1)
+                if not line:
+                    break
                 read += len(line)
                 if read > counts["bytes"] or index >= counts["rows"]:
                     break

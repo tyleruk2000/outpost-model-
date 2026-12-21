@@ -359,6 +359,10 @@ class FleetClient:
         self.own_port = own_port
         self._transport = transport
         self.last_address: addresses.ResolvedAddress | None = None
+        self.require_kind: addresses.AddressKind | None = None
+        """When set, an exchange whose address resolves to another kind (loopback,
+        private, other) for its connection is refused before anything is sent
+        (`fleet_address_changed`): a send goes only to the kind the person confirmed."""
 
     @property
     def machine(self) -> str | None:
@@ -530,6 +534,15 @@ class FleetClient:
             deadline = time.monotonic() + (TOTAL_S if total is None else total)
             resolved = addresses.resolve(self.address, own_port=self.own_port, deadline=deadline)
             self.last_address = resolved
+            if self.require_kind is not None and resolved.kind != self.require_kind:
+                raise FleetError(
+                    "fleet_address_changed",
+                    f"The machine's address now leads to a {resolved.kind} address, not the {self.require_kind} "
+                    "one you confirmed.",
+                    "Nothing more was sent. Abandon this send and look at what would be sent again.",
+                    status=409,
+                    detail={"kind": resolved.kind, "confirmed": self.require_kind},
+                )
             nonce = _new_nonce()
             sent_at = str(_wall_clock())
             if isinstance(body, _FileBody):

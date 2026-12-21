@@ -66,7 +66,7 @@ from pathlib import Path
 from modellab.datasets.formats import Unreadable, checked_archive
 from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
-from modellab.fleet import addresses, client as fleet_client, machines, protocol, remote_runs, schemas
+from modellab.fleet import client as fleet_client, machines, protocol, remote_runs, schemas
 from modellab.fleet.errors import FleetError
 from modellab.fleet.text import clean_text
 
@@ -78,9 +78,9 @@ PREVIEW_SECONDS = 600
 """How long a preview may be confirmed: as long as a deletion preview's token."""
 MAX_RESENDS = 2
 MAX_SENDS = 200
+"""Send records kept; the oldest finished ones go first when a new preview is made."""
 MAX_OPEN_PREVIEWS = 4
 """Previews not yet confirmed or dropped; a new one drops the oldest past this."""
-"""Send records kept; the oldest finished ones go first when a new preview is made."""
 SOURCE_LABELS = 50
 SOURCE_LABEL_LIMIT = 120
 RECORD_LIMIT = 256 * 1024
@@ -296,7 +296,8 @@ def _local(state, run_id: str) -> dict:
             "id": dataset.id, "name": clean_text(dataset.name, machines.NAME_LIMIT) or "Unnamed dataset",
             "private": dataset.private is True, "fingerprint": dataset.fingerprint,
             "passages": passages, "sources": labels, "sources_total": len(dataset.sources),
-            "documents": len(dataset.files), "folder": str(dataset_dir(data_dir, dataset.id)),
+            "documents": len(dataset.files), "document_names": _document_names(dataset.files),
+            "folder": str(dataset_dir(data_dir, dataset.id)),
         },
         "tokeniser": {
             "id": tokeniser.id, "type": clean_text(str(tokeniser.type), 40), "vocab_size": tokeniser.vocab_size,
@@ -304,6 +305,16 @@ def _local(state, run_id: str) -> dict:
         },
         "raw_tokeniser": raw,
     }
+
+
+def _document_names(files) -> list[str]:
+    """The first document names the export carries (its JSON lines, Parquet rows and
+    manifest name every document), cleaned and cut as source labels are."""
+    names = []
+    for entry in files[:SOURCE_LABELS]:
+        path = entry.get("path") if isinstance(entry, dict) else None
+        names.append(clean_text(str(path), SOURCE_LABEL_LIMIT) if path is not None else "")
+    return names
 
 
 def _tokeniser_bytes(data_dir: Path, tokeniser_id: str) -> bytes:
@@ -457,6 +468,7 @@ def preview(state, machine: str, run_id: str, connect: Callable[[], object], *, 
     if "gpt" not in hello.kinds:
         raise LabError("fleet_kind_unsupported", "That machine does not take GPT runs.",
                        "Check that both labs run the same version.", status=409)
+    client.require_kind = kind  # `have` goes where hello went, or nowhere
     held = client.have([local["data"]])[0]
     needs = {"dataset": not held.dataset, "tokeniser": not held.tokeniser}
     request_id = secrets.token_hex(16)
@@ -483,7 +495,9 @@ def preview(state, machine: str, run_id: str, connect: Callable[[], object], *, 
         leaving.append({"what": "dataset", "name": local["dataset"]["name"],
                         "bytes": zip_facts[0] if zip_facts else None, "passages": local["dataset"]["passages"],
                         "sources": local["dataset"]["sources"], "sources_total": local["dataset"]["sources_total"],
-                        "documents": local["dataset"]["documents"], "private": local["dataset"]["private"]})
+                        "documents": local["dataset"]["documents"],
+                        "document_names": local["dataset"]["document_names"],
+                        "private": local["dataset"]["private"]})
     if needs["tokeniser"]:
         leaving.append({"what": "tokeniser", "name": f"{local['tokeniser']['type']} tokeniser",
                         "kind": local["tokeniser"]["type"], "vocab_size": local["tokeniser"]["vocab_size"],
@@ -665,7 +679,10 @@ def advance(state, request_id: str, connect: Callable[[], object], *, own_port: 
         try:
             client = connect()
             if step != "preparing":
-                _same_address_kind(record, own_port)
+                # Checked by the client on the address each exchange connects to, after
+                # resolving it for that connection: a name that resolves elsewhere
+                # between a check and the connection cannot carry the bytes there.
+                client.require_kind = record["address_kind"]
             if step == "announce":
                 _announce(state, record, client)
             elif step == "upload":
@@ -691,14 +708,17 @@ def advance(state, request_id: str, connect: Callable[[], object], *, own_port: 
         lock.release()
 
 
-def _same_address_kind(record: dict, own_port: int) -> None:
-    address = addresses.parse_address(record["address"])
-    resolved = addresses.resolve(address, own_port=own_port)
-    if resolved.kind != record["address_kind"]:
-        raise LabError("fleet_address_changed",
-                       f"{record['machine_name']}'s address now leads to a {resolved.kind} address, not the "
-                       f"{record['address_kind']} one you confirmed.",
-                       "Nothing more was sent. Abandon this send and look at what would be sent again.", status=409)
+def _as_confirmed(state, record: dict) -> dict:
+    """The local run and its data read now, which must still be what the person
+    confirmed (the same binding as `confirm` checks); otherwise the send ends here,
+    before any of it leaves. Checked before every step that carries data."""
+    try:
+        local = _local(state, record["run"])
+    except LabError as error:
+        raise _Stop(_body(_changed(f"the run or its data: {error.message}"))) from None
+    if _binding(local) != record["binding"]:
+        raise _Stop(_body(_changed("the run, its settings, its data or its private mark")))
+    return local
 
 
 def _ensure_export(state, record: dict) -> Path:
@@ -709,9 +729,7 @@ def _ensure_export(state, record: dict) -> Path:
     with _outbox(data_dir, request_id, create=False) as folder:
         facts = None if folder is None else _zip_facts(folder)
     if facts is None:
-        local = _local(state, record["run"])
-        if local["data"] != record["data"] or local["dataset"]["private"] != record["dataset"]["private"]:
-            raise _Stop(_body(_changed("the dataset")))
+        local = _as_confirmed(state, record)
         try:
             from modellab.datasets.export_routes import export_to_outbox
 
@@ -745,6 +763,7 @@ def _body(error: LabError) -> dict:
 
 
 def _announce(state, record: dict, client) -> None:
+    _as_confirmed(state, record)
     _ensure_export(state, record)
     announced = client.announce_dataset(
         train=record["data"]["train"], validation=record["data"]["validation"], name=record["dataset"]["name"],
@@ -761,6 +780,7 @@ def _announce(state, record: dict, client) -> None:
 
 
 def _upload(state, record: dict, client) -> None:
+    _as_confirmed(state, record)
     path = _ensure_export(state, record)
     dataset_id = client.upload_dataset(record["upload"], path)
     record["dataset_there"] = dataset_id
@@ -796,9 +816,7 @@ def _preparing(record: dict, client) -> None:
 
 
 def _tokeniser(state, record: dict, client) -> None:
-    local = _local(state, record["run"])
-    if local["data"] != record["data"]:
-        raise _Stop(_body(_changed("the tokeniser")))
+    local = _as_confirmed(state, record)
     tokeniser_id = client.put_tokeniser(record["data"]["tokeniser"], record["data"]["train"],
                                         record["data"]["validation"], local["raw_tokeniser"])
     record["tokeniser_there"] = tokeniser_id
