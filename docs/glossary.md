@@ -679,9 +679,10 @@ in the same way: see [Gated model](#gated-model).
 
 A model on the Hugging Face Hub whose files open only to a person who signs in and
 agrees to its owners' conditions; with manual gating the owners then approve each
-request by hand. SAM 3 (`facebook/sam3`) is gated by hand, so the lesson Use a model
-from the Hub explains its code without running it and runs CLIPSeg, which is not gated.
-The lab handles no Hub access token.
+request by hand. SAM 3 (`facebook/sam3`) is gated by hand and needs a newer version of
+transformers than the lab has, so the lesson Use a model from the Hub explains its code
+without running it and runs CLIPSeg, which is not gated. The lab handles no Hub access
+token.
 
 ### GELU
 

@@ -57,7 +57,7 @@ function factRows(clipseg: ModelFacts, sam3: ModelFacts): Row[] {
       where: "A tag under the name.",
       why: "The terms on which you may use, change and share the model." },
     { fact: "Size",
-      clipseg: <>{modelSize(clipseg.total_bytes)} in {clipseg.files.length} files{weights ? <>; the weights, <code>{weights.name}</code>, are {modelSize(weights.bytes)}</> : null}</>,
+      clipseg: <>{modelSize(clipseg.total_bytes)} in the {clipseg.files.length} files the lab downloads{weights ? <>; the weights, <code>{weights.name}</code>, are {modelSize(weights.bytes)}</> : null}</>,
       sam3: <>{modelSize(sam3.total_bytes)}: its weights, <code>model.safetensors</code></>,
       where: "The Files and versions tab.",
       why: "What a download costs in disk space and time. The weights are almost all of it." },

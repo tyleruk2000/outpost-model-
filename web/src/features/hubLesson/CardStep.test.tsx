@@ -42,7 +42,7 @@ it("puts CLIPSeg's and SAM 3's recorded facts side by side, with where each is o
   expect(row("Gated")).toHaveTextContent("No");
   expect(row("Gated")).toHaveTextContent("Yes: its owners approve each person’s request by hand");
   expect(row("Gated")).toHaveTextContent("A gated model needs an account and approval before any file downloads.");
-  expect(row("Size")).toHaveTextContent("604.6 MB in 8 files; the weights, model.safetensors, are 603.0 MB");
+  expect(row("Size")).toHaveTextContent("604.6 MB in the 8 files the lab downloads; the weights, model.safetensors, are 603.0 MB");
   expect(row("Size")).toHaveTextContent("3.44 GB: its weights, model.safetensors");
   expect(row("Library version")).toHaveTextContent("4.25.1 or later");
   expect(row("Library version")).toHaveTextContent("5.0.0 or later");
