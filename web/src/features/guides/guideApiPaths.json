@@ -63,6 +63,7 @@
   "/api/fine-tuning/qwen/training/{operation_id}/steps/{step}/export",
   "/api/hardware",
   "/api/hub-lesson",
+  "/api/hub-lesson/card",
   "/api/hub/datasets",
   "/api/hub/datasets/{dataset_id}",
   "/api/kinds",

@@ -426,6 +426,63 @@ def _publish_into(lab, served) -> None:
         assert assets.files_state(lab.data_dir, kind, hub) == "ready", hub.progress(kind)
 
 
+# ---------------------------------------------------------------- the card's own text
+
+
+def _card_url(served) -> str:
+    return next(f.url for f in served.pinned["model"] if f.name == "README.md")
+
+
+def test_card_route_sends_the_downloaded_card_as_text(lab, served):
+    _publish_into(lab, served)
+    reply = lab.client.get("/api/hub-lesson/card")
+    assert reply.status_code == 200, reply.text
+    assert reply.json() == {"text": served.bytes[_card_url(served)].decode("utf-8")}
+    assert reply.headers["cache-control"] == "no-store"
+
+
+def test_card_route_refuses_before_the_files_are_downloaded(lab):
+    reply = lab.client.get("/api/hub-lesson/card")
+    assert reply.status_code == 409
+    assert reply.json()["error"]["code"] == "hub_model_not_downloaded"
+
+
+def test_card_route_refuses_a_changed_card(lab, served):
+    _publish_into(lab, served)
+    folder = lab.data_dir / assets.COLLECTION / MODEL_FOLDER
+    card = folder / "README.md"
+    # Same size and modification time, one byte different: only the card's own SHA-256 tells.
+    before = card.stat()
+    folder.chmod(0o700)
+    card.chmod(0o644)
+    content = bytearray(card.read_bytes())
+    content[0] ^= 1
+    card.write_bytes(bytes(content))
+    os.utime(card, ns=(before.st_atime_ns, before.st_mtime_ns))
+    card.chmod(0o444)
+    folder.chmod(0o500)
+    reply = lab.client.get("/api/hub-lesson/card")
+    assert reply.status_code == 409 and reply.json()["error"]["code"] == "hub_model_files_changed"
+    os.utime(card)  # a touch: the stat no longer matches the receipt
+    reply = lab.client.get("/api/hub-lesson/card")
+    assert reply.status_code == 409 and reply.json()["error"]["code"] == "hub_model_files_changed"
+
+
+def test_card_reads_only_the_card(published, monkeypatch):
+    """The card route opens README.md and the receipt, never the 603 MB of weights."""
+    data, _, _ = published
+    guarded = {f.name for f in catalogue.manifest().models[catalogue.CLIPSEG].files} - {"README.md"}
+    real_os_open = os.open
+
+    def os_open(path, *args, **kwargs):
+        if os.path.basename(os.fsdecode(path)) in guarded:
+            raise AssertionError(f"the card route opened {path}")
+        return real_os_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", os_open)
+    assert assets.model_card(data).startswith("fixture bytes of README.md")
+
+
 def test_storage_lists_and_removes_the_model_folder(lab, served):
     _publish_into(lab, served)
     rows = {row["id"]: row for row in lab.client.get("/api/deletions/hub-lesson-download").json()}

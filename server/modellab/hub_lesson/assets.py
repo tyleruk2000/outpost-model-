@@ -45,7 +45,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict
 
 from modellab.downloads.safefs import CompletedFile, Folder, UnsafeFile
@@ -230,9 +230,12 @@ def verify_model_folder(data_dir: Path, check_stop: Callable[[], None] = lambda:
     folder. Raises `hub_model_not_downloaded` (nothing published) or
     `hub_model_files_changed` (any difference), both 409. For the run (plan task 5), which
     calls it holding the model slot; `check_stop` is called between blocks."""
-    absent = LabError("hub_model_not_downloaded", "CLIPSeg's files are not downloaded yet.",
-                      "Download CLIPSeg from the card step first.", status=409)
-    return _verify(data_dir, "model", check_stop, absent, _changed)
+    return _verify(data_dir, "model", check_stop, _not_downloaded(), _changed)
+
+
+def _not_downloaded() -> LabError:
+    return LabError("hub_model_not_downloaded", "CLIPSeg's files are not downloaded yet.",
+                    "Download CLIPSeg from the card step first.", status=409)
 
 
 def verify_picture(data_dir: Path, check_stop: Callable[[], None] = lambda: None) -> Path:
@@ -240,6 +243,43 @@ def verify_picture(data_dir: Path, check_stop: Callable[[], None] = lambda: None
     absent = LabError("hub_picture_not_downloaded", "The example picture is not fetched yet.",
                       "Fetch the example picture from the card step first, or choose your own.", status=409)
     return _verify(data_dir, "picture", check_stop, absent, _picture_changed) / PICTURE_NAME
+
+
+CARD = "README.md"
+
+
+def model_card(data_dir: Path) -> str:
+    """The downloaded model card's text (`README.md`, 596 bytes), for the card step.
+
+    Reads the receipt and the card only, never the weights: the folder must match its
+    receipt by `stat` (as `files_state`), and the card's own bytes must have the recorded
+    size and SHA-256. Raises `hub_model_not_downloaded` or `hub_model_files_changed` (409).
+    Connects to nothing."""
+    pinned = next(f for f in _pinned("model") if f.name == CARD)
+    try:
+        with Folder.at(data_dir) as data:
+            if data.lstat(COLLECTION) is None:
+                raise _not_downloaded()
+            with data.folder(COLLECTION) as root:
+                if root.lstat(_place("model")) is None:
+                    raise _not_downloaded()
+                with root.folder(_place("model")) as folder:
+                    if not _matches_receipt(folder, "model"):
+                        raise _changed()
+                    with folder.open(CARD, "rb") as file:
+                        raw = file.read(pinned.bytes + 1)
+    except LabError:
+        raise
+    except FileNotFoundError:
+        raise _not_downloaded() from None
+    except (OSError, ValueError, TypeError, KeyError):
+        raise _changed() from None
+    if len(raw) != pinned.bytes or hashlib.sha256(raw).hexdigest() != pinned.sha256:
+        raise _changed()
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise _changed() from None
 
 
 # ---------------------------------------------------------------- removing read-only folders
@@ -620,5 +660,12 @@ def download_picture(request: Request, body: Acknowledge) -> dict:
     return request.app.state.hub_assets.download("picture")
 
 
-__all__ = ["COLLECTION", "PICTURE_NAME", "HubAssets", "Pinned", "files_state", "make_removable", "model_folder_name",
-           "router", "verify_model_folder", "verify_picture"]
+@router.get("/card")
+def card(request: Request, response: Response) -> dict:
+    """The downloaded card's text, `{"text"}`: read from the lab's copy, never fetched."""
+    response.headers["Cache-Control"] = "no-store"
+    return {"text": model_card(request.app.state.data_dir)}
+
+
+__all__ = ["COLLECTION", "PICTURE_NAME", "HubAssets", "Pinned", "files_state", "make_removable", "model_card",
+           "model_folder_name", "router", "verify_model_folder", "verify_picture"]
