@@ -302,3 +302,9 @@ Task 8, built 21 December 2026 (not yet reviewed by a second agent):
 - The line listbox is a registry entry, `hubLesson.code.line` (a view choice with `term: null`); the two "CLIPSeg: run in the lab" and "SAM 3: not run in the lab" switch buttons are exempt as views (`web/src/content/controls/exempt/hubLesson.json`).
 - Glossary: task 8 added Bounding box, Hub token, Hugging Face processor, Image processor, Inference mode, Instance segmentation, Mask threshold, Post-processing, Python import and Segmentation mask, and widened Batch to say what it means outside training; task 10 adds Image segmentation, Zero-shot and Task tag.
 - `HubLesson.tsx`'s not-built hint now reads "Steps 1, 2 and 5 work now."
+
+Task 8's review, 21 December 2026:
+
+- The four parts of an example are named without numbers ("Load: …", "Prepare the inputs", "Call the model", "Use the output: …") so they are not read as the lesson's steps 1 to 5.
+- `LineExplainer` has a visually hidden `role="status"` line, empty until a line is chosen, that reads the new line's "why" and "what"; the focus stays on the code.
+- `e2e/hub-lesson-code.spec.ts` covers the step in a real browser: 390 and 1440 px, both themes, keyboard choice, the SAM 3 switch, one `GET /api/hub-lesson`, nothing off the machine.
