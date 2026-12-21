@@ -227,3 +227,15 @@ Each carries `lab-5rj`'s learner-facing acceptance text and this ticket's "speci
 - Names used across tasks: `segment`, `statistics`, `PhraseStats`, `open_picture`, `files_state`, `verify_model_folder`, `picture_header`, `RunSummary`, `RunResult`, `load_manifest`, `displayLines` are defined once, in tasks 4, 2, 5, 1 and 8.
 - No step edits a locked file; task 6 adds a new lock.
 - Design review, 20 December 2026: corrected the SAM 3 excerpt's last line (77, not 76) and stored both excerpts verbatim with measured hashes; moved the excerpts and the picture licence into task 1 so no wave-2 tasks share `manifest.json`; made each server task own its router; replaced the decompression-bomb test, which Pillow's warning band would have let through; spelled out the lease protocol the locked `auxiliary.py` requires (`register_owner`, `confirm_teardown`, `cancelled`); split stat-only status from the full re-hash before a run; moved task 6 before task 9 so the run step tests against a real recording; made the end-to-end state independent of the machine; said who can do tasks 6 and 11.
+
+## Deviations
+
+Task 1, built 21 December 2026 (the smallest choices consistent with the design):
+
+- Models and excerpts are keyed by repository (`catalogue.CLIPSEG`, `catalogue.SAM3`).
+- `ModelFacts` also records `licence_tag` (the Hub's `license:` tag, `apache-2.0` and `other`, which task 3 compares) and `licence_url` (the card step links the licence).
+- SAM 3 has `files == ()` (nothing of it is downloaded, and no SHA-256 of its weights was recorded); its `total_bytes` is `model.safetensors`, 3,439,938,512 bytes. The loader requires `total_bytes` to be the files' sum only for a model the lab runs.
+- CLIPSeg's `minimum_transformers` is `4.25.1`: the first tag whose tree has `src/transformers/models/clipseg/` (absent at `v4.24.0`; there is no `v4.25.0` tag), checked on GitHub on 21 December 2026.
+- SAM 3's card headings are `tuple[CardHeading(level, text), ...]`, not bare strings, so task 8 can group them, with `sam3_card_recorded_on` (`2026-12-21`) and `sam3_card_source_page`. Read again from the public model page on 21 December 2026: the list above is right, and the card also has four level-5 headings under "Basic Image Segmentation" ("Single Point Click", "Multiple Points for Refinement", "Bounding Box Input", "Multiple Objects Segmentation"), now recorded. Its "Text-Only Prompts" block was again identical to the pinned excerpt.
+- The manifest also holds the tour table (`tour`: kind, repository, revision prefix, licence, weights bytes, in the lab).
+- `GET /api/hub-lesson` also sends `examples`, `example_picture` (the attribution; `picture` stays the `FilesState`), `sam3_card` and `tour`, which tasks 7 and 8 draw. The route in `routes.py` calls `catalogue.recorded()`, `catalogue.local_tools()`, `catalogue.files_state` and `catalogue.latest_run`; task 2 changes the two `files_state` calls to its own, task 5 the `latest_run` call, and each deletes the stand-in from `catalogue.py`.
