@@ -12,6 +12,7 @@ Its first phrase says what to do (the tests choose it):
 - "reply then hang": answer, then keep running;
 - "big reply": a reply over 64 KiB; "bad reply": a line that is not JSON;
 - "big maps": a scores file larger than the phrases need;
+- "nan maps", "negative maps": a scores file of the right size holding a NaN, or -1;
 - "allocate": hold about 300 MB, then sleep;
 - "write": write 80 MB into output/, then sleep;
 - "env": write its environment's names and the values of the Hub variables to
@@ -74,6 +75,12 @@ def main():
         answer(request, phrases)
         with open(os.path.join(output, "maps.f32"), "ab") as handle:
             handle.write(b"\0" * 1024)
+        return 0
+    if mode in ("nan maps", "negative maps"):
+        answer(request, phrases)
+        with open(os.path.join(output, "maps.f32"), "r+b") as handle:
+            handle.seek(4 * 1000)
+            handle.write(b"\x00\x00\xc0\x7f" if mode == "nan maps" else b"\x00\x00\x80\xbf")
         return 0
     if mode == "allocate":
         held = bytearray(300 * 1024 * 1024)

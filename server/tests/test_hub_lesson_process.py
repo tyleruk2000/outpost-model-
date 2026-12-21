@@ -277,3 +277,74 @@ def test_the_limits_are_in_one_place():
     assert process.LIMITS.minimum_available_bytes == 2 * 1024**3
     assert process.LIMITS.maps_bytes == 1_982_464 and process.LIMITS.reply_bytes == 65_536
     assert process.LIMITS.watch_seconds == 0.125
+
+
+def test_a_process_that_never_started_leaves_its_folder_settled(data, tmp_path, monkeypatch):
+    """The `launched` mark goes before the start; if the start itself fails, no child exists,
+    so the folder must read as settled (the locked prior-job guard would otherwise refuse
+    every model job until a restart)."""
+    from modellab.tuning import chat_ownership
+
+    def refuse(*args, **kwargs):
+        raise OSError("cannot start")
+
+    monkeypatch.setattr(process.subprocess, "Popen", refuse)
+    worker = FakeWorker()
+    runs = make_runs(data, worker, tmp=tmp_path)
+    summary = start(runs, ["a cat"])
+    final = ended(runs)
+    assert final["state"] == "failed" and final["error"]["code"] == "hub_run_failed"
+    assert worker.events[-2:] == ["confirm_teardown", "release"]
+    job = job_of(data, summary)
+    assert jobs.settled(job)
+    export_jobs = chat_ownership._export_jobs
+
+    def with_the_line(folder, budget):
+        export_jobs(folder, budget)
+        jobs.inspect_jobs(folder, budget)
+
+    monkeypatch.setattr(chat_ownership, "_export_jobs", with_the_line)
+    chat_ownership.assert_jobs_settled(data)
+
+
+def test_stop_seen_as_the_child_replies_discards_the_reply(data, tmp_path, monkeypatch):
+    """Stop pressed after the reply was read but before it is accepted: "stopped", never the result."""
+    runs = make_runs(data, FakeWorker(), tmp=tmp_path)
+    real_watch = process.ChildRun._watch
+
+    def watch_then_stop(self, child, started):
+        line = real_watch(self, child, started)
+        runs._current.stop.set()
+        return line
+
+    monkeypatch.setattr(process.ChildRun, "_watch", watch_then_stop)
+    start(runs, ["a cat"])
+    final = ended(runs)
+    assert final["state"] == "stopped" and final["error"] is None
+    assert runs.latest()["reply"] is None and runs.latest()["maps"] is None
+
+
+def test_scores_that_are_not_finite_or_outside_0_to_1_fail(data, tmp_path):
+    for mode in ("nan maps", "negative maps"):
+        runs = make_runs(data, FakeWorker(), tmp=tmp_path)
+        start(runs, [mode])
+        final = ended(runs)
+        assert final["state"] == "failed" and final["error"]["code"] == "hub_run_maps_invalid", mode
+        assert runs.latest()["maps"] is None
+
+
+def _reply(**changes) -> bytes:
+    stage = {"seconds": 0.0, "shapes": {}, "dtypes": {}}
+    reply = {"protocol": 1, "ok": True, "image_width": 64, "image_height": 48, "grid": 352, "phrases": 1,
+             "token_counts": [3], "logits_min": [-1.0], "logits_max": [1.0],
+             "stages": [{"name": name, **stage} for name in process.CHILD_STAGES],
+             "versions": {"python": "3.13"}, "classes": {"tokenizer": "T", "image_processor": "P"}}
+    return (json.dumps({**reply, **changes}) + "\n").encode()
+
+
+def test_the_reply_counts_are_whole_numbers():
+    assert process.check_reply(_reply(), 1)["phrases"] == 1
+    for changes in ({"phrases": True}, {"grid": 352.0}, {"phrases": 1.0}, {"image_width": True}):
+        with pytest.raises(process._Ended) as refused:
+            process.check_reply(_reply(**changes), 1)
+        assert refused.value.error.code == "hub_run_bad_reply", changes

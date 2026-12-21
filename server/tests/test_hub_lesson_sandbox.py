@@ -45,6 +45,13 @@ def test_the_profile_denies_the_network_and_names_only_its_roots(tmp_path):
         assert f"(subpath {profile_string(root)})" in reads
     assert f"(subpath {profile_string(job.parent)})" not in reads  # not the other jobs, nor the data folder
     assert "(deny process-exec)" in profile and "(allow signal (target self))" in profile
+    # Wherever the data folder is (not only under /Users), only the job and the model in it are
+    # readable: the profile's last read rules deny the data folder, then allow those again.
+    data = job.parents[2]
+    last = profile.rstrip("\n").split("\n")[-2:]
+    assert last[0] == f"(deny file-read-data (subpath {profile_string(data)}))"
+    assert last[1].startswith("(allow file-read-data ") and f"(subpath {profile_string(job)})" in last[1]
+    assert f"(subpath {profile_string(model)})" in last[1] and f"(literal {profile_string(job.parent)})" not in last[1]
 
 
 def test_the_child_environment_is_an_allow_list(tmp_path):
@@ -80,6 +87,8 @@ PROBE = textwrap.dedent('''
         write_output=attempt(write(os.path.join(job, "output", "allowed"))),
         write_cache=attempt(write(os.path.join(job, "cache", "allowed"))),
         read_beside=attempt(read(beside)),
+        list_jobs=attempt(lambda: os.listdir(os.path.dirname(job))),
+        list_models=attempt(lambda: os.listdir(os.path.dirname(os.path.dirname(model_file)))),
         read_picture=attempt(read(os.path.join(job, "input", "picture"))),
         read_model=attempt(read(model_file)))))
 ''')
@@ -95,8 +104,8 @@ def boundary(tmp_path_factory):
     (job / "input" / "picture").write_bytes(png())
     beside = job.parents[2] / "secret.txt"  # in the data folder, beside the job
     beside.write_text("not for the child")
-    model = Path(os.path.realpath(tmp_path)) / "model"
-    model.mkdir()
+    model = job.parents[2] / "hub-models" / "clipseg"  # where the lab keeps it, in the data folder
+    model.mkdir(parents=True)
     (model / "config.json").write_text("{}")
     listener = socket.socket()
     listener.bind(("127.0.0.1", 0))
@@ -127,6 +136,7 @@ def test_real_child_cannot_write_outside_output(boundary):
 @needs_macos_sandbox_and_hub_runtime
 def test_real_child_cannot_read_outside_its_roots(boundary):
     assert boundary["read_beside"] == 1  # EPERM: the data folder beside the job
+    assert boundary["list_jobs"] == boundary["list_models"] == 1  # nor the names of other runs or models
     assert boundary["read_picture"] == boundary["read_model"] == 0
 
 

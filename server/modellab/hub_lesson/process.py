@@ -6,8 +6,9 @@ lease) and the shared native flock before it calls `ChildRun.run`. This module t
 
 - builds the Seatbelt profile from `tuning/chat_process.seatbelt_profile` (no network;
   reads only the job folder, the model folder, `examples/hub_models/` and the
-  interpreter's two folders; writes only the job's `output/` and `cache/` and
-  `/dev/null`; runs only the interpreter; signals only itself);
+  interpreter's two folders, and nothing else in the data folder wherever it is; writes
+  only the job's `output/` and `cache/` and `/dev/null`; runs only the interpreter;
+  signals only itself);
 - registers the process with the lease (`lease.register_owner`) before it starts it, in
   a new session, with no inherited environment (`chat_process.runtime_environment`: no
   Hub token, `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, `HF_HOME` inside the job's
@@ -49,6 +50,7 @@ from modellab.tuning.chat_process import (
     REAP_SECONDS,
     child_exited,
     interpreter_executables,
+    profile_string,
     reap_owned_group,
     runtime_environment,
     seatbelt_profile,
@@ -141,9 +143,19 @@ def run_error(code: str, status: int = 409) -> LabError:
 
 
 def run_profile(job: Path, model_dir: Path, python: Path) -> str:
-    """The Seatbelt profile one run's child starts under."""
+    """The Seatbelt profile one run's child starts under.
+
+    `seatbelt_profile` denies reads under `/Users`, `/Volumes`, `/private/tmp` and the other
+    protected roots, except its read roots and the listing of each root's parent folder. A
+    data folder elsewhere would then be readable whole, and the listings show the names of
+    other runs and models. So the last two rules (the last matching rule wins) deny the data
+    folder (`<data>/hub-lesson/jobs/<id>` is the job's place in it) and allow the read roots
+    again, without their parents."""
     reads = [job, model_dir, HUB_MODELS, python.parent.parent.resolve(), python.resolve().parent.parent]
-    return seatbelt_profile(reads, job, executables=interpreter_executables(python))
+    data = job.parents[2]
+    again = " ".join(f"(subpath {profile_string(root)})" for root in reads)
+    return (seatbelt_profile(reads, job, executables=interpreter_executables(python))
+            + f"(deny file-read-data (subpath {profile_string(data)}))\n(allow file-read-data {again})\n")
 
 
 @dataclass(frozen=True)
@@ -252,9 +264,10 @@ def check_reply(line: bytes, phrases: int) -> dict[str, Any]:
     if set(reply) != keys:
         raise bad
     sides = (reply["image_width"], reply["image_height"])
-    if not all(isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 4096 for n in sides):
+    if not all(_count(n) and 1 <= n <= 4096 for n in sides):
         raise bad
-    if sides[0] * sides[1] > 16_777_216 or reply["grid"] != GRID or reply["phrases"] != phrases:
+    if (sides[0] * sides[1] > 16_777_216 or not _count(reply["grid"]) or reply["grid"] != GRID
+            or not _count(reply["phrases"]) or reply["phrases"] != phrases):
         raise bad
     for name, check in (("token_counts", _count), ("logits_min", _finite_number), ("logits_max", _finite_number)):
         if not isinstance(reply[name], list) or len(reply[name]) != phrases or not all(map(check, reply[name])):
@@ -336,10 +349,16 @@ class ChildRun:
             argv = self._argv()
             # Before the start: a folder with this mark may have had a running child.
             (self.job / LAUNCHED).touch(mode=0o600)
-            process = subprocess.Popen(
-                argv, cwd=self.job, env=environment, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                stderr=subprocess.DEVNULL, start_new_session=True, bufsize=0,
-                pass_fds=() if self.lock_fd is None else (self.lock_fd,))
+            try:
+                process = subprocess.Popen(
+                    argv, cwd=self.job, env=environment, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL, start_new_session=True, bufsize=0,
+                    pass_fds=() if self.lock_fd is None else (self.lock_fd,))
+            except BaseException:
+                # Popen raises only once its child has failed to exec and been collected:
+                # no child exists, so the folder must not read as one whose exit is unknown.
+                (self.job / LAUNCHED).unlink(missing_ok=True)
+                raise
             self.record.process = process
             try:
                 self.record.creation_time = psutil.Process(process.pid).create_time()
