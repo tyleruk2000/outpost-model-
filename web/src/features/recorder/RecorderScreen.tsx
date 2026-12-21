@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../../api/client";
 import { useLiveEvents } from "../../api/events";
@@ -17,6 +18,13 @@ const jobs: Record<OperationKind, string> = {
   model_assets: "Preparing Qwen3 and Ollama", prepare: "Preparing images", start: "Starting the instance", check: "Checking isolation", stop: "Stopping the instance",
   import: "Importing a document", turn: "Recording a turn",
 };
+
+/** What a running Prepare is doing (server/modellab/recorder/runtime.py prepare, _build). */
+const preparing = "Prepare builds the Outpost image from the local Outpost checkout, unless Docker already has one built from the pinned commit, "
+  + "then the recorder helper with no network. "
+  + "Building Outpost can connect out to Docker Hub, the npm registry, GitHub and Hugging Face for anything Docker has not cached. "
+  + "The lab does not read Docker’s build progress, so there is no progress bar. Prepare cannot be stopped from the lab: "
+  + "each image build is given up to 20 minutes and fails after that. Closing this page leaves it running.";
 
 export function RecorderScreen() {
   const client = useQueryClient();
@@ -41,6 +49,17 @@ export function RecorderScreen() {
   const operation = current?.operation;
   const receipt = action.data?.operation;
   const busy = action.isPending || operation?.state === "running";
+  // The pressed button is disabled while its operation runs, which drops keyboard focus to
+  // the page. Move it to the operation's status instead, unless the person has moved on.
+  const operationStatus = useRef<HTMLDivElement>(null);
+  const shownId = operation?.id;
+  useEffect(() => {
+    const focused = document.activeElement;
+    if (!receipt || shownId !== receipt.id) return;
+    if (!focused || focused === document.body || (focused instanceof HTMLButtonElement && focused.disabled)) {
+      operationStatus.current?.focus();
+    }
+  }, [receipt, shownId]);
   return <Page title="Outpost recorder" lede="Outpost is a separate app that answers questions about your documents by asking a local model. Watch the exact messages it sends and the reply it turns into an answer."
     actions={<Link to="/guides/outpost-recorder">Recorder guide</Link>}>
     <div className="recorder">
@@ -53,8 +72,9 @@ export function RecorderScreen() {
       {receipt && receipt.id !== operation?.id && receipt.session_id && receipt.turn_id && <p>
         The latest operation has changed. <Link to={`/recorder?session=${encodeURIComponent(receipt.session_id)}&turn=${encodeURIComponent(receipt.turn_id)}`}>Inspect the turn you submitted</Link>
       </p>}
-      {current && <>{operation && <div className="rec-operation" aria-live="polite">
+      {current && <>{operation && <div className="rec-operation" aria-live="polite" tabIndex={-1} ref={operationStatus}>
         <strong>{jobs[operation.kind]} · {operation.state}</strong>
+        {operation.kind === "prepare" && operation.state === "running" && <p>{preparing}</p>}
         {operation.error && <p role="alert">{operation.error}</p>}
         {operation.session_id && operation.turn_id && <Link to={`/recorder?session=${encodeURIComponent(operation.session_id)}&turn=${encodeURIComponent(operation.turn_id)}`}>Inspect this turn</Link>}
         {operation.kind === "turn" && operation.state === "running" && operation.session_id && operation.turn_id && <>

@@ -19,7 +19,8 @@ describe("a macOS-only feature on another system (lab-9bu)", () => {
   it("says nothing on macOS, or before the system is known", async () => {
     const fetch = system("Darwin");
     renderWithApp(<MacOnly feature="X" why="y." />);
-    await screen.findByTestId("never").catch(() => undefined);
+    // Give an answer one second to appear; none should.
+    await screen.findByTestId("never", {}, { timeout: 1000 }).catch(() => undefined);
     expect(fetch).toHaveBeenCalled();
     expect(screen.queryByRole("heading", { name: "Not available on this computer" })).toBeNull();
   });

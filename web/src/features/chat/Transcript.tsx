@@ -146,7 +146,7 @@ export function Transcript({ turns, plain, selection, onSelect, onRetry, onExpla
                   <InferenceMeasurements value={reply.measurement} running={reply.status === "streaming"} />}
                 {reply.steps.length > 0 &&
                   <GenerationSpeedPanel steps={reply.steps} measurement={reply.measurement} running={reply.status === "streaming"} />}
-                <p className="chat-turn__meta">
+                <div className="chat-turn__meta">
                   <span>
                     {summary(reply)}
                     {incomplete && !historical ? (inScript(reply) ? " This partial reply stays in the script." : " It is left out of the script.") : null}
@@ -164,7 +164,7 @@ export function Transcript({ turns, plain, selection, onSelect, onRetry, onExpla
                       </button>}
                     </Explained>
                   ) : null}
-                </p>
+                </div>
               </div>
             </li>
           );

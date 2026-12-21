@@ -20,6 +20,7 @@ import { AccessPage } from "../features/access/AccessPage";
 import { clearChatHandoff, readChatHandoffKey, revokeUnrelatedChatHandoff } from "../features/chat/chatHandoff";
 import { ControlHelp, useExplained } from "../components/ControlHelp";
 import { guideHref } from "../features/guides/guideSlugs";
+import { formatCount } from "../components/format";
 import { HardwareMeter } from "./HardwareMeter";
 import { JourneyStrip } from "../features/start/JourneyStrip";
 import { currentNavItem, navGroups, navItems, stepNumber } from "./nav";
@@ -149,7 +150,7 @@ function ActiveRun({ readOnly }: { readOnly: boolean }) {
       </span>
       <span className="active-run__id">Run {run.id.slice(0, 6)}</span>
       <span className="active-run__step">
-        step {run.step} / {run.total_steps}
+        step {formatCount(run.step)} / {formatCount(run.total_steps)}
       </span>
       <span className="active-run__bar" aria-hidden="true">
         <span className="active-run__fill" style={{ inlineSize: `${fraction * 100}%` }} />
@@ -216,6 +217,7 @@ function LabLayout() {
   // purpose and first action come first; on a wider screen the button is hidden.
   const [statusOpen, setStatusOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const statusButton = useRef<HTMLButtonElement>(null);
   // Choosing a screen closes the phone's menu and its Device fold, so the new screen is what shows.
   useLayoutEffect(() => {
     setMenuOpen(false);
@@ -233,18 +235,27 @@ function LabLayout() {
         </Link>
         {/* One short word keeps the lab's name, this button and the theme switch on one row at 390 px;
             the name says all it unfolds. */}
-        <button type="button" className="shell__status-toggle" aria-expanded={statusOpen} aria-controls="shell-status"
+        <button ref={statusButton} type="button" className="shell__status-toggle" aria-expanded={statusOpen} aria-controls="shell-status"
           aria-label="Computer and device" onClick={() => setStatusOpen(open => !open)}>Device</button>
-        <div className="shell__status" id="shell-status" data-open={statusOpen ? "true" : "false"}>
-          {system.data?.machine && <span className="header-item" title="The name of the computer this lab runs on">
-            <span className="header-item__label">Computer</span>
-            <span className="machine-name" title={system.data.machine}>{system.data.machine}</span>
-          </span>}
+        <div className="shell__status" id="shell-status" data-open={statusOpen ? "true" : "false"}
+          onKeyDown={event => {
+            if (event.key !== "Escape" || !statusOpen) return;
+            setStatusOpen(false);
+            statusButton.current?.focus();
+          }}>
+          {/* The computer and the device, one above the other; below 80rem they fold behind the
+              Device button and open over the page (Layout.css), so the run's readout keeps its room. */}
+          <div className="shell__machine">
+            {system.data?.machine && <span className="header-item" title="The name of the computer this lab runs on">
+              <span className="header-item__label">Computer</span>
+              <span className="machine-name" title={system.data.machine}>{system.data.machine}</span>
+            </span>}
+            <DeviceBadge />
+          </div>
           {system.data?.network && <span className="header-item__label shell__warning">Network mode</span>}
           <LiveConnectionNotice />
           <ActiveRun readOnly={readOnly} />
           <HardwareMeter readOnly={readOnly} />
-          <DeviceBadge />
         </div>
         <ThemeSwitch />
       </header>

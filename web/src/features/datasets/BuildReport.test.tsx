@@ -96,3 +96,14 @@ it("keeps the split explanation and the resource drawing for a ready build", asy
   expect(screen.getByText("What you are looking at")).toBeInTheDocument();
   expect(screen.getAllByText(/Why preparing text uses resources/).length + screen.queryAllByLabelText("Why preparing text uses resources").length).toBeGreaterThan(0);
 });
+
+it("writes the build's totals to three significant figures; the exact samples keep six", async () => {
+  renderWithApp(<BuildReport dataset={{ ...dataset, build_report: { ...report, wall_ms: 238.953, peak_sampled_rss_bytes: 52.0781 * 1024 ** 2,
+    samples: [{ elapsed_ms: 238.953, cpu_percent: 150, rss_bytes: 52.0781 * 1024 ** 2, process_count: 2 }] } }} />);
+  const totals = screen.getByRole("table", { name: "What this build used" });
+  expect(within(totals).getByRole("row", { name: /Elapsed time/ })).toHaveTextContent("0.239 s");
+  expect(within(totals).getByRole("row", { name: /Peak sampled worker memory/ })).toHaveTextContent("52.1 MiB");
+  await userEvent.click(screen.getByText("Exact recorded samples"));
+  const samples = screen.getByRole("table", { name: "Recorded resource samples" });
+  expect(within(samples).getByRole("row", { name: /0.238953 s/ })).toHaveTextContent("52.0781 MiB");
+});

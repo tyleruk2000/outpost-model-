@@ -52,7 +52,8 @@ and the drift test refuses an empty one:
 | `technical` | Optional extra detail. It must not contradict `short`. |
 
 A button that acts (`kind: "action"`) needs `label`, `does` (the visible line), `undo`
-(whether and how it can be undone), `connectsOut` (`false`, or where to) and `source`.
+(whether and how it can be undone), `connectsOut` (`false`; where to, shown after "Yes:";
+or a whole answer starting with Yes, Only or It, shown as written) and `source`.
 So does a link that downloads or exports: an `<a>` with `download`, one marked
 `data-action`, or an `<a>` whose address names an export or a download (`…/export`,
 `…/download`, `?download=`). Keep it a real link, so it can be opened, copied and

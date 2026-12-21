@@ -55,3 +55,12 @@ export function runOptionLabel(run: Pick<RunInfo, "id" | "config">, names: Recor
   const name = runName(run, names);
   return (name ? [name, ...details, short(run.id)] : [`Run ${short(run.id)}`, ...details]).join(" · ");
 }
+
+/**
+ * A tokeniser picker's option when the dataset is already chosen: its method, the
+ * number of tokens in its vocabulary and its short id ("Byte-pair · 1,300 tokens · 3e7327").
+ */
+export function tokeniserOptionLabel(tokeniser: Pick<TokeniserInfo, "id" | "type" | "vocab_size">): string {
+  const size = `${tokeniser.vocab_size.toLocaleString("en-GB")} ${tokeniser.vocab_size === 1 ? "token" : "tokens"}`;
+  return [typeLabel(tokeniser.type), size, short(tokeniser.id)].join(" · ");
+}

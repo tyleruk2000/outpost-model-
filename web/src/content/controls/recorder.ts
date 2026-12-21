@@ -167,9 +167,9 @@ export const recorderControls = {
     kind: "action",
     label: "Prepare",
     does: "Builds Outpost and the recorder helper as Docker images on this computer. Building Outpost can connect out for parts Docker has not cached. Refused while a session runs.",
-    technical: "Outpost is built from an archive of the pinned commit of the local Outpost checkout (edits not committed are left out); the recorder helper builds with no network. Building Outpost can connect out: its Dockerfile at the pinned commit downloads the node:26-bookworm-slim image from Docker Hub and installs pnpm and Outpost's packages from the npm registry, unless Docker has them cached.",
+    technical: "Outpost is built from an archive of the pinned commit of the local Outpost checkout, the folder named outpost beside the lab's own folder (edits not committed are left out). The recorder helper builds with no network on ghcr.io/astral-sh/uv:python3.13-bookworm-slim, which Docker must already have: Prepare checks for it first and, when it is missing, stops before building anything and says how to fetch it. Prepare shows no progress figures and cannot be stopped from the lab; each image build is given up to 20 minutes.",
     undo: "The images stay in Docker until removed with Docker's own tools.",
-    connectsOut: "It can: building the Outpost image downloads what its Dockerfile names and Docker has not cached (the node:26-bookworm-slim image from Docker Hub, pnpm and Outpost's packages from the npm registry). The helper image builds with no network from a base image Docker must already have.",
+    connectsOut: "It can: building the Outpost image fetches what its Dockerfile at the pinned commit needs and Docker has not cached. From Docker Hub, the docker/dockerfile:1 build syntax and the node:26-bookworm-slim image; from the npm registry, pnpm and Outpost's packages; from GitHub (codeload.github.com), the map fonts and icons; from Hugging Face (huggingface.co and the file storage it sends downloads to), all-MiniLM-L6-v2, the model of about 23 MB behind Outpost's search by meaning. The helper image builds with no network.",
     source: "server/modellab/recorder/runtime.py prepare, _build",
   },
   "recorder.setup.start": {

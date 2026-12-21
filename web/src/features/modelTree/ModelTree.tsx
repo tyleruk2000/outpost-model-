@@ -7,7 +7,8 @@ import { ControlHelp, Explained, useExplained } from "../../components/ControlHe
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { LearningFlow } from "../../components/LearningFlow";
 import { Page } from "../../components/Page";
-import { formatBytes, formatCount } from "../../components/format";
+import { formatBytes, formatCount, formatLearningRate } from "../../components/format";
+import { runOptionLabel, useRecordNames } from "../../components/recordNames";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { canGrow, figure, treeLimitsQuery, treeQuery, treesQuery, useTreeJob, type NodeId, type TreeLimits, type TreeSummary } from "./api";
 import { TreeView, treeGuide } from "./TreeView";
@@ -22,6 +23,7 @@ const stages: Record<string, string> = {
 /** Choose a finished fine-tune, the adapter's rank and learning rate, and grow its tree. */
 function GrowForm({ limits, onGrown }: { limits: TreeLimits; onGrown: (id: string) => void }) {
   const runs = useQuery(readOnlyRunsQuery);
+  const names = useRecordNames();
   const [runId, setRunId] = useState("");
   const [rank, setRank] = useState(String(limits.default_rank));
   const [rate, setRate] = useState("");
@@ -49,17 +51,17 @@ function GrowForm({ limits, onGrown }: { limits: TreeLimits; onGrown: (id: strin
     <fieldset disabled={job.busy} className="tree-fields">
       <legend>Grow a tree</legend>
       <Explained id="modelTree.grow.run">{control => <label>Fine-tune to grow from<select {...control} value={run.id} onChange={e => { setRunId(e.target.value); setConfirmed(false); }}>
-        {eligible.map(r => <option key={r.id} value={r.id}>{r.id} · {r.total_steps} updates · validation loss {r.last_val_loss === null ? "not measured" : figure(r.last_val_loss)}</option>)}
+        {eligible.map(r => <option key={r.id} value={r.id}>{runOptionLabel(r, names, [`${formatCount(r.total_steps)} updates`, `validation loss ${r.last_val_loss === null ? "not measured" : figure(r.last_val_loss)}`])}</option>)}
       </select></label>}</Explained>
       <Explained id="modelTree.grow.rank">{control => <label>Adapter rank<select {...control} value={rank} onChange={e => setRank(e.target.value)}>
         {limits.ranks.map(r => <option key={r} value={r}>{r}</option>)}
       </select></label>}</Explained>
       <Explained id="modelTree.grow.learning_rate">{control => <label>Adapter learning rate<input {...control} type="number" inputMode="decimal" step="any"
-        min={limits.min_learning_rate} max={limits.max_learning_rate} placeholder={fineTuneRate === undefined ? "the fine-tune’s" : `${figure(fineTuneRate)} (the fine-tune’s)`}
+        min={limits.min_learning_rate} max={limits.max_learning_rate} placeholder={fineTuneRate === undefined ? "the fine-tune’s" : `${formatLearningRate(fineTuneRate)} (the fine-tune’s)`}
         value={rate} onChange={e => setRate(e.target.value)} /></label>}</Explained>
       {isPrivate && <Explained id="modelTree.grow.confirm_private">{control => <label className="tree-check-field"><input {...control} type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />Use this fine-tune’s private data</label>}</Explained>}
     </fieldset>
-    {!rateValid && <p role="alert">Choose a learning rate from {limits.min_learning_rate} to {limits.max_learning_rate}, or leave it empty to use the fine-tune’s.</p>}
+    {!rateValid && <p role="alert">Choose a learning rate from {formatLearningRate(limits.min_learning_rate)} to {formatLearningRate(limits.max_learning_rate)}, or leave it empty to use the fine-tune’s.</p>}
     <div className="tree-actions">
       <Explained action="modelTree.grow.grow">{control => <button {...control} className="button button--primary" disabled={!rateValid || job.busy || (isPrivate && !confirmed)}>Grow the tree</button>}</Explained>
       {job.busy && <><button type="button" className="button" data-action="modelTree.grow.stop" aria-describedby={stop.help.describedId} onClick={job.cancel}>Stop growing</button><ControlHelp {...stop.help} /></>}

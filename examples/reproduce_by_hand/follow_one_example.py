@@ -6,7 +6,7 @@ From the checkout root, with the lab's Python environment:
   uv run --offline --no-sync python ../examples/reproduce_by_hand/follow_one_example.py \
       <data folder> <run id> <saved full checkpoint> <start token> <width>
 
-Uses the screen's default probe: the passage's first piece (its token-table row, column 0),
+Uses the screen's default probe: the passage's first token (its token-table row, column 0),
 layer 0, head 0, position 0 and neuron 0, all counted from 0 as the server counts them
 (the screen calls them layer 1, head 1, position 1). One update is made to a copy in memory,
 as Capture one isolated update makes it; nothing is saved.

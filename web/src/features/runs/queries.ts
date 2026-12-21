@@ -66,6 +66,16 @@ export function isActive(run: RunInfo): boolean {
   return run.status === "running" || run.status === "paused" || run.status === "queued";
 }
 
+/**
+ * Whether the lab itself stopped the run: only for low disk (`disk_low`, worker.py
+ * `_stop_for_low_disk` and `_low_disk_error`). A stopped run can carry another error: a
+ * failed run carried on keeps its failure while it waits in the queue, and keeps it if
+ * the person stops it there (worker.py `stop`).
+ */
+export function stoppedByLab(run: RunInfo): boolean {
+  return run.status === "stopped" && run.error?.code === "disk_low";
+}
+
 export const RUN_STATUS_LABELS: Record<string, string> = {
   queued: "Queued",
   running: "Running",

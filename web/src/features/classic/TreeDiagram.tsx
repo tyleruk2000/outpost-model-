@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useLayoutEffect, useRef } from "react";
+import { type KeyboardEvent, useEffect, useLayoutEffect, useRef } from "react";
 import { figure, percent, type TreeNode } from "./api";
 import { formatCount } from "../../components/format";
 
@@ -112,10 +112,22 @@ export function TreeOutline({ nodes, selected, onSelect, path, kind, label }: {
   };
   if (nodes.length) walk(0);
   const current = nodes[selected] ? selected : 0;
+  // Focus follows a keyboard move once the new selection is drawn, not on the next frame,
+  // which on a slow machine need not come in step with the redraw.
+  const focusAfterMove = useRef<number>(undefined);
+  useEffect(() => {
+    const target = focusAfterMove.current;
+    if (target === undefined) return;
+    focusAfterMove.current = undefined;
+    if (target === current) items.current.get(target)?.focus();
+  });
   const move = (index: number | undefined) => {
     if (index === undefined) return;
+    // Selecting the box already selected draws nothing again, so the effect would not run until
+    // some unrelated redraw, and would then pull focus back here: focus that box at once instead.
+    if (index === current) { items.current.get(index)?.focus(); return; }
+    focusAfterMove.current = index;
     onSelect(index);
-    requestAnimationFrame(() => items.current.get(index)?.focus());
   };
   const keys = (event: KeyboardEvent) => {
     const at = order.indexOf(current);

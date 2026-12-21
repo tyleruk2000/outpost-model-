@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { RunEvalRow, RunInfo, RunMetrics, RunStepRow } from "../../../api/types";
 import { formatValue } from "../../../components/chart";
-import { formatCount } from "../../../components/format";
+import { formatCount, formatLearningRate } from "../../../components/format";
 import { GlossaryTerm } from "../../../components/GlossaryTerm";
 import { LineChart, type ChartMarker } from "../../../components/LineChart";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
@@ -29,9 +29,11 @@ interface Props {
   vocabSize: number;
 }
 
-function Reading({ value, exact = false }: { value: number | undefined; exact?: boolean }) {
+/** A reading to read, or with `exact` every recorded digit; a learning rate (`rate`) always as a plain decimal. */
+function Reading({ value, exact = false, rate = false }: { value: number | undefined; exact?: boolean; rate?: boolean }) {
+  const written = (reading: number) => rate ? formatLearningRate(reading, { exact }) : exact ? String(reading) : formatValue(reading);
   return value !== undefined && Number.isFinite(value)
-    ? <span className="num">{exact ? String(value) : formatValue(value)}</span> : <>Unavailable</>;
+    ? <span className="num">{written(value)}</span> : <>Unavailable</>;
 }
 
 function Prediction({ label, loss }: { label: string; loss: number }) {
@@ -85,7 +87,7 @@ function MeasurementsAt({ marker, metrics, config, isComparison = false }: {
       <h4>Learning controls and movement</h4>
       {batch ? <>
         <ul className="training-measurements__values">
-          <li>Learning rate <Reading value={batch.lr} /></li>
+          <li>Learning rate <Reading value={batch.lr} rate /></li>
           <li>Gradient norm before clipping <Reading value={batch.grad_norm} /></li>
           {limit !== undefined ? <li>{limit === 0 ? "Clipping was off."
             : batch.grad_norm > limit ? <>Clipped at <Reading value={limit} />.</>
@@ -140,6 +142,7 @@ function WeightMovement({ steps, markers }: { steps: RunStepRow[]; markers: Char
   </div>;
 }
 
+const LEARNING_RATE = "Learning rate";
 interface NumericRow { source: string; step: number; name: string; value: number | undefined }
 
 function NumericRows({ metrics, markers }: { metrics: RunMetrics; markers: ChartMarker[] }) {
@@ -149,7 +152,7 @@ function NumericRows({ metrics, markers }: { metrics: RunMetrics; markers: Chart
     const update = step > 0 ? metrics.steps.find(row => row.step === step) : undefined;
     if (update) {
       const values: [string, number | undefined][] = [
-        ["Batch loss (nats per token)", update.loss], ["Learning rate", update.lr],
+        ["Batch loss (nats per token)", update.loss], [LEARNING_RATE, update.lr],
         ["Gradient norm before clipping", update.grad_norm], ["Clipping limit", update.grad_clip],
         ["Input positions", update.input_tokens], ["Step duration (s)", update.step_duration_s],
         ["Input positions per second", update.tokens_per_s], ["Pass", update.epoch], ["Passes completed", update.epochs_done],
@@ -179,7 +182,7 @@ function NumericRows({ metrics, markers }: { metrics: RunMetrics; markers: Chart
         <thead><tr><th scope="col">Source</th><th scope="col">Measured step</th><th scope="col">Reading</th><th scope="col">Value</th></tr></thead>
         <tbody>{rows.map(row => <tr key={`${row.source}-${row.step}-${row.name}`}>
           <td>{row.source}</td><td className="num">{row.step}</td><th scope="row">{row.name}</th>
-          <td><Reading value={row.value} exact /></td>
+          <td><Reading value={row.value} exact rate={row.name === LEARNING_RATE} /></td>
         </tr>)}</tbody>
       </table>
     </TableScroll> : <p>There are no retained numeric rows at or around these saves.</p>}

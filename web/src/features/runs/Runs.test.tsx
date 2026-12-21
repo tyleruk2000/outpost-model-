@@ -151,6 +151,23 @@ describe("Runs list", () => {
     expect(paths.some((path) => path.includes("/metrics"))).toBe(false);
   });
 
+  it("gives the reason for a failed run and for a run the lab stopped, but not for a stop the person asked for", async () => {
+    fakeFetch(routes({ "/api/runs": { body: [
+      run({ status: "failed", error: { code: "location_offline", message: "The storage location 'Second drive' is disconnected or has changed.", hint: null } }),
+      run({ id: "bbbbbbbbbbbb", status: "stopped", error: { code: "disk_low", message: "Training stopped: only 4 MB is free on the saved-weights location 'Tiny drive'.", hint: null } }),
+      run({ id: "cccccccccccc", status: "stopped", error: null }),
+      // A failed run carried on, then stopped by the person while it waited in the queue, keeps its old error (worker.py stop).
+      run({ id: "dddddddddddd", status: "stopped", error: { code: "loss_not_finite", message: "The loss became NaN at step 12.", hint: null } }),
+    ] } }));
+    renderAt("/runs");
+    const row = (id: string) => screen.getByRole("link", { name: id }).closest("tr") as HTMLElement;
+    expect(await screen.findByRole("link", { name: RUN_ID })).toBeInTheDocument();
+    expect(row(RUN_ID)).toHaveTextContent("disconnected or has changed");
+    expect(row("bbbbbbbbbbbb")).toHaveTextContent("Training stopped: only 4 MB is free");
+    expect(row("cccccccccccc").querySelector(".run-row__error")).toBeNull();
+    expect(row("dddddddddddd")).not.toHaveTextContent("The loss became NaN");
+  });
+
   it("names what each run trained on and says when validation losses can be compared", async () => {
     const trained = run({ config: { ...run().config, trained_on: { dataset_id: "dddddddddddd", dataset_name: "Review hen story" } } });
     fakeFetch(routes({ "/api/runs": { body: [trained, run({ id: "fedcba987654", last_val_loss: null })] } }));
@@ -752,6 +769,45 @@ describe("Run view", () => {
     expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
     expectEveryControlExplained();
+  });
+
+  it("offers Stop for a queued run, says its place, and takes it out of the queue", async () => {
+    const user = userEvent.setup();
+    let stopped = false;
+    fakeFetch(routes({
+      [`/api/runs/${RUN_ID}`]: { body: run({ status: "queued", step: 0, queue_position: 2 }) },
+      [`POST /api/runs/${RUN_ID}/stop`]: () => { stopped = true; return { body: run({ status: "stopped", step: 0 }) }; },
+    }));
+    renderAt(`/runs/${RUN_ID}`);
+    const header = await screen.findByRole("region", { name: "Run status" });
+    expect(header).toHaveTextContent("It has not started: it is second in the queue and waits for the runs ahead of it. Stop takes it out of the queue.");
+    expect(header).not.toHaveTextContent("Pause waits between updates");
+    expect(screen.queryByRole("button", { name: "Pause" })).not.toBeInTheDocument();
+    expectEveryControlExplained();
+    await user.click(within(header).getByRole("button", { name: "Stop" }));
+    expect(stopped).toBe(true);
+    expect(screen.queryByText("Saving a checkpoint, then stopping…")).not.toBeInTheDocument();
+  });
+
+  it("says a failed run can carry on only once its disconnected saved weights are back", async () => {
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({
+      status: "failed", step: 4000, checkpoints: [2000], checkpoint_location_connected: false,
+      config: { ...run().config, checkpoint_location_id: "abc", checkpoint_location_name: "Second drive" },
+      error: { code: "location_offline", message: "The storage location 'Second drive' is disconnected or has changed.", hint: "Reconnect the original folder at its registered path and try again." },
+    }) } }));
+    renderAt(`/runs/${RUN_ID}`);
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Its metrics up to then are kept below. Once Second drive is connected again it can carry on from its checkpoint at step 2,000.");
+    expect(screen.queryByRole("button", { name: /Continue from step/ })).not.toBeInTheDocument();
+  });
+
+  it("says a stopped run waits for its disconnected token file before carrying on", async () => {
+    fakeFetch(routes({ [`/api/runs/${RUN_ID}`]: { body: run({
+      status: "stopped", step: 1500, checkpoints: [1200], token_location_connected: false,
+      config: { ...run().config, token_location_name: "Fast drive" },
+    }) } }));
+    renderAt(`/runs/${RUN_ID}`);
+    expect(await screen.findByText("Stopped at step 1,500. Once Fast drive is connected again it can carry on from its checkpoint at step 1,200; the steps after it are taken again.")).toBeInTheDocument();
   });
 
   it("shows a failed run's error and hint above its kept metrics, and carries it on", async () => {

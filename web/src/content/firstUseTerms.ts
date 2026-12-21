@@ -27,6 +27,7 @@ export const FIRST_USE_TERMS: readonly FirstUseTerm[] = [
   { term: "CPU", words: ["CPU"] },
   { term: "Loss", words: ["loss"] },
   { term: "Nat", words: ["nat", "nats"] },
+  { term: "Perplexity", words: ["perplexity"] },
   { term: "Uniform level", words: ["uniform guess"] },
   { term: "Context length", words: ["context"] },
   { term: "Gradient", words: ["gradient", "gradients"] },

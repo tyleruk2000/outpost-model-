@@ -212,7 +212,7 @@ test("fit, inspect and compare a count model on the same held-back IDs", async (
     await expect(page).toHaveURL(/\/ngram$/);
     await expect(main.getByText("Saved model deleted.")).toBeVisible();
     await expect(main.getByRole("combobox", { name: "Saved model", exact: true })).toBeFocused();
-    await expect(main.getByRole("option", { name: new RegExp(model) })).toHaveCount(0);
+    await expect(main.getByRole("option", { name: new RegExp(model.slice(0, 6)) })).toHaveCount(0);
   });
   await test.step("read the worked diagrams and follow the guide back to the lesson", async () => {
     await page.goto("/guides/concepts-ngram-baseline");

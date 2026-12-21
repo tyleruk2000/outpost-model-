@@ -87,6 +87,19 @@ it("names the change matrix's rows and columns by their index in the saved weigh
   expect(strongest.textContent).not.toMatch(/\brow \d/);
 });
 
+it("names each fine-tune by what it was trained on with a short id, and writes learning rates as plain decimals (lab-bnc, lab-1tt)", async () => {
+  const user = userEvent.setup();
+  mount({ "/api/runs?read_only=true": { body: [{ ...child, config: { ...child.config, learning_rate: 0.00005, trained_on: { dataset_private: false, dataset_name: "Hen notes" } } }] },
+    "/api/model-tree/trees": { body: [] } });
+  const choice = within(await screen.findByRole("combobox", { name: "Fine-tune to grow from" })).getByRole("option");
+  expect(choice).toHaveTextContent(`Hen notes · 200 updates · validation loss 1.648 · ${child.id.slice(0, 6)}`);
+  expect(choice.textContent).not.toContain(child.id);
+  const rate = screen.getByRole("spinbutton", { name: "Adapter learning rate" });
+  expect(rate).toHaveAttribute("placeholder", "0.00005 (the fine-tune’s)");
+  await user.type(rate, "0.5");
+  expect(screen.getByRole("alert")).toHaveTextContent("Choose a learning rate from 0.00001 to 0.01");
+});
+
 it("grows a tree with the chosen rank and the fine-tune's learning rate, then opens it", async () => {
   const user = userEvent.setup();
   let posted: unknown;

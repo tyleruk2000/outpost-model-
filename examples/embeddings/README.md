@@ -133,7 +133,7 @@ uv run --project server --offline --no-sync python examples/embeddings/embedding
   --trace "$lab_data/initial-encoder-trace.json" --coordinate 7
 ```
 
-Inspect returns the retained character pieces, real-piece mask, attention,
+Inspect returns the retained character tokens, real-token mask, attention,
 hidden rows and pooled vector for your selected question. The replay uses the
 next batch chosen by the saved sampler, which can contain different questions.
 The trace file contains both calculations: `--query` selects the pooling
@@ -153,7 +153,7 @@ uv run --project server --offline --no-sync python examples/embeddings/scratch.p
 
 This command ranks the same passages for one validation question with
 each saved model. Compare the first known answer's rank, passage IDs, grade
-coverage and omitted input pieces. The first-known rank is measured over the
+coverage and omitted input tokens. The first-known rank is measured over the
 full candidate list; only the top three rows are printed by default. A smaller
 rank number is better for that question; it can also stay unchanged or get worse.
 To read a result's actual text, copy its passage ID into this command:

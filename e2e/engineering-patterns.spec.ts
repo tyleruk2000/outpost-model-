@@ -2,10 +2,10 @@ import { expect, test } from "@playwright/test";
 
 /**
  * The Map's Patterns tab against the real built lab and its own server, on the suite's
- * fresh data folder: every pattern is listed, a row opens its card by keyboard with the
+ * shared data folder: every pattern is listed, a row opens its card by keyboard with the
  * card brought into view and focused, the latest-measurement reader answers from the
- * real runs route (nothing saved on a fresh lab), the phone width has no page scroll,
- * and the tab sends nothing but reads.
+ * real runs route (nothing saved, or the run an earlier spec saved), the phone width has
+ * no page scroll, and the tab sends nothing but reads.
  */
 test.describe("Map, Patterns tab", () => {
   for (const width of [1440, 390]) {
@@ -29,8 +29,19 @@ test.describe("Map, Patterns tab", () => {
       await expect(heading).toBeInViewport();
       await expect(page).toHaveURL(/pattern=checkpoints/);
       const card = main.getByRole("region", { name: "Checkpoints and carrying on", exact: true });
-      await expect(card.getByRole("heading", { name: "Nothing saved yet" })).toBeVisible();
-      await expect(card.getByRole("link", { name: "Train a GPT", exact: true })).toHaveAttribute("href", "/train");
+      // The suite shares one data folder, so a spec that ran before (courses.spec.ts, for one)
+      // may have saved a GPT run. Either answer is checked against the real runs route.
+      const nothing = card.getByRole("heading", { name: "Nothing saved yet" });
+      const latest = card.getByRole("link", { name: /^Open run [0-9a-f]{12}$/ });
+      await expect(nothing.or(latest)).toBeVisible();
+      const runs = await (await page.request.get("/api/runs?read_only=true")).json() as { id: string; kind: string }[];
+      const gpt = runs.filter(run => run.kind === "gpt").map(run => `/runs/${run.id}`);
+      if (await nothing.isVisible()) {
+        await expect(card.getByRole("link", { name: "Train a GPT", exact: true })).toHaveAttribute("href", "/train");
+      } else {
+        expect(gpt).toContain(await latest.getAttribute("href"));
+        await expect(card).toContainText("Full checkpoints at steps");
+      }
 
       await main.getByRole("button", { name: /^Not in the lab yet \(\d+\)$/ }).click();
       await expect(table.getByRole("button")).toHaveCount(4);

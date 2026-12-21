@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId, type ReactNode } from "react";
 import { Link } from "react-router";
 import { formatCount } from "../../components/format";
+import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { LearningFlow } from "../../components/LearningFlow";
 import { TableScroll } from "../../components/TableScroll";
 import type { TokeniserInfo } from "../../api/types";
@@ -125,6 +126,7 @@ export function TrainingDiagrams({ layers, heads, width, context, steps, vocabSi
       <summary>Follow one training step</summary>
       <div className="training-diagrams__detail">
         <p>In <b>cat</b>, the next letter after <b>c</b> is <b>a</b>, and the next after <b>ca</b> is <b>t</b>. The text supplies the answers, called targets, so we can check each guess.</p>
+        <p>A guess’s penalty is minus the natural logarithm of the chance it gave the target, written in <GlossaryTerm term="Nat">nats</GlossaryTerm>: a chance of 50% costs 0.69 nats and a chance of 1% costs 4.61.</p>
         <TableScroll label="Two possible guesses for the same target, t">
           <table className="data-table teaching-table training-diagrams__loss">
             <caption>Two possible guesses for the same target, t</caption>

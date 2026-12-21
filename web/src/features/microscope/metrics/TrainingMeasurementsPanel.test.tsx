@@ -81,6 +81,20 @@ it.each([true, false])("shows each evaluation’s actual saved weights when its 
   expect(markers).toEqual(["Selected save, step 2", "Compared save, step 3"]);
 });
 
+it("writes learning rates as plain decimals, in the summary and the exact raw rows (lab-1tt)", async () => {
+  const user = userEvent.setup();
+  setRows({ steps: steps.map(row => ({ ...row, lr: row.step === 2 ? 3e-4 : 1.25e-7 })), evals });
+  renderWithApp(<ChooseStep />);
+  await user.click(await screen.findByRole("button", { name: "Read the middle save" }));
+  const middle = screen.getByRole("region", { name: "Saved step 2" });
+  expect(within(middle).getByText(/^Learning rate/)).toHaveTextContent("Learning rate 0.0003");
+  await user.click(screen.getByText("Raw measurements and equations"));
+  const rows = within(await screen.findByRole("table", { name: "Recorded numeric rows" }));
+  const rates = rows.getAllByRole("row").filter(row => within(row).queryByRole("rowheader", { name: "Learning rate" }));
+  expect(rates.map(row => row.lastElementChild?.textContent)).toEqual(expect.arrayContaining(["0.0003", "0.000000125"]));
+  expect(rates.every(row => !/e-/.test(row.textContent ?? ""))).toBe(true);
+});
+
 it("keeps legacy token counts and unmeasured movement unavailable", async () => {
   const user = userEvent.setup();
   setRows({ steps: [{ type: "run.step", run_id: id, step: 2, loss: 2, lr: 0.001, grad_norm: 2, tokens_per_s: 32 }], evals: [] });

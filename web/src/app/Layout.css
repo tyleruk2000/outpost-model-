@@ -614,6 +614,20 @@
  */
 .shell__status-toggle {
   display: none;
+  align-items: center;
+  min-block-size: var(--target-min);
+  padding: var(--space-1) var(--space-3);
+  border: var(--line-width) solid var(--line-control);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.shell__status-toggle[aria-expanded="true"] {
+  background: var(--surface-selected);
+  color: var(--accent-ink);
 }
 
 @media (max-width: 48rem) {
@@ -622,22 +636,13 @@
     row-gap: var(--space-2);
   }
 
-  .shell__status-toggle {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--target-min);
-    padding: var(--space-1) var(--space-3);
-    border: var(--line-width) solid var(--line-control);
-    border-radius: var(--radius-md);
-    background: transparent;
-    color: var(--ink-2);
-    font-size: var(--text-sm);
-    cursor: pointer;
+  /* The computer and device take their places in the row with the rest, as before. */
+  .shell__machine {
+    display: contents;
   }
 
-  .shell__status-toggle[aria-expanded="true"] {
-    background: var(--surface-selected);
-    color: var(--accent-ink);
+  .shell__status-toggle {
+    display: inline-flex;
   }
 
   /* A warning (network mode, a server not answering) stays in view with the fold closed. */
@@ -661,16 +666,80 @@
     align-items: center;
   }
 
-  .theme-control .control-help__short {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+  .shell__main {
+    padding-block-start: var(--space-3);
+  }
+}
+
+/*
+ * The header wider than a phone keeps to its one row (`--header-height`) while a run trains,
+ * so nothing wraps under it or overlaps: the run's readout takes two short lines (its state
+ * and id, then the step of the total, every figure in full) over its bar; the computer and
+ * the device stand one above the other; and the theme's line is one "?" away, as on a phone.
+ * Below 80rem there is not room for all of them beside the readout and the hardware
+ * meter, so the computer and device fold behind the Device button and open over the page,
+ * below the header. A warning (a server not answering) stays in the row.
+ */
+.theme-control .control-help__short {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (min-width: 48.0625rem) {
+  .shell__machine {
+    display: grid;
+    justify-items: start;
+    line-height: var(--leading-tight);
+  }
+
+  .shell__machine .header-item {
+    gap: var(--space-2);
+  }
+
+  .active-run {
+    flex: none;
+    grid-template-columns: auto auto;
+    line-height: var(--leading-tight);
     white-space: nowrap;
   }
 
-  .shell__main {
-    padding-block-start: var(--space-3);
+  .active-run__step {
+    grid-column: 1 / -1;
+  }
+
+  .active-run__bar {
+    margin-block: var(--space-1) 0;
+  }
+
+  .meter,
+  .theme-control {
+    flex: none;
+  }
+}
+
+@media (min-width: 48.0625rem) and (max-width: 79.9375rem) {
+  .shell__status-toggle {
+    display: inline-flex;
+  }
+
+  .shell__status[data-open="false"] .shell__machine:not(:has(.shell__warning)) {
+    display: none;
+  }
+
+  .shell__status[data-open="true"] .shell__machine {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline-start: calc(var(--nav-width) + var(--space-5));
+    z-index: 1;
+    row-gap: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    background: var(--surface-raised);
+    border: var(--line-width) solid var(--line-2);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-raised);
   }
 }

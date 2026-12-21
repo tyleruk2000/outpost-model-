@@ -127,7 +127,7 @@ def test_lifecycle_reproduces_saved_comparison(real_lab, practice):
     for side in ("earlier", "later"):
         step = comparison[side]["step"]
         top = next(piece for piece in comparison["candidates"] if piece[f"{side}_rank"] == 1)
-        assert f"Step {step} leading piece: {top['text']!r} ({top[f'{side}_prob']:.2%})" in result.stdout
+        assert f"Step {step} leading token: {top['text']!r} ({top[f'{side}_prob']:.2%})" in result.stdout
     assert f"Weight change: {comparison['weight']['delta']:+.6g}" in result.stdout
 
 

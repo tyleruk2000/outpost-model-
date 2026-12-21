@@ -69,6 +69,11 @@ it("shows background progress for this build and refetches the completed record 
   expect(screen.queryByText(/Other page/)).toBeNull();
   act(() => eventSources[0]?.emit({ type: "dataset.progress", dataset_id: dataset.id, stage: "pages", label: "Introduction", done: 2, total: 8 }));
   expect(await screen.findByText(/2 of 8 pages/)).toHaveTextContent("Introduction");
+  const progress = screen.getByRole("region", { name: "Building the dataset" });
+  expect(progress).toHaveTextContent("The lab is reading the sources into training and validation text. The build carries on if you leave this page; when it is ready, this page offers Make a tokeniser from it.");
+  const bar = within(progress).getByRole("progressbar", { name: "Pages read" });
+  expect(bar).toHaveAttribute("aria-valuenow", "2");
+  expect(bar).toHaveAttribute("aria-valuemax", "8");
   record = { ...dataset, status: "ready" };
   act(() => eventSources[0]?.emit({ type: "dataset.ready", dataset_id: dataset.id }));
   expect(await screen.findByRole("link", { name: "Make a tokeniser from it" })).toBeInTheDocument();

@@ -4,9 +4,11 @@ import { Route, Routes } from "react-router";
 import { expect, it, vi } from "vitest";
 import { fakeFetch, streamResponse, type Routes as Replies } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
+import { holdFrames } from "../../test/frames";
 import { renderWithApp } from "../../test/render";
 import { Layout } from "../../app/Layout";
 import { eventSources, fakeEventSource } from "../../test/fakes";
+import { undefinedAtFirstUse } from "../../test/glossaryFirstUse";
 import { NgramLab, seconds } from "./NgramLab";
 
 const id = "a".repeat(32);
@@ -102,6 +104,61 @@ it("keeps focus on the saved-model choice once a deletion has settled", async ()
   await waitFor(() => expect(select).toHaveFocus());
   await new Promise(resolve => setTimeout(resolve, 50));
   expect(select).toHaveFocus();
+});
+// Focus that followed a change by waiting for the next frame raced the change itself on a slow
+// machine (the deletion above). These hold every frame: the focus must move once the change is
+// drawn, and stay there when the late frames run.
+it("gives the export button focus after a retried export succeeds, without waiting for a frame", async () => {
+  let tries = 0;
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  const make = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:export");
+  const frames = holdFrames();
+  try {
+    mount({ [path + "/export"]: () => ++tries === 1 ? { status: 409, body: { error: { code: "busy", message: "Export busy." } } } : { text: "{}" } });
+    await userEvent.click(await screen.findByRole("button", { name: "Export model" }));
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    retry.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByText("Model export is ready.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    await waitFor(() => expect(button("Export model")).toHaveFocus());
+    frames.run();
+    expect(button("Export model")).toHaveFocus();
+  } finally { frames.release(); make.mockRestore(); click.mockRestore(); }
+});
+it("gives the saved-model choice focus once a new fit has opened, without waiting for a frame", async () => {
+  let published = false;
+  const frames = holdFrames();
+  try {
+    mount({ [base]: () => ({ body: { models: published ? [model] : [], limits } }),
+      "POST /api/ngram/fit": { body: { job_id: "new" } },
+      "/api/ngram/jobs/new": () => {
+        published = true;
+        return { body: { state: "completed", stage: "saving", done: 50, total: 50, elapsed_seconds: 0.3, result: { model_id: id } } };
+      },
+    }, "/ngram");
+    await userEvent.click(await screen.findByRole("button", { name: "Fit counts" }));
+    await screen.findByRole("heading", { name: "Birds · trigram" });
+    await waitFor(() => expect(screen.getByLabelText("Saved model")).toHaveFocus());
+    frames.run();
+    expect(screen.getByLabelText("Saved model")).toHaveFocus();
+  } finally { frames.release(); }
+});
+it("gives Continue text focus after Stop, without waiting for a frame", async () => {
+  mount({ ["POST " + path + "/continue"]: () => new Response(new ReadableStream({ start(controller) {
+    controller.enqueue(new TextEncoder().encode('data: {"prompt_ids":[97]}\n\n'));
+  } })) });
+  await userEvent.type(await screen.findByLabelText("Prompt"), "a");
+  await userEvent.click(button("Continue text"));
+  const stop = await screen.findByRole("button", { name: "Stop" });
+  const frames = holdFrames();
+  try {
+    await userEvent.click(stop);
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    await waitFor(() => expect(button("Continue text")).toHaveFocus());
+    frames.run();
+    expect(button("Continue text")).toHaveFocus();
+  } finally { frames.release(); }
 });
 it("looks up an off-chart zero count only when requested, with a retained history and readable arithmetic", async () => {
   const calls: unknown[] = [];
@@ -290,6 +347,37 @@ it("measures solo and paired policies on identical targets and names their evide
   expect(references).toEqual([null, { run_id: run.id, step: 4 }]);
   expectEveryControlExplained();
 });
+it("names saved models and reference runs with a short id, never the full id (lab-bnc)", async () => {
+  const run = { id: "123123123123", kind: "gpt", config: { dataset_id: model.dataset_id, tokeniser_id: model.tokeniser_id, input_evidence: evidence }, checkpoints: [4, 8] };
+  mount({ "/api/runs?read_only=true": { body: [run, { ...run, id: "456456456456", config: { dataset_id: model.dataset_id, tokeniser_id: model.tokeniser_id } }] } });
+  const models = await screen.findByLabelText("Saved model");
+  const modelNames = within(models).getAllByRole("option").map(option => option.textContent);
+  expect(modelNames).toContain("Birds · trigram · aaaaaa");
+  expect(modelNames).toContain("Unavailable · bbbbbb");
+  expect(modelNames.some(name => name?.includes(id) || name?.includes(other))).toBe(false);
+  const runs = await screen.findByLabelText("GPT run");
+  await waitFor(() => expect(within(runs).getByRole("option")).toHaveTextContent("Birds · byte-pair tokeniser · 123123"));
+  expect(within(runs).getByRole("option")).toHaveValue(run.id);
+  await userEvent.click(screen.getByText("Unavailable GPT runs"));
+  const unavailable = screen.getByRole("link", { name: /456456/ });
+  expect(unavailable).toHaveTextContent("Birds · byte-pair tokeniser · 456456");
+  expect(unavailable).toHaveAttribute("href", "/runs/456456456456");
+});
+it("links nats and perplexity to the glossary where the scores first show them, and says what each is (lab-1tt)", async () => {
+  const digest = "f".repeat(64);
+  const result = { model_id: id, input_evidence: evidence, target_count: 2, first_index: 1, last_index: 2, target_id_sha256: digest, reference: null,
+    scores: { ngram_short: { history_rule: "Up to 2 preceding tokens", max_history: 2, mean_nats_per_target: 0.7 } },
+    examples: [{ index: 1, target_id: 97, losses: { ngram_short: 0.4 }, history_lengths: { ngram_short: 1 } }] };
+  mount({ ["POST " + path + "/evaluate"]: { body: { job_id: "eval" } },
+    "/api/ngram/jobs/eval": { body: { state: "completed", stage: "scoring", done: 2, total: 2, elapsed_seconds: 0.2, result } } });
+  await userEvent.click(await screen.findByRole("button", { name: "Score N-gram" }));
+  const scores = await screen.findByLabelText("Measured scores");
+  await waitFor(() => expect(undefinedAtFirstUse(scores).filter(word => /^(Nat|Perplexity) /.test(word))).toEqual([]));
+  expect(within(scores).getAllByRole("link", { name: /^nat$/i })[0]).toHaveAttribute("href", expect.stringContaining("/guides/glossary"));
+  expect(within(scores).getAllByRole("link", { name: /^perplexity$/i })[0]).toHaveAttribute("href", expect.stringContaining("/guides/glossary"));
+  expect(scores).toHaveTextContent(/A nat is the unit of loss/);
+  expect(scores).toHaveTextContent(/Perplexity is e raised to the mean loss/);
+});
 it("serves loading, recoverable catalogue errors, missing and individually disconnected inputs", async () => {
   let loads = 0;
   let resolve!: () => void;
@@ -380,7 +468,7 @@ it("keeps the mounted lesson, header, hardware and live updates on a read-only r
   await screen.findByRole("group", { name: "Hardware now" });
   await userEvent.click(screen.getByText("Unavailable GPT runs"));
   expect(screen.getByText(/pending saved-weight operation/i)).toBeVisible();
-  expect(screen.getByRole("link", { name: run.id })).toHaveAttribute("href", "/runs/" + run.id);
+  expect(screen.getByRole("link", { name: /123123$/ })).toHaveAttribute("href", "/runs/" + run.id);
   act(() => eventSources[0]?.emit({ type: "run.step", run_id: run.id, step: 2, loss: 1, lr: .003, grad_norm: 1, tokens_per_s: 9000 }));
   await screen.findByText("step 2 / 4");
   const count = () => net.mock.calls.filter(([url]) => url === "/api/runs?read_only=true").length;

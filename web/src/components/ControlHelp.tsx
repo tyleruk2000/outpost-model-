@@ -107,12 +107,18 @@ function Measurement({ measured, live, server }: { measured: Measured; live: Rea
   </>;
 }
 
+/** An entry that gives its own answer ("Yes, unless …", "Only if …", "It can: …") is shown as written; a bare destination gets "Yes:". */
+function connectsOutAnswer(connectsOut: false | string) {
+  if (!connectsOut) return "No. It stays on this computer.";
+  return /^(Yes|No|Only|It)\b/.test(connectsOut) ? connectsOut : `Yes: ${connectsOut}`;
+}
+
 function Details({ entry, live, server }: { entry: Explanation; live: ReactNode; server: ServerFieldText | undefined }) {
   if (entry.kind === "action") {
     return <dl className="control-help__facts">
       {entry.technical && <Fact name="In detail">{entry.technical}</Fact>}
       <Fact name="Can it be undone?">{entry.undo}</Fact>
-      <Fact name="Connects out">{entry.connectsOut ? `Yes: ${entry.connectsOut}` : "No. It stays on this computer."}</Fact>
+      <Fact name="Connects out">{connectsOutAnswer(entry.connectsOut)}</Fact>
       <Fact name="In the code"><code>{entry.source}</code></Fact>
     </dl>;
   }

@@ -183,13 +183,13 @@ def validate_final(event, pieces):
     require(isinstance(event.get("text"), str) and token_ids(event.get("ids"))
             and event.get("stop_reason") in ("newline", "token_limit"),
             "Chat returned an invalid final event.")
-    # The final event excludes the piece containing the newline.
+    # The final event excludes the token containing the newline.
     ended_line = bool(pieces) and "\n" in pieces[-1]["text"]
     require((event["stop_reason"] == "newline") == ended_line,
             "The final event's stop reason does not match the recorded newline.")
     expected_ids = [piece["id"] for piece in (pieces[:-1] if ended_line else pieces)]
     require(event["ids"] == expected_ids and (ended_line or len(pieces) == TOKEN_BUDGET),
-            "The final event does not match the recorded pieces.")
+            "The final event does not match the recorded tokens.")
 
 
 def read_reply(lab, request):
@@ -350,7 +350,7 @@ def experiment(lab, args):
 def print_receipts(evidence, destination):
     for arm in evidence["arms"]:
         temperature = arm["request"]["temperature"]
-        print(f"Temperature {temperature:g} · reply {arm['status']} · {len(arm['generated_pieces'])} recorded pieces")
+        print(f"Temperature {temperature:g} · reply {arm['status']} · {len(arm['generated_pieces'])} recorded tokens")
         if arm["stop_reason"]:
             print(f"  Stop reason {arm['stop_reason']}")
         if arm["error"]:
@@ -358,7 +358,7 @@ def print_receipts(evidence, destination):
         decision = arm["first_decision"]
         if decision:
             token = decision["selected"]
-            print(f"  First piece {token['text'][:40]!r} (ID {token['id']})")
+            print(f"  First token {token['text'][:40]!r} (ID {token['id']})")
             for label, field in (("Before settings", "selected_base_prob"), ("After settings", "selected_adjusted_prob")):
                 probability = decision[field]
                 if probability is not None:

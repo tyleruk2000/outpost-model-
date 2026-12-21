@@ -7,6 +7,7 @@ import type { Compute } from "../../content/courses/types";
 import { allTokens, contextLength, encode, runMetrics, TOKENISER_TYPES, type CourseLab } from "./labData";
 import { lowestValidation } from "./overfitRecording";
 import { schedulePoints } from "./widgets/Schedule";
+import { formatLearningRate } from "../../components/format";
 import { lossAnswer, trainingRun } from "./runLosses";
 import { agentElement } from "./assistantReveals";
 import { readLessonTree, treeSource } from "./widgets/LessonTree";
@@ -64,7 +65,7 @@ export async function computeAnswer(compute: Compute, lab: CourseLab, signal?: A
       const trained = trainingRun(lab)!;
       const { peak } = schedulePoints((await runMetrics(trained, signal)).steps);
       if (!peak) throw new Error("Your run has recorded no update yet.");
-      return { value: peak.step, source: `your newest run trained from scratch: its learning rate was highest, ${Number(peak.lr.toPrecision(3))}, at update ${peak.step.toLocaleString("en-GB")}` };
+      return { value: peak.step, source: `your newest run trained from scratch: its learning rate was highest, ${formatLearningRate(peak.lr)}, at update ${peak.step.toLocaleString("en-GB")}` };
     }
     return lossAnswer(compute, lab, trainingRun(lab)!, signal);
   }

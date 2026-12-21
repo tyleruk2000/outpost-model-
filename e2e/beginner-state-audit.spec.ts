@@ -42,7 +42,7 @@ test("separates a downloads outage from the task board and recovers by keyboard"
   await page.screenshot({ path: info.outputPath("downloads-separate-outage-390.png"), animations: "disabled" });
   unavailable = false;
   await failure.getByRole("button", { name: "Try again", exact: true }).press("Enter");
-  await expect(page.getByText("Nothing is downloading or waiting to download.")).toBeVisible();
+  await expect(page.getByText("No dataset file is downloading or waiting to download.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "No tasks under way" })).toBeVisible();
   expect(writes).toEqual([]);
   expect(outside).toEqual([]);
