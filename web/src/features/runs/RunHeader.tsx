@@ -128,7 +128,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
         <summary>{queued ? "What a step and Stop mean" : active ? "What a step, Pause and Stop mean" : "What a step means"}</summary>
         {about}
       </details> : about}
-      {run.sent_by ? <p className="note">Sent by {run.sent_by.name || "another lab"}. It trains in this lab like any other run, and you can stop or delete it here.</p> : null}
+      {run.sent_by ? <p className="note run-header__sent-by">Sent by {run.sent_by.name || "another lab"}. It trains in this lab like any other run, and you can stop or delete it here.</p> : null}
       <div className="run-header__status">
         <RunStatusWord status={run.status} />
         <span className="progress">

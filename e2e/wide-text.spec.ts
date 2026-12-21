@@ -922,3 +922,27 @@ test("keeps courses 2 and 3: live views, a hint, feedback, sources, an agent's c
   await check("the strip following course 3");
   expect(wide).toEqual([]);
 });
+
+test("keeps a run another lab sent, with the longest name a lab may have, within 390 px when text is wider", async ({ page, request }) => {
+  test.setTimeout(90_000);
+  assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
+  const run = await train(request);
+  // Names are cut to 80 characters before they are kept (fleet/received.py); one with no space breaks nowhere by itself.
+  const sentBy = { name: "W".repeat(80) };
+  await page.route(/\/api\/runs(\/[0-9a-f]{12})?(\?.*)?$/, async route => {
+    const answer = await route.fetch();
+    const body = await answer.json();
+    const mark = (item: RunInfo) => item.id === run.id ? { ...item, sent_by: sentBy } : item;
+    await route.fulfill({ response: answer, json: Array.isArray(body) ? body.map(mark) : mark(body) });
+  });
+  await widenText(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { wide, check } = checker(page);
+  await page.goto("/runs");
+  await expect(page.getByText(`Sent by ${sentBy.name}`, { exact: true })).toBeVisible();
+  await check("Runs list, a sent run");
+  await page.goto(`/runs/${run.id}`);
+  await expect(page.getByText(new RegExp(`^Sent by ${sentBy.name}\\.`))).toBeVisible();
+  await check("a sent run's page");
+  expect(wide).toEqual([]);
+});
