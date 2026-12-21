@@ -340,3 +340,11 @@ Task 9, built 21 December 2026 (the run step; not yet reviewed):
 - Glossary: EXIF.
 - Test seam for `e2e/hub-lesson-run.spec.ts`: the suite's lab cannot run CLIPSeg, so, as `own-qwen-fixture.ts` does, the spec answers the run routes with `page.route`: the status is the lab's real reply with the files marked ready, and a run's reply is `standInRun.json` with scores made in the spec; the picture is a JPEG made in the browser with EXIF orientation 6. The spec's first test reads the real lab's status and asserts the notice its platform should give. No server switch was added.
 - Not built here: `YourselfStep.tsx` and its test (step 4, Reproduce). `/hub-model/yourself` still shows "This step is not built yet".
+
+Task 9 review, 21 December 2026 (with the real CLIPSeg on this Mac):
+
+- The page's numbers equal `clipseg_segment.statistics` on the same maps at all 19 thresholds from 0.05 to 0.95 for the example picture; boxes of drawn shapes in a tall PNG, a 4,096 px PNG, a large noisy PNG, a tiny PNG, a PNG with an eXIf orientation of 6 and JPEGs with orientations 5 and 6 land where the shapes are.
+- A reply whose scores cannot be read (wrong length, or another number of phrases) is said inside the step with Clear this run, not by crashing the page.
+- A run reopened after a reload copies its phrases and picture choice into the form only if the status named it when the step opened; for the person's own picture the step asks for the file again.
+- The keyboard cursor's polite read-out speaks after 300 ms of rest; the threshold's `<output>` is `aria-live="off"`. Clear this run moves the focus to the run panel's heading.
+- `fixtures/requestHeaders.json` ties the page's `X-Hub-Lesson-Request` to the server: the web test checks the page writes it, the server test sends it to the real route with the stand-in child. No end-to-end spec drives the real run routes: the stand-in is a constructor argument by design, never a switch the harness's server could be started with.
