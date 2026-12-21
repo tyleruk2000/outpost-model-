@@ -149,7 +149,8 @@ files or an Ollama tag. A familiar model name alone does not establish compatibi
 | Start new GPT-2 run | Creates a fresh adapter and optimiser, then performs the chosen updates. | A new child with step zero and each committed update. |
 | Compare saved states | Reopens child zero and the chosen saved step on matching inputs. | Measured held-back loss and next-token probabilities for one fixed prompt. |
 
-Use at least two distinct non-empty complete documents. Preparation strips
+Use at least two distinct non-empty complete documents. A Hugging Face Hub split
+is one complete document, however many rows it holds. Preparation strips
 outer whitespace, excludes empty and duplicate documents, then shuffles documents
 with split seed 42. It holds back `max(1, floor(document_count / 5))` whole
 documents before creating token windows. This is a new split, separate from the

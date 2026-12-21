@@ -144,17 +144,13 @@ it('says a copy made by earlier GPT-2 code can no longer be opened, and deletes 
  await waitFor(()=>expect(fetch.mock.calls.some(([url,init])=>String(url).endsWith(path)&&(init as RequestInit|undefined)?.method==='POST')).toBe(true));
  expectEveryControlExplained();
 });
-it('says a dataset made with whole Hub rows held back cannot be prepared yet, and does not offer it',async()=>{
- // gpt2_preparation.py (source-locked) accepts only the ordinary split rule, so it refuses the row rule (records.split_rule(hub_rows=True)).
+it('offers a dataset made with whole Hub rows held back, as any other, with no note',async()=>{
+ // gpt2_preparation.py reads the row rule (records.split_rule(hub_rows=True)): each Hub split is one complete document.
  const rows={...dataset,id:'cccccccccccc',name:'Hub rows',split_rule:{rule:'x',unit:'document',validation_fraction:0.1,seed:null,hub_unit:'row'}};
  setup({'/api/datasets':{body:[dataset,rows]}});
- const option=await screen.findByRole('option',{name:'Hub rows · not for GPT-2: Hub rows are documents'});
- expect(option).toBeDisabled();
- expect(screen.getByRole('option',{name:'My notes'})).toBeEnabled();
- expect(screen.getByText(/GPT-2 preparation cannot yet read a dataset made from 20 December 2026 from a Hugging Face Hub split/)).toHaveTextContent(
-  'GPT-2 preparation cannot yet read a dataset made from 20 December 2026 from a Hugging Face Hub split, because each row there is a document of its own and is held back whole. A Hub dataset made before then, or a dataset without a Hub split, can be prepared.');
-});
-it('says nothing about Hub rows when no dataset uses them',async()=>{
- setup();await screen.findByRole('option',{name:'My notes'});
- expect(screen.queryByText(/GPT-2 preparation cannot yet read/)).toBeNull();
+ const option=await screen.findByRole('option',{name:'Hub rows'});
+ expect(option).toBeEnabled();
+ await userEvent.setup().selectOptions(screen.getByRole('combobox',{name:'Prose dataset'}),'cccccccccccc');
+ expect(screen.getByRole('combobox',{name:'Prose dataset'})).toHaveValue('cccccccccccc');
+ expect(screen.queryByText(/Hub/,{selector:'p'})).toBeNull();
 });

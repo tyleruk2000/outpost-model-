@@ -329,9 +329,10 @@ dataset's `sources/`), and holds back whole rows (`records.RowSplit`):
 - Some features read a row-rule dataset differently. A knowledge source reads at most
   128 records, so it reads a Hub split's rows in groups of consecutive rows, and names
   each record by its rows ([row groups](knowledge-base-lab.md#a-hub-splits-rows-in-a-knowledge-source)).
-  GPT-2 fine-tuning cannot prepare such a dataset yet (its preparation, which is
-  source-locked, accepts only the ordinary rule); its page does not offer one and says
-  why. A split of one row has an empty validation part, so training and the N-gram lab
+  GPT-2 fine-tuning prepares each Hub split as one complete document: its rows in order,
+  joined by a blank line. Preparation checks that the rows each split holds are the ones
+  the row rule gives, so no row is cut in two, and then makes its own split of whole
+  documents, so a dataset of a single Hub split is refused there as one document. A split of one row has an empty validation part, so training and the N-gram lab
   refuse it, as they refuse any dataset with no validation text.
 
 For example, the 20 rows `V0\nValid 0.` to `V19\nValid 19.` hold 240 characters; the
