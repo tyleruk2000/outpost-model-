@@ -8,7 +8,7 @@
  * Every sentence the page builds from these starts with `MEASURED`, so it is never read as
  * a promise for another computer (the record's own `scope` says the same).
  */
-import measurement from "../../../../runtime/hub_models/measurement.json";
+import { classes, independent_review, machine, measured_on, reproduce, runs as recordedRuns, versions, weights } from "../../../../runtime/hub_models/measurement.json";
 import { recordedDate } from "./format";
 
 interface RecordedRun {
@@ -24,23 +24,23 @@ interface RecordedRun {
 }
 
 const RECORD = "runtime/hub_models/measurement.json";
-const runs = measurement.runs as RecordedRun[];
-const reviewRuns = measurement.independent_review.runs as RecordedRun[];
+const runs = recordedRuns as RecordedRun[];
+const reviewRuns = independent_review.runs as RecordedRun[];
 const everyRun = [...runs, ...reviewRuns];
 const finished = (run: RecordedRun) => run.state === "finished";
 const theExample = (run: RecordedRun) => run.picture === "example" && run.phrases.length === 3;
 
 /** "21 December 2026". */
-export const MEASURED_DATE = recordedDate(measurement.measured_on);
+export const MEASURED_DATE = recordedDate(measured_on);
 /** The opening every measured sentence has. */
 export const MEASURED = `Measured on the owner’s Mac on ${MEASURED_DATE}`;
 export const MEASUREMENT_FILE = RECORD;
 
 /** The Mac, as `GET /api/system` described it then. */
 export const MACHINE = {
-  system: measurement.machine.operating_system === "Darwin" ? "macOS" : measurement.machine.operating_system,
-  cpus: measurement.machine.cpu_count,
-  memoryGiB: Math.round(measurement.machine.memory_bytes / 1024 ** 3),
+  system: machine.operating_system === "Darwin" ? "macOS" : machine.operating_system,
+  cpus: machine.cpu_count,
+  memoryGiB: Math.round(machine.memory_bytes / 1024 ** 3),
 };
 
 const roundedRange = (values: number[]) => ({ low: Math.round(Math.min(...values)), high: Math.round(Math.max(...values)) });
@@ -80,17 +80,17 @@ export const HIGHEST_PEAK = {
 
 /** What `model.safetensors` holds, from its header. */
 export const WEIGHTS = {
-  floatTensors: measurement.weights.number_types.F32.tensors,
-  floatValues: measurement.weights.number_types.F32.values,
-  intTensors: measurement.weights.number_types.I64.tensors,
-  intValues: measurement.weights.number_types.I64.values,
+  floatTensors: weights.number_types.F32.tensors,
+  floatValues: weights.number_types.F32.values,
+  intTensors: weights.number_types.I64.tensors,
+  intValues: weights.number_types.I64.values,
 };
 
 /** The classes transformers built from CLIPSeg's files. */
-export const CLASSES = measurement.classes;
+export const CLASSES = classes;
 
 /** Whether the Reproduce commands printed the lab's own table, value for value. */
-export const REPRODUCED = measurement.reproduce.exit_code === 0 && measurement.reproduce.table_equal_to_the_labs;
+export const REPRODUCED = reproduce.exit_code === 0 && reproduce.table_equal_to_the_labs;
 
 const count = (value: number) => value.toLocaleString("en-GB");
 const words = ["no", "one", "two", "three", "four"];
@@ -113,7 +113,7 @@ export function weightsNote(): string {
 
 /** The code step's note on the classes the processor line builds here. */
 export function classesNote(): string {
-  return `${MEASURED}, with transformers ${measurement.versions.transformers}: from these files the library built a \`${CLASSES.tokenizer}\` `
+  return `${MEASURED}, with transformers ${versions.transformers}: from these files the library built a \`${CLASSES.tokenizer}\` `
     + `for the phrases and a \`${CLASSES.image_processor}\` for the picture.`;
 }
 

@@ -14,6 +14,7 @@ import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { modelSize, recordedDate, shortRevision } from "./format";
+import { weightsNote } from "./measured";
 import { useCheckHub, useLessonTransfer, useModelCard, useStartDownload } from "./queries";
 import { CLIPSEG, SAM3, type FilesState, type HubCheck, type HubLessonStatus, type ModelFacts } from "./types";
 
@@ -57,7 +58,7 @@ function factRows(clipseg: ModelFacts, sam3: ModelFacts): Row[] {
       where: "A tag under the name.",
       why: "The terms on which you may use, change and share the model." },
     { fact: "Size",
-      clipseg: <>{modelSize(clipseg.total_bytes)} in the {clipseg.files.length} files the lab downloads{weights ? <>; the weights, <code>{weights.name}</code>, are {modelSize(weights.bytes)}</> : null}</>,
+      clipseg: <>{modelSize(clipseg.total_bytes)} in the {clipseg.files.length} files the lab downloads{weights ? <>; the weights, <code>{weights.name}</code>, are {modelSize(weights.bytes)}. {weightsNote()}</> : null}</>,
       sam3: <>{modelSize(sam3.total_bytes)}: its weights, <code>model.safetensors</code></>,
       where: "The Files and versions tab.",
       why: "What a download costs in disk space and time. The weights are almost all of it." },

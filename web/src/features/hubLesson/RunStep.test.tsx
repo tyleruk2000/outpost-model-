@@ -6,7 +6,10 @@ import { eventSources, fakeEventSource, fakeFetch, type Routes as Replies } from
 import { expectEveryControlExplained } from "../../test/explained";
 import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { renderWithApp } from "../../test/render";
+import { readFileSync } from "node:fs";
+import recordedMapsUrl from "./fixtures/recorded-example-maps.f32?url";
 import standIn from "./fixtures/standInRun.json";
+import { deadlineNote, runExpectations } from "./measured";
 import { HubLesson } from "./HubLesson";
 import { GRID, statisticsAt } from "./maskMaths";
 import { lessonStatus } from "./statusFixture";
@@ -158,6 +161,27 @@ describe("before a run", () => {
     await user.upload(screen.getByLabelText("Choose a picture"), pngFile());
     expect(await screen.findByText("This picture is 4,097 × 10 pixels; the lab takes at most 4,096 pixels a side and 16,777,216 pixels in all.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Run" })).toBeNull();
+  });
+
+  it("says what a run took on the owner's Mac, from the measurement record, before Run", async () => {
+    mount();
+    const expectations = await screen.findByText(runExpectations());
+    expect(expectations).toHaveTextContent(/^Measured on the owner’s Mac on 21 December 2026/);
+    const run = await runButton();
+    expect(expectations.compareDocumentPosition(run) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("counts a phrase's length in characters, as the server does, not in UTF-16 units", async () => {
+    const user = userEvent.setup();
+    mount();
+    const box = await screen.findByRole("textbox", { name: "Phrase 4" });
+    expect(box).not.toHaveAttribute("maxLength");
+    await user.click(box);
+    // 60 emoji are 60 characters (120 UTF-16 units): all kept; a 61st is not.
+    await user.paste("🐈".repeat(61));
+    expect([...(box as HTMLInputElement).value]).toHaveLength(60);
+    expect((box as HTMLInputElement).value).toBe("🐈".repeat(60));
+    expect(screen.getByText(/60 of 60 characters/)).toBeInTheDocument();
   });
 
   it("asks for at least one phrase before running", async () => {
@@ -391,6 +415,13 @@ describe("a run that ended without a result", () => {
     expect(screen.getByRole("button", { name: "Clear this run" })).toBeInTheDocument();
   });
 
+  it("says, after a deadline, that the first run after a download was the slowest on the owner's Mac", async () => {
+    const run = result({ state: "failed", reply: null, maps: null,
+      error: { code: "hub_run_deadline", message: "The run did not finish within its time limit, so the lab ended it.", hint: "Run again." } });
+    mount({ latest_run: summary(run) }, { "/api/hub-lesson/runs/latest": { body: run } });
+    expect(await screen.findByText(deadlineNote())).toBeInTheDocument();
+  });
+
   it("says when the end of the model process was not confirmed, and offers no Clear", async () => {
     const run = result({ state: "teardown_unconfirmed", reply: null, maps: null, error: {
       code: "hub_run_teardown_unconfirmed", message: "The lab could not confirm that the model process ended, so it keeps the model slot held.",
@@ -524,8 +555,10 @@ describe("the result", () => {
     const legend = await screen.findByRole("list", { name: "The phrases, their colours and their masks" });
     const items = within(legend).getAllByRole("listitem");
     expect(items).toHaveLength(3);
-    expect(items[0]).toHaveTextContent("a cat: 200 of 123,904 squares (0.16%) at or above 0.50");
-    expect(items[2]).toHaveTextContent("a blanket: no square at or above 0.50");
+    expect(items[0]).toHaveTextContent(/^Showa cat, blue: 200 of 123,904 squares \(0\.16%\) at or above 0\.50/);
+    expect(items[2]).toHaveTextContent(/^Showa blanket, green: no square at or above 0\.50/);
+    // Each phrase is named once in its line.
+    expect(items[0]!.textContent!.match(/a cat/g)).toHaveLength(1);
     expect(document.querySelectorAll(".hub-mask__layer")).toHaveLength(3);
     const show = within(items[0]!).getByRole("checkbox", { name: "Show a cat" });
     expect(show).toBeChecked();
@@ -635,5 +668,31 @@ describe("the code step after a run", () => {
     const line = within(list).getAllByRole("option").find((option) => option.textContent?.includes("inputs = processor("))!;
     await user.click(line);
     expect(await screen.findByText(/From your run at/)).toHaveTextContent("pixel_values float32 [3, 3, 352, 352]");
+  });
+});
+
+describe("a recorded result, before any run of your own", () => {
+  const recordedMaps = () => readFileSync("src/features/hubLesson/fixtures/recorded-example-maps.f32");
+
+  it("is not loaded until asked for, then is drawn and labelled as recorded on the owner's Mac", async () => {
+    const user = userEvent.setup();
+    const net = mount({}, { [recordedMapsUrl]: () => new Response(recordedMaps()) });
+    const disclosure = await screen.findByText("See a recorded result of the example picture");
+    expect(calls(net).some((call) => call.includes(".f32"))).toBe(false);
+    await user.click(disclosure);
+    const recorded = await screen.findByRole("region", { name: "A recorded result of the example picture" });
+    expect(recorded).toHaveTextContent("Recorded, not run now: measured on the owner’s Mac on 21 December 2026");
+    const table = await within(recorded).findByRole("table");
+    expect(table).toHaveTextContent("47,041");
+    expect(within(recorded).queryByRole("button", { name: "Clear this run" })).toBeNull();
+    expect(calls(net).filter((call) => call.includes(".f32"))).toEqual([`GET ${recordedMapsUrl}`]);
+    expect(calls(net).some((call) => call.includes("/runs/latest/picture"))).toBe(false);
+  });
+
+  it("is not offered once there is a run", async () => {
+    const run = result();
+    mount({ latest_run: summary(run) }, { "/api/hub-lesson/runs/latest": { body: run }, "/api/hub-lesson/runs/latest/picture": { text: "x" } });
+    await screen.findByRole("heading", { name: "Result" });
+    expect(screen.queryByText("See a recorded result of the example picture")).toBeNull();
   });
 });

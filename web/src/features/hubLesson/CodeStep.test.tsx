@@ -7,6 +7,7 @@ import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { renderWithApp } from "../../test/render";
 import { CodeStep } from "./CodeStep";
 import { HubLesson } from "./HubLesson";
+import { classesNote } from "./measured";
 import { lessonStatus } from "./statusFixture";
 
 beforeEach(() => {
@@ -78,6 +79,7 @@ it("lists exactly the three changes the lab's run makes to the example, each wit
   expect(items[1]).toHaveTextContent("use_safetensors=True");
   expect(items[2]).toHaveTextContent("Line 1267");
   expect(changes).toHaveTextContent("Everything else is the example’s own call");
+  expect(changes).toHaveTextContent(classesNote().replaceAll("`", ""));
 });
 
 it("switches to SAM 3's example, marked not run in the lab with the manifest's reasons, and back", async () => {

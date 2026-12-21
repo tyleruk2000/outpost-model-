@@ -870,6 +870,9 @@
 /* The picture with each phrase's mask: one box at the picture's shape, the layers stretched over it. */
 
 .hub-mask {
+  /* The casing outside each mask's outline: the theme's darkest ink (ink-1 in the light
+     theme, ink-inverse in the dark), so the outline has a dark edge on a light picture. */
+  --hub-mask-casing: var(--ink-1);
   position: relative;
   inline-size: min(100%, calc(32rem * var(--hub-mask-width) / var(--hub-mask-height)), 48rem);
   aspect-ratio: var(--hub-mask-width) / var(--hub-mask-height);
@@ -879,6 +882,16 @@
   box-shadow: 0 0 0 var(--line-width) var(--line-2);
   border-radius: var(--radius-sm);
   overflow: hidden;
+}
+
+:root[data-theme="dark"] .hub-mask {
+  --hub-mask-casing: var(--ink-inverse);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hub-mask {
+    --hub-mask-casing: var(--ink-inverse);
+  }
 }
 
 .hub-mask:focus-visible {
@@ -1112,4 +1125,22 @@
   margin: 0;
   padding-inline-start: var(--space-5);
   max-inline-size: var(--measure);
+}
+
+/* Step 3's recorded result, opened on request before any run of your own. */
+
+.hub-recorded__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: 0 var(--space-5) var(--space-5);
+  min-inline-size: 0;
+}
+
+.hub-recorded__body > * {
+  min-inline-size: 0;
+}
+
+.hub-recorded__body h4 {
+  margin: 0;
 }

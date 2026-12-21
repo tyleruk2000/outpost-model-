@@ -14,6 +14,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   document.documentElement.style.removeProperty("--series-1");
   document.documentElement.style.removeProperty("--series-2");
+  document.documentElement.style.removeProperty("--hub-mask-casing");
 });
 
 describe("maskAlpha", () => {
@@ -35,7 +36,8 @@ describe("MaskOverlay", () => {
       threshold={threshold} shown={[true, true]} onShown={() => undefined} />);
   }
 
-  it("draws one 352 × 352 layer per phrase, coloured with that phrase's series token", () => {
+  it("draws one 352 × 352 layer per phrase, coloured with that phrase's series token over a dark casing", () => {
+    document.documentElement.style.setProperty("--hub-mask-casing", "rgb(9, 9, 9)");
     document.documentElement.style.setProperty("--series-1", "rgb(1, 2, 3)");
     document.documentElement.style.setProperty("--series-2", "rgb(4, 5, 6)");
     const fills: string[] = [];
@@ -49,8 +51,10 @@ describe("MaskOverlay", () => {
     draw();
     const layers = document.querySelectorAll<HTMLCanvasElement>(".hub-mask__layer");
     expect([...layers].map((layer) => [layer.width, layer.height])).toEqual([[GRID, GRID], [GRID, GRID]]);
-    expect(context.putImageData).toHaveBeenCalledTimes(2);
-    expect(fills).toEqual(["rgb(1, 2, 3)", "rgb(4, 5, 6)"]);
+    // Each layer: its casing, then its mask drawn over it from a second canvas.
+    expect(context.putImageData).toHaveBeenCalledTimes(4);
+    expect(context.drawImage).toHaveBeenCalledTimes(2);
+    expect(fills).toEqual(["rgb(9, 9, 9)", "rgb(1, 2, 3)", "rgb(9, 9, 9)", "rgb(4, 5, 6)"]);
   });
 
   it("sizes its box by the picture the model process read and names it for a screen reader", () => {
@@ -102,8 +106,8 @@ describe("the cursor's spoken read-out", () => {
 describe("maskSentence", () => {
   it("says how many squares and where, or that there are none", () => {
     const stats = statisticsAt(scores(), 2, 0.5, 640, 480);
-    expect(maskSentence("a cat", stats[0]!, 0.5)).toBe(
-      "a cat: 100 of 123,904 squares (0.08%) at or above 0.50, from (91, 137) to (108, 149) in the picture’s pixels; the highest score, 0.8000, is at row 100, column 50.");
-    expect(maskSentence("a dog", stats[1]!, 0.5)).toBe("a dog: no square at or above 0.50; the highest score is 0.2000.");
+    expect(maskSentence(stats[0]!, 0.5)).toBe(
+      "100 of 123,904 squares (0.08%) at or above 0.50, from (91, 137) to (108, 149) in the picture’s pixels; the highest score, 0.8000, is at row 100, column 50.");
+    expect(maskSentence(stats[1]!, 0.5)).toBe("no square at or above 0.50; the highest score is 0.2000.");
   });
 });

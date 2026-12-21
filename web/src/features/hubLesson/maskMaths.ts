@@ -47,9 +47,15 @@ export function decodeScores(base64: string): Float32Array {
   if (text.length % 4 !== 0) throw new Error("The scores are not whole float32 values.");
   const bytes = new Uint8Array(text.length);
   for (let index = 0; index < text.length; index++) bytes[index] = text.charCodeAt(index);
-  if (littleEndian) return new Float32Array(bytes.buffer);
-  const view = new DataView(bytes.buffer);
-  const scores = new Float32Array(bytes.length / 4);
+  return scoresFromBytes(bytes.buffer);
+}
+
+/** Float32 little-endian scores from their bytes, as the model process wrote them (`maps.f32`). */
+export function scoresFromBytes(buffer: ArrayBuffer): Float32Array {
+  if (buffer.byteLength % 4 !== 0) throw new Error("The scores are not whole float32 values.");
+  if (littleEndian) return new Float32Array(buffer);
+  const view = new DataView(buffer);
+  const scores = new Float32Array(buffer.byteLength / 4);
   for (let index = 0; index < scores.length; index++) scores[index] = view.getFloat32(index * 4, true);
   return scores;
 }
@@ -133,6 +139,33 @@ export function maskAlpha(scores: Float32Array, phrase: number, threshold: numbe
       pixels[at + 1] = 255;
       pixels[at + 2] = 255;
       pixels[at + 3] = border ? edge : fill;
+    }
+  }
+  return pixels;
+}
+
+/**
+ * The casing around one phrase's mask, as RGBA alpha: 255 for a square outside the mask
+ * that touches it (side or corner), 0 elsewhere. The page draws it in a dark ink under the
+ * mask's coloured outline, so every outline has a dark edge against a light picture and its
+ * colour against a dark one, whatever the series colour and the theme.
+ */
+export function maskCasing(scores: Float32Array, phrase: number, threshold: number): Uint8ClampedArray<ArrayBuffer> {
+  const start = phrase * CELLS;
+  const pixels = new Uint8ClampedArray(new ArrayBuffer(CELLS * 4));
+  const inside = (row: number, col: number) =>
+    row >= 0 && row < GRID && col >= 0 && col < GRID && scores[start + row * GRID + col]! >= threshold;
+  for (let row = 0; row < GRID; row++) {
+    for (let col = 0; col < GRID; col++) {
+      if (inside(row, col)) continue;
+      let touches = false;
+      for (let dr = -1; dr <= 1 && !touches; dr++) for (let dc = -1; dc <= 1; dc++) if ((dr || dc) && inside(row + dr, col + dc)) { touches = true; break; }
+      if (!touches) continue;
+      const at = (row * GRID + col) * 4;
+      pixels[at] = 255;
+      pixels[at + 1] = 255;
+      pixels[at + 2] = 255;
+      pixels[at + 3] = 255;
     }
   }
   return pixels;

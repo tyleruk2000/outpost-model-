@@ -17,6 +17,7 @@ import { SAM3_EXAMPLE } from "../../content/hubLesson/sam3Example";
 import { CardMap } from "./CardMap";
 import { modelSize } from "./format";
 import { CodeText, LineExplainer, type MeasuredTensor, Prose } from "./LineExplainer";
+import { classesNote } from "./measured";
 import { SAM3, type HubLessonStatus } from "./types";
 
 /** The transformers version every lab environment pins (examples/hub_models/pyproject.toml). */
@@ -86,6 +87,7 @@ function LabChanges() {
       text={"Everything else is the example’s own call: the same processor call with `padding=True`, and the model called the same way inside `torch.inference_mode()`. Around those calls the lab’s code adds checks and timings: it checks the phrases and the picture before loading anything, counts each phrase’s tokens before loading the weights and refuses one over 77, runs the model on the CPU, written out as `model.to(\"cpu\").eval()`, and times each stage."}
       terms={[["tokens", "Token"], ["weights", "Parameter"], ["CPU", "CPU"]]}
     /></p>
+    <p><CodeText text={classesNote()} /></p>
   </section>;
 }
 

@@ -8,6 +8,7 @@ import { expectEveryControlExplained } from "../../test/explained";
 import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { renderWithApp } from "../../test/render";
 import { HubLesson } from "./HubLesson";
+import { weightsNote } from "./measured";
 import { lessonStatus } from "./statusFixture";
 import realCheck from "./fixtures/check.json";
 import type { HubCheck, HubLessonStatus } from "./types";
@@ -44,6 +45,7 @@ it("puts CLIPSeg's and SAM 3's recorded facts side by side, with where each is o
   expect(row("Gated")).toHaveTextContent("A gated model needs an account and approval before any file downloads.");
   expect(row("Size")).toHaveTextContent("604.6 MB in the 8 files the lab downloads; the weights, model.safetensors, are 603.0 MB");
   expect(row("Size")).toHaveTextContent("3.44 GB: its weights, model.safetensors");
+  expect(row("Size")).toHaveTextContent(weightsNote());
   expect(row("Library version")).toHaveTextContent("4.25.1 or later");
   expect(row("Library version")).toHaveTextContent("5.0.0 or later");
   expect(row("Task")).toHaveTextContent("image-segmentation");

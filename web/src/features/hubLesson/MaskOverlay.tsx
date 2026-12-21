@@ -2,7 +2,10 @@
  * The result drawn: the run's picture, and over it one layer per phrase, the squares
  * whose score is at or above the threshold, filled lightly and outlined at full strength
  * in that phrase's series colour (`--series-1` to `--series-4`), so the mask's edge
- * shows without relying on its colour.
+ * shows without relying on its colour. A one-square casing in a dark ink
+ * (`--hub-mask-casing`, the theme's darkest ink) runs just outside the outline, so the
+ * outline shows on a light picture as well as a dark one, whatever its colour: green and
+ * amber alone are under 3:1 against white.
  *
  * Sizes. The model process reports the picture's width and height after its EXIF
  * rotation (`reply.image_width`, `image_height`); the box is drawn at that shape, not at
@@ -20,7 +23,7 @@
 import { type CSSProperties, type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { ControlHelp, useExplained } from "../../components/ControlHelp";
 import { useThemeVersion } from "../../components/Heatmap";
-import { GRID, maskAlpha, type PhraseStats, scoreAt } from "./maskMaths";
+import { GRID, maskAlpha, maskCasing, type PhraseStats, scoreAt } from "./maskMaths";
 import { PictureCanvas } from "./PictureChooser";
 
 /** Fill and outline strength of a mask, out of 255. */
@@ -41,29 +44,43 @@ function MaskLayer({ scores, phrase, threshold, hidden }: { scores: Float32Array
     const context = element?.getContext("2d");
     if (!element || !context) return;
     const started = performance.now();
-    context.globalCompositeOperation = "source-over";
-    context.clearRect(0, 0, GRID, GRID);
-    context.putImageData(new ImageData(maskAlpha(scores, phrase, threshold, FILL, EDGE), GRID, GRID), 0, 0);
-    context.globalCompositeOperation = "source-in";
-    context.fillStyle = getComputedStyle(element).getPropertyValue(`--series-${phrase + 1}`).trim();
-    context.fillRect(0, 0, GRID, GRID);
-    context.globalCompositeOperation = "source-over";
+    const style = getComputedStyle(element);
+    // The casing first, in a dark ink, then the mask in its series colour on a second
+    // canvas drawn over it: two alpha shapes, each coloured with `source-in`.
+    const paint = (target: CanvasRenderingContext2D, alpha: Uint8ClampedArray<ArrayBuffer>, colour: string) => {
+      target.globalCompositeOperation = "source-over";
+      target.clearRect(0, 0, GRID, GRID);
+      target.putImageData(new ImageData(alpha, GRID, GRID), 0, 0);
+      target.globalCompositeOperation = "source-in";
+      target.fillStyle = colour;
+      target.fillRect(0, 0, GRID, GRID);
+      target.globalCompositeOperation = "source-over";
+    };
+    paint(context, maskCasing(scores, phrase, threshold), style.getPropertyValue("--hub-mask-casing").trim());
+    const mask = document.createElement("canvas");
+    mask.width = GRID;
+    mask.height = GRID;
+    const maskContext = mask.getContext("2d");
+    if (maskContext) {
+      paint(maskContext, maskAlpha(scores, phrase, threshold, FILL, EDGE), style.getPropertyValue(`--series-${phrase + 1}`).trim());
+      context.drawImage(mask, 0, 0);
+    }
     performance.measure("hub-lesson.mask-layer", { start: started });
   }, [scores, phrase, threshold, theme]);
   return <canvas ref={canvas} className="hub-mask__layer" width={GRID} height={GRID} hidden={hidden} aria-hidden="true"
     data-series={phrase + 1} />;
 }
 
-/** The legend's line for one phrase: the text alternative of its layer. */
-export function maskSentence(phrase: string, stats: PhraseStats, threshold: number): string {
+/** The legend's line for one phrase, after its name and colour: the text alternative of its layer. */
+export function maskSentence(stats: PhraseStats, threshold: number): string {
   const at = threshold.toFixed(2);
-  if (stats.cellsAtOrAbove === 0) return `${phrase}: no square at or above ${at}; the highest score is ${stats.highest.toFixed(4)}.`;
+  if (stats.cellsAtOrAbove === 0) return `no square at or above ${at}; the highest score is ${stats.highest.toFixed(4)}.`;
   const [x0, y0, x1, y1] = stats.box!;
-  return `${phrase}: ${count(stats.cellsAtOrAbove)} of 123,904 squares (${(stats.share * 100).toFixed(2)}%) at or above ${at}, `
+  return `${count(stats.cellsAtOrAbove)} of 123,904 squares (${(stats.share * 100).toFixed(2)}%) at or above ${at}, `
     + `from (${x0}, ${y0}) to (${x1}, ${y1}) in the picture’s pixels; the highest score, ${stats.highest.toFixed(4)}, is at row ${stats.highestRow}, column ${stats.highestCol}.`;
 }
 
-export function MaskOverlay({ bitmap, width, height, scores, phrases, stats, threshold, shown, onShown, describedBy }: {
+export function MaskOverlay({ bitmap, width, height, scores, phrases, stats, threshold, shown, onShown, describedBy, pictureAbsent, subject }: {
   /** The run's picture, decoded with its EXIF orientation; null while it loads. */
   bitmap: ImageBitmap | null;
   /** The picture's size as the model process read it. */
@@ -77,6 +94,10 @@ export function MaskOverlay({ bitmap, width, height, scores, phrases, stats, thr
   onShown: (phrase: number, show: boolean) => void;
   /** The ids of the text that explains the picture. */
   describedBy?: string;
+  /** True when no picture will come (a recorded run's): only the masks are drawn. */
+  pictureAbsent?: boolean;
+  /** What the box shows, for a screen reader; "Your picture with each phrase’s mask" when not given. */
+  subject?: string;
 }) {
   const legendId = useId();
   const showLabel = useId();
@@ -111,7 +132,7 @@ export function MaskOverlay({ bitmap, width, height, scores, phrases, stats, thr
   const cell = 100 / GRID;
   return <div className="hub-result-picture">
     <div className="hub-mask" tabIndex={0} role="group"
-      aria-label={`Your picture with each phrase’s mask at the threshold ${threshold.toFixed(2)}. The arrow keys move a cursor one square, Shift and an arrow 16.`}
+      aria-label={`${subject ?? "Your picture with each phrase’s mask"} at the threshold ${threshold.toFixed(2)}. The arrow keys move a cursor one square, Shift and an arrow 16.`}
       aria-describedby={[legendId, describedBy].filter(Boolean).join(" ")}
       style={{ "--hub-mask-width": String(width), "--hub-mask-height": String(height) } as CSSProperties}
       onKeyDown={move}
@@ -119,7 +140,7 @@ export function MaskOverlay({ bitmap, width, height, scores, phrases, stats, thr
       onBlur={() => setCursor(null)}>
       {bitmap
         ? <span aria-hidden="true"><PictureCanvas bitmap={bitmap} className="hub-mask__picture" label="" /></span>
-        : <span className="hub-mask__loading">Reading the picture…</span>}
+        : pictureAbsent ? null : <span className="hub-mask__loading">Reading the picture…</span>}
       {phrases.map((_, index) => <MaskLayer key={index} scores={scores} phrase={index} threshold={threshold} hidden={!shown[index]} />)}
       {cursor && <span className="hub-mask__cursor" aria-hidden="true"
         style={{ insetInlineStart: `${cursor.col * cell}%`, insetBlockStart: `${cursor.row * cell}%`, inlineSize: `${cell}%`, blockSize: `${cell}%` }} />}
@@ -142,8 +163,8 @@ export function MaskOverlay({ bitmap, width, height, scores, phrases, stats, thr
             <span aria-hidden="true">Show</span>
           </label>
           <span className="hub-legend__text">
-            <span className="hub-legend__name" id={nameId}>{phrase}</span>, {SERIES_NAMES[index]}{shown[index] === false ? " (Hidden)" : ""}.{" "}
-            {stats[index] ? maskSentence(phrase, stats[index], threshold) : null}
+            <span className="hub-legend__name" id={nameId}>{phrase}</span>, {SERIES_NAMES[index]}{shown[index] === false ? " (Hidden)" : ""}
+            {stats[index] ? `: ${maskSentence(stats[index], threshold)}` : "."}
           </span>
         </li>;
       })}

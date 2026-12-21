@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import measurement from "../../../../runtime/hub_models/measurement.json";
+import recorded from "./fixtures/recorded-example-run.json";
 import headers from "./fixtures/requestHeaders.json";
 import expected from "./fixtures/statistics.json";
-import { GRID, decodeScores, requestHeader, statisticsAt } from "./maskMaths";
+import { GRID, decodeScores, maskCasing, requestHeader, scoresFromBytes, statisticsAt } from "./maskMaths";
 
 /** The three score grids `server/tests/test_hub_lesson_web_statistics.py` `known_scores` describes, as float32. */
 function knownScores(): Float32Array {
@@ -75,4 +78,47 @@ describe("requestHeader and the server", () => {
       expect(requestHeader(request as Parameters<typeof requestHeader>[0])).toBe(header);
     });
   }
+});
+
+describe("the recorded run of the example picture", () => {
+  const bytes = readFileSync("src/features/hubLesson/fixtures/recorded-example-maps.f32");
+  const scores = scoresFromBytes(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+  const { image_width: width, image_height: height } = recorded.result.reply;
+
+  it("gives the measurement record's statistics at 0.5 (run f14, measured on the owner's Mac)", () => {
+    expect(measurement.example_statistics.run).toBe("f14-locked-code");
+    const got = statisticsAt(scores, 3, 0.5, width, height);
+    got.forEach((row, index) => {
+      const want = measurement.example_statistics.phrases[index]!;
+      expect(Number(row.highest.toFixed(4))).toBe(want.highest);
+      expect(Number(row.mean.toFixed(4))).toBe(want.mean);
+      expect([row.highestRow, row.highestCol]).toEqual(want.highest_square);
+      expect([row.highestX, row.highestY]).toEqual(want.highest_pixel);
+      expect(row.cellsAtOrAbove).toBe(want.squares_at_or_above);
+      expect(row.box).toEqual(want.box);
+    });
+  });
+
+  it("recomputes at 0.3: every mask grows", () => {
+    const at5 = statisticsAt(scores, 3, 0.5, width, height);
+    const at3 = statisticsAt(scores, 3, 0.3, width, height);
+    at3.forEach((row, index) => expect(row.cellsAtOrAbove).toBeGreaterThan(at5[index]!.cellsAtOrAbove));
+  });
+});
+
+describe("maskCasing", () => {
+  it("marks the squares just outside a mask, so its outline has a dark edge on any picture", () => {
+    const scores = new Float32Array(GRID * GRID).fill(0.1);
+    for (let row = 10; row < 13; row++) for (let col = 20; col < 23; col++) scores[row * GRID + col] = 0.9;
+    const casing = maskCasing(scores, 0, 0.5);
+    const alpha = (row: number, col: number) => casing[(row * GRID + col) * 4 + 3];
+    expect(alpha(11, 21)).toBe(0); // inside
+    expect(alpha(10, 20)).toBe(0); // the mask's own edge
+    expect(alpha(9, 19)).toBe(255); // a corner outside
+    expect(alpha(11, 23)).toBe(255); // beside it
+    expect(alpha(14, 21)).toBe(0); // two away
+    let marked = 0;
+    for (let index = 3; index < casing.length; index += 4) if (casing[index] === 255) marked++;
+    expect(marked).toBe(5 * 5 - 3 * 3);
+  });
 });

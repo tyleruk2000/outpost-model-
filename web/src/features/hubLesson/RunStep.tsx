@@ -11,7 +11,7 @@
  * a run; nothing here connects off this computer. The picture and phrases never go in an
  * address or the browser's storage.
  */
-import { type ReactNode, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
+import { lazy, type ReactNode, Suspense, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../api/client";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
@@ -19,6 +19,7 @@ import { formatTime } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { MacOnly, useNotMac } from "../../components/MacOnly";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import "../../components/CodeExcerpt.css";
 import reproduce from "../../../../examples/hub_models/reproduce.json";
 import { stepPath } from "./HubSteps";
 import limits from "./fixtures/runLimits.json";
@@ -26,9 +27,13 @@ import { measuredFromStages } from "./LineExplainer";
 import { MaskOverlay } from "./MaskOverlay";
 import { MaskTable } from "./MaskTable";
 import { decodeScores, GRID, statisticsAt } from "./maskMaths";
+import { deadlineNote, runExpectations } from "./measured";
 import { Attribution, type OwnPicture, PictureChooser, type PictureChoice, readPicture } from "./PictureChooser";
 import { useClearRun, useLatestRun, useRunEvents, useRunPicture, useStartRun, useStopRun } from "./queries";
 import type { HubLessonStatus, RunResult, RunSummary } from "./types";
+
+/** The recorded result and its 1.5 MB of scores, loaded only when the person opens it. */
+const RecordedExample = lazy(() => import("./RecordedExample"));
 
 /** The run's stages in order (`process.STAGES`), as the page names them. */
 export const STAGE_NAMES: Record<string, string> = {
@@ -190,6 +195,7 @@ function Ending({ run }: { run: RunResult }) {
     return <div className="hub-outcome">
       <h4>{failureTitle(run.error.code, run)}</h4>
       <ErrorState error={asError(run.error)} />
+      {run.error.code === "hub_run_deadline" && <p>{deadlineNote()}</p>}
     </div>;
   }
   return null;
@@ -247,13 +253,14 @@ function announcement(run: RunResult | null): string {
 
 // ---------------------------------------------------------------- the result
 
-function Measured({ run }: { run: RunResult }) {
+function Measured({ run, recorded }: { run: RunResult; recorded?: string }) {
   const id = useId();
   const reply = run.reply!;
   return <section className="hub-measured" aria-labelledby={id}>
     <h4 id={id}>What was measured</h4>
     <dl className="hub-measured__list">
-      {run.finished_at !== null && <div><dt>Finished</dt><dd>{clockTime(run.finished_at)}, by this computer’s clock</dd></div>}
+      {recorded ? <div><dt>Recorded</dt><dd>{recorded}</dd></div>
+        : run.finished_at !== null && <div><dt>Finished</dt><dd>{clockTime(run.finished_at)}, by this computer’s clock</dd></div>}
       {run.seconds !== null && <div><dt>The model process, from its start to its end</dt><dd>{seconds(run.seconds)}</dd></div>}
       {run.peak_rss_bytes !== null && <div><dt>Its peak <GlossaryTerm term="Resident set size (RSS)">resident memory</GlossaryTerm></dt><dd>
         {mebibytes(run.peak_rss_bytes)}, the highest of {run.rss_sample_count ?? 0} samples taken every {run.sample_interval_ms} ms; sampled, so a short peak can be missed.
@@ -267,25 +274,29 @@ function Measured({ run }: { run: RunResult }) {
   </section>;
 }
 
-function Result({ run, examplePicture, onClear, clearing }: {
+export function Result({ run, examplePicture, onClear, clearing, recorded, recordedScores }: {
   run: RunResult;
   examplePicture: HubLessonStatus["example_picture"];
   onClear: ReactNode;
   clearing?: boolean;
+  /** For a recorded run, not this computer's: what to call it. Its picture is not read, and nothing links to the code step. */
+  recorded?: string;
+  /** A recorded run's scores, already read from their file. */
+  recordedScores?: Float32Array;
 }) {
   const reply = run.reply!;
   const explanation = useId();
   const [threshold, setThreshold] = useState(0.5);
   const shownThreshold = useDeferredValue(threshold);
   const [shown, setShown] = useState<boolean[]>(() => run.phrases.map(() => true));
-  const picture = useRunPicture(run.id);
+  const picture = useRunPicture(recorded ? null : run.id);
   const decoded = useMemo(() => {
     const started = performance.now();
     try {
       if (reply.phrases !== run.phrases.length || reply.grid !== GRID) {
         throw new Error(`the reply is for ${reply.phrases} phrases on a ${reply.grid} × ${reply.grid} grid, the run has ${run.phrases.length} on ${GRID} × ${GRID}.`);
       }
-      const values = decodeScores(run.maps!);
+      const values = recordedScores ?? decodeScores(run.maps!);
       if (values.length !== reply.phrases * GRID * GRID) {
         throw new Error(`expected ${reply.phrases} × 123,904 scores, one for each square of each phrase; got ${values.length.toLocaleString("en-GB")}.`);
       }
@@ -295,7 +306,7 @@ function Result({ run, examplePicture, onClear, clearing }: {
     } finally {
       performance.measure("hub-lesson.decode", { start: started });
     }
-  }, [run.maps, run.phrases.length, reply.phrases, reply.grid]);
+  }, [run.maps, recordedScores, run.phrases.length, reply.phrases, reply.grid]);
   const scores = decoded.scores;
   const stats = useMemo(() => {
     if (!scores) return [];
@@ -313,6 +324,7 @@ function Result({ run, examplePicture, onClear, clearing }: {
       {onClear}
     </div>;
   }
+  const whose = recorded ? "the example picture" : "your picture";
   const across = (reply.image_width / GRID).toFixed(2);
   const down = (reply.image_height / GRID).toFixed(2);
   return <div className="hub-result" aria-busy={clearing || undefined}>
@@ -322,12 +334,13 @@ function Result({ run, examplePicture, onClear, clearing }: {
       with a <GlossaryTerm term="Sigmoid">sigmoid</GlossaryTerm> and colours the squares whose score is at least
       the <GlossaryTerm term="Mask threshold">threshold</GlossaryTerm>: they make the phrase’s{" "}
       <GlossaryTerm term="Segmentation mask">mask</GlossaryTerm>, filled lightly and outlined at full strength. The squares are
-      coarse: the model read your picture resized to 352 × 352 without keeping its proportions, so each square covers {across} × {down} of
-      your picture’s pixels, stretched back over it here. A score is the model’s output for that square; it does not say how likely
+      coarse: the model read {whose} resized to 352 × 352 without keeping its proportions, so each square covers {across} × {down} of{" "}
+      {whose}’s pixels{recorded ? "" : ", stretched back over it here"}. A score is the model’s output for that square; it does not say how likely
       the thing is to be there, and the lab has not checked it against the picture. The library’s example stops before this step.
     </p>
     {picture.isError && <p className="hub-refusal" role="alert">The picture could not be read back from the lab, so only the masks are drawn.</p>}
-    <MaskOverlay bitmap={picture.data ?? null} width={reply.image_width} height={reply.image_height} scores={scores}
+    {recorded && <p className="hub-quiet">The lab does not ship the example picture, so only its masks are drawn here, at its size.</p>}
+    <MaskOverlay bitmap={picture.data ?? null} pictureAbsent={recorded !== undefined} subject={recorded ? "The example picture’s masks" : undefined} width={reply.image_width} height={reply.image_height} scores={scores}
       phrases={run.phrases} stats={stats} threshold={shownThreshold} shown={shown} describedBy={explanation}
       onShown={(index, show) => setShown((was) => was.map((value, at) => at === index ? show : value))} />
     {run.picture === "example" && <Attribution picture={examplePicture} />}
@@ -343,10 +356,21 @@ function Result({ run, examplePicture, onClear, clearing }: {
     </Explained>
     <MaskTable phrases={run.phrases} stats={stats} threshold={shownThreshold} logitsMin={reply.logits_min}
       logitsMax={reply.logits_max} tokenCounts={reply.token_counts} />
-    <p><Link to={stepPath("code")} state={{ focusStep: true }}>See these shapes beside the example’s lines: step 2, Read the code</Link></p>
-    <Measured run={run} />
+    {!recorded && <p><Link to={stepPath("code")} state={{ focusStep: true }}>See these shapes beside the example’s lines: step 2, Read the code</Link></p>}
+    <Measured run={run} recorded={recorded} />
     {onClear}
   </div>;
+}
+
+/** A recorded run of the example picture, opened on request: its scores are read only then. */
+function RecordedDisclosure({ examplePicture }: { examplePicture: HubLessonStatus["example_picture"] }) {
+  const [open, setOpen] = useState(false);
+  return <details className="source-disclosure hub-recorded" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary>See a recorded result of the example picture</summary>
+    {open && <Suspense fallback={<Loading label="Loading the recorded result" />}>
+      <RecordedExample examplePicture={examplePicture} />
+    </Suspense>}
+  </details>;
 }
 
 // ---------------------------------------------------------------- the step
@@ -362,16 +386,27 @@ function Phrases({ phrases, onChange, own }: { phrases: string[]; onChange: (phr
       One to {limits.max_phrases} phrases of up to {limits.max_phrase_characters} characters; empty boxes are left out.
     </p>
     <div className="hub-phrases__fields">
-      {phrases.map((phrase, index) => <label key={index} className="field">
-        <span className="field__label"><span id={`${id}-word-${index}`}>Phrase</span> <span id={`${id}-n-${index}`}>{index + 1}</span></span>
-        <input data-explain="hubLesson.run.phrase" aria-describedby={help.describedId} type="text" value={phrase} maxLength={limits.max_phrase_characters} autoComplete="off" spellCheck={false}
-          aria-labelledby={`${id}-word-${index} ${id}-n-${index}`}
-          onChange={(event) => onChange(phrases.map((value, at) => at === index ? event.target.value : value))} />
-      </label>)}
+      {phrases.map((phrase, index) => {
+        const length = characters(phrase);
+        const near = length >= limits.max_phrase_characters - 10;
+        return <label key={index} className="field">
+          <span className="field__label"><span id={`${id}-word-${index}`}>Phrase</span> <span id={`${id}-n-${index}`}>{index + 1}</span></span>
+          {/* No maxLength: it counts UTF-16 units, so an emoji would count twice; the server counts characters. */}
+          <input data-explain="hubLesson.run.phrase" aria-describedby={[help.describedId, near ? `${id}-count-${index}` : ""].filter(Boolean).join(" ")}
+            type="text" value={phrase} autoComplete="off" spellCheck={false}
+            aria-labelledby={`${id}-word-${index} ${id}-n-${index}`}
+            onChange={(event) => onChange(phrases.map((value, at) => at === index ? firstCharacters(event.target.value, limits.max_phrase_characters) : value))} />
+          {near && <span className="hub-quiet" id={`${id}-count-${index}`}>{length} of {limits.max_phrase_characters} characters</span>}
+        </label>;
+      })}
     </div>
     <ControlHelp {...help} />
   </fieldset>;
 }
+
+/** A phrase's length as the server counts it (`len` in Python): characters, not UTF-16 units. */
+const characters = (text: string) => [...text].length;
+const firstCharacters = (text: string, most: number) => characters(text) > most ? [...text].slice(0, most).join("") : text;
 
 const blank = () => Array.from({ length: limits.max_phrases }, () => "");
 const examplePhrases = () => blank().map((_, index) => reproduce.phrases[index] ?? "");
@@ -486,6 +521,7 @@ export function RunStep({ status }: { status: HubLessonStatus }) {
       squares the model scores at or above a threshold you choose, and gives their numbers, so you can see what the example’s
       last line, <code>outputs.logits</code>, holds.
     </p>
+    <p className="hub-prose hub-quiet">{runExpectations()}</p>
     <Readiness status={status} />
     <section className="hub-panel" aria-labelledby={`${runId}-picture`}>
       <h3 id={`${runId}-picture`}>Picture and phrases</h3>
@@ -514,7 +550,10 @@ export function RunStep({ status }: { status: HubLessonStatus }) {
       <h3 id={resultId} ref={resultHeading} tabIndex={-1}>{finished ? "Result" : "The run"}</h3>
       {latest.isPending && latest.fetchStatus !== "idle" ? <Loading label="Reading the latest run" />
         : latest.isError ? <ErrorState error={latest.error} retry={() => void latest.refetch()} />
-        : !run ? <Empty title="No run yet" hint="Choose a picture and phrases, then press Run. The stages, the masks and their numbers appear here." />
+        : !run ? <>
+          <Empty title="No run yet" hint="Choose a picture and phrases, then press Run. The stages, the masks and their numbers appear here." />
+          <RecordedDisclosure examplePicture={status.example_picture} />
+        </>
         : <>
           <StageList run={run} />
           {finished
