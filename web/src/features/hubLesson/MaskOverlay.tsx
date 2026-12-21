@@ -26,7 +26,7 @@ const FILL = 96;
 const EDGE = 255;
 const BIG_STEP = 16;
 const count = (value: number) => value.toLocaleString("en-GB");
-export const SERIES_NAMES = ["blue", "orange", "green", "yellow"] as const;
+export const SERIES_NAMES = ["blue", "orange", "green", "amber"] as const;
 
 /** One phrase's mask on a 352 × 352 canvas, coloured with its series token. */
 function MaskLayer({ scores, phrase, threshold, hidden }: { scores: Float32Array; phrase: number; threshold: number; hidden: boolean }) {

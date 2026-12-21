@@ -986,6 +986,19 @@
   font-weight: var(--weight-bold);
 }
 
+.hub-mask-table__note {
+  margin: 0;
+  max-inline-size: var(--measure);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+/* Short, so it does not centre itself across the table's scrolled width. */
+.hub-mask-table__caption {
+  text-align: start;
+  white-space: nowrap;
+}
+
 .hub-mask-table th[scope="row"] {
   white-space: nowrap;
 }

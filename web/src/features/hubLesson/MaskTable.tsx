@@ -18,9 +18,11 @@ export function MaskTable({ phrases, stats, threshold, logitsMin, logitsMax, tok
   tokenCounts: number[];
 }) {
   const at = threshold.toFixed(2);
-  return <TableScroll label="Each phrase’s numbers">
+  return <>
+    <p className="hub-mask-table__note">Each phrase’s numbers come from its 352 × 352 scores. Positions in the picture are its pixels, from its top left.</p>
+    <TableScroll label="Each phrase’s numbers">
     <table className="data-table hub-mask-table">
-      <caption>Each phrase’s numbers at the threshold {at}, from its 352 × 352 scores. Positions in the picture are its pixels, from its top left.</caption>
+      <caption className="hub-mask-table__caption">Each phrase’s numbers at the threshold {at}</caption>
       <thead>
         <tr>
           <th scope="col">Phrase</th>
@@ -52,5 +54,6 @@ export function MaskTable({ phrases, stats, threshold, logitsMin, logitsMax, tok
         </tr>)}
       </tbody>
     </table>
-  </TableScroll>;
+  </TableScroll>
+  </>;
 }
