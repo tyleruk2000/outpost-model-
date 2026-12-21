@@ -37,7 +37,9 @@ no longer the one confirmed. A machine that lost the data it was sent (a dataset
 person deleted answers `404 fleet_dataset_unknown`; a refused one is remembered only in
 the machine's memory, so after its restart it answers the same; a dataset missing when
 the tokeniser or the run arrives) is sent the data again, at most `MAX_RESENDS` times,
-then the send stops (`fleet_data_lost`). A run creation whose answer was lost is asked
+then the send stops (`fleet_data_lost`). Private data (a private dataset, or a tokeniser
+learnt from private text) is never sent again on the lab's own decision: the send stops
+(`fleet_private_resend`) and the person confirms a new send. A run creation whose answer was lost is asked
 again with the same request id at the next advance, which returns the same run.
 
 **Abandoning** (`abandon`) ends a send that is not done and removes its export; the
@@ -867,6 +869,16 @@ def _failed(record: dict, error: LabError) -> None:
     """Record what stopped this step: wait and try again, send the data again, or end."""
     body = _body(error)
     machine_code = body.get("machine_code") if error.code == "fleet_refused" else None
+    resending = machine_code in _DATA_LOST and (
+        record["needs"]["dataset"] or (record["needs"]["tokeniser"] and machine_code != "fleet_dataset_missing"))
+    if resending and record.get("private_needed"):
+        # Private text (or a tokeniser learnt from it) leaves only on the person's own
+        # confirmation of a send: never again on this lab's own decision.
+        _end(record, {"code": "fleet_private_resend",
+                      "message": f"{record['machine_name']} no longer holds the private data it was sent. Nothing "
+                                 "was sent again: this lab sends private data only when you confirm it.",
+                      "hint": "To send it again, look at what would be sent and confirm the private data again."})
+        return
     if machine_code in _DATA_LOST and record["needs"]["dataset"]:
         # The machine no longer holds what was sent (its person deleted it, it restarted
         # and forgot a refusal, or the upload expired): send it again, a few times at most.
