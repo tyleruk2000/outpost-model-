@@ -58,4 +58,20 @@ export const hubLessonControls = {
     connectsOut: "images.cocodataset.org, over plain http, for one picture",
     source: "server/modellab/hub_lesson/assets.py HubAssets.download, _publish",
   },
+  "hubLesson.code.line": {
+    kind: "setting",
+    label: "CLIPSeg’s example, transformers v4.57.6, modeling_clipseg.py lines 1251 to 1269",
+    short: "Choose a line of the example, by clicking it or with ↑ and ↓ (Home and End for the first and last), to read what it is for, what it does, what goes in and what comes out. Nothing is run.",
+    choices: [
+      ["CLIPSeg’s example, transformers v4.57.6, modeling_clipseg.py lines 1251 to 1269", "The example the lab runs, from the docstring of CLIPSegForImageSegmentation.forward. A run's measured shapes are shown beside its lines when the page has a run to show."],
+      ["SAM 3’s example, transformers v5.0.0, sam3.md lines 45 to 77, not run in the lab", "SAM 3's “Text-Only Prompts” example, explained from the library's source. No shapes are shown, because the lab has not run it."],
+    ],
+    defaultValue: "The first line of the example",
+    defaultWhy: "web/src/features/hubLesson/LineExplainer.tsx starts at the first line (useState(0)): an example is read from the top, where its first lines load what the rest uses.",
+    range: "Every code line, and the line the example prints. A blank line keeps its number but is not a choice; a call written over two lines is one choice.",
+    term: null,
+    noTermReason: "Choosing which line to read is not a setting of the lab and has no wider name.",
+    notMeasured: "A choice of what to read, not an amount the lab uses.",
+    source: "web/src/features/hubLesson/LineExplainer.tsx LineExplainer; web/src/content/hubLesson/clipsegExample.ts CLIPSEG_EXAMPLE; web/src/content/hubLesson/sam3Example.ts SAM3_EXAMPLE",
+  },
 } as const satisfies Record<string, ControlExplanation>;

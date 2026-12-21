@@ -1,0 +1,4 @@
+{
+ "web/src/features/hubLesson/CodeStep.tsx :: CodeStep :: button :: CLIPSeg: run in the lab": { "count": 1, "reason": "view", "why": "Shows CLIPSeg's example, the one the lab runs, in place of SAM 3's. Both are written into the page; nothing is read, run or saved." },
+ "web/src/features/hubLesson/CodeStep.tsx :: CodeStep :: button :: SAM 3: not run in the lab": { "count": 1, "reason": "view", "why": "Shows SAM 3's example, explained but not run, in place of CLIPSeg's. Both are written into the page; nothing is read, run or saved." }
+}

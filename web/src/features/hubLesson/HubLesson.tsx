@@ -16,6 +16,7 @@ import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { CardStep } from "./CardStep";
+import { CodeStep } from "./CodeStep";
 import { LESSON_PATH, STEPS, StepFrame, StepIndex, stepPath, type StepId } from "./HubSteps";
 import { KindsStep } from "./KindsStep";
 import { useHubLesson } from "./queries";
@@ -61,13 +62,14 @@ function FirstScreen() {
 
 function NotBuilt({ step }: { step: StepId }) {
   return <StepFrame step={step}>
-    <Empty title="This step is not built yet" hint="The lab does not have this step yet. Step 1 and step 5 work now." />
+    <Empty title="This step is not built yet" hint="The lab does not have this step yet. Steps 1, 2 and 5 work now." />
   </StepFrame>;
 }
 
 function stepContent(step: StepId, status: HubLessonStatus): ReactNode {
   switch (step) {
     case "card": return <StepFrame step="card"><CardStep status={status} /></StepFrame>;
+    case "code": return <StepFrame step="code"><CodeStep status={status} /></StepFrame>;
     case "kinds": return <StepFrame step="kinds"><KindsStep status={status} /></StepFrame>;
     default: return <NotBuilt step={step} />;
   }
