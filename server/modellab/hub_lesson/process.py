@@ -29,12 +29,15 @@ Mac; they are in one place, `LIMITS`, so that task changes one line each.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import select
+import shutil
 import signal
 import stat
 import subprocess
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -57,6 +60,8 @@ from modellab.tuning.chat_process import (
     signal_owned_group,
     wait_exited,
 )
+
+log = logging.getLogger(__name__)
 
 HUB_MODELS = REPO_ROOT / "examples" / "hub_models"
 CHILD_SCRIPT = HUB_MODELS / "child.py"
@@ -86,6 +91,14 @@ class Limits:
 
 
 LIMITS = Limits()
+
+# Run by the lab's own Python (`-I -S`, so nothing is imported from the folder) before the
+# command: it sets RLIMIT_FSIZE, soft and hard, to its first argument and becomes the rest
+# by exec. The child cannot raise a hard limit, and the kernel refuses a write past it (the
+# limit is inherited across `sandbox-exec`'s own exec). Between the supervisor's checks a
+# burst of writes therefore cannot make any one file larger than `job_write_bytes`.
+FSIZE_LAUNCHER = ("import os, resource, sys; n = int(sys.argv[1]); "
+                  "resource.setrlimit(resource.RLIMIT_FSIZE, (n, n)); os.execv(sys.argv[2], sys.argv[2:])")
 
 # The child's own stages (task 4's `Stage.name`) and the supervisor's, in order.
 CHILD_STAGES = ("load_processor", "load_model", "prepare", "call", "post")
@@ -332,12 +345,14 @@ class ChildRun:
     def _argv(self) -> list[str]:
         python = self.launch.python
         argv = [str(python), "-I", "-B", str(self.launch.script)]
-        if not self.launch.sandbox:
-            return argv
-        profile = run_profile(self.job, self.model_dir, python)
-        # The record; the profile itself goes inline (-p), so nothing is read from disk.
-        (self.job / "profile.sb").write_text(profile, encoding="utf-8")
-        return [str(catalogue.SANDBOX_EXEC), "-p", profile, *argv]
+        if self.launch.sandbox:
+            profile = run_profile(self.job, self.model_dir, python)
+            # The record; the profile itself goes inline (-p), so nothing is read from disk.
+            (self.job / "profile.sb").write_text(profile, encoding="utf-8")
+            argv = [str(catalogue.SANDBOX_EXEC), "-p", profile, *argv]
+        # The lab's own Python sets the file-size limit, then becomes the command (same
+        # process, same group): no file the child writes can pass the limit.
+        return [sys.executable, "-I", "-S", "-c", FSIZE_LAUNCHER, str(self.limits.job_write_bytes), *argv]
 
     def _start(self, lease) -> subprocess.Popen:
         lease.assert_active()
@@ -406,7 +421,6 @@ class ChildRun:
         poller = select.poll()
         poller.register(stdout, select.POLLIN | select.POLLHUP)
         eof = False
-        tick = 0
         while True:
             reason = self.should_stop()
             if reason is not None:
@@ -428,9 +442,8 @@ class ChildRun:
             self.samples += 1
             if rss > limits.rss_backstop_bytes:
                 raise _Ended("failed", "memory", run_error("hub_run_memory"))
-            if tick % 8 == 0 and _job_bytes(self.job) > limits.job_write_bytes:
+            if _job_bytes(self.job) >= limits.job_write_bytes:
                 raise _Ended("failed", "wrote_too_much", run_error("hub_run_wrote_too_much"))
-            tick += 1
             if eof:
                 time.sleep(limits.watch_seconds)
                 continue
@@ -540,7 +553,20 @@ class ChildRun:
                 "hub_run_teardown_unconfirmed"), None
         elif outcome.state == "finished":
             self._finish(outcome)
-        self._receipt(outcome)
+        try:
+            self._receipt(outcome)
+        except Exception as error:  # noqa: BLE001: a full disk, say; only its type is logged
+            log.error("hub_lesson.run receipt not written: %s", type(error).__name__)
+            if outcome.exit_confirmed:
+                # The exit is confirmed and the child collected, so no child of this folder
+                # can run. Without its receipt the `launched` mark alone would read as one
+                # that might (and the prior-job guard would refuse every model job until a
+                # restart): take the mark away, or failing that the whole folder.
+                try:
+                    (self.job / LAUNCHED).unlink(missing_ok=True)
+                except OSError:
+                    shutil.rmtree(self.job, ignore_errors=True)
+            # Not confirmed: the folder stays unsettled, which is the truth.
         return outcome
 
     def _finish(self, outcome: Outcome) -> None:
@@ -548,6 +574,10 @@ class ChildRun:
         line, outcome.reply = outcome.reply, None
         code = outcome.return_code
         try:
+            # Checked again after the exit, before anything else: a child that wrote up to
+            # the limit and ended before the next check still fails, whatever it replied.
+            if _job_bytes(self.job) >= self.limits.job_write_bytes:
+                raise _Ended("failed", "wrote_too_much", run_error("hub_run_wrote_too_much"))
             if code == 2:
                 raise _Ended("failed", "exit_2", run_error("hub_run_token_refused"))
             if code == 3:

@@ -428,6 +428,43 @@ def test_inspect_jobs_is_ready_for_the_locked_guard(tmp_path, monkeypatch):
         assert refused.value.code == "chat_ownership_unresolved"
 
 
+def test_inspect_jobs_ignores_a_hidden_plain_file_only(tmp_path, monkeypatch):
+    """Finder writes `.DS_Store` (and `._name` copies on some drives) into a folder a person
+    opens. Such a plain file can hold no child, so it must not block every model job; a
+    hidden folder, a link or any other unexpected name still does."""
+    from modellab.tuning import chat_ownership
+
+    export_jobs = chat_ownership._export_jobs
+
+    def with_the_line(data, budget):
+        export_jobs(data, budget)
+        jobs.inspect_jobs(data, budget)
+
+    monkeypatch.setattr(chat_ownership, "_export_jobs", with_the_line)
+    data = tmp_path / "data"
+    data.mkdir()
+    _settled_job(data, "a" * 32)
+    root = jobs.jobs_dir(data)
+    (root / ".DS_Store").write_bytes(b"\0" * 64)
+    (root / ("._" + "a" * 32)).write_bytes(b"\0" * 16)
+    (root / ("a" * 32) / ".DS_Store").write_bytes(b"\0" * 64)  # inside a job: the guard never lists it
+    chat_ownership.assert_jobs_settled(data)
+    for unexpected in (lambda: (root / ".hidden").mkdir(),
+                       lambda: (root / ".link").symlink_to(root / ("a" * 32)),
+                       lambda: (root / "notes.txt").write_text("x")):
+        unexpected()
+        with pytest.raises(LabError) as refused:
+            chat_ownership.assert_jobs_settled(data)
+        assert refused.value.code == "chat_ownership_unresolved"
+        for name in (".hidden", ".link", "notes.txt"):
+            path = root / name
+            if path.is_symlink() or path.is_file():
+                path.unlink()
+            elif path.is_dir():
+                path.rmdir()
+    chat_ownership.assert_jobs_settled(data)
+
+
 def test_the_native_lock_is_the_chat_lessons(monkeypatch):
     import tempfile
 

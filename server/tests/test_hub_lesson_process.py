@@ -233,6 +233,84 @@ def test_what_the_child_writes_is_bounded(data, tmp_path):
     assert final["state"] == "failed" and final["error"]["code"] == "hub_run_wrote_too_much"
 
 
+def test_a_burst_of_writes_between_checks_cannot_pass_the_limit(data, tmp_path):
+    """The child writes 80 MB and exits before the next check: the kernel stops each file at
+    the limit (RLIMIT_FSIZE), and the run still fails rather than finishing."""
+    limit = 10 * 1024 * 1024
+    runs = make_runs(data, FakeWorker(), tmp=tmp_path,
+                     limits=Limits(deadline_seconds=30, job_write_bytes=limit, watch_seconds=5.0))
+    summary = start(runs, ["burst"])
+    final = ended(runs)
+    assert final["state"] == "failed" and final["error"]["code"] == "hub_run_wrote_too_much"
+    assert (job_of(data, summary) / "output" / "filler").stat().st_size <= limit
+    assert runs.latest()["reply"] is None
+
+
+def test_the_write_limit_is_set_in_the_kernel_before_the_child_starts(data, tmp_path):
+    runs = make_runs(data, FakeWorker(), tmp=tmp_path, limits=Limits(deadline_seconds=30, job_write_bytes=12345678))
+    summary = start(runs, ["env"])
+    assert ended(runs)["state"] == "finished"
+    seen = json.loads((job_of(data, summary) / "output" / "env.json").read_text())
+    assert seen["RLIMIT_FSIZE"] == [12345678, 12345678]
+
+
+def test_a_receipt_that_cannot_be_written_leaves_a_confirmed_folder_settled(data, tmp_path, monkeypatch):
+    """`supervisor.json` cannot be written (a full disk, say) after the child's exit was
+    confirmed: the folder must not read as one whose child may still run, or the prior-job
+    guard would refuse every model job until a restart. The slot is given back."""
+    from modellab.tuning import chat_ownership
+
+    def full(self, outcome):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(process.ChildRun, "_receipt", full)
+    worker = FakeWorker()
+    runs = make_runs(data, worker, tmp=tmp_path)
+    summary = start(runs, ["a cat"])
+    final = ended(runs)
+    assert final["state"] == "finished", final
+    assert worker.events[-2:] == ["confirm_teardown", "release"]
+    job = job_of(data, summary)
+    assert jobs.settled(job)
+    export_jobs = chat_ownership._export_jobs
+
+    def with_the_line(folder, budget):
+        export_jobs(folder, budget)
+        jobs.inspect_jobs(folder, budget)
+
+    monkeypatch.setattr(chat_ownership, "_export_jobs", with_the_line)
+    chat_ownership.assert_jobs_settled(data)
+
+
+def test_a_receipt_that_cannot_be_written_after_an_unconfirmed_end_keeps_the_folder_unsettled(
+        data, tmp_path, monkeypatch, popens):
+    monkeypatch.setattr(process, "reap_owned_group", lambda *args, **kwargs: False)
+
+    def full(self, outcome):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(process.ChildRun, "_receipt", full)
+    worker = FakeWorker()
+    runs = make_runs(data, worker, tmp=tmp_path)
+    summary = start(runs, ["load"])
+    leftover = grandchild(job_of(data, summary))
+    try:
+        runs.stop(summary["id"])
+        final = wait_until(lambda: (s := runs.summary())["state"] != "running" and s)
+        assert final["state"] == "teardown_unconfirmed"
+        assert not jobs.settled(job_of(data, summary))
+        assert "confirm_teardown" not in worker.events
+    finally:
+        for pid in (popens[0].pid, leftover):
+            try:
+                os.kill(pid, 9)
+            except ProcessLookupError:
+                pass
+        popens[0].wait(5)
+        for fd in runs._kept_flocks:
+            os.close(fd)
+
+
 def test_the_child_gets_a_scrubbed_environment(data, tmp_path, monkeypatch):
     monkeypatch.setenv("HF_TOKEN", "hf_not_a_real_token")
     monkeypatch.setenv("HUGGING_FACE_HUB_TOKEN", "hf_not_a_real_token")
