@@ -110,6 +110,15 @@
    "notMeasured": "No experiment in the repository measures how phrases change CLIPSeg's masks.",
    "source": "web/src/features/hubLesson/RunStep.tsx Phrases; server/modellab/hub_lesson/runs.py parse_request; examples/hub_models/clipseg_segment.py check_phrases"
   },
+  "hubLesson.yourself.copy": {
+   "kind": "action",
+   "label": "Copy",
+   "does": "Copies this one command to your clipboard, exactly as shown, to paste into Terminal yourself. Nothing is sent or run from here.",
+   "technical": "The text is examples/hub_models/reproduce.json's command with only its {model} and {image} placeholders filled from this computer's folders (the lab's status sends them); the first command, cd to the lab's folder, is the page's own.",
+   "undo": "Nothing in the lab changes. The clipboard keeps the command until you copy something else.",
+   "connectsOut": false,
+   "source": "web/src/features/hubLesson/YourselfStep.tsx Command; examples/hub_models/reproduce.json"
+  },
   "hubLesson.run.start": {
    "kind": "action",
    "label": "Run",

@@ -97,9 +97,10 @@ it("says a step that does not exist is not one", async () => {
   expect(screen.getByRole("link", { name: "Open the first screen" })).toHaveAttribute("href", "/hub-model");
 });
 
-it("says plainly which steps are not built yet", async () => {
-  mount("/hub-model/yourself");
-  expect(await screen.findByRole("heading", { name: "This step is not built yet" })).toBeInTheDocument();
+it.each(["card", "code", "run", "yourself", "kinds"])("step %s is built: none says it is not", async (step) => {
+  mount(`/hub-model/${step}`, { "/api/system": { body: { operating_system: "Darwin", container: false } } });
+  expect((await screen.findAllByRole("heading", { level: 2 }))[0]).toBeInTheDocument();
+  expect(screen.queryByText(/not built/i)).toBeNull();
 });
 
 it.each(["/hub-model", "/hub-model/card", "/hub-model/code", "/hub-model/run", "/hub-model/yourself", "/hub-model/kinds"])(

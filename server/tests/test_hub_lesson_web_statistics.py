@@ -102,3 +102,48 @@ def test_the_web_checks_the_run_routes_limits():
     assert limits == {"max_picture_bytes": runs.MAX_PICTURE_BYTES, "max_side": runs.MAX_SIDE,
                       "max_pixels": runs.MAX_PIXELS, "max_phrases": runs.MAX_PHRASES,
                       "max_phrase_characters": runs.MAX_PHRASE_CHARACTERS}
+
+
+# ---------------------------------------------------------------- step 4's expected output
+
+
+def script_table():
+    """`table` (with `statistics`, `_x` and `PhraseStats`) from the script's source, run as written."""
+    tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
+    wanted = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.ClassDef))
+              and node.name in {"statistics", "_x", "PhraseStats", "table"}]
+    assert sorted(node.name for node in wanted) == ["PhraseStats", "_x", "statistics", "table"]
+    namespace: dict = {"np": np, "math": math, "dataclass": dataclass, "GRID": GRID, "__name__": "clipseg_segment_extract"}
+    exec(compile(ast.Module(body=wanted, type_ignores=[]), str(SCRIPT), "exec"), namespace)  # noqa: S102
+    return namespace["statistics"], namespace["table"]
+
+
+def expected_table() -> str:
+    """What `clipseg_segment.py` prints for the recorded run of the example picture (run
+    f14 of `runtime/hub_models/measurement.json`, the web's `recorded-example-run.json`
+    and `recorded-example-maps.f32`), at the threshold `reproduce.json` gives."""
+    statistics, table = script_table()
+    recorded = json.loads((FIXTURES / "recorded-example-run.json").read_text(encoding="utf-8"))["result"]
+    reply = recorded["reply"]
+    threshold = json.loads((ROOT / "examples" / "hub_models" / "reproduce.json").read_text(encoding="utf-8"))["threshold"]
+    maps = np.frombuffer((FIXTURES / "recorded-example-maps.f32").read_bytes(), dtype="<f4").reshape(3, GRID, GRID)
+    rows = statistics(maps, threshold, reply["image_width"], reply["image_height"])
+    return table(recorded["phrases"], rows, reply["logits_min"], reply["logits_max"], threshold=threshold,
+                 image_width=reply["image_width"], image_height=reply["image_height"])
+
+
+def test_step_4_shows_the_table_the_script_prints_for_the_recorded_run():
+    """Step 4's "what it prints" is `fixtures/expected-table.txt`: the script's own `table`
+    on the recorded run's scores, so the page cannot show a table the script would not print.
+    The measurement record says the commands printed a table text-equal to the lab's.
+    To write it again: `uv run python -c "import tests.test_hub_lesson_web_statistics as t;
+    print(t.expected_table(), end='')" > ../web/src/features/hubLesson/fixtures/expected-table.txt`."""
+    assert (FIXTURES / "expected-table.txt").read_text(encoding="utf-8") == expected_table()
+    measurement = json.loads((ROOT / "runtime" / "hub_models" / "measurement.json").read_text(encoding="utf-8"))
+    assert measurement["reproduce"]["exit_code"] == 0 and measurement["reproduce"]["table_equal_to_the_labs"] is True
+    # The table's rows are the record's statistics of the same run, rounded as the record rounds them.
+    lines = expected_table().splitlines()[2:]
+    for line, row in zip(lines, measurement["example_statistics"]["phrases"], strict=True):
+        cells = line.split(" | ")
+        assert cells[0] == row["phrase"] and float(cells[1]) == row["highest"] and float(cells[4]) == row["mean"]
+        assert int(cells[5]) == row["squares_at_or_above"] and cells[7] == "({}, {}, {}, {})".format(*row["box"])

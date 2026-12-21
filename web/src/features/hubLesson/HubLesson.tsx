@@ -22,6 +22,7 @@ import { KindsStep } from "./KindsStep";
 import { useHubLesson, useLatestRun } from "./queries";
 import { RunStep, runTensors, runTime } from "./RunStep";
 import type { HubLessonStatus } from "./types";
+import { YourselfStep } from "./YourselfStep";
 import "./hubLesson.css";
 
 const LEDE = "Follow one model from its Hub page to a result on your own picture, then run it without the lab.";
@@ -61,12 +62,6 @@ function FirstScreen() {
   </div>;
 }
 
-function NotBuilt({ step }: { step: StepId }) {
-  return <StepFrame step={step}>
-    <Empty title="This step is not built yet" hint="The lab does not have this step yet. Steps 1, 2, 3 and 5 work now." />
-  </StepFrame>;
-}
-
 /** The code step, with a finished run's shapes beside the example's lines when there is one. */
 function CodeWithRun({ status }: { status: HubLessonStatus }) {
   const latest = useLatestRun(status.latest_run?.state === "finished");
@@ -79,8 +74,8 @@ function stepContent(step: StepId, status: HubLessonStatus): ReactNode {
     case "card": return <StepFrame step="card"><CardStep status={status} /></StepFrame>;
     case "code": return <StepFrame step="code"><CodeWithRun status={status} /></StepFrame>;
     case "run": return <StepFrame step="run"><RunStep status={status} /></StepFrame>;
+    case "yourself": return <StepFrame step="yourself"><YourselfStep status={status} /></StepFrame>;
     case "kinds": return <StepFrame step="kinds"><KindsStep status={status} /></StepFrame>;
-    default: return <NotBuilt step={step} />;
   }
 }
 

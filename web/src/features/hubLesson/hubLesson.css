@@ -1047,3 +1047,69 @@
     min-block-size: var(--control-height);
   }
 }
+
+/* Step 4, Run it yourself: the commands, each with its Copy and what its parts mean. */
+
+.hub-yourself {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+.hub-yourself > * {
+  min-inline-size: 0;
+}
+
+.hub-command {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding-block-start: var(--space-4);
+  border-block-start: var(--line-width) solid var(--line-1);
+}
+
+.hub-command__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.hub-command__text {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-md);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The printed table keeps its lines; on a phone it scrolls sideways inside its box. */
+.hub-command__text--output {
+  overflow-x: auto;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+
+.hub-command__copied {
+  min-block-size: 1lh;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.hub-command__copied:empty {
+  min-block-size: 0;
+}
+
+.hub-needs,
+.hub-parts {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  max-inline-size: var(--measure);
+}
