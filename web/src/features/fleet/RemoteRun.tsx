@@ -357,7 +357,9 @@ export function RemoteRun() {
         {!view.machine_removed && !view.settled && !stopped
           ? <p className="fleet-card__hint">This page asks {machineName} for new rows every {failures >= 3 ? 10 : 2} seconds while it is open and in view, and nothing while it is hidden or closed.</p>
           : null}
-        {stopAsked !== null ? <p>Asked {machineName} to stop at {when(stopAsked)}; the status follows from what it reports.</p> : null}
+        {stopAsked !== null && when(stopAsked) ? (object(view.stop_error)
+          ? status !== null && ACTIVE.has(status) && <p>This lab tried to ask {machineName} to stop at {when(stopAsked)}, but the request did not get an answer, so the run may still be running there. Stop asks again.</p>
+          : <p>Asked {machineName} to stop at {when(stopAsked)}; the status follows from what it reports.</p>) : null}
         {runError ? (
           <Words machineName={machineName} words={{ title: "The run failed there", tone: "warn", what: `${sentence(machineName)} reported that the run failed.`,
             next: "Its full record is on that machine's run page.", quote: { code: shown(runError.code, 64) ?? "", message: shown(runError.message, 300) ?? "", hint: shown(runError.hint, 300) ?? "" } }} />

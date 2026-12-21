@@ -293,6 +293,23 @@ describe("The copy of a remote run: Stop and Forget", () => {
     expect(await screen.findByText("Could not reach Desk; the run continues there.")).toBeVisible();
   });
 
+  it("a stop that did not reach the machine is never said to have been asked", async () => {
+    lab(remoteView({ settled: true, status: "running", stop_asked_at: HEARD,
+      stop_error: { code: "fleet_unreachable", message: "m", hint: "h", reason: "refused" } }));
+    show();
+    const line = await screen.findByText(/to stop at/);
+    expect(line).toHaveTextContent(/^This lab tried to ask Desk to stop at .*, but the request did not get an answer/);
+    expect(screen.queryByText(/^Asked Desk to stop/)).toBeNull();
+  });
+
+  it("once the machine reports the run settled, a stop that got no answer is not said to leave it running", async () => {
+    lab(remoteView({ settled: true, status: "stopped", stop_asked_at: HEARD,
+      stop_error: { code: "fleet_unreachable", message: "m", hint: "h", reason: "refused" } }));
+    show();
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByText(/to stop at/)).toBeNull();
+  });
+
   it("Forget this copy goes through the shared deletion preview and says the run on the machine is not stopped", async () => {
     const user = userEvent.setup();
     lab(remoteView({ settled: true, status: "running" }), {
