@@ -79,6 +79,17 @@ describe("The copy of a remote run: what it is", () => {
     expect(screen.getByRole("link", { name: "Back to Runs" })).toHaveAttribute("href", "/runs");
   });
 
+  it.each([
+    ["a machine id that is not one", `/machines/${encodeURIComponent("../../api/system")}/runs/${REMOTE_RUN}`],
+    ["a run id that is not one", `/machines/${MACHINE}/runs/${encodeURIComponent("x/../../stop")}`],
+    ["upper-case hex", `/machines/${MACHINE.toUpperCase()}/runs/${REMOTE_RUN}`],
+  ])("%s asks nothing and says there is no copy there", async (_, path) => {
+    const network = lab(remoteView());
+    renderWithApp(<Routes><Path path="/machines/:machine/runs/:run" element={<RemoteRun />} /></Routes>, { path });
+    expect(await screen.findByText("No copy at this address")).toBeVisible();
+    expect(network.mock.calls.filter(([input]) => String(input).startsWith("/api/fleet"))).toEqual([]);
+  });
+
   it("is clearly a copy of a run on another machine, with the machine's claims captioned and nothing a local run offers", async () => {
     lab(remoteView({ settled: true, status: "finished", step: 40 }));
     show();
