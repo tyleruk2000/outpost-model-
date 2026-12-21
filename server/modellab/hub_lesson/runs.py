@@ -373,6 +373,7 @@ class HubRuns:
             raise absent()
         result = {**run.summary(), "picture": run.request.picture, "phrases": list(run.request.phrases),
                   "picture_type": run.picture_type, "picture_width": run.width, "picture_height": run.height,
+                  "started_at": run.started_at, "finished_at": run.finished_at,
                   "reply": None, "maps": None, "peak_rss_bytes": run.peak_rss_bytes,
                   "rss_sample_count": run.rss_sample_count, "sample_interval_ms": round(self.limits.watch_seconds * 1000),
                   "seconds": run.seconds, "device": "cpu",
