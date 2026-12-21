@@ -292,3 +292,13 @@ Integration of tasks 2, 3, 4 and 7, and their review, 21 December 2026:
 - A pinned file's name must match `[A-Za-z0-9][A-Za-z0-9._-]{0,127}` and is never `receipt.json`.
 - The web's tests use the routes' real replies: `web/src/features/hubLesson/fixtures/status.json` and `check.json`, kept equal to the routes by `test_the_web_tests_use_the_status_routes_real_reply` and `test_the_web_tests_use_the_routes_real_reply`. Task 5 changes `latest_run` and must update `status.json` (and the type) in the same commit; the test says so.
 - `examples/hub_models/README.md` is listed in the guides catalogue (`guideCatalogue.json`, `catalogue.ts`).
+
+Task 8, built 21 December 2026 (not yet reviewed by a second agent):
+
+- `LineExplainer` takes `example: PinnedExample` (from `web/src/content/hubLesson/`), not `lines`; one explanation may cover a small group of lines (a call written over two lines, a comment block), and a blank line is shown with its number but is not a choice. `displayLines(verbatim, firstLine)` takes the excerpt's first upstream line so every display line keeps its upstream number.
+- `measuredKeys` is an array of `"<stage>.<name>"` keys (line 1262 has three inputs); `measuredFromStages(stages)` in `LineExplainer.tsx` builds the map from a run's `stages`.
+- `web/src/content/hubLesson/excerpts.test.ts` also checks each excerpt's bytes and SHA-256 against `fixtures/status.json`'s `examples`, so a changed excerpt fails there too.
+- `CodeStep` takes optional `measured` and `measuredAt` props; task 9 passes them from the latest run; without them the CLIPSeg lines show only their written explanation, and SAM 3's lines say they are not run.
+- The line listbox is a registry entry, `hubLesson.code.line` (a view choice with `term: null`); the two "CLIPSeg: run in the lab" and "SAM 3: not run in the lab" switch buttons are exempt as views (`web/src/content/controls/exempt/hubLesson.json`).
+- Glossary: task 8 added Bounding box, Hub token, Hugging Face processor, Image processor, Inference mode, Instance segmentation, Mask threshold, Post-processing, Python import and Segmentation mask, and widened Batch to say what it means outside training; task 10 adds Image segmentation, Zero-shot and Task tag.
+- `HubLesson.tsx`'s not-built hint now reads "Steps 1, 2 and 5 work now."
