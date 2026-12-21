@@ -18,14 +18,16 @@ memory, two at once) makes one run:
    again). A record left `admitting` by a crash is finished by the next request with
    that id: admitted if the run exists, else admitted again with the same run id.
 
-Everything is kept under `<data>/fleet/received/<controller>/`, one folder per control
-lab identity: `runs/<run id>.json` (who sent the run), `requests/<request id>.json`
-(admitting or admitted) and `refused/<request id>.json`. Whether a control lab sent a
-run is therefore the presence of one file in its own folder, so asking about another
-control lab's run, the machine's own run or no run at all follows the same path and
-answers the same `fleet_not_yours`. Refused records are kept for an hour (a signed
-request cannot be replayed more than 300 seconds after it was signed) and at most
-`MAX_REFUSED` per control lab.
+Everything is kept under `<data>/fleet/received/`: `<controller>/runs/<run id>.json`
+(who sent the run), one folder per control lab identity that has had a run admitted;
+`requests/<controller>-<request id>.json` (admitting or admitted) and
+`refused/<controller>-<request id>.json`. Whether a control lab sent a run is therefore
+the presence of one file in its own folder, so asking about another control lab's run,
+the machine's own run or no run at all follows the same path and answers the same
+`fleet_not_yours`. Refused records are kept for an hour (a signed request cannot be
+replayed more than 300 seconds after it was signed) and at most `MAX_REFUSED` in all:
+anyone holding the key can claim any control lab id, so a limit per id would not bound
+the disk, and a refusal makes no folder of its own.
 
 Names a control lab sends are cut and cleaned with `clean_text` before they are kept.
 The machine's person sees "Sent by <control lab name>" on the run (`senders`, `sender`).
@@ -57,7 +59,9 @@ REFUSED_KEEP_S = 3600
 """How long a refused request is remembered: well past the 300 seconds within which a
 signed request can be replayed."""
 MAX_REFUSED = 1000
-"""Refused requests remembered per control lab; the oldest are forgotten first."""
+"""Refused requests remembered, for every control lab together; the oldest are forgotten first."""
+REQUESTS = "requests"
+REFUSED = "refused"
 
 KIND = "gpt"
 
@@ -248,6 +252,7 @@ def owned(data_dir: Path, controller: str, run_id: str) -> None:
 # ---------------------------------------------------------------- admission
 
 _guard = threading.Lock()
+_refused_guard = threading.Lock()
 _held: dict[tuple[str, str, str], list] = {}
 
 
@@ -326,15 +331,15 @@ def admit(data_dir: Path, worker, *, controller: str, controller_name: str, requ
     if protocol.IDENTITY.fullmatch(request_id) is None:
         raise ValueError("request_id must be 32 lowercase hex")
     digest = body_digest(settings, data)
-    file = f"{request_id}.json"
+    file = f"{controller}-{request_id}.json"
     with _request_lock(data_dir, controller, request_id):
-        with _folder(data_dir, controller, "refused", create=False) as refused:
+        with _folder(data_dir, REFUSED, create=False) as refused:
             refusal = _read(refused, file)
         if refusal is not None:
             if refusal.get("body_sha256") != digest:
                 raise _request_reused()
             raise _refusal(refusal)
-        with _folder(data_dir, controller, "requests", create=False) as requests:
+        with _folder(data_dir, REQUESTS, create=False) as requests:
             record = _read(requests, file)
         if record is not None and record.get("body_sha256") != digest:
             raise _request_reused()
@@ -346,14 +351,14 @@ def admit(data_dir: Path, worker, *, controller: str, controller_name: str, requ
         if record is None or type(record.get("run_id")) is not str or protocol.RUN_ID.fullmatch(record["run_id"]) is None:
             record = {"version": RECORD_VERSION, "request_id": request_id, "run_id": worker.store.new_id(),
                       "state": "admitting", "body_sha256": digest, "at": _now_text()}
-            _write(data_dir, (controller, "requests"), file, record)
+            _write(data_dir, (REQUESTS,), file, record)
         run_id = record["run_id"]
         if not _run_exists(worker, run_id):
             try:
                 _make_run(data_dir, worker, run_id, settings, data, threads)
             except LabError as error:
                 if not _run_exists(worker, run_id):
-                    _refuse(data_dir, controller, request_id, record, error)
+                    _refuse(data_dir, file, request_id, record, error)
                     raise _refusal({"error": {"code": error.code, "message": error.message, "hint": error.hint},
                                     "status": error.status}) from None
         _write(data_dir, (controller, "runs"), f"{run_id}.json", {
@@ -366,7 +371,7 @@ def admit(data_dir: Path, worker, *, controller: str, controller_name: str, requ
             "received_at": _now_text(),
             "data_identities": {key: data[key] for key in ("train", "validation", "tokeniser")},
         })
-        _write(data_dir, (controller, "requests"), file, {**record, "state": "admitted"})
+        _write(data_dir, (REQUESTS,), file, {**record, "state": "admitted"})
         return run_id
 
 
@@ -395,23 +400,23 @@ def _make_run(data_dir: Path, worker, run_id: str, settings: dict, data: dict, t
     record_environment(data_dir, run_id, threads=threads, lock=worker._changed)
 
 
-def _refuse(data_dir: Path, controller: str, request_id: str, record: dict, error: LabError) -> None:
-    file = f"{request_id}.json"
+def _refuse(data_dir: Path, file: str, request_id: str, record: dict, error: LabError) -> None:
     plain = plain_error(error.code, error.message, error.hint, admitting=True)
-    _prune_refused(data_dir, controller)
-    _write(data_dir, (controller, "refused"), file, {
-        "version": RECORD_VERSION, "request_id": request_id, "state": "refused", "error": plain,
-        "status": error.status, "body_sha256": record["body_sha256"], "at": _now_text(),
-    })
-    with _folder(data_dir, controller, "requests", create=False) as requests:
+    with _refused_guard:  # so refusals at once cannot pass the limit together
+        _prune_refused(data_dir)
+        _write(data_dir, (REFUSED,), file, {
+            "version": RECORD_VERSION, "request_id": request_id, "state": "refused", "error": plain,
+            "status": error.status, "body_sha256": record["body_sha256"], "at": _now_text(),
+        })
+    with _folder(data_dir, REQUESTS, create=False) as requests:
         if requests is not None:
             requests.unlink(file)
 
 
-def _prune_refused(data_dir: Path, controller: str) -> None:
+def _prune_refused(data_dir: Path) -> None:
     """Forget refused requests older than `REFUSED_KEEP_S`, then the oldest beyond
     `MAX_REFUSED - 1`, so a new one fits."""
-    with _folder(data_dir, controller, "refused", create=False) as refused:
+    with _folder(data_dir, REFUSED, create=False) as refused:
         if refused is None:
             return
         now = time.time()

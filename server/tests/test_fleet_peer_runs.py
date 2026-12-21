@@ -196,8 +196,8 @@ def test_crash_between_record_and_run_is_finished_on_retry(machine, monkeypatch)
     monkeypatch.setattr(worker, "create_runs", crash)
     failed = machine.post_run(_rid(5))
     assert failed.status_code == 500 and _code(failed) == "internal_error"
-    recorded = json.loads((machine.data_dir / "fleet" / "received" / CONTROLLER / "requests" /
-                           f"{_rid(5)}.json").read_text())
+    recorded = json.loads((machine.data_dir / "fleet" / "received" / "requests" /
+                           f"{CONTROLLER}-{_rid(5)}.json").read_text())
     assert recorded["state"] == "admitting"
     assert machine.run_dirs() == set()
     monkeypatch.setattr(worker, "create_runs", real)
@@ -274,7 +274,7 @@ def test_refused_requests_are_remembered_only_up_to_a_limit(machine, monkeypatch
     wanted = {"train": "1" * 64, "validation": "2" * 64, "tokeniser": "3" * 64}
     for n in range(10, 14):
         assert machine.post_run(_rid(n), data=wanted).status_code == 409
-    refused = machine.data_dir / "fleet" / "received" / CONTROLLER / "refused"
+    refused = machine.data_dir / "fleet" / "received" / "refused"
     assert len(list(refused.iterdir())) == 2
 
 
@@ -287,7 +287,7 @@ def test_refused_settings_fields(machine, field):
     assert response.status_code == 422 and _code(response) == "invalid_request"
     assert f"settings.{field}" in response.json()["error"]["message"]
     assert machine.run_dirs() == set()
-    assert not (machine.data_dir / "fleet" / "received" / CONTROLLER / "requests").exists()
+    assert not (machine.data_dir / "fleet" / "received").exists()
 
 
 @pytest.mark.parametrize("body", [
@@ -724,3 +724,17 @@ def test_a_setting_the_list_does_not_name_is_refused(machine, monkeypatch):
     response = machine.post_run(_rid(91), SHORT)
     assert response.status_code == 422 and "settings.sample_prompt" in response.json()["error"]["message"]
     assert machine.run_dirs() == set()
+
+
+def test_refusals_under_many_control_lab_ids_stay_bounded(machine, monkeypatch):
+    """Anyone holding the key can claim any control lab id, so the limit on remembered
+    refusals holds across them all, and a refusal makes no folder of its own."""
+    monkeypatch.setattr(received, "MAX_REFUSED", 3)
+    wanted = {"train": "1" * 64, "validation": "2" * 64, "tokeniser": "3" * 64}
+    for n in range(8):
+        controller = f"{n + 1:x}" * 32
+        assert machine.post_run(_rid(100 + n), data=wanted, controller=controller).status_code == 409
+    folder = machine.data_dir / "fleet" / "received"
+    assert sorted(path.name for path in folder.iterdir()) == ["refused", "requests"]
+    assert list((folder / "requests").iterdir()) == []
+    assert len(list((folder / "refused").iterdir())) == 3
