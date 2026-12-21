@@ -729,11 +729,11 @@ export function SendRun({ runId }: { runId: string }) {
           {phase.at === "choose" || phase.at === "previewing"
             ? <ChooseMachine machine={machine} phase={phase} onChoose={setMachine} onPreview={() => preview(machine)} /> : null}
           {phase.at === "preview"
-            ? <SendPreview key={phase.send.request_id} send={phase.send} onClose={close} onLookAgain={() => preview(machine ?? phase.send.machine)}
+            ? <SendPreview key={phase.send.request_id} send={phase.send} onClose={close} onLookAgain={() => preview(phase.send.machine ?? machine)}
               onConfirmed={send => setPhase({ at: "sending", send })} /> : null}
           {phase.at === "sending"
             ? <SendProgress key={phase.send.request_id} initial={phase.send} onClose={close} onChanged={changed}
-              onLookAgain={() => preview(machine ?? phase.send.machine)} /> : null}
+              onLookAgain={() => preview(phase.send.machine ?? machine)} /> : null}
         </div>
       ) : null}
     </section>

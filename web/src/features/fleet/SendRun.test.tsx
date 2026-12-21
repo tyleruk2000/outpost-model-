@@ -373,6 +373,27 @@ describe("Send from a run: a send left part-way", () => {
     expectEveryControlExplained();
   });
 
+  it("Look again on a continued send asks that send's machine, not the one last chosen in the picker", async () => {
+    const toPi = sendView({ machine: OTHER, machine_name: "Pi", state: "confirmed", step: "upload" });
+    const network = lab({
+      "/api/fleet/sends": { body: [toPi] },
+      [PREVIEW]: { body: sendView() },
+      [ABANDON]: { body: sendView({ state: "abandoned" }) },
+      [ADVANCE]: { body: { ...toPi, state: "refused", step: "refused", error: { code: "fleet_send_changed", message: "m", hint: "h" } } },
+      [`POST /api/fleet/machines/${OTHER}/send-preview`]: { body: sendView({ machine: OTHER, machine_name: "Pi", request_id: "e6".repeat(16) }) },
+    });
+    const user = userEvent.setup();
+    renderWithApp(<SendRun runId={LOCAL_RUN} />);
+    // Desk is chosen and looked at, then the preview is cancelled.
+    await openPreview(user);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    // The unfinished send to Pi is continued and ends; Look again must look at Pi.
+    await user.click(await screen.findByRole("button", { name: "Continue" }));
+    await user.click(await screen.findByRole("button", { name: "Look again" }));
+    await waitFor(() => expect(posted(network, `POST /api/fleet/machines/${OTHER}/send-preview`)).toHaveLength(1));
+    expect(posted(network, PREVIEW)).toHaveLength(1);
+  });
+
   it("a finished send links to its copy", async () => {
     lab({ "/api/fleet/sends": { body: [sendView({ state: "done", step: "done", remote_run: { machine: MACHINE, run_id: REMOTE_RUN } })] } });
     renderWithApp(<SendRun runId={LOCAL_RUN} />);
