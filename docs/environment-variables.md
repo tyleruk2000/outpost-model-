@@ -32,12 +32,12 @@ Off unless set. Read once at start-up in `server/modellab/config.py network_sett
 
 ## Fleet of machines
 
-`MODELLAB_FLEET_PEER` is off unless set and is read once at start-up in `server/modellab/config.py network_settings`; `MODELLAB_LAB_NAME` each time this lab gives its name to another lab (`server/modellab/config.py lab_name`). See [A fleet of machines](concepts/a-fleet-of-machines.md).
+`MODELLAB_FLEET_PEER` is off unless set and is read once at start-up in `server/modellab/config.py network_settings`; `MODELLAB_LAB_NAME` each time this lab gives its name to another lab: at each check of a machine, and for a send when its preview is made, the name the send then keeps (`server/modellab/config.py lab_name`). See [A fleet of machines](concepts/a-fleet-of-machines.md).
 
 | Name | What it does | Default | Who sets it | Read in |
 |---|---|---|---|---|
 | `MODELLAB_FLEET_PEER` | `1` turns on fleet access: other labs (control labs) holding this lab's fleet key may use it as a machine. The first such start makes `fleet-key` and `fleet-machine-id` (owner-only files) in the data folder and prints where the key is and the command to read it, never the key itself. It adds nothing to where the lab may listen: alone it needs a loopback address (or the container's `0.0.0.0`), otherwise network mode. Any value but `0` or `1` stops start-up. | `0` (off; no fleet file is made) | The person who starts the lab | `server/modellab/app.py`, `server/modellab/config.py`, `server/modellab/fleet/identity.py`, `server/modellab/fleet/peer_auth.py` and 5 more |
-| `MODELLAB_LAB_NAME` | The name this lab gives itself to other labs of a fleet: a machine's name in its answer to a control lab, and a control lab's name with each machine it checks and each dataset and run it sends. It crosses the network readable. Control and direction-override characters are removed and it is cut to 80 characters. Read on each exchange; the computer's host name is never sent. | `Model lab` | The person who starts the lab | `server/modellab/config.py` |
+| `MODELLAB_LAB_NAME` | The name this lab gives itself to other labs of a fleet: a machine's name in its answer to a control lab, and a control lab's name with each machine it checks and each dataset and run it sends. It crosses the network readable. Control and direction-override characters are removed and it is cut to 80 characters. Read at each check of a machine and at each send's preview, whose name the send keeps; the computer's host name is never sent. | `Model lab` | The person who starts the lab | `server/modellab/config.py` |
 
 ## Optional local tools and models
 

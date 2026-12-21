@@ -15,8 +15,8 @@ compare what each measured. Three situations where that helps:
   start and watch the runs from the laptop.
 - A class or club has a few mixed computers and gives each one the same small run, to
   see how much the hardware matters.
-- In industry, the same idea at a larger scale is a scheduler that sends training jobs to
-  a pool of graphics-card machines. The lab shows the bare bones of it: a queue on each
+- In industry, the same idea, much larger, is a system that queues training jobs and
+  sends each to one of a pool of graphics-card machines. The lab shows the bare bones of it: a queue on each
   machine, one place that decides where work goes, and results that stay where they were
   made.
 
@@ -65,7 +65,7 @@ and the words in bold are the labels on the screens.
    (`mps, cpu` on a Mac), memory, free disk and room in its queue. Compare **Key short
    id** with the "Fleet key short id" line in the second terminal: they must match.
 5. Open the finished run's page in Runs and choose **Run these settings on another
-   machine**. Choose Desk under **Send to**, then **See what would be sent**. The control
+   machine**. Under **Choose a machine**, choose Desk, then **See what would be sent**. The control
    lab asks the machine which of the run's data it already holds, and lists under **What
    would be sent** everything that would leave this computer: the dataset "Sample" (35 kB,
    75 passages, one document, `sample.txt`, not private), the character tokeniser (57
@@ -80,11 +80,10 @@ and the words in bold are the labels on the screens.
    every 2 seconds while it is open and the run has not ended, and draws the loss from
    them. Every figure on it is labelled "Reported by Desk", because this lab did not
    measure it. Runs lists the copy under **Sent to other machines**.
-8. To compare the two, open
-   `http://127.0.0.1:8321/runs/compare?ids=<local run>,m:<machine identity>:<remote run>`,
-   with the local run's id, the machine identity from the Machines card and the remote
-   run's id from the address of the copy's page (`/machines/<machine identity>/runs/<remote
-   run>`). No screen links to this comparison yet, so the address is typed by hand.
+8. To compare the two, choose **Compare with the run it was sent from** on the page of the
+   copy. It is there while the run here still exists, and opens
+   `/runs/compare?ids=<local run>,m:<machine identity>:<remote run>`: the run here beside
+   the copy from Desk.
 9. When you have finished, stop the second lab with Ctrl-C. The control lab still shows
    the copy; the machine card says **Not answering**.
 
@@ -126,7 +125,7 @@ weights and saves stay on the machine's disk; only reports and rows come back.
 | 4 | The tokeniser | Its `tokeniser.json` | 542 bytes | 31 bytes |
 | 5 | The run | The run's name, this lab's name, every setting and the three fingerprints | 885 or 886 bytes | 44 bytes |
 | 6 | Progress | Each time: the run's report (689 to 884 bytes), a page of new loss rows (33 to 95,841 bytes; the largest was every row of the finished run at once) and a page of hardware rows (405 to 3,490 bytes) | none | as listed |
-| 7 | Stop | Asks the machine to stop that run | none | 44 bytes |
+| 7 | Stop | Asks the machine to stop that run | none | 44 or 45 bytes |
 
 A check from the Machines screen is a `hello` and a `status` (answer 125 bytes while the
 machine was idle). Following one 200-step run took 4 to 14 rounds of progress, depending
@@ -153,7 +152,7 @@ machine with device auto, also the CPU; and on a machine with the device set to 
 the Mac's own graphics processor. That was repeated six times, each time with new labs
 and new data folders.
 
-**Both labs ran on the same Mac, so the hardware was the same; and the Mac was shared
+**All the labs ran on the same Mac, so the hardware was the same; and the Mac was shared
 with other work the whole time.** Its load average over one minute, the number of
 processes running or waiting to run, averaged, was between 6.2 and 22.6 during the
 repetitions; with 12 cores, 12 is about one for each core. That is why each figure below is a range of six, not one
@@ -185,23 +184,25 @@ How to read each row:
   2 seconds. In three repetitions the `mps` run was the second run in a machine lab that
   had already trained the CPU run; those are the three highest values, 654 to 735 MB,
   against 585 to 591 MB in a lab that trained only the `mps` run.
-- **Peak GPU memory** is what PyTorch allocated on the device. On a Mac the graphics
-  processor shares the computer's memory; on an NVIDIA card it is the card's own. Across
-  kinds of device the comparison says "not comparable: different kinds of memory" and
-  does not rank them.
+- **Peak GPU memory** is what PyTorch allocated on the device, at the same samples every 2
+  seconds. A run of about 3 seconds has one or two samples, so the peak depends on where
+  they fell: four more `mps` runs of the same settings, in this guide's review on the same
+  day, gave 2.29 to 17.7 MB. On a Mac the graphics processor shares the computer's memory;
+  on an NVIDIA card it is the card's own. Across kinds of device the comparison says "not
+  comparable: different kinds of memory" and does not rank them.
 
 What the numbers show:
 
 - **The same hardware gave very different speeds.** The machine's CPU run went at 24,918
-  tokens/s in the repetition whose load average rose from 6.2 to 22.6, and at 124,303 to
-  134,588 in the quieter ones. A lab does not record what else its computer was doing,
+  tokens/s in one repetition (load average 6.2 before it, 22.6 after) and at 76,738 to
+  134,588 in the other five. A lab does not record what else its computer was doing,
   so one run on each of two computers cannot say which computer is faster. The
   comparison never says "faster".
-- **A model this small gains little from the graphics processor.** With device auto the
-  lab put the run on the CPU on both labs, because it has fewer than a million parameters
-  (`AUTO_CPU_BELOW` in `server/modellab/training/worker.py`). Forced onto `mps`, its
-  median speed after warm-up was 122,111 to 202,269 tokens/s against 26,249 to 159,631
-  for the CPU runs: the ranges overlap.
+- **On a shared Mac these runs cannot say how much the graphics processor helps.** With
+  device auto the lab put the run on the CPU on both labs, because it has fewer than a
+  million parameters (`AUTO_CPU_BELOW` in `server/modellab/training/worker.py`). Forced
+  onto `mps`, its median speed after warm-up was 122,111 to 202,269 tokens/s against
+  26,249 to 159,631 for the CPU runs: the two ranges share values.
 - **The same settings and data on the same kind of device gave identical losses.** In all
   six repetitions the CPU run in the control lab and the CPU run on the machine recorded
   the same training-batch loss at all 200 steps and the same validation loss at all 4
@@ -209,10 +210,12 @@ What the numbers show:
 - **The graphics processor's losses differed in the last digit.** Against the CPU runs,
   the `mps` runs differed from step 1 (4.0580573081970215 on the CPU, 4.058056831359863
   on `mps`), in 104 to 123 of the 204 values, by at most 4.77e-7, the gap between
-  neighbouring 32-bit numbers near 4. Each of the other five `mps` runs also differed from
-  the first one, from step 8, in 52 to 69 of the 204 values, by the same at most. The lab
-  does not record why; a graphics processor may add the same numbers in a different
-  order. It is not one device learning better.
+  neighbouring 32-bit numbers near 4. The `mps` runs also differed from each other: of
+  the ten measured that day (six here, four in the review), no two were identical; each
+  pair first differed somewhere from step 8 to step 40, in 33 to 69 of the 204 values, by
+  the same at most. These runs do not show why. One possible cause, not tested here, is
+  that the graphics processor adds the same numbers in a different order from run to
+  run. It is not one device learning better.
 
 Rows for other kinds of machine stay **not measured yet** until someone runs the checks
 in [Check it on your own machines](#check-it-on-your-own-machines):
@@ -223,8 +226,7 @@ in [Check it on your own machines](#check-it-on-your-own-machines):
 | Raspberry Pi | not measured yet | not measured yet | not measured yet |
 | The lab in a container | not measured yet | not measured yet | not measured yet |
 
-<details>
-<summary>Check it yourself: the commands and every repetition</summary>
+### Check it yourself: the commands and every repetition
 
 Three labs ran with `python -m modellab` from the `server` folder, each with its own new
 data folder and `PORT`: the control lab on 18401 (fleet access off), machine A on 18402
@@ -254,13 +256,13 @@ before and after each repetition.
 Each cell: mean speed / median speed after warm-up; training-step time to reach 2.286;
 peak memory of the lab. The load average is the one-minute figure `uptime` printed.
 
-</details>
-
 ## Signed, not encrypted
 
 Every request and every answer between two labs carries a **message signature**
 (HMAC-SHA256) made with the machine's fleet key. Only a holder of the key can make one,
-and changing one byte of the message breaks it. So nobody without the key can make a
+and changing one byte of what it covers breaks it: for a request, the method, the address
+and path, the time, the nonce, the control lab's identity and the body; for an answer,
+its status and body. So nobody without the key can make a
 machine train, change a run's settings on the way, or pass off forged results as the
 machine's. The key itself never crosses the network: only signatures made with it, and
 its short id.
@@ -282,7 +284,7 @@ it. The capture in this example showed, readable:
   each evaluation.
 
 The fleet key was in none of the 179 messages captured. The computer's own
-host name is never sent: a lab calls itself "Model lab" unless it was started with
+name (what `hostname` prints) is never sent: a lab calls itself "Model lab" unless it was started with
 `MODELLAB_LAB_NAME` set to another name (cut to 80 characters).
 
 ### Encrypt the traffic with an SSH tunnel
@@ -323,17 +325,22 @@ many seconds (the **clock difference**), and a nonce it has already accepted in 
 660 seconds. The answer is signed too, over the request's nonce and signature, so an old
 answer cannot be passed off as the answer to a new request.
 
-The machine keeps the nonces in memory, so a restart forgets them. A request recorded in
-the 300 seconds before a machine restarts can therefore be sent to it once more after the
-restart. That is a **replay attack**, and each operation is written so that doing it twice
-changes nothing more:
+The machine keeps the nonces in memory, so a restart forgets them. A recorded request can
+therefore be sent to it once more after a restart, until its time is more than 300
+seconds from the machine's clock: a few minutes at most. That is a **replay attack**, and
+each operation is written so that doing it twice changes nothing more. Each case below was
+tried on 21 December 2026 by sending recorded requests to a machine lab after a restart:
 
 - sending the same run again gives back the same run, never a second one: the machine
   keeps each request's id on disk, and a run deleted since then stays deleted;
 - asking to stop a run that has stopped changes nothing;
-- `hello`, `status`, `have` and the progress pages only read;
+- `hello`, `status`, `have`, a dataset's status and the progress pages only read;
 - a dataset upload names a place the machine made for it in memory, which the restart
   forgot, so a recorded upload is refused;
+- a recorded announcement of a dataset the machine holds answers that it holds it. If the
+  machine no longer holds it (its person deleted it in those minutes), the announcement
+  makes a new place for an upload in memory, which writes nothing and takes one of the
+  machine's 2 places for receiving a dataset for up to 10 minutes;
 - a recorded tokeniser is the same tokeniser: the machine keeps one copy of it, so the
   only change a replay can make is to put back a tokeniser that the machine's person
   deleted in those few minutes, if the dataset it was fitted on is still there.
@@ -370,6 +377,17 @@ see that fleet access is on. On its own it adds nothing to where the lab listens
 network mode the lab still answers only on its own computer, so a control lab elsewhere
 reaches it through an SSH tunnel. With network mode, the machine addresses need the
 fleet key and not the access token; the rest of the lab is protected as before.
+
+On the machine, a run a control lab sent is listed in Runs as "Sent by" that lab's name,
+and a dataset it sent is marked "Received from" that name in Datasets; the person at the
+machine can stop or delete them there. No screen says that fleet access is on, which
+control labs have asked, or that a request was refused. The terminal says fleet access is
+on when the lab starts, and its log has a line for each request with its path and answer
+code, never the part after `?` or the body.
+
+To turn fleet access off, stop the lab and start it again without `MODELLAB_FLEET_PEER`.
+The files stay: `fleet-key`, `fleet-machine-id`, the records under `fleet/received`, and
+the datasets, tokenisers and runs that were sent, until you delete them.
 
 ### Private data is asked about every time
 
@@ -415,7 +433,7 @@ read after it.
 These were not measured for this guide. On each, start the lab as below, add it to a
 control lab, send the example run (with device auto, and again with the device set to the
 machine's graphics processor if it has one), and record from the comparison: device,
-mean and after-warm-up speed, training-step time to the target, peak memory of the lab
+mean and after-warm-up speed, training-step time to reach the loss, peak memory of the lab
 and peak GPU memory, the lab version, and the load average from `uptime` before and after
 the run.
 
@@ -432,7 +450,11 @@ the run.
   your copy, run `docker compose up -d`, and read the key with `docker compose exec lab cat
   /data/fleet-key`. The container publishes the lab on the Docker host's loopback address
   only, so reach it from another computer through an SSH tunnel to the Docker host. This
-  was not run for this guide.
+  was run on 21 December 2026 with Docker Desktop on the Mac, from a copy of
+  `compose.yaml` with that line added and the published port changed: the container's
+  log said fleet access was on, `docker compose exec lab cat /data/fleet-key` printed the
+  key, and a control lab added the machine, which reported Linux, `cpu` and that it runs
+  in a container. No run was measured there.
 
 ## See it
 
