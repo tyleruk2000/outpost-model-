@@ -214,6 +214,11 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   2,000, 100 offered first) or exact titles (1 to 2,000) a source may ask for; a ZIM title
   or prefix (512 characters), pasted text (50 MB) and its title (200 characters) are text
   limits. The upload form still writes its 50 MB limit itself.
+- **A fleet of machines.** A lab started with `MODELLAB_FLEET_PEER=1` is a machine that
+  another lab, the control lab, adds on **Machines** with its address and fleet key, sends
+  a GPT run with its data from the run's page, follows, stops and compares with the same
+  run made here, over signed but unencrypted HTTP; [A fleet of
+  machines](concepts/a-fleet-of-machines.md) walks through it with a measured example.
 
 ## What needs something more
 

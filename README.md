@@ -1302,8 +1302,8 @@ See the [reference guide](docs/resources.md#visual-learning-library).
 2. **Other models and comparison.** Partly built. The Knowledge-base lab, its
    **Thinking on and off** screen and the Outpost recorder talk to a local Ollama.
    Comparing other runtimes' outputs, inspections and costs is planned.
-3. **A fleet of machines.** Planned. Run jobs on several lab machines and compare
-   training and resource measurements.
+3. **A fleet of machines.** First release built: send a GPT run to another lab, follow
+   it and compare it with the same run here ([guide](docs/concepts/a-fleet-of-machines.md)).
 4. **Embedding model lab.** Corpus preparation, exact lookup, scratch encoder
    training, pinned MiniLM adaptation, exact saved inspection and comparison of
    passage rankings are built. Optional ONNX export is checked against the
