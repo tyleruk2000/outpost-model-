@@ -20,7 +20,7 @@ from modellab.errors import LabError
 
 from . import chunks, lexical, limits
 from .types import (
-    DatasetIdentity, PreviewRequest, Record, Snapshot, SnapshotTotals, SourceLabel, SplitIdentity,
+    DatasetIdentity, PreviewRequest, Record, RowGroups, RowRange, Snapshot, SnapshotTotals, SourceLabel, SplitIdentity,
     canonical_bytes, content_digest, label_bytes, text_digest,
 )
 
@@ -41,16 +41,6 @@ def source_limit():
 def record_limit():
     return LabError("knowledge_record_limit", "The saved splits contain more than 128 source records.",
                     "Choose a dataset with fewer saved split records.", 413)
-
-
-def hub_rows_limit():
-    """`record_limit` for a dataset that read a Hub split a row a document (the row rule,
-    `records.RowSplit`): what counts as a document there is a row, which a person would not guess."""
-    return LabError("knowledge_record_limit",
-                    f"This dataset holds more than {limits.MAX_RECORDS} documents, the most a knowledge source reads: "
-                    "each row taken from a Hugging Face Hub split is a document of its own.",
-                    "Make the dataset again with a smaller text limit, so that it takes fewer rows. A Hub dataset made "
-                    "before 20 December 2026 kept the whole split as one document, so it is not refused for this.", 413)
 
 
 def private_confirmation():
@@ -108,8 +98,7 @@ def _manifest(folder, dataset_id, confirm_private):
     _valid(type(info.sources) is list and type(info.files) is list)
     if len(info.sources) > limits.MAX_RECORDS:
         raise record_limit()
-    if type(info.split_rule) is dict and info.split_rule.get("hub_unit") == "row" and _split_records(info) > limits.MAX_RECORDS:
-        raise hub_rows_limit()
+    plan = _row_plan(info)
 
     sources = []
     for origin in info.sources:
@@ -121,20 +110,69 @@ def _manifest(folder, dataset_id, confirm_private):
             archive_name=origin.get("archive_name"), archive_path=origin.get("archive_path"),
             portable_import="imported_from" in origin,
         ))
-    return info, hashlib.sha256(raw).hexdigest(), tuple(sources)
+    return info, hashlib.sha256(raw).hexdigest(), tuple(sources), plan
 
 
-def _split_records(info) -> int:
-    """The records the splits will hold, as `_expected_documents` counts them: a part of
-    each document in each split, or an entry's kept documents (a Hub split's rows)."""
-    total = 0
-    for item in info.files:
-        parts = item.get("stored_documents") if type(item) is dict else None
-        if type(parts) is dict:
-            total += sum(value for value in parts.values() if _count(value))
+def rows_per_record(other: int, parts: list[int]) -> int:
+    """The fewest rows a record must hold so that `other` records and, for each part of a
+    Hub split (`parts`, its rows), one record a run of that many rows fit in `MAX_RECORDS`.
+    Refused only when a record for each whole part is already too many."""
+    if other + len(parts) > limits.MAX_RECORDS:
+        raise record_limit()
+
+    def fits(size):
+        return other + sum(-(-rows // size) for rows in parts) <= limits.MAX_RECORDS
+
+    low, high = 1, max(parts, default=1)
+    while low < high:
+        middle = (low + high) // 2
+        if fits(middle):
+            high = middle
         else:
-            total += len(records.FILE_SPLITS)
-    return total
+            low = middle + 1
+    return low
+
+
+@dataclass(frozen=True)
+class _RowPlan:
+    """How a row-rule dataset's Hub splits are read: `per_record` consecutive rows of one
+    part to a record. `entries` are the Hub splits' positions in the manifest's `files`."""
+    per_record: int
+    entries: frozenset[int]
+
+
+def _row_plan(info) -> _RowPlan | None:
+    """The row groups of a dataset that read its Hub splits a row a document (the row rule,
+    `records.RowSplit`); None for every other dataset, whose records are read as ever."""
+    if not (type(info.split_rule) is dict and info.split_rule.get("hub_unit") == "row"):
+        return None
+    _valid(type(info.files) is list)
+    entries, other, parts = set(), 0, []
+    for position, item in enumerate(info.files):
+        _valid(type(item) is dict)
+        stored, source = item.get("stored_documents"), item.get("source", 0)
+        if (type(stored) is dict and _count(source) and source < len(info.sources)
+                and type(info.sources[source]) is dict and info.sources[source].get("type") == "hub"):
+            _valid(set(stored) == set(records.FILE_SPLITS) and all(_count(value) and value > 0 for value in stored.values()))
+            entries.add(position)
+            parts.extend(stored[split] for split in records.FILE_SPLITS)
+        elif type(stored) is dict:
+            other += sum(value for value in stored.values() if _count(value))
+        else:
+            other += len(records.FILE_SPLITS)
+    if not entries:
+        return None
+    return _RowPlan(rows_per_record(other, parts), frozenset(entries))
+
+
+@dataclass(frozen=True)
+class _Rows:
+    """A record of consecutive Hub rows the reader expects: `documents` rows of the split,
+    from row `first`, numbered as `RowRange` numbers them."""
+    label: str
+    source: int
+    first: int
+    documents: int
 
 
 @dataclass
@@ -155,19 +193,32 @@ class _Budget:
 
 @dataclass
 class _Document:
+    """One document of a split, or the consecutive Hub rows of a row group (`next_row`)."""
     index: int
     source: int
     label: str
     start: int
     characters: int = 0
     pieces: list[str] = field(default_factory=list)
+    members: int = 1
+    member_start: int | None = None  # where the latest row of a group starts in its own document
+    member_offset: int = 0  # and in this record's text
 
     def append(self, row):
+        start = self.start if self.member_start is None else self.member_start
         _valid(row["doc"] == self.label and row["source"] == self.source
-               and row["position"] == self.start + self.characters
+               and row["position"] == start + self.characters - self.member_offset
                and (not self.pieces or bool(row["text"]) and bool(self.pieces[0])))
         self.pieces.append(row["text"])
         self.characters += len(row["text"])
+
+    def next_row(self, position):
+        """Begin the group's next row, which starts at `position` in its own document: the
+        blank line between rows goes in first, as the split holds it."""
+        self.pieces.append(records.SEPARATOR)
+        self.characters += len(records.SEPARATOR)
+        self.members += 1
+        self.member_start, self.member_offset = position, self.characters
 
 
 def _record(dataset_id, split, text, document=None, *, source_available=True):
@@ -212,15 +263,24 @@ def _shard_lists(info):
     return by_split
 
 
-def _expected_documents(info, split):
-    """Provenance that the ordinary builder can establish for this split."""
+def _expected_documents(info, split, plan=None):
+    """Provenance that the ordinary builder can establish for this split; with a row plan,
+    a `_Rows` for each group of a Hub split's rows."""
     expected = []
-    for item in info.files:
+    for position, item in enumerate(info.files):
         _valid(type(item) is dict and isinstance(item["path"], str) and _count(item["chars"]))
         label_bytes(item["path"])
         source = item.get("source", 0)
         _valid(_count(source) and source < max(1, len(info.sources)))
-        if "stored_documents" in item:
+        if plan is not None and position in plan.entries:
+            parts = item["stored_documents"]
+            rows, before = parts[split], parts["train"] if split == "val" else 0
+            groups = -(-rows // plan.per_record)
+            if groups > limits.MAX_RECORDS - len(expected):
+                raise record_limit()
+            expected.extend(_Rows(item["path"], source, before + first + 1, min(plan.per_record, rows - first))
+                            for first in range(0, rows, plan.per_record))
+        elif "stored_documents" in item:
             # Portable imports can retain different old boundaries in each split.
             parts = item["stored_documents"]
             _valid(type(parts) is dict and set(parts) == set(records.FILE_SPLITS)
@@ -233,10 +293,30 @@ def _expected_documents(info, split):
     return expected
 
 
-def _mapped_documents(info, split, docs):
-    expected = _expected_documents(info, split)
+def _rows_record(info, split, doc, shape: _Rows):
+    text = "".join(doc.pieces)
+    count = shape.documents
+    if not text:
+        # A one-row split holds nothing back: its held-back part is one empty document, not a
+        # row (a row is never empty), numbered after the one training row.
+        _valid(split == "val" and shape.documents == 1 and shape.first == 2)
+        count = 0
+    rows = RowRange(first=shape.first, count=count)
+    digest = text_digest(text)
+    return Record(
+        id=content_digest([info.id, split, doc.index, doc.start, digest, rows.first, rows.count])[:32],
+        split=split, origin="hub_rows", document_index=doc.index, document=doc.label,
+        source_index=doc.source if info.sources else None, document_start=doc.start, text=text,
+        characters=len(text), utf8_bytes=len(text.encode("utf-8")), digest=digest, rows=rows,
+    )
+
+
+def _mapped_documents(info, split, docs, plan=None):
+    expected = _expected_documents(info, split, plan)
     matches = len(docs) == len(expected) and all(
-        shape is None or shape == (doc.label, doc.source) for doc, shape in zip(docs, expected)
+        shape is None or (doc.label, doc.source, doc.members) == (shape.label, shape.source, shape.documents)
+        if isinstance(shape, _Rows) else shape is None or shape == (doc.label, doc.source)
+        for doc, shape in zip(docs, expected)
     )
     if not matches:
         # Historical conversion can fail to recover a split's boundaries. Its
@@ -246,6 +326,10 @@ def _mapped_documents(info, split, docs):
         return [_record(info.id, split, "".join(docs[0].pieces))]
     result = []
     for doc, shape in zip(docs, expected, strict=True):
+        if isinstance(shape, _Rows):
+            result.append(_rows_record(info, split, doc, shape))
+            continue
+        _valid(doc.members == 1)
         text = "".join(doc.pieces)
         imported_flattened = (shape is None and len(docs) == 1 and doc.start == 0
                               and doc.label in (f"{split}.txt", "Dataset text"))
@@ -254,14 +338,18 @@ def _mapped_documents(info, split, docs):
     return result
 
 
-def _validate_document_provenance(info, all_records, observed):
-    """Check document extents and the source totals retained by portable imports."""
+def _validate_document_provenance(info, all_records, observed, plan=None):
+    """Check document extents and the source totals retained by portable imports and Hub
+    splits. A row group's characters include the blank lines between its rows, so its
+    groups add up to what its rows do."""
     if info.converted and any(record.origin == "flattened_split" for record in all_records):
         return  # Reconstructed origins are unavailable for at least one whole split.
     train, val = (iter(components) for components in observed)
-    for item in info.files:
+    for position, item in enumerate(info.files):
         if "stored_documents" in item:
             expected = item["stored_documents"]
+            if plan is not None and position in plan.entries:
+                expected = {split: -(-rows // plan.per_record) for split, rows in expected.items()}
             source_chars: Counter[str] = Counter()
             for split, found in (("train", train), ("val", val)):
                 for index in range(expected[split]):
@@ -276,10 +364,14 @@ def _validate_document_provenance(info, all_records, observed):
                    and first.characters + second.characters == item["chars"])
 
 
-def _read_groups(folder, info, split, files, budget):
+def _read_groups(folder, info, split, files, budget, sizes=None):
+    """The split's documents, checked as they are read; with `sizes` (a row plan: how many
+    documents each record holds, in order), a Hub split's consecutive rows are read into
+    one record. The split's own identity is counted a document at a time either way."""
     documents = []
     logical = hashlib.sha256()
-    byte_count = char_count = join_chars = rows_seen = shard_rows = 0
+    byte_count = char_count = join_chars = rows_seen = shard_rows = begun = 0
+    current = None
 
     @contextmanager
     def guard(index, stream):
@@ -306,16 +398,21 @@ def _read_groups(folder, info, split, files, budget):
                        and isinstance(text, str) and len(text) <= records.PASSAGE_CHARS
                        and type(row["chars"]) is int and row["chars"] == len(text)
                        and isinstance(row["doc"], str))
-                if not documents or documents[-1].index != index:
-                    _valid(index == len(documents))
-                    budget.record()
+                if current != index:
+                    _valid(index == begun)
+                    begun, current = begun + 1, index
                     if documents:
                         budget.take(len(separator))
                         byte_count += len(separator)
                         char_count += len(records.SEPARATOR)
                         join_chars += len(records.SEPARATOR)
                         logical.update(separator)
-                    documents.append(_Document(index, source, label_bytes(row["doc"]), position))
+                    size = sizes[len(documents) - 1] if sizes is not None and 0 < len(documents) <= len(sizes) else 1
+                    if documents and documents[-1].members < size:
+                        documents[-1].next_row(position)
+                    else:
+                        budget.record()
+                        documents.append(_Document(index, source, label_bytes(row["doc"]), position))
                 piece = text.encode("utf-8")
                 budget.take(len(piece))
                 logical.update(piece)
@@ -327,18 +424,20 @@ def _read_groups(folder, info, split, files, budget):
     return documents, logical.hexdigest(), byte_count, char_count, join_chars, rows_seen
 
 
-def _modern(folder, info, split, files, budget):
+def _modern(folder, info, split, files, budget, plan=None):
     claimed = info.splits[records.FILE_SPLITS[split]]
     _valid(type(claimed) is dict and _count(claimed["rows"]) and _count(claimed["chars"])
            and _digest(claimed["text_sha256"]) and sum(file["rows"] for file in files) == claimed["rows"])
+    sizes = None if plan is None else [
+        shape.documents if isinstance(shape, _Rows) else 1 for shape in _expected_documents(info, split, plan)]
     if files:
         with folder.folder(records.DATA_FOLDER) as shards:
-            docs, digest, size, chars, joins, rows = _read_groups(shards, info, split, files, budget)
+            docs, digest, size, chars, joins, rows = _read_groups(shards, info, split, files, budget, sizes)
     else:
         docs, digest, size, chars, joins, rows = [], text_digest(""), 0, 0, 0, 0
     _valid(digest == claimed["text_sha256"] and chars == claimed["chars"] == getattr(info, f"{split}_chars")
            and rows == claimed["rows"])
-    return _mapped_documents(info, split, docs), docs, SplitIdentity(
+    return _mapped_documents(info, split, docs, plan), docs, SplitIdentity(
         split=split, text_sha256=digest, characters=chars, utf8_bytes=size, separator_characters=joins,
     )
 
@@ -361,7 +460,7 @@ def _read(_manifest_input, out, _progress, *, directory, dataset_id, confirm_pri
 
     try:
         with _dataset_folder(Path(directory)) as folder:
-            info, metadata_sha, sources = _manifest(folder, dataset_id, confirm_private)
+            info, metadata_sha, sources, plan = _manifest(folder, dataset_id, confirm_private)
             budget = _Budget()
             all_records, splits, observed = [], [], []
             by_split = _shard_lists(info) if info.format_version == 2 else None
@@ -369,12 +468,12 @@ def _read(_manifest_input, out, _progress, *, directory, dataset_id, confirm_pri
                 if by_split is None:
                     found, identity = _legacy(folder, info, split, budget)
                 else:
-                    found, docs, identity = _modern(folder, info, split, by_split[name], budget)
+                    found, docs, identity = _modern(folder, info, split, by_split[name], budget, plan)
                     observed.append(docs)
                 all_records.extend(found)
                 splits.append(identity)
             if observed:
-                _validate_document_provenance(info, all_records, observed)
+                _validate_document_provenance(info, all_records, observed, plan)
             # Recheck the current manifest path before using the checked provenance.
             check_raw = _bound_file(folder, "info.json", limits.MAX_METADATA_BYTES, source_unavailable)
             _valid(hashlib.sha256(check_raw).hexdigest() == metadata_sha)
@@ -383,8 +482,11 @@ def _read(_manifest_input, out, _progress, *, directory, dataset_id, confirm_pri
                 fingerprint=_fingerprint(info, splits), metadata_sha256=metadata_sha,
                 sources=sources, splits=tuple(splits),
             )
-        raw = canonical_bytes({"dataset": dataset.model_dump(mode="json"), "private": info.private,
-                               "records": [record.model_dump(mode="json") for record in all_records]})
+        result = {"dataset": dataset.model_dump(mode="json"), "private": info.private,
+                  "records": [record.model_dump(mode="json") for record in all_records]}
+        if plan is not None:
+            result["row_groups"] = RowGroups(rows_per_record=plan.per_record).model_dump(mode="json")
+        raw = canonical_bytes(result)
         # Source UTF-8 and labels may have JSON escape overhead. Bound the
         # temporary result before the launcher reads it back into the parent.
         if len(raw) > limits.MAX_SNAPSHOT_BYTES:
@@ -447,20 +549,24 @@ def read_snapshot(data_dir: Path, selection: PreviewRequest, *, check_stop) -> S
     try:
         dataset = DatasetIdentity.model_validate_json(canonical_bytes(result["dataset"]))
         source_records = tuple(Record.model_validate(row) for row in result["records"])
+        row_groups = RowGroups.model_validate(result["row_groups"]) if "row_groups" in result else None
     except (ValidationError, TypeError, KeyError, ValueError):
         raise source_unavailable() from None
     prepared = chunks.chunk_records(source_records, selection.recipe, check_stop)
     if not prepared:
         raise LabError("knowledge_source_empty", "The saved splits contain no prepared text.",
                        "Choose a dataset containing text.", 409)
+    # The blank lines inside a row group are its text; only those between records are left out of every chunk.
+    inside = sum(max(row.rows.count - 1, 0) * len(records.SEPARATOR) for row in source_records if row.rows is not None)
     totals = SnapshotTotals(
         records=len(source_records), chunks=len(prepared), empty_records=sum(not row.text for row in source_records),
         characters=sum(part.characters for part in dataset.splits), utf8_bytes=sum(part.utf8_bytes for part in dataset.splits),
-        separator_characters=sum(part.separator_characters for part in dataset.splits),
+        separator_characters=sum(part.separator_characters for part in dataset.splits) - inside,
     )
+    grouped = {} if row_groups is None else {"row_groups": row_groups}
     snapshot = Snapshot.seal(dataset=dataset, recipe=selection.recipe, private=result["private"],
                              records=source_records, chunks=prepared, totals=totals,
-                             lexical=lexical.index(prepared, check_stop=check_stop))
+                             lexical=lexical.index(prepared, check_stop=check_stop), **grouped)
     if len(canonical_bytes(snapshot)) > limits.MAX_SNAPSHOT_BYTES:
         raise snapshot_limit()
     return snapshot

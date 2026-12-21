@@ -92,7 +92,7 @@ def test_a_source_of_every_other_kind_reads_exactly_as_before(tmp_path, case):
     before = json.loads(BEFORE.read_text(encoding="utf-8"))
     snapshot = _snapshot(tmp_path, case)
     assert summary(snapshot) == before[case]
-    assert "rows" not in canonical_bytes(snapshot.records[0]).decode() and getattr(snapshot, "row_groups", None) is None
+    assert all("rows" not in record.model_dump(mode="json") for record in snapshot.records) and snapshot.row_groups is None
 
 
 def test_the_old_hub_dataset_gives_the_same_snapshot_byte_for_byte(tmp_path):

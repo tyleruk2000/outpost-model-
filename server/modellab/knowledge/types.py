@@ -5,7 +5,7 @@ import json
 from typing import Annotated, ClassVar, Literal, Self
 from uuid import uuid4
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_serializer, model_validator
 
 from . import limits
 from .lexical import LexicalCorpus
@@ -131,10 +131,25 @@ class DatasetIdentity(Frozen):
     splits: tuple[SplitIdentity, SplitIdentity]
 
 
+class RowRange(Frozen):
+    """The rows of a Hub split in a grouped record: numbered from 1 in the order the dataset
+    read them, the held-back rows after the training rows. A one-row split's empty
+    held-back part has no rows (`count` 0)."""
+    first: Annotated[int, Field(ge=1)]
+    count: Count
+
+
+class RowGroups(Frozen):
+    """How a knowledge source read a row-rule Hub split: consecutive rows of one part of
+    the split, `rows_per_record` to a record (the last of each part can hold fewer)."""
+    rule: Literal["consecutive_rows"] = "consecutive_rows"
+    rows_per_record: Annotated[int, Field(ge=1)]
+
+
 class Record(Frozen):
     id: EvidenceId
     split: Split
-    origin: Literal["prepared_document", "flattened_split"]
+    origin: Literal["prepared_document", "flattened_split", "hub_rows"]
     document_index: Count | None
     document: Label
     source_index: Count | None
@@ -143,6 +158,22 @@ class Record(Frozen):
     characters: Count
     utf8_bytes: Count
     digest: Digest
+    rows: RowRange | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_rows(self, handler):
+        # Left out when absent, so a record saved before rows were recorded serialises,
+        # and so is identified, exactly as before.
+        data = handler(self)
+        if data.get("rows", 0) is None:
+            del data["rows"]
+        return data
+
+    @model_validator(mode="after")
+    def rows_only_for_hub_rows(self) -> Self:
+        if (self.rows is not None) != (self.origin == "hub_rows"):
+            raise ValueError("Only a record of grouped Hub rows records its rows")
+        return self
 
 
 class Chunk(Frozen):
@@ -175,6 +206,21 @@ class Snapshot(Evidence):
     chunks: Annotated[tuple[Chunk, ...], Field(min_length=1, max_length=limits.MAX_CHUNKS)]
     lexical: LexicalCorpus
     totals: SnapshotTotals
+    row_groups: RowGroups | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_row_groups(self, handler):
+        # As `Record.rows`: a snapshot without grouped rows keeps its identity.
+        data = handler(self)
+        if data.get("row_groups", 0) is None:
+            del data["row_groups"]
+        return data
+
+    @model_validator(mode="after")
+    def row_groups_with_grouped_records(self) -> Self:
+        if (self.row_groups is not None) != any(record.origin == "hub_rows" for record in self.records):
+            raise ValueError("Grouped Hub rows and their rule are recorded together")
+        return self
 
     @classmethod
     def make_id(cls, digest: str) -> str:

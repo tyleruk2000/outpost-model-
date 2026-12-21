@@ -305,3 +305,27 @@ def test_a_preview_still_refused_after_its_waits_says_what_is_busy(lab, monkeypa
     assert error["message"] == ("Both of the lab's dataset readers were still busy (with a search or a sample, "
                                 "for example) after waiting 0.02 seconds.")
     assert error["hint"] == "Try again when they finish."
+
+
+@pytest.mark.parametrize(("other", "parts", "expected"), [
+    (0, [20, 2], 1), (0, [126, 2], 1), (0, [127, 2], 2), (2, [270, 30], 3),
+    (0, [1001, 3], 8),  # 126 + 1 records; the last training record holds one row
+    (124, [5, 5], 3), (126, [5, 5], 5), (0, [], 1),
+])
+def test_rows_per_record_is_the_smallest_that_keeps_the_source_within_its_records(other, parts, expected):
+    from modellab.knowledge.source import rows_per_record
+
+    assert rows_per_record(other, parts) == expected
+    assert other + sum(-(-n // expected) for n in parts) <= 128
+    if expected > 1:
+        assert other + sum(-(-n // (expected - 1)) for n in parts) > 128
+
+
+def test_rows_per_record_refuses_only_when_a_part_a_record_is_already_too_many():
+    from modellab.errors import LabError
+    from modellab.knowledge.source import rows_per_record
+
+    assert rows_per_record(126, [5000, 300]) == 5000
+    with pytest.raises(LabError) as caught:
+        rows_per_record(127, [5, 5])
+    assert caught.value.code == "knowledge_record_limit"
