@@ -23,6 +23,7 @@ from modellab import access, deletion, events, reset_data, retention_host, setti
 from modellab.chat import routes as chat_routes
 from modellab.config import WEB_DIST, Network, apply_torch_threads, available_devices, network_settings, pick_device, torch_threads
 from modellab.datasets import encoded, export_routes
+from modellab.fleet import compare as fleet_compare
 from modellab.fleet import controller_routes as fleet_controller_routes
 from modellab.fleet.identity import existing_machine_identity, load_fleet_peer
 from modellab.datasets import routes as datasets_routes
@@ -507,6 +508,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(reset_data.router)
     app.include_router(deletion.router)
     app.include_router(fleet_controller_routes.router)
+    app.include_router(fleet_compare.router)
     app.include_router(storage_routes.router)
     app.include_router(retention_preview_routes.router)
     app.include_router(locations.router)
