@@ -85,7 +85,12 @@ MAX_TOKENISER_BYTES = 8 * MIB
 NAME_LIMIT = 80
 
 _slots = threading.BoundedSemaphore(MAX_CONCURRENT)
+PAGE_PARSES = 1
+"""Pages of rows parsed at once (`_page`)."""
+_page_parses = threading.BoundedSemaphore(PAGE_PARSES)
 _SIGNED_ANSWER_HEADERS = (protocol.H_MACHINE, protocol.H_BODY, protocol.H_SIGNATURE)
+_KIND_WORDS = {"loopback": "this computer (a loopback address)", "private": "a private-network address",
+               "other": "an address on neither this computer nor a private network"}
 _DECIMAL = re.compile(r"[0-9]{1,20}")
 _NO_ROUTE = {errno.EHOSTUNREACH, errno.ENETUNREACH, errno.ENETDOWN, getattr(errno, "EHOSTDOWN", errno.EHOSTUNREACH)}
 
@@ -356,6 +361,10 @@ class FleetClient:
         self.own_port = own_port
         self._transport = transport
         self.last_address: addresses.ResolvedAddress | None = None
+        self.require_kind: addresses.AddressKind | None = None
+        """When set, an exchange whose address resolves to another kind (loopback,
+        private, other) for its connection is refused before anything is sent
+        (`fleet_address_changed`): a send goes only to the kind the person confirmed."""
 
     @property
     def machine(self) -> str | None:
@@ -420,11 +429,12 @@ class FleetClient:
         _, raw = self._exchange("POST", "datasets", body=body, cap=ANSWER_CAPS["small"])
         return schemas.announced(schemas.load_json(raw))
 
-    def upload_dataset(self, upload: str, path: Path) -> str:
+    def upload_dataset(self, upload: str, path: Path, *, sha256: str | None = None) -> str:
         """`PUT datasets/{upload}` with the export ZIP at `path`; the dataset id there.
 
         The file is opened once: it is hashed, then the same open file is streamed with
-        its length declared (never chunked).
+        its length declared (never chunked). With `sha256`, a file whose hash is not that
+        one is refused before anything is sent (`fleet_export_changed`).
         """
         _match(upload, protocol.IDENTITY, "upload")
         with open(path, "rb") as file:
@@ -432,6 +442,10 @@ class FleetClient:
             if size > MAX_UPLOAD_BYTES:
                 raise _too_large_to_send(size, MAX_UPLOAD_BYTES)
             digest = _hash_file(file, size)
+            if sha256 is not None and digest != sha256:
+                raise FleetError("fleet_export_changed", "The export to send is not the one you confirmed.",
+                                 "Nothing was sent. Abandon this send and look at what would be sent again.",
+                                 status=409)
             file.seek(0)
             _, raw = self._exchange(
                 "PUT", f"datasets/{upload}", body=_FileBody(file, size, digest), cap=ANSWER_CAPS["small"],
@@ -501,7 +515,11 @@ class FleetClient:
         if type(after) is not int or not 0 <= after <= schemas.MAX_INT:
             raise ValueError("after must be a whole number of at least 0")
         _, raw = self._exchange("GET", f"runs/{run_id}/{which}", query=f"after={after}", cap=ANSWER_CAPS[which])
-        return read(schemas.load_json(raw), after=after, run_id=run_id)
+        # A signed page of 4 MiB can take about 200 MB to parse (measured in the task 7
+        # review), and the exchange's place is given back before parsing: pages are
+        # parsed one at a time, so several followed runs cannot add that up.
+        with _page_parses:
+            return read(schemas.load_json(raw), after=after, run_id=run_id)
 
     # --- One exchange ----------------------------------------------------------------------
 
@@ -523,6 +541,15 @@ class FleetClient:
             deadline = time.monotonic() + (TOTAL_S if total is None else total)
             resolved = addresses.resolve(self.address, own_port=self.own_port, deadline=deadline)
             self.last_address = resolved
+            if self.require_kind is not None and resolved.kind != self.require_kind:
+                raise FleetError(
+                    "fleet_address_changed",
+                    f"The machine's address now leads to {_KIND_WORDS[resolved.kind]}, not to "
+                    f"{_KIND_WORDS[self.require_kind]} as when you confirmed.",
+                    "Nothing more was sent. Abandon this send and look at what would be sent again.",
+                    status=409,
+                    detail={"kind": resolved.kind, "confirmed": self.require_kind},
+                )
             nonce = _new_nonce()
             sent_at = str(_wall_clock())
             if isinstance(body, _FileBody):
