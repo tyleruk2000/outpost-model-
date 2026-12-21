@@ -72,11 +72,17 @@ async def create_run(request: Request) -> dict:
     asking = controller(request)
     body = _check_run_body(await read_json(request))
     state = request.app.state
-    run_id = await run_in_threadpool(
-        received.admit, state.data_dir, state.worker, controller=asking, controller_name=body["controller_name"],
-        request_id=body["request_id"], name=body["name"], settings=body["settings"], data=body["data"],
-        threads=state.threads,
-    )
+    try:
+        run_id = await run_in_threadpool(
+            received.admit, state.data_dir, state.worker, controller=asking, controller_name=body["controller_name"],
+            request_id=body["request_id"], name=body["name"], settings=body["settings"], data=body["data"],
+            threads=state.threads,
+        )
+    except LabError as error:
+        # Every refusal leaves the machine in words that name nothing of it, also one
+        # raised by the store on the way (`run_unreadable` names the data folder).
+        plain = received.plain_error(error.code, error.message, error.hint, admitting=True)
+        raise LabError(plain["code"], plain["message"], plain["hint"], status=error.status) from None
     return await run_in_threadpool(_state, state, run_id)
 
 

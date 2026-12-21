@@ -682,3 +682,19 @@ def test_peer_auth_still_guards_the_run_routes(machine):
     assert peer_auth.find_operation(peer_run_routes.routes.operations, "GET",
                                     f"{PEER_PREFIX}runs/0a1b2c3d4e5f/metrics").answer_cap == \
         fleet_client.ANSWER_CAPS["metrics"]
+
+
+# ---------------------------------------------------------------- review of 21 December 2026
+
+
+def test_resend_of_an_unreadable_run_names_no_path(machine):
+    """A run's record the store cannot read raises `run_unreadable`, whose hint names the
+    data folder: a resend of its request id must relay only the code."""
+    run_id = _finished_sent_run(machine, _rid(90))
+    (machine.data_dir / "runs" / run_id / "status.json").write_text("{not json")
+    resend = machine.post_run(_rid(90))
+    assert resend.status_code >= 400
+    assert _code(resend) == "run_unreadable"
+    _assert_nothing_of_the_machine(machine, resend.content)
+    for answer in _every_read(machine, run_id, CONTROLLER):
+        _assert_nothing_of_the_machine(machine, answer.content)
