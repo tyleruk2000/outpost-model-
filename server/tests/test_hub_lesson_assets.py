@@ -673,3 +673,24 @@ def test_the_lab_rejoins_at_start(tmp_path, monkeypatch):
     monkeypatch.setattr(assets.HubAssets, "rejoin", lambda self: calls.append(self))
     with running_lab(tmp_path / "data") as lab:
         assert calls == [lab.app.state.hub_assets]
+
+
+def test_publishing_one_kind_leaves_the_other_kinds_work_alone(tmp_path, served):
+    """The picture and the model may publish at the same time: each clears only its own
+    left-over work folders, never the other's half-copied one."""
+    data = tmp_path / "data"
+    root = data / assets.COLLECTION
+    (root / ".stage-model-inprogress").mkdir(parents=True)
+    (root / ".stage-picture-leftover").mkdir()
+    downloads = _service(data)
+    hub = assets.HubAssets(data, downloads=lambda: downloads)
+    downloads.start_scheduler()
+    try:
+        hub.download("picture")
+        _finished(hub, "picture")
+        assert assets.files_state(data, "picture", hub) == "ready", hub.progress("picture")
+        assert (root / ".stage-model-inprogress").is_dir()
+        assert not (root / ".stage-picture-leftover").exists()
+    finally:
+        hub.close()
+        downloads.close()

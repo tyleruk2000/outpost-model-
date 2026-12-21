@@ -65,7 +65,10 @@ FILE_MODE = 0o444
 FOLDER_MODE = 0o500
 # How often the worker looks at its downloads while it waits for all of them.
 POLL_SECONDS = 0.2
-_WORK_PREFIXES = (".stage-", ".old-")
+def _work_prefixes(kind: FileKind) -> tuple[str, str]:
+    """A kind's own work folders: each kind clears only its own, so the picture and the
+    model can publish at the same time (each kind's lock keeps one publish per kind)."""
+    return (f".stage-{kind}-", f".old-{kind}-")
 KINDS: tuple[FileKind, ...] = ("model", "picture")
 
 
@@ -336,7 +339,7 @@ def _publish(data_dir: Path, kind: FileKind, handles: dict[str, CompletedFile], 
     files = _pinned(kind)
     with Folder.at(data_dir) as data, data.folder(COLLECTION, create=True) as root:
         for name in root.names():
-            if name.startswith(_WORK_PREFIXES):
+            if name.startswith(_work_prefixes(kind)):
                 _remove(root, name)  # left by a publish the lab's stopping cut short
         needed = sum(f.bytes for f in files)
         free = root.free_bytes()
@@ -345,7 +348,7 @@ def _publish(data_dir: Path, kind: FileKind, handles: dict[str, CompletedFile], 
 
             raise LabError("hub_disk_space", f"There is not room to keep the files: they need {gigabytes(needed)} and the disk "
                            f"has {gigabytes(free)} free.", "Free some space, then download again.", status=507)
-        stage = ".stage-" + uuid.uuid4().hex
+        stage = _work_prefixes(kind)[0] + uuid.uuid4().hex
         root.mkdir(stage)
         try:
             with root.folder(stage) as work:
@@ -384,7 +387,7 @@ def _publish(data_dir: Path, kind: FileKind, handles: dict[str, CompletedFile], 
             old = None
             if root.lstat(place) is not None:
                 # A changed copy is set aside first and removed once the new one is in place.
-                old = ".old-" + uuid.uuid4().hex
+                old = _work_prefixes(kind)[1] + uuid.uuid4().hex
                 _make_writable(root, place)
                 root.rename_exclusive(place, root, old)
             root.rename_exclusive(stage, root, place)
