@@ -11,11 +11,13 @@ import hashlib
 import http.server
 import io
 import json
+import shutil
 import subprocess
 import sys
 import threading
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import pyarrow
@@ -1360,3 +1362,16 @@ def test_managed_file_checksums_match_the_fetched_commit_and_path(lab, site, dow
     finally:
         if read_dataset(lab.data_dir, made["id"]).status == "building":
             lab.client.post(f"/api/datasets/{made['id']}/cancel")
+
+
+def test_the_committed_row_rule_dataset_reads_three_rows_a_record(lab):
+    # `fixtures/hub_row_groups_dataset/` is the 300-row `lab/stories` train split, made by
+    # this file's fixture Hub on 21 December 2026; the knowledge screen's browser test
+    # (e2e/knowledge-hub-rows.spec.ts) reads it.
+    fixture = Path(__file__).parent / "fixtures" / "hub_row_groups_dataset"
+    manifest = json.loads((fixture / "info.json").read_text(encoding="utf-8"))
+    shutil.copytree(fixture, lab.data_dir / "datasets" / manifest["id"])
+    snapshot = _knowledge(lab, manifest["id"])
+    assert snapshot.row_groups.rows_per_record == 3 and len(snapshot.records) == 100
+    assert [(record.split, record.rows.first, record.rows.count) for record in snapshot.records[89:91]] == [
+        ("train", 268, 3), ("val", 271, 3)]
