@@ -50,11 +50,10 @@ What a dataset is made from: folders, uploads, pasted text, the built-in sample,
 pages, public texts and Hugging Face Hub datasets (`server/modellab/datasets/sources.py`);
 a file over 50 MB comes through a download ([large datasets](#large-datasets)).
 Each is read into text (`extract.py`: HTML without its markup, PDF from its text layer).
-A file, a page or a download is one *document*. A Hugging Face Hub split is kept as one
-document too: its rows are joined into one text, as the lab has always taken them, so
-its validation part is the last tenth of that text, and which row a passage came from is
-not kept. Splitting it row by row would change which text is held back for validation,
-and so every result already measured on such a dataset.
+A file, a page or a download is one *document*. Each row taken from a Hugging Face Hub
+split is a document of its own, and its rows are held back for validation whole
+([the row rule](#the-row-rule-for-hub-splits)). A dataset made before 20 December 2026
+kept the whole Hub split as one document, and keeps it so.
 Every source is recorded in the manifest with where it came from: the address and when it
 was fetched, the licence of a public text, the Hub dataset's commit and the rows taken.
 
@@ -278,18 +277,79 @@ A split larger than about 64 MB of text is written as several files
 | `text` | the passage, with the blank line that ended it |
 | `source` | which of the dataset's sources it came from (an index into `sources`) |
 | `doc` | the file, page or Hub split it came from (as listed in `files`) |
-| `doc_index` | that document's place in `files` |
+| `doc_index` | that document's place among the split's documents, from 0: its place in `files`, except where one entry of `files` holds several documents (a Hub split's rows, or an import's kept rows) |
 | `position` | where the passage starts in its document, in characters |
 | `chars` | its length |
 
 The split is fixed when the dataset is made, and recorded: the last 10% of each document,
 by characters, goes to validation, so validation text comes from the same documents as
 training text but from passages the model never trains on. The rule takes nothing at
-random, so its seed is recorded as none.
+random, so its seed is recorded as none. A Hugging Face Hub split is the exception: its
+rows are documents, held back whole ([the row rule](#the-row-rule-for-hub-splits)).
 
 Put back together (each document's rows end to end, documents joined by a blank line),
 the records give exactly the text a run trains on. A very short document whose
 validation part is empty is still one empty row, so the joins come back too.
+
+### The row rule for Hub splits
+
+From 20 December 2026 a dataset that reads a Hugging Face Hub split keeps each row taken
+as a document of its own (`hub.gather` saves them as JSON lines, one row a line, in the
+dataset's `sources/`), and holds back whole rows (`records.RowSplit`):
+
+- The rows stay in the split's order (the order of its Parquet files, and of the rows in
+  each), and the rule takes nothing at random: the same rows always split the same way.
+- The cut is worked as for any document, from the rows' own characters (not the blank
+  lines between them): it starts the last tenth, `chars - int(chars * 0.1)`. It then
+  moves to the row boundary nearest it; on a tie, to the earlier one. The rows after it
+  go to validation.
+- With two rows or more, the first row always trains and the last is always held back,
+  however long they are. A split of one row trains on it and holds nothing of it back;
+  its validation part is then one empty row, as a very short document's is.
+- A row whose chosen columns are empty was never taken (`empty_rows` in the source's
+  record). With columns chosen, each row's columns are one passage, a line break between
+  them, as before. With cleaning steps, each row is cleaned on its own (the duplicate
+  steps still remember passages across rows), and a row that cleaning empties is
+  dropped before the cut is worked out.
+- Rows are joined by a blank line, the boundary between any two documents, so the
+  **Between rows** choice of earlier versions is gone: a request that asks for another
+  separator (`join`) is refused, and a failed dataset that asked for one says why it
+  cannot be retried. The text limit counts that blank line between rows, as it did.
+- The dataset's `split_rule` adds the rule in words and `hub_unit: "row"`; its `files`
+  entry for the Hub split records `stored_documents`, the rows in each split, and
+  `source_chars`. A dataset without a Hub split records exactly the rule it always did,
+  so its fingerprint is what it always was.
+
+For example, the 20 rows `V0\nValid 0.` to `V19\nValid 19.` hold 240 characters; the
+last tenth starts at 216, inside row 18 (characters 214 to 227), whose start is nearer,
+so rows 18 and 19 are held back and rows 0 to 17 train
+(`test_rows_are_documents_and_the_last_rows_are_held_back_whole` in
+`server/tests/test_hub.py`).
+
+**Measured.** On a synthetic Hub split on the development machine (an Apple arm64 Mac,
+20 December 2026; `pyarrow` decoding in one process and the reader in another, outside
+the build's child limits), 2,000,000 rows of about 250 characters (505 MB of text)
+decoded from Parquet to JSON lines in 8.1 seconds and were read into records in 90.9
+seconds with a peak of 259 MB resident; 5,000,000 rows of about 50 characters (263 MB)
+took 10.2 and 62.8 seconds, peak 268 MB. The same texts read as one document, as a Hub
+split was read before, took 108.6 and 67.4 seconds, peaks 341 and 420 MB. The reader's
+peak hardly grew with the number of rows (210 MB for 200,000 rows of about 250
+characters): it holds one row, and the records of about a million characters before they
+are written. Both times are well within the build's limit (two minutes for the first
+100 MB, a second a megabyte after: 525 and 283 seconds here).
+
+**What changed, and what did not (no migration).** Nothing is migrated or rebuilt. A
+dataset made before kept each Hub split as one document, and held back the last tenth of
+its text, which can start partway through a row. Its manifest has no `hub_unit`, so it
+reads as that rule; its records, split, fingerprint, and every run, result and comparison
+measured on it stay exactly as they are, and the dataset's page labels it (**Hub split
+as one document**). Its validation scores are not comparable with those of a dataset
+made from the same Hub split with the row rule: the two hold back different text. To get
+the row rule for a Hub split, make the dataset again; the new dataset has a new
+fingerprint, and the old results stay with the old dataset.
+`server/tests/test_hub_split_identity.py` keeps a dataset made before the change
+(`server/tests/fixtures/hub_one_document_dataset/`) and checks that its identity and
+split read back unchanged.
 
 ### The manifest
 
@@ -301,7 +361,7 @@ preview and statistics, it holds:
 | `format_version` | 2 for records; 1 for a dataset kept as text files (below) |
 | `data_files` | each file's `path`, `split`, `rows`, `bytes` and `sha256` |
 | `splits` | for `train` and `validation`: `rows`, `chars` and `text_sha256`, the hash of the split's text |
-| `split_rule` | the rule in words, `validation_fraction`, `unit` ("document") and `seed` (none) |
+| `split_rule` | the rule in words, `validation_fraction`, `unit` ("document") and `seed` (none); `hub_unit` ("row") when a Hub split's rows were held back whole ([the row rule](#the-row-rule-for-hub-splits)) |
 | `cleaning` | the funnel: `steps` (as above), `passages_in`, `passages_out` |
 | `build_report` | observations saved for the latest preparation attempt, when available |
 | `fingerprint` | a SHA-256 over the dataset's content: each split's `text_sha256`, the cleaning steps and the split rule. It changes when one character of the text does, and not when the same text is written again (every Parquet file names the `pyarrow` version that wrote it) or kept as text files instead of records; the files' own hashes, in `data_files`, check the files |

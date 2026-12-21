@@ -634,8 +634,6 @@ Server entry for every setting here: `POST /api/datasets` `server/modellab/datas
 | Split (Hub) | select | `features/datasets/HubSource.tsx:130` | as above; sent as `split` | first split of the configuration | Hub's list | N | – | N | Y | Y·g✓ | – | n21, n22 |
 | Columns (Hub) | checkbox per column | `features/datasets/HubChoice.tsx:55` | `columns`, joined one per line `hub_rows.py:89` | first usable text column (`HubChoice.tsx:13`) | 1–20, client `:56`, server `sources.py:196` | Y | P | N | Y | Y·g✗ | – | |
 | Text limit (bytes) | number | `features/datasets/HubChoice.tsx:77` | `max_bytes`: stop taking rows `hub.py:874`, `hub.py:897` | min(50 MB, dataset cap) `HubChoice.tsx:14`; server 50 MB `sources.py:197` | 1–cap client `:25`, server `sources.py:206` | Y | P | N | Y | N·g✗ | – | n23 |
-| Between rows | select | `features/datasets/HubChoice.tsx:83` | `join` between rows `hub.py:874` | Blank line (`HubChoice.tsx:17`, `sources.py:198`) | blank line, new line, space, custom | N | N | N | P | N·g✗ | – | n24 |
-| Row separator | textarea | `features/datasets/HubChoice.tsx:89` | custom `join` | empty | ≤100 (client and `sources.py:198`) | P | N | – | Y | N·g✗ | – | n24 |
 | Download limit (bytes) | number | `features/datasets/HubChoice.tsx:96` | `confirmed_bytes` ceiling `hub.py:788`–`796`; refused below first file `hub.py:716` | min(split's download, cap) `HubChoice.tsx:15` | first file size–split download, client `:26`; server ≥1 `sources.py:199` | Y | P | N | Y | N·g✗ | P | n23 |
 | Allow the lab to download up to N bytes | checkbox | `features/datasets/HubChoice.tsx:101` | client gate for sending `confirmed_bytes` (`HubChoice.tsx:28`, `:34`) | off | — | Y | – | – | Y | – | P | |
 
@@ -663,7 +661,7 @@ Notes:
 - n21: H8 inside the label `HubSource.tsx:86` (search sends words to Hugging Face; opening a result asks the Hub). Changing Configuration or Split also contacts the Hub (`HubSource.tsx:126`, `:130`); not stated beside them. "Hugging Face Hub" has no glossary entry.
 - n22: A Hub "split" (train/test on the Hub) is not the lab's training/validation split; the lab splits the chosen rows again (`store.py:129`). Nothing says so; the shared word invites confusion.
 - n23: H8 inside the label `HubChoice.tsx:79`, `:93`, `:99`, disk line `:104`–`106` (free space after planned writes, reserve): f P for the download limit.
-- n24: Label only. The rows' separator becomes text the model trains on; not stated.
+- n24: (Between rows and Row separator, removed 20 December 2026: each Hub row is a document of its own, separated by a blank line; `docs/data-pipeline.md`, "The row rule for Hub splits".)
 
 ### Buttons that act
 | Button | Where | What it does in the code (file:line) | Says what it will do | Says if undoable | Connects out? / stated | Notes |
