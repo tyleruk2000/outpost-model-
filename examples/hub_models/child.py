@@ -21,6 +21,7 @@ its parent process changes (the lab has gone), checked every second.
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 import threading
@@ -58,7 +59,7 @@ def _read_request() -> dict:
     if not isinstance(phrases, list) or not all(isinstance(p, str) for p in phrases):
         raise ValueError("phrases")
     seconds = request["deadline_seconds"]
-    if isinstance(seconds, bool) or not isinstance(seconds, int | float) or not seconds > 0:
+    if isinstance(seconds, bool) or not isinstance(seconds, int | float) or not 0 < seconds < math.inf:
         raise ValueError("deadline")
     return request
 

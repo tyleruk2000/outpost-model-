@@ -172,6 +172,20 @@ def test_child_refuses_an_unknown_request(tiny_model, tmp_path):
     assert completed.returncode != 0 and completed.stdout == b""
 
 
+@pytest.mark.parametrize("deadline", ["Infinity", "1e999", "0", "-1", "true"])
+def test_child_refuses_a_deadline_that_is_not_a_finite_positive_number(tiny_model, tmp_path, deadline):
+    # Python's JSON reader accepts Infinity and turns 1e999 into infinity; a child with an
+    # endless deadline would never end itself, so the request is refused before any load.
+    job = _job(tmp_path)
+    request = json.dumps(_request(tiny_model, picture(tmp_path / "p.png"), job, deadline=1))
+    request = request.replace('"deadline_seconds": 1', f'"deadline_seconds": {deadline}')
+    completed = subprocess.run([sys.executable, "-I", "-B", str(CHILD)], cwd=job,
+                               input=(request + "\n").encode(), capture_output=True,
+                               env=_environment(job), timeout=120)
+    assert completed.returncode != 0 and completed.stdout == b""
+    assert not (job / "output" / "maps.f32").exists()
+
+
 def _gone(pid: int, within: float) -> bool:
     end = time.monotonic() + within
     while time.monotonic() < end:
