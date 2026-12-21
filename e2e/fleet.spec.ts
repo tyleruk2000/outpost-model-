@@ -165,34 +165,40 @@ test.afterAll(async () => {
   for (const address of added) await forgetMachinesAt(test.info().project.use.baseURL!, address);
 });
 
-test("the helper refuses the owner's ports, and no machine outlives a spec process killed outright", async () => {
+test("the helper refuses the owner's ports, and no machine outlives a spec process killed outright or ended early", async () => {
   test.setTimeout(150_000);
   await expect(machinePort(8321)).rejects.toThrow(/owner's own lab/);
   await expect(machinePort("8399")).rejects.toThrow(/owner's own lab/);
   await expect(startMachineLab({ port: 8321 })).rejects.toThrow(/owner's own lab/);
 
-  // A process that starts a fake machine and a machine lab, prints what it started, and is
-  // then killed with SIGKILL: no afterAll, no exit handler. Both must still go.
+  // A process that starts a fake machine and a machine lab, prints what it started, and
+  // then ends: killed with SIGKILL (no afterAll, no exit handler), or exiting without
+  // stopping them (as Playwright ends a worker after a test times out, without its
+  // `finally`). Either way both machines, their process groups, ports and folders go.
   const helper = fileURLToPath(new URL("./fleet-processes.mjs", import.meta.url));
-  const script = `
-    const { startFakeMachine, startMachineLab } = await import(${JSON.stringify(helper)});
-    const fake = await startFakeMachine();
-    const lab = await startMachineLab();
-    console.log(JSON.stringify({ pids: [...fake.pids(), ...lab.pids()], groups: [fake.pids()[0], lab.pids()[0]],
-      folders: [fake.folder, lab.folder], ports: [fake.port, lab.port] }));
-    await new Promise(() => {});`;
-  const child = spawn(process.execPath, ["--input-type=module", "-e", script], { stdio: ["ignore", "pipe", "inherit"] });
-  let printed = "";
-  child.stdout.on("data", chunk => { printed += chunk.toString(); });
-  await expect.poll(() => printed.includes("\n"), { timeout: 90_000 }).toBe(true);
-  const started: { pids: number[]; groups: number[]; folders: string[]; ports: number[] } = JSON.parse(printed);
-  expect(started.pids.length).toBeGreaterThanOrEqual(3);
-  for (const port of started.ports) expect(await fetch(`http://127.0.0.1:${port}/`).then(() => true, () => false)).toBe(true);
-  child.kill("SIGKILL");
-  await expect.poll(() => started.pids.filter(processAlive), { timeout: 40_000 }).toEqual([]);
-  expect(started.groups.filter(groupAlive)).toEqual([]);
-  await expect.poll(() => started.folders.filter(folder => existsSync(folder)), { timeout: 10_000 }).toEqual([]);
-  for (const port of started.ports) expect(await fetch(`http://127.0.0.1:${port}/`).then(() => true, () => false)).toBe(false);
+  for (const ending of ["SIGKILL", "exit"] as const) {
+    const script = `
+      const { startFakeMachine, startMachineLab } = await import(${JSON.stringify(helper)});
+      const fake = await startFakeMachine();
+      const lab = await startMachineLab();
+      console.log(JSON.stringify({ pids: [...fake.pids(), ...lab.pids()], groups: [fake.pids()[0], lab.pids()[0]],
+        folders: [fake.folder, lab.folder], ports: [fake.port, lab.port] }));
+      process.stdin.once("data", () => process.exit(1));
+      await new Promise(() => {});`;
+    const child = spawn(process.execPath, ["--input-type=module", "-e", script], { stdio: ["pipe", "pipe", "inherit"] });
+    let printed = "";
+    child.stdout.on("data", chunk => { printed += chunk.toString(); });
+    await expect.poll(() => printed.includes("\n"), { timeout: 90_000 }).toBe(true);
+    const started: { pids: number[]; groups: number[]; folders: string[]; ports: number[] } = JSON.parse(printed);
+    expect(started.pids.length).toBeGreaterThanOrEqual(3);
+    for (const port of started.ports) expect(await fetch(`http://127.0.0.1:${port}/`).then(() => true, () => false)).toBe(true);
+    if (ending === "SIGKILL") child.kill("SIGKILL");
+    else child.stdin.write("end\n");
+    await expect.poll(() => started.pids.filter(processAlive), { timeout: 40_000 }).toEqual([]);
+    expect(started.groups.filter(groupAlive)).toEqual([]);
+    await expect.poll(() => started.folders.filter(folder => existsSync(folder)), { timeout: 10_000 }).toEqual([]);
+    for (const port of started.ports) expect(await fetch(`http://127.0.0.1:${port}/`).then(() => true, () => false)).toBe(false);
+  }
 });
 
 test("Machines shows a hostile or broken fake machine's every state in true words, at 390 and 1440 px", async ({ page, request }) => {

@@ -37,11 +37,16 @@ const watchdog = fileURLToPath(new URL("./fleet-watchdog.mjs", import.meta.url))
 
 /** Every process group started here and not yet stopped, by its leader's pid. */
 const running = new Map();
+/** Every folder made here and not yet removed (a stopped machine lab keeps its own). */
+const folders = new Set();
 
 // The last resort when the spec's process exits normally or on an error: no waiting is
-// possible here, so each group is killed outright.
+// possible here, so each group is killed outright and its folder removed here (a process
+// killed outright cannot remove it). Playwright ends a worker this way after a test times
+// out, without running the test's `finally`.
 process.on("exit", () => {
   for (const pid of running.keys()) signalGroup(pid, "SIGKILL");
+  for (const folder of folders) rmSync(folder, { recursive: true, force: true });
 });
 
 function signalGroup(pid, signal) {
@@ -125,6 +130,7 @@ function newFolder(kind) {
   if (dirname(folder) !== realpathSync(tmpdir()) || !basename(folder).startsWith(`modellab-e2e-${kind}-`)) {
     throw new Error("Not a temporary folder made for a fleet spec.");
   }
+  folders.add(folder);
   return folder;
 }
 
@@ -180,6 +186,7 @@ export async function startMachineLab({ port: wanted } = {}) {
       await stop();
     } finally {
       rmSync(folder, { recursive: true, force: true });
+      folders.delete(folder);
       if (child) running.delete(child.pid);
     }
   }
@@ -236,6 +243,7 @@ export async function startFakeMachine() {
       await stopGroup(child);
     } finally {
       rmSync(folder, { recursive: true, force: true });
+      folders.delete(folder);
       running.delete(child.pid);
     }
   }
