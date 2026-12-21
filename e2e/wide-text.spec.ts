@@ -829,6 +829,8 @@ test("keeps courses 2 and 3: live views, a hint, feedback, sources, an agent's c
   await page.goto(`${LEARNS}/fine-tuning-and-adapters?step=4`);
   await expect(main.getByText(/outputs × \d+ inputs$/)).toBeVisible();
   await main.getByRole("textbox", { name: "Your answer", exact: true }).fill("1");
+  // The answer is worked out from the lab's own run; Enter does nothing until it has arrived.
+  await expect(main.getByRole("button", { name: "Check", exact: true })).toBeEnabled();
   await main.getByRole("textbox", { name: "Your answer", exact: true }).press("Enter");
   await expect(main.getByRole("group", { name: "Not quite: 1 is too low" })).toBeVisible();
   await check("course 2: an adapter's change to one real layer");
