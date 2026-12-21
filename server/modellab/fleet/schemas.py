@@ -50,9 +50,11 @@ CODE = re.compile(r"[a-z_]{1,64}")
 LOCAL_ID = protocol.RUN_ID
 """Run, dataset and tokeniser ids on a machine: 12 lowercase hex."""
 ROW_TYPE = re.compile(r"run\.[a-z_]{1,32}")
-ROW_KEY = re.compile(r"[A-Za-z0-9_.:\- ]{1,128}")
-"""A key in a row: the lab's own keys hold spaces (`layer_grad_norms` names "block 1"
-and "final layer norm"), never another white space or a control character."""
+ROW_KEY = re.compile(r"(?=.{1,128}\Z)[A-Za-z0-9_.:\-]+(?: [A-Za-z0-9_.:\-]+)*")
+"""A key in a row: the lab's own keys hold single spaces between words (`layer_grad_norms`
+names "block 1" and "final layer norm"); never a space at either end or two together, so
+one key cannot pass for another ("loss " for "loss"), and never another white space or a
+control character."""
 _PROTOTYPE_KEYS = frozenset({"__proto__", "constructor", "prototype"})
 RUN_STATUSES = frozenset({"queued", "running", "paused", "stopped", "finished", "failed", "interrupted"})
 DATASET_STATUSES = frozenset({"building", "ready", "failed", "refused"})
