@@ -66,10 +66,12 @@ and the words in bold are the labels on the screens.
    id** with the "Fleet key short id" line in the second terminal: they must match.
 5. Open the finished run's page in Runs and choose **Run these settings on another
    machine**. Under **Choose a machine**, choose Desk, then **See what would be sent**. The control
-   lab asks the machine which of the run's data it already holds, and lists under **What
+   lab asks the machine which of the run's data it already holds, by sending the SHA-256
+   hashes of the text and the tokeniser, and lists under **What
    would be sent** everything that would leave this computer: the dataset "Sample" (35 kB,
    75 passages, one document, `sample.txt`, not private), the character tokeniser (57
-   tokens, 542 bytes) and the run with every setting (526 bytes). Nothing has left yet.
+   tokens, 542 bytes) and the run with every setting (526 bytes). Only those hashes have
+   left; the run and its data have not.
 6. Under **Your choices for this send**, leave **Device** at auto, tick **Send the data
    listed above to Desk**, and choose **Send a copy of the data and the run**. The page
    then takes one step every 2 seconds while it is open and in view: **Sending the

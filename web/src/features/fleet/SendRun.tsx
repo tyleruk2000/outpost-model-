@@ -304,7 +304,10 @@ function SendPreview({ send, onClose, onConfirmed, onLookAgain }: {
   return (
     <section className="fleet-send__preview" aria-labelledby={`${ids}-title`}>
       <h3 id={`${ids}-title`} ref={heading} tabIndex={-1}>What would leave this computer, and where it would go</h3>
-      <p>Nothing has left yet. This lab asked {machineName} only which of this run's data it already holds.</p>
+      <p>
+        The run and its data have not left. To ask {machineName} which of this run's data it already holds, this lab
+        sent it the SHA-256 hashes of the text and the tokeniser: fingerprints that identify them without containing them.
+      </p>
 
       <dl className="fleet-card__facts">
         <Fact name="To">{machineName}</Fact>
@@ -607,8 +610,9 @@ function ChooseMachine({ machine, onChoose, onPreview, phase }: {
     </fieldset>
     <ControlHelp {...help.help} />
     <p className="fleet-card__hint">
-      See what would be sent asks the machine which of this run's data it already holds, and makes the dataset's export
-      here if it needs it. Nothing of the run or its data leaves until you send it on the next screen.
+      See what would be sent asks the machine which of this run's data it already holds, by sending it the SHA-256
+      hashes of the text and the tokeniser (fingerprints that identify them without containing them), and makes the
+      dataset's export here if it needs it. The run and its data leave only when you send them on the next screen.
     </p>
     <div className="fleet-card__actions">
       <Explained action="fleet.send.preview">
