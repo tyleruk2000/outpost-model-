@@ -33,6 +33,22 @@ def test_every_route_is_covered(lab, path):
     assert response.json()["error"]["code"] == "bad_host"
 
 
+@pytest.mark.parametrize("path", ["/api/fleet/peer/v1/status", "/api/fleet/peer/v1/hello"])
+def test_every_machine_api_route_is_covered(tmp_path, monkeypatch, path):
+    """With fleet access on, the machine API is behind the Host check too (lab-166)."""
+    from fastapi.testclient import TestClient
+
+    from conftest import TEST_HOSTS
+    from modellab.app import create_app
+
+    monkeypatch.setenv("MODELLAB_FLEET_PEER", "1")
+    data = tmp_path / "data"
+    data.mkdir(mode=0o700)
+    with TestClient(create_app(data, allowed_hosts=TEST_HOSTS)) as client:
+        response = client.get(path, headers={"Host": "evil.example:8321"})
+        assert (response.status_code, response.json()["error"]["code"]) == (400, "bad_host")
+
+
 @pytest.mark.parametrize("origin", ["http://evil.example:8321", "http://evil.example", "null", "file://", "http://127.0.0.1.evil.example"])
 def test_a_foreign_origin_is_refused(lab, origin):
     response = lab.client.post("/api/datasets", json={"name": "Sample"}, headers={"Origin": origin})

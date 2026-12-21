@@ -390,10 +390,16 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.reset_gate = reset_data.ResetGate()
     app.add_middleware(reset_data.ResetMiddleware, gate=app.state.reset_gate)
     if network.enabled:
-        app.add_middleware(access.AccessMiddleware, access=app.state.access, binding=binding)
+        app.add_middleware(access.AccessMiddleware, access=app.state.access, binding=binding,
+                           fleet_peer=app.state.fleet is not None)
         app.include_router(access.signin_router)
         app.include_router(openai_routes.settings_router)
     app.include_router(access.router)
+    if app.state.fleet is not None:
+        # Between the Host and origin checks (outside) and the access check (inside):
+        # the machine API is signed with the fleet key, never the browser's token.
+        from modellab.fleet import peer_mount
+        peer_mount.add_peer_middleware(app, app.state.fleet)
     # Outermost, so it covers every route: the API, the event stream and the web app's files.
     app.add_middleware(TrustedHostMiddleware, allowed=network.hosts if allowed_hosts is None else allowed_hosts)
     # Around the whole stack, so refusals and the server's own unexpected-error replies
@@ -429,6 +435,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
 
     # Every router is registered here.
     app.include_router(system_router)
+    if app.state.fleet is not None:
+        peer_mount.include_peer_routes(app)
     app.include_router(ngram_routes.router)
     app.include_router(classic_routes.router)
     app.include_router(model_tree_routes.router)

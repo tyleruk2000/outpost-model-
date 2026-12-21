@@ -18,6 +18,7 @@ from starlette.requests import HTTPConnection
 
 from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
+from modellab.fleet.protocol import IDENTITY, PEER_PREFIX
 from modellab.hosts import refuse
 from modellab.path_policy import verify
 
@@ -151,13 +152,25 @@ class Access:
         return DELAY_SECONDS
 
 
+def _fleet_verified(scope):
+    """Whether FleetPeerMiddleware verified this request (it sets the controller id)."""
+    controller = (scope.get("state") or {}).get("fleet_controller")
+    return type(controller) is str and IDENTITY.fullmatch(controller) is not None
+
+
 class AccessMiddleware:
     """Authenticate API namespaces before any route or reset operation runs."""
 
-    def __init__(self, app, access, binding):
+    def __init__(self, app, access, binding, fleet_peer=False):
         self.app, self.access, self.binding = app, access, binding
+        self.fleet_peer = fleet_peer
 
     def authenticated(self, scope, peer, path):
+        if self.fleet_peer and path.startswith(PEER_PREFIX) and _fleet_verified(scope):
+            # Signed with the fleet key and verified by FleetPeerMiddleware, which refuses
+            # every unsigned request under the machine API's prefix. Only the browser
+            # credential is skipped: the data folder check below still runs.
+            return True
         if self.access is None or loopback(peer) or (path == "/api/access" and scope.get("method") == "POST"):
             return True  # the exchange checks the submitted token in its own handler
         headers = Headers(scope=scope)
