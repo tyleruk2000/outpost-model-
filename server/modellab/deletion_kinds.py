@@ -1093,3 +1093,7 @@ from modellab import deletion_model_kinds  # noqa: E402,F401
 
 # ---------------------------------------------------------------- Outpost chat case sets and comparisons, knowledge evidence
 from modellab import deletion_evidence_kinds  # noqa: E402,F401
+
+
+# ---------------------------------------------------------------- machines added to this control lab
+from modellab import deletion_fleet_kinds  # noqa: E402,F401

@@ -100,6 +100,14 @@ def test_hello_works_in_network_mode_with_the_token_on(env, tmp_path):
     assert hello.machine == app.state.fleet.machine
 
 
+def test_system_names_this_machine_and_its_short_key_id_never_the_key(machine):
+    app, client = machine
+    answer = client.get("/api/system")
+    peer = app.state.fleet
+    assert answer.json()["fleet"] == {"peer": True, "machine": peer.machine, "short_key_id": peer.short_key_id}
+    assert peer.key not in answer.text
+
+
 # --- Each refusal a person can cause ------------------------------------------------------
 
 
