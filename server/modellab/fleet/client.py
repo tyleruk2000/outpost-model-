@@ -85,6 +85,9 @@ MAX_TOKENISER_BYTES = 8 * MIB
 NAME_LIMIT = 80
 
 _slots = threading.BoundedSemaphore(MAX_CONCURRENT)
+PAGE_PARSES = 1
+"""Pages of rows parsed at once (`_page`)."""
+_page_parses = threading.BoundedSemaphore(PAGE_PARSES)
 _SIGNED_ANSWER_HEADERS = (protocol.H_MACHINE, protocol.H_BODY, protocol.H_SIGNATURE)
 _DECIMAL = re.compile(r"[0-9]{1,20}")
 _NO_ROUTE = {errno.EHOSTUNREACH, errno.ENETUNREACH, errno.ENETDOWN, getattr(errno, "EHOSTDOWN", errno.EHOSTUNREACH)}
@@ -501,7 +504,11 @@ class FleetClient:
         if type(after) is not int or not 0 <= after <= schemas.MAX_INT:
             raise ValueError("after must be a whole number of at least 0")
         _, raw = self._exchange("GET", f"runs/{run_id}/{which}", query=f"after={after}", cap=ANSWER_CAPS[which])
-        return read(schemas.load_json(raw), after=after, run_id=run_id)
+        # A signed page of 4 MiB can take about 200 MB to parse (measured in the task 7
+        # review), and the exchange's place is given back before parsing: pages are
+        # parsed one at a time, so several followed runs cannot add that up.
+        with _page_parses:
+            return read(schemas.load_json(raw), after=after, run_id=run_id)
 
     # --- One exchange ----------------------------------------------------------------------
 

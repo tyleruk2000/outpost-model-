@@ -442,6 +442,10 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     # No fleet upload outlives the lab that announced it: its staging goes (fleet/incoming/).
     from modellab.fleet.peer_receive import clear_incoming
     clear_incoming(data_dir)
+    # Nor does an export a control lab made to send (fleet/outbox/); a send that still
+    # needs it makes it again. Nothing is sent or asked at start-up.
+    from modellab.fleet.send import clear_outbox
+    clear_outbox(data_dir)
     # The tasks list keeps up with the progress events of the lab's background work.
     app.state.tasks = tasks.TaskBoard(data_dir, app.state.worker, app.state.recorder, app.state.knowledge, app.state.gpt2_jobs)
     app.state.tasks.qwen_preparation = app.state.qwen_preparation
