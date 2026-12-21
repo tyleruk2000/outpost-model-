@@ -78,7 +78,7 @@ def authored_tokeniser():
     from transformers import PreTrainedTokenizerFast
     alphabet=sorted(pre_tokenizers.ByteLevel.alphabet())
     vocab={piece:i for i,piece in enumerate(alphabet)}; merges=[]
-    # All merged pieces must be reachable from ordinary literal text, not
+    # All merged tokens must be reachable from ordinary literal text, not
     # merely concatenations of byte symbols that cannot occur in valid UTF-8.
     letters='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
     for left in letters:

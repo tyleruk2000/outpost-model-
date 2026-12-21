@@ -3,7 +3,7 @@
  * llama.cpp checkout (see reference.py). It answers line commands on stdin:
  *
  *   T <hex utf-8 text>          -> "T <id> <id> ..."  tokenise, special tokens parsed, nothing added
- *   P <id>                      -> "P <hex piece>"    the token's text, special tokens shown
+ *   P <id>                      -> "P <hex text>"     the token's text, special tokens shown
  *   L <out path> <id> <id> ...  -> "L <n_tokens> <n_vocab>" and writes every position's
  *                                  logits to <out path> as little-endian float32 (T x V)
  *
@@ -72,7 +72,7 @@ int main(int argc, char **argv) {
         } else if (line[0] == 'P' && line[1] == ' ') {
             char piece[512];
             int k = llama_token_to_piece(vocab, atoi(line + 2), piece, sizeof piece, 0, true);
-            if (k < 0) { printf("E piece too long\n"); fflush(stdout); continue; }
+            if (k < 0) { printf("E token text too long\n"); fflush(stdout); continue; }
             printf("P "); hex_out(piece, (size_t)k); printf("\n");
         } else if (line[0] == 'L' && line[1] == ' ') {
             char path[4096];
