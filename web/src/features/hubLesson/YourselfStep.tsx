@@ -14,14 +14,11 @@ import { Link } from "react-router";
 import { Explained } from "../../components/ControlHelp";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { LearningFlow } from "../../components/LearningFlow";
-import reproduce from "../../../../examples/hub_models/reproduce.json";
 import expectedTable from "./fixtures/expected-table.txt?raw";
 import { stepPath } from "./HubSteps";
+import { stepCommands } from "./commands";
 import { MEASURED, MEASUREMENT_FILE, REPRODUCED } from "./measured";
 import { CLIPSEG, type HubLessonStatus } from "./types";
-
-/** Characters a double-quoted shell word does not keep as they are (`!` is history in an interactive shell). */
-const UNQUOTABLE = /["$`\\!\n]/;
 
 const toStep = (id: "card" | "run", text: string) => <Link to={stepPath(id)} state={{ focusStep: true }}>{text}</Link>;
 
@@ -31,7 +28,7 @@ type Copied = "idle" | "copied" | "failed";
 function Command({ number, heading, command, note, children }: {
   number: number;
   heading: string;
-  /** The text to show and copy; null when it cannot be written safely for this computer. */
+  /** The text to show and copy. */
   command: string;
   note?: ReactNode;
   children: ReactNode;
@@ -125,18 +122,7 @@ export function YourselfStep({ status }: { status: HubLessonStatus }) {
   const nextId = useId();
   // In the container the folders are the container's own, of no use outside it.
   const fill = !status.downloads_off;
-  const paths = { model: status.paths.model_folder, image: status.paths.example_picture };
-  const unquotable = (path: string) => fill && UNQUOTABLE.test(path);
-  const fillCommand = (command: string) => {
-    let text = command;
-    for (const [name, path] of Object.entries(paths)) {
-      if (fill && !UNQUOTABLE.test(path)) text = text.replace(`{${name}}`, path);
-    }
-    return text;
-  };
-  const [cdTool, sync, run] = reproduce.commands.map(fillCommand) as [string, string, string];
-  const bad = Object.entries(paths).filter(([, path]) => unquotable(path)).map(([name]) => name);
-  const labFolder = fill && !UNQUOTABLE.test(status.paths.lab_folder) ? status.paths.lab_folder : null;
+  const { cdLab, cdTool, sync, run, unfilled: bad } = stepCommands(status.paths, fill);
 
   return <div className="hub-yourself">
     <p className="hub-prose">
@@ -158,7 +144,7 @@ export function YourselfStep({ status }: { status: HubLessonStatus }) {
         window. Paste one command, press Return, and wait for the prompt to come back before the next. Each has a Copy button.
       </p>
       <Command number={1} heading="Go to the lab’s folder"
-        command={labFolder ? `cd "${labFolder}"` : "cd <the lab’s folder>"}>
+        command={cdLab ?? "cd <the lab’s folder>"}>
         <p>
           <code>cd</code> (change directory) moves Terminal into a folder. The commands from the lesson’s file start from the lab’s
           folder, the one holding <code>server</code>, <code>web</code> and <code>examples</code>. The double quotes keep a path with
