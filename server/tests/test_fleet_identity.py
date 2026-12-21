@@ -469,3 +469,19 @@ def test_a_bad_key_file_stops_start_up_with_its_message_and_no_key(plain_env, tm
     assert stopped.value.code == 2
     out = capsys.readouterr()
     assert "fleet-key" in out.err and secret not in out.err and secret not in out.out
+
+
+def test_start_up_quotes_the_key_path_so_the_command_can_be_pasted(plain_env, tmp_path, capsys):
+    """A data folder whose path has a space (\"My lab\") or a quote: the printed command
+    must still name the one file when pasted into a shell."""
+    import shlex
+    import subprocess
+
+    plain_env.setenv("MODELLAB_FLEET_PEER", "1")
+    data = tmp_path / "My lab's data"
+    out = _start(plain_env, capsys, data)
+    line = next(line for line in out.out.splitlines() if "Read it with:" in line)
+    command = line.split("Read it with:", 1)[1].strip()
+    assert shlex.split(command) == ["cat", str(data.resolve() / KEY_FILE)]
+    shown = subprocess.run(["/bin/sh", "-c", command], capture_output=True, text=True, check=True).stdout
+    assert shown == (data / KEY_FILE).read_text()
