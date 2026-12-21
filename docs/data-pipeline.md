@@ -327,7 +327,8 @@ dataset's `sources/`), and holds back whole rows (`records.RowSplit`):
   records the rule for kept imported rows (`stored_split_rows`), as for any export whose
   rows are kept, so the imported dataset has the same split text but a new fingerprint.
 - Some features read a row-rule dataset differently. A knowledge source reads at most
-  128 documents, so it refuses a Hub split of more than about 128 rows and says why.
+  128 records, so it reads a Hub split's rows in groups of consecutive rows, and names
+  each record by its rows ([row groups](knowledge-base-lab.md#a-hub-splits-rows-in-a-knowledge-source)).
   GPT-2 fine-tuning cannot prepare such a dataset yet (its preparation, which is
   source-locked, accepts only the ordinary rule); its page does not offer one and says
   why. A split of one row has an empty validation part, so training and the N-gram lab

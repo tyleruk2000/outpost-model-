@@ -1350,6 +1350,16 @@ saved-rank comparison it is the `top_k` field of the evaluation request, also 1 
 different setting with the same letter: it limits the candidate tokens when generating.
 Defined here from this repository's code.
 
+### Row group (rows in a knowledge source)
+
+Consecutive rows of one part (training or validation) of a Hugging Face Hub split that a
+knowledge source reads as one record, when the dataset uses the [row rule](#row-rule-hub-rows-held-back-whole),
+so that the source stays within its 128 records. Every group holds the same number of
+rows, the smallest that fits, except the last of each part, which can hold fewer; the
+rows keep the blank line between them. The screen names each such record by its rows,
+for example "rows 2,001 to 2,016". See
+[the knowledge-base lab](knowledge-base-lab.md#a-hub-splits-rows-in-a-knowledge-source).
+
 ### Row rule (Hub rows held back whole)
 
 How the lab splits a Hugging Face Hub split in a dataset made from 20 December 2026: each
