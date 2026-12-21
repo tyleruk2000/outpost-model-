@@ -324,11 +324,26 @@ def test_system_reports_busy_during_a_run(lab):
     assert lab.client.get("/api/system").json()["activity"]["busy"] is True
     with pytest.raises(LabError) as refused:
         reset_data._assert_idle(lab.app.state)
-    # The prior-job guard answers first, as it does for a running chat job: the child was
-    # started and its end is not yet confirmed.
-    assert refused.value.code == "chat_ownership_unresolved"
+    # Work this lab is doing is named as such ("still doing work"), before the prior-job
+    # guard's "no verified record", which is for a child no running work owns.
+    assert refused.value.code == "reset_busy"
     lab.client.post(f"{URL}/{summary['id']}/stop")
     assert lab.client.get("/api/system").json()["activity"]["busy"] is False
+
+
+def test_delete_lab_data_names_an_unconfirmed_hub_folder_no_run_owns(lab):
+    """An idle lab beside a started Hub child whose end is not confirmed: the prior-job
+    guard still refuses, with its own answer."""
+    from modellab import reset_data
+
+    job = jobs.make_job(lab.data_dir, "b" * 32)
+    (job / jobs.LAUNCHED).write_bytes(b"")
+    assert lab.app.state.hub_runs.busy() is False
+    assert lab.client.get("/api/system").json()["activity"]["unsettled_chat_jobs"] is True
+    with pytest.raises(LabError) as refused:
+        reset_data._assert_idle(lab.app.state)
+    assert refused.value.code == "chat_ownership_unresolved"
+    assert job.is_dir()
 
 
 def test_storage_and_delete_lab_data_name_the_job_folders(lab):

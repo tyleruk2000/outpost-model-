@@ -186,8 +186,6 @@ def _assert_idle(state):
     from modellab.embeddings.optional import active_session_count
     from modellab.tuning.chat_ownership import assert_jobs_settled
 
-    assert_jobs_settled(state.data_dir)
-
     preparation = getattr(state, "qwen_preparation", None)
     if preparation is not None and preparation.active():
         raise busy()
@@ -207,6 +205,9 @@ def _assert_idle(state):
         with service._lock:
             if service._workers or any(record.get("state") in {"queued", "running", "verifying"} for record in service._records.values()):
                 raise busy()
+    # Last, so that work this lab is running (a chat or Hub lesson run, whose job folder has
+    # no receipt until it ends) is named as busy; this refuses a child no running work owns.
+    assert_jobs_settled(state.data_dir)
 
 
 @router.get("/api/settings/reset-preview")
