@@ -82,7 +82,8 @@ def _own_port(request: Request) -> int:
 
 
 def _controller_name(state) -> str:
-    return clean_text(state.network.machine, machines.NAME_LIMIT) or "Model lab"
+    """This lab's name as machines see it (`config.lab_name`): never the host name."""
+    return config.lab_name()
 
 
 def _answer(error: FleetError) -> JSONResponse:

@@ -115,6 +115,23 @@ class Network:
     machine. It adds nothing to where the lab may listen (the bind rules above apply)."""
 
 
+LAB_NAME = "Model lab"
+LAB_NAME_LIMIT = 80
+
+
+def lab_name() -> str:
+    """The name this lab gives itself to other labs of a fleet: in `hello`, as the
+    machine's `name` and as a control lab's `controller_name`, and with each dataset and
+    run it sends. `MODELLAB_LAB_NAME` if the person who starts the lab set one, cleaned
+    (no control, direction-override or line-separator characters) and cut to 80
+    characters; otherwise "Model lab". Never the computer's host name, which often
+    holds a person's name or a network address and crosses the network readable.
+    """
+    from modellab.fleet.text import clean_text
+
+    return clean_text(os.environ.get("MODELLAB_LAB_NAME", ""), LAB_NAME_LIMIT).strip() or LAB_NAME
+
+
 def _network_host(name: str) -> str:
     name = name.strip().lower().removesuffix(".")
     if name.startswith("[") and name.endswith("]"):
