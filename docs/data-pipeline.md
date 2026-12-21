@@ -319,6 +319,19 @@ dataset's `sources/`), and holds back whole rows (`records.RowSplit`):
   entry for the Hub split records `stored_documents`, the rows in each split, and
   `source_chars`. A dataset without a Hub split records exactly the rule it always did,
   so its fingerprint is what it always was.
+- Because whole rows move, the share held back is a tenth only roughly: with many rows it
+  is close (300,000 rows of about 250 characters held back 10.0%), but with a few long
+  rows it can be far from it (two rows of 1 and 1,000 characters hold back 1,000 of
+  1,001). The dataset's page shows the characters and the share in each split.
+- An export keeps the rows as they are. Reading it back keeps each row in its split and
+  records the rule for kept imported rows (`stored_split_rows`), as for any export whose
+  rows are kept, so the imported dataset has the same split text but a new fingerprint.
+- Some features read a row-rule dataset differently. A knowledge source reads at most
+  128 documents, so it refuses a Hub split of more than about 128 rows and says why.
+  GPT-2 fine-tuning cannot prepare such a dataset yet (its preparation, which is
+  source-locked, accepts only the ordinary rule); its page does not offer one and says
+  why. A split of one row has an empty validation part, so training and the N-gram lab
+  refuse it, as they refuse any dataset with no validation text.
 
 For example, the 20 rows `V0\nValid 0.` to `V19\nValid 19.` hold 240 characters; the
 last tenth starts at 216, inside row 18 (characters 214 to 227), whose start is nearer,

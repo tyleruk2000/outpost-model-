@@ -130,7 +130,7 @@ export const excerptContexts = {
     trigger: "You choose Make dataset. The browser asks the lab to prepare your sources.",
     input: "One cleaned document at a time.",
     location: "Dataset builder",
-    operation: "Python cuts the text before its final tenth, rounding the number held back down to a whole character.",
+    operation: "Python cuts the text before its final tenth, rounding the number held back down to a whole character. Each row of a Hugging Face Hub split is a document of its own and is not cut: the last rows are held back whole, from the row boundary nearest the start of the split’s last tenth.",
     output: "Two pieces of text, one for practice and one to check predictions.",
     next: "The builder writes passage records to separate files on disk. You can select this dataset later when you start training.",
     example: "With `text = \"abcdefghij\"`, `cut` is 9. `text[:cut]` gives `abcdefghi` for training and `text[cut:]` gives `j` for validation.",
