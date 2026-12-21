@@ -102,7 +102,7 @@ export function AddMachine({ onAdded, onClose }: { onAdded: (machine: MachineVie
     const form = keyProblem(key);
     if (form) {
       forgetKey();
-      refuse({ ...stateWords("fleet_key_format"), what: `That is not a fleet key. ${form}` });
+      refuse({ ...stateWords("fleet_key_format"), title: "Not added", what: `That is not a fleet key. ${form}` });
       return;
     }
     pending.current = true;

@@ -145,7 +145,7 @@ describe("Add a machine", () => {
     await fill(user, { key: typed });
     await user.click(screen.getByRole("button", { name: "Add the machine" }));
     const alert = screen.getByRole("alert");
-    expect(alert).toHaveTextContent("That is not a fleet key.");
+    expect(alert).toHaveTextContent("Not added. That is not a fleet key.");
     expect(alert).toHaveTextContent(words);
     expect(alert).toHaveTextContent(/Copy the whole key from the machine's fleet-key file/);
     expect(document.body.innerHTML).not.toContain(typed.slice(0, 12));

@@ -194,7 +194,7 @@ export const MachineCard = forwardRef<HTMLHeadingElement, Props>(function Machin
           <p>{state.what}</p>
           {state.quote ? (
             <blockquote className="fleet-card__quote">
-              {name} said: “{shown(state.quote.message, 300)}”{state.quote.hint ? ` ${shown(state.quote.hint, 300)}` : ""}
+              {shown(name, NAME)} said: “{shown(state.quote.message, 300) ?? ""}”{shown(state.quote.hint, 300) ? ` and suggested: “${shown(state.quote.hint, 300)}”` : ""}
             </blockquote>
           ) : null}
           <p>{state.next}</p>

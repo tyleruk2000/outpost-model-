@@ -215,7 +215,9 @@ describe("Machines: checking", () => {
     await user.click(within(card).getByRole("button", { name: "Check Desk" }));
     expect(await within(card).findByText(/The machine refused the request \(its code: queue_full\)/)).toBeVisible();
     const quote = within(card).getByRole("blockquote" as never);
-    expect(quote).toHaveTextContent(`Desk said: “${SCRIPT}” Wait.`);
+    // The machine's hint is inside quotation marks too: nothing it sends reads as the lab's words.
+    expect(quote).toHaveTextContent(`Desk said: “${SCRIPT}” and suggested: “Wait.”`);
+    expect(within(card).getByText(/Read what Desk said above; the person at that machine may need to act/)).toBeVisible();
     expect(card.querySelector("img")).toBeNull();
   });
 

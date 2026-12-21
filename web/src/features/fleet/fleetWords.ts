@@ -151,7 +151,7 @@ export function stateWords(code: string, fields: Fields = {}, options: {
       const ids = pinned && answered ? `: its identity is ${answered}, not ${pinned}, the one added` : "";
       return { title: "Identity changed", tone: "danger",
         what: `A different machine now answers at this address${ids}. Nothing will be sent to it.`,
-        next: "If that is intended (its data folder was replaced, or another lab now runs there), remove this machine and add it again with that machine's key. The lab never changes the identity it pinned, so this is the only way on." };
+        next: "If that is intended (its data folder was replaced, or another lab now runs there), remove this machine and add it again with that machine's key. The lab never changes the identity it pinned, so removing and adding it again is the only way to use this machine." };
     }
     case "fleet_clock": {
       const difference = whole(fields.difference_s);
@@ -188,7 +188,7 @@ export function stateWords(code: string, fields: Fields = {}, options: {
       const hint = typeof fields.machine_hint === "string" ? fields.machine_hint : "";
       return { title: "Refused by the machine", tone: "warn",
         what: `The machine refused the request${machineCode ? ` (its code: ${machineCode})` : ""}.`,
-        next: (machineCode && MACHINE_CODES[machineCode]) || `Read what ${machineName} said below; the person at that machine may need to act.`,
+        next: (machineCode && MACHINE_CODES[machineCode]) || `Read what ${machineName} said above; the person at that machine may need to act.`,
         quote: { code: machineCode ?? "", message, hint } };
     }
     case "fleet_busy_here":
