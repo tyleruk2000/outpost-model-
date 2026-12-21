@@ -89,21 +89,41 @@ lesson. A builder briefly (about a minute, 21 December) started a lab with a tem
 data folder on 127.0.0.1:8321 beside the owner's by setting `MODELLAB_PORT`, which the
 lab does not read; the owner's lab and `data/` were not touched, and the owner was told.
 
-**A fleet of machines (lab-166), in progress on branch `worktree-agent-af77cc0f4b86060d4`,
-not merged.** Tasks 1 to 10 and 12 of 15 are built, each reviewed by a second agent as a
-security review, and merged on that branch (ae5f58d4): the signed protocol, identity and
-key, the machine's routes, receiving data and runs, the client, the machines registry
-and screen, sending a run and following it, and the comparison of a local and a remote
-run. Task 11 (the send and remote-run screens) is built and in review. Tasks 13 (guide
-and measured example), 14 (end-to-end spec) and 15 (whole-feature review) remain; review
-fixes are covered only by task 15. Decisions taken for the owner, each reversible: a lab
-names itself "Model lab" to other labs unless `MODELLAB_LAB_NAME` is set, never the host
-name; private data a machine lost is never sent again without asking; removing a machine
-keeps the copies of its runs. A reviewer briefly ran a test lab on all interfaces on port
-18383 with a temporary data folder; the owner was told. The task 12 review also fixed a
-fault on `main` since 2 December: two local runs were always drawn on separate loss
-charts under a false sentence, because `matchedLossWindows` read `val` where runs record
-`validation`; the fix is on the fleet branch.
+**A fleet of machines (lab-166), merged at 7f1d3d14.** The first release: a control lab
+adds machines by address and fleet key, sends a GPT run's settings (and its dataset and
+tokeniser when the machine lacks them) after a screen that lists everything that would
+leave, follows the run while its page is open and in view, stops it, keeps a copy, and
+compares it honestly with a local run. Signed plain HTTP (HMAC-SHA256, a separate fleet
+key, nonce and a 300-second window), not encrypted; the machine's routes exist only with
+`MODELLAB_FLEET_PEER=1`, off by default. Fifteen plan tasks: 1 to 13 each built by one
+agent and reviewed by a second as a security review; 14 (the end-to-end spec against a
+fake machine process and a real machine lab) reviewed only within 15; 15, the
+whole-feature review (fc72bd6d, e2b80416, 49a9683d, 31647575, 3b2a417d), attacked real
+lab processes as each adversary in the design's threat table, re-derived the test vectors
+from the design's text alone, and found no critical or high fault. Its verdict: safe to
+merge and to run at home with fleet access off; safe to turn on at home when the machine
+is reached over a trusted network or an SSH tunnel, its key is given only to control
+labs the owner controls, and the owner accepts that a key holder can deny service to that
+machine. Fixes made by reviews, including task 15's, were not themselves reviewed. After
+the review the coordinator applied its ready patch bounding the text a received export
+may state (86fc70f9; a 55 KB upload had built about 1 GB) and made the preview and the
+guide say that the data's SHA-256 hashes are sent before the confirmation (8eeb0b24);
+neither was reviewed again. The guide is `docs/concepts/a-fleet-of-machines.md`, its
+example measured on the shared Mac on 21 December and re-measured by its reviewer.
+Decisions taken for the owner, each reversible: a lab names itself "Model lab" to other
+labs unless `MODELLAB_LAB_NAME` is set, never the host name; private data a machine lost
+is never sent again without asking; removing a machine keeps the copies of its runs; a
+`git archive` copy and the container report their commit. Open for the owner: received
+tokenisers have no count limit or mark and attach to the owner's own datasets; sent runs
+have no memory or size limit; stopped sent runs count against no limit; a slow DNS name
+can stall lookups of machines added by name; the access token is recommended for a lab
+that holds machine keys; whether non-private data may be resent (at most twice) without
+asking. Also fixed on the way, a fault on `main` since 2 December: two local runs were
+always drawn on separate loss charts under a false sentence, because
+`matchedLossWindows` read `val` where runs record `validation`. Open ticket to write: the
+guides' glossary auto-linker links common words in the wrong sense. A reviewer briefly
+ran a test lab on all interfaces on port 18383 with a temporary data folder; the owner
+was told.
 
 **Saving on Stop in chat tuning (lab-0ha item 2), merged at e468a191.** An owner-approved
 change to locked files. Built (2e10387b to eb8b5058), reviewed (aa6e6703, 0cf68dab),
@@ -150,11 +170,16 @@ rule and eight token-wording lines in locked files (e8117531 to 62c46557, review
 adc5754f). Three locks move (`chat_export`, `gpt2_product`, `gpt2_tuning`), so it waits
 for the real GPT-2 acceptance and the `chat_export` re-confirmation.
 
-**Gates on the Mac, 21 December, at e468a191.** Server 7,032 passed and 44 skipped. Web
-3,229 tests, typecheck and build clean. End to end 205 tests: 194 passed, 10 skipped and
-1 failed with the Mac's load average at 43 (`model-targets.spec.ts`, a 409 logged in the
-console); that spec passed on its own straight after. The saved-file limits spec on its
-own, 1 passed. Examples 629 passed and 9 skipped. Every lock unchanged. (At 35a04b77:
+**Gates on the Mac, 21 December, at 7f1d3d14.** Server 8,067 passed, 44 skipped and 1
+failed: `test_encoded.py::test_abandoned_queued_claim_releases_only_its_encoder_waiter`,
+an older test that read an encoder job before it was registered; the test now waits for
+it and passed five runs in a row. Web 3,445 tests, typecheck and build clean. End to end
+214 tests: 204 passed and 10 skipped; the saved-file limits spec on its own, 1 passed.
+Examples 629 passed and 9 skipped. Every lock unchanged. The real chat-tuning browser
+spec with the Qwen model (`MODELLAB_QWEN_E2E=1`) passed on this commit, device check
+included; an earlier run of it at a1ab589a under a load average near 40 timed out reading
+a saved step back. (At e468a191: server 7,032 and 44; web 3,229; end to end 194 passed,
+10 skipped and 1 failed under load, `model-targets.spec.ts`, which passed alone.) (At 35a04b77:
 6,983 and 44; 3,224; 193 passed and 10 skipped; examples 610 and 9.) (At dd1dc859: 6,789 and 38; 3,004; 193.)
 
 **Tickets.** Closed: lab-983, lab-1tt, lab-bnc, lab-ebu, lab-5dj, lab-qxy, lab-ocx.
