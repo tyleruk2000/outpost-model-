@@ -103,7 +103,7 @@ export const knowledgeControls = {
   "knowledge.prepare.record": {
     kind: "setting",
     label: "Prepared record",
-    short: "Chooses which record of this snapshot the passage map and table below describe. A record is one saved document, or one whole split, from the dataset.",
+    short: "Chooses which record of this snapshot the passage map and table below describe. A record is one saved document, one whole split, or a group of consecutive rows of a Hugging Face Hub split, from the dataset.",
     choices: [["A record", "Shows its chunks, their character spans and the text around the chosen one."]],
     defaultValue: "The first record",
     defaultWhy: `${NO_REASON}`,
