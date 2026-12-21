@@ -1,6 +1,6 @@
 import { createServer, type Server, type Socket } from "node:net";
 import { expect, type Page, test } from "@playwright/test";
-import { startMachineLab } from "./fleet-processes.mjs";
+import { forgetMachinesAt, startMachineLab } from "./fleet-processes.mjs";
 
 // The Machines screen on the suite's own lab, as the control lab: the empty state at
 // 1440 and 390 px in both themes; the adds a person can get wrong on their own (an
@@ -173,17 +173,23 @@ test("a real machine lab is added by keyboard with the key from its file, checke
 
     const check = card.getByRole("button", { name: "Check Second lab" });
     await check.focus();
+    // A press during a timed check is ignored (one check at a time): wait for it to end.
+    await expect(check).not.toHaveAttribute("aria-disabled", "true");
     await page.keyboard.press("Enter");
     await expect(card.getByText("Checked Second lab: reachable.")).toBeAttached({ timeout: 20_000 });
     await expect(check).toBeFocused();
 
     await machine.stop();
+    // A press during a timed check is ignored (one check at a time): wait for it to end.
+    await expect(check).not.toHaveAttribute("aria-disabled", "true");
     await page.keyboard.press("Enter");
     await expect(card.getByText("Nothing at that address accepted the connection.")).toBeVisible({ timeout: 20_000 });
     await expect(card.getByText(/^Last known, from /)).toBeVisible();
     await noPageScroll(page, 390);
 
     await machine.start();
+    // A press during a timed check is ignored (one check at a time): wait for it to end.
+    await expect(check).not.toHaveAttribute("aria-disabled", "true");
     await page.keyboard.press("Enter");
     await expect(card.getByText("Checked Second lab: reachable.")).toBeAttached({ timeout: 20_000 });
     await expect(card.getByText("Reachable", { exact: true })).toBeVisible();
@@ -207,5 +213,6 @@ test("a real machine lab is added by keyboard with the key from its file, checke
     expect(elsewhere).toEqual([]);
   } finally {
     await machine.remove();
+    await forgetMachinesAt(test.info().project.use.baseURL!, machine.address);
   }
 });

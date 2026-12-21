@@ -1,6 +1,6 @@
 import { expect, type APIRequestContext, type Page, test } from "@playwright/test";
 import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
-import { startMachineLab } from "./fleet-processes.mjs";
+import { forgetMachinesAt, startMachineLab } from "./fleet-processes.mjs";
 
 // Sending a run to a real second lab (fleet-processes.mjs) and following it: the suite's
 // lab is the control lab. A GPT run's page shows every item that would leave before
@@ -178,5 +178,6 @@ test("a run is sent to a real second lab, followed to finished, stopped, forgott
     expect(keyed.length).toBe(keyedAtAdd);
   } finally {
     await machine.remove();
+    await forgetMachinesAt(test.info().project.use.baseURL!, machine.address);
   }
 });
