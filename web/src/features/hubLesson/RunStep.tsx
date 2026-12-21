@@ -200,7 +200,9 @@ function StageList({ run }: { run: RunResult }) {
       const detail = replied.get(name);
       let state: string;
       if (took !== undefined) state = "Done";
-      else if (!running) state = "Not reached";
+      // Protocol 1 sends the model process's own stages only with its reply: without one,
+      // the page cannot tell how far the process got.
+      else if (!running) state = CHILD_STAGES.has(name) ? "Not reported" : "Not reached";
       else if (CHILD_STAGES.has(name) && run.stage === "running_model") state = "In the model process; its time arrives with its reply";
       else state = name === next ? "Under way" : "Waiting";
       return <li key={name} className={took !== undefined ? "hub-stages__item hub-stages__item--done" : "hub-stages__item"}>
@@ -265,18 +267,40 @@ function Result({ run, examplePicture, onClear, clearing }: {
   const shownThreshold = useDeferredValue(threshold);
   const [shown, setShown] = useState<boolean[]>(() => run.phrases.map(() => true));
   const picture = useRunPicture(run.id);
-  const scores = useMemo(() => {
+  const decoded = useMemo(() => {
     const started = performance.now();
-    const values = decodeScores(run.maps!);
-    performance.measure("hub-lesson.decode", { start: started });
-    return values;
-  }, [run.maps]);
+    try {
+      if (reply.phrases !== run.phrases.length || reply.grid !== GRID) {
+        throw new Error(`the reply is for ${reply.phrases} phrases on a ${reply.grid} × ${reply.grid} grid, the run has ${run.phrases.length} on ${GRID} × ${GRID}.`);
+      }
+      const values = decodeScores(run.maps!);
+      if (values.length !== reply.phrases * GRID * GRID) {
+        throw new Error(`expected ${reply.phrases} × 123,904 scores, one for each square of each phrase; got ${values.length.toLocaleString("en-GB")}.`);
+      }
+      return { scores: values, error: null };
+    } catch (error) {
+      return { scores: null, error: error instanceof Error ? error.message : String(error) };
+    } finally {
+      performance.measure("hub-lesson.decode", { start: started });
+    }
+  }, [run.maps, run.phrases.length, reply.phrases, reply.grid]);
+  const scores = decoded.scores;
   const stats = useMemo(() => {
+    if (!scores) return [];
     const started = performance.now();
     const rows = statisticsAt(scores, reply.phrases, shownThreshold, reply.image_width, reply.image_height);
     performance.measure("hub-lesson.statistics", { start: started });
     return rows;
   }, [scores, reply.phrases, reply.image_width, reply.image_height, shownThreshold]);
+  if (!scores) {
+    return <div className="hub-result">
+      <div className="hub-outcome">
+        <p className="hub-refusal" role="alert">The run’s scores could not be read: {decoded.error}</p>
+        <p>Clear this run and run again; if this happens again, restart the lab.</p>
+      </div>
+      {onClear}
+    </div>;
+  }
   const across = (reply.image_width / GRID).toFixed(2);
   const down = (reply.image_height / GRID).toFixed(2);
   return <div className="hub-result" aria-busy={clearing || undefined}>
@@ -301,7 +325,7 @@ function Result({ run, examplePicture, onClear, clearing }: {
         <span className="hub-threshold__row">
           <input {...control} id={`${explanation}-threshold`} type="range" min={0.05} max={0.95} step={0.05} value={threshold}
             onChange={(event) => setThreshold(Math.round(Number(event.target.value) * 100) / 100)} />
-          <output className="hub-threshold__value" htmlFor={`${explanation}-threshold`}>{threshold.toFixed(2)}</output>
+          <output className="hub-threshold__value" htmlFor={`${explanation}-threshold`} aria-live="off">{threshold.toFixed(2)}</output>
         </span>
       </div>}
     </Explained>
@@ -351,18 +375,25 @@ export function RunStep({ status }: { status: HubLessonStatus }) {
   const [own, setOwn] = useState<OwnPicture | null>(null);
   const [phrases, setPhrases] = useState<string[]>(examplePhrases);
   const seeded = useRef(false);
+  // Only a run the status named when the step opened is reopened into the form: a run that
+  // starts later, in another tab, must not overwrite what is being written here.
+  const reopening = useRef(status.latest_run !== null);
+  const [reopenedOwn, setReopenedOwn] = useState(false);
   const chosenAt = useRef(0);
   const runId = useId();
   const resultId = useId();
   const { help: startHelp } = useExplained("hubLesson.run.start", "action");
   const { help: stopHelp } = useExplained("hubLesson.run.stop", "action");
 
-  // A run reopened after a reload (not one started here) shows its own phrases and picture choice.
+  // A run reopened after a reload (not one started here) shows its own phrases and picture
+  // choice. The browser does not keep a chosen file across a reload, so an own picture has
+  // to be chosen again to run on it; its result stays below.
   useEffect(() => {
     if (seeded.current || !run) return;
     seeded.current = true;
-    if (asked) return;
+    if (asked || !reopening.current) return;
     setChoice(run.picture);
+    setReopenedOwn(run.picture === "own");
     setPhrases(blank().map((_, index) => run.phrases[index] ?? ""));
   }, [run, asked]);
   // A picture decoded for a preview is let go when another replaces it, and when the step closes.
@@ -399,7 +430,12 @@ export function RunStep({ status }: { status: HubLessonStatus }) {
   const pictureReady = choice === "example" ? status.picture === "ready" : own?.state === "ready";
   const running = run ? run.state === "running" : status.latest_run?.state === "running";
   let missing: string | null = null;
-  if (!pictureReady) missing = choice === "own" ? (own?.state === "refused" ? "Choose another picture to run." : "Choose a picture to run.") : null;
+  if (!pictureReady) {
+    missing = choice !== "own" ? null
+      : own?.state === "refused" ? "Choose another picture to run."
+      : reopenedOwn && own === null ? "Choose the picture again to run on it: a reloaded page does not keep the file you chose. This run’s result is below."
+      : "Choose a picture to run.";
+  }
   else if (wanted.length === 0) missing = "Write at least one phrase to run.";
   const offerButton = running || (runnable && missing === null && pictureReady);
   const busy = start.isPending || stop.isPending;

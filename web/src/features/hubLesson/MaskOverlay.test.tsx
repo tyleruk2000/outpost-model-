@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GRID, maskAlpha, statisticsAt } from "./maskMaths";
@@ -66,13 +66,36 @@ describe("MaskOverlay", () => {
     draw();
     await user.tab();
     const readout = screen.getByTestId("mask-readout");
-    expect(readout).toHaveTextContent("row 100, column 50: a cat 0.8000, a dog 0.2000");
+    await waitFor(() => expect(readout).toHaveTextContent("row 100, column 50: a cat 0.8000, a dog 0.2000"));
     await user.keyboard("{Shift>}{ArrowUp}{/Shift}");
-    expect(readout).toHaveTextContent("row 84, column 50:");
+    await waitFor(() => expect(readout).toHaveTextContent("row 84, column 50:"));
     for (let press = 0; press < 8; press++) await user.keyboard("{Shift>}{ArrowLeft}{/Shift}");
-    expect(readout).toHaveTextContent("row 84, column 0:");
+    await waitFor(() => expect(readout).toHaveTextContent("row 84, column 0:"));
     await user.tab();
     expect(readout).toHaveTextContent("");
+  });
+});
+
+describe("the cursor's spoken read-out", () => {
+  it("speaks the square once the cursor stops, not at every key, while the visible line follows every key", async () => {
+    const values = scores();
+    render(<MaskOverlay bitmap={null} width={640} height={480} scores={values} phrases={["a cat", "a dog"]}
+      stats={statisticsAt(values, 2, 0.5, 640, 480)} threshold={0.5} shown={[true, true]} onShown={() => undefined} />);
+    const group = screen.getByRole("group", { name: /^Your picture with each phrase’s mask/ });
+    act(() => group.focus());
+    const readout = screen.getByTestId("mask-readout");
+    await waitFor(() => expect(readout).toHaveTextContent("row 100, column 50:"));
+    const spoken: string[] = [];
+    const observer = new MutationObserver(() => spoken.push(readout.textContent ?? ""));
+    observer.observe(readout, { childList: true, characterData: true, subtree: true });
+    for (let press = 0; press < 5; press++) {
+      fireEvent.keyDown(group, { key: "ArrowRight" });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 30)));
+    }
+    expect(document.querySelector(".hub-mask__readout")).toHaveTextContent("row 100, column 55:");
+    await waitFor(() => expect(readout).toHaveTextContent("row 100, column 55:"));
+    observer.disconnect();
+    expect(new Set(spoken.filter(Boolean))).toEqual(new Set([readout.textContent]));
   });
 });
 

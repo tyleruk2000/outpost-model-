@@ -11,7 +11,9 @@
  * box, one canvas pixel a square, drawn without smoothing.
  *
  * Keyboard. The picture is focusable; the arrow keys move a cursor one square (with
- * Shift, 16), and a polite live line reads every phrase's score at that square. The
+ * Shift, 16). A visible line follows every key; a polite live line reads every phrase's
+ * score at the square once the cursor has rested there for a moment, so holding an arrow
+ * key does not queue one announcement per square for a screen reader. The
  * legend under the picture is its text alternative: each phrase, its colour's name, and
  * how many squares and where.
  */
@@ -25,6 +27,8 @@ import { PictureCanvas } from "./PictureChooser";
 const FILL = 96;
 const EDGE = 255;
 const BIG_STEP = 16;
+/** How long the cursor rests before its square is spoken, in milliseconds. */
+const SETTLE_MS = 300;
 const count = (value: number) => value.toLocaleString("en-GB");
 export const SERIES_NAMES = ["blue", "orange", "green", "amber"] as const;
 
@@ -83,6 +87,15 @@ export function MaskOverlay({ bitmap, width, height, scores, phrases, stats, thr
     const parts = phrases.map((phrase, index) => `${phrase} ${scoreAt(scores, index, cursor.row, cursor.col).toFixed(4)}`);
     return `row ${cursor.row}, column ${cursor.col}: ${parts.join(", ")}`;
   }, [cursor, phrases, scores]);
+  const [spoken, setSpoken] = useState("");
+  useEffect(() => {
+    if (!readout) {
+      setSpoken("");
+      return;
+    }
+    const timer = setTimeout(() => setSpoken(readout), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [readout]);
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.shiftKey ? BIG_STEP : 1;
     const moves: Record<string, [number, number]> = { ArrowUp: [-step, 0], ArrowDown: [step, 0], ArrowLeft: [0, -step], ArrowRight: [0, step] };
@@ -111,7 +124,7 @@ export function MaskOverlay({ bitmap, width, height, scores, phrases, stats, thr
       {cursor && <span className="hub-mask__cursor" aria-hidden="true"
         style={{ insetInlineStart: `${cursor.col * cell}%`, insetBlockStart: `${cursor.row * cell}%`, inlineSize: `${cell}%`, blockSize: `${cell}%` }} />}
     </div>
-    <p className="visually-hidden" aria-live="polite" data-testid="mask-readout">{readout}</p>
+    <p className="visually-hidden" aria-live="polite" data-testid="mask-readout">{spoken}</p>
     {cursor && <p className="hub-quiet hub-mask__readout" aria-hidden="true">{readout}</p>}
     {mismatch && <p className="hub-refusal" role="note">
       The browser drew this picture at {bitmap.width} × {bitmap.height} pixels, but the model process read it at {width} × {height}, so the squares may not line up with it.

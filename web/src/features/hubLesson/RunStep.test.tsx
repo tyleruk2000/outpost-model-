@@ -391,6 +391,16 @@ describe("a run that ended without a result", () => {
     expect(screen.getByText(/The lab stopped before this run finished./)).toBeInTheDocument();
   });
 
+  it("does not say the model process's own stages were not reached when it ended without a reply", async () => {
+    const run = result({ state: "failed", reply: null, maps: null, stages: (standIn.stages as RunResult["stages"]).slice(0, 2), error: {
+      code: "hub_phrase_too_long", message: "A phrase is longer than CLIPSeg's 77 tokens.", hint: "Shorten the phrase, then run again." } });
+    mount({ latest_run: summary(run) }, { "/api/hub-lesson/runs/latest": { body: run } });
+    const stages = await screen.findByRole("list", { name: "Stages of this run" });
+    // The processor did load before the tokens were counted; protocol 1 reports the child's stages only with its reply.
+    expect(within(stages).getByText("Load the processor").closest("li")).toHaveTextContent("Not reported");
+    expect(within(stages).queryByText("Not reached")).toBeNull();
+  });
+
   it("shows an error, with Try again, when the run cannot be read", async () => {
     mount({ latest_run: summary(result()) }, { "/api/hub-lesson/runs/latest": { status: 500, body: { error: { code: "boom", message: "The run could not be read.", hint: null } } } });
     expect(await screen.findByText("The run could not be read.")).toBeInTheDocument();
@@ -415,6 +425,52 @@ describe("the result", () => {
     expect(bitmapCalls[0]![1]).toEqual({ imageOrientation: "from-image" });
     expect(screen.getByRole("textbox", { name: "Phrase 1" })).toHaveValue("a cat");
     expectEveryControlExplained();
+  });
+
+  it.each([
+    ["scores of the wrong length", (run: RunResult) => ({ ...run, maps: base64(new Float32Array(10)) })],
+    ["a reply naming fewer phrases than the run", (run: RunResult) => ({ ...run, reply: { ...run.reply!, phrases: 2 } })],
+  ])("says the scores could not be read, and keeps the step, for %s", async (_, change) => {
+    mountResult(change(result()));
+    expect(await screen.findByText(/^The run’s scores could not be read:/)).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Stages of this run" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clear this run" })).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("reopens a run on the person's own picture with its phrases, and asks for the picture again", async () => {
+    mountResult(result({ picture: "own" }));
+    expect(await screen.findByRole("heading", { name: "Result" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("radio", { name: "Your own picture" })).toBeChecked());
+    expect(screen.getByRole("textbox", { name: "Phrase 1" })).toHaveValue("a cat");
+    expect(screen.getByText("Choose the picture again to run on it: a reloaded page does not keep the file you chose. This run’s result is below.")).toBeInTheDocument();
+    expect(screen.queryByText("Choose a picture to run.")).toBeNull();
+  });
+
+  it("keeps the phrases being written when a run is started in another tab", async () => {
+    const user = userEvent.setup();
+    let latest: RunResult | null = null;
+    mount({}, {
+      "/api/hub-lesson": () => ({ body: lessonStatus({ ...ready, latest_run: latest ? summary(latest) : null }) }),
+      "/api/hub-lesson/runs/latest": () => latest ? { body: latest }
+        : { status: 404, body: { error: { code: "hub_run_absent", message: "There is no run yet.", hint: null } } },
+    });
+    const first = await screen.findByRole("textbox", { name: "Phrase 1" });
+    await user.clear(first);
+    await user.type(first, "a dog");
+    latest = result({ state: "running", stage: "running_model", reply: null, maps: null, finished_at: null });
+    act(() => {
+      eventSources[0]!.open();
+      eventSources[0]!.emit({ type: "hub_lesson.run", run: summary(latest!) });
+    });
+    expect(await screen.findByRole("list", { name: "Stages of this run" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Phrase 1" })).toHaveValue("a dog");
+  });
+
+  it("does not make the threshold's value a second live region beside the slider", async () => {
+    mountResult();
+    await screen.findByRole("slider", { name: "Threshold" });
+    expect(screen.getByText("0.50", { selector: "output" })).toHaveAttribute("aria-live", "off");
   });
 
   it("sizes the picture from the model process's width and height, not the file's header", async () => {
@@ -513,9 +569,9 @@ describe("the result", () => {
     expect(readout).toHaveAttribute("aria-live", "polite");
     await waitFor(() => expect(readout).toHaveTextContent("row 10, column 20: a cat 0.9000, a remote 0.2500, a blanket 0.1000"));
     await user.keyboard("{ArrowRight}");
-    expect(readout).toHaveTextContent("row 10, column 21:");
+    await waitFor(() => expect(readout).toHaveTextContent("row 10, column 21:"));
     await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
-    expect(readout).toHaveTextContent("row 26, column 21: a cat 0.2500");
+    await waitFor(() => expect(readout).toHaveTextContent("row 26, column 21: a cat 0.2500"));
   });
 
   it("clears the run on request", async () => {
