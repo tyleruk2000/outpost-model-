@@ -46,7 +46,13 @@ export function datasetStateLabel(dataset: DatasetInfo): string {
   return { ready: "Ready", building: "Building", failed: "Failed" }[dataset.status ?? "ready"];
 }
 
+/** A dataset a control lab sent to this lab, named by that control lab. */
+export function receivedFrom(received: NonNullable<DatasetInfo["received_from"]>): string {
+  return `Received from ${received.controller_name || "a control lab"}`;
+}
+
 export function sourceDescription(dataset: DatasetInfo): string {
+  if (dataset.received_from) return receivedFrom(dataset.received_from);
   const sources = dataset.sources ?? [];
   if (sources.length > 0) {
     const first = sources[0]!.label;

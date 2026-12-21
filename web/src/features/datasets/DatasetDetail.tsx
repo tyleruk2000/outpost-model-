@@ -17,7 +17,7 @@ import { DatasetStory } from "./DatasetStory";
 import { DatasetSplitHelp, splitMeaning } from "./DatasetTeaching";
 import { DatasetOrigins } from "./DatasetOrigins";
 import { Pipeline } from "./Pipeline";
-import { datasetIsReady, datasetIsUsable, datasetQuery, datasetStateLabel } from "./queries";
+import { datasetIsReady, datasetIsUsable, datasetQuery, datasetStateLabel, receivedFrom } from "./queries";
 import { Stats } from "./Stats";
 
 function SplitEvidence({ train, val, worked }: { train: number; val: number; worked?: ReturnType<typeof splitArithmetic> }) {
@@ -103,6 +103,7 @@ function DetailBody({ info }: { info: DatasetInfo }) {
     <p className="dataset-meta">
       <span className={`status status--${info.status ?? "ready"}`}>{datasetStateLabel(info)}</span>
       {info.private && <span className="dataset-private">Private</span>}
+      {info.received_from && <span>{receivedFrom(info.received_from)}</span>}
       <span>Made {formatDate(info.created_at)}</span>
     </p>
     {info.source_availability?.connected === false && <p role="status" className="note">

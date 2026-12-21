@@ -369,6 +369,8 @@ export interface DatasetInfo {
   processor_receipt?: SparkDatasetReceipt | null;
   /** Latest preparation attempt only; absent for builds made before measurement. */
   build_report?: DatasetBuildReport | null;
+  /** Set only on a machine, for a dataset a control lab sent it (fleet access). */
+  received_from?: { controller: string; controller_name: string; at: string; train: string; validation: string } | null;
 }
 
 /** Observations of preparation, not model training or whole-machine resource use. */

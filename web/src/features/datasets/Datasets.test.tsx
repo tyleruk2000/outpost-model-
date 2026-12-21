@@ -110,6 +110,22 @@ describe("Datasets list", () => {
     expect(screen.getByText(/Training characters is the text the model practises on; validation characters is the text held back to check it/)).toBeVisible();
   });
 
+  it("names the control lab that sent a dataset to this machine", async () => {
+    const received = {
+      controller: "c0".repeat(16), controller_name: "Laptop", at: "2026-12-21T10:00:00+00:00",
+      train: "1".repeat(64), validation: "2".repeat(64),
+    };
+    fakeFetch({
+      "/api/datasets": { body: [dataset({ received_from: received, sources: [
+        { type: "text", label: "Snow", files: 1, chars: 100, imported_from: "An export received from Laptop" }] })] },
+      "/api/source/dataset_split": { body: excerpt },
+    });
+    renderAt("/datasets");
+    const row = (await screen.findByRole("link", { name: "Outpost docs" })).closest("tr") as HTMLElement;
+    expect(row).toHaveTextContent("Received from Laptop");
+    expect(row).not.toHaveTextContent("Snow");
+  });
+
   it("makes a dataset from the default folder, posting its name and folder, and shows the new row", async () => {
     let list: DatasetInfo[] = [];
     let posted: unknown;
@@ -272,6 +288,19 @@ describe("Dataset detail", () => {
     expect(second).toHaveTextContent("25");
     const skipped = screen.getByRole("table", { name: "Skipped files" });
     expect(within(skipped).getByText("broken.txt").closest("tr")).toHaveTextContent("Not UTF-8 text.");
+  });
+
+  it("says on a dataset's page which control lab sent it", async () => {
+    const received = {
+      controller: "c0".repeat(16), controller_name: "Laptop", at: "2026-12-21T10:00:00+00:00",
+      train: "1".repeat(64), validation: "2".repeat(64),
+    };
+    fakeFetch({ "/api/datasets/aaaaaaaaaaaa": { body: dataset({ received_from: received, sources: [
+      { type: "text", label: "Snow", files: 1, chars: 100, imported_from: "An export received from Laptop" }] }) },
+      "/api/source/dataset_split": { body: excerpt } });
+    renderAt("/datasets/aaaaaaaaaaaa");
+    expect(await screen.findByRole("heading", { level: 1, name: "Outpost docs" })).toBeInTheDocument();
+    expect(screen.getByText("Received from Laptop")).toBeVisible();
   });
 
   it("shows that an empty saved split has no share of text to calculate", async () => {
