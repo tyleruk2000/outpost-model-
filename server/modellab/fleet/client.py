@@ -77,6 +77,8 @@ ANSWER_CAPS = {
     "hardware": 1 * MIB + PAGE_SLACK,
 }
 REQUEST_CAPS = {"hello": 4 * KIB, "have": 8 * KIB, "datasets": 4 * KIB, "runs": 64 * KIB}
+UNSIGNED_BODY_LIMIT = 4 * KIB
+"""The longest unsigned answer whose error code is read; a longer one is not a lab's."""
 MAX_UPLOAD_BYTES = 50_000_000
 MAX_TOKENISER_BYTES = 8 * MIB
 NAME_LIMIT = 80
@@ -724,6 +726,10 @@ def _unsigned(status: int, raw: bytes) -> FleetError:
     """The plain state for an unsigned answer, read from its status and error code only."""
     code = None
     machine_protocol = None
+    if len(raw) > UNSIGNED_BODY_LIMIT:
+        # A lab's unsigned refusal is a few hundred bytes; a long body is not one, and
+        # parsing it would let anyone at the address spend this lab's memory.
+        return _not_a_lab(status)
     try:
         value = schemas.load_json(raw)
     except FleetError:

@@ -309,6 +309,21 @@ def test_an_unsigned_large_or_encoded_page_is_not_a_lab(headers):
     assert error.code == "fleet_not_a_lab" and error.detail == {"status": 200}
 
 
+def test_a_long_unsigned_body_is_not_parsed(monkeypatch):
+    # Without the key, anyone at the address could otherwise make this lab parse a
+    # metrics page's worth (4 MiB) of tiny JSON objects, a few hundred MB in memory.
+    parsed = []
+    real = schemas.load_json
+    monkeypatch.setattr(schemas, "load_json", lambda raw: parsed.append(len(raw)) or real(raw))
+    body = b'{"error": {"code": "fleet_key_rejected", "message": "x", "x": [' + b"{}," * 400_000 + b"{}]}}"
+    transport = httpx.MockTransport(lambda request: httpx.Response(401, content=body))
+    fleet = FleetClient(Address("127.0.0.1", 18421), KEY, CONTROLLER, machine=MACHINE, own_port=OWN_PORT,
+                        transport=transport)
+    error = error_of(lambda: fleet.metrics(RUN, 0))
+    assert error.code == "fleet_not_a_lab" and error.detail == {"status": 401}
+    assert parsed == []
+
+
 def test_protocol_mismatch_is_marked_as_the_machines_unverified_claim(fake):
     fake.mode = "protocol_2"
     error = error_of(make_client(fake).status)
