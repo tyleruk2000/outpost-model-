@@ -174,6 +174,8 @@ def test_stop_saves_a_completed_update_between_scheduled_saves(child, step):
     (1, {'stop': True}),
     (6, {'stop': False}),
     (6, {'stop': True, 'step': 6}),
+    (6, {'stop': 1}),               # JSON 1 equals True in Python; only the boolean is Stop
+    (6, {'stop': 1.0}),
 ])
 def test_save_outside_the_rule_is_refused(child, step, payload):
     with pytest.raises(ValueError, match='save cadence or state'):
