@@ -8,10 +8,15 @@ export interface Evidence { id: string; digest: string; private: boolean; schema
 export interface SourceLabel {
   kind: string; label: string; archive_name: string | null; archive_path: string | null; portable_import: boolean;
 }
+/** The rows of a Hub split in a grouped record (`knowledge/types.py` `RowRange`): numbered from 1
+ * in the order the dataset read them, the held-back rows after the training rows. */
+export interface RowRange { first: number; count: number }
 export interface SourceRecord {
-  id: string; split: Split; origin: "prepared_document" | "flattened_split"; document_index: number | null;
+  id: string; split: Split; origin: "prepared_document" | "flattened_split" | "hub_rows"; document_index: number | null;
   document: string; source_index: number | null; document_start: number; text: string; characters: number;
   utf8_bytes: number; digest: string;
+  /** Only on a record of grouped Hub rows. */
+  rows?: RowRange;
 }
 export interface Chunk {
   id: string; record_id: string; split: Split; start: number; end: number; text: string;
@@ -25,6 +30,8 @@ export interface Snapshot extends Evidence {
     splits: { split: Split; text_sha256: string; characters: number; utf8_bytes: number; separator_characters: number }[];
   };
   recipe: Recipe; records: SourceRecord[]; chunks: Chunk[];
+  /** Only when a row-rule Hub split was read in groups of consecutive rows. */
+  row_groups?: { rule: "consecutive_rows"; rows_per_record: number };
   totals: { records: number; chunks: number; characters: number; utf8_bytes: number; empty_records: number; separator_characters: number };
   lexical: { chunk_count: number; total_terms: number; average_chunk_length: number; normalisation_version: string;
     chunk_lengths: number[]; document_frequencies: [string, number][] };

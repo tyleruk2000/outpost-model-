@@ -8,8 +8,10 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
 import { knowledge } from "./api";
 import { ChunkPicture } from "./ChunkPicture";
-import { codePoints, Developer, short, splitTitle, Table, Text, wallDuration } from "./Teaching";
+import { codePoints, Developer, recordName, rowsInWords, short, splitTitle, Table, Text, wallDuration } from "./Teaching";
 import type { Chunk, JobStatus, Level, Snapshot, SourceRecord } from "./types";
+
+const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const boundary: Record<Chunk["boundary"], string> = {
   paragraph: "Paragraph break", whitespace: "Whitespace", hard_limit: "Size limit", record_end: "End of record",
@@ -151,9 +153,15 @@ function SnapshotEvidence({ snapshot, saved, preparationMs, level }: {
     <p className="section__note">Both splits keep their saved boundaries. A document index applies only within one split.
       {snapshot.totals.empty_records > 0 && ` ${snapshot.totals.empty_records} empty records produce no chunks.`}
       {snapshot.totals.separator_characters > 0 && ` ${snapshot.totals.separator_characters} characters between records are excluded from chunks.`}</p>
+    {snapshot.row_groups && <p className="section__note">This dataset keeps each row of a Hugging Face Hub split as a document. To stay
+      within the 128 records a knowledge source reads, each record holds {snapshot.row_groups.rows_per_record} consecutive
+      {snapshot.row_groups.rows_per_record === 1 ? " row" : " rows"} of the training or the held-back part of the split (the last of each
+      part can hold fewer): a <GlossaryTerm term="row group">row group</GlossaryTerm>. The rows keep the blank line between them, so a
+      passage can run from one row into the next. Rows are numbered from 1 in the order the dataset read them; the held-back rows follow
+      the training rows.</p>}
     <div className="kb-fields"><Explained id="knowledge.prepare.record">
       {control => <label>Prepared record<select {...control} value={recordId} onChange={event => selectRecord(event.target.value)}>
-        {snapshot.records.map((item, i) => <option key={item.id} value={item.id}>{i + 1} · {splitTitle[item.split]} · {item.document}</option>)}
+        {snapshot.records.map((item, i) => <option key={item.id} value={item.id}>{i + 1} · {splitTitle[item.split]} · {recordName(item)}</option>)}
       </select></label>}
     </Explained>
     {group.length > 0 && <Explained id="knowledge.prepare.chunk">
@@ -162,7 +170,8 @@ function SnapshotEvidence({ snapshot, saved, preparationMs, level }: {
       </select></label>}
     </Explained>}</div>
     {record && <div className="kb-stack">
-      <p>{splitTitle[record.split]} · {record.origin === "flattened_split" ? "Whole saved split" : "Prepared document"} · {record.characters} characters · {formatBytes(record.utf8_bytes)}</p>
+      <p>{splitTitle[record.split]} · {record.rows ? `${upperFirst(rowsInWords(record.rows))} of a Hugging Face Hub split` :
+        record.origin === "flattened_split" ? "Whole saved split" : "Prepared document"} · {record.characters} characters · {formatBytes(record.utf8_bytes)}</p>
       {source && <p className="section__note">Recorded source <strong>{source.label}</strong>
         {source.archive_name && <> · Archive <code>{source.archive_name}</code> · Member <code>{source.archive_path}</code></>}</p>}
       <svg className="kb-span-map" viewBox="0 0 100 16" preserveAspectRatio="none" role="img"

@@ -5,7 +5,7 @@ import { Empty } from "../../components/StateViews";
 import { MiniLMEvidenceView } from "./MiniLMEvidence";
 import { PassageSpan } from "./Preparation";
 import { Projection } from "./Projection";
-import { codePoints, Developer, number, RetrievalTitle, short, splitTitle, Table, Text } from "./Teaching";
+import { codePoints, Developer, number, recordName, RetrievalTitle, short, splitTitle, Table, Text } from "./Teaching";
 import type { Candidate, Encoding, Level, SearchReceipt, SearchTimings, Snapshot } from "./types";
 
 const noMatches = {
@@ -202,7 +202,7 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
           <th scope="row" id={`${heading}-${item.chunk_id}`}>{item.rank ?? "Unranked"}</th>
           <td><button type="button" className="button button--small" aria-pressed={item.chunk_id === candidate?.chunk_id} data-no-explain="selection"
             onClick={() => onInspect(item.chunk_id)}>Inspect {item.rank !== null ? `rank ${item.rank}` : short(item.chunk_id)}</button>
-            <small>{itemRecord?.document}</small>
+            <small>{itemRecord && recordName(itemRecord)}</small>
             <small>{itemChunk && `${splitTitle[itemChunk.split]} · characters ${itemChunk.start}–${itemChunk.end}`}</small></td>
           <td>{item.score !== null && <SignedBar value={item.score} scale={scale} />}{level === "Beginner" && item.score !== null ? four(item.score) : number(item.score)}
             {item.score !== null && (ties.get(item.score) ?? 0) > 1 && <small>Exact tie · passage ID order</small>}
@@ -224,7 +224,7 @@ export function RetrievalEvidence({ search, snapshot, level, chosen, onChoose, i
       <h3 ref={passageHeading} tabIndex={-1}>{candidate?.rank === null ? "Unranked passage" : `Passage at rank ${candidate?.rank}`}</h3>
       {candidate && <RankReading search={search} candidate={candidate} />}
       <p className="section__note">Stable passage ID <code>{chunk.id}</code> · {chosen.includes(chunk.id) ? "Selected for model input review" : "Outside the current passage selection"}</p>
-      {record ? <><p>{record.document} · {splitTitle[chunk.split]}</p><PassageSpan record={record} chunk={chunk} overlap={0} /></> : <Text>{chunk.text}</Text>}
+      {record ? <><p>{recordName(record)} · {splitTitle[chunk.split]}</p><PassageSpan record={record} chunk={chunk} overlap={0} /></> : <Text>{chunk.text}</Text>}
     </div>}
     <VisualReading
       what="Saved passages ranked for the question above. Retrieval finds text to read; a separate answer model can then use the selected passages in its input."

@@ -891,3 +891,26 @@ it("names answer model runs the way the rest of the lab does, never an id twice"
   expect(within(picker).getByRole("option", { name: `Tiny · ${model.run_id.slice(0, 6)}` })).toBeInTheDocument();
   expect(await within(picker).findByRole("option", { name: "Falcon notes · 00b72d" })).toBeInTheDocument();
 });
+
+const groupedLabel = "lab/stories (default, train)";
+const grouped = { ...snapshot, row_groups: { rule: "consecutive_rows", rows_per_record: 16 },
+  records: [
+    { ...snapshot.records[0]!, origin: "hub_rows", document: groupedLabel, rows: { first: 2001, count: 16 } },
+    { ...snapshot.records[0]!, id: "7".repeat(32), split: "val", origin: "hub_rows", document: groupedLabel, rows: { first: 2017, count: 1 } },
+  ] };
+
+it("names each record of a row-rule Hub split by its rows, and says how the rows were grouped", async () => {
+  mount({ [saved("snapshots", ids.snapshot)]: { body: grouped } }, `/knowledge?snapshot=${ids.snapshot}`);
+  const evidence = await screen.findByRole("region", { name: "Document snapshot evidence" });
+  expect(within(evidence).getByText(/each record holds 16 consecutive rows/)).toBeVisible();
+  const choice = within(evidence).getByRole("combobox", { name: /Prepared record/ });
+  expect(within(choice).getByRole("option", { name: `1 · Training split · ${groupedLabel}, rows 2,001 to 2,016` })).toBeInTheDocument();
+  expect(within(choice).getByRole("option", { name: `2 · Validation split · ${groupedLabel}, row 2,017` })).toBeInTheDocument();
+  expect(within(evidence).getByText(/Rows 2,001 to 2,016 of a Hugging Face Hub split/)).toBeVisible();
+  expect(await within(evidence).findByRole("link", { name: "row group" })).toHaveAttribute("href", expect.stringContaining("glossary"));
+});
+
+it("names the rows a found passage came from", async () => {
+  mount({ [saved("snapshots", ids.snapshot)]: { body: grouped } }, `/knowledge/searches/${ids.search}?snapshot=${ids.snapshot}`);
+  expect((await screen.findAllByText(`${groupedLabel}, rows 2,001 to 2,016`))[0]).toBeVisible();
+});

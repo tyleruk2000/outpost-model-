@@ -7,7 +7,7 @@ import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { evidenceQuery, knowledgePath } from "./api";
 import { PromptEvidence } from "./PromptEvidence";
-import { armTitle, Developer, inputReachedRuntime, passagesDidNotFit, modelTitle, number, samplingTopKDefault, searchForInput, short, splitTitle, stateTitle, Table, Text, wallDuration } from "./Teaching";
+import { armTitle, Developer, inputReachedRuntime, passagesDidNotFit, modelTitle, number, recordName, samplingTopKDefault, searchForInput, short, splitTitle, stateTitle, Table, Text, wallDuration } from "./Teaching";
 import type { AnswerArm, ArmName, Comparison, Level, PromptArm, SearchReceipt, Snapshot } from "./types";
 
 function Baseline({ search, snapshot, onInspect }: {
@@ -27,7 +27,7 @@ function Baseline({ search, snapshot, onInspect }: {
           onClick={() => setActive(item.chunk_id)}>Rank {item.rank} · {item.score?.toLocaleString("en-GB", { maximumFractionDigits: 4 })}</button>)}
       </div>
       {chunk && <>
-        <p className="section__note">{record?.document} · {splitTitle[chunk.split]} · Characters {chunk.start}–{chunk.end}</p>
+        <p className="section__note">{record && recordName(record)} · {splitTitle[chunk.split]} · Characters {chunk.start}–{chunk.end}</p>
         <Text>{chunk.text}</Text>
       </>}
       {onInspect ? <button type="button" className="button button--small" data-no-explain="navigation" onClick={() => onInspect(active)}>Inspect search score</button> :
@@ -46,7 +46,7 @@ function PassageRoute({ search, selected, arm, confirmed, snapshot }: {
   const omissions = new Map(arm.omitted_chunks.map(item => [item.chunk_id, item.reason]));
   const windows = new Map(arm.passage_windows?.map(item => [item.chunk_id, item.first_window]));
   const chunks = new Map(snapshot?.chunks.map(chunk => [chunk.id, chunk]));
-  const documents = new Map(snapshot?.records.map(record => [record.id, record.document]));
+  const documents = new Map(snapshot?.records.map(record => [record.id, recordName(record)]));
   const windowTitle = confirmed ? "first input" : "prepared first input";
   const rankOrLast = (id: string) => ranks.get(id) ?? Number.MAX_SAFE_INTEGER;
   const rows = [...new Set([...baseline, ...chosen])].sort((a, b) => rankOrLast(a) - rankOrLast(b));

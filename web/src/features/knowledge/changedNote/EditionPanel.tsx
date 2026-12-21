@@ -5,7 +5,7 @@ import { createDataset, datasetIsUsable, datasetQuery, datasetsQuery } from "../
 import { Explained } from "../../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { catalogueKey, knowledge, knowledgePath } from "../api";
-import { Table } from "../Teaching";
+import { recordName, Table } from "../Teaching";
 import type { Snapshot } from "../types";
 import { compareRecords, recipe, sampleNotes, type Edition } from "./evidence";
 import { ActionStatus, finished, pause, useLessonAction } from "./work";
@@ -18,7 +18,7 @@ export function SourceDiff({ before, after }: { before: Snapshot; after: Snapsho
     <p>Names, archive member paths and splits identify a record when each occurs once. Matching records use their content digests. A renamed or ambiguous record appears as a removal and an addition.</p>
     <Table label="Source records across editions" headings={["Document and split", "Change", "Before", "After"]}>
       {compareRecords(before, after).map((row, i) => <tr key={i}>
-        <th scope="row">{(row.after ?? row.before)!.document} · {(row.after ?? row.before)!.split}</th>
+        <th scope="row">{recordName((row.after ?? row.before)!)} · {(row.after ?? row.before)!.split}</th>
         <td>{row.status}</td><td>{row.before?.text ?? "Absent"}</td><td>{row.after?.text ?? "Absent"}</td>
       </tr>)}
     </Table></details>;

@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Link } from "react-router";
 import { TableScroll } from "../../components/TableScroll";
-import type { AnswerArm, ArmName, Level, Model, PromptPreview, Retrieval, SearchReceipt, Split } from "./types";
+import { formatCount } from "../../components/format";
+import type { AnswerArm, ArmName, Level, Model, PromptPreview, Retrieval, RowRange, SearchReceipt, Split, SourceRecord } from "./types";
 
 export const stages = [
   { name: "Prepare documents", input: "Saved text", operation: "Cut into passages", output: "Saved snapshot",
@@ -28,6 +29,18 @@ export const retrievalTitle: Record<Retrieval["kind"], string> = {
 };
 export const stateTitle = { complete: "Complete", cancelled: "Cancelled", failed: "Failed", running: "Running", stopping: "Stopping" };
 export const splitTitle: Record<Split, string> = { train: "Training split", val: "Validation split" };
+
+/** A grouped record's rows in words: "rows 2,001 to 2,016", "row 7". */
+export function rowsInWords({ first, count }: RowRange): string {
+  if (count === 0) return "no rows (a split of one row holds nothing back)";
+  return count === 1 ? `row ${formatCount(first)}` : `rows ${formatCount(first)} to ${formatCount(first + count - 1)}`;
+}
+
+/** What a record is called wherever it is listed or cited: its document, and for grouped
+ * Hub rows the rows it holds. */
+export function recordName(record: Pick<SourceRecord, "document" | "rows">): string {
+  return record.rows ? `${record.document}, ${rowsInWords(record.rows)}` : record.document;
+}
 export function modelTitle(model: Model) {
   return model.kind === "native" ? `GPT run ${short(model.run_id)}, step ${model.step}` : model.model;
 }
