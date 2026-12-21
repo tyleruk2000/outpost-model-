@@ -439,6 +439,9 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.chat_assets, app.state.chat_runs = chat_services.open_services(
         data_dir, app.state.worker, app.state.downloads)
     store.fail_interrupted_builds(data_dir, app.state.downloads)
+    # No fleet upload outlives the lab that announced it: its staging goes (fleet/incoming/).
+    from modellab.fleet.peer_receive import clear_incoming
+    clear_incoming(data_dir)
     # The tasks list keeps up with the progress events of the lab's background work.
     app.state.tasks = tasks.TaskBoard(data_dir, app.state.worker, app.state.recorder, app.state.knowledge, app.state.gpt2_jobs)
     app.state.tasks.qwen_preparation = app.state.qwen_preparation

@@ -27,8 +27,10 @@ An operation module (`peer_routes.py`, and tasks 5 and 6's) makes a `PeerRoutes`
 declares each route with its request and answer caps through `PeerRoutes.operation`,
 and is listed once in `peer_mount.MODULES`. Inside a route, `controller(request)` is the
 verified control lab, `read_json(request)` the verified body, `query(request)` and
-`query_integer(request, name)` the signed query. A route answers as any route does
-(a dict, or `LabError` for a refusal); the middleware signs whatever it answers.
+`query_integer(request, name)` the signed query, and for a streamed operation
+`body_verified(request)` whether its body ended matching its signed hash. A route
+answers as any route does (a dict, or `LabError` for a refusal); the middleware signs
+whatever it answers.
 """
 
 import asyncio
@@ -76,7 +78,9 @@ DEFAULT_ANSWER_CAP = 4 * 1024
 """The answer cap for a path no operation declares (its answer is the lab's 404)."""
 
 _CONTENT_LENGTH = re.compile(r"0|[1-9][0-9]{0,9}")
-_PROTOCOL_VALUE = re.compile(r"[0-9]{1,6}")
+_PROTOCOL_VALUE = re.compile(r".*", re.DOTALL)
+"""Any value, once: every value other than `1` is the step-2 protocol refusal, as the
+design's header table says (header bytes outside ASCII are refused at step 1 first)."""
 _DECIMAL = re.compile(r"0|[1-9][0-9]{0,11}")
 _SEGMENT = "[a-z0-9-]+"
 
@@ -181,6 +185,13 @@ def controller(request: Request) -> str:
 def _invalid(detail: str) -> LabError:
     return LabError("invalid_request", f"The request was not valid ({detail}).",
                     "This lab and the control lab may run different versions; update the older one.", status=422)
+
+
+def body_verified(request: Request) -> bool:
+    """For a streamed operation: whether its whole body has been read and matched the
+    signed hash. Until then nothing the route has read may be kept or acted on."""
+    body = (request.scope.get("state") or {}).get("fleet_body")
+    return isinstance(body, _StreamedBody) and body.verified
 
 
 def query(request: Request) -> dict[str, str]:
@@ -655,7 +666,10 @@ class FleetPeerMiddleware:
                 return
             inner_receive = _replay(body, receive)
         # 8. On to the route, with the verified controller.
-        inner_scope = {**scope, "state": {**(scope.get("state") or {}), "fleet_controller": checked.controller}}
+        inner_state = {**(scope.get("state") or {}), "fleet_controller": checked.controller}
+        if streamed is not None:
+            inner_state["fleet_body"] = streamed  # read by `body_verified`
+        inner_scope = {**scope, "state": inner_state}
         await signer.answer(self.app, inner_scope, inner_receive, send, streamed)
 
 

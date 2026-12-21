@@ -53,6 +53,7 @@ import uuid
 from collections.abc import Callable
 from contextlib import ExitStack, contextmanager, nullcontext
 from dataclasses import asdict, dataclass, field, replace
+from datetime import UTC, datetime
 from pathlib import Path
 from queue import Empty
 from urllib.parse import urlsplit
@@ -1048,6 +1049,9 @@ def _finished(info: DatasetInfo, sources: list, summaries: list[dict], result: d
     for summary in summaries:
         if summary.pop("_import_private", False):
             private = True
+        if info.received_from is not None and "imported_from" in summary:
+            # Not the staging folder it was unpacked into, which is gone once it is built.
+            summary["imported_from"] = received_label(info.received_from)
         summary.update(files=0, chars=0)
     for entry in result["files"]:
         for source, chars in entry.get("source_chars", {entry["source"]: entry["chars"]}).items():
@@ -1491,11 +1495,21 @@ def pause_downloads(data_dir: Path, dataset_id: str) -> None:
             service.pause(dto["id"])
 
 
-def _start(data_dir: Path, info: DatasetInfo, sources: list, bus, cleaning: list[dict]) -> None:
+def _start(data_dir: Path, info: DatasetInfo, sources: list, bus, cleaning: list[dict],
+           after: Callable[[str], None] | None = None) -> None:
     build = _Build(Path(data_dir), _upload_ids(sources))
-    build.thread = threading.Thread(
-        target=_run, args=(Path(data_dir), info, sources, bus, build, cleaning), name=f"dataset-{info.id}", daemon=True
-    )
+
+    def run() -> None:
+        try:
+            _run(Path(data_dir), info, sources, bus, build, cleaning)
+        finally:
+            if after is not None:  # on the build's own thread, so it counts as the build's work
+                try:
+                    after(info.id)
+                except Exception:
+                    logger.exception("Finishing dataset %s after its build failed", info.id)
+
+    build.thread = threading.Thread(target=run, name=f"dataset-{info.id}", daemon=True)
     with _builds_lock:
         with _dataset_folder(_datasets_dir(data_dir) / info.id) as folder:
             node = folder.stat()
@@ -1615,7 +1629,8 @@ def fail_interrupted_builds(data_dir: Path, service=None) -> None:
 # ---------------------------------------------------------------- making and retrying
 
 
-def _in_background(data_dir: Path, info: DatasetInfo, sources: list, bus, cleaning: list[dict]) -> DatasetInfo:
+def _in_background(data_dir: Path, info: DatasetInfo, sources: list, bus, cleaning: list[dict], *,
+                   label: str | None = None, after: Callable[[str], None] | None = None) -> DatasetInfo:
     """List `info` as building, keep what was asked for, and start building it."""
     info = replace(
         info,
@@ -1623,7 +1638,8 @@ def _in_background(data_dir: Path, info: DatasetInfo, sources: list, bus, cleani
         error=None,
         processor_receipt=None,
         build_report=None,
-        sources=[{"type": source.type, "label": _label(data_dir, source), "files": 0, "chars": 0} for source in sources],
+        sources=[{"type": source.type, "label": label or _label(data_dir, source), "files": 0, "chars": 0}
+                 for source in sources],
     )
     directory = _datasets_dir(data_dir) / info.id
     directory.mkdir(parents=True, exist_ok=True)
@@ -1631,7 +1647,7 @@ def _in_background(data_dir: Path, info: DatasetInfo, sources: list, bus, cleani
                "processor": info.processor}
     _write_json(directory / REQUEST_FILE, request)
     _write_json(directory / "info.json", asdict(info))
-    _start(data_dir, info, sources, bus, cleaning)
+    _start(data_dir, info, sources, bus, cleaning, after)
     return info
 
 
@@ -1699,6 +1715,47 @@ def create(
     return info
 
 
+def received_label(received_from: dict) -> str:
+    """How a dataset a control lab sent is named as a source."""
+    return f"An export received from {received_from.get('controller_name') or 'a control lab'}"
+
+
+def build_received_export(data_dir: Path, folder: Path, *, name: str, private: bool, received_from: dict, bus=None,
+                          after: Callable[[str], None] | None = None) -> DatasetInfo:
+    """Fleet only (`fleet/peer_receive.py`): build a dataset from an export a control lab
+    sent, unpacked into `folder` under `<data>/fleet/incoming/`.
+
+    This is the ordinary asynchronous build of an export source, with the same reader,
+    limits, disk checks and privacy rule as an export the person adds by hand. It skips
+    only `_check_local_source`, whose refusal of folders inside the data folder stays in
+    force for every other caller: nothing in `check_sources` or any browser route leads
+    here. `after(dataset_id)` runs on the build's thread once the build has ended.
+    """
+    incoming = (Path(data_dir) / "fleet" / "incoming").resolve()
+    resolved = Path(folder).resolve()
+    if (Path(folder).is_symlink() or not resolved.is_dir() or not resolved.is_relative_to(incoming)
+            or resolved == incoming):
+        raise ValueError("a received export must be a folder inside the fleet's incoming folder")
+    info = DatasetInfo(
+        id=uuid.uuid4().hex[:12],
+        name=name,
+        source_dir=None,
+        files=[],
+        skipped=[],
+        train_chars=0,
+        val_chars=0,
+        created_at=datetime.now(UTC).isoformat(timespec="seconds"),
+        preview="",
+        format_version=records.FORMAT_VERSION,
+        private=private,
+        received_from=dict(received_from),
+    )
+    sources = [src.ExportSource(type="export", path=str(resolved))]
+    _check_room(data_dir, *_planned(data_dir, sources, [], info.id), "", except_dataset=info.id)
+    return _in_background(data_dir, info, sources, bus or _Publisher(), [], label=received_label(received_from),
+                          after=after)
+
+
 def retry_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
     """Make a failed, cancelled or interrupted dataset again, in the background, from what
     was asked for. Raises `dataset_not_failed` (409) for one that is ready or building,
@@ -1711,6 +1768,14 @@ def retry_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
                 "dataset_not_failed",
                 f"The dataset {info.name!r} is {info.status}, so there is nothing to retry.",
                 "Only a dataset that failed, was cancelled or was interrupted can be retried.",
+                status=409,
+            )
+        if info.received_from is not None:
+            raise LabError(
+                "dataset_not_retryable",
+                f"The dataset {info.name!r} was sent by a control lab, and what it sent is not kept, so it cannot be "
+                "retried here.",
+                "Delete it; the control lab sends it again with its next run.",
                 status=409,
             )
         try:

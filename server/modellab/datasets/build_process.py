@@ -535,6 +535,17 @@ def _limit_resources(cpu_seconds: float = CPU_LIMIT_SECONDS) -> None:
             pass
 
 
+def _received_export(snapshot, entry) -> bool:
+    """An export a control lab sent, which the lab itself unpacked into its own staging
+    folder (`<data>/fleet/incoming/`; `builds.build_received_export`). The chosen-folder
+    rule is for folders a person names; a person can never name this one, because the
+    parent refuses every folder inside the data folder (`source_contains_data`)."""
+    incoming = Path(snapshot.canonical_dir).joinpath("fleet", "incoming")
+    path = Path(entry["path"])
+    return (entry.get("type") == "export" and path.is_absolute() and ".." not in path.parts
+            and path.is_relative_to(incoming) and path != incoming)
+
+
 def read_in_child(
     read: Callable, manifest: list[Entry], out: str, queue: Queue, options: dict | None = None, cpu_seconds: float = CPU_LIMIT_SECONDS
 ) -> None:
@@ -564,7 +575,7 @@ def read_in_child(
             for entry in manifest:
                 if "root" in entry:
                     check_allowed(snapshot[0], Path(entry["root"]))
-                elif entry.get("type") in {"outpost", "export", "zim"}:
+                elif entry.get("type") in {"outpost", "export", "zim"} and not _received_export(snapshot, entry):
                     check_allowed(snapshot[0], Path(entry["path"]))
         read(manifest, Path(out), lambda done, total, path: queue.put(("progress", done, total, path)), **options)
         terminal = ("ready",)

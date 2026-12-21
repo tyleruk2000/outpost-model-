@@ -181,8 +181,10 @@ def test_loopback_does_not_bypass_signature(machine):
         assert client.get(PEER_PREFIX + "status").status_code == 401
 
 
-def test_protocol_two_is_refused_with_machine_protocol(machine):
-    request = sign_request(machine.key, op="status", protocol_header="2")
+@pytest.mark.parametrize("value", ["2", "01", "1.0", "x", "v1", "", "1234567"])
+def test_protocol_two_is_refused_with_machine_protocol(machine, value):
+    # The design's header table: any value other than `1` is the protocol refusal.
+    request = sign_request(machine.key, op="status", protocol_header=value)
     response = request.send(machine.client)
     assert (response.status_code, _code(response)) == (409, "fleet_protocol_mismatch")
     assert response.json()["error"]["machine_protocol"] == 1
@@ -935,6 +937,16 @@ def test_machine(fleet_env, tmp_path, monkeypatch):
         seen["upload"] = digest.hexdigest()
         return {"received": True}
 
+    @routes.operation("PUT", "checked", request_cap=1_000_000, answer_cap=4096, streamed=True)
+    async def checked(request: Request):
+        seen["verified"] = [peer_auth.body_verified(request)]
+        try:
+            async for _ in request.stream():
+                seen["verified"].append(peer_auth.body_verified(request))
+        finally:
+            seen["verified"].append(peer_auth.body_verified(request))
+        return {"received": True}
+
     @routes.operation("PUT", "lazy", request_cap=1_000_000, answer_cap=4096, streamed=True)
     async def lazy(request: Request):
         return {"received": True}  # answers success without reading the body
@@ -1010,6 +1022,20 @@ def test_a_streamed_body_is_hashed_as_it_is_read(test_machine):
     assert (response.status_code, _code(response)) == (400, "fleet_body_mismatch")
     assert machine.signed(response, request)
     assert "upload" not in seen  # the route saw the stream fail before it ended
+
+
+def test_a_streamed_route_can_ask_whether_its_body_was_verified(test_machine):
+    machine, seen = test_machine
+    content = os.urandom(200_000)
+    request = sign_request(machine.key, method="PUT", op="checked", body=content)
+    assert request.send(machine.client).status_code == 200
+    assert seen["verified"][0] is False and seen["verified"][-1] is True
+    request = sign_request(machine.key, method="PUT", op="checked", body=content, signed_body=content[:-1] + b"!")
+    response = request.send(machine.client)
+    assert (response.status_code, _code(response)) == (400, "fleet_body_mismatch")
+    assert True not in seen["verified"]
+    # Outside a streamed operation (or outside the machine API) it is never true.
+    assert peer_auth.body_verified(Request({"type": "http", "state": {}})) is False
 
 
 def test_a_streamed_route_cannot_succeed_without_reading_the_body(test_machine):

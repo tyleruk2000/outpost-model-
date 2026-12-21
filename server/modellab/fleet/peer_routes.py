@@ -145,30 +145,13 @@ async def have(request: Request) -> dict:
 
 
 def held(data_dir, pairs: list[dict]) -> list[dict]:
-    from modellab.datasets.store import list_datasets, split_text_sha256
-    from modellab.tokenisers.store import list_tokenisers, tokeniser_sha256
+    # Hashes of older datasets' text files and of tokenisers are remembered by file
+    # identity (`peer_receive.split_digests`, `tokeniser_digest`): asked again, no file body is read.
+    from modellab.fleet.peer_receive import fitted as fitted_on, ready_holders
 
-    wanted = {(pair["train"], pair["validation"]) for pair in pairs}
-    holders: dict[tuple[str, str], set[str]] = {}
-    for info in list_datasets(data_dir):
-        if info.status != "ready":
-            continue
-        try:
-            splits = (split_text_sha256(data_dir, info, "train"), split_text_sha256(data_dir, info, "val"))
-        except (LabError, OSError, ValueError, KeyError, TypeError):
-            continue  # one unreadable dataset does not hide the others
-        if splits in wanted:
-            holders.setdefault(splits, set()).add(info.id)
-    datasets = set().union(*holders.values())
-    fitted: dict[str, set[str]] = {}  # dataset id -> hashes of the ready tokenisers fitted on it
-    for tokeniser in list_tokenisers(data_dir):
-        if tokeniser.status != "ready" or tokeniser.dataset_id not in datasets:
-            continue
-        try:
-            digest = tokeniser_sha256(data_dir, tokeniser.id)
-        except (LabError, OSError, ValueError):
-            continue
-        fitted.setdefault(tokeniser.dataset_id, set()).add(digest)
+    found = ready_holders(data_dir, {(pair["train"], pair["validation"]) for pair in pairs})
+    holders = {splits: {info.id for info in infos} for splits, infos in found.items()}
+    fitted = fitted_on(data_dir, set().union(*holders.values()))  # dataset id -> {tokeniser hash: id}
     answer = []
     for pair in pairs:
         ids = holders.get((pair["train"], pair["validation"]), set())

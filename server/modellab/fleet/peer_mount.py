@@ -8,12 +8,13 @@ on (`MODELLAB_FLEET_PEER=1`): `app.py` calls both functions only then.
 from fastapi import FastAPI
 
 from modellab.fleet import peer_auth, peer_routes
-from modellab.fleet import peer_run_routes
+from modellab.fleet import peer_data_routes, peer_run_routes
 from modellab.fleet.identity import FleetPeer
 from modellab.fleet.protocol import NonceCache
 
 MODULES = (
     peer_routes.routes,
+    peer_data_routes.routes,
     peer_run_routes.routes,
 )
 
