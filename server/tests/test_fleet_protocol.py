@@ -615,6 +615,58 @@ def test_clean_text_cuts_after_removing():
     assert clean_text("Laptop été 漢", 80) == "Laptop été 漢"
 
 
+def test_clean_text_removes_line_and_paragraph_separators():
+    # U+2028 and U+2029 end a line for str.splitlines, JavaScript and many log readers,
+    # so a name holding one could forge a second line in a file or a terminal.
+    cleaned = clean_text("a b c", 80)
+    assert cleaned == "abc"
+    assert cleaned.splitlines() == ["abc"]
+
+
+def test_clean_text_removes_lone_surrogates_so_the_text_can_be_written():
+    # json.loads accepts "\ud800"; such a string cannot be encoded as UTF-8, so a
+    # record or an answer holding it would fail to be written.
+    import json
+
+    value = json.loads('"a\\ud800b\\udfffc"')
+    cleaned = clean_text(value, 80)
+    assert cleaned == "abc"
+    cleaned.encode("utf-8")
+
+
+def test_clean_text_removes_unassigned_code_points_and_noncharacters():
+    # Unassigned code points may become format characters in a later Unicode version.
+    assert clean_text("a͸b￿c﷐d\U000e0080e", 80) == "abcde"
+
+
+def test_clean_text_keeps_ordinary_text_of_many_scripts():
+    for text in ("Laptop été 漢字", "Ελληνικά", "हिन्दी", "Tiếng Việt", "한국어", "\U0001f600 box", " private"):
+        assert clean_text(text, 80) == text
+
+
+def test_clean_text_caps_a_run_of_combining_marks():
+    flood = "a" + "́" * 200 + "b"
+    assert clean_text(flood, 300) == "a" + "́" * 8 + "b"
+    # A removed character between the marks does not start a new run.
+    assert clean_text("a" + "́‍" * 50, 300) == "a" + "́" * 8
+    # Vietnamese stacks two marks on one letter; that is kept whole.
+    assert clean_text("ế", 80) == "ế"
+
+
+def test_clean_text_does_bounded_work_on_long_input(monkeypatch):
+    # It stops reading once `limit` characters are kept, so a 4 MiB answer string
+    # costs no more than a short one.
+    import unicodedata
+
+    from modellab.fleet import text as text_module
+
+    looked_at = []
+    real = unicodedata.category
+    monkeypatch.setattr(text_module.unicodedata, "category", lambda c: looked_at.append(c) or real(c))
+    assert clean_text("x" * 1_000_000, 80) == "x" * 80
+    assert len(looked_at) <= 81
+
+
 def test_clean_text_refuses_bad_arguments():
     for value, limit in ((None, 10), (b"abc", 10), ("abc", -1), ("abc", True), ("abc", 1.5)):
         with pytest.raises(ValueError):
