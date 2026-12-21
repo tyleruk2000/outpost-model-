@@ -218,6 +218,8 @@ describe("what keeps the step from running", () => {
     expect(notice).toHaveTextContent("MODELLAB_HUB_MODELS_PYTHON");
     expect(notice).toHaveTextContent("/lab/examples/hub_models/.venv/bin/python");
     expect(notice).toHaveTextContent("Then reload this page: Run appears here once the lab finds it");
+    // The lock takes PyTorch from its own index only on Linux (examples/hub_models/pyproject.toml), as step 4 says.
+    expect(notice).toHaveTextContent("from PyPI, and on Linux PyTorch from the PyTorch index");
     expect(screen.queryByRole("button", { name: "Run" })).toBeNull();
   });
 

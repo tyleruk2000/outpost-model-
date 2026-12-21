@@ -19,8 +19,8 @@ lines 1251 to 1269, kept in `pinned/`) with three changes:
 ## Install
 
 The first `uv sync` downloads the locked packages (torch, transformers, Pillow and
-their dependencies) from PyPI and the PyTorch index. After that, everything runs
-offline.
+their dependencies) from PyPI, and on Linux PyTorch from the PyTorch index
+(`pyproject.toml` names it only for Linux). After that, everything runs offline.
 
 ```sh
 cd examples/hub_models

@@ -99,7 +99,7 @@ function Readiness({ status }: { status: HubLessonStatus }) {
     const [cd, sync] = reproduce.commands;
     blocks.push(<Empty key="environment" title="The lesson’s environment is not installed" hint={<>
       The model runs in its own locked Python environment. In Terminal, from the lab’s folder: <code>{cd}</code>, then{" "}
-      <code>{sync}</code> (the first time, this downloads the locked packages from PyPI and the PyTorch index). Or
+      <code>{sync}</code> (the first time, this downloads the locked packages from PyPI, and on Linux PyTorch from the PyTorch index). Or
       set <code>MODELLAB_HUB_MODELS_PYTHON</code> to that environment’s Python; the lab looks for{" "}
       <code className="hub-address">{status.environment.python}</code>. Then reload this page: Run appears here once the lab
       finds it. A changed <code>MODELLAB_HUB_MODELS_PYTHON</code> needs the lab restarted first.
