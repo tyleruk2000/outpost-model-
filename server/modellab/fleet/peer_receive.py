@@ -51,7 +51,7 @@ import anyio
 
 from modellab.datasets.export_read import MARKER
 from modellab.datasets.extract import Unreadable
-from modellab.datasets.formats import MAX_INPUT, checked_archive, member_chunks
+from modellab.datasets.formats import MAX_INPUT, MAX_MEMBER, checked_archive, member_chunks
 from modellab.errors import LabError
 from modellab.fleet import protocol
 from modellab.fleet.text import clean_text
@@ -69,6 +69,11 @@ DISK_FLOOR = 1024**3
 MAX_RECEIVING = 2
 """Uploads in progress at once on one machine: announced, streaming or building."""
 MAX_TOKENISER_BYTES = 8 * 1024**2
+MAX_TEXT_CHARS = 2 * MAX_MEMBER
+"""The most characters a received export may say it holds: in a real export each split's
+plain text is one member of at most `MAX_MEMBER` bytes, and a character is at least one
+byte. The build reads exactly the characters the manifest states, so this bounds the text
+a few kilobytes of Parquet (whose dictionary stores a repeated passage once) can build."""
 NAME_LIMIT = 80
 MESSAGE_LIMIT = 300
 REFUSED_KEPT = 256
@@ -546,6 +551,21 @@ def _write_member(archive, info, target: Path) -> None:
             file.write(piece)
 
 
+def _text_bounded(marker: dict) -> None:
+    """`fleet_data_too_large` for a manifest stating more text than a real export holds."""
+    files = marker.get("files")
+    if type(files) is not list or not all(type(item) is dict for item in files):
+        raise _archive_refused("its manifest does not list its documents.")
+    chars = [item.get("chars") for item in files]
+    if not all(type(count) is int and count >= 0 for count in chars):
+        raise _archive_refused("its manifest does not count its documents' characters.")
+    if sum(chars) > MAX_TEXT_CHARS:
+        raise _refusal("fleet_data_too_large",
+                       f"The export says it holds {sum(chars):,} characters of text; this machine accepts at most "
+                       f"{MAX_TEXT_CHARS:,}, as much as an export's text files can hold.",
+                       "Send a smaller dataset.", 413)
+
+
 def _marker(archive, info) -> dict:
     raw = b"".join(member_chunks(archive, info))
     try:
@@ -594,6 +614,7 @@ def _unpack(data_dir: Path, upload: _Upload) -> Path:
                     f"as {'private' if upload.private else 'not private'}.",
                     "Send it again from the control lab; the announcement must say what the export says.", 409)
             _shard_names(names, marker)
+            _text_bounded(marker)
             _private_folder(export, fresh=True)
             _private_folder(export / "data", fresh=True)
             for info in members:

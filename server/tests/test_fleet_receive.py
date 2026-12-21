@@ -911,3 +911,51 @@ def test_received_in_network_mode_with_chosen_folders(fleet_env, tmp_path, sourc
         received_id = send(networked, exported(source, dataset_id), train, validation)
         assert settled(networked, received_id)["status"] == "ready"
         assert hashes(networked, received_id) == (train, validation)
+
+
+# ---------------------------------------------------------------- text the export can hold
+
+
+def _dictionary_bomb(rows: int) -> bytes:
+    """An export whose Parquet holds `rows` passages of 100,000 identical characters:
+    the dictionary encoding stores the passage once, so the ZIP is a few kilobytes
+    while the text it builds is `rows` times 100,000 characters."""
+    import pyarrow
+    import pyarrow.parquet as pq
+
+    from modellab.datasets import records
+
+    passage = "a" * records.PASSAGE_CHARS
+
+    def shard(count: int, start: int) -> bytes:
+        buffer = io.BytesIO()
+        table = pyarrow.table({
+            "text": [passage] * count, "source": pyarrow.array([0] * count, pyarrow.int32()),
+            "doc": ["bomb.txt"] * count, "doc_index": pyarrow.array([0] * count, pyarrow.int32()),
+            "position": pyarrow.array([start + i * len(passage) for i in range(count)], pyarrow.int64()),
+            "chars": pyarrow.array([len(passage)] * count, pyarrow.int64())}, schema=records._schema())
+        pq.write_table(table, buffer, compression="zstd", use_dictionary=True)
+        return buffer.getvalue()
+
+    train = rows - rows // 10
+    chars = rows * len(passage)
+    marker = {"version": 1, "private": False, "files": [{"path": "bomb.txt", "chars": chars, "source": 0, "format": "text"}],
+              "sources": [{"type": "text", "label": "x", "files": 1, "chars": chars}],
+              "shards": {"train": 1, "validation": 1}}
+    return _member_zip({"README.md": b"x", "model-lab-export.json": json.dumps(marker).encode(),
+                        "data/train-00000-of-00001.parquet": shard(train, 0),
+                        "data/validation-00000-of-00001.parquet": shard(rows - train, train * len(passage))},
+                       directories=("data/",))
+
+
+def test_an_export_cannot_hold_more_text_than_its_text_members_could(machine):
+    # Each split's plain text is one member of at most `formats.MAX_MEMBER` bytes in a
+    # real export, so an export's text is at most twice that. Measured on 21 December
+    # 2026 without this bound: a 55 KB ZIP built a dataset of 1,000,000,000 characters
+    # (about 1 GB on disk while building, 6 minutes, 75 MB kept).
+    data = _dictionary_bomb(400)  # 40,000,000 characters: just over 2 * 16 MiB
+    assert len(data) < 100_000
+    announced = announce(machine, "aa" * 32, "bb" * 32, len(data)).json()["upload"]
+    response = upload(machine, announced, data)
+    assert (response.status_code, code(response)) == (413, "fleet_data_too_large"), response.text
+    assert received(machine) == [] and staged(machine) == []
