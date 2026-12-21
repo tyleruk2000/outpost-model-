@@ -2,11 +2,11 @@
  * Machines: the other labs this lab, the control lab, can check on (design:
  * `docs/superpowers/specs/2026-12-20-fleet-of-machines-design.md`, task 10 of its plan).
  *
- * The list is read from this lab's own files (`GET /api/fleet/machines`); no machine is
- * contacted on opening the screen, on a timer or when the page comes back into view. A
- * machine is asked only when the person presses its Check (`MachineCard`) or adds it
- * (`AddMachine`). This version of the lab cannot send runs to a machine, and the screen
- * says so.
+ * The list is read from this lab's own files (`GET /api/fleet/machines`). A machine is
+ * asked when the person adds it (`AddMachine`) or presses its Check (`MachineCard`), and,
+ * as the design says, when the screen is opened and every 10 seconds while it stays open
+ * and in view (`autoCheck.ts`, which holds every bound); the screen says so. This version
+ * of the lab cannot send runs to a machine, and the screen says so.
  *
  * States: loading, the list's failure (with the chmod step for an unsafe record), empty
  * (what a fleet is for, the diagram, the command that turns fleet access on, and Add a
@@ -27,6 +27,7 @@ import { Empty, Loading } from "../../components/StateViews";
 import { guideHref } from "../guides/guideSlugs";
 import { AddMachine } from "./AddMachine";
 import { machinesQuery, type MachineView } from "./api";
+import { AUTOMATIC_AT_ONCE, createLimiter } from "./autoCheck";
 import { FleetDiagram } from "./FleetDiagram";
 import { stateWords } from "./fleetWords";
 import { MachineCard } from "./MachineCard";
@@ -113,6 +114,7 @@ export function Machines() {
   const opener = useRef<HTMLButtonElement>(null);
   const removedLine = useRef<HTMLParagraphElement>(null);
   const headings = useRef(new Map<string, HTMLHeadingElement>());
+  const [limiter] = useState(() => createLimiter(AUTOMATIC_AT_ONCE));
   const dataDir = system.data?.data_dir ?? null;
   const labVersion = typeof system.data?.version === "string" ? system.data.version : null;
   const machines = list.data ?? [];
@@ -190,8 +192,14 @@ export function Machines() {
       <p className="fleet-lede">
         Each machine is another computer running Model lab with <GlossaryTerm term="Fleet access">fleet access</GlossaryTerm> on,
         added here with its <GlossaryTerm term="Fleet key">fleet key</GlossaryTerm>. This lab, the <GlossaryTerm
-        term="Control lab">control lab</GlossaryTerm>, asks a machine what it is and what it is doing only when you press
-        its Check. It cannot send runs to a machine yet.
+        term="Control lab">control lab</GlossaryTerm>, asks each machine what it is and what it is doing. It cannot send runs
+        to a machine yet.
+      </p>
+      <p className="fleet-lede">
+        It checks each machine when you open this screen, then every 10 seconds while the screen is open and in view, and
+        when you press Check. It asks nothing while the page is hidden or you leave this screen. A machine that fails three
+        checks in a row is asked once a minute; one whose key was refused or whose identity changed is asked only when you
+        press Check.
       </p>
       {announcements}
       <div className="fleet-toolbar">{addOpener}</div>
@@ -199,7 +207,7 @@ export function Machines() {
       <ul className="fleet-list" aria-label="Machines">
         {machines.map(machine => (
           <li key={machine.machine}>
-            <MachineCard machine={machine} labVersion={labVersion} dataDir={dataDir} onRemoved={onRemoved}
+            <MachineCard machine={machine} labVersion={labVersion} dataDir={dataDir} onRemoved={onRemoved} limiter={limiter}
               ref={element => {
                 if (element) headings.current.set(machine.machine, element);
                 else headings.current.delete(machine.machine);

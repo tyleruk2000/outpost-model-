@@ -2,10 +2,10 @@
  * One machine: what this lab stored about it, what it last reported and when, its state
  * in words, and Check and Remove.
  *
- * Nothing here contacts the machine of its own accord: it is asked only when the person
- * presses Check (one `GET .../check`), never on opening the screen, on a timer or when
- * the page comes back into view. What is shown from an earlier check says when it was
- * heard.
+ * The machine is asked (one `GET .../check`) when the person presses Check, and by the
+ * screen while it is open and in view, as `autoCheck.ts` bounds it: once on opening,
+ * then every 10 seconds, never two at once. What is shown from an earlier check says
+ * when it was heard. A timed check is announced only when the state it finds differs.
  *
  * Everything a machine reported (`reported`, `last_status`) is shown as React text only,
  * each field checked for its type and cut to a length on screen; it is never markup, a
@@ -24,6 +24,7 @@ import { ConfirmDeletion, serverDeletion } from "../../components/ConfirmDeletio
 import { Explained } from "../../components/ControlHelp";
 import { formatBytes, formatCount, formatDate } from "../../components/format";
 import { checkMachine, type CheckResult, machinesQuery, type MachineView } from "./api";
+import { type Limiter, type Outcome, STOPS, useAutomaticChecks } from "./autoCheck";
 import { stateWords, type StateWords } from "./fleetWords";
 
 /** Lengths on screen: the server's own limits (`schemas.py`, `machines.py`). */
@@ -89,11 +90,13 @@ interface Props {
   labVersion: string | null;
   dataDir: string | null;
   onRemoved: (name: string) => void;
+  /** Shared by every card, so the screen's own checks wait on the lab a few at a time. */
+  limiter: Limiter;
 }
 
 type Checking = { at: "idle" } | { at: "waiting" } | { at: "done"; result: CheckResult } | { at: "failed"; error: unknown };
 
-export const MachineCard = forwardRef<HTMLHeadingElement, Props>(function MachineCard({ machine, labVersion, dataDir, onRemoved }, heading) {
+export const MachineCard = forwardRef<HTMLHeadingElement, Props>(function MachineCard({ machine, labVersion, dataDir, onRemoved, limiter }, heading) {
   const client = useQueryClient();
   const [checking, setChecking] = useState<Checking>({ at: "idle" });
   const [announcement, setAnnouncement] = useState("");
@@ -101,26 +104,39 @@ export const MachineCard = forwardRef<HTMLHeadingElement, Props>(function Machin
   const name = machine.name;
   const headingId = `fleet-machine-${machine.machine}`;
 
-  const check = () => {
-    if (pending.current) return;
+  const shownState = useRef<string | null>(machine.last_state);
+
+  /** Ask the machine once; `byPerson` for a press of Check (always announced). */
+  const ask = (byPerson: boolean): Promise<Outcome> => {
+    if (pending.current) return Promise.resolve("skipped");
     pending.current = true;
     setChecking({ at: "waiting" });
-    setAnnouncement(`Checking ${name}…`);
-    checkMachine(machine.machine).then(
+    if (byPerson) setAnnouncement(`Checking ${shown(name, NAME)}…`);
+    return checkMachine(machine.machine).then(
       result => {
         pending.current = false;
         setChecking({ at: "done", result });
-        setAnnouncement(`Checked ${name}: ${stateWords(result.state, result.detail ?? {}).title.toLowerCase()}.`);
+        const title = stateWords(result.state, result.detail ?? {}).title.toLowerCase();
+        if (byPerson || result.state !== shownState.current) setAnnouncement(`Checked ${shown(name, NAME)}: ${title}.`);
+        shownState.current = result.state;
         // What the check stored is now this machine's record.
         client.setQueryData<MachineView[]>(machinesQuery.queryKey, list => list?.map(item => item.machine === result.machine.machine ? result.machine : item));
+        return result.state === "reachable" ? "reachable" : STOPS.has(result.state) ? "stop" : "failed";
       },
-      error => {
+      (error: unknown) => {
         pending.current = false;
         setChecking({ at: "failed", error });
-        setAnnouncement(`Could not check ${name}.`);
+        if (byPerson || shownState.current !== "lab_failed") setAnnouncement(`Could not check ${shown(name, NAME)}.`);
+        shownState.current = "lab_failed";
+        // The lab itself refused (or did not answer): nothing a later timed check can mend.
+        return "stop";
       },
     );
   };
+  const { afterCheck } = useAutomaticChecks({
+    check: () => ask(false), limiter, enabled: !machine.damaged && machine.identity_changed === null,
+  });
+  const check = () => { void ask(true).then(afterCheck); };
 
   // The state: from the check just made (with its detail), else what the last one stored.
   const result = checking.at === "done" ? checking.result : null;

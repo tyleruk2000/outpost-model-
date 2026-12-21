@@ -21,7 +21,16 @@ function lab(routes: Record<string, Route | ((init: RequestInit | undefined) => 
   return fakeFetch({ "/api/system": { body: SYSTEM }, ...routes });
 }
 
-afterEach(() => vi.useRealTimers());
+/** With the page hidden the screen makes no timed check, so a test sees only the presses. */
+function hidePage() {
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  // @ts-expect-error removing the test's own getter brings back jsdom's
+  delete document.visibilityState;
+});
 
 describe("Machines: loading, error and empty", () => {
   it("says it is loading the list", async () => {
@@ -70,8 +79,9 @@ describe("Machines: loading, error and empty", () => {
 });
 
 describe("Machines: the list", () => {
-  it("shows what each machine reported, labelled with when it was heard, and asks no machine on opening or later", async () => {
+  it("shows what each machine reported, labelled with when it was heard, and asks no machine while the page is hidden", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    hidePage();
     const network = lab({ [LIST]: { body: [machineView()] } });
     renderWithApp(<Machines />);
     const card = await screen.findByRole("article", { name: "Desk" });
@@ -138,6 +148,7 @@ describe("Machines: the list", () => {
 
 describe("Machines: checking", () => {
   it("checks one machine when Check is pressed, announces the result and keeps focus on the button", async () => {
+    hidePage();
     const user = userEvent.setup();
     let answer: (value: Route) => void = () => undefined;
     const network = lab({ [LIST]: { body: [machineView()] }, [CHECK]: () => new Promise<Route>(resolve => { answer = resolve; }) });
