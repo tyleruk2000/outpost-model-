@@ -282,6 +282,9 @@ class _Receiving:
 _registries: dict[Path, _Receiving] = {}
 _registries_lock = threading.Lock()
 _settling = threading.Lock()
+_unpacking = threading.Lock()
+"""One received ZIP is read at a time: its manifest is parsed in this process, and up to
+16 MiB of JSON can take about 480 MB (measured), so two at once must not double it."""
 
 
 def _registry(data_dir: Path) -> _Receiving:
@@ -557,6 +560,11 @@ def _marker(archive, info) -> dict:
 def unpack(data_dir: Path, upload: _Upload) -> Path:
     """Check the received ZIP and unpack the members the build reads into `export/`;
     the ZIP is removed. Raises the refusal for anything else."""
+    with _unpacking:
+        return _unpack(data_dir, upload)
+
+
+def _unpack(data_dir: Path, upload: _Upload) -> Path:
     folder = _incoming(data_dir) / upload.id
     zipped = folder / ZIP_NAME
     descriptor = os.open(zipped, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))

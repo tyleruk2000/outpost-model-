@@ -442,6 +442,48 @@ def test_unknown_upload_ids_and_too_large_announcements(machine):
     assert f"{formats.MAX_INPUT:,}" in response.json()["error"]["message"]
 
 
+def test_one_received_zip_is_unpacked_at_a_time(source, machine, monkeypatch):
+    # Reading a ZIP's manifest parses up to 16 MiB of JSON in the lab's own process (about
+    # 480 MB at most, measured); two uploads arriving together must not double that.
+    from contextlib import contextmanager
+
+    dataset_id = notes(source)["id"]
+    data = exported(source, dataset_id)
+    uploads = []
+    for index in range(2):
+        upload_ = peer_receive._Upload(id=f"{index:032x}", controller=CONTROLLER, controller_name="Laptop", name="n",
+                                       train="1" * 64, validation="2" * 64, private=False, size=len(data),
+                                       expires=float("inf"))
+        (peer_receive._upload_folder(machine.data_dir, upload_.id) / peer_receive.ZIP_NAME).write_bytes(data)
+        uploads.append(upload_)
+    opened, most = [0], [0]
+    lock = threading.Lock()
+    checked = peer_receive.checked_archive
+
+    @contextmanager
+    def counted(raw):
+        with lock:
+            opened[0] += 1
+            most[0] = max(most[0], opened[0])
+        try:
+            time.sleep(0.2)
+            with checked(raw) as archive:
+                yield archive
+        finally:
+            with lock:
+                opened[0] -= 1
+
+    monkeypatch.setattr(peer_receive, "checked_archive", counted)
+    threads = [threading.Thread(target=peer_receive.unpack, args=(machine.data_dir, upload_)) for upload_ in uploads]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert most[0] == 1
+    for upload_ in uploads:
+        assert (machine.data_dir / "fleet" / "incoming" / upload_.id / "export" / "model-lab-export.json").exists()
+
+
 @pytest.mark.parametrize("body", [
     {},
     {"train": "1" * 64, "validation": "2" * 64, "name": "n", "private": False, "bytes": 10},
