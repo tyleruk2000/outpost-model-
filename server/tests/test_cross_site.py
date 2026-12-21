@@ -125,3 +125,23 @@ def test_an_unexpected_server_error_forbids_framing_too(tmp_path):
         response = client.get("/api/test-unexpected-failure")
     assert response.status_code == 500
     _framing_refused(response)
+
+
+@pytest.mark.parametrize("site", ["cross-site", "same-site"])
+def test_the_machine_api_is_refused_from_another_site_too(tmp_path, monkeypatch, site):
+    """With fleet access on, a page on another site cannot reach the machine API through
+    the browser either: refused before the signature is looked at (lab-166)."""
+    from fastapi.testclient import TestClient
+
+    from conftest import TEST_HOSTS
+    from modellab.app import create_app
+
+    monkeypatch.setenv("MODELLAB_FLEET_PEER", "1")
+    data = tmp_path / "data"
+    data.mkdir(mode=0o700)
+    with TestClient(create_app(data, allowed_hosts=TEST_HOSTS)) as client:
+        for method, path in (("GET", "/api/fleet/peer/v1/status"), ("POST", "/api/fleet/peer/v1/hello")):
+            response = client.request(method, path, headers={"Sec-Fetch-Site": site})
+            assert (response.status_code, response.json()["error"]["code"]) == (403, "cross_site_request")
+            response = client.request(method, path, headers={"Origin": "http://evil.example"})
+            assert (response.status_code, response.json()["error"]["code"]) == (403, "bad_origin")
