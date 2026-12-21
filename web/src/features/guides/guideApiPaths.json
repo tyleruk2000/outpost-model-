@@ -64,6 +64,8 @@
   "/api/hardware",
   "/api/hub-lesson",
   "/api/hub-lesson/card",
+  "/api/hub-lesson/runs/latest",
+  "/api/hub-lesson/runs/latest/picture",
   "/api/hub/datasets",
   "/api/hub/datasets/{dataset_id}",
   "/api/kinds",
