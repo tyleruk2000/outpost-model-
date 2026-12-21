@@ -1,0 +1,160 @@
+{
+ "_note": "Written by server/tests/test_hub_lesson_web_statistics.py from examples/hub_models/clipseg_segment.py statistics, for the score grids its known_scores() describes.",
+ "cases": [
+  {
+   "threshold": 0.5,
+   "image_width": 640,
+   "image_height": 480,
+   "phrases": [
+    {
+     "highest": 0.9990000128746033,
+     "highest_row": 7,
+     "highest_col": 46,
+     "highest_x": 84,
+     "highest_y": 10,
+     "mean": 0.49951007233069555,
+     "cells_at_or_above": 61953,
+     "share": 0.5000080707644629,
+     "box": [
+      0,
+      0,
+      639,
+      479
+     ]
+    },
+    {
+     "highest": 0.5,
+     "highest_row": 100,
+     "highest_col": 200,
+     "highest_x": 364,
+     "highest_y": 137,
+     "mean": 0.25484245867768596,
+     "cells_at_or_above": 2400,
+     "share": 0.019369834710743803,
+     "box": [
+      364,
+      137,
+      471,
+      190
+     ]
+    },
+    {
+     "highest": 0.3125,
+     "highest_row": 7,
+     "highest_col": 10,
+     "highest_x": 19,
+     "highest_y": 10,
+     "mean": 0.06250605307334711,
+     "cells_at_or_above": 0,
+     "share": 0.0,
+     "box": null
+    }
+   ]
+  },
+  {
+   "threshold": 0.3,
+   "image_width": 640,
+   "image_height": 480,
+   "phrases": [
+    {
+     "highest": 0.9990000128746033,
+     "highest_row": 7,
+     "highest_col": 46,
+     "highest_x": 84,
+     "highest_y": 10,
+     "mean": 0.49951007233069555,
+     "cells_at_or_above": 86734,
+     "share": 0.7000096849173554,
+     "box": [
+      0,
+      0,
+      639,
+      479
+     ]
+    },
+    {
+     "highest": 0.5,
+     "highest_row": 100,
+     "highest_col": 200,
+     "highest_x": 364,
+     "highest_y": 137,
+     "mean": 0.25484245867768596,
+     "cells_at_or_above": 2400,
+     "share": 0.019369834710743803,
+     "box": [
+      364,
+      137,
+      471,
+      190
+     ]
+    },
+    {
+     "highest": 0.3125,
+     "highest_row": 7,
+     "highest_col": 10,
+     "highest_x": 19,
+     "highest_y": 10,
+     "mean": 0.06250605307334711,
+     "cells_at_or_above": 3,
+     "share": 2.4212293388429753e-05,
+     "box": [
+      19,
+      10,
+      22,
+      10
+     ]
+    }
+   ]
+  },
+  {
+   "threshold": 0.5,
+   "image_width": 300,
+   "image_height": 500,
+   "phrases": [
+    {
+     "highest": 0.9990000128746033,
+     "highest_row": 7,
+     "highest_col": 46,
+     "highest_x": 39,
+     "highest_y": 10,
+     "mean": 0.49951007233069555,
+     "cells_at_or_above": 61953,
+     "share": 0.5000080707644629,
+     "box": [
+      0,
+      0,
+      299,
+      499
+     ]
+    },
+    {
+     "highest": 0.5,
+     "highest_row": 100,
+     "highest_col": 200,
+     "highest_x": 170,
+     "highest_y": 142,
+     "mean": 0.25484245867768596,
+     "cells_at_or_above": 2400,
+     "share": 0.019369834710743803,
+     "box": [
+      170,
+      142,
+      221,
+      198
+     ]
+    },
+    {
+     "highest": 0.3125,
+     "highest_row": 7,
+     "highest_col": 10,
+     "highest_x": 8,
+     "highest_y": 10,
+     "mean": 0.06250605307334711,
+     "cells_at_or_above": 0,
+     "share": 0.0,
+     "box": null
+    }
+   ]
+  }
+ ]
+}

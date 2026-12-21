@@ -1,0 +1,7 @@
+{
+ "max_picture_bytes": 10485760,
+ "max_side": 4096,
+ "max_pixels": 16777216,
+ "max_phrases": 4,
+ "max_phrase_characters": 60
+}

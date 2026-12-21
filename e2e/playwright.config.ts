@@ -50,7 +50,10 @@ export default defineConfig({
     url: `${baseURL}/api/system`,
     // One PyTorch thread, through the lab's own setting: the tiny model gains nothing
     // from more, and with more a busy machine slows each small step badly.
-    env: { PORT: port, MODELLAB_DATA: dataDir, MODELLAB_THREADS: "1" },
+    // The Hub lesson's environment is named at a path that does not exist, so its step 3
+    // reads "not installed" the same on the owner's Mac, where it may be installed, as on
+    // Linux (where "not available on this computer" comes first).
+    env: { PORT: port, MODELLAB_DATA: dataDir, MODELLAB_THREADS: "1", MODELLAB_HUB_MODELS_PYTHON: "/nonexistent/modellab-e2e/hub-models/python" },
     reuseExistingServer: false,
     timeout: 120_000,
     // What Ctrl-C sends. A run still training saves a checkpoint first; past this the

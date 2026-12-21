@@ -27,7 +27,8 @@ export const modelsLayer: StackLayer = {
     { label: "Thinking on and off with a local model", href: "/knowledge/thinking" },
     { label: "Train the lab’s Tiny GPT to write its working first", href: "/knowledge/thinking/steps" },
     { label: "Models that are not neural networks", href: "/classic" },
-    { label: "Fine-tune, adapter, merge and quantise: the model tree", href: "/model-tree" }],
+    { label: "Fine-tune, adapter, merge and quantise: the model tree", href: "/model-tree" },
+    { label: "Use a model from the Hugging Face Hub, from its card to your own picture", href: "/hub-model" }],
 };
 
 // Drawn from the screen a person touches down to the weights that make each prediction.
