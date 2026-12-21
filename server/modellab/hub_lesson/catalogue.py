@@ -39,6 +39,7 @@ FileKind = Literal["model", "picture"]
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _GIT_BLOB = re.compile(r"[0-9a-f]{40}")
 _REVISION = re.compile(r"[0-9a-f]{40}")
+_FILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
 
 
 @dataclass(frozen=True)
@@ -144,7 +145,9 @@ def _date(value: Any) -> bool:
 
 def _file(record: Any, where: str) -> PinnedFile:
     record = _fields(record, {"name", "bytes", "sha256", "upstream_algorithm", "upstream_digest"}, where)
-    _check(_text(record["name"]) and "/" not in record["name"], where, "a bare file name")
+    # Published as a file of that name in the lab's folder beside `receipt.json`.
+    _check(isinstance(record["name"], str) and _FILE_NAME.fullmatch(record["name"]) is not None
+           and record["name"] != "receipt.json", where, "a plain file name")
     _check(record["name"] != "pytorch_model.bin", where, "the lab loads safetensors only")
     _check(_count(record["bytes"]), where, "bytes must be a positive whole number")
     _check(isinstance(record["sha256"], str) and _SHA256.fullmatch(record["sha256"]) is not None,

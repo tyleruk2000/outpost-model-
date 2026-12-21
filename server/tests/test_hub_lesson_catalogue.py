@@ -110,6 +110,12 @@ def _raw():
     lambda m: m["models"][CLIPSEG].update(total_bytes=1),
     lambda m: m["examples"][SAM3].update(sha256="0" * 63),
     lambda m: m["picture"].pop("licence"),
+    # A name is published as a file in the lab's folder: a plain name, never the receipt's.
+    lambda m: m["models"][CLIPSEG]["files"][1].update(name=".."),
+    lambda m: m["models"][CLIPSEG]["files"][1].update(name=".config.json"),
+    lambda m: m["models"][CLIPSEG]["files"][1].update(name="receipt.json"),
+    lambda m: m["models"][CLIPSEG]["files"][1].update(name="config\\json"),
+    lambda m: m["models"][CLIPSEG]["files"][1].update(name="config.json\n"),
     lambda m: m["models"][CLIPSEG]["files"].append(
         {"name": "pytorch_model.bin", "bytes": 1, "sha256": "0" * 64, "upstream_algorithm": "sha256",
          "upstream_digest": "0" * 64}),
