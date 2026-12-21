@@ -859,6 +859,16 @@ and divides by a standard deviation for each colour (transformers v4.57.6,
 `models/vit/image_processing_vit.py` lines 262–284, with the model's
 `preprocessor_config.json`). Its output is called `pixel_values`.
 
+### Image segmentation
+
+Dividing a picture into regions by saying, for each pixel or small square, which thing it
+shows. The result is a [segmentation mask](#segmentation-mask) for each thing asked for.
+CLIPSeg's [task tag](#task-tag-pipeline-tag) on the Hugging Face Hub is
+`image-segmentation`, and its [model card](#model-card) calls it "zero-shot and one-shot
+image segmentation" (`CIDAS/clipseg-rd64-refined` at revision `999e0328`, recorded
+20 December 2026). The lab's Hub lesson runs it on your own picture: see
+[use a model from the Hub](use-a-model-from-the-hub.md).
+
 ### Inference
 
 Using trained model weights to calculate a prediction. In this lab, inference does not update those weights. See [the learning path](learning-path.md).
@@ -1619,6 +1629,15 @@ OpenAI-compatible API puts any system messages first, as plain lines. See
 
 Testing a model on the job an application needs it to perform, using suitable examples and measures. Low next-token loss alone does not establish correct answers, good retrieval or reliable instruction following. See [standard tools](standard-tools.md).
 
+### Task tag (pipeline tag)
+
+The Hugging Face Hub's name for the kind of job a model does, shown as a tag under the
+model's name and sent as `pipeline_tag` in the Hub's model information: for example
+`image-segmentation` for CLIPSeg and `mask-generation` for SAM 3 (both recorded from
+`https://huggingface.co/api/models/<repository>` on 20 December 2026). It says what goes
+in and what comes out, not how well the model does it. See
+[use a model from the Hub](use-a-model-from-the-hub.md).
+
 ### Spark (Apache Spark)
 
 An open-source engine for large-scale data processing, including SQL queries over structured data such as tables. It can run on one machine or across a cluster. Using Spark to prepare examples does not itself train a language model. See [data platforms](real-world/data-platforms.md).
@@ -2048,6 +2067,16 @@ The saved record of every finished step of one workflow run, kept so that the ru
 ### Workflow replay (durable replay)
 
 How a durable workflow carries on: its code runs again from the top, and each step already in the history is given its recorded result instead of being done again. Temporal: "A Replay is the method by which a Workflow Execution resumes making progress" (<https://docs.temporal.io/workflow-execution>, read 6 December 2026). Not the same as the lab's [request replay](#request-replay-replay), which sends a saved request again on purpose. See [agentic workflows](concepts/agentic-workflows.md#durable-steps-a-journal-and-resume).
+
+### Zero-shot
+
+Doing a task for things a model was not given examples of for that task, from a
+description alone. CLIPSeg takes any phrase you write, such as "a remote", rather than
+choosing from a fixed list of classes; its [model card](#model-card) calls it "zero-shot
+and one-shot image segmentation" (`CIDAS/clipseg-rd64-refined` at revision `999e0328`,
+recorded 20 December 2026). Zero-shot does not mean the result is right: the lab has not
+measured how good CLIPSeg's masks are. See
+[use a model from the Hub](use-a-model-from-the-hub.md).
 
 ### ZIM archive
 

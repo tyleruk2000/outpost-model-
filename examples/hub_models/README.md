@@ -28,7 +28,8 @@ uv sync --locked --python 3.13
 ```
 
 The lab looks for this environment's Python at `examples/hub_models/.venv/bin/python`.
-To use another, set `MODELLAB_HUB_MODELS_PYTHON` to its path before starting the lab.
+To use another, set `MODELLAB_HUB_MODELS_PYTHON` to its full path (a relative path is
+refused) before starting the lab.
 
 ## Run it yourself
 
