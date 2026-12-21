@@ -107,7 +107,7 @@ function CheckResult({ result, status }: { result: HubCheck; status: HubLessonSt
         <p>The Hub did not answer for this model. Its recorded facts still stand.</p>
       </div>;
       const moved = model.main_revision !== null && model.main_revision !== pinned.revision;
-      const gatingChanged = model.facts.some((fact) => fact.name === "gated" && !fact.same);
+      const gatingChanged = model.facts.some((fact) => fact.name === "Gated" && !fact.same);
       return <div key={repository}>
         <h4>{name}</h4>
         <TableScroll label={`${name}: recorded and now`}>
@@ -155,9 +155,13 @@ function Progress({ state, belongs, label }: { state: FilesState; belongs: (key:
   </p>;
 }
 
-function FailedTransfer({ state, belongs }: { state: FilesState; belongs: (key: string) => boolean }) {
+/** Why a download failed: Downloads' own error for a file that needs attention there, else
+ * the lesson's (`file_downloads[kind].error`: a cancelled file, a copy that did not match,
+ * no room to keep the files). */
+function FailedTransfer({ state, belongs, lessonError }: { state: FilesState; belongs: (key: string) => boolean; lessonError: string | null }) {
   const transfer = useLessonTransfer(state, belongs);
   const error = transfer?.attention?.error ?? null;
+  if (!error && lessonError) return <p>{lessonError}</p>;
   if (!error) return <p>Downloads gave up on a file. <Link to="/downloads">Downloads and tasks</Link> says why.</p>;
   const checksum = error.code === "checksum_mismatch" || error.code === "size_mismatch";
   return <>
@@ -173,8 +177,14 @@ function Refusal({ error }: { error: unknown }) {
   return <>{disk && <p className="hub-refusal-title"><strong>Not enough free disk</strong></p>}<ErrorState error={error} /></>;
 }
 
+/** In the lab's Docker container the server refuses both downloads (`downloads_off`). */
 function TurnedOff({ size }: { size: string }) {
-  return <p className="hub-off" role="note"><strong>Download turned off on this computer.</strong> This computer has no <code>sandbox-exec</code>, the macOS tool that keeps the model’s process offline, so the lab cannot run CLIPSeg here. Nothing is fetched ({size}) for a run that cannot happen. The facts and the code work as usual.</p>;
+  return <p className="hub-off" role="note"><strong>Download turned off in the lab’s Docker container.</strong> The container has no <code>sandbox-exec</code>, the macOS tool that keeps the model’s process offline, and no <code>uv</code> for the script in step 4, so nothing here could use the files. Nothing is fetched ({size}). The facts and the code work as usual.</p>;
+}
+
+/** Without `sandbox-exec` (Linux) the files still serve the card and step 4's script. */
+function NoSandbox() {
+  return <p className="hub-off" role="note">This computer has no <code>sandbox-exec</code>, so step 3 cannot run CLIPSeg here. Once downloaded, the files still let this step show the card’s text, and step 4’s script runs CLIPSeg on them from Terminal.</p>;
 }
 
 function ModelCardText() {
@@ -201,9 +211,12 @@ function ModelFiles({ status }: { status: HubLessonStatus }) {
     {state === "absent" && <>
       <p className="hub-state">Not downloaded</p>
       <p>{clipseg.files.length} files, {size}, from huggingface.co at revision <code>{shortRevision(clipseg.revision)}</code>, under the licence <Licence facts={clipseg} />. The lab checks each file’s size and <GlossaryTerm term="Checksum (SHA-256)">SHA-256</GlossaryTerm> before it uses it; it downloads <code>model.safetensors</code>, not <code>pytorch_model.bin</code>.</p>
-      {status.sandbox ? <Explained action="hubLesson.card.download">
-        {(control) => <button type="button" className="button button--primary" {...control} disabled={start.isPending} onClick={() => start.mutate()}>{label}</button>}
-      </Explained> : <TurnedOff size={size} />}
+      {status.downloads_off ? <TurnedOff size={size} /> : <>
+        {!status.sandbox && <NoSandbox />}
+        <Explained action="hubLesson.card.download">
+          {(control) => <button type="button" className="button button--primary" {...control} disabled={start.isPending} onClick={() => start.mutate()}>{label}</button>}
+        </Explained>
+      </>}
     </>}
     {state === "downloading" && <>
       <p className="hub-state">Downloading</p>
@@ -220,8 +233,8 @@ function ModelFiles({ status }: { status: HubLessonStatus }) {
     </>}
     {state === "failed" && <>
       <p className="hub-state hub-state--problem">The download did not finish</p>
-      <FailedTransfer state={state} belongs={belongs} />
-      {status.sandbox && <Explained action="hubLesson.card.retry">
+      <FailedTransfer state={state} belongs={belongs} lessonError={status.file_downloads.model.error} />
+      {!status.downloads_off && <Explained action="hubLesson.card.retry">
         {(control) => <button type="button" className="button" {...control} disabled={start.isPending} onClick={() => start.mutate()}>Try again</button>}
       </Explained>}
     </>}
@@ -245,9 +258,9 @@ function ExamplePicture({ status }: { status: HubLessonStatus }) {
     <p className="hub-quiet">Its address: <code className="hub-address">{picture.url}</code> ({formatBytes(picture.bytes)}).</p>
     {state === "absent" && <>
       <p className="hub-state">Not fetched</p>
-      {status.sandbox ? <Explained action="hubLesson.card.fetch_picture">
+      {status.downloads_off ? <TurnedOff size={formatBytes(picture.bytes)} /> : <Explained action="hubLesson.card.fetch_picture">
         {(control) => <button type="button" className="button" {...control} disabled={start.isPending} onClick={() => start.mutate()}>Fetch the example picture</button>}
-      </Explained> : <TurnedOff size={formatBytes(picture.bytes)} />}
+      </Explained>}
     </>}
     {state === "downloading" && <>
       <p className="hub-state">Fetching</p>
@@ -257,8 +270,8 @@ function ExamplePicture({ status }: { status: HubLessonStatus }) {
     {state === "ready" && <p className="hub-state hub-state--ready">Fetched and checked. Step 3 can use it.</p>}
     {state === "failed" && <>
       <p className="hub-state hub-state--problem">The picture did not arrive</p>
-      <FailedTransfer state={state} belongs={belongs} />
-      {status.sandbox && <Explained action="hubLesson.card.retry_picture">
+      <FailedTransfer state={state} belongs={belongs} lessonError={status.file_downloads.picture.error} />
+      {!status.downloads_off && <Explained action="hubLesson.card.retry_picture">
         {(control) => <button type="button" className="button" {...control} disabled={start.isPending} onClick={() => start.mutate()}>Try again</button>}
       </Explained>}
     </>}

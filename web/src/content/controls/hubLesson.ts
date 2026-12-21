@@ -3,9 +3,8 @@
  * out (Check the Hub now, Download CLIPSeg, Fetch the example picture) and their Try
  * again. Opening the page connects to nothing.
  *
- * Written from `server/modellab/hub_lesson/` (the pinned manifest and the status
- * route), the plan's interfaces for the download and Hub check routes
- * (`docs/superpowers/plans/2026-12-20-hub-model-lesson.md`, tasks 2 and 3) and
+ * Written from `server/modellab/hub_lesson/` (the pinned manifest, the status route,
+ * `assets.py` for the two downloads and `hub_check.py` for Check the Hub now) and
  * `web/src/features/hubLesson/`.
  */
 
@@ -19,10 +18,10 @@ export const hubLessonControls = {
     kind: "action",
     label: "Check the Hub now",
     does: "Asks huggingface.co for these two models' public details. Sends no picture and no account.",
-    technical: "Four requests, each a GET of the Hub's public model information: /api/models/<repository> and /api/models/<repository>/revision/<pinned revision>, for CLIPSeg and SAM 3. No token and no cookie are sent. The answer is compared fact by fact with what the lab recorded; the lab never moves to a newer revision because of it.",
+    technical: "Four requests, each a GET of the Hub's public model information: /api/models/<repository> and /api/models/<repository>/revision/<pinned revision>?blobs=true, for CLIPSeg and SAM 3, each within 10 seconds and at most 1 MiB. No token and no cookie are sent. The answer is compared fact by fact with what the lab recorded; the lab never moves to a newer revision because of it.",
     undo: "Nothing to undo: it reads, changes nothing in the lab and saves nothing.",
     connectsOut: "huggingface.co, for the two models' public details only",
-    source: "web/src/features/hubLesson/queries.ts checkHub; server/modellab/datasets/fetch.py fetch",
+    source: "server/modellab/hub_lesson/hub_check.py check, compare; server/modellab/datasets/fetch.py open_stream",
   },
   "hubLesson.card.download": {
     kind: "action",
@@ -31,7 +30,7 @@ export const hubLessonControls = {
     technical: PINNED,
     undo: REMOVE,
     connectsOut: "huggingface.co, for the 8 files of CIDAS/clipseg-rd64-refined at revision 999e0328",
-    source: "web/src/features/hubLesson/queries.ts startDownload; server/modellab/downloads/service.py DownloadService.start, check_room",
+    source: "server/modellab/hub_lesson/assets.py HubAssets.download, _publish; server/modellab/downloads/service.py DownloadService.check_room",
   },
   "hubLesson.card.retry": {
     kind: "action",
@@ -40,7 +39,7 @@ export const hubLessonControls = {
     technical: PINNED,
     undo: REMOVE,
     connectsOut: "huggingface.co, for the files of CIDAS/clipseg-rd64-refined at revision 999e0328",
-    source: "web/src/features/hubLesson/queries.ts startDownload; server/modellab/downloads/service.py DownloadService.start",
+    source: "server/modellab/hub_lesson/assets.py HubAssets.download, _publish",
   },
   "hubLesson.card.fetch_picture": {
     kind: "action",
@@ -49,7 +48,7 @@ export const hubLessonControls = {
     technical: "The address is http://images.cocodataset.org/val2017/000000039769.jpg; its https address did not answer when the lesson was written (20 December 2026). The picture is “Cats and remote controllers” by DocChewbacca, licensed CC BY-SA 2.0, and the lesson shows that wherever it draws it.",
     undo: "Remove the picture in Storage; fetching it again downloads the same bytes.",
     connectsOut: "images.cocodataset.org, over plain http, for one picture",
-    source: "web/src/features/hubLesson/queries.ts startDownload; server/modellab/downloads/service.py DownloadService.start",
+    source: "server/modellab/hub_lesson/assets.py HubAssets.download, _publish",
   },
   "hubLesson.card.retry_picture": {
     kind: "action",
@@ -57,6 +56,6 @@ export const hubLessonControls = {
     does: "Starts fetching the example picture again through Downloads, from its plain http address, checked by its SHA-256.",
     undo: "Remove the picture in Storage; fetching it again downloads the same bytes.",
     connectsOut: "images.cocodataset.org, over plain http, for one picture",
-    source: "web/src/features/hubLesson/queries.ts startDownload; server/modellab/downloads/service.py DownloadService.start",
+    source: "server/modellab/hub_lesson/assets.py HubAssets.download, _publish",
   },
 } as const satisfies Record<string, ControlExplanation>;

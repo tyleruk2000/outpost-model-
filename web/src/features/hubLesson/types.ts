@@ -3,9 +3,10 @@
  *
  * `HubLessonStatus` is `GET /api/hub-lesson` as `server/modellab/hub_lesson/routes.py`
  * `status` sends it: `catalogue.recorded()` (the manifest's dataclasses through
- * `asdict`), the two `files_state` values, `catalogue.local_tools()` and `latest_run`.
- * The POST replies are the plan's interfaces for tasks 2 and 3
- * (`docs/superpowers/plans/2026-12-20-hub-model-lesson.md`), which own those routes.
+ * `asdict`), the two `assets.files_state` values with `file_downloads`, `downloads_off`,
+ * `catalogue.local_tools()` and `latest_run`. The POST replies are `assets.py`'s and
+ * `hub_check.py`'s. `fixtures/status.json` and `fixtures/check.json` are the real replies,
+ * kept equal to the routes by server tests.
  */
 
 /** Where the model's files or the example picture are (`catalogue.FilesState`). */
@@ -98,17 +99,24 @@ export interface HubLessonStatus {
   tour: TourModel[];
   model_files: FilesState;
   picture: FilesState;
+  /** Each kind's Downloads entries from its latest press, and why it failed, if it did. */
+  file_downloads: Record<"model" | "picture", { downloads: string[]; error: string | null }>;
+  /** True only in the lab's Docker container, where the server refuses both downloads. */
+  downloads_off: boolean;
   environment: { present: boolean; python: string };
+  /** Whether `/usr/bin/sandbox-exec` is here: step 3 runs only where it is. */
   sandbox: boolean;
   latest_run: RunSummary | null;
 }
 
-/** `POST /api/hub-lesson/download` and `/picture` (plan task 2). */
+/** `POST /api/hub-lesson/download` and `/picture`; `[]` when the files are already checked. */
 export interface DownloadsStarted {
   downloads: string[];
 }
 
-/** One fact compared by `POST /api/hub-lesson/check` (plan task 3). */
+/** One fact compared by `POST /api/hub-lesson/check`: "Revision", "Gated", "Licence tag", "Task tag",
+ * "Library", then per pinned file "<name> size" and "<name> SHA-256" or "<name> git blob". `now` is null
+ * when the Hub's reply did not say, or there was no reply. */
 export interface CheckedFact {
   name: string;
   recorded: unknown;
@@ -116,13 +124,13 @@ export interface CheckedFact {
   same: boolean;
 }
 
-/** `POST /api/hub-lesson/check` (plan task 3). */
+/** `POST /api/hub-lesson/check`. A model the Hub did not answer for has `reachable: false`, every fact's `now` null. */
 export interface HubCheck {
   checked_at: string;
   models: Record<string, { reachable: boolean; facts: CheckedFact[]; main_revision: string | null }>;
 }
 
-/** `GET /api/hub-lesson/card`: the downloaded card's text (see the plan's Deviations). */
+/** `GET /api/hub-lesson/card`: the downloaded card's text; 409 `hub_model_not_downloaded` or `hub_model_files_changed`. */
 export interface ModelCard {
   text: string;
 }

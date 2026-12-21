@@ -107,5 +107,5 @@ it.each(["/hub-model", "/hub-model/card", "/hub-model/code", "/hub-model/run", "
     const net = mount(path);
     expect(await screen.findByRole("navigation", { name: "Steps of this lesson" })).toBeInTheDocument();
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
-    expect(new Set(requested(net))).toEqual(new Set(["GET /api/hub-lesson"]));
+    expect(requested(net)).toEqual(["GET /api/hub-lesson"]);
   });

@@ -9,6 +9,7 @@ import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { renderWithApp } from "../../test/render";
 import { HubLesson } from "./HubLesson";
 import { lessonStatus } from "./statusFixture";
+import realCheck from "./fixtures/check.json";
 import type { HubCheck, HubLessonStatus } from "./types";
 
 beforeEach(() => {
@@ -159,23 +160,43 @@ it("asks for the files to be removed and downloaded again when one changed after
 it("names the free space and the size when the disk has no room", async () => {
   const user = userEvent.setup();
   mount({}, { "POST /api/hub-lesson/download": { status: 507, body: { error: {
-    code: "disk_low", message: "There is not room for this: it needs 0.6 GB more, and the disk has 0.4 GB free, of which the lab always leaves 0.2 GB.",
+    code: "disk_low", message: "There is not room for this: it needs 605 MB more, and the disk has 105 MB free, of which the lab always leaves 1.0 GB.",
     hint: "Free some space on the selected download drive, or choose a smaller source." } } } });
   const files = await section("CLIPSeg’s files");
   await user.click(within(files).getByRole("button", { name: "Download CLIPSeg (604.6 MB)" }));
   expect(await within(files).findByText("Not enough free disk")).toBeInTheDocument();
-  expect(within(files).getByRole("alert")).toHaveTextContent("it needs 0.6 GB more, and the disk has 0.4 GB free");
+  expect(within(files).getByRole("alert")).toHaveTextContent("it needs 605 MB more, and the disk has 105 MB free");
 });
 
-it("turns the downloads off on a computer that cannot run the model, and says why", async () => {
+it("keeps the download on a computer without sandbox-exec, saying step 3 cannot run here", async () => {
   mount({ sandbox: false });
+  const files = await section("CLIPSeg’s files");
+  expect(within(files).getByRole("button", { name: "Download CLIPSeg (604.6 MB)" })).toBeEnabled();
+  expect(within(files).getByRole("note")).toHaveTextContent("This computer has no sandbox-exec, so step 3 cannot run CLIPSeg here.");
+  expect(within(files).getByRole("note")).toHaveTextContent("step 4");
+  const picture = await section("The example picture");
+  expect(within(picture).getByRole("button", { name: "Fetch the example picture" })).toBeEnabled();
+});
+
+it("turns the downloads off in the lab's Docker container, and says why", async () => {
+  mount({ sandbox: false, downloads_off: true });
   const files = await section("CLIPSeg’s files");
   expect(within(files).getByText("Not downloaded")).toBeInTheDocument();
   expect(within(files).queryByRole("button", { name: "Download CLIPSeg (604.6 MB)" })).not.toBeInTheDocument();
-  expect(within(files).getByRole("note")).toHaveTextContent("Download turned off on this computer.");
-  expect(within(files).getByRole("note")).toHaveTextContent("no sandbox-exec");
+  expect(within(files).getByRole("note")).toHaveTextContent("Download turned off in the lab’s Docker container.");
   const picture = await section("The example picture");
   expect(within(picture).queryByRole("button", { name: "Fetch the example picture" })).not.toBeInTheDocument();
+  expect(within(picture).getByRole("note")).toHaveTextContent("Download turned off in the lab’s Docker container.");
+});
+
+it("shows why the lesson's own work failed when Downloads has nothing needing attention", async () => {
+  const message = "There is not room to keep the files: they need 0.6 GB and the disk has 0.1 GB free.";
+  mount({ model_files: "failed", file_downloads: { model: { downloads: ["a"], error: message }, picture: { downloads: [], error: null } } }, {
+    "/api/downloads": { body: { in_progress: [], needs_attention: [], history: [], history_total: 0, set_aside: [] } },
+  });
+  const files = await section("CLIPSeg’s files");
+  expect(await within(files).findByText(message)).toBeInTheDocument();
+  expect(within(files).queryByText(/Downloads gave up on a file/)).not.toBeInTheDocument();
 });
 
 it("says the example picture's address is plain http and checked by SHA-256, with its attribution", async () => {
@@ -204,17 +225,17 @@ it.each([
   expect(picture).toHaveTextContent("CC BY-SA 2.0");
 });
 
+/** The route's real reply to the Hub as recorded on 21 December 2026 (every fact unchanged). */
+const recordedCheck = realCheck as HubCheck;
+
+/** The real reply with SAM 3 no longer gated and both models' main branch moved on. */
 const check: HubCheck = {
-  checked_at: "2026-12-21T14:02:00Z",
-  models: {
-    "CIDAS/clipseg-rd64-refined": { reachable: true, main_revision: "999e0328d9e10b484360c477313983f9afdd7050", facts: [
-      { name: "sha", recorded: "999e0328d9e10b484360c477313983f9afdd7050", now: "999e0328d9e10b484360c477313983f9afdd7050", same: true },
-      { name: "gated", recorded: false, now: false, same: true },
-    ] },
-    "facebook/sam3": { reachable: true, main_revision: "1111111111111111111111111111111111111111", facts: [
-      { name: "gated", recorded: "manual", now: false, same: false },
-    ] },
-  },
+  ...recordedCheck,
+  models: Object.fromEntries(Object.entries(recordedCheck.models).map(([repository, model]) => [repository, {
+    ...model,
+    main_revision: repository === "facebook/sam3" ? "1111111111111111111111111111111111111111" : model.main_revision,
+    facts: model.facts.map((fact) => repository === "facebook/sam3" && fact.name === "Gated" ? { ...fact, now: false, same: false } : fact),
+  }])),
 };
 
 it("says what Check the Hub now sends before it is pressed, and fact by fact what it found after", async () => {
@@ -226,13 +247,24 @@ it("says what Check the Hub now sends before it is pressed, and fact by fact wha
   expect(net.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   await user.click(button);
   const clipseg = await within(panel).findByRole("table", { name: "CLIPSeg: what the lab recorded and what the Hub says now" });
-  expect(within(clipseg).getByRole("rowheader", { name: "gated" }).closest("tr")).toHaveTextContent("Unchanged");
+  expect(within(clipseg).getByRole("rowheader", { name: "Gated" }).closest("tr")).toHaveTextContent("Unchanged");
+  expect(within(clipseg).getByRole("rowheader", { name: "model.safetensors SHA-256" }).closest("tr")).toHaveTextContent("Unchanged");
   const sam3 = within(panel).getByRole("table", { name: "SAM 3: what the lab recorded and what the Hub says now" });
-  expect(within(sam3).getByRole("rowheader", { name: "gated" }).closest("tr")).toHaveTextContent("manualfalseChanged");
+  expect(within(sam3).getByRole("rowheader", { name: "Gated" }).closest("tr")).toHaveTextContent("manualfalseChanged");
   expect(panel).toHaveTextContent("The Hub’s main branch is now at 11111111. The lab stays on the revision it checked, 3c879f39.");
   expect(panel).toHaveTextContent("Running SAM 3 in the lab is still not built.");
   expect(panel).not.toHaveTextContent("The Hub’s main branch is now at 999e0328");
   expectEveryControlExplained();
+});
+
+it("says nothing changed when the Hub answers as recorded", async () => {
+  const user = userEvent.setup();
+  mount({}, { "POST /api/hub-lesson/check": { body: recordedCheck } });
+  const panel = await section("Is this still what the Hub says?");
+  await user.click(within(panel).getByRole("button", { name: "Check the Hub now" }));
+  await within(panel).findByRole("table", { name: "SAM 3: what the lab recorded and what the Hub says now" });
+  expect(within(panel).queryByText("Changed")).not.toBeInTheDocument();
+  expect(panel).not.toHaveTextContent("Running SAM 3 in the lab is still not built.");
 });
 
 it("keeps the recorded facts when the Hub cannot be reached", async () => {
@@ -247,7 +279,9 @@ it("keeps the recorded facts when the Hub cannot be reached", async () => {
 
 it("says when the Hub did not answer for one model", async () => {
   const user = userEvent.setup();
-  mount({}, { "POST /api/hub-lesson/check": { body: { ...check, models: { ...check.models, "facebook/sam3": { reachable: false, main_revision: null, facts: [] } } } } });
+  const sam3 = recordedCheck.models["facebook/sam3"]!;
+  const unanswered = { reachable: false, main_revision: null, facts: sam3.facts.map((fact) => ({ ...fact, now: null, same: false })) };
+  mount({}, { "POST /api/hub-lesson/check": { body: { ...recordedCheck, models: { ...recordedCheck.models, "facebook/sam3": unanswered } } } });
   const panel = await section("Is this still what the Hub says?");
   await user.click(within(panel).getByRole("button", { name: "Check the Hub now" }));
   expect(await within(panel).findByText("The Hub did not answer for this model. Its recorded facts still stand.")).toBeInTheDocument();
