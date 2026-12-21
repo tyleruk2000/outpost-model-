@@ -636,7 +636,7 @@ describe("Comparing a run here with a run on another machine", () => {
     ["not a run id", `${A},nonsense`, "not a run"],
     ["an upper-case machine", `${A},m:${MACHINE.toUpperCase()}:${REMOTE}`, "not a run"],
     ["a run part too short", `${A},m:${MACHINE}:${REMOTE.slice(1)}`, "not a run"],
-    ["nine runs", Array.from({ length: 9 }, (_, index) => index.toString(16).padStart(12, "0")).join(","), "at most 8 are compared at once"],
+    ["nine runs, one on a machine", [...Array.from({ length: 8 }, (_, index) => index.toString(16).padStart(12, "0")), REMOTE_KEY].join(","), "at most 8 are compared at once"],
   ])("refuses an address with %s, in words, and asks for nothing", async (_, ids, words) => {
     const fetch = fakeFetch(fleetRoutes());
     renderAt(`/runs/compare?ids=${encodeURIComponent(ids)}`);
@@ -662,9 +662,49 @@ describe("Comparing a run here with a run on another machine", () => {
     const speed = screen.getByRole("table", { name: /Speed and memory/ });
     const row = within(speed).getByRole("link", { name: "Deskgnp.exe · 012345" }).closest("tr") as HTMLElement;
     expect(within(row).getAllByText("not recorded").length).toBeGreaterThanOrEqual(2);
-    expect(row).toHaveTextContent("fewer than 11 steps");
+    // 14 steps were recorded, so an unusable median is not recorded, not "fewer than 11 steps".
+    expect(row).not.toHaveTextContent("fewer than 11 steps");
     const samples = await screen.findByRole("region", { name: "Samples" });
     expect(samples).toHaveTextContent("<img src=x onerror=alert(1)>");
     expect(document.body.innerHTML).not.toMatch(/NaN|Infinity/);
+  });
+
+  it("says a run has fewer than 11 steps only when it has", async () => {
+    const short = comparedRun(REMOTE_KEY, {
+      rows: { steps: 8, evals: 1, set_aside: 0, complete: true, damaged: false, capped: false, diverged: false },
+      measures: { mean_tokens_per_s: 41_234.5, median_tokens_per_s_after_warmup: null, steps_after_warmup: 0, step_time_to_target: 0.2, target_reached_at_step: 8 },
+    });
+    const untimed = comparedRun(A, { measures: { mean_tokens_per_s: null, median_tokens_per_s_after_warmup: null, steps_after_warmup: 3, step_time_to_target: null, target_reached_at_step: 14 } });
+    fakeFetch(fleetRoutes(fleetAnswer({}, [untimed, short])));
+    renderAt(`/runs/compare?ids=${A},${REMOTE_KEY}`);
+    const speed = await screen.findByRole("table", { name: /Speed and memory/ });
+    expect(within(speed).getByRole("link", { name: "Desk · 012345" }).closest("tr")).toHaveTextContent("fewer than 11 steps");
+    const here = within(speed).getByRole("link", { name: "aaaaaa" }).closest("tr") as HTMLElement;
+    expect(here).not.toHaveTextContent("fewer than 11 steps");
+    expect(within(here).getAllByText("not recorded").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("draws runs on one chart when they drew the same windows, even with another learning rate", async () => {
+    const answer = fleetAnswer({
+      like_for_like: { settings_checked: ["learning_rate", "seed"], settings_differ: ["learning_rate"], same_settings: false, same_data: true },
+      reasons: [{ code: "different_settings", run: null }],
+    }, [comparedRun(A, { settings: { seed: 0, batch_size: 32, block_size: 64, learning_rate: 0.003 } }),
+      comparedRun(REMOTE_KEY, { settings: { seed: 0, batch_size: 32, block_size: 64, learning_rate: 0.01 } })]);
+    fakeFetch(fleetRoutes(answer));
+    const { unmount } = renderAt(`/runs/compare?ids=${A},${REMOTE_KEY}`);
+    let loss = await screen.findByRole("region", { name: "Loss" });
+    await waitFor(() => expect(loss.querySelectorAll("path[data-series]")).toHaveLength(4));
+    expect(within(loss).getAllByRole("list", { name: "Latest values" })).toHaveLength(1);
+    expect(loss).not.toHaveTextContent(/different sampled windows/);
+    unmount();
+    const seeds = fleetAnswer({
+      like_for_like: { settings_checked: ["seed"], settings_differ: ["seed"], same_settings: false, same_data: true },
+      reasons: [{ code: "different_settings", run: null }],
+    }, [comparedRun(A, { settings: { seed: 0, batch_size: 32, block_size: 64 } }), comparedRun(REMOTE_KEY, { settings: { seed: 1, batch_size: 32, block_size: 64 } })]);
+    fakeFetch(fleetRoutes(seeds));
+    renderAt(`/runs/compare?ids=${A},${REMOTE_KEY}`);
+    loss = await screen.findByRole("region", { name: "Loss" });
+    expect(await within(loss).findByText(/different sampled windows/)).toBeInTheDocument();
+    expect(within(loss).getAllByRole("list", { name: "Latest values" })).toHaveLength(2);
   });
 });

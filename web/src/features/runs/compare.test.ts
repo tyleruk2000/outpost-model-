@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunInfo, RunLosses } from "../../api/types";
-import { brokenMeasureOf, checkHolds, lossSeries, measureOf, nearestEval, runLabel, settingsDiff, trainedOnDiff } from "./compare";
+import { brokenMeasureOf, checkHolds, lossSeries, matchedLossWindows, parseCompareIds, measureOf, nearestEval, runLabel, settingsDiff, trainedOnDiff } from "./compare";
 import { trainedOn } from "./compareFixtures";
 
 function run(id: string, config: Record<string, unknown>, extra: Partial<RunInfo> = {}): RunInfo {
@@ -227,5 +227,45 @@ describe("runLabel", () => {
   it("is the short id, with the run's part in an experiment", () => {
     expect(runLabel(run("123456789abc", {}))).toBe("123456");
     expect(runLabel(run("123456789abc", {}, { experiment: { id: "e", name: "No MLP", role: "variant" } }))).toBe("123456 (variant)");
+  });
+});
+
+describe("matchedLossWindows", () => {
+  // As the server records it (`datasets/provenance.py trained_on`): the splits are
+  // "train" and "validation", never "val".
+  const recorded = (overrides: Parameters<typeof trainedOn>[0] = {}) =>
+    trainedOn({ text_sha256: { train: "a".repeat(64), validation: "b".repeat(64) }, ...overrides });
+  const config = (overrides: Record<string, unknown> = {}) =>
+    ({ seed: 0, batch_size: 32, block_size: 64, sampling: "random", trained_on: recorded(), ...overrides });
+
+  it("is true for runs that recorded the same text, tokeniser, seed, batch, context and sampling", () => {
+    expect(matchedLossWindows([run("aaaaaa111111", config()), run("bbbbbb222222", config({ learning_rate: 0.01 }))])).toBe(true);
+  });
+
+  it("is false when the validation text, the seed or the way windows are drawn differ", () => {
+    const other = recorded({ text_sha256: { train: "a".repeat(64), validation: "e".repeat(64) } });
+    expect(matchedLossWindows([run("aaaaaa111111", config()), run("bbbbbb222222", config({ trained_on: other }))])).toBe(false);
+    expect(matchedLossWindows([run("aaaaaa111111", config()), run("bbbbbb222222", config({ seed: 1 }))])).toBe(false);
+    const sequential = recorded({ sampling: "sequential" });
+    expect(matchedLossWindows([run("aaaaaa111111", config()), run("bbbbbb222222", config({ trained_on: sequential, sampling: "sequential" }))])).toBe(false);
+  });
+
+  it("is false when a run has no record of its validation text", () => {
+    const partial = recorded({ text_sha256: { train: "a".repeat(64) } });
+    expect(matchedLossWindows([run("aaaaaa111111", config({ trained_on: partial })), run("bbbbbb222222", config({ trained_on: partial }))])).toBe(false);
+  });
+});
+
+describe("parseCompareIds", () => {
+  const local = (index: number) => index.toString(16).padStart(12, "0");
+
+  it("keeps any number of runs made here, as a comparison of local runs always has", () => {
+    const ids = Array.from({ length: 12 }, (_, index) => local(index));
+    expect(parseCompareIds(ids.join(","))).toEqual({ entries: ids.map((id) => ({ key: id, machine: null, run: id })), error: null });
+  });
+
+  it("refuses more than 8 runs when one of them is on a machine", () => {
+    const ids = [...Array.from({ length: 8 }, (_, index) => local(index)), `m:${"ab".repeat(16)}:${local(99)}`];
+    expect(parseCompareIds(ids.join(",")).error).toMatch(/at most 8 are compared at once/);
   });
 });

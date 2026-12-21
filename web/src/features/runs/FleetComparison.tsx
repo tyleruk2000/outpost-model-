@@ -285,7 +285,7 @@ function SpeedAndMemory({ data, targetText, setTargetText }: { data: Comparison;
                       <td className="data-table__num">{m.mean_tokens_per_s !== null ? `${speeds.format(m.mean_tokens_per_s)} tokens/s` : unknown}</td>
                       <td className="data-table__num">{m.median_tokens_per_s_after_warmup !== null
                         ? <>{speeds.format(m.median_tokens_per_s_after_warmup)} tokens/s<br /><span className="data-table__meta">steps {formatCount(data.warmup_steps + 1)} on ({formatCount(m.steps_after_warmup)})</span></>
-                        : <span className="data-table__meta">fewer than {formatCount(data.warmup_steps + 1)} steps</span>}</td>
+                        : <span className="data-table__meta">{run.rows.steps <= data.warmup_steps ? `fewer than ${formatCount(data.warmup_steps + 1)} steps` : "not recorded"}</span>}</td>
                       <td className="data-table__num">{m.step_time_to_target !== null
                         ? <>{seconds(m.step_time_to_target)}<br /><span className="data-table__meta">steps 1 to {formatCount(m.target_reached_at_step ?? 0)}</span></>
                         : <span className="data-table__meta">{m.target_reached_at_step === null ? "not reached" : "a step's time is missing"}</span>}</td>
@@ -339,6 +339,23 @@ function SettingsThatDiffer({ data, fields }: { data: Comparison; fields: Settin
   );
 }
 
+/**
+ * Whether every run drew the same training windows, so one chart is fair (as
+ * `compare.ts matchedLossWindows` asks of runs made here): the same recorded text and
+ * tokeniser, and the same seed, batch size, context, mask and sampling. Other settings
+ * (a learning rate, say) change the losses but not which windows were drawn.
+ */
+function sameWindows(data: Comparison): boolean {
+  if (data.like_for_like.same_data !== true) return false;
+  const windows = (run: ComparedRun) => {
+    const { seed, batch_size: batch, block_size: block, use_causal_mask: mask, sampling } = run.settings;
+    return [seed, batch, block].every((value) => typeof value === "number" && Number.isSafeInteger(value))
+      ? JSON.stringify([seed, batch, block, mask !== false, sampling ?? "random"]) : null;
+  };
+  const known = data.runs.map(windows);
+  return known[0] !== null && known.every((value) => value === known[0]);
+}
+
 /** The losses of every run: a local run's live from its own `/losses`, a remote one's from its copy. */
 function LossesAndSamples({ data }: { data: Comparison }) {
   const local = data.runs.filter((run) => !run.machine).map((run) => run.run_id);
@@ -350,7 +367,7 @@ function LossesAndSamples({ data }: { data: Comparison }) {
     ? { steps: [], evals: run.evals ?? [], tokens_per_step: run.tokens_per_step }
     : queries[local.indexOf(run.run_id)]?.data as RunLosses);
   const labels = data.runs.map(comparedLabel);
-  const comparable = data.like_for_like.same_settings && data.like_for_like.same_data === true;
+  const comparable = sameWindows(data);
   if (losses.every((one) => one.evals.length === 0)) {
     return <Empty title="No evaluations yet" hint="The losses and samples appear here from each run's first evaluation." />;
   }

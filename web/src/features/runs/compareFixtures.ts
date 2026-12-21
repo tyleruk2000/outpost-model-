@@ -13,7 +13,7 @@ export const trainedOn = (overrides: Partial<TrainedOn> = {}): TrainedOn => ({
   dataset_name: "Built-in sample",
   format_version: 2,
   dataset_fingerprint: "f".repeat(64),
-  text_sha256: { train: "a".repeat(64), val: "b".repeat(64) },
+  text_sha256: { train: "a".repeat(64), validation: "b".repeat(64) },
   cleaning: [],
   tokeniser_id: "cccccccccccc",
   tokeniser_sha256: "c".repeat(64),

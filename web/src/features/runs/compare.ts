@@ -178,7 +178,13 @@ export function trainedOnDiff(runs: RunInfo[]): { rows: TrainedOnRow[]; warnings
   return { rows, warnings };
 }
 
-/** The native trainer repeats its sampled windows when these exact inputs and settings agree. */
+/**
+ * The native trainer repeats its sampled windows when these exact inputs and settings
+ * agree: the recorded text of both splits (`text_sha256.train` and `.validation`, as
+ * `datasets/provenance.py trained_on` records them), the tokeniser, the seed, the batch,
+ * the context, the mask and how windows are drawn (`sampling`; "random" when a record
+ * predates it, as the server reads it).
+ */
 export function matchedLossWindows(runs: RunInfo[]): boolean {
   const digest = /^[a-f0-9]{64}$/;
   function population(run: RunInfo) {
@@ -186,10 +192,10 @@ export function matchedLossWindows(runs: RunInfo[]): boolean {
     const { seed, batch_size, block_size, use_causal_mask } = run.config;
     if (run.kind !== "gpt" || !record || !digest.test(record.dataset_fingerprint) ||
         !digest.test(record.tokeniser_sha256) || !digest.test(record.text_sha256?.train ?? "") ||
-        !digest.test(record.text_sha256?.val ?? "") ||
+        !digest.test(record.text_sha256?.validation ?? "") ||
         ![seed, batch_size, block_size].every(value => typeof value === "number" && Number.isSafeInteger(value))) return null;
     return JSON.stringify([record.dataset_fingerprint, record.tokeniser_sha256, record.text_sha256.train,
-      record.text_sha256.val, seed, batch_size, block_size, use_causal_mask !== false]);
+      record.text_sha256.validation, seed, batch_size, block_size, use_causal_mask !== false, record.sampling ?? "random"]);
   }
   const known = runs.map(population);
   return known[0] !== null && known.every(value => value === known[0]);
@@ -325,12 +331,12 @@ const REMOTE_ID = /^m:([0-9a-f]{32}):([0-9a-f]{12})$/;
  * The ids in the address, each once, in order, each in full: a run id of 12
  * characters 0 to 9 and a to f, or `m:<32 of them>:<12 of them>`. Spaces around an id
  * and empty places are ignored, as before. Anything else, or more than
- * `MAX_COMPARED`, is refused with words that say why; fewer than two is not an error
- * (the page asks for more).
+ * `MAX_COMPARED` when one is a run on a machine (the server's limit; a comparison of
+ * runs made here has never had one), is refused with words that say why; fewer than
+ * two is not an error (the page asks for more).
  */
 export function parseCompareIds(value: string | null): { entries: CompareEntry[]; error: string | null } {
   const parts = (value ?? "").split(",").map((part) => part.trim()).filter(Boolean);
-  if (parts.length > MAX_COMPARED * 4) return { entries: [], error: `The address names more than ${MAX_COMPARED} runs, the most compared at once.` };
   const entries: CompareEntry[] = [];
   for (const part of parts) {
     const remote = REMOTE_ID.exec(part);
@@ -341,7 +347,7 @@ export function parseCompareIds(value: string | null): { entries: CompareEntry[]
       entries.push(remote ? { key: part, machine: remote[1] as string, run: remote[2] as string } : { key: part, machine: null, run: part });
     }
   }
-  if (entries.length > MAX_COMPARED) return { entries: [], error: `The address names ${entries.length} runs; at most ${MAX_COMPARED} are compared at once.` };
+  if (entries.length > MAX_COMPARED && entries.some((entry) => entry.machine !== null)) return { entries: [], error: `The address names ${entries.length} runs; at most ${MAX_COMPARED} are compared at once.` };
   return { entries, error: null };
 }
 
