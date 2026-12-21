@@ -3087,3 +3087,82 @@ llama.cpp v1.1.1, read 6 December 2026). Ollama does not quantise a GGUF file wh
 it imports one (https://docs.ollama.com/import, read 6 December 2026). The two
 Qwen3 models in the owner's Ollama are Q4_K_M; the lab's chat export is F16 and is
 not quantised. See [Export for Ollama](export-for-ollama.md#what-was-not-done).
+
+### Control lab
+
+The lab you use to add other labs as machines and check them, on its Machines screen. It
+keeps each machine's address, pinned identity and fleet key in its own data folder, and
+it asks a machine anything only while answering its own page: when you add the machine or
+press its Check, never on a timer. This version cannot send runs to a machine.
+
+### Fleet (fleet of machines)
+
+Several computers that each run Model lab, used from one of them, the control lab. Each
+other computer is a machine, added by its address and its fleet key.
+
+### Fleet access (`MODELLAB_FLEET_PEER`)
+
+A start-up setting, off by default, that lets a lab answer signed requests from a control
+lab that holds its fleet key, under `/api/fleet/peer/v1/`. With it off, those addresses
+answer "not found", as any unknown page does. It can be on with network mode, or alone, in
+which case the lab answers only on its own computer and is reached through an SSH tunnel.
+See [using an SSH tunnel](running-on-another-machine.md#use-an-ssh-tunnel).
+
+### Fleet key
+
+A 256-bit secret a lab makes on its first start with fleet access on, kept as 64 lowercase
+hex characters in the file `fleet-key` in its data folder, readable only by its owner.
+The lab never prints it: its start-up lines print the file's path, the command that reads
+it and its short id (the first 12 hex characters of the key's SHA-256). A control lab that
+holds it signs its requests with it and checks the answers with it; the key itself never
+crosses the network. Anyone who holds it can use that lab's fleet access, which is how a
+control lab makes a machine train. Separate from the access token.
+
+### Fleet protocol version
+
+A whole number naming the shape of the messages labs exchange as a fleet: 1 in this
+version. Two labs work together only when theirs are the same; if they differ, the
+Machines screen names both and says to update the older lab. Their lab versions may
+differ.
+
+### Lab version
+
+The version of the Model lab code a lab runs: its package version and, when it runs from
+a git checkout, the commit (`version` in `/api/system`, for example `0.1.0+41c5934`). Two
+labs of different lab versions with the same fleet protocol version still work together,
+and the Machines screen says that their versions differ.
+
+### Machine identity
+
+A random 128-bit number, kept as 32 hex characters in the file `fleet-machine-id` in a
+lab's data folder, made once. A control lab pins a machine's identity when it adds it; if a
+different identity later answers at that address, the control lab sends it nothing more
+and says the identity changed. A copied data folder copies the identity too.
+
+### Message signature (HMAC)
+
+A code computed from a message and a secret key and sent with the message, so that whoever
+holds the key can check the message came from a holder of the key and was not changed on
+the way. Fleet requests and answers are signed with HMAC-SHA256 and the fleet key. A
+signature does not hide the message: anyone who sees the traffic can read it. HMAC is
+defined in RFC 2104 (<https://www.rfc-editor.org/rfc/rfc2104>, read 21 December 2026):
+"a mechanism for message authentication using cryptographic hash functions".
+
+### Nonce
+
+A number used once. Each fleet request carries a fresh random 128-bit nonce, and a machine
+refuses a nonce it has accepted in the last 660 seconds, so a recorded request cannot be
+sent to it again in that time.
+
+### Replay attack (replayed request)
+
+Sending a recorded message again to make it act a second time. A fleet request carries
+the time and a nonce under its signature: a machine refuses a time more than 300 seconds
+from its own clock and a nonce it has already accepted in the last 660 seconds.
+
+### Clock difference
+
+How far a machine's clock is from the control lab's, in seconds. A machine refuses a
+request whose time is more than 300 seconds from its own clock (part of the protection
+against a replay attack), and its signed refusal says what time it has, so the Machines
+screen can say how far ahead or behind it is.

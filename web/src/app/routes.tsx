@@ -194,6 +194,11 @@ export const appRoutes: RouteObject[] = [
             HydrateFallback: () => <Loading label="Loading storage" />,
           },
           {
+            path: "machines",
+            lazy: async () => ({ Component: (await import("../features/fleet/Machines")).Machines }),
+            HydrateFallback: () => <Loading label="Loading machines" />,
+          },
+          {
             path: "map",
             lazy: async () => ({ Component: (await import("../features/map/MapScreen")).MapScreen }),
             HydrateFallback: () => <Loading label="Loading map" />,

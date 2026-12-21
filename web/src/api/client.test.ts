@@ -28,6 +28,15 @@ describe("api.get", () => {
     });
   });
 
+  it("keeps the error's other fields beside its code, for a screen that words the state itself", async () => {
+    fakeFetch({ "/api/x": { status: 502, body: { error: { code: "fleet_unreachable", message: "m", hint: "h", reason: "refused" } } } });
+    const error = await api.get("/api/x").catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ code: "fleet_unreachable", fields: { reason: "refused" } });
+    expect((error as ApiError).fields).not.toHaveProperty("code");
+    fakeFetch({ "/api/y": { status: 409, body: conflict } });
+    expect(await api.get("/api/y").catch((caught: ApiError) => caught.fields)).toEqual({});
+  });
+
   it("throws an ApiError for a body that is not the lab's error shape", async () => {
     fakeFetch({ "/api/x": { status: 502, text: "Bad gateway" } });
     await expect(api.get("/api/x")).rejects.toMatchObject({ status: 502, code: "server_error" });
