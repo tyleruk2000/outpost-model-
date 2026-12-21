@@ -121,6 +121,39 @@ describe("Add a machine", () => {
     else expect(alert).toHaveFocus();
   });
 
+  it("a key pasted as cat prints it, with spaces and a newline, is sent without them", async () => {
+    const user = userEvent.setup();
+    const add = vi.fn((_init?: RequestInit) => ({ body: machineView() }));
+    fakeFetch({ "/api/system": { body: SYSTEM }, [`POST ${LIST}`]: add });
+    renderWithApp(<AddMachine onAdded={vi.fn()} onClose={vi.fn()} />);
+    await fill(user, { key: "" });
+    keyField().focus();
+    await user.paste(`  ${KEY}\n`);
+    await user.click(screen.getByRole("button", { name: "Add the machine" }));
+    await vi.waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+    expect(JSON.parse(String(add.mock.calls[0]?.[0]?.body)).key).toBe(KEY);
+  });
+
+  it.each([
+    [KEY.slice(0, 63), /It has 63 characters; a fleet key has 64\./],
+    [KEY + KEY, /It has 128 characters; a fleet key has 64\./],
+    [KEY.slice(0, 60) + "XYZ!", /It holds characters other than 0 to 9 and a to f/],
+  ])("a key not of the fleet key's form is refused before anything is sent, without repeating it (%#)", async (typed, words) => {
+    const user = userEvent.setup();
+    const network = fakeFetch({ "/api/system": { body: SYSTEM } });
+    renderWithApp(<AddMachine onAdded={vi.fn()} onClose={vi.fn()} />);
+    await fill(user, { key: typed });
+    await user.click(screen.getByRole("button", { name: "Add the machine" }));
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("That is not a fleet key.");
+    expect(alert).toHaveTextContent(words);
+    expect(alert).toHaveTextContent(/Copy the whole key from the machine's fleet-key file/);
+    expect(document.body.innerHTML).not.toContain(typed.slice(0, 12));
+    expect(keyField().value).toBe("");
+    expect(keyField()).toHaveFocus();
+    expect(network.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  });
+
   it("a code it does not know keeps the lab's own words", async () => {
     const user = userEvent.setup();
     fakeFetch({ "/api/system": { body: SYSTEM }, [`POST ${LIST}`]: { status: 415, body: { error: { code: "json_required", message: "Send this request as JSON.", hint: "Add the machine from the lab's Machines page." } } } });

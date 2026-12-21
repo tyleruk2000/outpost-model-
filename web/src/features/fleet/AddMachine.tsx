@@ -39,6 +39,13 @@ const SECRET_FIELD = {
   "data-form-type": "other",
 } as const;
 
+/** What is wrong with a key's form, in words that never repeat it; null if it is one. */
+export function keyProblem(key: string): string | null {
+  if (!/^[0-9a-f]*$/.test(key)) return "It holds characters other than 0 to 9 and a to f.";
+  const length = Array.from(key).length;
+  return length === 64 ? null : `It has ${length} characters; a fleet key has 64.`;
+}
+
 interface Refusal extends StateWords {
   key: number;
 }
@@ -83,12 +90,19 @@ export function AddMachine({ onAdded, onClose }: { onAdded: (machine: MachineVie
     if (pending.current) return;
     const name = nameField.current?.value.trim() ?? "";
     const address = addressField.current?.value.trim() ?? "";
-    const key = keyField.current?.value.trim() ?? "";
+    // White space is never part of a key: `cat` ends it with a newline, a terminal may wrap it.
+    const key = keyField.current?.value.replace(/\s+/g, "") ?? "";
     const missing: [boolean, FieldName, string][] = [[!name, "name", "Give the machine a name."],
       [!address, "address", "Give the machine's address."], [!key, "key", "Give the machine's fleet key."]];
     const first = missing.find(([absent]) => absent);
     if (first) {
       refuse({ title: "Missing", tone: "warn", what: first[2], next: "Every field is needed.", field: first[1] });
+      return;
+    }
+    const form = keyProblem(key);
+    if (form) {
+      forgetKey();
+      refuse({ ...stateWords("fleet_key_format"), what: `That is not a fleet key. ${form}` });
       return;
     }
     pending.current = true;
