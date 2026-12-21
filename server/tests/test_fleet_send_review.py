@@ -9,10 +9,11 @@ import json
 
 import pytest
 
+from conftest import TINY_RUN_CONFIG
 from fleet_fake_peer import MACHINE
 from modellab.fleet import addresses, remote_runs, send
 from test_fleet_send import (  # noqa: F401  (fixtures)
-    PAGE, _progress, advance, code, confirm, fake_pair, make_run, pair, preview,
+    PAGE, _machine_data, _progress, advance, code, confirm, fake_pair, make_run, pair, preview, send_run,
 )
 
 
@@ -118,3 +119,28 @@ def test_a_copy_line_is_read_no_further_than_the_bytes_counted(fake_pair, monkey
     copy = lab.client.get(f"/api/fleet/runs/{MACHINE}/{run_id}/copy").json()
     assert copy["rows"] == [] and copy["damaged"] is True
     assert read and all(0 < size <= counted + 1 for size in read)
+
+
+def test_the_export_goes_as_soon_as_the_machine_accepted_the_upload(pair):
+    run_id = make_run(pair.control)
+    shown = preview(pair, run_id).json()
+    confirm(pair, shown)
+    outbox = pair.control.data_dir / "fleet" / "outbox" / shown["request_id"]
+    assert advance(pair, shown["request_id"])["step"] == "upload" and outbox.exists()
+    assert advance(pair, shown["request_id"])["step"] == "preparing"
+    assert not outbox.exists()
+
+
+def test_stop_reaches_only_a_run_this_lab_sent_to_that_machine(pair):
+    """The machine's own run, or a run sent to it asked under another identity, is not a
+    run this lab may stop: 404, and nothing is asked of any machine."""
+    own = pair.machine_client.post("/api/runs", json={"kind": "gpt", "config": {
+        **TINY_RUN_CONFIG, **_machine_data(pair), "steps": 4}})
+    assert own.status_code == 200, own.text
+    run_id = make_run(pair.control)
+    remote = send_run(pair, run_id)["remote_run"]["run_id"]
+    pair.seen.clear()
+    for machine, run in ((pair.machine, own.json()["id"]), ("ab" * 16, remote)):
+        refused = pair.client.post(f"/api/fleet/runs/{machine}/{run}/stop", headers=PAGE)
+        assert (refused.status_code, code(refused)) == (404, "fleet_remote_run_unknown")
+    assert pair.exchanges() == []
