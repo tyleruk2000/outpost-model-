@@ -22,7 +22,7 @@ export interface StepInfo {
 
 export const STEPS: readonly StepInfo[] = [
   { id: "card", title: "Read the card", line: "What the model is for, its size, licence and gating; download it." },
-  { id: "code", title: "Read the code", line: "The card’s example Python, one line at a time." },
+  { id: "code", title: "Read the code", line: "The example Python, one line at a time." },
   { id: "run", title: "Run it here", line: "Your picture and phrases in; the masks and their numbers out." },
   { id: "yourself", title: "Run it yourself", line: "The same run from Terminal, without the lab." },
   { id: "kinds", title: "Other kinds of model", line: "Other tasks, and a small open model for each." },

@@ -52,7 +52,7 @@ it("marks the open step, names it on the folded button, and moves between steps 
   const steps = await screen.findByRole("navigation", { name: "Steps of this lesson" });
   const code = within(steps).getByRole("link", { name: "Read the code" });
   expect(code).toHaveAttribute("aria-current", "page");
-  expect(code).toHaveAccessibleDescription("The card’s example Python, one line at a time.");
+  expect(code).toHaveAccessibleDescription("The example Python, one line at a time.");
   const toggle = within(steps).getByRole("button", { name: "Step 2 of 5: Read the code" });
   await user.click(toggle);
   expect(toggle).toHaveAttribute("aria-expanded", "true");
