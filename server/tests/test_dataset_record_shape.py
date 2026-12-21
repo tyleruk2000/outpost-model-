@@ -39,7 +39,7 @@ WHY = (
     "parsed, equals asdict(DatasetInfo). Adding, removing or renaming a field makes every "
     "dataset already stored refused by GPT-2 preparation, and no migration may rewrite a "
     "person's data. Keep a new fact about a dataset in its own file beside info.json (as "
-    "received.json does for the fleet's 'received from' mark, datasets/received.py), not "
+    "received.json does for the fleet's 'received from' mark, datasets/received_mark.py), not "
     "in DatasetInfo."
 )
 
@@ -156,8 +156,13 @@ def test_gpt2_preparation_still_refuses_an_info_json_with_the_short_lived_key(tm
         gpt2_preparation.stage_documents(data, FIXTURE_ID, info.fingerprint, False, lambda: None)
 
 
-def test_a_short_lived_mark_in_info_json_is_still_honoured(tmp_path):
-    """Read-only: the dataset stays protected as received (retry refused, its sender known)."""
+def test_a_mark_in_info_json_is_ignored(tmp_path):
+    """Only `received.json`, which only the fleet's own build writes into a folder it has
+    just made, marks a dataset as received. A `received_from` key in `info.json` (the
+    short-lived format of 21 December 2026, never deployed) is ignored entirely: anything
+    that could put a file in a dataset folder could otherwise name a control lab of its
+    choosing as the sender, giving it that dataset's status and, with hashes that differ
+    from the text, its deletion by the hash check."""
     from modellab.datasets import builds, received_mark
     from modellab.errors import LabError
 
@@ -165,12 +170,12 @@ def test_a_short_lived_mark_in_info_json_is_still_honoured(tmp_path):
     mark = {"controller": "c1" * 16, "controller_name": "Laptop", "at": "2026-12-21T10:00:00+00:00",
             "train": "a" * 64, "validation": "b" * 64}
     path = _with_key(data, mark)
-    assert received_mark.state(data, FIXTURE_ID) == (True, mark)
+    assert received_mark.state(data, FIXTURE_ID) == (False, None)
     raw = json.loads(path.read_text(encoding="utf-8"))
     path.write_text(json.dumps({**raw, "status": "failed"}, indent=2), encoding="utf-8")
-    with pytest.raises(LabError) as refused:
+    with pytest.raises(LabError) as refused:  # the fixture, made in the request, keeps no request record
         builds.retry_dataset(data, FIXTURE_ID)
-    assert refused.value.code == "dataset_not_retryable" and "control lab" in refused.value.message
+    assert "control lab" not in refused.value.message and "was not kept" in refused.value.message
     assert not (data / "datasets" / FIXTURE_ID / received_mark.MARK_FILE).exists()  # nothing written
 
 

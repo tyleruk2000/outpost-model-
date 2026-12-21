@@ -1035,3 +1035,21 @@ def test_a_received_mark_that_cannot_be_read_still_counts_as_received(source, ma
     response = machine.client.post(f"/api/datasets/{received_id}/retry")
     assert (response.status_code, code(response)) == (409, "dataset_not_retryable")
     assert "control lab" in response.json()["error"]["message"]
+
+
+def test_a_received_from_key_in_info_json_gives_no_control_lab_any_right(source, machine):
+    """The person's own dataset with a `received_from` key put into its `info.json` (the
+    short-lived format, never deployed) is still the person's: the control lab it names
+    gets the same answer as for a dataset that does not exist, and asking deletes nothing
+    even though the hashes it names differ from the dataset's text."""
+    own = notes(machine)["id"]
+    path = machine.data_dir / "datasets" / own / "info.json"
+    planted = {"controller": CONTROLLER, "controller_name": "Planted", "at": "2026-12-21T10:00:00+00:00",
+               "train": "a" * 64, "validation": "b" * 64}
+    path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), "received_from": planted}),
+                    encoding="utf-8")
+    asked, missing = status(machine, own), status(machine, "0123456789ab")
+    assert (asked.status_code, asked.content) == (missing.status_code, missing.content) == (404, missing.content)
+    assert code(asked) == "fleet_dataset_unknown"
+    assert read_dataset(machine.data_dir, own).status == "ready"
+    assert machine.client.get(f"/api/datasets/{own}").json()["received_from"] is None

@@ -105,7 +105,8 @@ class DatasetInfo:
 def _accept_short_lived_mark(init):
     """`DatasetInfo(**stored)` also reads an info.json written on 21 December 2026 by the
     short-lived version that kept the fleet's mark in it as `received_from`: the key is
-    dropped here (the mark itself is read from the file by `received_mark`)."""
+    dropped here and ignored everywhere (only `received.json` marks a dataset as received,
+    `received_mark.py`)."""
 
     def __init__(self, *args, received_from=None, **kwargs) -> None:
         init(self, *args, **kwargs)

@@ -19,10 +19,13 @@ An export never carries it (the export writes only the manifest and the records)
 imported dataset is never marked; and a person cannot set it through any route.
 
 A short-lived version of the lab (21 December 2026, between the fleet's merge and this
-module) kept the mark as `info.json`'s key `received_from` instead. `DatasetInfo` ignores
-that key when it reads one (`store.DatasetInfo.__init__` accepts and drops it), and
-`mark` here still honours a mark kept that way, read-only: such a dataset stays
-protected as received. Nothing rewrites those files.
+module, never deployed) kept the mark as `info.json`'s key `received_from` instead. That
+key is ignored entirely: `DatasetInfo` drops it when it reads one
+(`store.DatasetInfo.__init__`), and nothing here reads it. Honouring it would let
+anything that can put a file into a dataset folder name a control lab of its choosing as
+the sender, which would then get the dataset's status and, with hashes that differ from
+the text, its deletion by the hash check (`peer_receive.settle`). Nothing rewrites those
+files.
 """
 
 import json
@@ -35,8 +38,6 @@ from modellab.downloads.safefs import Folder
 MARK_FILE = "received.json"
 MARK_LIMIT = 4096
 """Far larger than any mark this module writes; a bigger file is not one of ours."""
-INFO_LIMIT = 64 * 1024**2
-"""The most of an `info.json` read to look for a mark kept the short-lived way."""
 KEYS = ("controller", "controller_name", "at", "train", "validation")
 _ID = re.compile(r"[0-9a-f]{12}")
 _IDENTITY = re.compile(r"[0-9a-f]{32}")
@@ -83,55 +84,42 @@ def _read(folder, name: str, limit: int):
 
 
 def _stored(data_dir: Path, dataset_id: str):
-    """(the bytes of `received.json`, the `received_from` value of `info.json`), each as
-    `_read` gives it; the second only when the first is absent."""
+    """The bytes of `received.json` as `_read` gives them (None if there is none)."""
     from modellab import retention_runtime
 
     if _ID.fullmatch(dataset_id) is None:
-        return None, None
+        return None
+    folder = Path(data_dir).resolve() / "datasets" / dataset_id
     try:
         if retention_runtime.reading(data_dir):
             opened = retention_runtime.reader_folder(data_dir, "datasets", dataset_id)
         else:
-            opened = Folder.registered(Path(data_dir).resolve() / "datasets" / dataset_id)
-        with opened as folder:
-            raw = _read(folder, MARK_FILE, MARK_LIMIT)
-            if raw is not None:
-                return raw, None
-            info = _read(folder, "info.json", INFO_LIMIT)
+            opened = Folder.registered(folder)
+        with opened as held:
+            return _read(held, MARK_FILE, MARK_LIMIT)
     except FileNotFoundError:
-        return None, None
+        return None
     except OSError:
-        return _UNREADABLE, None
-    if info is None or info is _UNREADABLE:
-        return None, info
-    try:
-        stored = json.loads(info)
-    except (ValueError, RecursionError):
-        return None, _UNREADABLE
-    return None, stored.get("received_from") if type(stored) is dict else None
+        return _UNREADABLE
 
 
 def state(data_dir: Path, dataset_id: str) -> tuple[bool, dict | None]:
     """(whether the dataset was received, its mark if that is readable and whole).
 
-    A mark that is there but unreadable still says "received" (so the retry refusal and
-    the hash check hold) and gives no mark (so no control lab is taken as its sender).
+    A mark that is there but unreadable still says "received" (so the retry refusal
+    holds) and gives no mark (so no control lab is taken as its sender, and the hash
+    check, which needs the announced hashes, deletes nothing).
     """
-    raw, legacy = _stored(data_dir, dataset_id)
-    if raw is not None:
-        if raw is _UNREADABLE:
-            return True, None
-        try:
-            mark = json.loads(raw)
-        except (ValueError, RecursionError):
-            return True, None
-        return True, mark if valid(mark) else None
-    if legacy is None:
+    raw = _stored(data_dir, dataset_id)
+    if raw is None:
         return False, None
-    if legacy is _UNREADABLE:  # an info.json that cannot be read: the dataset's own readers refuse it
-        return False, None
-    return True, legacy if valid(legacy) else None
+    if raw is _UNREADABLE:
+        return True, None
+    try:
+        mark = json.loads(raw)
+    except (ValueError, RecursionError):
+        return True, None
+    return True, mark if valid(mark) else None
 
 
 def mark(data_dir: Path, dataset_id: str) -> dict | None:
