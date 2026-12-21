@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import builtins
 import hashlib
+import json
 import os
 import stat
 import time
@@ -560,3 +561,41 @@ def test_close_stops_a_waiting_download(tmp_path, served):
         assert error.value.code == "hub_assets_closed"
     finally:
         downloads.close()
+
+
+WEB_FIXTURES = Path(__file__).resolve().parents[2] / "web/src/features/hubLesson/fixtures"
+
+
+def test_the_web_tests_use_the_status_routes_real_reply(lab):
+    """`web/src/features/hubLesson/fixtures/status.json` is `GET /api/hub-lesson` on a new
+    data folder, with the machine's own facts (the environment's path, `sandbox`) fixed,
+    so the page's tests are shaped by the real reply. The web's `lessonStatus` starts from it."""
+    body = lab.client.get("/api/hub-lesson").json()
+    body["environment"] = {"present": False, "python": "/lab/examples/hub_models/.venv/bin/python"}
+    body["sandbox"] = True
+    assert json.loads((WEB_FIXTURES / "status.json").read_text(encoding="utf-8")) == body, json.dumps(body, indent=1)
+
+
+def test_downloads_are_off_in_the_container(lab, monkeypatch):
+    """In the Docker image (Linux, no sandbox-exec, no uv) neither the run nor the script
+    can use the files, so the 604.6 MB is not fetched for nothing; the status says so first."""
+    monkeypatch.setenv("MODELLAB_CONTAINER", "1")
+    assert lab.client.get("/api/hub-lesson").json()["downloads_off"] is True
+    for path in ("/api/hub-lesson/download", "/api/hub-lesson/picture"):
+        refused = lab.client.post(path, json={"acknowledge": True})
+        assert refused.status_code == 409 and refused.json()["error"]["code"] == "hub_downloads_off"
+    assert lab.app.state.downloads.lists()["in_progress"] == []
+    assert not lab.app.state.hub_assets.busy()
+
+
+def test_downloads_stay_on_without_sandbox_exec(lab, monkeypatch):
+    """A Linux computer without sandbox-exec cannot run step 3, but the card and the
+    script of step 4 still use the files: the download stays on."""
+    monkeypatch.delenv("MODELLAB_CONTAINER", raising=False)
+    monkeypatch.setattr(catalogue, "SANDBOX_EXEC", Path("/nonexistent/sandbox-exec"))
+    body = lab.client.get("/api/hub-lesson").json()
+    assert body["sandbox"] is False and body["downloads_off"] is False
+    started = []
+    monkeypatch.setattr(lab.app.state.hub_assets, "download", lambda kind: started.append(kind) or {"downloads": []})
+    assert lab.client.post("/api/hub-lesson/download", json={"acknowledge": True}).status_code == 200
+    assert started == ["model"]

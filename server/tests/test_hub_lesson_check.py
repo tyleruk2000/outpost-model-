@@ -235,3 +235,15 @@ def test_check_refuses_a_request_without_the_page_header(lab, hub):
 def test_opening_the_status_asks_the_hub_nothing(lab, hub):
     assert lab.client.get("/api/hub-lesson").status_code == 200
     assert hub.seen == []
+
+
+WEB_FIXTURES = Path(__file__).resolve().parents[2] / "web/src/features/hubLesson/fixtures"
+
+
+def test_the_web_tests_use_the_routes_real_reply(lab, hub):
+    """`web/src/features/hubLesson/fixtures/check.json` is this route's reply to the
+    recorded Hub (all unchanged), with `checked_at` fixed, so the page's tests cannot
+    drift from the real fact names and values."""
+    body = lab.client.post("/api/hub-lesson/check", headers=PAGE).json()
+    body["checked_at"] = "2026-12-21T14:02:00+00:00"
+    assert json.loads((WEB_FIXTURES / "check.json").read_text(encoding="utf-8")) == body, json.dumps(body, indent=1)

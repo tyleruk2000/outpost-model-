@@ -414,6 +414,22 @@ class _Job:
     thread: threading.Thread | None = field(default=None, repr=False)
 
 
+def downloads_off() -> bool:
+    """In the lab's Docker image (`MODELLAB_CONTAINER=1`) the lesson's downloads are off:
+    the container has no `sandbox-exec` for step 3 and no `uv` for step 4's script, so
+    the 604.6 MB would be fetched for nothing (as the chat lesson's download is there).
+    On any other computer they stay on, even without `sandbox-exec`: the card and the
+    script still use the files."""
+    return os.environ.get("MODELLAB_CONTAINER") == "1"
+
+
+def _downloads_off_error() -> LabError:
+    return LabError("hub_downloads_off",
+                    "The lesson's downloads are turned off in the lab's Docker container: neither the lab's run "
+                    "nor the script can use the files there.",
+                    "Start the lab from a clone of the repository, not the container, to download CLIPSeg; running it in the lab needs macOS.", status=409)
+
+
 def _unavailable() -> LabError:
     return LabError("downloads_unavailable", "Downloads are not available.", status=503)
 
@@ -488,6 +504,8 @@ class HubAssets:
         Pressed again while they run: retries any that need attention and returns the same ids."""
         if self._closed:
             raise LabError("hub_assets_closed", "The lab is stopping, so no download can start.", status=503)
+        if downloads_off():
+            raise _downloads_off_error()
         lock = self._locks[kind]
         if not lock.acquire(blocking=False):
             job = self._jobs.get(kind)

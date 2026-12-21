@@ -1,0 +1,179 @@
+{
+ "checked_at": "2026-12-21T14:02:00+00:00",
+ "models": {
+  "CIDAS/clipseg-rd64-refined": {
+   "reachable": true,
+   "facts": [
+    {
+     "name": "Revision",
+     "recorded": "999e0328d9e10b484360c477313983f9afdd7050",
+     "now": "999e0328d9e10b484360c477313983f9afdd7050",
+     "same": true
+    },
+    {
+     "name": "Gated",
+     "recorded": false,
+     "now": false,
+     "same": true
+    },
+    {
+     "name": "Licence tag",
+     "recorded": "apache-2.0",
+     "now": "apache-2.0",
+     "same": true
+    },
+    {
+     "name": "Task tag",
+     "recorded": "image-segmentation",
+     "now": "image-segmentation",
+     "same": true
+    },
+    {
+     "name": "Library",
+     "recorded": "transformers",
+     "now": "transformers",
+     "same": true
+    },
+    {
+     "name": "model.safetensors size",
+     "recorded": 603049496,
+     "now": 603049496,
+     "same": true
+    },
+    {
+     "name": "model.safetensors SHA-256",
+     "recorded": "d00ca85d6b859f9d07b7cfb8ef26fe9771cb275b34c9368f2ecf603139307f55",
+     "now": "d00ca85d6b859f9d07b7cfb8ef26fe9771cb275b34c9368f2ecf603139307f55",
+     "same": true
+    },
+    {
+     "name": "config.json size",
+     "recorded": 4732,
+     "now": 4732,
+     "same": true
+    },
+    {
+     "name": "config.json git blob",
+     "recorded": "9c1a3a8693f29070857102aea691cadcb7e8a806",
+     "now": "9c1a3a8693f29070857102aea691cadcb7e8a806",
+     "same": true
+    },
+    {
+     "name": "preprocessor_config.json size",
+     "recorded": 380,
+     "now": 380,
+     "same": true
+    },
+    {
+     "name": "preprocessor_config.json git blob",
+     "recorded": "30fe86be4cc83725316cbc68ed8c78f9d1483642",
+     "now": "30fe86be4cc83725316cbc68ed8c78f9d1483642",
+     "same": true
+    },
+    {
+     "name": "tokenizer_config.json size",
+     "recorded": 974,
+     "now": 974,
+     "same": true
+    },
+    {
+     "name": "tokenizer_config.json git blob",
+     "recorded": "446c39016ef7112b9ace812c98641502da0193d1",
+     "now": "446c39016ef7112b9ace812c98641502da0193d1",
+     "same": true
+    },
+    {
+     "name": "special_tokens_map.json size",
+     "recorded": 472,
+     "now": 472,
+     "same": true
+    },
+    {
+     "name": "special_tokens_map.json git blob",
+     "recorded": "2c2130b544c0c5a72d5d00da071ba130a9800fb2",
+     "now": "2c2130b544c0c5a72d5d00da071ba130a9800fb2",
+     "same": true
+    },
+    {
+     "name": "vocab.json size",
+     "recorded": 1059962,
+     "now": 1059962,
+     "same": true
+    },
+    {
+     "name": "vocab.json git blob",
+     "recorded": "469be27c5c010538f845f518c4f5e8574c78f7c8",
+     "now": "469be27c5c010538f845f518c4f5e8574c78f7c8",
+     "same": true
+    },
+    {
+     "name": "merges.txt size",
+     "recorded": 524619,
+     "now": 524619,
+     "same": true
+    },
+    {
+     "name": "merges.txt git blob",
+     "recorded": "76e821f1b6f0a9709293c3b6b51ed90980b3166b",
+     "now": "76e821f1b6f0a9709293c3b6b51ed90980b3166b",
+     "same": true
+    },
+    {
+     "name": "README.md size",
+     "recorded": 596,
+     "now": 596,
+     "same": true
+    },
+    {
+     "name": "README.md git blob",
+     "recorded": "bdb1f87160d83a7fc2aa6a4837f09a17546ea099",
+     "now": "bdb1f87160d83a7fc2aa6a4837f09a17546ea099",
+     "same": true
+    }
+   ],
+   "main_revision": "999e0328d9e10b484360c477313983f9afdd7050"
+  },
+  "facebook/sam3": {
+   "reachable": true,
+   "facts": [
+    {
+     "name": "Revision",
+     "recorded": "3c879f39826c281e95690f02c7821c4de09afae7",
+     "now": "3c879f39826c281e95690f02c7821c4de09afae7",
+     "same": true
+    },
+    {
+     "name": "Gated",
+     "recorded": "manual",
+     "now": "manual",
+     "same": true
+    },
+    {
+     "name": "Licence tag",
+     "recorded": "other",
+     "now": "other",
+     "same": true
+    },
+    {
+     "name": "Task tag",
+     "recorded": "mask-generation",
+     "now": "mask-generation",
+     "same": true
+    },
+    {
+     "name": "Library",
+     "recorded": "transformers",
+     "now": "transformers",
+     "same": true
+    },
+    {
+     "name": "model.safetensors size",
+     "recorded": 3439938512,
+     "now": 3439938512,
+     "same": true
+    }
+   ],
+   "main_revision": "3c879f39826c281e95690f02c7821c4de09afae7"
+  }
+ }
+}
