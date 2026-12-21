@@ -712,6 +712,8 @@ export interface RunInfo {
   hardware_summary?: HardwareSummary | null;
   /** Something to know while the run trains (the disk running low); cleared when it next starts. */
   warning?: ErrorInfo | null;
+  /** The lab that sent this run here over the fleet API (`fleet/received.py`), its name cleaned; null for a run made here. */
+  sent_by?: { name: string } | null;
 }
 
 /** Which guided experiment a run belongs to, and its part in it: `training/runs.py` `RunInfo.experiment`. */

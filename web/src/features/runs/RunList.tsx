@@ -103,6 +103,12 @@ function TrainedOn({ run }: { run: RunInfo }) {
   return <span className="run-row__experiment">Trained on {name}</span>;
 }
 
+/** Who sent the run here, for a run another lab sent over the fleet API; nothing for a run made here. */
+export function SentBy({ run }: { run: RunInfo }) {
+  if (!run.sent_by) return null;
+  return <span className="run-row__experiment">Sent by {run.sent_by.name || "another lab"}</span>;
+}
+
 function Experiment({ run }: { run: RunInfo }) {
   if (!run.experiment) return null;
   return (
@@ -165,6 +171,7 @@ function RunRow({ run, removed, chosen, onChoose, helpId }: RowProps) {
       <th scope="row" className="data-table__mono">
         <Link to={run.id} id={runNameId(run)} data-run-focus={`open-${run.id}`}>{run.id}</Link>
         <TrainedOn run={run} />
+        <SentBy run={run} />
         <Experiment run={run} />
       </th>
       <td>
@@ -198,6 +205,7 @@ function RunItem({ run, removed, chosen, onChoose, helpId }: RowProps) {
         <Status run={run} />
       </div>
       <TrainedOn run={run} />
+      <SentBy run={run} />
       <Experiment run={run} />
       <dl className="run-item__facts">
         <div>

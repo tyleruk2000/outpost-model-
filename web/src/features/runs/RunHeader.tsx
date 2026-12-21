@@ -116,7 +116,8 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
   // A queued run has not started, so only Stop applies: it takes the run out of the queue.
   const queued = run.status === "queued";
   const place = `it ${run.queue_position ? `is ${queueWords(run.queue_position)} and ` : ""}${queueStart(run.queue_position)}`;
-  const about = <p className="run-header__note"><GlossedText text={"This run is one training attempt created on Train. A step updates the weights once; the progress count shows updates completed, not a percentage of knowledge learned." + (queued ? ` It has not started: ${place}. Stop takes it out of the queue.` : active ? " Pause waits between updates; Resume carries on. Stop ends the attempt and saves a checkpoint when possible." : "")} terms={[["checkpoint", "Checkpoint"], ["weights", "Parameter"], ["step", "Step"]]} /></p>;
+  const origin = run.sent_by ? "sent here by another lab" : "created on Train";
+  const about = <p className="run-header__note"><GlossedText text={`This run is one training attempt ${origin}.` + " A step updates the weights once; the progress count shows updates completed, not a percentage of knowledge learned." + (queued ? ` It has not started: ${place}. Stop takes it out of the queue.` : active ? " Pause waits between updates; Resume carries on. Stop ends the attempt and saves a checkpoint when possible." : "")} terms={[["checkpoint", "Checkpoint"], ["weights", "Parameter"], ["step", "Step"]]} /></p>;
   return (
     <section className="run-header" aria-label="Run status">
       <ArchiveNotice run={run} restore />
@@ -127,6 +128,7 @@ export function RunHeader({ run, latest }: RunHeaderProps) {
         <summary>{queued ? "What a step and Stop mean" : active ? "What a step, Pause and Stop mean" : "What a step means"}</summary>
         {about}
       </details> : about}
+      {run.sent_by ? <p className="note">Sent by {run.sent_by.name || "another lab"}. It trains in this lab like any other run, and you can stop or delete it here.</p> : null}
       <div className="run-header__status">
         <RunStatusWord status={run.status} />
         <span className="progress">
