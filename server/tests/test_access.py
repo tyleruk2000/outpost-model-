@@ -215,23 +215,28 @@ def test_remote_protection_covers_the_registered_route_table(network, monkeypatc
     monkeypatch.setattr(access, "DELAY_SECONDS", 0)
     paths = set()
     with remote(app) as api:
-        routes = list(app.routes)
+        # (prefix, route): a router included inside a router with a prefix (the Hub
+        # lesson's) keeps its routes' own paths; the prefixes of the includes add up.
+        routes = [("", route) for route in app.routes]
         while routes:
-            route = routes.pop()
+            prefix, route = routes.pop()
             if hasattr(route, "original_router"):
-                routes.extend(route.original_router.routes)
+                inner = prefix + route.include_context.prefix
+                routes.extend((inner, child) for child in route.original_router.routes)
                 continue
             if not hasattr(route, "path") or route.path == "/api/access":
                 continue
             if route.path == "/{path:path}":
                 continue
-            assert route.path.startswith(("/api", "/v1"))
-            path = re.sub(r"{[^}]+}", "sample", route.path)
+            full = prefix + route.path
+            assert full.startswith(("/api", "/v1"))
+            path = re.sub(r"{[^}]+}", "sample", full)
             for method in route.methods:
                 result = api.request(method, path)
-                assert result.status_code == 401, (route.path, method)
-            paths.add(route.path)
-        assert {"/api/events", "/api/storage/locations", "/api/settings/reset", "/v1/chat/completions"} <= paths
+                assert result.status_code == 401, (full, method)
+            paths.add(full)
+        assert {"/api/events", "/api/storage/locations", "/api/settings/reset", "/v1/chat/completions",
+                "/api/hub-lesson/check"} <= paths
         # An initial burst of anonymous page requests never spends the sign-in budget.
         signed = api.post("/api/access", json={"token": (data / "access-token").read_text().strip()})
         assert signed.status_code == 200

@@ -104,11 +104,17 @@ lab's own code, and the MiniLM export runs in ONNX Runtime.
 The lab's GPT is tens of thousands to a few million numbers, runs on one machine and is
 read only by the lab. Published models are millions to billions of numbers, shared on
 the Hub with a config, a tokeniser and a licence, and run by whichever runtime knows
-their architecture. Running SAM 3 here needs a download you approve and a Hub token for
-gated access; that is a separate piece of work, not built yet.
+their architecture. The lab now runs one published model, CLIPSeg
+(`CIDAS/clipseg-rd64-refined`), with transformers 4.57.6 on the CPU, in
+[use a model from the Hub](use-a-model-from-the-hub.md): it takes a picture and a phrase
+as SAM 3's text example does, and that lesson explains SAM 3's code beside it. SAM 3
+itself still does not run here: it needs transformers 5.0.0 or later and a Hub token for
+gated access, which the lab does not handle; that is a separate piece of work, not built.
 
 ## See it
 
 - [The model tree](concepts/model-tree.md) and its screen, **Model tree**.
 - [Export experiment](export-for-ollama.md), [standard tools](standard-tools.md),
   [pretrained encoders](pretrained-encoders.md).
+- [Use a model from the Hub](use-a-model-from-the-hub.md) and its screen, **Use a model
+  from the Hub**: CLIPSeg run with transformers, and SAM 3's code explained.

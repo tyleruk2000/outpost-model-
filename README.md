@@ -1341,8 +1341,9 @@ The next projects the owner chose on 6 December 2026 are built: thinking models,
 Outpost chat through the lab, more data sources in one format, an engineering patterns
 tab, the agents lab, models that are not neural networks, notes against retrieval
 (**Learn or look up**, on the lab's own small GPTs and on Qwen3-0.6B), the model tree
-and a browser agent. Not built: using a model from the Hub through its card and example
-code (SAM 3 as the example). Everything stays local: no hosted model API is planned.
+and a browser agent. **Use a model from the Hub** (`/hub-model`) reads CLIPSeg's card and
+example code, runs it on your own picture (macOS with the optional `examples/hub_models`
+environment) and reproduces it with a script; SAM 3 is explained and not run. Everything stays local: no hosted model API is planned.
 What is left is in [the current state](docs/CURRENT-STATE.md#what-is-left).
 
 The [model-kind interface](docs/adding-a-model-kind.md) supports future adapter

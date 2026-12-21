@@ -569,9 +569,13 @@ review (records in the ledger):
   lesson), the Engineering patterns tab, the Agents lab, Classic models, notes against
   retrieval (Learn or look up, on the lab's small GPTs and on Qwen3-0.6B), the model tree
   and the browser agent, as a simulated browser over authored pages; a real browser
-  (Playwright, a new download) and any public-internet task are not built. Not built:
-  using a model from the Hub with its card and example code (SAM 3 as the example,
-  `lab-5rj.4`). Still
+  (Playwright, a new download) and any public-internet task are not built. Built on
+  21 December 2026: **Use a model from the Hub** (`/hub-model`, `lab-5rj.4`), five steps
+  on CLIPSeg's card, its example code, running it on a picture, running it yourself and
+  the kinds of model. The run step works only on a Mac with Apple silicon and the
+  optional `examples/hub_models` environment; Linux and the container get the other
+  steps. Its measured facts come only from `runtime/hub_models/measurement.json`. SAM 3
+  is explained and not run. Still
   missing from data sources: a count of the bytes actually read from the drive (macOS
   gives no per-process disk counters; see [storage and timing](storage-and-timing.md)),
   and any live link to a notes service (an export is a snapshot, not a sync).

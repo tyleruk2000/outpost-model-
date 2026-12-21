@@ -90,13 +90,13 @@ def _expand_braces(pattern):
 
 
 def _web_build_inputs():
-    """Every repository file outside web/ that the web build's source names."""
+    """Every repository file outside web/ that the web build's source names. The test
+    files count too: `pnpm build` runs `tsc --noEmit` first, which reads every file under
+    `web/src`, so a fixture a test imports must be in the image's build context."""
     web = ROOT / "web"
     files = set()
     sources = [web / "vite.config.ts", *(web / "src").rglob("*.ts"), *(web / "src").rglob("*.tsx")]
     for source in sources:
-        if re.search(r"\.test\.tsx?$", source.name) or source.parent.name == "test":
-            continue
         # A "!" pattern only narrows the import.meta.glob call it belongs to.
         for segment in re.split(r"(?=import\.meta\.glob)", source.read_text()):
             patterns, excluded = set(), set()

@@ -115,6 +115,11 @@ export const appRoutes: RouteObject[] = [
             HydrateFallback: () => <Loading label="Loading the model tree" />,
           },
           {
+            path: "hub-model/*",
+            lazy: async () => ({ Component: (await import("../features/hubLesson/HubLesson")).HubLesson }),
+            HydrateFallback: () => <Loading label="Loading the Hub lesson" />,
+          },
+          {
             path: "embeddings/inspect",
             lazy: async () => ({ Component: (await import("../features/embeddings/ScratchScreen")).EncoderInspect }),
             HydrateFallback: () => <Loading label="Loading encoder inspection" />,

@@ -1,0 +1,129 @@
+{
+ "id": "00000000000000000000000000000000",
+ "state": "finished",
+ "stage": null,
+ "stages": [
+  {
+   "name": "check_model_files",
+   "seconds": 0.01
+  },
+  {
+   "name": "start_process",
+   "seconds": 0.01
+  },
+  {
+   "name": "load_processor",
+   "seconds": 0.01
+  },
+  {
+   "name": "load_model",
+   "seconds": 0.01
+  },
+  {
+   "name": "prepare",
+   "seconds": 0.01
+  },
+  {
+   "name": "call",
+   "seconds": 0.01
+  },
+  {
+   "name": "post",
+   "seconds": 0.01
+  }
+ ],
+ "error": null,
+ "picture": "own",
+ "phrases": [
+  "a cat",
+  "a remote",
+  "a blanket"
+ ],
+ "picture_type": "png",
+ "picture_width": 64,
+ "picture_height": 48,
+ "started_at": 1766300000.0,
+ "finished_at": 1766300001.5,
+ "reply": {
+  "protocol": 1,
+  "ok": true,
+  "image_width": 64,
+  "image_height": 48,
+  "grid": 352,
+  "phrases": 3,
+  "token_counts": [
+   3,
+   3,
+   3
+  ],
+  "logits_min": [
+   -1.5,
+   -1.5,
+   -1.5
+  ],
+  "logits_max": [
+   -1.0,
+   -1.0,
+   -1.0
+  ],
+  "stages": [
+   {
+    "name": "load_processor",
+    "seconds": 0.01,
+    "shapes": {},
+    "dtypes": {}
+   },
+   {
+    "name": "load_model",
+    "seconds": 0.01,
+    "shapes": {},
+    "dtypes": {}
+   },
+   {
+    "name": "prepare",
+    "seconds": 0.01,
+    "shapes": {
+     "pixel_values": [
+      3,
+      3,
+      352,
+      352
+     ]
+    },
+    "dtypes": {
+     "pixel_values": "torch.float32"
+    }
+   },
+   {
+    "name": "call",
+    "seconds": 0.01,
+    "shapes": {},
+    "dtypes": {}
+   },
+   {
+    "name": "post",
+    "seconds": 0.01,
+    "shapes": {},
+    "dtypes": {}
+   }
+  ],
+  "versions": {
+   "python": "stand-in"
+  },
+  "classes": {
+   "tokenizer": "StandIn",
+   "image_processor": "StandIn"
+  }
+ },
+ "maps": "<base64 of 3 \u00d7 352 \u00d7 352 float32 scores, every one 0.25 from the stand-in>",
+ "peak_rss_bytes": 20971520,
+ "rss_sample_count": 8,
+ "sample_interval_ms": 125,
+ "seconds": 1.25,
+ "device": "cpu",
+ "model_revision": "999e0328d9e10b484360c477313983f9afdd7050",
+ "limits": {
+  "deadline_seconds": 30,
+  "rss_backstop_bytes": 3758096384
+ }
+}

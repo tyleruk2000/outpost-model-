@@ -98,6 +98,26 @@ needs_qwen_tokeniser = pytest.mark.skipif(
     "(its tokeniser files are read, never changed)",
 )
 
+# The Hub lesson's optional environment, where the lab looks for it by default
+# (`hub_lesson/catalogue.DEFAULT_PYTHON`). Not the standard-tools one.
+HUB_MODELS_RUNTIME = REPO_ROOT / "examples" / "hub_models" / ".venv" / "bin" / "python"
+
+needs_macos_sandbox_and_hub_runtime = pytest.mark.skipif(
+    platform.system() != "Darwin" or not SANDBOX_EXEC.is_file() or not HUB_MODELS_RUNTIME.is_file(),
+    reason="needs macOS sandbox-exec and the Hub lesson's optional environment (examples/hub_models/.venv) "
+    "to start a real sandboxed child; install it with: cd examples/hub_models && uv sync --locked --python 3.13",
+)
+
+# The real CLIPSeg folder, as the lab downloaded and checked it (the examples suite reads
+# the same variable). Tests only read it.
+CLIPSEG_DIR_VARIABLE = "MODELLAB_TEST_CLIPSEG_DIR"
+
+needs_clipseg_files = pytest.mark.skipif(
+    not os.environ.get(CLIPSEG_DIR_VARIABLE),
+    reason="needs MODELLAB_TEST_CLIPSEG_DIR naming the lab's checked CLIPSeg folder "
+    "(hub-models/clipseg-rd64-refined-999e0328 in a data folder; its files are only read)",
+)
+
 QWEN_TRAIN_VARIABLE = "MODELLAB_TEST_QWEN_TRAIN"
 
 needs_qwen_training = pytest.mark.skipif(
