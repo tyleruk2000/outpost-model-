@@ -81,6 +81,24 @@ describe("Machines: loading, error and empty", () => {
   });
 });
 
+describe("Machines: the guide", () => {
+  const GUIDE = "/guides/concepts-a-fleet-of-machines";
+
+  it("the purpose text links the fleet guide when there is no machine", async () => {
+    lab({ [LIST]: { body: [] } });
+    renderWithApp(<Machines />);
+    const intro = (await screen.findByRole("heading", { name: "What a fleet is for" })).closest("section")!;
+    expect(within(intro).getByRole("link", { name: "A fleet of machines" })).toHaveAttribute("href", GUIDE);
+  });
+
+  it("the purpose text links the fleet guide beside the list of machines", async () => {
+    hidePage();
+    lab({ [LIST]: { body: [machineView()] } });
+    renderWithApp(<Machines />);
+    expect(await screen.findByRole("link", { name: "A fleet of machines" })).toHaveAttribute("href", GUIDE);
+  });
+});
+
 describe("Machines: the list", () => {
   it("shows what each machine reported, labelled with when it was heard, and asks no machine while the page is hidden", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });

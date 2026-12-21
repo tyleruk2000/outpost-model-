@@ -538,6 +538,20 @@ def test_a_send_can_be_abandoned_and_says_where_it_stopped(pair):
     assert len(pair.exchanges()) == asked
 
 
+def _lost_once_built(dataset_id: str):
+    """The machine's answer for a dataset it no longer holds, given only once its build has
+    ended, as on a real machine: a dataset is lost after it was built (its person deleted
+    it) or with the build (a restart). Answered while the build still ran, the resend's
+    announcement would meet that build (`fleet_dataset_building`) and the send would end
+    refused, a state no machine is in; under load the build outlasts the first status."""
+    from modellab.errors import LabError
+    from modellab.fleet import peer_receive
+
+    wait_for(lambda: not peer_receive._building(dataset_id), timeout=60)
+    return LabError("fleet_dataset_unknown", "This machine holds no dataset with that id received from you.",
+                    "Send the dataset again.", 404)
+
+
 def test_the_machine_losing_the_data_is_sent_it_again_a_few_times(pair):
     """A received dataset its person deleted answers 404 `fleet_dataset_unknown` (a
     refused one is remembered only in memory, so after a restart it answers the same):
@@ -550,10 +564,7 @@ def test_the_machine_losing_the_data_is_sent_it_again_a_few_times(pair):
     original = peer_receive.dataset_status
 
     def forgotten(data_dir, asking, dataset_id):
-        from modellab.errors import LabError
-
-        raise LabError("fleet_dataset_unknown", "This machine holds no dataset with that id received from you.",
-                       "Send the dataset again.", 404)
+        raise _lost_once_built(dataset_id)
 
     held = peer_receive.ready_holders
     peer_receive.dataset_status = forgotten
@@ -581,10 +592,7 @@ def test_a_dataset_forgotten_once_is_sent_again_and_the_send_finishes(pair):
     def once(data_dir, asking, dataset_id):
         calls.append(dataset_id)
         if len(calls) == 1:
-            from modellab.errors import LabError
-
-            raise LabError("fleet_dataset_unknown", "This machine holds no dataset with that id received from you.",
-                           "Send the dataset again.", 404)
+            raise _lost_once_built(dataset_id)
         return original(data_dir, asking, dataset_id)
 
     peer_receive.dataset_status = once

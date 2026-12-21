@@ -227,6 +227,39 @@ describe("The copy of a remote run: following, driven by the open page", () => {
   });
 });
 
+describe("The copy of a remote run: comparing it with the run it was sent from", () => {
+  const LOCAL = `/api/runs/${LOCAL_RUN}`;
+  const NAME = "Compare with the run it was sent from";
+
+  it("links the comparison of the two when the run here still exists, reachable by keyboard", async () => {
+    lab(remoteView({ settled: true, status: "finished" }), { [LOCAL]: { body: { id: LOCAL_RUN, kind: "gpt", status: "finished" } } });
+    show();
+    const link = await screen.findByRole("link", { name: NAME });
+    expect(link).toHaveAttribute("href", `/runs/compare?ids=${LOCAL_RUN},m%3A${MACHINE}%3A${REMOTE_RUN}`);
+    const user = userEvent.setup();
+    for (let press = 0; press < 40 && document.activeElement !== link; press += 1) await user.tab();
+    expect(link).toHaveFocus();
+  });
+
+  it("offers no comparison once the run here has been deleted", async () => {
+    const network = lab(remoteView({ settled: true, status: "finished" }), {
+      [LOCAL]: { status: 404, body: { error: { code: "run_not_found", message: "There is no run with that id.", hint: "h" } } },
+    });
+    show();
+    expect(await screen.findByRole("heading", { level: 1, name: `Copy of run ${REMOTE_RUN} from Desk` })).toBeVisible();
+    await waitFor(() => expect(count(network, LOCAL)).toBe(1));
+    expect(screen.queryByRole("link", { name: NAME })).toBeNull();
+  });
+
+  it("asks nothing about a run here when the copy names none", async () => {
+    const network = lab(remoteView({ settled: true, status: "finished", from_run: null }));
+    show();
+    expect(await screen.findByRole("heading", { level: 1, name: `Copy of run ${REMOTE_RUN} from Desk` })).toBeVisible();
+    expect(network.mock.calls.filter(([input]) => String(input).startsWith("/api/runs/"))).toEqual([]);
+    expect(screen.queryByRole("link", { name: NAME })).toBeNull();
+  });
+});
+
 describe("The copy of a remote run: states, each with true words and a next step", () => {
   it.each([
     [{ machine_removed: true }, "was removed from this lab"],

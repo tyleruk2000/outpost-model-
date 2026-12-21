@@ -36,6 +36,7 @@ import "./fleet.css";
 const START = 'MODELLAB_NETWORK=1 MODELLAB_ROOTS="$HOME/lab-texts" MODELLAB_FLEET_PEER=1 scripts/start.sh';
 const NETWORK_GUIDE = guideHref("docs/running-on-another-machine.md");
 const TUNNEL_GUIDE = guideHref("docs/running-on-another-machine.md", "use-an-ssh-tunnel");
+const FLEET_GUIDE = guideHref("docs/concepts/a-fleet-of-machines.md");
 
 function TurnOnFleetAccess() {
   return <>
@@ -178,7 +179,8 @@ export function Machines() {
         </p>
         <p>
           Here you can add a machine, check it and remove it. Once it is added, you can send a GPT run's settings from its page
-          for the machine to train, and follow the run from Runs.
+          for the machine to train, and follow the run from Runs. The guide <Link to={FLEET_GUIDE}>A fleet of
+          machines</Link> sends one run to a second lab step by step, with what crossed and what was measured.
         </p>
         <FleetDiagram />
       </section>
@@ -196,7 +198,8 @@ export function Machines() {
         Each machine is another computer running Model lab with <GlossaryTerm term="Fleet access">fleet access</GlossaryTerm> on,
         added here with its <GlossaryTerm term="Fleet key">fleet key</GlossaryTerm>. This lab, the <GlossaryTerm
         term="Control lab">control lab</GlossaryTerm>, asks each machine what it is and what it is doing. To have a machine train, send a GPT
-        run's settings from its page; runs sent are listed on Runs, under Sent to other machines.
+        run's settings from its page; runs sent are listed on Runs, under Sent to other machines. The guide <Link
+        to={FLEET_GUIDE}>A fleet of machines</Link> walks through one run sent and compared.
       </p>
       <p className="fleet-lede">
         It checks each machine when you open this screen, then every 10 seconds while the screen is open and in view, and

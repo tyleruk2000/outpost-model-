@@ -136,7 +136,9 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
 
 const bytes = (value: unknown) => {
   const count = reportedCount(value);
-  return count === null ? "not measured" : `${formatBytes(count)} (${formatCount(count)} bytes)`;
+  if (count === null) return "not measured";
+  // Under a kilobyte `formatBytes` already gives the exact count; said once, not twice.
+  return count < 1000 ? formatBytes(count) : `${formatBytes(count)} (${formatCount(count)} bytes)`;
 };
 const yesNo = (value: unknown) => value === true ? "Yes: marked private" : "No";
 
