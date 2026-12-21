@@ -258,6 +258,9 @@ export function RemoteRun() {
   const view = query.data;
   const copy = useCopyRows(machine, run, valid && query.isSuccess);
   const [followError, setFollowError] = useState<Fields | null>(null);
+  // Rows still on the machine (a full page, or a copy to fetch again) when the last answer
+  // came: followed on even after the run settled there, until the copy has them.
+  const [catchingUp, setCatchingUp] = useState(false);
   const now = useNow();
 
   const machineName = shown(view?.machine_name, NAME) ?? "the machine";
@@ -272,8 +275,10 @@ export function RemoteRun() {
       else copy.append(Array.isArray(answer.rows) ? answer.rows : []);
       setFollowError(object(answer.error));
       const code = stateCode(object(answer.error));
+      const left = !code && (answer.diverged === true || answer.more?.metrics === true || answer.more?.hardware === true);
+      setCatchingUp(left);
       if (code) return STOPS.has(code) ? "stop" : "failed";
-      if (answer.more?.metrics === true || answer.more?.hardware === true) return "more";
+      if (left) return "more";
       return answer.run.settled ? "stop" : "ok";
     } catch (error) {
       if (error instanceof ApiError && error.code === "fleet_remote_run_busy") return "ok";
@@ -283,7 +288,7 @@ export function RemoteRun() {
     }
   }, [client, copy, machine, run]);
 
-  const { now: fetchNow, failures } = usePageDriven({ step, enabled: valid && !!view && !view.settled && !stopped });
+  const { now: fetchNow, failures } = usePageDriven({ step, enabled: valid && !!view && (!view.settled || catchingUp) && !stopped });
 
   const steps = useMemo(() => stepRows(copy.rows, run), [copy.rows, run]);
   const evals = useMemo(() => evalRows(copy.rows, run), [copy.rows, run]);

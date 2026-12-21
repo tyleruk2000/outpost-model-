@@ -152,6 +152,25 @@ describe("The copy of a remote run: following, driven by the open page", () => {
     expect(count(network, PROGRESS)).toBe(0);
   });
 
+  it("a run that finished while rows remain on the machine is followed until the copy has them, then not again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false });
+    const finished = remoteView({ settled: true, status: "finished", step: 40 });
+    let calls = 0;
+    const network = lab(remoteView(), { [PROGRESS]: () => {
+      calls += 1;
+      if (calls === 1) return { body: answer(finished, { rows: [stepRow(3)], more: { metrics: true, hardware: false } }) };
+      if (calls === 2) return { body: answer(finished, { diverged: true }) };
+      if (calls === 3) return { body: answer(finished, { rows: [stepRow(4)], more: { metrics: false, hardware: true } }) };
+      return { body: answer(finished, { rows: [stepRow(5)] }) };
+    } });
+    show();
+    await opened();
+    await tick(2_000);
+    expect(count(network, PROGRESS)).toBe(4);
+    await tick(30_000);
+    expect(count(network, PROGRESS)).toBe(4);
+  });
+
   it("slows to every 10 s after three failures and says when it last heard", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: false });
     vi.setSystemTime(HEARD * 1000 + 60_000);
@@ -177,11 +196,13 @@ describe("The copy of a remote run: following, driven by the open page", () => {
       calls += 1;
       if (calls === 1) return { body: answer(remoteView(), { rows: [stepRow(3)], more: { metrics: true, hardware: false } }) };
       if (calls === 2) return { body: answer(remoteView({ copy: { metrics_rows: 0, diverged_at: HEARD, refetches: 1 } }), { diverged: true }) };
-      return { body: answer(remoteView()) };
+      // The server keeps when the copy diverged in its status.
+      return { body: answer(remoteView({ copy: { metrics_rows: 1, diverged_at: HEARD, refetches: 1 } })) };
     } });
     show();
     await opened();
-    expect(count(network, PROGRESS)).toBe(2);
+    // A full page, then a copy to fetch again from the start (asked at once), then rows as usual.
+    expect(count(network, PROGRESS)).toBe(3);
     await opened();
     expect(count(network, COPY)).toBe(2);
     expect(screen.getByText(/fetched again from the start/)).toBeVisible();
