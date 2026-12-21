@@ -74,7 +74,9 @@ function words(value: unknown): string | null {
 /** A time the server gave in seconds since 1970, as a local date and time. */
 export function when(seconds: number | null | undefined): string | null {
   if (typeof seconds !== "number" || !Number.isFinite(seconds)) return null;
-  return formatDate(new Date(seconds * 1000).toISOString());
+  const date = new Date(seconds * 1000);
+  // Past what a date can hold (about 275,000 years from 1970): not a time this lab can show.
+  return Number.isNaN(date.getTime()) ? null : formatDate(date.toISOString());
 }
 
 const NOT_REPORTED = "Not reported";

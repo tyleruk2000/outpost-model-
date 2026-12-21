@@ -308,7 +308,8 @@ export function RemoteRun() {
     </Page>;
   }
 
-  const heard = reportedCount(view.heard_at);
+  const heardAt = reportedCount(view.heard_at);
+  const heard = when(heardAt) === null ? null : heardAt;
   const heardWords = heard === null ? "not heard from since it was sent" : `last heard ${ago(now / 1000 - heard)}, at ${when(heard)}`;
   const reported = heard === null ? null : `Reported by ${machineName} at ${when(heard)}`;
   const status = typeof view.status === "string" && view.status in RUN_STATUS_LABELS ? view.status : null;

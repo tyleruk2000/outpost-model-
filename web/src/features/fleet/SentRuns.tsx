@@ -27,7 +27,7 @@ function SentRun({ view }: { view: RemoteRunView }) {
   const name = shown(view.machine_name, NAME) ?? "a machine";
   const status = typeof view.status === "string" && view.status in RUN_STATUS_LABELS
     ? RUN_STATUS_LABELS[view.status] : view.status === null || view.status === undefined ? "Status not reported" : "Status not one this lab knows";
-  const heard = reportedCount(view.heard_at);
+  const heard = when(reportedCount(view.heard_at));
   const state = view.machine_removed ? null
     : typeof view.last_state === "string" && view.last_state !== "reachable"
       ? stateWords(view.last_state, {}, { machineName: name, serverWords: { message: "", hint: "" } }).title : null;
@@ -36,7 +36,7 @@ function SentRun({ view }: { view: RemoteRunView }) {
       <Link to={remoteRunPath(view.machine, view.run_id)}>Copy of run {view.run_id}</Link>
       <span className="fleet-sent__facts">
         on {name}{view.machine_removed ? " (removed from this lab)" : ""} · {status} · {stepText(view.step, view.total_steps)}
-        {" · "}{heard === null ? "not heard from yet" : `last heard ${when(heard)}`}{state ? ` · ${state}` : ""}
+        {" · "}{heard === null ? "not heard from yet" : `last heard ${heard}`}{state ? ` · ${state}` : ""}
       </span>
     </li>
   );

@@ -109,6 +109,13 @@ describe("The copy of a remote run: what it is", () => {
     expect(await screen.findByRole("heading", { name: "Loss" })).toBeVisible();
   });
 
+  it("times past what a date can hold are said not known, never breaking the page", async () => {
+    const far = Number.MAX_SAFE_INTEGER;
+    lab(remoteView({ heard_at: far, sent_at: far, stop_asked_at: null, copy: { metrics_rows: 2, hardware_rows: 0, bytes: 10, full: false, diverged_at: null, refetches: 0 } }));
+    show();
+    expect(await screen.findByText(/not heard from since it was sent/)).toBeVisible();
+  });
+
   it("a total of 10^15 steps is shown as reported, without a bar it could break", async () => {
     lab(remoteView({ step: 3, total_steps: 1e15 }));
     show();

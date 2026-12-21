@@ -74,6 +74,13 @@ describe("Runs: sent to other machines", () => {
     expect(screen.getAllByRole("link", { name: new RegExp(A) }).length).toBeGreaterThan(0);
   });
 
+  it("a time past what a date can hold is said not known, never breaking the list", async () => {
+    lab({ "/api/fleet/runs": { body: [remoteView({ heard_at: Number.MAX_SAFE_INTEGER })] } });
+    renderWithApp(<SentRuns />);
+    const section = await screen.findByRole("region", { name: "Sent to other machines" });
+    expect(section).toHaveTextContent("not heard from yet");
+  });
+
   it("after a copy was forgotten, says so once on Runs, with focus on it", async () => {
     lab();
     render(<QueryClientProvider client={testQueryClient()}>
