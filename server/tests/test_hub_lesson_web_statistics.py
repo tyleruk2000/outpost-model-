@@ -20,6 +20,8 @@ from __future__ import annotations
 import ast
 import json
 import math
+import sys
+import types
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -33,15 +35,30 @@ FIXTURES = ROOT / "web" / "src" / "features" / "hubLesson" / "fixtures"
 GRID = 352
 
 
+def run_extract(wanted: list, extra: dict):
+    """Run definitions taken from the script in a module of their own.
+
+    The dataclass's annotations are strings here (this file's `annotations` import
+    carries into `compile`), and before Python 3.14 `dataclass` looks the class's module
+    up in `sys.modules` to read them, so the module is registered while they run.
+    """
+    module = types.ModuleType("clipseg_segment_extract")
+    module.__dict__.update({"np": np, "math": math, "dataclass": dataclass, **extra})
+    sys.modules[module.__name__] = module
+    try:
+        exec(compile(ast.Module(body=wanted, type_ignores=[]), str(SCRIPT), "exec"), module.__dict__)  # noqa: S102
+    finally:
+        del sys.modules[module.__name__]
+    return module
+
+
 def script_statistics():
     """`statistics`, `_x` and `PhraseStats` from the script's source, run as written."""
     tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
     wanted = [node for node in tree.body
               if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in {"statistics", "_x", "PhraseStats"}]
     assert sorted(node.name for node in wanted) == ["PhraseStats", "_x", "statistics"]
-    namespace: dict = {"np": np, "math": math, "dataclass": dataclass, "__name__": "clipseg_segment_extract"}
-    exec(compile(ast.Module(body=wanted, type_ignores=[]), str(SCRIPT), "exec"), namespace)  # noqa: S102
-    return namespace["statistics"]
+    return run_extract(wanted, {}).statistics
 
 
 def known_scores() -> np.ndarray:
@@ -113,9 +130,8 @@ def script_table():
     wanted = [node for node in tree.body if isinstance(node, (ast.FunctionDef, ast.ClassDef))
               and node.name in {"statistics", "_x", "PhraseStats", "table"}]
     assert sorted(node.name for node in wanted) == ["PhraseStats", "_x", "statistics", "table"]
-    namespace: dict = {"np": np, "math": math, "dataclass": dataclass, "GRID": GRID, "__name__": "clipseg_segment_extract"}
-    exec(compile(ast.Module(body=wanted, type_ignores=[]), str(SCRIPT), "exec"), namespace)  # noqa: S102
-    return namespace["statistics"], namespace["table"]
+    module = run_extract(wanted, {"GRID": GRID})
+    return module.statistics, module.table
 
 
 def expected_table() -> str:
