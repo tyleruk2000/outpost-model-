@@ -103,7 +103,7 @@ function DetailBody({ info }: { info: DatasetInfo }) {
     <p className="dataset-meta">
       <span className={`status status--${info.status ?? "ready"}`}>{datasetStateLabel(info)}</span>
       {info.private && <span className="dataset-private">Private</span>}
-      {info.received_from && <span>{receivedFrom(info.received_from)}</span>}
+      {info.received_from && <span className="dataset-received">{receivedFrom(info.received_from)}</span>}
       <span>Made {formatDate(info.created_at)}</span>
     </p>
     {info.source_availability?.connected === false && <p role="status" className="note">

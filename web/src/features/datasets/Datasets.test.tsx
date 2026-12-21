@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
@@ -301,6 +302,25 @@ describe("Dataset detail", () => {
     renderAt("/datasets/aaaaaaaaaaaa");
     expect(await screen.findByRole("heading", { level: 1, name: "Outpost docs" })).toBeInTheDocument();
     expect(screen.getByText("Received from Laptop")).toBeVisible();
+  });
+
+  it("wraps a long control lab name inside a phone's width, as text", async () => {
+    // A name is cut to 80 characters but may have no space: unbroken, it widened the page
+    // to 941 px at 390 px (measured in Chromium).
+    const name = "<b>W</b>" + "W".repeat(72);
+    const received = {
+      controller: "c0".repeat(16), controller_name: name, at: "2026-12-21T10:00:00+00:00",
+      train: "1".repeat(64), validation: "2".repeat(64),
+    };
+    fakeFetch({ "/api/datasets/aaaaaaaaaaaa": { body: dataset({ received_from: received }) },
+      "/api/source/dataset_split": { body: excerpt } });
+    renderAt("/datasets/aaaaaaaaaaaa");
+    const lines = await screen.findAllByText(`Received from ${name}`);
+    expect(document.querySelector("b")).toBeNull();
+    const line = lines.find((element) => element.closest(".dataset-meta"));
+    expect(line).toHaveClass("dataset-received");
+    const css = readFileSync("src/features/datasets/datasets.css", "utf8");
+    expect(css).toMatch(/\.dataset-received\s*\{[^}]*overflow-wrap:\s*anywhere/);
   });
 
   it("shows that an empty saved split has no share of text to calculate", async () => {
