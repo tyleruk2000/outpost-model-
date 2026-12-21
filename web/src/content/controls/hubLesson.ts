@@ -80,7 +80,7 @@ export const hubLessonControls = {
     short: "Which picture the run sends to CLIPSeg: the library example's, which the lab fetched on step 1, or a PNG or JPEG from this computer.",
     choices: [
       ["The example picture", "Runs on the lab's checked copy of the library example's picture, with its three phrases filled in. Nothing is sent with the request; the server reads its own copy after checking its SHA-256 again."],
-      ["Your own picture", "Runs on a PNG or JPEG you choose. It is sent once, to the lab's own server on this computer, as the request's body, and kept in the run's job folder until the run is cleared."],
+      ["Your own picture", "Runs on a PNG or JPEG you choose. It is sent once, to the lab's own server on this computer, as the request's body, and kept in the run's job folder until the run is cleared or replaced by the next one, or the lab removes it when it starts, once it is 24 hours old."],
     ],
     defaultValue: "The example picture",
     defaultWhy: "web/src/features/hubLesson/RunStep.tsx starts with useState<PictureChoice>(\"example\"): the lesson follows the library example from its code to its result.",

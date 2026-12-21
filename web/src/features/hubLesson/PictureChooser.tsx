@@ -129,7 +129,7 @@ export function PictureChooser({ choice, onChoice, own, onFile, examplePicture, 
       {own?.state === "ready" && <figure className="hub-preview">
         <PictureCanvas bitmap={own.bitmap} className="hub-preview__canvas"
           label={`Your picture, ${own.bitmap.width} × ${own.bitmap.height} pixels as the browser turned it, not sent yet`} />
-        <figcaption className="hub-quiet">{own.name}: {count(own.bitmap.width)} × {count(own.bitmap.height)} pixels, turned the way its EXIF data says, as the model process will turn it.</figcaption>
+        <figcaption className="hub-quiet">{own.name}: {count(own.bitmap.width)} × {count(own.bitmap.height)} pixels, turned the right way up by its EXIF orientation if it has one, as the model process will turn it.</figcaption>
       </figure>}
     </div>;
   }

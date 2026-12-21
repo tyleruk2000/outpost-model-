@@ -620,7 +620,8 @@ picture the right way up with Pillow's `ImageOps.exif_transpose` before CLIPSeg 
 (`examples/hub_models/clipseg_segment.py`, `open_picture`), and the run step turns its
 drawing the same way (`createImageBitmap` with `imageOrientation: "from-image"`). The lab
 sends none of it off the computer, but keeps the picture as it was chosen, EXIF
-included, in the run's job folder until the run is cleared.
+included, in the run's job folder until the run is cleared or replaced by the next one,
+or the lab removes it when it starts, once it is 24 hours old.
 
 ### Fan-out and gather (parallel workers, orchestrator-workers)
 

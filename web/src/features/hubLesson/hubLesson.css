@@ -874,7 +874,9 @@
   inline-size: min(100%, calc(32rem * var(--hub-mask-width) / var(--hub-mask-height)), 48rem);
   aspect-ratio: var(--hub-mask-width) / var(--hub-mask-height);
   background: var(--surface-sunken);
-  border: var(--line-width) solid var(--line-2);
+  /* A shadow, not a border: a border would sit inside the aspect-ratio box and squeeze the
+     picture and its masks out of the picture's proportions. */
+  box-shadow: 0 0 0 var(--line-width) var(--line-2);
   border-radius: var(--radius-sm);
   overflow: hidden;
 }

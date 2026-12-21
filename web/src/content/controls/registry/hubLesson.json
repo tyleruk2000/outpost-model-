@@ -77,7 +77,7 @@
     ],
     [
      "Your own picture",
-     "Runs on a PNG or JPEG you choose. It is sent once, to the lab's own server on this computer, as the request's body, and kept in the run's job folder until the run is cleared."
+     "Runs on a PNG or JPEG you choose. It is sent once, to the lab's own server on this computer, as the request's body, and kept in the run's job folder until the run is cleared or replaced by the next one, or the lab removes it when it starts, once it is 24 hours old."
     ]
    ],
    "defaultValue": "The example picture",
