@@ -532,3 +532,61 @@ def _example_set_catalogue(state) -> list[dict]:
 
 register(Kind("qwen-example-set", "own example set", _example_set_listing, working=_model_work, lock=_example_set_lock,
               catalogue=_example_set_catalogue, staging=(("qwen-examples",),)))
+
+
+# ---------------------------------------------------------------- the Hub lesson's downloads
+# hub-models/clipseg-rd64-refined-999e0328/ (CLIPSeg's 8 files and their receipt) and
+# hub-models/examples/ (the example picture and its receipt), published read-only by
+# hub_lesson/assets.py. Nothing saved names them, so nothing blocks their removal but work:
+# a run holds the model slot while it reads them (`_model_work`, and `_custody` takes the
+# slot), and the lesson's own download holds its locks while it publishes (`HubAssets.held`).
+# The folders are 0500, so the removal makes each writable before renaming it away.
+
+
+def _hub_names() -> dict[str, str]:
+    from modellab.hub_lesson.assets import EXAMPLES, model_folder_name
+    from modellab.hub_lesson.catalogue import manifest
+
+    picture = manifest().picture
+    return {model_folder_name(): f"CLIPSeg model files ({model_folder_name()})",
+            EXAMPLES: f"Example picture: “{picture.title}” by {picture.author} ({picture.licence})"}
+
+
+def _hub_listing(state, item_id: str) -> list[Item]:
+    from modellab.hub_lesson.assets import COLLECTION
+
+    names = _hub_names()
+    if item_id not in names or not _plain_dir(state.data_dir / COLLECTION / item_id):
+        raise _unknown("Hub lesson download", item_id)
+    return [Item("Hub lesson download", item_id, names[item_id], (COLLECTION, item_id))]
+
+
+def _hub_work(state, item_id: str) -> str | None:
+    hub = getattr(state, "hub_assets", None)
+    if hub is not None and hub.busy() and not hub.held_here():
+        return "Use a model from the Hub is downloading or checking its files"
+    return _model_work(state, item_id)
+
+
+def _hub_lock(state, item_id: str):
+    hub = getattr(state, "hub_assets", None)
+    return _custody(state, *([hub.held()] if hub is not None else []))
+
+
+def _hub_delete(state, item_id: str, items: list[Item]) -> None:
+    from modellab import deletion
+    from modellab.hub_lesson.assets import make_removable
+
+    make_removable(state.data_dir)
+    deletion.remove(state.data_dir, items)
+
+
+def _hub_catalogue(state) -> list[dict]:
+    from modellab.hub_lesson.assets import COLLECTION
+
+    present = [name for name in _hub_names() if _plain_dir(state.data_dir / COLLECTION / name)]
+    return _catalogue(state, _hub_listing, present)
+
+
+register(Kind("hub-lesson-download", "Hub lesson download", _hub_listing, working=_hub_work, lock=_hub_lock,
+              catalogue=_hub_catalogue, delete=_hub_delete, staging=(("hub-models",),)))

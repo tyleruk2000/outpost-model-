@@ -8,7 +8,7 @@ once, so it needs no further change.
 
 from fastapi import APIRouter, Request
 
-from modellab.hub_lesson import catalogue, hub_check
+from modellab.hub_lesson import assets, catalogue, hub_check
 
 router = APIRouter(prefix="/api/hub-lesson")
 
@@ -18,10 +18,17 @@ def status(request: Request):
     """The recorded facts and what is on this computer. Starts nothing, reads no file's
     bytes and connects to nothing: opening the page is safe offline."""
     data_dir = request.app.state.data_dir
+    hub_assets = getattr(request.app.state, "hub_assets", None)
+    progress = {kind: hub_assets.progress(kind) if hub_assets is not None else {"downloads": [], "error": None}
+                for kind in assets.KINDS}
     return {
         **catalogue.recorded(),
-        "model_files": catalogue.files_state(data_dir, "model"),
-        "picture": catalogue.files_state(data_dir, "picture"),
+        "model_files": assets.files_state(data_dir, "model", hub_assets),
+        "picture": assets.files_state(data_dir, "picture", hub_assets),
+        # The Downloads entries of each kind's latest press (their progress is on
+        # `/api/downloads/<id>`) and why it failed, if it did.
+        "file_downloads": {kind: {"downloads": progress[kind]["downloads"], "error": progress[kind]["error"]}
+                           for kind in assets.KINDS},
         **catalogue.local_tools(),
         "latest_run": catalogue.latest_run(data_dir),
     }
@@ -29,3 +36,4 @@ def status(request: Request):
 
 # Each later task's router, one line each (keep every line when merging):
 router.include_router(hub_check.router)
+router.include_router(assets.router)
