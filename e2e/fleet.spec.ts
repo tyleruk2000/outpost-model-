@@ -280,6 +280,7 @@ test("Machines shows a hostile or broken fake machine's every state in true word
     expect(await fake.requests()).toEqual(["POST hello"]);
 
     // Still usable by keyboard: Remove opens its question and Escape closes it.
+    await expect(page.getByRole("button", { name: "Remove Fake desk" })).not.toHaveAttribute("aria-disabled", "true", { timeout: 20_000 });
     await press(page, "Remove Fake desk");
     await expect(page.getByRole("region", { name: "Remove this machine?" })).toBeVisible();
     await press(page, "Remove the machine");

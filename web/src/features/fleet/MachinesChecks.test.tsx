@@ -141,6 +141,32 @@ describe("Machines: the screen's own checks", () => {
     expect(checksOf(network)).toBe(2);
   });
 
+  it("offers Remove only once a check on its way has answered, so its answer cannot make the preview stale", async () => {
+    let answer: () => void = () => undefined;
+    const route = `/api/deletions/fleet-machine/${MACHINE}`;
+    const network = fakeFetch({
+      "/api/system": { body: SYSTEM },
+      [LIST]: { body: [machineView()] },
+      [check(MACHINE)]: () => new Promise<Route>(resolve => { answer = () => resolve({ body: checked("reachable", null) }); }),
+      [route]: { body: { token: "t1", bytes: 1, files: 1, items: [{ id: MACHINE, kind: "machine", name: "Machine “Desk”", bytes: 1, files: 1 }] } },
+    });
+    renderWithApp(<Machines />);
+    const card = await find(() => screen.getByRole("article", { name: "Desk" }));
+    await wait(10);
+    expect(checksOf(network)).toBe(1);
+    const remove = within(card).getByRole("button", { name: "Remove Desk" });
+    expect(remove).toHaveAttribute("aria-disabled", "true");
+    act(() => remove.click());
+    await wait(10);
+    expect(screen.queryByRole("region", { name: "Remove this machine?" })).toBeNull();
+    expect(network.mock.calls.filter(([input]) => String(input) === route)).toHaveLength(0);
+    await act(async () => { answer(); });
+    await wait(10);
+    expect(remove).toHaveAttribute("aria-disabled", "false");
+    act(() => remove.click());
+    expect(await find(() => screen.getByRole("region", { name: "Remove this machine?" }))).toBeVisible();
+  });
+
   it("asks nothing on opening while the page is hidden", async () => {
     visibility = "hidden";
     const network = lab();

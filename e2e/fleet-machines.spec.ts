@@ -195,6 +195,7 @@ test("a real machine lab is added by keyboard with the key from its file, checke
     await expect(card.getByText("Reachable", { exact: true })).toBeVisible();
 
     const remove = card.getByRole("button", { name: "Remove Second lab" });
+    await expect(remove).not.toHaveAttribute("aria-disabled", "true", { timeout: 20_000 });
     await remove.focus();
     await page.keyboard.press("Enter");
     const question = page.getByRole("region", { name: "Remove this machine?" });

@@ -271,10 +271,15 @@ export const MachineCard = forwardRef<HTMLHeadingElement, Props>(function Machin
             you forget each one.
           </p>}
           keeps={<p>To use it again, add it again with its key.</p>}
-          opener={(open, busy) => <Explained action="fleet.machine.remove_ask">
+          opener={(open, busy) => {
+            // Not while a check of this machine is on its way: its answer rewrites the record
+            // the preview binds, and Remove would then refuse.
+            const waiting = busy || checking.at === "waiting";
+            return <Explained action="fleet.machine.remove_ask">
             {control => <button {...control} type="button" className="button" id={`${headingId}-remove`}
-              aria-labelledby={`${headingId}-remove ${headingId}`} aria-disabled={busy} onClick={() => { if (!busy) open(); }}>Remove</button>}
-          </Explained>}
+              aria-labelledby={`${headingId}-remove ${headingId}`} aria-disabled={waiting} onClick={() => { if (!waiting) open(); }}>Remove</button>}
+          </Explained>;
+          }}
           deleteButton={(remove, disabled, removing) => <Explained action="fleet.machine.remove">
             {control => <button {...control} type="button" className="button button--danger" aria-disabled={disabled}
               onClick={() => { if (!disabled) remove(); }}>

@@ -171,6 +171,8 @@ test("a run is sent to a real second lab, followed to finished, stopped, forgott
 
     // Remove the machine: the copy stays, and says the machine was removed.
     await page.goto("/machines");
+    // Remove is offered once the screen's opening check has answered (its answer rewrites the record).
+    await expect(page.getByRole("button", { name: "Remove Second lab" })).not.toHaveAttribute("aria-disabled", "true", { timeout: 20_000 });
     await press(page, "Remove Second lab");
     await expect(page.getByRole("region", { name: "Remove this machine?" })).toContainText("copies of runs sent to Second lab stay here");
     await press(page, "Remove the machine");
