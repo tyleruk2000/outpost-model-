@@ -140,7 +140,9 @@ such a split in **row groups** of consecutive rows, so that the whole source sta
   December 2026 (each split one document) and a dataset imported from an export keep the
   records they always had, and so the same record ids, chunk ids and snapshots
   (`server/tests/test_knowledge_sources_unchanged.py`). An import of a row-rule dataset's
-  export keeps a record for each row, so above 128 rows it is refused as before.
+  export keeps a record for each row (the import records the rule for kept rows, not the
+  row rule), so above 128 rows it is refused, and the refusal says that the import keeps
+  each row as a document and that only a dataset made from the Hub split is grouped.
 - The other limits are unchanged. A dataset over 512 KiB of text is refused as before,
   and a Hub split's rows count the blank lines between them. A row-rule dataset is
   refused for its records only when its other documents and two records for each Hub

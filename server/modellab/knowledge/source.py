@@ -43,6 +43,35 @@ def record_limit():
                     "Choose a dataset with fewer saved split records.", 413)
 
 
+def imported_rows_limit():
+    """`record_limit` for an import of an export that kept a Hub split's rows as documents:
+    the import is read a document a record, not in row groups (`_row_plan`)."""
+    return LabError("knowledge_record_limit",
+                    f"This dataset holds more than {limits.MAX_RECORDS} documents, the most a knowledge source reads: "
+                    "it was imported from an export, and the import keeps each row taken from a Hugging Face Hub "
+                    "split as a document of its own.",
+                    "Only a dataset made from the Hub split itself is read in groups of rows. Make the dataset "
+                    "from the Hub again, or import an export of fewer rows.", 413)
+
+
+def _imported_rows(info) -> bool:
+    """Whether an import keeps more documents than a source reads, some of them a Hub split's rows."""
+    total, hub = 0, False
+    for item in info.files:
+        parts = item.get("stored_documents") if type(item) is dict else None
+        if type(parts) is not dict:
+            total += len(records.FILE_SPLITS)
+            continue
+        kept = sum(value for value in parts.values() if _count(value))
+        total += kept
+        source = item.get("source", 0)
+        origin = info.sources[source] if _count(source) and source < len(info.sources) else None
+        # An older Hub split kept as one document holds one in each split; rows hold more.
+        hub = hub or (kept > len(records.FILE_SPLITS) and type(origin) is dict and origin.get("type") == "hub"
+                      and "imported_from" in origin)
+    return hub and total > limits.MAX_RECORDS
+
+
 def private_confirmation():
     return LabError("knowledge_private_confirmation", "This operation uses a private copy of saved text or model evidence.",
                     "Confirm private content before continuing.", 403)
@@ -99,6 +128,8 @@ def _manifest(folder, dataset_id, confirm_private):
     if len(info.sources) > limits.MAX_RECORDS:
         raise record_limit()
     plan = _row_plan(info)
+    if plan is None and _imported_rows(info):
+        raise imported_rows_limit()
 
     sources = []
     for origin in info.sources:

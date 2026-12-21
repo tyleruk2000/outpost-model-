@@ -1375,3 +1375,25 @@ def test_the_committed_row_rule_dataset_reads_three_rows_a_record(lab):
     assert snapshot.row_groups.rows_per_record == 3 and len(snapshot.records) == 100
     assert [(record.split, record.rows.first, record.rows.count) for record in snapshot.records[89:91]] == [
         ("train", 268, 3), ("val", 271, 3)]
+
+
+def test_an_import_of_a_row_rule_export_of_many_rows_is_refused_saying_why(lab, site, tmp_path):
+    # An import keeps a document for each row and is not grouped (docs/knowledge-base-lab.md,
+    # "A Hub split's rows in a knowledge source"): the refusal says so, and what reads them in groups.
+    made = wait_built(lab, make(lab, id="lab/stories", split="train", column="text")["id"])
+    folder = tmp_path / "exported"
+    assert lab.client.post(f"/api/datasets/{made.id}/export", json={"folder": str(folder)}).status_code == 200
+    again = lab.client.post("/api/datasets", json={"name": "again", "sources": [{"type": "folder", "path": str(folder)}]})
+    restored = wait_built(lab, again.json()["id"])
+    assert restored.status == "ready", restored.error
+    # The import keeps the rows as the export held them, under the rule for kept rows (no `hub_unit`).
+    assert "hub_unit" not in restored.split_rule and "imported_from" in restored.sources[0]
+    r = lab.client.post("/api/knowledge/preview", json={"dataset_id": restored.id})
+    assert r.status_code == 413, r.text
+    error = r.json()["error"]
+    assert error["code"] == "knowledge_record_limit"
+    assert error["message"] == (
+        "This dataset holds more than 128 documents, the most a knowledge source reads: it was imported from an "
+        "export, and the import keeps each row taken from a Hugging Face Hub split as a document of its own.")
+    assert error["hint"] == ("Only a dataset made from the Hub split itself is read in groups of rows. Make the dataset "
+                             "from the Hub again, or import an export of fewer rows.")
