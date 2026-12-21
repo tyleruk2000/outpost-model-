@@ -105,11 +105,36 @@ fault on `main` since 2 December: two local runs were always drawn on separate l
 charts under a false sentence, because `matchedLossWindows` read `val` where runs record
 `validation`; the fix is on the fleet branch.
 
-**Saving on Stop in chat tuning (lab-0ha item 2), on branch
-`worktree-agent-aaebd5303f2a462ac`, not merged.** Built (2e10387b to eb8b5058) and
-reviewed (aa6e6703, 0cf68dab). Two locked files change, `chat_tuning/worker.py` and
-`tuning/chat_lesson_contract.py`; the recipe revision does not. The measurements on CPU
-and MPS, the new numerical history and the relocks are being made on the branch.
+**Saving on Stop in chat tuning (lab-0ha item 2), merged at e468a191.** An owner-approved
+change to locked files. Built (2e10387b to eb8b5058), reviewed (aa6e6703, 0cf68dab),
+measured on CPU and MPS on the owner's Mac on 21 December (705f9455, f89ff622, d65ff4e1)
+and the measurement independently reviewed and accepted (fdc3c9ca, 14b8d53d, cd651ed8):
+every save, restore and loss recomputed from the kept files, the 3 December digests
+reproduced, one AdamW update reproduced bit for bit by hand. Locked files changed:
+`chat_tuning/worker.py`, `tuning/chat_lesson_contract.py` and `tuning/chat_device_probe.py`
+(the new history's digest, and a check that the history carries the stop-and-continue
+evidence; the second goes beyond what the owner approved by name and the owner was told).
+The recipe revision did not change. Identities: `chat_tuning` b5306db3…,
+`chat_tuning_evaluator` 81c4500e…, `chat_tuning_device` ead872fb…, history 44be950a….
+The report and the review are beside the 3 December files in
+`2026-12-03-backlog-continuation/qwen-worker/` (an existing folder; named by hash in the
+history); raw evidence is in the untracked `.evidence/chat-tuning-stop-save-2026-12-21/`
+of the branch's worktree. No new eligibility review was made; the one of 3 December has
+named older device and evaluator code since 7 December. Not yet seen: a device check on
+CPU and MPS with the final history in a deployed lab. The measurement report says every
+child exited 0, which is not true of the MPS comparison's base arm; the review records
+it. Open, both older than this change: the second copy of every save under
+`data/chat-tuning-jobs/`, and the MPS comparison losing its base arm's last case at the
+64 KiB limit on error output (a fix needs a locked change to `chat_process.py`; asked of
+the owner).
+
+**GitHub, 21 December.** The push of the Hub lesson (ca1a0990) failed on Linux: a Hub
+lesson test that needs Python 3.14 or later for a dataclass run outside a registered
+module (the Mac's gates run 3.15, GitHub 3.13), a durable-agents test that read a run's
+record before its first save, and the saved-file limits spec timing out once. The first
+two were fixed in 2d4a461a, the whole server suite was run under Python 3.13 on the Mac
+(6,983 passed), and the push of 2d4a461a passed all three jobs (run 50770702436). The
+owner's lab was restarted on 2d4a461a from `~/.modellab-owner-lab/2d4a461a736f`.
 
 **MiniLM export set-up.** A separate copy of the pinned Outpost commit and the export
 environment are under `~/.modellab-owner-lab/` (5.6 GB); the start script's four export
@@ -125,11 +150,12 @@ rule and eight token-wording lines in locked files (e8117531 to 62c46557, review
 adc5754f). Three locks move (`chat_export`, `gpt2_product`, `gpt2_tuning`), so it waits
 for the real GPT-2 acceptance and the `chat_export` re-confirmation.
 
-**Gates on the Mac, 21 December, at 35a04b77.** Server 6,983 passed and 44 skipped. Web
-3,224 tests, typecheck and build clean. End to end 203 tests: 193 passed and 10 skipped;
-the saved-file limits spec on its own, 1 passed. Examples 610 passed and 9 skipped; the
-Hub lesson's own examples suite (`examples/hub_models`) 43 passed and 2 skipped. Every
-lock unchanged, the new `hub_models` among them. (At dd1dc859: 6,789 and 38; 3,004; 193.)
+**Gates on the Mac, 21 December, at e468a191.** Server 7,032 passed and 44 skipped. Web
+3,229 tests, typecheck and build clean. End to end 205 tests: 194 passed, 10 skipped and
+1 failed with the Mac's load average at 43 (`model-targets.spec.ts`, a 409 logged in the
+console); that spec passed on its own straight after. The saved-file limits spec on its
+own, 1 passed. Examples 629 passed and 9 skipped. Every lock unchanged. (At 35a04b77:
+6,983 and 44; 3,224; 193 passed and 10 skipped; examples 610 and 9.) (At dd1dc859: 6,789 and 38; 3,004; 193.)
 
 **Tickets.** Closed: lab-983, lab-1tt, lab-bnc, lab-ebu, lab-5dj, lab-qxy, lab-ocx.
 lab-6h8 stays open for the Coding laboratory runner, a download's detail, live web and

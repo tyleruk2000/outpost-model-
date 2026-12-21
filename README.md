@@ -1327,8 +1327,9 @@ See the [reference guide](docs/resources.md#visual-learning-library).
    (`examples/standard_tools/chat_export/`, with a pinned llama.cpp checkout in the
    git-ignored `tools/llama.cpp`); the previewed **Import into Ollama** button was
    verified against a separate temporary Ollama and with fakes, not yet against your own
-   Ollama store. Saving on Stop in the chat lesson is not built: the save steps are fixed
-   by the lesson's measured recipe.
+   Ollama store. The chat lesson saves on Stop: a run stopped between its
+   scheduled saves saves the step it reached, and **Continue from latest save** carries
+   on from it; such a save is not exported.
 6. **Knowledge-base lab.** Compare word, scratch-encoder and verified local
    MiniLM retrieval, plus native or local Ollama answers on manually imported documents. Hybrid search,
    reranking and adaptation comparisons remain future work.
