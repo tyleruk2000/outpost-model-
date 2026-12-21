@@ -357,9 +357,11 @@ newline:
 1. `modellab-fleet-request`
 2. the protocol header value (`1`)
 3. the method: `GET`, `POST` or `PUT` (anything else is refused)
-4. the `Host` header value exactly as received. The control lab sets `Host` itself to
-   `<name>:<port>`: the name lower-cased as typed in the address (an IPv6 literal in
-   brackets), and the port always written, even 80, so what it signs is what it sends.
+4. the `Host` header value exactly as received; it must match `^[\x21-\x7e]+$`
+   (printable ASCII without space, at least one character). The control lab sets `Host`
+   itself to `<name>:<port>`: the name lower-cased as typed in the address (an IPv6
+   literal in brackets), and the port always written, even 80, so what it signs is what
+   it sends.
 5. the request path exactly as received before any decoding (ASGI `raw_path`); it must
    match `^/api/fleet/peer/v1/[a-z0-9]+(/[a-z0-9-]+)*$` and equal the decoded `path`,
    so no percent-encoding can appear.
@@ -388,6 +390,13 @@ at most the route's answer cap, to hash it).
 6. the request's signature
 7. the HTTP status as three digits (`200`, `401`, `409`, ...)
 8. the answer body header value
+
+Only these fields are signed. Content-Type, Content-Length, Content-Encoding and every
+other header are not, so neither side may act on them beyond what is said here: the
+machine reads a body as JSON whatever its Content-Type, and the control lab sends
+`Accept-Encoding: identity`, refuses an answer that has any `Content-Encoding`, and
+counts its cap and hashes over the raw bytes received (a decoder would expand a small
+compressed answer far past the cap before any check).
 
 The first line differs between requests and answers and the field counts differ (10 and
 8), so a signature can never be reused across the two; every field has an alphabet
@@ -475,7 +484,7 @@ Everything under `/api/fleet/peer/v1/`, all signed, nothing else:
 | `POST datasets` | Announce one export: `{"train", "validation", "name" ≤ 80, "private": bool, "bytes": int, "controller_name"}`. If a ready dataset with both hashes is held, answers `{"dataset_id", "status": "ready"}` and nothing is uploaded. Else checks free disk (at least 1 GiB plus twice `bytes`) and answers `{"upload": <32 hex>}`; an upload not completed within 600 s is dropped. | 4 KiB / 4 KiB |
 | `PUT datasets/{upload}` | The export ZIP's bytes, streamed to a staging file. Checked with the existing `formats.checked_archive` (so its bounds hold unchanged: 50,000,000 bytes, 64 MiB expanded, 2,048 entries, 16 MiB a member, ratio 200) and, in addition, member names must be exactly those `write_export` makes. Unpacked into a private staging folder, then built as an ordinary dataset from that export **by a fleet-only entry** that does not go through `_check_local_source` (which refuses folders inside the data folder); the build is the ordinary asynchronous one. Answers `202 {"dataset_id", "status": "building"}`. The `private` flag is the export marker's (and must equal the announced one); the dataset records `received_from: {"controller", "controller_name", "at"}`. | 50,000,000 / 4 KiB |
 | `GET datasets/{dataset_id}` | Only for a dataset received from this controller id: `{"status": "building"\|"ready"\|"failed"\|"refused", "error", "train", "validation"}`. When the build finishes, the machine compares both split hashes with the announced ones; a mismatch deletes the dataset and answers `refused` with `fleet_data_mismatch`. | 0 / 4 KiB |
-| `PUT tokenisers?sha256=&train=&validation=` | One `tokeniser.json`; the bytes must hash to `sha256`; the dataset with those split hashes must be ready here. Loaded with the lab's own tokeniser reader before it is saved; its type and vocabulary size come from the loaded file, never from the sender. Idempotent: a held tokeniser with that hash on that dataset is returned. | 8 MiB / 4 KiB |
+| `PUT tokenisers?tokeniser=&train=&validation=` | One `tokeniser.json`; the bytes must hash to `tokeniser` (the query name holds no digits, as the query alphabet requires, and is the word `have` uses for the same hash); the dataset with those split hashes must be ready here. Loaded with the lab's own tokeniser reader before it is saved; its type and vocabulary size come from the loaded file, never from the sender. Idempotent: a held tokeniser with that hash on that dataset is returned. | 8 MiB / 4 KiB |
 | `POST runs` | Queue one GPT run: `{"request_id": 32 hex, "name" ≤ 80, "controller_name", "settings", "data": {"train", "validation", "tokeniser"}}` | 64 KiB / 4 KiB |
 | `GET runs/{id}` | Status, step, total, error, latest losses, `hardware_summary`, environment record, `trained_on` hashes | 0 / 64 KiB |
 | `GET runs/{id}/metrics?after=N` | Rows N+1… of `metrics.jsonl`: `{"rows", "next", "more"}`, `next = N + len(rows)` | 0 / 2,000 rows and 4 MiB |
@@ -486,8 +495,10 @@ All `runs/{id}` and `datasets/{id}` requests answer `404 fleet_not_yours` for an
 not received from this controller id (the machine's own runs included), and
 `410 fleet_run_deleted` when it was received but the machine's person has since deleted
 it. Every string from the control lab that the machine stores or shows (`name`,
-`controller_name`) is cut to 80 characters with control and bidirectional-override
-characters removed, and is shown in React text only.
+`controller_name`) is cut to 80 characters with control, format (bidirectional
+overrides among them), line-separator, lone-surrogate and unassigned characters removed
+and runs of combining marks capped (`fleet/text.py` `clean_text`), and is shown in React
+text only.
 
 Run settings on `POST runs`: the GPT fields of `kinds/gpt_kind.py`, without
 `dataset_id`/`tokeniser_id` (the `data` hashes replace them; the machine maps them to its

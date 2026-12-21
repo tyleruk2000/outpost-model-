@@ -389,8 +389,8 @@ def test_queries_that_are_well_formed_are_accepted():
 
 
 def test_query_names_hold_no_digits():
-    # The normative alphabet for a query name is a-z and "_": the operation table's
-    # `tokenisers?sha256=` cannot be sent as written (see the plan's Deviations).
+    # The normative alphabet for a query name is a-z and "_", so the tokeniser upload
+    # names its hash `tokeniser=` (the spec's operation table), never `sha256=`.
     with pytest.raises(ValueError):
         request_text(**{**REQUEST, "query": "sha256=" + "a" * 64})
 
