@@ -316,3 +316,68 @@ def test_many_evaluations_are_thinned_for_the_page(lab):
     shown = body["runs"][0]["evals"]
     assert len(shown) <= compare.MAX_EVALS and shown[-1]["step"] == 5000 and shown[0]["step"] == 1
     assert body["runs"][0]["evals_thinned"] is True
+
+
+# ---------------------------------------------------------------- review, 21 December 2026
+
+
+@pytest.mark.parametrize("huge", [10**400, -(10**400)])
+def test_an_integer_too_large_for_a_float_is_set_aside_not_a_crash(huge):
+    # A run's own metrics file edited on disk can hold any integer JSON allows.
+    good = steps([0.5] * 2)
+    rows = compare.clean_rows([good[0], {**good[1], "loss": huge}])
+    assert [row["step"] for row in rows.steps] == [1] and rows.set_aside == 1
+    rows = compare.clean_rows([good[0], {**good[1], "step_duration_s": huge, "tokens_per_s": huge}])
+    assert rows.steps[1]["step_duration_s"] is None and rows.steps[1]["tokens_per_s"] is None
+    rows = compare.clean_rows(evals([(1, 2.0)]) + [{**evals([(2, 2.0)])[0], "val_loss": huge}])
+    assert [row["step"] for row in rows.evals] == [1] and rows.set_aside == 1
+
+
+def test_a_copy_edited_to_hold_an_integer_too_large_for_a_float_reads_as_damaged(lab):
+    good = _line({"type": "run.step", "step": 1, "loss": 2.0, "step_duration_s": 0.5, "tokens_per_s": 2.0})
+    huge = b'{"fetched_at": 1, "row": {"type": "run.step", "step": 2, "loss": 1' + b"0" * 400 + b"}}\n"
+    _copy(lab.data_dir, [good, huge])
+    _, body = _shown(lab)
+    assert body["runs"][0]["rows"]["damaged"] is True and body["runs"][0]["rows"]["steps"] == 1
+    answer = lab.client.get(f"/api/fleet/runs/{MACHINE}/{REMOTE}/copy")
+    assert answer.status_code == 200, answer.text
+
+
+def test_speed_is_not_worked_out_from_only_some_of_the_steps():
+    # A step whose speed is unusable would leave the mean and the median over the rest
+    # only, a number for part of the run presented as the whole run's.
+    good = steps([0.5] * 12)
+    rows = compare.clean_rows([*good[:11], {**good[11], "tokens_per_s": "fast"}]).steps
+    assert compare.mean_tokens_per_s(rows) is None
+    assert compare.median_after_warmup(rows) is None
+    rows = compare.clean_rows([{**good[0], "tokens_per_s": None}, *good[1:]]).steps
+    assert compare.mean_tokens_per_s(rows) is None and compare.median_after_warmup(rows) is None
+
+
+def test_comparisons_are_worked_out_one_at_a_time(monkeypatch):
+    # Eight full copies take about a gigabyte and most of a minute to read (measured on
+    # 21 December 2026); a page that asks again as a target is typed must not make that
+    # several gigabytes at once.
+    import threading
+
+    inside, most = 0, 0
+    lock = threading.Lock()
+
+    def slow(state, wanted):
+        nonlocal inside, most
+        with lock:
+            inside += 1
+            most = max(most, inside)
+        time.sleep(0.05)
+        with lock:
+            inside -= 1
+        raise compare.FleetError("stop", "stop", "stop", status=404)
+
+    monkeypatch.setattr(compare, "_read", slow)
+    threads = [threading.Thread(target=lambda: pytest.raises(compare.FleetError, compare.compare, None,
+                                                               "aaaaaaaaaaaa,bbbbbbbbbbbb")) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert most == 1

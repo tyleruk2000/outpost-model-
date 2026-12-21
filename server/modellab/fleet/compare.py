@@ -42,6 +42,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -127,7 +128,9 @@ class Rows:
 
 
 def _number(value, low: float, high: float) -> float | None:
-    if type(value) not in (int, float) or not math.isfinite(value) or not low <= value <= high:
+    # The range alone, compared exactly: it refuses NaN and infinities, and an integer
+    # too large for a float (a metrics file edited on disk) without converting it.
+    if type(value) not in (int, float) or not low <= value <= high:
         return None
     return float(value)
 
@@ -171,15 +174,26 @@ def clean_rows(rows) -> Rows:
 # ---------------------------------------------------------------- the measures
 
 
+def _every_speed(steps: list[dict]) -> bool:
+    """Whether every step kept has a usable speed: a mean or median over only some steps
+    would be a number for part of the run shown as the whole run's."""
+    return all(row["tokens_per_s"] is not None for row in steps)
+
+
 def mean_tokens_per_s(steps: list[dict]) -> float | None:
-    """The harmonic mean of every step's speed: all tokens over all step time."""
-    speeds = [row["tokens_per_s"] for row in steps if row["tokens_per_s"] is not None]
-    return len(speeds) / sum(1 / speed for speed in speeds) if speeds else None
+    """The harmonic mean of every step's speed: all tokens over all step time. None if
+    any step has no usable speed."""
+    if not steps or not _every_speed(steps):
+        return None
+    return len(steps) / sum(1 / row["tokens_per_s"] for row in steps)
 
 
 def median_after_warmup(steps: list[dict], skip: int = WARMUP_STEPS) -> float | None:
-    """The median speed of the steps numbered above `skip`; None if there is none."""
-    speeds = sorted(row["tokens_per_s"] for row in steps if row["step"] > skip and row["tokens_per_s"] is not None)
+    """The median speed of the steps numbered above `skip`; None if there is none, or if
+    any step has no usable speed."""
+    if not _every_speed(steps):
+        return None
+    speeds = sorted(row["tokens_per_s"] for row in steps if row["step"] > skip)
     if not speeds:
         return None
     middle = len(speeds) // 2
@@ -546,10 +560,17 @@ def _target(text) -> float | None:
     return value
 
 
+_ONE_AT_A_TIME = threading.Lock()
+"""Reading eight full copies takes about a gigabyte and most of a minute (measured on 21
+December 2026); comparisons asked for together (a page asking again as a target is
+typed) wait their turn instead of each taking that much at once."""
+
+
 def compare(state, ids, target_text=None) -> dict:
     wanted = parse_ids(ids)
     target = _target(target_text)
-    return compare_entries([_read(state, one) for one in wanted], target)
+    with _ONE_AT_A_TIME:
+        return compare_entries([_read(state, one) for one in wanted], target)
 
 
 @router.get("/compare")
