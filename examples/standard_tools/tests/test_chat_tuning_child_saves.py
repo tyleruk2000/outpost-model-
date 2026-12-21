@@ -52,7 +52,7 @@ def child(tmp_path, monkeypatch):
     pytest.importorskip('torch')
     pytest.importorskip('transformers')
     import types
-    from chat_tuning import worker, prepare, recipe, checkpoint, common
+    from chat_tuning import worker, checkpoint, common
     from chat_tuning.protocol import encode, decode
     frozen = {**common.policy(), 'template_revision': hashlib.sha256(TEMPLATE.encode()).hexdigest()}
     monkeypatch.setattr(worker, 'policy', lambda: frozen)
@@ -62,8 +62,14 @@ def child(tmp_path, monkeypatch):
     stand_in.AutoTokenizer = SimpleNamespace(
         from_pretrained=lambda *_, **__: SimpleNamespace(eos_token_id=151645, pad_token_id=151643))
     monkeypatch.setitem(sys.modules, 'transformers', stand_in)
-    monkeypatch.setattr(prepare, 'prepare_rows', lambda tok, rows: [{'n': n, 'input_ids': [n], 'labels': [n]} for n in range(4)])
-    monkeypatch.setattr(recipe, 'open_recipe', lambda *_: Model())
+    # The child imports these inside its commands; stand-ins keep the real modules (and the
+    # model libraries they load) out of this test process.
+    prepare = types.ModuleType('chat_tuning.prepare')
+    prepare.prepare_rows = lambda tok, rows: [{'n': n, 'input_ids': [n], 'labels': [n]} for n in range(4)]
+    recipe = types.ModuleType('chat_tuning.recipe')
+    recipe.open_recipe = lambda *_: Model()
+    monkeypatch.setitem(sys.modules, 'chat_tuning.prepare', prepare)
+    monkeypatch.setitem(sys.modules, 'chat_tuning.recipe', recipe)
     monkeypatch.setattr(checkpoint, 'source_revision', lambda: SOURCE)
     def new_job(name):
         """A fresh owned job folder, as each new child process gets."""
