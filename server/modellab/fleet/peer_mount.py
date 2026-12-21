@@ -13,6 +13,7 @@ from modellab.fleet.protocol import NonceCache
 
 MODULES = (
     peer_routes.routes,
+    __import__("modellab.fleet.peer_data_routes", fromlist=["routes"]).routes,
 )
 
 

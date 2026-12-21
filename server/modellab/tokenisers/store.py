@@ -29,7 +29,7 @@ from modellab.datasets.store import DatasetInfo, using_dataset
 from modellab.errors import LabError
 from modellab.tokenisers import bpe_process, fitting_input, word
 from modellab.tokenisers.base import Tokeniser, TokeniserType
-from modellab.tokenisers.bpe import BYTE_COUNT, DEFAULT_VOCAB_SIZE, BPETokeniser, check_vocab_size
+from modellab.tokenisers.bpe import BYTE_COUNT, DEFAULT_VOCAB_SIZE, MAX_VOCAB_SIZE, BPETokeniser, check_vocab_size
 from modellab.tokenisers.char import CharTokeniser
 
 logger = logging.getLogger(__name__)
@@ -547,3 +547,145 @@ def read_ready_tokeniser(data_dir: Path, tokeniser_id: str) -> ReadyTokeniser:
         return ReadyTokeniser(tokeniser_id, raw, hashlib.sha256(raw).hexdigest(), tokeniser)
     except (OSError, ValueError, TypeError, KeyError) as error:
         raise _unreadable(data_dir, tokeniser_id, "tokeniser.json", error) from error
+
+
+# ---------------------------------------------------------------- a tokeniser a control lab sent
+
+RECEIVED_BYTES = 8 * 1024**2
+"""The largest `tokeniser.json` a machine accepts from a control lab."""
+RECEIVED_CHARS = 0x110000
+"""A character tokeniser lists each character once, so at most every code point."""
+RECEIVED_TOKEN_BYTES = 64 * 1024
+RECEIVED_VOCAB_BYTES = 16 * 1024**2
+"""A byte-pair merge joins two earlier tokens, so a file of a few kilobytes could name
+tokens of exponential length; each token and all of them together are held to these."""
+BPE_MAX_MERGES = MAX_VOCAB_SIZE - BYTE_COUNT
+_RECEIVING_PREFIX = ".receiving-"
+_receiving = threading.Lock()
+
+
+def _no_constant(name: str):
+    raise ValueError("not a finite number")
+
+
+def _no_duplicate_keys(pairs: list) -> dict:
+    keys = [key for key, _ in pairs]
+    if len(set(keys)) != len(keys):
+        raise ValueError("a key appears twice")
+    return dict(pairs)
+
+
+def _whole(value, low: int, high: int) -> bool:
+    return type(value) is int and low <= value <= high
+
+
+def checked_tokeniser(raw: bytes) -> Tokeniser:
+    """The tokeniser in `raw`, a `tokeniser.json` from outside this lab, checked strictly
+    before the lab's own reader (`tokeniser_from_bytes`) builds it; `ValueError` if it is
+    not exactly what this lab's `to_json` writes for one of its types, within bounds.
+
+    Nothing in it runs: it is JSON, read for lists of characters, merges or pieces.
+    """
+    if type(raw) is not bytes or len(raw) > RECEIVED_BYTES:
+        raise ValueError("The tokeniser file is too large.")
+    try:
+        data = json.loads(raw.decode("utf-8"), parse_constant=_no_constant, object_pairs_hook=_no_duplicate_keys)
+    except (UnicodeDecodeError, RecursionError) as error:
+        raise ValueError("The tokeniser file is not JSON.") from error
+    if type(data) is not dict or type(data.get("type")) is not str:
+        raise ValueError("The tokeniser file names no type.")
+    kind = data["type"]
+    if kind == "char":
+        chars = data.get("chars")
+        if (data.keys() != {"type", "chars"} or type(chars) is not list or not 1 <= len(chars) <= RECEIVED_CHARS
+                or any(type(char) is not str or len(char) != 1 or 0xD800 <= ord(char) <= 0xDFFF for char in chars)
+                or len(set(chars)) != len(chars)):
+            raise ValueError("The character list is not one each of distinct characters.")
+    elif kind == "bpe":
+        merges = data.get("merges")
+        if data.keys() != {"type", "merges"} or type(merges) is not list or len(merges) > BPE_MAX_MERGES:
+            raise ValueError("The byte-pair merges are not a list of the allowed length.")
+        lengths = [1] * BYTE_COUNT
+        total = BYTE_COUNT
+        for index, merge in enumerate(merges):
+            if (type(merge) is not dict or merge.keys() != {"left", "right", "count"}
+                    or not _whole(merge["left"], 0, BYTE_COUNT + index - 1)
+                    or not _whole(merge["right"], 0, BYTE_COUNT + index - 1)
+                    or not _whole(merge["count"], 0, 2**63 - 1)):
+                raise ValueError("A merge does not join two earlier tokens.")
+            length = lengths[merge["left"]] + lengths[merge["right"]]
+            total += length
+            if length > RECEIVED_TOKEN_BYTES or total > RECEIVED_VOCAB_BYTES:
+                raise ValueError("A merge makes a token longer than this lab allows.")
+            lengths.append(length)
+    elif kind == "word":
+        if data.keys() != {"type", "pieces"}:
+            raise ValueError("The whole-word tokeniser has other fields.")
+    else:
+        raise ValueError("Unknown tokeniser type.")
+    tokeniser = tokeniser_from_bytes(raw)  # the lab's own reader (the whole-word one checks each piece)
+    if not isinstance(tokeniser, TOKENISER_CLASSES[kind]):
+        raise ValueError("The tokeniser is not of the type it names.")
+    return tokeniser
+
+
+def _remove_staging(staging: Path) -> None:
+    """Remove a received tokeniser's hidden folder: only the two files this lab writes."""
+    if staging.is_symlink() or not staging.is_dir():
+        staging.unlink(missing_ok=True)
+        return
+    for name in ("tokeniser.json", "info.json", ".tokeniser.json.tmp", ".info.json.tmp"):
+        (staging / name).unlink(missing_ok=True)
+    try:
+        staging.rmdir()
+    except OSError:
+        logger.warning("Keeping %s: it holds files this lab did not write", staging)
+
+
+def receive_tokeniser(data_dir: Path, raw: bytes, *, dataset_id: str) -> TokeniserInfo:
+    """Fleet only (`fleet/peer_receive.py`): keep a tokeniser a control lab sent, fitted
+    on the ready dataset `dataset_id`, as a ready tokeniser of this lab.
+
+    `raw` is checked and loaded with `checked_tokeniser` first; its type and vocabulary
+    size come from the loaded file, never from the sender. It is written into a hidden
+    folder and renamed into place, so it is listed only once complete. A ready
+    tokeniser with the same bytes on the same dataset is returned instead of a copy.
+    Raises `ValueError` for a file that does not load, and the dataset's own errors
+    (`dataset_not_found`, `dataset_not_ready`) if it is not ready here.
+    """
+    tokeniser = checked_tokeniser(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    with _receiving, using_dataset(data_dir, dataset_id):  # kept from deletion until it is used
+        for info in list_tokenisers(data_dir):
+            if info.status == "ready" and info.dataset_id == dataset_id:
+                try:
+                    if tokeniser_sha256(data_dir, info.id) == digest:
+                        return info
+                except LabError:
+                    continue
+        info = TokeniserInfo(id=uuid.uuid4().hex[:12], type=tokeniser.type, dataset_id=dataset_id,
+                             vocab_size=tokeniser.vocab_size, status="ready",
+                             created_at=datetime.now(UTC).isoformat(timespec="seconds"))
+        tokenisers = _tokenisers_dir(data_dir)
+        tokenisers.mkdir(parents=True, exist_ok=True)
+        staging = tokenisers / f"{_RECEIVING_PREFIX}{info.id}"
+        staging.mkdir(mode=0o700)
+        try:
+            _write_bytes(staging / "tokeniser.json", raw)
+            _write_json(staging / "info.json", _stored_info(info))
+            os.rename(staging, tokenisers / info.id)
+        except BaseException:
+            _remove_staging(staging)
+            raise
+    return info
+
+
+def clear_receiving(data_dir: Path) -> None:
+    """For when the lab starts: remove a received tokeniser's hidden folder left by a
+    write cut short (it was never listed)."""
+    tokenisers = _tokenisers_dir(data_dir)
+    if not tokenisers.is_dir():
+        return
+    for path in tokenisers.iterdir():
+        if path.name.startswith(_RECEIVING_PREFIX) and _ID_PATTERN.fullmatch(path.name.removeprefix(_RECEIVING_PREFIX)):
+            _remove_staging(path)
