@@ -596,6 +596,58 @@ def test_a_dataset_forgotten_once_is_sent_again_and_the_send_finishes(pair):
     assert len(machine_runs(pair)) == 1
 
 
+def test_private_data_the_machine_lost_is_never_sent_again_without_asking(pair):
+    """Private text leaves only on the person's confirmation of that send: when the machine
+    loses a private dataset, the send stops and asks again rather than resending it."""
+    from modellab.fleet import peer_receive
+
+    run_id = make_run(pair.control, private=True)
+    shown = preview(pair, run_id).json()
+    assert confirm(pair, shown, confirm_private=True).status_code == 200
+    original = peer_receive.dataset_status
+
+    def forgotten(data_dir, asking, dataset_id):
+        from modellab.errors import LabError
+
+        raise LabError("fleet_dataset_unknown", "This machine holds no dataset with that id received from you.",
+                       "Send the dataset again.", 404)
+
+    held = peer_receive.ready_holders
+    peer_receive.dataset_status = forgotten
+    peer_receive.ready_holders = lambda data_dir, wanted: {}
+    try:
+        done = advance_until_ended(pair, shown["request_id"])
+    finally:
+        peer_receive.dataset_status = original
+        peer_receive.ready_holders = held
+    assert done["state"] == "refused" and done["error"]["code"] == "fleet_private_resend"
+    assert done["resends"] == 0
+    assert "Nothing was sent again" in done["error"]["message"] and "Desk" in done["error"]["message"]
+    uploads = [entry for entry in pair.exchanges() if entry.startswith("PUT datasets/")]
+    assert len(uploads) == 1
+    assert not (pair.control.data_dir / "fleet" / "outbox" / shown["request_id"]).exists()
+    assert machine_runs(pair) == []
+
+
+@pytest.mark.parametrize("private", [True, False])
+def test_a_tokeniser_the_machine_lost_is_sent_again_only_if_not_private(private):
+    """The tokeniser alone was needed (the machine held the dataset) and the machine lost
+    it: a private one stops the send and asks again; another is sent again."""
+    from modellab.fleet.errors import FleetError
+
+    record = {"machine_name": "Desk", "needs": {"dataset": False, "tokeniser": True}, "private_needed": private,
+              "state": "confirmed", "step": "run", "resends": 0, "left_on_machine": ["tokeniser"],
+              "dataset": {"private": False}, "tokeniser": {"private": private}}
+    lost = FleetError("fleet_refused", "The machine refused the request.", status=409,
+                      detail={"machine_code": "fleet_data_missing", "machine_status": 409})
+    send._failed(record, lost)
+    if private:
+        assert record["state"] == "refused" and record["error"]["code"] == "fleet_private_resend"
+        assert record["resends"] == 0
+    else:
+        assert record["state"] == "confirmed" and record["step"] == "tokeniser" and record["resends"] == 1
+
+
 def test_data_mismatch_on_the_machine_is_shown_and_nothing_trains(pair):
     from modellab.fleet import peer_receive
 

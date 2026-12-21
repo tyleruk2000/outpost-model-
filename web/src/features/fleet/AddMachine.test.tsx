@@ -57,6 +57,8 @@ describe("Add a machine", () => {
     expect(screen.getByText(/Signed, not encrypted/)).toBeVisible();
     expect(screen.getByText(/anyone who can see the network traffic between the two computers can read/)).toBeVisible();
     expect(screen.getByText(/a run's settings and its data/)).toBeVisible();
+    expect(screen.queryByText(/once runs can be/)).toBeNull();
+    expect(screen.getByText(/document names/)).toBeVisible();
     expect(screen.getByText(/SSH tunnel/, { selector: "a" })).toBeVisible();
     expect(screen.getByText(/Type the key on this lab's own computer, or over a tunnel/)).toBeVisible();
   });

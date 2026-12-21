@@ -5,8 +5,8 @@
  * The list is read from this lab's own files (`GET /api/fleet/machines`). A machine is
  * asked when the person adds it (`AddMachine`) or presses its Check (`MachineCard`), and,
  * as the design says, when the screen is opened and every 10 seconds while it stays open
- * and in view (`autoCheck.ts`, which holds every bound); the screen says so. This version
- * of the lab cannot send runs to a machine, and the screen says so.
+ * and in view (`autoCheck.ts`, which holds every bound); the screen says so. Runs are sent
+ * from a GPT run's page (`SendRun.tsx`), and the screen says so.
  *
  * States: loading, the list's failure (with the chmod step for an unsafe record), empty
  * (what a fleet is for, the diagram, the command that turns fleet access on, and Add a
@@ -176,7 +176,10 @@ export function Machines() {
           with a graphics card, or a class with a few mixed computers, adds each other computer here as a machine and sees
           what it is and what it is doing.
         </p>
-        <p>Here you can add a machine, check it and remove it. This version of the lab cannot send runs to a machine yet.</p>
+        <p>
+          Here you can add a machine, check it and remove it. Once it is added, you can send a GPT run's settings from its page
+          for the machine to train, and follow the run from Runs.
+        </p>
         <FleetDiagram />
       </section>
       <section className="fleet-intro" aria-labelledby="fleet-turn-on">
@@ -192,8 +195,8 @@ export function Machines() {
       <p className="fleet-lede">
         Each machine is another computer running Model lab with <GlossaryTerm term="Fleet access">fleet access</GlossaryTerm> on,
         added here with its <GlossaryTerm term="Fleet key">fleet key</GlossaryTerm>. This lab, the <GlossaryTerm
-        term="Control lab">control lab</GlossaryTerm>, asks each machine what it is and what it is doing. It cannot send runs
-        to a machine yet.
+        term="Control lab">control lab</GlossaryTerm>, asks each machine what it is and what it is doing. To have a machine train, send a GPT
+        run's settings from its page; runs sent are listed on Runs, under Sent to other machines.
       </p>
       <p className="fleet-lede">
         It checks each machine when you open this screen, then every 10 seconds while the screen is open and in view, and

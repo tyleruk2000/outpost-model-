@@ -95,6 +95,24 @@ const MACHINE_CODES: Record<string, string> = {
   not_found: "The machine does not offer that request; it may run an older lab. Compare the two labs' versions.",
 };
 
+/** What an address kind (`addresses.py`: judged on what the name resolved to) means for
+ * who can read the traffic, which is signed but not encrypted. */
+export function addressKindWords(kind: unknown): { title: string; short: string; who: string } {
+  switch (kind) {
+    case "loopback":
+      return { title: "This computer (loopback)", short: "this computer",
+        who: "The traffic does not leave this computer. If the address is an SSH tunnel's, the tunnel carries it on to the other computer encrypted." };
+    case "private":
+      return { title: "A private network", short: "a private network",
+        who: "The traffic crosses your home or office network (or a private network tool such as Tailscale): anyone who can see that network's traffic, such as another device on the same network, can read it, unless the network tool encrypts it." };
+    case "other":
+      return { title: "Neither this computer nor a private network", short: "an address that may cross the internet",
+        who: "The traffic may cross the internet, where anyone on its path can read it. Use an SSH tunnel for this machine." };
+    default:
+      return { title: "Not known", short: "an address of a kind not known", who: "Treat the traffic as readable by anyone on its path." };
+  }
+}
+
 /** A command a person can paste: the path in single quotes. */
 function quoted(path: string): string {
   return `'${path.replaceAll("'", "'\\''")}'`;
@@ -104,11 +122,15 @@ function quoted(path: string): string {
  * The words for `code` with its `fields`. `machineName` labels a machine's own words;
  * `dataDir` (this lab's data folder, from `/api/system`) completes the chmod command.
  * `serverWords` is used only for a code this screen does not know (the lab's own words).
+ * `afterConfirming` marks the end of a send already under way: something (at least the
+ * dataset's announcement) may have left, so its words say nothing more was sent.
  */
 export function stateWords(code: string, fields: Fields = {}, options: {
   machineName?: string; dataDir?: string | null; adding?: boolean; serverWords?: { message: string; hint: string | null };
+  afterConfirming?: boolean;
 } = {}): StateWords {
-  const { machineName = "The machine", dataDir, adding = false } = options;
+  const { machineName = "The machine", dataDir, adding = false, afterConfirming = false } = options;
+  const nothing = afterConfirming ? "Nothing more was sent" : "Nothing was sent";
   switch (code) {
     case "reachable":
       return { title: "Reachable", tone: "ok", what: "The machine answered, signed with its key.", next: "" };
@@ -242,6 +264,122 @@ export function stateWords(code: string, fields: Fields = {}, options: {
         next: "The data folder, its fleet folder and the folders and files in it must be yours, and other users must not be able to write to them. On the lab's computer, run this, then try again. If a key file in fleet/keys was changed, remove that machine and add it again.",
         command: dataDir ? `chmod go-w ${quoted(dataDir)} && chmod -R go-w ${quoted(`${dataDir}/fleet`)}`
           : "chmod go-w <the lab's data folder> && chmod -R go-w <the lab's data folder>/fleet" };
+    // ------------------------------------------------ sending a run (send.py, client.py)
+    case "fleet_send_changed":
+      return { title: "Changed since you looked", tone: "warn",
+        what: `${nothing}. What would be sent changed after you looked at it: the run, its settings, its data or its private mark, the machine's address or key, or the export this lab made (it is made again after this lab restarts).`,
+        next: "Look at what would be sent again, then send it." };
+    case "fleet_address_changed": {
+      const now = text(fields.kind, CODE);
+      const confirmed = text(fields.confirmed, CODE);
+      const where = now && confirmed
+        ? ` It now leads to ${addressKindWords(now).short}, not to ${addressKindWords(confirmed).short} as when you confirmed.` : "";
+      return { title: "Address changed", tone: "warn",
+        what: `Nothing more was sent: the machine's address no longer leads to the kind of network you confirmed.${where}`,
+        next: "Check the machine's address. Abandon this send, then look at what would be sent again." };
+    }
+    case "fleet_export_changed":
+      return { title: "Export changed", tone: "warn",
+        what: `${nothing}: the dataset export waiting in this lab is not the one you confirmed.`,
+        next: "Abandon this send, then look at what would be sent again." };
+    case "fleet_preview_expired":
+      return { title: "Too old to send", tone: "warn",
+        what: "Nothing was sent: what you looked at was listed more than 10 minutes ago.",
+        next: "Look at what would be sent again, then send it." };
+    case "fleet_data_needed":
+      return { title: "Data needed", tone: "warn",
+        what: `Nothing was sent: ${machineName} does not hold this run's data, and a run there needs it.`,
+        next: "Tick the box to send the data listed, or choose another machine." };
+    case "private_dataset":
+      return { title: "Private data not confirmed", tone: "warn",
+        what: `Nothing was sent: the data is private, and private data leaves this computer only when you confirm it for that send.`,
+        next: `Tick the box to send this private data to ${machineName} without encryption, if you mean to, then send.` };
+    case "fleet_private_resend":
+      return { title: "Private data not sent again", tone: "warn",
+        what: `${machineName} no longer holds the private data it was sent. Nothing was sent again: this lab sends private data only when you confirm it.`,
+        next: "To send it again, look at what would be sent and confirm the private data again." };
+    case "fleet_data_lost":
+      return { title: "Data lost there", tone: "warn",
+        what: `${machineName} lost the data it was sent, again after it was sent once more, so the send stopped.`,
+        next: `Check ${machineName} (its Datasets screen and free disk), then look at what would be sent again.` };
+    case "fleet_data_gone":
+      return { title: "Data gone there", tone: "warn",
+        what: `${machineName} no longer holds this run's data, which it held when you looked. Nothing was sent: you had not chosen to send the data.`,
+        next: "Look at what would be sent again; the data will be listed to send." };
+    case "fleet_data_mismatch":
+      return { title: "Data refused", tone: "danger",
+        what: `The text ${machineName} built differs from the text here, so it was deleted there and nothing will train on it.`,
+        next: "Look at what would be sent again and send it once more. If it happens again, the two labs may read datasets differently: compare their versions." };
+    case "fleet_dataset_failed":
+      return { title: "Dataset not built", tone: "warn",
+        what: `${machineName} could not build the dataset it was sent.`,
+        next: `Look at that machine's Datasets screen for why, then look at what would be sent again.` };
+    case "fleet_data_too_large": {
+      const bytes = whole(fields.bytes);
+      const limit = whole(fields.limit);
+      return { title: "Too large to send", tone: "warn",
+        what: bytes !== null && limit !== null
+          ? `The dataset is ${counted.format(bytes)} bytes; at most ${counted.format(limit)} can be sent.`
+          : "The dataset is larger than a machine accepts.",
+        next: "Nothing was sent. Send a run on a smaller dataset: the larger split's text must be under 16 MiB, and the whole export (the text three times over) under 64 MiB." };
+    }
+    case "fleet_kind_unsupported":
+      return { title: "Not sendable", tone: "warn",
+        what: "Only an ordinary GPT run can be sent to a machine; a lesson, fine-tuning or Tiny laboratory run cannot.",
+        next: "Send the settings of a GPT run made on the Train screen." };
+    case "fleet_data_unrecorded":
+      return { title: "Data not recorded", tone: "warn",
+        what: "This run was made before runs recorded exactly what they trained on, so the lab cannot tell the machine which data to use.",
+        next: "Make a new run with the same settings, then send that run." };
+    case "fleet_data_changed":
+      return { title: "Data changed", tone: "warn",
+        what: "The dataset or tokeniser this run trained on is no longer exactly what it was, so a run there would not train on the same data.",
+        next: "Make a new run here on the data as it is now, then send that run." };
+    case "fleet_device_unavailable":
+      return { title: "Device not reported", tone: "warn",
+        what: `${machineName} did not report that device.`,
+        next: "Choose auto or one of the devices listed." };
+    case "fleet_send_busy":
+      return { title: "Already asking", tone: "warn",
+        what: "This send is already being taken a step further.",
+        next: "Wait a moment; the page asks again." };
+    case "fleet_send_confirmed":
+      return { title: "Already sent", tone: "warn",
+        what: "This send was already confirmed or has ended.",
+        next: "Follow it below, or look at what would be sent again for a new send." };
+    case "fleet_send_unknown":
+      return { title: "Send not found", tone: "warn",
+        what: "This lab has no send with that id; it may have been cleared.",
+        next: "Look at what would be sent again for a new send." };
+    case "fleet_send_done":
+      return { title: "Already queued", tone: "ok",
+        what: `This send is done: the run is queued on ${machineName}.`,
+        next: "Stop the run from its page if you no longer want it." };
+    // ------------------------------------------------ a copy of a run on a machine (remote_runs.py)
+    case "fleet_run_deleted":
+      return { title: "Deleted there", tone: "warn",
+        what: `The person at ${machineName} deleted this run. The copy here stays as it was last fetched.`,
+        next: "Keep the copy to compare, or forget it." };
+    case "fleet_not_yours":
+      return { title: "Not this lab's run", tone: "danger",
+        what: `${machineName} answered that this run is not one this lab sent, so it gives this lab nothing about it. The machine at that address may have been set up again.`,
+        next: "Check the machine on the Machines screen. The copy here stays as it was last fetched; forget it if you no longer need it." };
+    case "fleet_remote_run_busy":
+      return { title: "Already asking", tone: "warn",
+        what: "This copy is already being updated by another request.",
+        next: "Wait a moment; the page asks again." };
+    case "fleet_remote_run_unknown":
+      return { title: "No copy", tone: "warn",
+        what: "This lab has no record of that run sent to that machine; it may have been forgotten.",
+        next: "Runs lists the copies this lab keeps." };
+    case "fleet_machine_removed":
+      return { title: "Machine removed", tone: "warn",
+        what: `${machineName} was removed from this lab, so the lab no longer asks it anything. The copy here stays as it was last fetched.`,
+        next: "Add the machine again on Machines to follow the run, or forget this copy." };
+    case "disk_low":
+      return { title: "Disk low here", tone: "warn",
+        what: "This computer's disk is nearly full, so the copy was not added to.",
+        next: "Free some space (Storage lists what each part of the lab takes), then fetch the latest again." };
     default: {
       const words = options.serverWords;
       return { title: "Could not check", tone: "warn", what: words?.message ?? "Something went wrong.", next: words?.hint ?? "Try again." };

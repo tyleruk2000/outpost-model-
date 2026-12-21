@@ -303,3 +303,166 @@
 .fleet-details[open] > :not(summary) {
   margin-block-start: var(--space-3);
 }
+
+/* Sending a run (SendRun.tsx), the copy of a remote run (RemoteRun.tsx) and the Runs
+   list of runs sent (SentRuns.tsx). Every name, path and setting a machine or a dataset
+   gave can be long: everything wraps, nothing scrolls sideways. */
+
+/* The copy's sections hold the run's loss chart, which lays out its own header:
+   only their text wraps anywhere. */
+.fleet-remote {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  max-inline-size: var(--content-max);
+}
+
+.fleet-remote > p,
+.fleet-remote > h2,
+.fleet-remote > .fleet-card__facts {
+  overflow-wrap: anywhere;
+}
+
+.fleet-send,
+.fleet-send__panel,
+.fleet-send__preview,
+.fleet-send__progress,
+.fleet-send__item,
+.fleet-send__leaving,
+.fleet-send__choices {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  max-inline-size: var(--content-max);
+  overflow-wrap: anywhere;
+}
+
+.fleet-send > p,
+.fleet-remote > p,
+.fleet-send__preview > p,
+.fleet-send__progress > p {
+  max-inline-size: var(--measure);
+}
+
+.fleet-send__panel {
+  padding: var(--space-4);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+}
+
+.fleet-send__item {
+  padding-block-start: var(--space-3);
+  border-block-start: var(--line-width) solid var(--line-1);
+}
+
+.fleet-send__item h4,
+.fleet-send__preview h3,
+.fleet-send__progress h3 {
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+
+.fleet-send__lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3);
+}
+
+.fleet-send__names,
+.fleet-send__sent,
+.fleet-send__steps,
+.fleet-sent {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  overflow-wrap: anywhere;
+}
+
+.fleet-send__names {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+
+.fleet-send__settings {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.fleet-send__settings > div {
+  display: grid;
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.fleet-send__settings dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.fleet-send__plain {
+  max-inline-size: var(--measure);
+}
+
+.fleet-send__machines,
+.fleet-send__private {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+}
+
+.fleet-send__private {
+  border-color: var(--status-warn);
+  background: var(--status-warn-wash);
+}
+
+.fleet-send__machine {
+  min-inline-size: 0;
+}
+
+.fleet-send__step--now {
+  font-weight: var(--weight-bold);
+}
+
+.fleet-send__step-state {
+  color: var(--ink-2);
+}
+
+.fleet-send__done {
+  display: grid;
+  gap: var(--space-2);
+  max-inline-size: var(--measure);
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-width) solid var(--status-ok);
+  border-radius: var(--radius-md);
+  background: var(--status-ok-wash);
+}
+
+.fleet-remote__step,
+.fleet-sent__facts {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.fleet-sent {
+  gap: var(--space-2);
+}
+
+.fleet-sent__item {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.fleet-sent__facts {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}

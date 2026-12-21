@@ -64,7 +64,8 @@ describe("Machines: loading, error and empty", () => {
     const network = lab({ [LIST]: { body: [] } });
     renderWithApp(<Machines />);
     expect(await screen.findByRole("heading", { name: "What a fleet is for" })).toBeVisible();
-    expect(screen.getByText(/cannot send runs to a machine yet/)).toBeVisible();
+    expect(screen.getByText(/send a GPT run.s settings from its page/)).toBeVisible();
+    expect(screen.queryByText(/cannot send runs/)).toBeNull();
     const diagram = screen.getByRole("figure", { name: "What a check sends and what comes back" });
     expect(within(diagram).getByText(/hello: this lab's identity and name$/)).toBeVisible();
     expect(within(diagram).getByText((_, element) => element?.tagName === "P" && element.textContent === "→ status")).toBeVisible();
@@ -253,6 +254,7 @@ describe("Machines: removing", () => {
     await user.keyboard("{Enter}");
     const question = await screen.findByRole("region", { name: "Remove this machine?" });
     expect(question).toHaveTextContent("Nothing on the machine changes");
+    expect(question).toHaveTextContent("copies of runs sent to Desk stay here");
     await user.keyboard("{Escape}");
     expect(within(card).getByRole("button", { name: "Remove Desk" })).toHaveFocus();
     await user.keyboard("{Enter}");
