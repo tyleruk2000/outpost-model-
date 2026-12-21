@@ -8,7 +8,7 @@ once, so it needs no further change.
 
 from fastapi import APIRouter, Request
 
-from modellab.hub_lesson import assets, catalogue, hub_check
+from modellab.hub_lesson import assets, catalogue, hub_check, runs
 
 router = APIRouter(prefix="/api/hub-lesson")
 
@@ -32,10 +32,11 @@ def status(request: Request):
         **catalogue.local_tools(),
         # True only in the lab's Docker container, where the downloads are refused.
         "downloads_off": assets.downloads_off(),
-        "latest_run": catalogue.latest_run(data_dir),
+        "latest_run": runs.latest_summary(request.app.state),
     }
 
 
 # Each later task's router, one line each (keep every line when merging):
 router.include_router(hub_check.router)
 router.include_router(assets.router)
+router.include_router(runs.router)

@@ -1,0 +1,279 @@
+"""The Hub lesson's supervisor (`hub_lesson/process.py`, through `runs.HubRuns`) with a
+stand-in child: the lease protocol, Stop, the lab stopping, the deadline, the memory
+and write backstops, oversized replies and scores, and every exit code. No sandbox, no
+model and no optional environment: these run on any computer."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import time
+from pathlib import Path
+
+import psutil
+import pytest
+
+from hub_lesson_support import FakeWorker, ended, gone, header, make_runs, png, wait_until
+from modellab.hub_lesson import jobs, process
+from modellab.hub_lesson.process import Limits
+from modellab.hub_lesson.runs import parse_request
+from modellab.tuning.chat_process import runtime_environment
+
+
+def start(runs, phrases, picture=None):
+    return runs.start(parse_request(header(phrases)), picture or png(), "image/png")
+
+
+def job_of(data: Path, summary: dict) -> Path:
+    return jobs.job_dir(data, summary["id"])
+
+
+def grandchild(job: Path) -> int:
+    path = job / "output" / "grandchild.pid"
+    wait_until(lambda: path.is_file() and path.read_text())
+    return int(path.read_text())
+
+
+@pytest.fixture
+def data(tmp_path):
+    folder = tmp_path / "data"
+    folder.mkdir()
+    return folder
+
+
+@pytest.fixture
+def popens(monkeypatch):
+    """Every process the supervisor starts, so a test can check none is left."""
+    started = []
+    real = subprocess.Popen
+
+    def recording(*args, **kwargs):
+        child = real(*args, **kwargs)
+        started.append(child)
+        return child
+
+    monkeypatch.setattr(process.subprocess, "Popen", recording)
+    return started
+
+
+def test_run_returns_stages_and_maps(data, tmp_path):
+    worker = FakeWorker()
+    runs = make_runs(data, worker, tmp=tmp_path)
+    summary = start(runs, ["a cat", "a remote"])
+    assert summary["state"] == "running" and summary["error"] is None
+    final = ended(runs)
+    assert final["state"] == "finished", final
+    assert [s["name"] for s in final["stages"]] == [
+        "check_model_files", "start_process", "load_processor", "load_model", "prepare", "call", "post"]
+    result = runs.latest()
+    assert result["reply"]["stages"][2]["shapes"] == {"pixel_values": [2, 3, 352, 352]}
+    assert len(__import__("base64").b64decode(result["maps"])) == 2 * 352 * 352 * 4
+    assert result["device"] == "cpu" and result["model_revision"].startswith("999e0328")
+    assert result["picture_width"] == 64 and result["phrases"] == ["a cat", "a remote"]
+    receipt = json.loads((job_of(data, summary) / "supervisor.json").read_text())
+    assert receipt["child_exit_confirmed"] is True and receipt["return_code"] == 0
+
+
+def test_lease_is_registered_and_confirmed(data, tmp_path, monkeypatch, popens):
+    worker = FakeWorker()
+    real = process.subprocess.Popen
+
+    def popen(*args, **kwargs):
+        worker.events.append("popen")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(process.subprocess, "Popen", popen)
+    real_reap = process.reap_owned_group
+
+    def reap(*args, **kwargs):
+        worker.events.append("reap")
+        return real_reap(*args, **kwargs)
+
+    monkeypatch.setattr(process, "reap_owned_group", reap)
+    runs = make_runs(data, worker, tmp=tmp_path)
+    start(runs, ["a cat"])
+    assert ended(runs)["state"] == "finished"
+    assert worker.events == ["lease", "register_owner", "popen", "reap", "confirm_teardown", "release"]
+    assert not jobs.flock_held_elsewhere(tmp_path / "native.lock")
+
+
+def test_stop_during_load_leaves_no_process_and_frees_the_slot(data, tmp_path, popens):
+    worker = FakeWorker()
+    runs = make_runs(data, worker, tmp=tmp_path)
+    summary = start(runs, ["load"])
+    leftover = grandchild(job_of(data, summary))
+    assert runs.busy()
+    started = time.monotonic()
+    stopped = runs.stop(summary["id"])
+    assert time.monotonic() - started < 3
+    assert stopped["state"] == "stopped" and stopped["error"] is None
+    assert gone(popens[0].pid) and wait_until(lambda: gone(leftover), 5)
+    assert worker.events[-2:] == ["confirm_teardown", "release"] and not runs.busy()
+    assert not jobs.flock_held_elsewhere(tmp_path / "native.lock")
+    assert runs.latest()["reply"] is None
+
+
+def test_lab_shutdown_stops_the_run(data, tmp_path, popens):
+    worker = FakeWorker()
+    runs = make_runs(data, worker, tmp=tmp_path)
+    summary = start(runs, ["load"])
+    leftover = grandchild(job_of(data, summary))
+    worker.lease.cancelled.set()  # what the worker's shutdown does
+    final = ended(runs, 5)
+    assert final["state"] == "stopped"
+    receipt = json.loads((job_of(data, summary) / "supervisor.json").read_text())
+    assert receipt["child_exit_confirmed"] is True and receipt["stop_reason"] == "lab_stopping"
+    assert gone(popens[0].pid) and wait_until(lambda: gone(leftover), 5)
+    assert worker.events[-1] == "release"
+
+
+def test_close_stops_the_run_and_waits(data, tmp_path, popens):
+    runs = make_runs(data, FakeWorker(), tmp=tmp_path)
+    start(runs, ["load"])
+    wait_until(lambda: popens)
+    runs.close()
+    assert runs.summary()["state"] == "stopped" and gone(popens[0].pid)
+
+
+def test_teardown_unconfirmed_keeps_slot_and_flock(data, tmp_path, monkeypatch, popens):
+    worker = FakeWorker()
+    monkeypatch.setattr(process, "reap_owned_group", lambda *args, **kwargs: False)
+    runs = make_runs(data, worker, tmp=tmp_path)
+    summary = start(runs, ["load"])
+    leftover = grandchild(job_of(data, summary))
+    try:
+        runs.stop(summary["id"])
+        final = wait_until(lambda: (s := runs.summary())["state"] != "running" and s)
+        assert final["state"] == "teardown_unconfirmed"
+        assert final["error"]["code"] == "hub_run_teardown_unconfirmed"
+        assert "restart the computer" in final["error"]["hint"]
+        wait_until(lambda: "release refused" in worker.events)
+        assert "confirm_teardown" not in worker.events
+        assert runs.busy()
+        assert jobs.flock_held_elsewhere(tmp_path / "native.lock")  # the kept descriptor
+        receipt = json.loads((job_of(data, summary) / "supervisor.json").read_text())
+        assert receipt["child_exit_confirmed"] is False
+        assert not jobs.settled(job_of(data, summary))
+        with pytest.raises(Exception) as refused:
+            start(runs, ["a cat"])
+        assert refused.value.code == "hub_run_teardown_unconfirmed"
+    finally:
+        for pid in (popens[0].pid, leftover):
+            try:
+                os.kill(pid, 9)
+            except ProcessLookupError:
+                pass
+        popens[0].wait(5)
+        for fd in runs._kept_flocks:
+            os.close(fd)
+
+
+def test_reply_after_stop_is_discarded(data, tmp_path):
+    runs = make_runs(data, FakeWorker(), tmp=tmp_path)
+    summary = start(runs, ["reply then hang"])
+    maps = job_of(data, summary) / "output" / "maps.f32"
+    wait_until(maps.is_file)
+    time.sleep(0.3)  # the reply is in the pipe; the process still runs
+    assert runs.stop(summary["id"])["state"] == "stopped"
+    result = runs.latest()
+    assert result["reply"] is None and result["maps"] is None
+
+
+def test_deadline_kills_the_group(data, tmp_path, popens):
+    runs = make_runs(data, FakeWorker(), tmp=tmp_path, limits=Limits(deadline_seconds=1.0))
+    summary = start(runs, ["load"])
+    leftover = grandchild(job_of(data, summary))
+    final = ended(runs, 10)
+    assert final["state"] == "failed" and final["error"]["code"] == "hub_run_deadline"
+    assert gone(popens[0].pid) and wait_until(lambda: gone(leftover), 5)
+
+
+@pytest.mark.parametrize(("mode", "code"), [
+    ("big maps", "hub_run_maps_invalid"),
+    ("big reply", "hub_run_reply_too_large"),
+    ("bad reply", "hub_run_bad_reply"),
+    ("crash", "hub_run_crashed"),
+    ("exit 2", "hub_run_token_refused"),
+    ("exit 3", "hub_run_ended_itself"),
+    ("refuse", "hub_picture_unreadable"),
+])
+def test_each_failure_is_a_plain_state(data, tmp_path, mode, code):
+    runs = make_runs(data, FakeWorker(), tmp=tmp_path)
+    start(runs, [mode])
+    final = ended(runs)
+    assert final["state"] == "failed" and final["error"]["code"] == code
+    assert final["error"]["message"] and mode not in final["error"]["message"]
+    assert runs.latest()["reply"] is None
+
+
+def test_a_killed_child_is_a_crash(data, tmp_path, popens):
+    runs = make_runs(data, FakeWorker(), tmp=tmp_path)
+    summary = start(runs, ["load"])
+    grandchild(job_of(data, summary))
+    os.kill(popens[0].pid, 9)
+    final = ended(runs, 10)
+    assert final["state"] == "failed" and final["error"]["code"] == "hub_run_crashed"
+
+
+def test_rss_backstop_stops_the_child(data, tmp_path):
+    runs = make_runs(data, FakeWorker(), tmp=tmp_path,
+                     limits=Limits(deadline_seconds=30, rss_backstop_bytes=150 * 1024 * 1024))
+    start(runs, ["allocate"])
+    final = ended(runs)
+    assert final["state"] == "failed" and final["error"]["code"] == "hub_run_memory"
+    assert runs.latest()["peak_rss_bytes"] > 150 * 1024 * 1024
+
+
+def test_what_the_child_writes_is_bounded(data, tmp_path):
+    runs = make_runs(data, FakeWorker(), tmp=tmp_path,
+                     limits=Limits(deadline_seconds=30, job_write_bytes=10 * 1024 * 1024))
+    start(runs, ["write"])
+    final = ended(runs)
+    assert final["state"] == "failed" and final["error"]["code"] == "hub_run_wrote_too_much"
+
+
+def test_the_child_gets_a_scrubbed_environment(data, tmp_path, monkeypatch):
+    monkeypatch.setenv("HF_TOKEN", "hf_not_a_real_token")
+    monkeypatch.setenv("HUGGING_FACE_HUB_TOKEN", "hf_not_a_real_token")
+    runs = make_runs(data, FakeWorker(), tmp=tmp_path)
+    summary = start(runs, ["env"])
+    assert ended(runs)["state"] == "finished"
+    job = job_of(data, summary)
+    seen = json.loads((job / "output" / "env.json").read_text())
+    allowed = set(runtime_environment(tmp_path)) | {"__CF_USER_TEXT_ENCODING", "LC_CTYPE"}
+    assert set(seen["names"]) <= allowed
+    assert "HF_TOKEN" not in seen["names"] and "HUGGING_FACE_HUB_TOKEN" not in seen["names"]
+    assert seen["HF_HUB_OFFLINE"] == "1" and seen["TRANSFORMERS_OFFLINE"] == "1"
+    assert Path(seen["HF_HOME"]).is_relative_to(job)
+
+
+def test_the_flock_passes_to_the_child(data, tmp_path, popens):
+    """The child holds the inherited flock: a child the lab could not reap keeps the slot."""
+    runs = make_runs(data, FakeWorker(), tmp=tmp_path)
+    summary = start(runs, ["load"])
+    grandchild(job_of(data, summary))
+    held = {Path(f.path).resolve() for f in psutil.Process(popens[0].pid).open_files()}
+    assert (tmp_path / "native.lock").resolve() in held
+    runs.stop(summary["id"])
+
+
+def test_the_job_folder_is_private(data, tmp_path):
+    runs = make_runs(data, FakeWorker(), tmp=tmp_path)
+    summary = start(runs, ["a cat"])
+    ended(runs)
+    job = job_of(data, summary)
+    assert (job.stat().st_mode & 0o777) == 0o700
+    assert ((job / "input").stat().st_mode & 0o777) == 0o700
+    assert ((job / "input" / "picture").stat().st_mode & 0o777) == 0o600
+    assert ((job / "request.json").stat().st_mode & 0o777) == 0o600
+    assert ((data / "hub-lesson" / "jobs").stat().st_mode & 0o777) == 0o700
+
+
+def test_the_limits_are_in_one_place():
+    """Plan task 6 sets the deadline and the backstop from its measurement: one value each."""
+    assert process.LIMITS.deadline_seconds == 180.0
+    assert process.LIMITS.rss_backstop_bytes == 4 * 1024**3
+    assert process.LIMITS.minimum_available_bytes == 2 * 1024**3
+    assert process.LIMITS.maps_bytes == 1_982_464 and process.LIMITS.reply_bytes == 65_536
+    assert process.LIMITS.watch_seconds == 0.125

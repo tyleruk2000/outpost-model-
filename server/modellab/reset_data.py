@@ -192,6 +192,7 @@ def _assert_idle(state):
         raise busy()
     if (state.worker.work_status()[2] or (getattr(state, "gpt2_jobs", None) is not None and state.gpt2_jobs.active()) or state.chat_assets.busy() or state.chat_runs.busy
             or (getattr(state, "hub_assets", None) is not None and state.hub_assets.busy())
+            or (getattr(state, "hub_runs", None) is not None and state.hub_runs.busy())
             or active_session_count(state.data_dir) or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.knowledge.busy() or state.recorder.reset_busy() or state.tasks.tasks() or state.debugger_jobs.occupied
             or state.projection_jobs.occupied or state.token_frequency_jobs.occupied or state.prompt_work.occupied):
         raise busy()

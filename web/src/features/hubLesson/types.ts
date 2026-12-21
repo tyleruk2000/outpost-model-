@@ -81,11 +81,20 @@ export interface TourModel {
   in_lab: boolean;
 }
 
-/** The latest run's summary (plan task 5's `RunSummary`); null until a run exists. */
+/** A stage the run has finished, with its measured seconds (`hub_lesson.stage` events carry the same). */
+export interface RunStage {
+  name: "check_model_files" | "start_process" | "load_processor" | "load_model" | "prepare" | "call" | "post";
+  seconds: number;
+}
+
+/** The latest run's summary (`runs.Run.summary` on the server); null until a run exists.
+ * `stage` is the stage under way while running ("running_model" while the model process works,
+ * whose own stages arrive with its reply), null once it ended. */
 export interface RunSummary {
   id: string;
   state: "running" | "finished" | "stopped" | "failed" | "teardown_unconfirmed";
   stage: string | null;
+  stages: RunStage[];
   error: { code: string; message: string; hint: string | null } | null;
 }
 

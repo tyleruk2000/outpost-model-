@@ -74,6 +74,7 @@ from modellab.classic.service import ClassicService
 from modellab.model_tree import routes as model_tree_routes
 from modellab.hub_lesson import assets as hub_lesson_assets
 from modellab.hub_lesson import routes as hub_lesson_routes
+from modellab.hub_lesson import runs as hub_lesson_runs
 from modellab.model_tree.service import ModelTreeService
 from modellab.ngram import routes as ngram_routes
 from modellab.ngram.service import NgramService
@@ -137,7 +138,8 @@ def system(request: Request, response: Response) -> dict:
     # does not acquire any lease or issue permission to stop a changing system.
     busy = bool(training_busy or task_count or download_count or any(inspections.values())
                 or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.recorder.activity_busy
-                or state.chat_assets.busy() or state.chat_runs.busy or unsettled_chat_jobs or state.hub_assets.busy())
+                or state.chat_assets.busy() or state.chat_runs.busy or unsettled_chat_jobs or state.hub_assets.busy()
+                or state.hub_runs.busy())
     response.headers["Cache-Control"] = "no-store"
     return {
         "network": state.network.enabled,
@@ -321,6 +323,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         # Shutting down stops the run cleanly: it saves a checkpoint, is "stopped",
         # and can carry on next time. Waited for off the event loop, which keeps
         # serving, and for at most STOP_RUN_SECONDS.
+        # A Hub lesson run is stopped and its model process reaped before the slot's owner stops.
+        await stop_owned(app.state.hub_runs.close)
         await stop_owned(app.state.worker.shutdown, STOP_RUN_SECONDS)
         await stop_owned(app.state.chat_runs.close)
         await stop_owned(stop_local_sessions, data_dir)
@@ -439,6 +443,10 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.hub_assets = hub_lesson_assets.HubAssets(data_dir, downloads=lambda: _downloads_or_refusal(app.state))
     # A Hub lesson download the lab's stopping cut short: wait for it again (starts nothing).
     app.state.hub_assets.rejoin()
+    # Hub lesson runs: the start-up sweep of earlier job folders happens here (starts nothing).
+    app.state.hub_runs = hub_lesson_runs.HubRuns(
+        data_dir, app.state.worker, app.state.bus,
+        model_state=lambda: hub_lesson_assets.files_state(data_dir, "model", app.state.hub_assets))
     store.fail_interrupted_builds(data_dir, app.state.downloads)
     # The tasks list keeps up with the progress events of the lab's background work.
     app.state.tasks = tasks.TaskBoard(data_dir, app.state.worker, app.state.recorder, app.state.knowledge, app.state.gpt2_jobs)
