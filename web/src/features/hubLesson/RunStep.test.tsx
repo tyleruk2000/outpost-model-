@@ -288,6 +288,22 @@ describe("running", () => {
     expect(await screen.findByRole("button", { name: "Run" })).toHaveFocus();
   });
 
+  it("says once, not on every line, that the model process's stages arrive with its reply", async () => {
+    const run = result({ state: "running", stage: "running_model", stages: (standIn.stages as RunResult["stages"]).slice(0, 2), reply: null, maps: null, finished_at: null });
+    mount({ latest_run: summary(run) }, { "/api/hub-lesson/runs/latest": { body: run } });
+    const stages = await screen.findByRole("list", { name: "Stages of this run" });
+    expect(within(stages).getAllByText("In the model process")).toHaveLength(5);
+    expect(screen.getAllByText(/its reply/)).toHaveLength(1);
+  });
+
+  it("calls the phrases the library example's only while they are", async () => {
+    const user = userEvent.setup();
+    mount();
+    expect(await screen.findByText(/^The library example’s three phrases\./)).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: "Phrase 1" }), "s");
+    expect(screen.queryByText(/The library example’s three phrases/)).toBeNull();
+  });
+
   it("announces progress politely", async () => {
     mount({ latest_run: summary(result({ state: "running" })) }, {
       "/api/hub-lesson/runs/latest": { body: result({ state: "running", stage: "start_process", stages: [{ name: "check_model_files", seconds: 0.5 }], reply: null, maps: null }) },

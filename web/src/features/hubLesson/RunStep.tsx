@@ -194,7 +194,9 @@ function StageList({ run }: { run: RunResult }) {
   const replied = new Map((run.reply?.stages ?? []).map((stage) => [stage.name, stage]));
   const running = run.state === "running";
   const next = STAGE_ORDER.find((name) => !done.has(name));
-  return <ol className="hub-stages" aria-label="Stages of this run">
+  const waiting = running && run.stage === "running_model" && [...CHILD_STAGES].some((name) => !done.has(name));
+  return <>
+  <ol className="hub-stages" aria-label="Stages of this run">
     {STAGE_ORDER.map((name) => {
       const took = done.get(name);
       const detail = replied.get(name);
@@ -203,7 +205,7 @@ function StageList({ run }: { run: RunResult }) {
       // Protocol 1 sends the model process's own stages only with its reply: without one,
       // the page cannot tell how far the process got.
       else if (!running) state = CHILD_STAGES.has(name) ? "Not reported" : "Not reached";
-      else if (CHILD_STAGES.has(name) && run.stage === "running_model") state = "In the model process; its time arrives with its reply";
+      else if (CHILD_STAGES.has(name) && run.stage === "running_model") state = "In the model process";
       else state = name === next ? "Under way" : "Waiting";
       return <li key={name} className={took !== undefined ? "hub-stages__item hub-stages__item--done" : "hub-stages__item"}>
         <span className="hub-stages__name">{name === "post"
@@ -218,7 +220,9 @@ function StageList({ run }: { run: RunResult }) {
         </span>}
       </li>;
     })}
-  </ol>;
+  </ol>
+  {waiting && <p className="hub-quiet">The model process sends the times of its own five stages with its reply, when it ends.</p>}
+  </>;
 }
 
 function announcement(run: RunResult | null): string {
@@ -340,12 +344,13 @@ function Result({ run, examplePicture, onClear, clearing }: {
 // ---------------------------------------------------------------- the step
 
 function Phrases({ phrases, onChange, own }: { phrases: string[]; onChange: (phrases: string[]) => void; own: boolean }) {
+  const theExample = phrases.every((phrase, index) => phrase === examplePhrases()[index]);
   const id = useId();
   const { help } = useExplained("hubLesson.run.phrase");
   return <fieldset className="hub-phrases" aria-labelledby={`${id}-legend`}>
     <legend id={`${id}-legend`}>Phrases</legend>
     <p className="hub-quiet">
-      {own ? "Write what to look for, one thing a box, in a few words: “a dog”, “the sky”. " : "The library example’s three phrases. "}
+      {own ? "Write what to look for, one thing a box, in a few words: “a dog”, “the sky”. " : theExample ? "The library example’s three phrases. " : ""}
       One to {limits.max_phrases} phrases of up to {limits.max_phrase_characters} characters; empty boxes are left out.
     </p>
     <div className="hub-phrases__fields">
