@@ -738,3 +738,31 @@ def test_refusals_under_many_control_lab_ids_stay_bounded(machine, monkeypatch):
     assert sorted(path.name for path in folder.iterdir()) == ["refused", "requests"]
     assert list((folder / "requests").iterdir()) == []
     assert len(list((folder / "refused").iterdir())) == 3
+
+
+def test_real_client_receives_each_new_refusal_as_an_error(machine, monkeypatch):
+    fleet = _client(machine)
+
+    def refused(call) -> tuple[str, int]:
+        with pytest.raises(FleetError) as caught:
+            call()
+        assert caught.value.code == "fleet_refused"
+        return caught.value.detail["machine_code"], caught.value.detail["machine_status"]
+
+    wanted = {"train": "1" * 64, "validation": "2" * 64, "tokeniser": "3" * 64}
+    assert refused(lambda: fleet.create_run(request_id=_rid(110), name="x", controller_name="y", settings=SHORT,
+                                            data=wanted)) == ("fleet_data_missing", 409)
+    run_id = _finished_sent_run(machine, _rid(111))
+    assert refused(lambda: fleet.create_run(request_id=_rid(111), name="x", controller_name="y",
+                                            settings={**SHORT, "seed": 9}, data=machine.data)) == \
+        ("fleet_request_reused", 409)
+    cap = peer_run_routes.METRICS_ROW_BYTES
+    monkeypatch.setattr(peer_run_routes, "METRICS_ROW_BYTES", 10)
+    assert refused(lambda: fleet.metrics(run_id, 0)) == ("fleet_row_too_large", 500)
+    monkeypatch.setattr(peer_run_routes, "METRICS_ROW_BYTES", cap)
+    with open(machine.data_dir / "runs" / run_id / "hardware.jsonl", "a") as file:
+        file.write("{not a row\n")
+    rows = len((machine.data_dir / "runs" / run_id / "hardware.jsonl").read_text().splitlines())
+    assert refused(lambda: fleet.hardware(run_id, rows - 1)) == ("metrics_unreadable", 500)
+    assert delete_item(machine.client, "run", run_id).status_code == 200
+    assert refused(lambda: fleet.run(run_id)) == ("fleet_run_deleted", 410)
