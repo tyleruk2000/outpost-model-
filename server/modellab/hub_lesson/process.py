@@ -14,16 +14,22 @@ lease) and the shared native flock before it calls `ChildRun.run`. This module t
   Hub token, `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, `HF_HOME` inside the job's
   `cache/`), the native flock's descriptor passed on so a child the lab cannot reap still
   holds it;
+- starts it with a file-size limit set in the kernel (RLIMIT_FSIZE, `FSIZE_LAUNCHER`), so
+  no file it writes can pass `job_write_bytes` even between two checks;
 - watches it every 125 ms: Stop, the lab stopping (`lease.cancelled`), the deadline, the
-  sampled memory of its whole process group, how much it wrote, the size of its reply;
+  sampled memory of its whole process group, how much it wrote in all (checked once more
+  after it exits), the size of its reply;
 - ends it (SIGTERM to the group, SIGKILL after 0.25 s), confirms the exit without
   collecting it first (`waitid(WNOWAIT)`), reaps the whole group (`reap_owned_group`),
   writes `supervisor.json` in the shape `chat_ownership._confirmed_receipt` accepts, and
   only then may the caller confirm the lease's teardown. If the exit cannot be confirmed,
   the outcome says so and the caller keeps the slot and the flock.
 
-The limits below are placeholders until plan task 6 measures a real run on the owner's
-Mac; they are in one place, `LIMITS`, so that task changes one line each.
+The deadline, the memory backstop and the free-memory check were set from the first real
+measurement, on the owner's Mac on 21 December 2026 (`runtime/hub_models/measurement.json`,
+whose `limits` section gives each rule and margin); every limit is in one place, `LIMITS`.
+This file is in the `runtime/hub_models` source lock: change it only with the owner's
+approval and a fresh measurement.
 """
 
 from __future__ import annotations
@@ -73,14 +79,15 @@ GRID = 352
 class Limits:
     """Every limit of a run. Tests pass lowered ones; the lab uses `LIMITS`."""
 
-    # The whole run, from starting the process to its reply. A first estimate: plan
-    # task 6 sets it to the larger of 60 s and three times the slowest measured run.
-    deadline_seconds: float = 180.0
-    # The sampled resident memory of the child's whole process group. A first estimate:
-    # task 6 sets it to the larger of 2 GiB and twice the highest measured peak.
-    rss_backstop_bytes: int = 4 * 1024**3
-    # A run is refused when the computer has less memory available than this at start.
-    minimum_available_bytes: int = 2 * 1024**3
+    # The whole run, from starting the process to its reply: the larger of 60 s and three
+    # times the slowest measured run (18.9 s), rounded up to 10 s.
+    deadline_seconds: float = 60.0
+    # The sampled resident memory of the child's whole process group: the larger of 2 GiB
+    # and twice the highest measured peak (1,800,716,288 bytes), rounded up to 256 MiB.
+    rss_backstop_bytes: int = 3584 * 1024**2  # 3.5 GiB
+    # A run is refused when the computer has less memory available than this at start:
+    # as much as the run is allowed to use.
+    minimum_available_bytes: int = 3584 * 1024**2
     reply_bytes: int = 64 * 1024  # the child's one JSON line
     maps_bytes: int = 4 * GRID * GRID * 4  # 1,982,464: at most 4 phrases of float32
     # What the child may write into output/ and cache/ (its maps, and any cache file a

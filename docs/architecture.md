@@ -1086,7 +1086,12 @@ counts them. The chat export's lock
 (`runtime/chat_export/source-hashes.json`, checked by
 `tuning/chat_export_sources.py`) names the merge, convert and check programs under
 `examples/standard_tools/chat_export/`, the guard that fences them and the pinned
-toolchain record; a changed, missing or linked file refuses.
+toolchain record; a changed, missing or linked file refuses. The Hub lesson's lock
+(`runtime/hub_models/source-hashes.json`) names its child and `segment` code, their
+environment's `pyproject.toml` and `uv.lock`, the supervisor (`hub_lesson/process.py`)
+and the pinned manifest; `runtime/hub_models/measurement.json`, the first real
+measurement on the owner's Mac, records that identity and the rule behind each limit in
+`process.Limits`, and `test_hub_lesson_measurement.py` fails if either drifts.
 
 Own-example Qwen operations share one ledger shape (`fine_tuning/qwen_constructor.py`,
 `KINDS`): preparation (two tokeniser-only roles, `qwen-prepare-work`), training (one

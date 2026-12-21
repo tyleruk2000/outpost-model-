@@ -157,6 +157,7 @@
       "runtime/chat_tuning/README.md",
       "runtime/chat_tuning_device/README.md",
       "runtime/chat_notes/README.md",
+      "runtime/hub_models/README.md",
       "CONTRIBUTING.md",
       "THIRD-PARTY.md"
     ]

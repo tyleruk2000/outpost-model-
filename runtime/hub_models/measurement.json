@@ -1,0 +1,1092 @@
+{
+  "label": "Measured on the owner's Mac on 21 December 2026",
+  "measured_on": "2026-12-21",
+  "scope": "CLIPSeg (CIDAS/clipseg-rd64-refined at 999e0328) run by the lab's own routes (POST /api/hub-lesson/runs) through the real supervisor, under the real sandbox-exec profile, on the CPU. These numbers hold for this Mac on this date; they are not a promise for another computer.",
+  "machine": {
+    "operating_system": "Darwin",
+    "cpu_count": 12,
+    "memory_bytes": 34359738368,
+    "source": "GET /api/system on the lab that ran the measurement",
+    "load": "The Mac was shared with other agents' test runs, which also hold the shared model slot at times: series 1 ran while that load was heavier, series 2 while it was lighter, which is why the same run took 6 to 19 s in series 1 and 3 to 4 s in series 2."
+  },
+  "how": [
+    "A lab started on a spare port with a disposable data folder (never the owner's lab or data).",
+    "Download CLIPSeg and Fetch the example picture pressed through POST /api/hub-lesson/download and /picture ({\"acknowledge\": true}): Downloads fetched the 8 pinned files from huggingface.co at the pinned revision and the picture from images.cocodataset.org, with no token or sign-in, and checked every SHA-256.",
+    "Each run through POST /api/hub-lesson/runs, read back from GET /api/hub-lesson/runs/latest.",
+    "Series 1 ran the supervisor before the kernel file-size limit was added; series 2 ran it with that limit (commit c5a9defd) and the placeholder limits (180 s, 4 GiB); series 3 ran the code this lock names, with the limits set from series 1 and 2. Every series counts for the limits.",
+    "Run seconds count from starting the model process to its exit (the deadline's clock); check_model_files (the full SHA-256 check of the files) comes before it. start_and_imports_seconds is the run's seconds less the child's five stages: starting Python and importing torch and transformers.",
+    "Peak memory is the resident memory of the child's whole process group, sampled every 125 ms."
+  ],
+  "download": {
+    "bytes": 604814362,
+    "model_bytes": 604641231,
+    "picture_bytes": 173131,
+    "requested_hosts": [
+      "huggingface.co",
+      "images.cocodataset.org"
+    ],
+    "seconds": "about 8 (06:41:08 to 06:41:16 UTC by the Downloads records)",
+    "attempts_retried": 0
+  },
+  "model_folder": "hub-models/clipseg-rd64-refined-999e0328 in the data folder (8 files and receipt.json)",
+  "weights": {
+    "file": "model.safetensors",
+    "bytes": 603049496,
+    "header_bytes": 56312,
+    "number_types": {
+      "I64": {
+        "tensors": 2,
+        "values": 274
+      },
+      "F32": {
+        "tensors": 462,
+        "values": 150747746
+      }
+    },
+    "reading": "From the safetensors header: 462 tensors of float32 (150,747,746 values, 602,990,984 bytes) and 2 tensors of int64 (the text and vision position ids, 274 values). The weights are float32."
+  },
+  "versions": {
+    "python": "3.13.5",
+    "torch": "2.15.0",
+    "transformers": "4.57.6",
+    "tokenizers": "0.22.2",
+    "safetensors": "0.8.0",
+    "numpy": "2.5.5",
+    "pillow": "13.0.0"
+  },
+  "classes": {
+    "tokenizer": "CLIPTokenizerFast",
+    "image_processor": "ViTImageProcessor"
+  },
+  "device": "cpu",
+  "example_shapes": {
+    "prepare": {
+      "shapes": {
+        "input_ids": [
+          3,
+          4
+        ],
+        "attention_mask": [
+          3,
+          4
+        ],
+        "pixel_values": [
+          3,
+          3,
+          352,
+          352
+        ]
+      },
+      "dtypes": {
+        "input_ids": "int64",
+        "attention_mask": "int64",
+        "pixel_values": "float32"
+      }
+    },
+    "call": {
+      "shapes": {
+        "logits": [
+          3,
+          352,
+          352
+        ]
+      },
+      "dtypes": {
+        "logits": "float32"
+      }
+    },
+    "post": {
+      "shapes": {
+        "probabilities": [
+          3,
+          352,
+          352
+        ]
+      },
+      "dtypes": {
+        "probabilities": "float32"
+      }
+    }
+  },
+  "runs": [
+    {
+      "name": "r1-example-3",
+      "series": 1,
+      "picture": "example",
+      "phrases": [
+        "a cat",
+        "a remote",
+        "a blanket"
+      ],
+      "state": "finished",
+      "seconds": 16.811,
+      "seconds_seen_by_the_page": 17.35,
+      "stages": {
+        "check_model_files": 0.3899,
+        "start_process": 0.0115,
+        "load_processor": 0.136,
+        "load_model": 0.0811,
+        "prepare": 0.0137,
+        "call": 1.2933,
+        "post": 0.0002
+      },
+      "peak_sampled_rss_bytes": 1189740544,
+      "rss_samples": 123,
+      "start_and_imports_seconds": 15.287,
+      "image": [
+        640,
+        480
+      ],
+      "token_counts": [
+        4,
+        4,
+        4
+      ],
+      "note": "first run after the download"
+    },
+    {
+      "name": "r2-example-3",
+      "series": 1,
+      "picture": "example",
+      "phrases": [
+        "a cat",
+        "a remote",
+        "a blanket"
+      ],
+      "state": "finished",
+      "seconds": 8.276,
+      "seconds_seen_by_the_page": 8.89,
+      "stages": {
+        "check_model_files": 0.5318,
+        "start_process": 0.0127,
+        "load_processor": 0.1368,
+        "load_model": 0.0976,
+        "prepare": 0.0169,
+        "call": 0.6497,
+        "post": 0.0001
+      },
+      "peak_sampled_rss_bytes": 1047347200,
+      "rss_samples": 60,
+      "start_and_imports_seconds": 7.375,
+      "image": [
+        640,
+        480
+      ],
+      "token_counts": [
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "name": "r3-example-3",
+      "series": 1,
+      "picture": "example",
+      "phrases": [
+        "a cat",
+        "a remote",
+        "a blanket"
+      ],
+      "state": "finished",
+      "seconds": 6.303,
+      "seconds_seen_by_the_page": 6.7,
+      "stages": {
+        "check_model_files": 0.3026,
+        "start_process": 0.0098,
+        "load_processor": 0.1109,
+        "load_model": 0.0784,
+        "prepare": 0.0133,
+        "call": 0.4866,
+        "post": 0.0002
+      },
+      "peak_sampled_rss_bytes": 1017331712,
+      "rss_samples": 47,
+      "start_and_imports_seconds": 5.613,
+      "image": [
+        640,
+        480
+      ],
+      "token_counts": [
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "name": "r4-example-1",
+      "series": 1,
+      "picture": "example",
+      "phrases": [
+        "a cat"
+      ],
+      "state": "finished",
+      "seconds": 6.229,
+      "seconds_seen_by_the_page": 6.59,
+      "stages": {
+        "check_model_files": 0.2927,
+        "start_process": 0.0095,
+        "load_processor": 0.1169,
+        "load_model": 0.0861,
+        "prepare": 0.0054,
+        "call": 0.235,
+        "post": 0.0001
+      },
+      "peak_sampled_rss_bytes": 1073790976,
+      "rss_samples": 47,
+      "start_and_imports_seconds": 5.786,
+      "image": [
+        640,
+        480
+      ],
+      "token_counts": [
+        4
+      ]
+    },
+    {
+      "name": "r5-example-4",
+      "series": 1,
+      "picture": "example",
+      "phrases": [
+        "a cat",
+        "a remote",
+        "a blanket",
+        "a sofa"
+      ],
+      "state": "finished",
+      "seconds": 6.736,
+      "seconds_seen_by_the_page": 7.12,
+      "stages": {
+        "check_model_files": 0.2913,
+        "start_process": 0.0089,
+        "load_processor": 0.1195,
+        "load_model": 0.0705,
+        "prepare": 0.0183,
+        "call": 0.7271,
+        "post": 0.0003
+      },
+      "peak_sampled_rss_bytes": 1095286784,
+      "rss_samples": 51,
+      "start_and_imports_seconds": 5.801,
+      "image": [
+        640,
+        480
+      ],
+      "token_counts": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "name": "r6-exif6",
+      "series": 1,
+      "picture": "exif6",
+      "phrases": [
+        "a cat",
+        "a remote",
+        "a blanket"
+      ],
+      "state": "finished",
+      "seconds": 18.918,
+      "seconds_seen_by_the_page": 19.45,
+      "stages": {
+        "check_model_files": 0.4893,
+        "start_process": 0.0185,
+        "load_processor": 0.3458,
+        "load_model": 0.2263,
+        "prepare": 0.0261,
+        "call": 2.1447,
+        "post": 0.0005
+      },
+      "peak_sampled_rss_bytes": 1189134336,
+      "rss_samples": 127,
+      "start_and_imports_seconds": 16.174,
+      "image": [
+        640,
+        480
+      ],
+      "token_counts": [
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "name": "r7-big-png",
+      "series": 1,
+      "picture": "big-png",
+      "phrases": [
+        "a yellow circle",
+        "a blue square",
+        "a brown box",
+        "the sky"
+      ],
+      "state": "finished",
+      "seconds": 15.526,
+      "seconds_seen_by_the_page": 16.12,
+      "stages": {
+        "check_model_files": 0.4426,
+        "start_process": 0.0966,
+        "load_processor": 0.1757,
+        "load_model": 0.113,
+        "prepare": 0.361,
+        "call": 1.0809,
+        "post": 0.0035
+      },
+      "peak_sampled_rss_bytes": 1800716288,
+      "rss_samples": 109,
+      "start_and_imports_seconds": 13.792,
+      "image": [
+        4096,
+        4096
+      ],
+      "token_counts": [
+        5,
+        5,
+        5,
+        4
+      ]
+    },
+    {
+      "name": "r8-big-jpg",
+      "series": 1,
+      "picture": "big-jpg",
+      "phrases": [
+        "a yellow circle"
+      ],
+      "state": "finished",
+      "seconds": 13.176,
+      "seconds_seen_by_the_page": 13.92,
+      "stages": {
+        "check_model_files": 0.6647,
+        "start_process": 0.0114,
+        "load_processor": 0.1324,
+        "load_model": 0.1098,
+        "prepare": 0.0956,
+        "call": 0.4399,
+        "post": 0.0009
+      },
+      "peak_sampled_rss_bytes": 1450639360,
+      "rss_samples": 92,
+      "start_and_imports_seconds": 12.397,
+      "image": [
+        4096,
+        4096
+      ],
+      "token_counts": [
+        5
+      ]
+    },
+    {
+      "name": "r9-stop",
+      "series": 1,
+      "picture": "example",
+      "phrases": [
+        "a cat"
+      ],
+      "state": "stopped",
+      "seconds": 1.684,
+      "seconds_seen_by_the_page": 2.22,
+      "stages": {
+        "check_model_files": 0.3889,
+        "start_process": 0.0166
+      },
+      "peak_sampled_rss_bytes": 202702848,
+      "rss_samples": 11,
+      "note": "Stop pressed 2.1 s after the start"
+    },
+    {
+      "name": "r10-after-stop",
+      "series": 1,
+      "picture": "example",
+      "phrases": [
+        "a cat"
+      ],
+      "state": "finished",
+      "seconds": 12.225,
+      "seconds_seen_by_the_page": 12.87,
+      "stages": {
+        "check_model_files": 0.5384,
+        "start_process": 0.0141,
+        "load_processor": 0.1368,
+        "load_model": 0.1028,
+        "prepare": 0.0053,
+        "call": 1.0416,
+        "post": 0.001
+      },
+      "peak_sampled_rss_bytes": 1136869376,
+      "rss_samples": 87,
+      "start_and_imports_seconds": 10.937,
+      "image": [
+        640,
+        480
+      ],
+      "token_counts": [
+        4
+      ]
+    },
+    {
+      "name": "r11-stop-late",
+      "series": 1,
+      "picture": "big-png",
+      "phrases": [
+        "a yellow circle",
+        "a blue square",
+        "a brown box",
+        "the sky"
+      ],
+      "state": "stopped",
+      "seconds": 6.36,
+      "seconds_seen_by_the_page": 7.3,
+      "stages": {
+        "check_model_files": 0.801,
+        "start_process": 0.0128
+      },
+      "peak_sampled_rss_bytes": 303890432,
+      "rss_samples": 44,
+      "note": "Stop pressed 7.2 s after the start"
+    },
+    {
+      "name": "f1-example-3",
+      "series": 2,
+      "picture": "example",
+      "phrases": [
+        "a cat",
+        "a remote",
+        "a blanket"
+      ],
+      "state": "finished",
+      "seconds": 3.46,
+      "seconds_seen_by_the_page": 3.9,
+      "stages": {
+        "check_model_files": 0.3093,
+        "start_process": 0.0092,
+        "load_processor": 0.1155,
+        "load_model": 0.0775,
+        "prepare": 0.0131,
+        "call": 0.549,
+        "post": 0.0001
+      },
+      "peak_sampled_rss_bytes": 1173340160,
+      "rss_samples": 26,
+      "start_and_imports_seconds": 2.705,
+      "image": [
+        640,
+        480
+      ],
+      "token_counts": [
+        4,
+        4,
+        4
+      ],
+      "note": "first run after the lab started again"
+    },
+    {
+      "name": "f2-example-3",
+      "series": 2,
+      "picture": "example",
+      "phrases": [
+        "a cat",
+        "a remote",
+        "a blanket"
+      ],
+      "state": "finished",
+      "seconds": 3.923,
+      "seconds_seen_by_the_page": 4.37,
+      "stages": {
+        "check_model_files": 0.3326,
+        "start_process": 0.0126,
+        "load_processor": 0.1222,
+        "load_model": 0.1005,
+        "prepare": 0.019,
+        "call": 0.8712,
+        "post": 0.0005
+      },
+      "peak_sampled_rss_bytes": 1195196416,
+      "rss_samples": 29,
+      "start_and_imports_seconds": 2.81,
+      "image": [
+        640,
+        480
+      ],
+      "token_counts": [
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "name": "f3-example-3",
+      "series": 2,
+      "picture": "example",
+      "phrases": [
+        "a cat",
+        "a remote",
+        "a blanket"
+      ],
+      "state": "finished",
+      "seconds": 3.167,
+      "seconds_seen_by_the_page": 3.51,
+      "stages": {
+        "check_model_files": 0.3013,
+        "start_process": 0.0076,
+        "load_processor": 0.1167,
+        "load_model": 0.0775,
+        "prepare": 0.0159,
+        "call": 0.5956,
+        "post": 0.0004
+      },
+      "peak_sampled_rss_bytes": 1176371200,
+      "rss_samples": 24,
+      "start_and_imports_seconds": 2.361,
+      "image": [
+        640,
+        480
+      ],
+      "token_counts": [
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "name": "f4-example-1",
+      "series": 2,
+      "picture": "example",
+      "phrases": [
+        "a cat"
+      ],
+      "state": "finished",
+      "seconds": 2.721,
+      "seconds_seen_by_the_page": 3.15,
+      "stages": {
+        "check_model_files": 0.3012,
+        "start_process": 0.0072,
+        "load_processor": 0.1125,
+        "load_model": 0.0777,
+        "prepare": 0.005,
+        "call": 0.2072,
+        "post": 0.0002
+      },
+      "peak_sampled_rss_bytes": 836993024,
+      "rss_samples": 21,
+      "start_and_imports_seconds": 2.319,
+      "image": [
+        640,
+        480
+      ],
+      "token_counts": [
+        4
+      ]
+    },
+    {
+      "name": "f5-example-4",
+      "series": 2,
+      "picture": "example",
+      "phrases": [
+        "a cat",
+        "a remote",
+        "a blanket",
+        "a sofa"
+      ],
+      "state": "finished",
+      "seconds": 3.393,
+      "seconds_seen_by_the_page": 3.72,
+      "stages": {
+        "check_model_files": 0.29,
+        "start_process": 0.0073,
+        "load_processor": 0.1139,
+        "load_model": 0.0764,
+        "prepare": 0.0183,
+        "call": 0.7311,
+        "post": 0.0004
+      },
+      "peak_sampled_rss_bytes": 1071841280,
+      "rss_samples": 25,
+      "start_and_imports_seconds": 2.453,
+      "image": [
+        640,
+        480
+      ],
+      "token_counts": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "name": "f6-exif6",
+      "series": 2,
+      "picture": "exif6",
+      "phrases": [
+        "a cat",
+        "a remote",
+        "a blanket"
+      ],
+      "state": "finished",
+      "seconds": 3.537,
+      "seconds_seen_by_the_page": 3.96,
+      "stages": {
+        "check_model_files": 0.3259,
+        "start_process": 0.0091,
+        "load_processor": 0.122,
+        "load_model": 0.0859,
+        "prepare": 0.0152,
+        "call": 0.5666,
+        "post": 0.0002
+      },
+      "peak_sampled_rss_bytes": 947208192,
+      "rss_samples": 26,
+      "start_and_imports_seconds": 2.747,
+      "image": [
+        640,
+        480
+      ],
+      "token_counts": [
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "name": "f7-big-png",
+      "series": 2,
+      "picture": "big-png",
+      "phrases": [
+        "a yellow circle",
+        "a blue square",
+        "a brown box",
+        "the sky"
+      ],
+      "state": "finished",
+      "seconds": 4.06,
+      "seconds_seen_by_the_page": 4.41,
+      "stages": {
+        "check_model_files": 0.301,
+        "start_process": 0.0076,
+        "load_processor": 0.1211,
+        "load_model": 0.0807,
+        "prepare": 0.3627,
+        "call": 0.8241,
+        "post": 0.0013
+      },
+      "peak_sampled_rss_bytes": 1754415104,
+      "rss_samples": 30,
+      "start_and_imports_seconds": 2.67,
+      "image": [
+        4096,
+        4096
+      ],
+      "token_counts": [
+        5,
+        5,
+        5,
+        4
+      ]
+    },
+    {
+      "name": "f8-big-jpg",
+      "series": 2,
+      "picture": "big-jpg",
+      "phrases": [
+        "a yellow circle"
+      ],
+      "state": "finished",
+      "seconds": 3.224,
+      "seconds_seen_by_the_page": 3.66,
+      "stages": {
+        "check_model_files": 0.3484,
+        "start_process": 0.0083,
+        "load_processor": 0.1159,
+        "load_model": 0.0684,
+        "prepare": 0.0854,
+        "call": 0.2277,
+        "post": 0.0001
+      },
+      "peak_sampled_rss_bytes": 1222983680,
+      "rss_samples": 24,
+      "start_and_imports_seconds": 2.726,
+      "image": [
+        4096,
+        4096
+      ],
+      "token_counts": [
+        5
+      ]
+    },
+    {
+      "name": "f9-stop-early",
+      "series": 2,
+      "picture": "example",
+      "phrases": [
+        "a cat"
+      ],
+      "state": "stopped",
+      "seconds": 0.711,
+      "seconds_seen_by_the_page": 1.14,
+      "stages": {
+        "check_model_files": 0.296,
+        "start_process": 0.0126
+      },
+      "peak_sampled_rss_bytes": 191905792,
+      "rss_samples": 5,
+      "note": "Stop pressed 1.0 s after the start"
+    },
+    {
+      "name": "f10-stop-late",
+      "series": 2,
+      "picture": "big-png",
+      "phrases": [
+        "a yellow circle",
+        "a blue square",
+        "a brown box",
+        "the sky"
+      ],
+      "state": "stopped",
+      "seconds": 2.479,
+      "seconds_seen_by_the_page": 2.97,
+      "stages": {
+        "check_model_files": 0.3563,
+        "start_process": 0.0179
+      },
+      "peak_sampled_rss_bytes": 273596416,
+      "rss_samples": 17,
+      "note": "Stop pressed 2.9 s after the start"
+    },
+    {
+      "name": "f11-stop-in-call",
+      "series": 2,
+      "picture": "big-png",
+      "phrases": [
+        "a yellow circle",
+        "a blue square",
+        "a brown box",
+        "the sky"
+      ],
+      "state": "stopped",
+      "seconds": 3.248,
+      "seconds_seen_by_the_page": 3.73,
+      "stages": {
+        "check_model_files": 0.3274,
+        "start_process": 0.0105
+      },
+      "peak_sampled_rss_bytes": 1248559104,
+      "rss_samples": 23,
+      "note": "Stop pressed 3.6 s after the start, after the sampled memory had passed 1.2 GB"
+    },
+    {
+      "name": "f12-after-stops",
+      "series": 2,
+      "picture": "example",
+      "phrases": [
+        "a cat",
+        "a remote",
+        "a blanket"
+      ],
+      "state": "finished",
+      "seconds": 3.398,
+      "seconds_seen_by_the_page": 3.74,
+      "stages": {
+        "check_model_files": 0.3096,
+        "start_process": 0.0054,
+        "load_processor": 0.1478,
+        "load_model": 0.0784,
+        "prepare": 0.013,
+        "call": 0.5404,
+        "post": 0.0002
+      },
+      "peak_sampled_rss_bytes": 948207616,
+      "rss_samples": 25,
+      "start_and_imports_seconds": 2.618,
+      "image": [
+        640,
+        480
+      ],
+      "token_counts": [
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "name": "f13-pid-trace",
+      "series": 2,
+      "picture": "example",
+      "phrases": [
+        "a cat",
+        "a remote",
+        "a blanket"
+      ],
+      "state": "finished",
+      "seconds": 3.439,
+      "seconds_seen_by_the_page": 3.81,
+      "stages": {
+        "check_model_files": 0.3291,
+        "start_process": 0.0057,
+        "load_processor": 0.1362,
+        "load_model": 0.1076,
+        "prepare": 0.0174,
+        "call": 0.6245,
+        "post": 0.0002
+      },
+      "peak_sampled_rss_bytes": 1003388928,
+      "rss_samples": 26,
+      "start_and_imports_seconds": 2.554,
+      "image": [
+        640,
+        480
+      ],
+      "token_counts": [
+        4,
+        4,
+        4
+      ],
+      "note": "the run whose sandbox refusals were read by its process id"
+    },
+    {
+      "name": "f14-locked-code",
+      "series": 3,
+      "picture": "example",
+      "phrases": [
+        "a cat",
+        "a remote",
+        "a blanket"
+      ],
+      "state": "finished",
+      "seconds": 3.355,
+      "seconds_seen_by_the_page": 3.77,
+      "stages": {
+        "check_model_files": 0.3344,
+        "start_process": 0.0116,
+        "load_processor": 0.1046,
+        "load_model": 0.0727,
+        "prepare": 0.0129,
+        "call": 0.59,
+        "post": 0.0013
+      },
+      "peak_sampled_rss_bytes": 1118945280,
+      "rss_samples": 25,
+      "start_and_imports_seconds": 2.573,
+      "image": [
+        640,
+        480
+      ],
+      "token_counts": [
+        4,
+        4,
+        4
+      ],
+      "note": "the code this lock names, with the limits set from series 1 and 2; the web fixture copies this run"
+    },
+    {
+      "name": "f15-locked-big",
+      "series": 3,
+      "picture": "big-png",
+      "phrases": [
+        "a yellow circle",
+        "a blue square",
+        "a brown box",
+        "the sky"
+      ],
+      "state": "finished",
+      "seconds": 3.566,
+      "seconds_seen_by_the_page": 4.01,
+      "stages": {
+        "check_model_files": 0.3026,
+        "start_process": 0.0079,
+        "load_processor": 0.1152,
+        "load_model": 0.0825,
+        "prepare": 0.3097,
+        "call": 0.7577,
+        "post": 0.0002
+      },
+      "peak_sampled_rss_bytes": 1775779840,
+      "rss_samples": 27,
+      "start_and_imports_seconds": 2.3,
+      "image": [
+        4096,
+        4096
+      ],
+      "token_counts": [
+        5,
+        5,
+        5,
+        4
+      ],
+      "note": "the code this lock names"
+    }
+  ],
+  "slowest_finished_run": {
+    "name": "r6-exif6",
+    "seconds": 18.918
+  },
+  "highest_peak": {
+    "name": "r7-big-png",
+    "bytes": 1800716288
+  },
+  "example_statistics": {
+    "threshold": 0.5,
+    "phrases": [
+      {
+        "phrase": "a cat",
+        "highest": 0.9595,
+        "highest_square": [
+          96,
+          228
+        ],
+        "highest_pixel": [
+          415,
+          131
+        ],
+        "mean": 0.3634,
+        "squares_at_or_above": 47041,
+        "share": 0.3797,
+        "box": [
+          19,
+          27,
+          639,
+          462
+        ],
+        "lowest_logit": -8.228,
+        "highest_logit": 3.165
+      },
+      {
+        "phrase": "a remote",
+        "highest": 0.9355,
+        "highest_square": [
+          63,
+          47
+        ],
+        "highest_pixel": [
+          86,
+          86
+        ],
+        "mean": 0.0169,
+        "squares_at_or_above": 1602,
+        "share": 0.0129,
+        "box": [
+          44,
+          72,
+          166,
+          113
+        ],
+        "lowest_logit": -8.41,
+        "highest_logit": 2.675
+      },
+      {
+        "phrase": "a blanket",
+        "highest": 0.7489,
+        "highest_square": [
+          206,
+          161
+        ],
+        "highest_pixel": [
+          293,
+          281
+        ],
+        "mean": 0.2195,
+        "squares_at_or_above": 16186,
+        "share": 0.1306,
+        "box": [
+          4,
+          126,
+          637,
+          413
+        ],
+        "lowest_logit": -5.871,
+        "highest_logit": 1.093
+      }
+    ],
+    "run": "f14-locked-code"
+  },
+  "repeatability": {
+    "same_scores_every_run": true,
+    "reading": "Every run of the example picture with the same three phrases gave the same scores, value for value."
+  },
+  "exif_orientation": {
+    "run": "f6-exif6",
+    "reported_image": [
+      640,
+      480
+    ],
+    "highest_squares": [
+      [
+        96,
+        228
+      ],
+      [
+        63,
+        47
+      ],
+      [
+        206,
+        161
+      ]
+    ],
+    "example_highest_squares": [
+      [
+        96,
+        228
+      ],
+      [
+        63,
+        47
+      ],
+      [
+        206,
+        161
+      ]
+    ],
+    "largest_score_difference": 0.196,
+    "reading": "The child turned the picture the right way up once: it reported 640 x 480, and each phrase's highest square is the one the example gives. The scores are not identical, because the JPEG was saved again: largest_score_difference is the largest difference in any one square."
+  },
+  "stop": {
+    "runs": [
+      "r9-stop",
+      "r11-stop-late",
+      "f9-stop-early",
+      "f10-stop-late",
+      "f11-stop-in-call"
+    ],
+    "reading": "Each Stop answered at once with state stopped; no child.py process was left afterwards; the next run started. The receipts read after r11 and f10 said child_exit_confirmed true, return code -15 (SIGTERM). f11 was stopped after its sampled memory had passed 1.2 GB."
+  },
+  "refusals_checked": {
+    "too_wide": "a 4,097 x 8 PNG: 422 hub_picture_too_large before any process started",
+    "gif": "an 8 x 8 GIF: 422 hub_picture_unreadable"
+  },
+  "sandbox_refusals": {
+    "source": "macOS's log (the kernel's Sandbox lines) for the child's process id, during run f13 and the others",
+    "refused": [
+      "file-write-data /dev/dtracehelper (at the interpreter's start, twice)",
+      "file-read-data <home>/.CFUserTextEncoding (in some runs)",
+      "file-read-data /private/tmp (the folder holding the disposable data folder here)",
+      "network-bind local:*:0 (once per run)"
+    ],
+    "reading": "Every run finished despite these refusals: nothing the run needs was refused."
+  },
+  "cache_written": "No file: after a finished run (f13) the job's cache/ held only one empty folder torch makes (torchinductor_<user name>), and output/ held only maps.f32 (1,486,848 bytes).",
+  "reproduce": {
+    "commands": "reproduce.json's three commands with {model} and {image} filled, run from the repository root under sandbox-exec with every network operation denied",
+    "exit_code": 0,
+    "table_equal_to_the_labs": true,
+    "scores_equal_to_the_labs": true,
+    "tolerance": "None was needed: the printed table is text-equal to the one made from the lab's run, and segment() outside the lab gave the lab's 371,712 scores value for value, with torch's default 8 threads and with OMP_NUM_THREADS=4 as the lab sets it."
+  },
+  "limits": {
+    "deadline_seconds": 60,
+    "deadline_rule": "the larger of 60 s and three times the slowest finished run, rounded up to 10 s",
+    "deadline_margin": "3.2 times the slowest run (18.918 s, under load)",
+    "rss_backstop_bytes": 3758096384,
+    "rss_backstop_rule": "the larger of 2 GiB and twice the highest sampled peak, rounded up to 256 MiB",
+    "rss_backstop_margin": "2.09 times the highest peak (1,800,716,288 bytes: a 4,096 x 4,096 picture with four phrases)",
+    "minimum_available_bytes": 3758096384,
+    "minimum_available_rule": "as much as the run may use: a run starts only when the computer has the backstop's worth of memory available",
+    "job_write_bytes": 67108864,
+    "job_write_rule": "unchanged: 64 MiB, now also each file's limit in the kernel (RLIMIT_FSIZE)"
+  },
+  "source_lock": "2f30608860bfb970617af5b01554bee9dbe3ee030e41f3974b439a4b38500360",
+  "independent_review": null,
+  "review": "Not yet reviewed by a second agent."
+}

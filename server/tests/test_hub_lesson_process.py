@@ -349,10 +349,10 @@ def test_the_job_folder_is_private(data, tmp_path):
 
 
 def test_the_limits_are_in_one_place():
-    """Plan task 6 sets the deadline and the backstop from its measurement: one value each."""
-    assert process.LIMITS.deadline_seconds == 180.0
-    assert process.LIMITS.rss_backstop_bytes == 4 * 1024**3
-    assert process.LIMITS.minimum_available_bytes == 2 * 1024**3
+    """The deadline and the backstop are set from the measurement (checked against it in
+    `test_hub_lesson_measurement.py`): one value each."""
+    assert process.LIMITS.deadline_seconds == 60.0
+    assert process.LIMITS.rss_backstop_bytes == process.LIMITS.minimum_available_bytes == 3584 * 1024**2
     assert process.LIMITS.maps_bytes == 1_982_464 and process.LIMITS.reply_bytes == 65_536
     assert process.LIMITS.watch_seconds == 0.125
 
