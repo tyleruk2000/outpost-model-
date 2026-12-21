@@ -23,6 +23,7 @@ from modellab import access, deletion, events, reset_data, retention_host, setti
 from modellab.chat import routes as chat_routes
 from modellab.config import WEB_DIST, Network, apply_torch_threads, available_devices, network_settings, pick_device, torch_threads
 from modellab.datasets import encoded, export_routes
+from modellab.fleet.identity import load_fleet_peer
 from modellab.datasets import routes as datasets_routes
 from modellab.datasets import sources, store
 from modellab.downloads import routes as downloads_routes
@@ -331,6 +332,10 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         app.state.close_unstarted = lambda: host.close(unstarted=True)
     app.state.network = network
     app.state.access = access.Access(data_dir) if network.enabled and network.require_access_token else None
+    # Fleet access (MODELLAB_FLEET_PEER=1): the key and identity are made or checked here,
+    # so a bad key file stops the start with its message, as a bad access token does.
+    # Off, nothing fleet-related is made or served.
+    app.state.fleet = load_fleet_peer(data_dir) if network.fleet_peer else None
     app.state.data_dir = data_dir
     app.state.embedding_corpus_lock = Lock()
     app.state.embedding_inspect_lock = Lock()

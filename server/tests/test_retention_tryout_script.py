@@ -53,6 +53,8 @@ def source(tmp_path):
     (data / "datasets").mkdir()
     (data / "datasets" / "notes.txt").write_text("Three red boats.")
     (data / "access-token").write_text("secret-token")
+    (data / "fleet-key").write_text("f" * 64 + "\n")
+    (data / "fleet-machine-id").write_text("e" * 32 + "\n")
     (data / "settings.json").write_text(json.dumps({
         "openai_api": True, "archive_dir": "/Volumes/Archive", "archive_id": "a" * 32,
         "storage_locations": {"loc": {"path": "/Volumes/Fast"}}, "location_benchmarks": {"loc": {}},
@@ -83,6 +85,7 @@ def test_the_copy_is_enrolled_and_the_source_is_only_read(source, tmp_path):
         pass
     # Never copied: the sign-in secret. Removed from settings: every path outside the data folder.
     assert not (copy / "access-token").exists()
+    assert not (copy / "fleet-key").exists() and not (copy / "fleet-machine-id").exists()
     assert json.loads((copy / "settings.json").read_text()) == {"openai_api": True}
     assert oct((copy.stat().st_mode) & 0o777) == oct(0o700)
     assert str(copy) in done.stdout and "MODELLAB_DATA=" in done.stdout
