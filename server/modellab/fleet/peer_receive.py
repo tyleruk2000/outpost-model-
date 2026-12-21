@@ -376,8 +376,13 @@ def _remove_tree(path: Path) -> None:
         logger.warning("Could not remove the received data at %s", path)
 
 
+def _not_linked(data_dir: Path) -> bool:
+    """Whether `fleet/` and `fleet/incoming/` are not links: removing inside them stays in the data folder."""
+    return not any(Path(data_dir).joinpath(*INCOMING[:depth]).is_symlink() for depth in (1, 2))
+
+
 def _remove_upload_folder(data_dir: Path, upload: str) -> None:
-    if protocol.IDENTITY.fullmatch(upload) is not None:
+    if protocol.IDENTITY.fullmatch(upload) is not None and _not_linked(data_dir):
         _remove_tree(_incoming(data_dir) / upload)
 
 
@@ -387,7 +392,8 @@ def clear_incoming(data_dir: Path) -> None:
     is removed. Nothing else is touched."""
     from modellab.tokenisers.store import clear_receiving
 
-    _remove_tree(_incoming(data_dir))
+    if not (Path(data_dir) / INCOMING[0]).is_symlink():  # never follow a link out of the data folder
+        _remove_tree(_incoming(data_dir))
     clear_receiving(data_dir)
 
 

@@ -761,6 +761,26 @@ def test_staging_is_cleared_when_the_lab_starts(fleet_env, tmp_path):
         assert not half.exists()
 
 
+def test_a_linked_fleet_folder_is_never_followed(fleet_env, tmp_path, source):
+    outside = tmp_path / "outside"
+    (outside / "incoming" / ("ab" * 16)).mkdir(parents=True)
+    (outside / "incoming" / ("ab" * 16) / "keep.txt").write_text("keep")
+    data = _data(tmp_path, "b")
+    (data / "fleet").symlink_to(outside, target_is_directory=True)
+    fleet_env.setenv("MODELLAB_FLEET_PEER", "1")
+    app = create_app(data, allowed_hosts=TEST_HOSTS)
+    with TestClient(app) as client:
+        assert (outside / "incoming" / ("ab" * 16) / "keep.txt").exists()  # not cleared at start
+        linked = Lab(app, client, app.state.data_dir, app.state.fleet.key, app.state.fleet.machine)
+        dataset_id = notes(source)["id"]
+        data_bytes = exported(source, dataset_id)
+        announced = announce(linked, *hashes(source, dataset_id), len(data_bytes)).json()["upload"]
+        response = upload(linked, announced, data_bytes)
+        assert (response.status_code, code(response)) == (500, "fleet_storage_unsafe")
+    assert sorted(path.name for path in outside.rglob("*")) == ["abababababababababababababababab", "incoming",
+                                                               "keep.txt"]
+
+
 def test_delete_lab_data_and_storage_cover_the_fleet_folder(source, machine):
     from modellab.reset_data import COLLECTIONS
 
