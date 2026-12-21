@@ -187,6 +187,10 @@ describe("Send from a run: the consent screen", () => {
     await user.click(screen.getByRole("button", { name: "Look again" }));
     await waitFor(() => expect(previews).toBe(2));
     expect(posted(network, CONFIRM)).toHaveLength(1);
+    // The new list is a new question: nothing ticked for the old one carries over.
+    await screen.findByRole("heading", { name: /What would leave this computer/ });
+    expect(screen.getByRole("checkbox", { name: "Send the data listed above to Desk" })).not.toBeChecked();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("a preview refused before anything left names both sizes", async () => {
