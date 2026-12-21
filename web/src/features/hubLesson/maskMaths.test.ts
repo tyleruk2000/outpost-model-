@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import headers from "./fixtures/requestHeaders.json";
 import expected from "./fixtures/statistics.json";
 import { GRID, decodeScores, requestHeader, statisticsAt } from "./maskMaths";
 
@@ -65,4 +66,13 @@ describe("requestHeader", () => {
     expect(header).toContain("a caf\\u00e9");
     expect(JSON.parse(header)).toEqual({ phrases: ["a café", "un chat 🐈"], picture: "own", operation_id: "6f1c2d3e-4b5a-4c6d-8e9f-0a1b2c3d4e5f" });
   });
+});
+
+describe("requestHeader and the server", () => {
+  for (const want of headers.cases) {
+    it(`still writes the header the server test reads back for ${JSON.stringify(want.phrases)}`, () => {
+      const { header, ...request } = want;
+      expect(requestHeader(request as Parameters<typeof requestHeader>[0])).toBe(header);
+    });
+  }
 });

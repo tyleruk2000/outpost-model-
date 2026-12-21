@@ -21,6 +21,7 @@ from modellab.hub_lesson import runs
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURE = ROOT / "web" / "src" / "features" / "hubLesson" / "fixtures" / "standInRun.json"
+HEADERS = ROOT / "web" / "src" / "features" / "hubLesson" / "fixtures" / "requestHeaders.json"
 URL = "/api/hub-lesson/runs"
 PHRASES = ["a cat", "a remote", "a blanket"]
 
@@ -71,3 +72,13 @@ def test_the_web_tests_use_the_run_routes_real_reply(lab):
     assert json.loads(FIXTURE.read_text(encoding="utf-8")) == normalised(run(lab)), (
         "GET /api/hub-lesson/runs/latest changed: update web/src/features/hubLesson/fixtures/standInRun.json "
         "and the web type RunResult in the same commit")
+
+
+@pytest.mark.parametrize("case", json.loads(HEADERS.read_text(encoding="utf-8"))["cases"], ids=lambda case: case["phrases"][0])
+def test_the_pages_header_brings_the_phrases_through_as_typed(lab, case):
+    """The header exactly as the page writes it (`maskMaths.requestHeader`, checked against
+    the same fixture by `maskMaths.test.ts`) starts a run whose phrases read back unchanged."""
+    response = lab.client.post(URL, content=png(), headers={runs.HEADER: case["header"], "Content-Type": "image/png"})
+    assert response.status_code == 200, response.text
+    ended(lab.app.state.hub_runs)
+    assert lab.client.get(f"{URL}/latest").json()["phrases"] == case["phrases"]
