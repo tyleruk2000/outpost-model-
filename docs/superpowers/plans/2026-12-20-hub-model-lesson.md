@@ -306,3 +306,10 @@ Task 5, built 21 December 2026:
 - Also bounded: what the child writes into `output/` and `cache/` (64 MiB, `hub_run_wrote_too_much`). Every limit is in `process.Limits`; the lab's are `process.LIMITS`.
 - A folder the sweep keeps (unsettled while the flock is held elsewhere) reads as `latest_run` with state `teardown_unconfirmed` and error code `hub_run_still_ending`; its picture is not served. A run the lab stopped mid-way whose exit was confirmed reads as `stopped` with `hub_run_interrupted`.
 - `/api/system`'s `busy` and Delete lab data's idle check also ask `app.state.hub_runs.busy()` (the held lease already makes `work_status()` busy; this also covers the moments before the lease and a kept unconfirmed teardown). Storage needs no new kind: "Where the space goes" lists `hub-lesson` by its `reset_data.COLLECTIONS` name.
+
+Task 5 review, 21 December 2026:
+
+- The profile ends with two more rules: deny reads in the data folder (`job.parents[2]`), then allow the read roots again, without their parents. `seatbelt_profile` alone leaves a data folder outside `/Users`, `/Volumes` and `/private` readable whole, and lets the child list `hub-lesson/jobs/` and `hub-models/`. Shown under the real `sandbox-exec`; the tiny CLIPSeg still runs.
+- A JPEG must have exactly one frame header, and a scan after it (the design's "more than one frame type").
+- If `Popen` itself fails, the `launched` mark is removed (no child exists), so the folder reads as settled. Without this, the approved line in `assert_jobs_settled` would refuse every model job until a restart.
+- `/api/hub-lesson/runs/latest` and `/runs/latest/picture` are listed in `guideApiPaths.json`.
