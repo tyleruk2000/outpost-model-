@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import math
 import threading
 from pathlib import Path
 from types import SimpleNamespace
@@ -56,7 +57,8 @@ def checkpoint_bytes(step, identity, evidence):
 class Native:
     """Answers the fixed child's commands; `hooks[(command, step)]` runs after a reply."""
 
-    def __init__(self, job, check_stop, *, restore_file=None, hooks=None, inputs=None, manifests=None):
+    def __init__(self, job, check_stop, *, restore_file=None, hooks=None, inputs=None, manifests=None, measured=False):
+        self.measured = measured
         self.job = Path(job)
         (self.job / 'output').mkdir(parents=True, exist_ok=True)
         self.check_stop = check_stop
@@ -72,6 +74,7 @@ class Native:
         self.restore_file = restore_file
 
     def command(self, command, payload):
+        self.check_stop()  # as the real supervisor does: a forced end refuses the command
         self.log.append([command, payload])
         identity = self.inputs.identity.model_dump(mode='json')
         if command == 'prepare':
@@ -83,6 +86,12 @@ class Native:
         elif command == 'update':
             self.step += 1
             self.last = {'step': self.step, 'loss': round(2.0 - self.step / 16, 6)}
+            if self.measured:
+                # Every scored label at even odds: a reader can check these without a model.
+                row = self.inputs.preparation.rows[(self.step - 1) % 4]
+                self.last = {'step': self.step, 'loss': math.log(2), 'targets': [
+                    dict(target_position=j, predicted_by=j - 1, token_id=label, probability=0.5, nll=math.log(2))
+                    for j, label in enumerate(row.labels) if label != -100]}
             reply = dict(self.last)
         elif command == 'save':
             data, manifest = checkpoint_bytes(self.step, identity, self.last)
@@ -133,8 +142,12 @@ class Lesson:
                                 [saved.manifest['step'], saved.revision]))
         self.natives = []
 
-    def drive(self, *, hooks=None, stop_at_start=False, resume_step=None, force=None):
-        """Run drive once. `hooks` may call `stop()`; returns the stand-in child."""
+    def drive(self, *, hooks=None, stop_at_start=False, resume_step=None, measured=False):
+        """Run drive once; returns the stand-in child.
+
+        `hooks[(command, step)](stop, forced)` runs after the child answers that command at
+        that step: `stop.set()` is the person pressing Stop, `forced.set()` the lab forcing
+        the child to end. `measured` gives each update target odds a reader can check."""
         from modellab.tuning.chat_run import drive
         stop = threading.Event()
         if stop_at_start:
@@ -150,7 +163,7 @@ class Lesson:
             def allocate_native(self, receipt, check_stop, *, job_parent, restore_file=None):
                 native = Native(lesson.tmp / f'job-{len(lesson.natives)}', check_stop, restore_file=restore_file,
                                 hooks={key: (lambda f=f: f(stop, forced)) for key, f in (hooks or {}).items()},
-                                inputs=lesson.inputs, manifests=lesson.manifests)
+                                inputs=lesson.inputs, manifests=lesson.manifests, measured=measured)
                 lesson.natives.append(native)
                 return native
 

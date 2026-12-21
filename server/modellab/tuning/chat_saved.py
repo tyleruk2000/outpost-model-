@@ -63,7 +63,7 @@ def read_file(handle, *, identity, step, revision=None):
                 or type(manifest['version']) is not int or manifest['version'] != 1
                 or type(manifest['step']) is not int or manifest['step'] != step
                 or type(manifest['next_cursor']) is not int or manifest['next_cursor'] != step
-                or step not in c.RECIPE['save_steps'] or identity is None
+                or step not in c.RECIPE['save_steps'] and step not in c.STOP_SAVE_STEPS or identity is None
                 or not isinstance(manifest['identity'], dict)
                 or manifest['identity'] != identity.model_dump(mode='json')
                 or manifest['worker_revision'] != checked_sources()):
