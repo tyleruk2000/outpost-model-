@@ -69,10 +69,10 @@ const gigabytes = (bytes: number, round: (value: number) => number) => round(byt
 const examplePeaks = everyRun.filter((run) => finished(run) && theExample(run)).map((run) => run.peak_sampled_rss_bytes);
 export const EXAMPLE_MEMORY_GB = { low: gigabytes(Math.min(...examplePeaks), Math.floor), high: gigabytes(Math.max(...examplePeaks), Math.ceil) };
 
-/** The highest sampled peak of any run, and its picture's size and phrase count. */
+/** The highest sampled peak of any run, in GB to a tenth rounded up (the page says "at most"), and its picture's size and phrase count. */
 const highest = everyRun.reduce((top, run) => run.peak_sampled_rss_bytes > top.peak_sampled_rss_bytes ? run : top);
 export const HIGHEST_PEAK = {
-  gb: gigabytes(highest.peak_sampled_rss_bytes, Math.round),
+  gb: gigabytes(highest.peak_sampled_rss_bytes, Math.ceil),
   width: highest.image?.[0] ?? 0,
   height: highest.image?.[1] ?? 0,
   phrases: highest.phrases.length,

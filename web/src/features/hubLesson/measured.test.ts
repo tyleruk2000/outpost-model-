@@ -33,8 +33,9 @@ it("gives the example picture's times from the record's runs: about 3 to 4 s, up
 it("gives the memory from the record's sampled peaks", () => {
   expect(EXAMPLE_MEMORY_GB).toEqual({ low: 0.9, high: 1.2 });
   expect(measurement.independent_review.runs.find((run) => run.name === "v6-big-jpg-4")?.peak_sampled_rss_bytes).toBe(1_819_328_512);
-  expect(HIGHEST_PEAK).toEqual({ gb: 1.8, width: 4096, height: 4096, phrases: 4 });
-  expect(runExpectations()).toContain("sampled peak memory was 0.9 to 1.2 GB for the example picture, and at most 1.8 GB, for a 4,096 × 4,096 picture with four phrases.");
+  // 1,819,328,512 bytes is 1.82 GB: "at most" rounds up, as the range's high end does, so it is never below the record.
+  expect(HIGHEST_PEAK).toEqual({ gb: 1.9, width: 4096, height: 4096, phrases: 4 });
+  expect(runExpectations()).toContain("sampled peak memory was 0.9 to 1.2 GB for the example picture, and at most 1.9 GB, for a 4,096 × 4,096 picture with four phrases.");
 });
 
 it("says the weights are float32 and names the classes, from the record", () => {
