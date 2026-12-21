@@ -1,12 +1,101 @@
 # Finishing run, December 2026: ledger
 
 The single record of the finishing run of 5, 6 and 7 December 2026 and of the run of
-18 and 19 December 2026 that worked through what it left. It opens with the later run:
+18 and 19 December 2026 that worked through what it left, and of the run of 20 and 21
+December that followed. It opens with the latest run:
 the state at its end, the work no second agent has reviewed and the decisions waiting
 for the owner. The earlier run follows in the same order, then its history, one line
 per ticket or item, corrected in place where a fact was wrong. Evidence is the commit
 and, where one exists, a short report next to the work. Earlier hand-over folders are
 history; nothing new is added to them.
+
+## The run of 20 and 21 December 2026
+
+On 20 December the owner asked for the small open tickets to be done and for the larger
+pieces to be started, answered eight questions, and then said "Work all you can to
+completion". This section is the state of that run; it is extended as the run goes on.
+
+**The owner's answers of 20 December.** All four larger pieces are wanted: checkpoint
+retention, the lesson on using a Hub model (lab-5rj.4), the refactoring audit (lab-hhq)
+and a new project. Retention: "Can you test it or do it. I'll go with you", so the
+try-out on a disposable copy was run by an agent. Downloads approved: the Qwen3 pilot
+and MiniLM files, the recorder's images, and SAM 3 or a small stand-in. Hub rows: "new
+datasets only". Which project and which locked-file edits: "You choose"; the coordinator
+chose A fleet of machines (lab-166), and for the locked batch the token wording and
+saving on Stop in chat tuning, not the merged supervisor. The prose under `exercises/`
+and `examples/`: "yes, unlocked files". The try-out copy on port 8399: retired; the port
+stays reserved.
+
+**Merged, reviewed by a second agent, gates green on the Mac at dd1dc859.**
+
+| Work | Merge | Build commits | Second review | Notes |
+|---|---|---|---|---|
+| lab-983, model-inspection leftovers | a6fd8d35 | 2d67485b, 5a1bf238, aa983f40, c73b9fb9, 6da2c9a8 | 0bca6bf6, 68b24adf | The four timeline routes stop opening saved steps when their request ends (`timeline_stopped`, 409). The chances panel falls back to the latest step that opens; that fallback was checked by unit test only. |
+| Saved-file limits: the try-out's screen faults | 648bc452 | 325f6df2, 93f6316b, 8b862203, 8b0fd058 | 96d0737a | No server file changed. The feature's browser spec now runs on GitHub in its own step with `MODELLAB_E2E_RETENTION=1`. Chat says at once when the address names a step the run no longer has. |
+| lab-ebu and lab-5dj, Datasets | e564d0b1 | e11ea52a, 9267b92d, 23304975 | fae283dc, 5395f069 | A ZIM title may hold U+200C or U+200D between visible characters; checked against every code point. `GET /api/limits` reports `datasets.upload_file_bytes`. Deferring the pasted-text count was measured and rejected. |
+| lab-1tt and lab-bnc | 8873fd3b | e6f16f43, 8b30bffe, 4b7e1d7c, 8a5a7da6, 8b5ce7b6, 5f483fdc, 7585e5c2, 5556192e | 7dd7cbb0, 21fc21de, 26a3ee0f | The Courses "two runs" table had shown a learning rate of 0.0003 as 0. |
+| lab-qxy, tests that failed only under load | 331fe4d2 | 78266aa0, bb348c2c, 7935d300, 01ab2b83, 978342b5, 6b126408, b2444c8c | 1521a28d, 20e0af93, a7a9bd65, fc57442a | Tests allow the continued-training proof 120 seconds; the lab keeps 20. Testing Library waits 2 seconds. Five focus moves happen once the change is drawn. |
+| lab-ocx, the recorder's Prepare checked with a real run | 0d1240b5 | 1659e746, 2c345456, 2e216087, 4b2d113e | 3907a8c3, a0b888b4, a76ba648, b5f65796, 159e8047 | The reviewer checked no screen itself, only the stubbed specs. "For anything Docker has not cached" is not measured. The "Connects out" help no longer puts "Yes:" before every entry. |
+| lab-6h8, states the reviews had not reached | dd1dc859 | 4d373937, 770a8eb8, 5943050b, 76eb41f7, cd634266, 9f7127a2, c129a026 | 57376d29, 2c218343, 01a63446 | Nine of twelve states reached. The desktop header no longer overflows while a run trains (`e2e/header-layout.spec.ts`). Low disk and sign-in were not walked again by the reviewer. |
+
+**Merged, not reviewed by a second agent.**
+
+- The token wording in the unlocked prose under `examples/` (2fcef147: 6da840aa) and one
+  line of `docs/chat-by-hand.md` (9c61423d). The coordinator read the diff. `exercises/`
+  had nothing to change. Saved field names such as `generated_pieces` are unchanged.
+  Seven prose lines in five locked files under `examples/standard_tools` still say
+  "piece" and wait for the locked batch.
+
+**Done outside the repository.**
+
+- The saved-file limits try-out, run by an agent on a disposable copy of the owner's data
+  on port 18330: 22 steps, no safety fault; exactly the previewed files were removed
+  (4 files, 561,446 bytes, on a new small run); every refusal held; the owner's `data/`
+  was byte for byte the same before and after. Not tried: protection while a job uses a
+  file, an unplugged or full drive, an interrupted removal, archive and restore, MPS or
+  CUDA runs. The copy is in the session's scratch folder and can be deleted.
+- The Qwen3 0.6B pilot (1,519,207,873 bytes, 9 files) and MiniLM (91,578,415 bytes,
+  11 files) were fetched again at their pinned revisions into
+  `~/.modellab-owner-lab/models/`, every file matching the pinned digests, and the MiniLM
+  Python environment was rebuilt there (about 764 MB from PyPI). The lab's start script
+  points at them. Nine server tests that skip without the files ran and passed with them.
+  The four MiniLM export variables still point at cleared folders, so export stays off.
+- The real embeddings rerun for lab-539 was not done: it needs the MiniLM export set-up
+  (the Outpost checkout at its pinned commit with packages installed, the ONNX wheels and
+  a tuned export).
+- Three recorder images are in Docker on the owner's Mac (about 825 MB).
+
+**Designed and reviewed, not built.**
+
+- The lesson on using a Hub model (lab-5rj.4): design and plan dated 2026-12-20 on branch
+  `worktree-agent-a59006b5e227b7b41`, reviewed (dba2b3b7). SAM 3 is gated by hand, 3.44 GB
+  and needs transformers 5, so CLIPSeg runs and SAM 3 is explained without running. Task 1
+  of 11 is built (16656c19), not reviewed.
+- A fleet of machines (lab-166): design and first-release plan dated 2026-12-20 on branch
+  `worktree-agent-a2d9c0d112b995c4c`, rewritten in part by its security review (057f908e).
+  Nobody has reviewed the rewrite. Plain HTTP, signed and not encrypted.
+
+**Built, in review, not merged.** Hub rows as documents for new datasets (lab-52o item 2,
+5708c3b8 to 5c3dcb64). The locked `fine_tuning/gpt2_preparation.py` accepts only the old
+split rule, so GPT-2 fine-tuning would refuse every Hub dataset made after the change;
+the merge waits for the owner's answer on that locked file.
+
+**Gates on the Mac, 21 December, at dd1dc859.** Server 6,789 passed and 38 skipped. Web
+3,004 tests, typecheck and build clean. End to end 193 tests: 183 passed and 10 skipped;
+the saved-file limits spec on its own, 1 passed. Examples 610 passed and 9 skipped.
+Every lock unchanged.
+
+**Tickets.** Closed: lab-983, lab-1tt, lab-bnc, lab-ebu, lab-5dj, lab-qxy, lab-ocx.
+lab-6h8 stays open for the Coding laboratory runner, a download's detail, live web and
+Hub sources and the three guides that need model files. New: the Outpost search query
+refuses joiners; the 20-second proof limit includes Python and PyTorch start-up; Chat
+redraws per character; focus is lost when a pressed button is disabled.
+
+**For the owner.** Whether `gpt2_preparation.py` may join the locked batch. Whether the
+one-line `chat_ownership` change for the Hub lesson's crash case is wanted. Whether to
+rebuild the MiniLM export set-up. Pressing Verify for the Qwen model after the lab
+restarts. Enrolling the real data folder for saved-file limits. The twelve fleet design
+decisions, above all plain HTTP. Reading the teaching screens.
 
 ## The owner's answers of 19 December 2026, carried out
 
