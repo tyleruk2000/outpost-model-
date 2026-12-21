@@ -154,3 +154,22 @@ it('offers a dataset made with whole Hub rows held back, as any other, with no n
  expect(screen.getByRole('combobox',{name:'Prose dataset'})).toHaveValue('cccccccccccc');
  expect(screen.queryByText(/Hub/,{selector:'p'})).toBeNull();
 });
+it('marks a dataset of one document, such as one Hub split alone, and says why it cannot be prepared',async()=>{
+ // gpt2_preparation.py reads each entry of `files` as one complete document and refuses fewer than two distinct.
+ const file=(path:string)=>({path,chars:100,source:0});
+ const one={...dataset,id:'dddddddddddd',name:'One split',files:[{...file('lab/stories (default, train)'),format:'parquet',stored_documents:{train:9,val:1}}]};
+ const two={...dataset,files:[file('a.txt'),file('b.txt')]};
+ const fetch=setup({'/api/datasets':{body:[two,one]},'/api/fine-tuning/gpt2/sources':{body:[{...source,status:'ready',asset_id:'asset_1',revision:'a'.repeat(64)}]}});
+ expect(await screen.findByRole('option',{name:'One split · one document: needs two'})).toBeEnabled();
+ expect(screen.getByRole('option',{name:'My notes'})).toBeEnabled();
+ const u=userEvent.setup();await u.selectOptions(screen.getByLabelText('Local model source'),'local');
+ await u.selectOptions(screen.getByLabelText('Prose dataset'),'dddddddddddd');
+ const why=await screen.findByText(/This dataset holds one document/);
+ expect(why).toHaveTextContent('Preparation reads each file, page, pasted text or Hugging Face Hub split of a dataset as one complete document, and needs two distinct documents. This dataset holds one document, so it cannot be prepared. Make a dataset from two or more of them.');
+ expect(screen.getByRole('button',{name:'Prepare prose targets'})).toBeDisabled();
+ await u.selectOptions(screen.getByLabelText('Prose dataset'),dataset.id);
+ expect(screen.queryByText(/This dataset holds one document/)).toBeNull();
+ expect(screen.getByRole('button',{name:'Prepare prose targets'})).toBeEnabled();
+ expect(fetch.mock.calls.some(([url])=>url==='/api/fine-tuning/gpt2/prepare')).toBe(false);
+ expectEveryControlExplained();
+});

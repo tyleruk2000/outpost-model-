@@ -21,6 +21,11 @@ import { MacOnly } from '../../components/MacOnly';
 type Action='scan'|'admit'|'prepare'|'start';
 const labels:Record<Action,string>={scan:'scan',admit:'admission',prepare:'preparation',start:'new run'};
 /** "scan and admission": the results a refresh would clear, in the order they are made. */
+/** Fewer than two documents: preparation reads each entry of `files` (a file, a page, a
+ * pasted text or a Hub split) as one complete document and refuses fewer than two distinct
+ * (`gpt2_preparation._validate_result`). A record without `files` is not judged here. */
+function tooFewDocuments(dataset:DatasetInfo):boolean{return Array.isArray(dataset.files)&&dataset.files.length<2;}
+function documentCount(dataset:DatasetInfo):string{return dataset.files.length?'one document':'no documents';}
 function listed(names:string[]):string{return names.length<2?names.join(''):`${names.slice(0,-1).join(', ')} and ${names[names.length-1]}`;}
 export function Gpt2FineTuning({navigation}:{navigation?:ReactNode}={}){
  const [params,setParams]=useSearchParams();const savedRun=params.get('gpt2_run');
@@ -40,7 +45,8 @@ export function Gpt2FineTuning({navigation}:{navigation?:ReactNode}={}){
  {!sources.data.length&&<Empty title="No configured local model sources" hint={<>To list a GPT-2 folder already on this computer, write a short JSON file naming it, then start the lab with <code>MODELLAB_GPT2_SOURCES_FILE</code> set to that file’s full path. This page cannot browse folders or download a model.</>} action={<Link to={guideHref('docs/fine-tune-your-model.md','configure-an-existing-local-source')}>How to list a GPT-2 folder</Link>}/>}
  {!datasets.data.length&&<Empty title="No prose dataset yet" action={<Link to="/datasets">Make a dataset</Link>}/>}
  <div className="gpt2-fields"><Explained id="fineTuning.gpt2.source">{control=><label className="field"><span className="field__label">Local model source</span><select className="field__input" {...control} value={sourceId} onChange={e=>setSourceId(e.target.value)}><option value="">Choose a local source</option>{sources.data.map(s=><option key={s.source_id} value={s.source_id}>{s.display_name}{s.effective_private?' · private':''}</option>)}</select></label>}</Explained>
- <Explained id="fineTuning.gpt2.dataset">{control=><label className="field"><span className="field__label">Prose dataset</span><select className="field__input" {...control} value={datasetId} onChange={e=>setDatasetId(e.target.value)}><option value="">Choose prose</option>{datasets.data.map(d=><option key={d.id} value={d.id} disabled={!datasetIsUsable(d)||!d.fingerprint}>{d.name}{d.private?' · private':''}{!datasetIsUsable(d)||!d.fingerprint?' · unavailable':''}</option>)}</select></label>}</Explained></div>
+ <Explained id="fineTuning.gpt2.dataset">{control=><label className="field"><span className="field__label">Prose dataset</span><select className="field__input" {...control} value={datasetId} onChange={e=>setDatasetId(e.target.value)}><option value="">Choose prose</option>{datasets.data.map(d=><option key={d.id} value={d.id} disabled={!datasetIsUsable(d)||!d.fingerprint}>{d.name}{d.private?' · private':''}{!datasetIsUsable(d)||!d.fingerprint?' · unavailable':tooFewDocuments(d)?` · ${documentCount(d)}: needs two`:''}</option>)}</select></label>}</Explained></div>
+ {dataset&&tooFewDocuments(dataset)&&<p role="note">Preparation reads each file, page, pasted text or Hugging Face Hub split of a dataset as one complete document, and needs two distinct documents. This dataset holds {documentCount(dataset)}, so it cannot be prepared. Make a dataset from two or more of them.</p>}
  <button className="button" data-action="fineTuning.gpt2.refresh" aria-describedby={refreshHelp.help.describedId} onClick={()=>{if(holding.results.length||holding.waiting)setAsking(true);else refresh();}}>Refresh source status</button><ControlHelp {...refreshHelp.help}/>
  {asking&&<AskFirst title="Clear this page’s results?" onKeep={()=>setAsking(false)} confirm={<Explained action="fineTuning.gpt2.refresh_confirm">{control=><button {...control} type="button" className="button" onClick={refresh}>Clear and refresh</button>}</Explained>}>
   <p>Refreshing reads the sources and datasets again. {holding.results.length?<>The {listed(holding.results)} results on this page will be cleared, so {holding.results.length===1?'that step':'those steps'} must be pressed again. </>:null}{holding.waiting?<>This page will stop waiting for the running job; that does not stop the work on the server. </>:null}</p>
@@ -78,7 +84,7 @@ function Operations({source,dataset,onStarted,onHolding}:{source?:SourceInfo;dat
  const privateData=privateSource||dataset?.private||prepared?.effective_private||false;
  const assetId=asset?.asset_id??source?.asset_id,assetRevision=asset?.revision??source?.revision;
  const ready=asset?asset.available:source?.status==='ready';
- const canPrepare=!!(ready&&assetId&&assetRevision&&dataset?.fingerprint&&datasetIsUsable(dataset));
+ const canPrepare=!!(ready&&assetId&&assetRevision&&dataset?.fingerprint&&datasetIsUsable(dataset)&&!tooFewDocuments(dataset));
  const valid=steps.trim()!==''&&Number.isInteger(Number(steps))&&Number(steps)>=1&&Number(steps)<=40&&seed.trim()!==''&&Number.isInteger(Number(seed))&&Number(seed)>=0&&Number(seed)<=2147483647&&rate.trim()!==''&&Number.isFinite(Number(rate))&&Number(rate)>=.000001&&Number(rate)<=.01;
  const needs=(action:Action)=>action==='scan'||action==='admit'?privateSource:privateData;
  const live=(controller:AbortController)=>mounted.current&&active.current===controller&&!controller.signal.aborted&&!accessRequired()&&sessionGeneration()===generation;
