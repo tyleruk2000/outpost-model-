@@ -3,18 +3,19 @@
  * lab sent to a machine, from this lab's own records (`GET /api/fleet/runs`), which
  * contacts no machine. Each item links to the copy's page, where following happens.
  *
- * A lab with no machine added and nothing sent shows nothing here, so its Runs screen is
- * as it was; one with a machine but nothing sent says how to send a run. What a machine
- * reported (its name, the status, the step) is shown as text, cleaned and cut.
+ * With nothing sent (and while the list loads) nothing is drawn here, so the Runs screen
+ * is as it was, with one request more, to this lab's own list. A list that cannot be read
+ * says so in this section only. What a machine reported (its name, the status, the step)
+ * is shown as text, cleaned and cut.
  */
 
 import { useQuery } from "@tanstack/react-query";
 import { useLayoutEffect, useRef } from "react";
 import { Link, useLocation } from "react-router";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
-import { Empty, ErrorState, Loading } from "../../components/StateViews";
+import { ErrorState } from "../../components/StateViews";
 import { RUN_STATUS_LABELS } from "../runs/queries";
-import { machinesQuery, type RemoteRunView, remoteRunPath, remoteRunsQuery } from "./api";
+import { type RemoteRunView, remoteRunPath, remoteRunsQuery } from "./api";
 import { stateWords } from "./fleetWords";
 import { shown, when } from "./MachineCard";
 import { reportedCount, stepText } from "./remoteRows";
@@ -43,23 +44,18 @@ function SentRun({ view }: { view: RemoteRunView }) {
 
 export function SentRuns() {
   const runs = useQuery(remoteRunsQuery);
-  const machines = useQuery(machinesQuery);
   const { state } = useLocation();
   const forgotten = typeof state?.forgottenCopy === "string" ? state.forgottenCopy : null;
   const note = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => { if (forgotten) note.current?.focus(); }, [forgotten]);
 
   const forgottenNote = forgotten ? <p className="note" ref={note} role="status" tabIndex={-1}>{forgotten}</p> : null;
-  // Nothing sent and no machine: the Runs screen stays as it was.
-  if (runs.isSuccess && runs.data.length === 0 && !(machines.data?.length)) return forgottenNote;
+  // Nothing sent (or not known yet): the Runs screen stays as it was.
+  if (runs.isPending || (runs.isSuccess && runs.data.length === 0)) return forgottenNote;
 
   let content;
-  if (runs.isPending) content = <Loading label="Loading runs sent to other machines" />;
-  else if (runs.isError) content = <ErrorState error={runs.error} retry={() => void runs.refetch()} />;
-  else if (runs.data.length === 0) {
-    content = <Empty title="Nothing sent to another machine yet"
-      hint="Open a GPT run and press Run these settings on another machine: its settings, and its data if the machine lacks it, are sent for that machine to train." />;
-  } else {
+  if (runs.isError) content = <ErrorState error={runs.error} retry={() => void runs.refetch()} />;
+  else {
     content = (
       <ul className="fleet-sent" aria-label="Runs sent to other machines">
         {runs.data.map(view => <SentRun key={`${view.machine}-${view.run_id}`} view={view} />)}

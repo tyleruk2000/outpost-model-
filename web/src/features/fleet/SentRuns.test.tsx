@@ -4,6 +4,7 @@ import { MemoryRouter, Route as Path, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
 import { fakeFetch, type Route } from "../../test/fakes";
 import { renderWithApp, testQueryClient } from "../../test/render";
+import { A, compareRun } from "../runs/compareFixtures";
 import { RunList } from "../runs/RunList";
 import { BIDI, machineView, MACHINE, REMOTE_RUN, remoteView, SCRIPT } from "./fleetFixtures";
 import { SentRuns } from "./SentRuns";
@@ -22,7 +23,9 @@ describe("Runs: sent to other machines", () => {
     const { container } = renderWithApp(<RunList />);
     await screen.findByText("No runs yet");
     await screen.findByRole("heading", { name: "Illustrative example" });
-    await waitFor(() => expect(network.mock.calls.some(([input]) => String(input) === "/api/fleet/machines")).toBe(true));
+    await waitFor(() => expect(network.mock.calls.some(([input]) => String(input) === "/api/fleet/runs")).toBe(true));
+    // One request more than before, to this lab's own list; no machine and no other fleet list.
+    expect(network.mock.calls.map(([input]) => String(input)).filter(path => path.startsWith("/api/fleet"))).toEqual(["/api/fleet/runs"]);
     expect(screen.queryByText(/sent to other machines/i)).toBeNull();
     // The one section is the learning guide the screen had before.
     expect([...container.querySelectorAll("section")].map(section => section.className)).toEqual(["learning-guide"]);
@@ -50,21 +53,25 @@ describe("Runs: sent to other machines", () => {
     expect(count(network, `/api/fleet/runs/`)).toBe(0);
   });
 
-  it("with a machine but nothing sent, says how to send one", async () => {
-    lab({ "/api/fleet/machines": { body: [machineView()] } });
-    renderWithApp(<SentRuns />);
-    expect(await screen.findByText("Nothing sent to another machine yet")).toBeVisible();
+  it("with a machine but nothing sent, draws nothing: the section is absent when there are none", async () => {
+    const network = lab({ "/api/fleet/machines": { body: [machineView()] } });
+    const { container } = renderWithApp(<SentRuns />);
+    await waitFor(() => expect(count(network, "/api/fleet/runs")).toBe(1));
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 
-  it("says it is loading, and says when the list cannot be read", async () => {
+  it("draws nothing while loading, and says when the list cannot be read without breaking the Runs list", async () => {
     lab({ "/api/fleet/runs": () => new Promise<Route>(() => undefined) });
-    const { unmount } = renderWithApp(<SentRuns />);
-    expect(await screen.findByText("Loading runs sent to other machines…")).toBeVisible();
+    const { container, unmount } = renderWithApp(<SentRuns />);
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
     unmount();
-    lab({ "/api/fleet/runs": { status: 500, body: { error: { code: "unsafe_fleet_store", message: "The fleet folder is not safe.", hint: "Check it." } } } });
-    renderWithApp(<SentRuns />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("The fleet folder is not safe.");
-    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+    lab({ "/api/runs": { body: [compareRun(A)] },
+      "/api/fleet/runs": { status: 500, body: { error: { code: "unsafe_fleet_store", message: "The fleet folder is not safe.", hint: "Check it." } } } });
+    renderWithApp(<RunList />);
+    const section = await screen.findByRole("region", { name: "Sent to other machines" });
+    expect(await within(section).findByRole("alert")).toHaveTextContent("The fleet folder is not safe.");
+    expect(within(section).getByRole("button", { name: "Try again" })).toBeVisible();
+    expect(screen.getAllByRole("link", { name: new RegExp(A) }).length).toBeGreaterThan(0);
   });
 
   it("after a copy was forgotten, says so once on Runs, with focus on it", async () => {
