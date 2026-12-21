@@ -1,0 +1,485 @@
+{
+  "id": "e9e7264b163f",
+  "name": "Made before the fleet",
+  "source_dir": null,
+  "files": [
+    {
+      "path": "Document 0",
+      "chars": 46,
+      "source": 0,
+      "format": "text"
+    },
+    {
+      "path": "Document 1",
+      "chars": 43,
+      "source": 1,
+      "format": "text"
+    }
+  ],
+  "skipped": [],
+  "train_chars": 83,
+  "val_chars": 10,
+  "created_at": "2026-12-21T13:10:41+00:00",
+  "preview": "Alpha harbour. Caf\u00e9 and lanterns by the water.\n\nBeta boats. Water and sunlight on the quay.",
+  "sources": [
+    {
+      "type": "text",
+      "label": "Document 0",
+      "files": 1,
+      "chars": 46
+    },
+    {
+      "type": "text",
+      "label": "Document 1",
+      "files": 1,
+      "chars": 43
+    }
+  ],
+  "stats": {
+    "word_ranks": [
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        2
+      ],
+      [
+        3,
+        2
+      ],
+      [
+        4,
+        1
+      ],
+      [
+        5,
+        1
+      ],
+      [
+        6,
+        1
+      ],
+      [
+        7,
+        1
+      ],
+      [
+        8,
+        1
+      ],
+      [
+        9,
+        1
+      ],
+      [
+        10,
+        1
+      ],
+      [
+        11,
+        1
+      ],
+      [
+        12,
+        1
+      ],
+      [
+        13,
+        1
+      ]
+    ],
+    "line_lengths": {
+      "min": 43,
+      "max": 46,
+      "counts": [
+        1,
+        0,
+        0,
+        1
+      ]
+    },
+    "chars": 89,
+    "words": 16,
+    "lines": 2,
+    "top_chars": [
+      [
+        " ",
+        14
+      ],
+      [
+        "a",
+        11
+      ],
+      [
+        "t",
+        8
+      ],
+      [
+        "n",
+        6
+      ],
+      [
+        "e",
+        6
+      ],
+      [
+        "h",
+        5
+      ],
+      [
+        "r",
+        5
+      ],
+      [
+        ".",
+        4
+      ],
+      [
+        "l",
+        3
+      ],
+      [
+        "b",
+        3
+      ],
+      [
+        "o",
+        3
+      ],
+      [
+        "u",
+        3
+      ],
+      [
+        "s",
+        3
+      ],
+      [
+        "d",
+        2
+      ],
+      [
+        "y",
+        2
+      ],
+      [
+        "A",
+        1
+      ],
+      [
+        "p",
+        1
+      ],
+      [
+        "C",
+        1
+      ],
+      [
+        "f",
+        1
+      ],
+      [
+        "\u00e9",
+        1
+      ]
+    ],
+    "top_words": [
+      [
+        "and",
+        2
+      ],
+      [
+        "the",
+        2
+      ],
+      [
+        "water",
+        2
+      ],
+      [
+        "alpha",
+        1
+      ],
+      [
+        "harbour",
+        1
+      ],
+      [
+        "caf\u00e9",
+        1
+      ],
+      [
+        "lanterns",
+        1
+      ],
+      [
+        "by",
+        1
+      ],
+      [
+        "beta",
+        1
+      ],
+      [
+        "boats",
+        1
+      ],
+      [
+        "sunlight",
+        1
+      ],
+      [
+        "on",
+        1
+      ],
+      [
+        "quay",
+        1
+      ]
+    ],
+    "distinct_chars": 26,
+    "word_fragments": false,
+    "by_format": [
+      {
+        "format": "text",
+        "chars": 89,
+        "share": 1.0
+      }
+    ],
+    "by_source": [
+      {
+        "source": 0,
+        "chars": 46,
+        "share": 0.5168539325842697
+      },
+      {
+        "source": 1,
+        "chars": 43,
+        "share": 0.48314606741573035
+      }
+    ]
+  },
+  "status": "ready",
+  "error": null,
+  "format_version": 2,
+  "data_files": [
+    {
+      "path": "data/train-00000-of-00001.parquet",
+      "split": "train",
+      "rows": 2,
+      "bytes": 1798,
+      "sha256": "78642a862153fcaad65d8635425e32bf5b330dc5306d99f78578a9bc7d5025fb"
+    },
+    {
+      "path": "data/validation-00000-of-00001.parquet",
+      "split": "validation",
+      "rows": 2,
+      "bytes": 1719,
+      "sha256": "f0d0b2fba21d2509053febc5a1b998efe1134b33f872d65770d0e3769961676c"
+    }
+  ],
+  "splits": {
+    "train": {
+      "rows": 2,
+      "chars": 83,
+      "text_sha256": "9a2aa118ae38d192543016ef0ce0c22bc77355793db7f161c8b53c8e5dbd93d4"
+    },
+    "validation": {
+      "rows": 2,
+      "chars": 10,
+      "text_sha256": "9cb6700d83035d2e53956986a57a7901d51fedc21db3122f0c0a90d1575e012d"
+    }
+  },
+  "split_rule": {
+    "rule": "The last 10% of each document, by characters, is held back for validation.",
+    "validation_fraction": 0.1,
+    "unit": "document",
+    "seed": null
+  },
+  "cleaning": {
+    "steps": [
+      {
+        "name": "whitespace",
+        "label": "White space collapsed (indentation and tabs flattened too)",
+        "options": {},
+        "passages_in": 2,
+        "passages_out": 2,
+        "chars_in": 93,
+        "chars_out": 89,
+        "changed": 2,
+        "dropped": 0,
+        "examples": [
+          {
+            "before": "Alpha   harbour. Caf\u00e9 and lanterns by the water.",
+            "after": "Alpha harbour. Caf\u00e9 and lanterns by the water."
+          },
+          {
+            "before": "Beta   boats. Water and sunlight on the quay.",
+            "after": "Beta boats. Water and sunlight on the quay."
+          }
+        ]
+      }
+    ],
+    "passages_in": 2,
+    "passages_out": 2
+  },
+  "fingerprint": "bdaea8496d630c23e90d5fd74a726989c1879394d2d76855414d54da29de4f28",
+  "converted": null,
+  "private": false,
+  "processor": "python",
+  "processor_receipt": null,
+  "build_report": {
+    "version": 1,
+    "attempt_id": "3b0847928fa347a597bf9acb79d9857e",
+    "processor": "python",
+    "outcome": "ready",
+    "started_at": "2026-12-21T13:10:41.773223+00:00",
+    "ended_at": "2026-12-21T13:10:44.978125+00:00",
+    "wall_ms": 3204.836958,
+    "observed_ms": 3204.804666,
+    "cpu_ms": 453.486007,
+    "orchestration_cpu_ms": 14.658375,
+    "child_cpu_ms": 438.827632,
+    "peak_sampled_rss_bytes": 101269504,
+    "gpu": "not_used",
+    "minimum_sample_interval_ms": 250,
+    "samples_dropped": 0,
+    "stages": [
+      {
+        "stage": "sources",
+        "start_ms": 0.007125,
+        "end_ms": 0.689125
+      },
+      {
+        "stage": "read",
+        "start_ms": 0.689125,
+        "end_ms": 3204.688625
+      },
+      {
+        "stage": "publish",
+        "start_ms": 3204.688625,
+        "end_ms": 3204.804666
+      }
+    ],
+    "samples": [
+      {
+        "elapsed_ms": 0.007125,
+        "cpu_percent": 92.98245614035088,
+        "rss_bytes": null,
+        "process_count": 0
+      },
+      {
+        "elapsed_ms": 0.689125,
+        "cpu_percent": 100.01217008797654,
+        "rss_bytes": null,
+        "process_count": 0
+      },
+      {
+        "elapsed_ms": 9.06825,
+        "cpu_percent": 109.02738651112138,
+        "rss_bytes": 180224,
+        "process_count": 1
+      },
+      {
+        "elapsed_ms": 313.982,
+        "cpu_percent": 66.64449045016828,
+        "rss_bytes": 57245696,
+        "process_count": 1
+      },
+      {
+        "elapsed_ms": 620.824125,
+        "cpu_percent": 0.7088453060348217,
+        "rss_bytes": 57311232,
+        "process_count": 1
+      },
+      {
+        "elapsed_ms": 925.94675,
+        "cpu_percent": 1.1689959077928096,
+        "rss_bytes": 57344000,
+        "process_count": 1
+      },
+      {
+        "elapsed_ms": 1232.418625,
+        "cpu_percent": 0.376422469435409,
+        "rss_bytes": 57376768,
+        "process_count": 1
+      },
+      {
+        "elapsed_ms": 1536.69875,
+        "cpu_percent": 0.33057795017009406,
+        "rss_bytes": 57393152,
+        "process_count": 1
+      },
+      {
+        "elapsed_ms": 1841.469833,
+        "cpu_percent": 12.371207802546017,
+        "rss_bytes": 73482240,
+        "process_count": 1
+      },
+      {
+        "elapsed_ms": 2145.268666,
+        "cpu_percent": 30.994849805759454,
+        "rss_bytes": 83312640,
+        "process_count": 1
+      },
+      {
+        "elapsed_ms": 2451.64825,
+        "cpu_percent": 24.083994447880706,
+        "rss_bytes": 94765056,
+        "process_count": 1
+      },
+      {
+        "elapsed_ms": 2757.483,
+        "cpu_percent": 1.3694885882,
+        "rss_bytes": 95109120,
+        "process_count": 1
+      },
+      {
+        "elapsed_ms": 3062.98225,
+        "cpu_percent": 1.4412388901118416,
+        "rss_bytes": 95436800,
+        "process_count": 1
+      },
+      {
+        "elapsed_ms": 3201.886708,
+        "cpu_percent": 12.405935164442312,
+        "rss_bytes": 101269504,
+        "process_count": 1
+      },
+      {
+        "elapsed_ms": 3202.306333,
+        "cpu_percent": 99.67232648197796,
+        "rss_bytes": 101269504,
+        "process_count": 1
+      },
+      {
+        "elapsed_ms": 3204.688625,
+        "cpu_percent": 22.696965779174004,
+        "rss_bytes": null,
+        "process_count": 0
+      },
+      {
+        "elapsed_ms": 3204.804666,
+        "cpu_percent": 99.21062383123207,
+        "rss_bytes": null,
+        "process_count": 0
+      }
+    ],
+    "coverage": {
+      "cpu": "complete",
+      "memory": "sampled",
+      "children_started": 1,
+      "children_observed": 1,
+      "children_completed": 1,
+      "descendants_observed": 0,
+      "descendants_may_be_unobserved": false,
+      "download_worker_excluded": false
+    },
+    "output": {
+      "record_files": 2,
+      "record_bytes": 3517
+    }
+  }
+}

@@ -25,7 +25,7 @@ from conftest import TEST_HOSTS
 from fleet_signing import CONTROLLER, answer_is_signed, sign_request
 from modellab import access
 from modellab.app import create_app
-from modellab.datasets import builds, formats
+from modellab.datasets import builds, formats, received_mark
 from modellab.datasets.store import list_datasets, read_dataset, split_text_sha256
 from modellab.fleet import peer_receive
 from modellab.tokenisers import store as tokeniser_store
@@ -263,7 +263,8 @@ def test_export_then_receive_keeps_split_hashes(source, machine, tmp_path, layou
     assert hashes(machine, received_id) == (train, validation)
     info = read_dataset(machine.data_dir, received_id)
     assert info.private is False and info.name == "April notes"
-    assert info.received_from["controller"] == CONTROLLER and info.received_from["controller_name"] == "Laptop"
+    mark = received_mark.mark(machine.data_dir, received_id)
+    assert mark["controller"] == CONTROLLER and mark["controller_name"] == "Laptop"
     # The staging folder it was unpacked into is named nowhere in the dataset.
     assert str(machine.data_dir) not in json.dumps(info.sources)
     assert all(source_["imported_from"] == "An export received from Laptop" for source_ in info.sources
@@ -511,7 +512,7 @@ def test_names_are_cleaned(source, machine):
     received_id = upload(machine, announced, data).json()["dataset_id"]
     settled(machine, received_id)
     info = read_dataset(machine.data_dir, received_id)
-    assert info.name == "Notes" + "x" * 75 and info.received_from["controller_name"] == "Laptop"
+    assert info.name == "Notes" + "x" * 75 and received_mark.mark(machine.data_dir, received_id)["controller_name"] == "Laptop"
 
 
 def test_receiving_is_limited_in_number_at_once(machine):
@@ -959,3 +960,96 @@ def test_an_export_cannot_hold_more_text_than_its_text_members_could(machine):
     response = upload(machine, announced, data)
     assert (response.status_code, code(response)) == (413, "fleet_data_too_large"), response.text
     assert received(machine) == [] and staged(machine) == []
+
+
+# ---------------------------------------------------------------- the mark beside info.json
+
+
+def test_a_received_dataset_is_stored_in_the_ordinary_shape_with_its_mark_beside_it(source, machine):
+    """The mark is `received.json` in the dataset's folder, never a key of `info.json`, so
+    the source-locked GPT-2 preparation's comparison of `info.json` with `asdict(info)`
+    holds for a received dataset as for any other."""
+    from dataclasses import asdict
+
+    from test_dataset_record_shape import DATASET_INFO_KEYS
+
+    dataset_id = notes(source)["id"]
+    assert source.client.get(f"/api/datasets/{dataset_id}").json()["received_from"] is None
+    received_id = send(machine, exported(source, dataset_id), *hashes(source, dataset_id))
+    assert settled(machine, received_id)["status"] == "ready"
+    folder = machine.data_dir / "datasets" / received_id
+    stored = json.loads((folder / "info.json").read_text(encoding="utf-8"))
+    assert tuple(stored) == DATASET_INFO_KEYS
+    assert asdict(read_dataset(machine.data_dir, received_id)) == stored
+    mark = json.loads((folder / "received.json").read_text(encoding="utf-8"))
+    assert set(mark) == {"controller", "controller_name", "at", "train", "validation"}
+    assert mark["controller"] == CONTROLLER and (mark["train"], mark["validation"]) == hashes(source, dataset_id)
+    assert not (source.data_dir / "datasets" / dataset_id / "received.json").exists()
+
+
+def test_a_received_dataset_is_admitted_by_gpt2_preparation(source, machine):
+    """Admission (the source-locked check that refused every stored dataset while the mark
+    was a field of `DatasetInfo`) passes; what the preparation then does with an export's
+    documents is its own rule, the same for a dataset imported by hand."""
+    from modellab.fine_tuning import gpt2_preparation
+
+    dataset_id = notes(source)["id"]
+    received_id = send(machine, exported(source, dataset_id), *hashes(source, dataset_id))
+    assert settled(machine, received_id)["status"] == "ready"
+    info = read_dataset(machine.data_dir, received_id)
+    try:
+        with gpt2_preparation.stage_documents(machine.data_dir, received_id, info.fingerprint, False,
+                                              lambda: None) as receipt:
+            assert len(receipt.payload()["documents"]) == len(TEXTS)
+    except ValueError as error:
+        assert "changed during admission" not in str(error)
+        raise
+
+
+def test_an_export_of_a_received_dataset_does_not_carry_its_mark(source, machine):
+    """So a dataset imported from it, here or in another lab, is never marked as received."""
+    dataset_id = notes(source)["id"]
+    received_id = send(machine, exported(source, dataset_id), *hashes(source, dataset_id))
+    assert settled(machine, received_id)["status"] == "ready"
+    members = _members(exported(machine, received_id))
+    assert not any("received" in name for name in members)
+    # Its sources still say where its text came from ("An export received from Laptop"), as
+    # any import's provenance does; the control lab's identity, which the rules use, is not there.
+    assert not any(CONTROLLER.encode() in content for content in members.values())
+
+
+def test_a_received_mark_that_cannot_be_read_still_counts_as_received(source, machine):
+    """Fail closed: no control lab is taken for its sender and it cannot be retried; and
+    nothing a control lab asks deletes it on the strength of a mark that cannot be read."""
+    dataset_id = notes(source)["id"]
+    received_id = send(machine, exported(source, dataset_id), *hashes(source, dataset_id))
+    assert settled(machine, received_id)["status"] == "ready"
+    (machine.data_dir / "datasets" / received_id / "received.json").write_text("not json")
+    assert received_mark.state(machine.data_dir, received_id) == (True, None)
+    assert machine.client.get(f"/api/datasets/{received_id}").json()["received_from"] is None
+    assert status(machine, received_id).status_code == 404
+    assert read_dataset(machine.data_dir, received_id).status == "ready"
+    info = json.loads((machine.data_dir / "datasets" / received_id / "info.json").read_text(encoding="utf-8"))
+    info["status"] = "failed"
+    (machine.data_dir / "datasets" / received_id / "info.json").write_text(json.dumps(info), encoding="utf-8")
+    response = machine.client.post(f"/api/datasets/{received_id}/retry")
+    assert (response.status_code, code(response)) == (409, "dataset_not_retryable")
+    assert "control lab" in response.json()["error"]["message"]
+
+
+def test_a_received_from_key_in_info_json_gives_no_control_lab_any_right(source, machine):
+    """The person's own dataset with a `received_from` key put into its `info.json` (the
+    short-lived format, never deployed) is still the person's: the control lab it names
+    gets the same answer as for a dataset that does not exist, and asking deletes nothing
+    even though the hashes it names differ from the dataset's text."""
+    own = notes(machine)["id"]
+    path = machine.data_dir / "datasets" / own / "info.json"
+    planted = {"controller": CONTROLLER, "controller_name": "Planted", "at": "2026-12-21T10:00:00+00:00",
+               "train": "a" * 64, "validation": "b" * 64}
+    path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), "received_from": planted}),
+                    encoding="utf-8")
+    asked, missing = status(machine, own), status(machine, "0123456789ab")
+    assert (asked.status_code, asked.content) == (missing.status_code, missing.content) == (404, missing.content)
+    assert code(asked) == "fleet_dataset_unknown"
+    assert read_dataset(machine.data_dir, own).status == "ready"
+    assert machine.client.get(f"/api/datasets/{own}").json()["received_from"] is None

@@ -97,7 +97,7 @@ async function send(page: Page, id: string, width: number, { data }: { data: boo
   return new URL(page.url()).pathname;
 }
 
-test("a run is sent to a real second lab, followed to finished, stopped, forgotten, and its copy outlives the machine", async ({ page, request }) => {
+test("a run is sent to a real second lab, followed to finished, stopped, forgotten, and its copy outlives the machine", async ({ browser, page, request }) => {
   const short = await localRun(request, 30);
   const long = await localRun(request, 100_000);
   const machine = await startMachineLab();
@@ -127,6 +127,16 @@ test("a run is sent to a real second lab, followed to finished, stopped, forgott
     await expect(page.getByRole("heading", { name: "Loss" })).toBeVisible();
     await expect(page.getByText(/Reported by Second lab at/).first()).toBeVisible();
     await fits(page, 390);
+
+    // On the machine's own Datasets screen (its own browser context, so not counted as this
+    // lab's requests), the dataset it was sent says where it came from.
+    const there = await browser.newPage({ baseURL: machine.address });
+    try {
+      await there.goto("/datasets");
+      await expect(there.getByText(/^Received from \S/).first()).toBeVisible({ timeout: 20_000 });
+    } finally {
+      await there.close();
+    }
 
     // The long run: its data is already there, so only the run is sent.
     await page.setViewportSize({ width: 1440, height: 900 });

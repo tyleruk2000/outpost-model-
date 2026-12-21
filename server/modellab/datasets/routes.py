@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from pydantic import AfterValidator, BaseModel, Field, ValidationError, model_validator
 
 from modellab.config import REPO_ROOT
-from modellab.datasets import hub, notes_snapshots, one_format, outpost_mcp_routes, pages, pipeline, search, spark
+from modellab.datasets import hub, notes_snapshots, one_format, outpost_mcp_routes, pages, pipeline, received_mark, search, spark
 from modellab.datasets.builds import cancel_dataset, retry_dataset
 from modellab.datasets.cleaning import LABELS, CleaningStep
 from modellab.datasets.sources import MAX_BYTES, PUBLIC_TEXTS, Source
@@ -33,6 +33,12 @@ router.include_router(notes_snapshots.router)
 router.include_router(one_format.router)
 
 DEFAULT_SOURCE = REPO_ROOT.parent / "outpost" / "docs"
+
+
+def _shown(data_dir, info) -> dict:
+    """The dataset as the browser reads it: its stored record and `received_from`, the
+    mark of a dataset a control lab sent to this machine or None (`received_mark.py`)."""
+    return {**asdict(info), "received_from": received_mark.mark(data_dir, info.id)}
 
 
 def _dataset_name(name: str) -> str:
@@ -119,7 +125,7 @@ async def new_dataset(request: Request) -> dict:
                  any(source.type == "outpost_mcp" for source in parsed.sources or [])),
         processor=parsed.processor,
     )
-    return asdict(made)
+    return _shown(state.data_dir, made)
 
 
 @router.post("/api/uploads")
@@ -193,7 +199,7 @@ def public_texts() -> list[dict]:
 
 def _dataset_details(data_dir, info, *, documents=True):
     from modellab.datasets.linked import availability
-    result = asdict(info)
+    result = _shown(data_dir, info)
     if state := availability(data_dir, info, documents=documents):
         result["source_availability"] = state
     for source in result.get("sources", []):
@@ -210,14 +216,14 @@ def dataset(dataset_id: str, request: Request) -> dict:
 def cancel(dataset_id: str, request: Request) -> dict:
     """Stop making a dataset that is building; it becomes "failed" (cancelled)."""
     state = request.app.state
-    return asdict(cancel_dataset(state.data_dir, dataset_id, state.bus))
+    return _shown(state.data_dir, cancel_dataset(state.data_dir, dataset_id, state.bus))
 
 
 @router.post("/api/datasets/{dataset_id}/retry")
 def retry(dataset_id: str, request: Request) -> dict:
     """Make a failed, cancelled or interrupted dataset again, from what it was asked for."""
     state = request.app.state
-    return asdict(retry_dataset(state.data_dir, dataset_id, state.bus))
+    return _shown(state.data_dir, retry_dataset(state.data_dir, dataset_id, state.bus))
 
 
 class SearchPage(BaseModel):
@@ -276,13 +282,13 @@ def convert(dataset_id: str, request: Request) -> dict:
     "convert", then `dataset.converted` or `dataset.conversion_failed`)."""
     state = request.app.state
     info, in_background = convert_dataset(state.data_dir, dataset_id, state.bus)
-    return {**asdict(info), "converting": in_background}
+    return {**_shown(state.data_dir, info), "converting": in_background}
 
 
 @router.delete("/api/datasets/{dataset_id}/old-files")
 def old_files(dataset_id: str, request: Request) -> dict:
     """Remove the text files a converted dataset kept, once its records are checked."""
-    return asdict(remove_old_files(request.app.state.data_dir, dataset_id))
+    return _shown(request.app.state.data_dir, remove_old_files(request.app.state.data_dir, dataset_id))
 
 
 # ---------------------------------------------------------------- the Hugging Face Hub
