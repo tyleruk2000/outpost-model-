@@ -99,6 +99,10 @@ def main() -> None:
         port=port,
         timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS,
     )
+    if app.state.fleet is not None:
+        # After uvicorn has set up its loggers: no query of a machine API request is logged.
+        from modellab.fleet.peer_auth import install_access_log_filter
+        install_access_log_filter()
     try:
         with launch_runner(port, network) as runner:
             app.state.coding_runner = runner
