@@ -590,8 +590,8 @@
   },
   "guard_policy_revision": "ebb0c9bc9d481f147274c4f5cb6904a38bf63fd852becc4711b02b8d5c2fabe5",
   "independent_review": {
-    "path": null,
-    "sha256": null
+    "path": "docs/superpowers/handoff/2026-12-03-backlog-continuation/qwen-worker/stop-save-2026-12-21-independent-review.md",
+    "sha256": "bbe5ee867031ba444577926af11452102701f32369af12aa15d1bccc223adc01"
   },
   "inference_available": false,
   "origins": {
@@ -617,7 +617,7 @@
     "transformers": "4.57.6"
   },
   "runtime_revision": "f6b5c784a9d272b5e88ffc18568cee9a8bbf4e3b9b13a79496fe751dbacbd42e",
-  "scope": "authored 12-update same-device restart proof; not live admission or inference. Stop-save restarts measured 21 December 2026 on one Apple M2 Max, macOS 15.6.1, Python 3.13, torch 2.15.0, transformers 4.57.6, peft 0.18.1, CPU and MPS separately: a fresh child restored from each step Stop can save (2, 3, 5, 6, 7, 9, 10, 11) and from 4 and trained on to 12; every tensor of every later scheduled save equal bit for bit to an uninterrupted run that saved at every step, whose scheduled saves equal those of a run that saved only on the schedule. No cross-device, other machine, other version or inference claim.",
+  "scope": "authored 12-update same-device restart proof; not live admission or inference. Stop-save restarts measured 21 December 2026 on one Apple M2 Max, macOS 15.6.1, Python 3.13, torch 2.15.0, transformers 4.57.6, peft 0.18.1, CPU and MPS separately: a fresh child restored from each step Stop can save (2, 3, 5, 6, 7, 9, 10, 11) and from 4 and trained on to 12; every tensor of every later scheduled save equal bit for bit to an uninterrupted run that saved at every step, whose scheduled saves equal those of a run that saved only on the schedule. Not measured: equality across devices, another Mac, another macOS, Python or library version, other load (the Mac was shared; one-minute load average 3.3 to 14.5), or inference.",
   "source_revision": "b5306db374c04f0a83858bbf4618f57fa82e22a5f646764e8a63f8aa80d1d1cc",
   "version": "qwen-numerical-history-v1"
 }

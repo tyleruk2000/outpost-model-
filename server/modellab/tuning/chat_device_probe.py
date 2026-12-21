@@ -26,7 +26,7 @@ from . import chat_process as process
 from .chat_custody import construct_owned,cleanup_owned
 
 ROOT=Path(__file__).resolve().parents[3]
-HISTORY_SHA256='1f4e54e44ece56d8629ca430a8e23743c7e881e7834ac02f851676b3c7f78335'
+HISTORY_SHA256='44be950ab249a5c4cd4cb50e45562378b1bf9575c9c543597c3ab79680ac4a37'
 HISTORY_PATH='runtime/chat_tuning/numerical-history.json'
 PROBE_PATH='examples/standard_tools/chat_tuning_device/probe.py'
 LOCK_PATH='runtime/chat_tuning_device/source-hashes.json'

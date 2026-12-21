@@ -6,7 +6,7 @@ def test_history_is_bound_to_accepted_numerical_source():
     from modellab.tuning.chat_device_probe import verified_numerical_history
     cpu,revision=verified_numerical_history('cpu')
     mps,other=verified_numerical_history('mps')
-    assert revision==other=='1f4e54e44ece56d8629ca430a8e23743c7e881e7834ac02f851676b3c7f78335'
+    assert revision==other=='44be950ab249a5c4cd4cb50e45562378b1bf9575c9c543597c3ab79680ac4a37'
     assert cpu['source_revision']=='b5306db374c04f0a83858bbf4618f57fa82e22a5f646764e8a63f8aa80d1d1cc'
     assert [v['tensor_count'] for v in cpu['device_history']['checkpoints']]==[449,449]
     assert [v['tensor_count'] for v in mps['device_history']['checkpoints']]==[450,450]
