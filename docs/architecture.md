@@ -140,9 +140,18 @@ data/
 ├── access-token           owner-only token when network mode is enabled
 ├── fleet-key              owner-only fleet key, made at the first start with MODELLAB_FLEET_PEER=1
 ├── fleet-machine-id       this lab's fleet identity (a machine's, or a control lab's at its first add)
-├── fleet/                 a control lab's machines (folders 0700, made at its first add)
+├── fleet/                 the fleet's records (folders 0700); Delete lab data removes it, never the two files above
+│   │                      on a control lab:
 │   ├── machines/<identity>.json  name, address, pinned identity, short key id, last check and its time
-│   └── keys/<identity>.key       that machine's fleet key, owner-only (0600), never shown again
+│   ├── keys/<identity>.key       that machine's fleet key, owner-only (0600), never shown again
+│   ├── sends/<request id>.json   one send: what was shown and confirmed, the step reached, errors, resends
+│   ├── outbox/<request id>/dataset.zip  the export a send would upload; removed once accepted or ended
+│   ├── runs/<identity>/<run id>/ a remote run: record.json (what was sent), status.json (last report),
+│   │                             metrics.jsonl and hardware.jsonl (the copy as fetched, each row with its time)
+│   │                      on a machine:
+│   ├── incoming/          uploads being received, unpacked and built into datasets
+│   └── received/          <control lab>/runs/<run id>.json (who sent each run); requests/ and refused/
+│                          (each request id's outcome, so a repeat gives the same answer)
 ├── datasets/<id>/
 │   ├── info.json          the manifest: name, sources (with each address and fetch time), files
 │   │                      read and skipped, cleaning steps and their funnel, the record files with
@@ -246,6 +255,25 @@ only a verified lab-owned stage; the browser cannot choose a Git checkout or
 run staging commands. [Corpus lesson](embedding-lab.md)
 
 ## The API, in outline
+
+### A fleet of machines
+
+Two sides, in `server/modellab/fleet/`. A lab started with `MODELLAB_FLEET_PEER=1` is a
+machine: `peer_auth.FleetPeerMiddleware` checks every request under
+`/api/fleet/peer/v1/` (header syntax, protocol, key id, the HMAC-SHA256 signature over the
+headers and the body's hash, then time and nonce) before any body is read, and signs every
+answer after that. The operations are `hello`, `status`, `have` (`peer_routes.py`),
+receiving a dataset export and a tokeniser (`peer_data_routes.py`, `peer_receive.py`), and
+queuing, reading and stopping the runs a control lab sent (`peer_run_routes.py`,
+`received.py`); a sent run joins the machine's own queue through the same admission checks
+as the browser's. The control lab is any lab: its browser API under `/api/fleet/`
+(`controller_routes.py`) adds and checks machines (`machines.py`), previews and advances
+sends (`send.py`), follows, stops and copies remote runs (`remote_runs.py`) and compares
+them (`compare.py`). It connects to a machine only while answering a request from its own
+page, through `client.FleetClient` (address rules in `addresses.py`, at most 8 exchanges at
+once, 15 s each, 120 s for an upload), and reads every answer through `schemas.py`. No
+machine ever connects to a control lab. [A fleet of machines](concepts/a-fleet-of-machines.md)
+explains it with a measured example.
 
 ### Knowledge-base lab
 
