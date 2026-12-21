@@ -713,11 +713,12 @@ export function SendRun({ runId }: { runId: string }) {
   useEffect(() => { if (!open) previewing.current = false; }, [open]);
 
   return (
-    <section className="fleet-send" aria-labelledby={`${ids}-heading`}>
+    <section className="run-section fleet-send" aria-labelledby={`${ids}-heading`}>
       <h2 className="section__title" id={`${ids}-heading`}>Run on another machine</h2>
       <p>
         Send this run's settings to another computer running Model lab, added on <Link to="/machines">Machines</Link>, to train
-        the same run there with the same data, and follow it here. Its rows are copied back, so it can be compared with this one.
+        the same run there with the same data. Nothing is asked of a machine until you choose one and ask what would be sent.
+        While the sent run's page is open, this lab fetches its rows into a copy here.
       </p>
       <EarlierSends runId={runId} following={phase.at === "sending" ? phase.send.request_id : null}
         onContinue={send => { setOpen(true); setPhase({ at: "sending", send }); }} />

@@ -11,6 +11,7 @@
  */
 
 import type { RunEvalRow, RunStepRow } from "../../api/types";
+import { formatCount } from "../../components/format";
 import { mergeRows } from "../runs/metrics";
 import { shown } from "./MachineCard";
 
@@ -86,4 +87,14 @@ export function stepRows(rows: readonly unknown[], runId: string): RunStepRow[] 
 /** The evaluations among `rows`, checked, in step order. */
 export function evalRows(rows: readonly unknown[], runId: string): RunEvalRow[] {
   return inOrder(rows.map(row => evalRow(row, runId)));
+}
+
+/** A step and total as reported, in words; null counts are said plainly. */
+export function stepText(step: unknown, total: unknown): string {
+  const done = reportedCount(step);
+  const of = reportedCount(total);
+  if (step === null || step === undefined) return "No step reported yet";
+  if (done === null) return "Reported a step this lab cannot show (not a whole number from 0)";
+  if (total === null || total === undefined) return `step ${formatCount(done)}`;
+  return of === null ? `step ${formatCount(done)} of a total this lab cannot show` : `step ${formatCount(done)} of ${formatCount(of)}`;
 }

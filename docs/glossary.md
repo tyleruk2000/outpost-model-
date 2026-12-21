@@ -3094,8 +3094,10 @@ The lab you use to add other labs as machines and check them, on its Machines sc
 keeps each machine's address, pinned identity and fleet key in its own data folder, and
 it asks a machine anything only while answering its own page: when you add the machine,
 when you open Machines (then every 10 seconds while that screen is in view) and when you
-press its Check. Nothing is asked while the page is hidden or closed. This version cannot
-send runs to a machine.
+press its Check, and while a send or the copy of a remote run is open (then every 2
+seconds while it is in view). Nothing is asked while the page is hidden or closed. It can
+send a GPT run's settings, with its dataset and tokeniser when the machine lacks them, for
+the machine to train, and keeps a copy of each run's rows as fetched.
 
 ### Fleet (fleet of machines)
 
@@ -3164,6 +3166,23 @@ Sending a recorded message again to make it act a second time. A fleet request c
 the time and a nonce under its signature: a machine refuses a time more than 300 seconds
 from its own clock and a nonce it has already accepted in the last 660 seconds since it
 last started.
+
+### Remote run
+
+A run a control lab sent to a machine, which trains there in that machine's lab. The
+control lab keeps a record of what it sent and a copy of the run's rows as fetched; the
+run itself, with its weights and saves, stays on the machine. Its page is
+`/machines/<machine>/runs/<run>`, and the Runs screen lists it under "Sent to other
+machines". Its status, step and figures are what the machine reported.
+
+### Copy as fetched
+
+The rows of a remote run that the control lab fetched from the machine, each kept with the
+time it was fetched, in `fleet/runs/<machine>/<run>/` in the control lab's data folder.
+It is what the remote run's page draws, and it stays readable when the machine is off.
+If the machine's rows stop matching it (the run was carried on there), it is fetched
+again from the start. It has a cap; a full copy keeps what it has, and the run's full
+record stays on the machine. Forgetting the copy does not stop the run on the machine.
 
 ### Clock difference
 

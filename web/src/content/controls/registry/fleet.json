@@ -239,6 +239,46 @@
    "undo": "Cancel drops the new list.",
    "connectsOut": "Yes: the machine's address, for hello and have.",
    "source": "web/src/features/fleet/SendRun.tsx LookAgain; server/modellab/fleet/send.py preview"
+  },
+  "fleet.remote.fetch": {
+   "kind": "action",
+   "label": "Fetch the latest now",
+   "does": "Asks the machine once for the run's state and any rows newer than the copy, and adds them to the copy here. While the run is unsettled this page also asks every 2 seconds, and only while it is open and in view.",
+   "undo": "Nothing to undo: rows fetched stay in the copy until you forget it.",
+   "connectsOut": "Yes: the run's machine, one signed request for the state and one for each page of new rows.",
+   "source": "web/src/features/fleet/RemoteRun.tsx RemoteRun; server/modellab/fleet/remote_runs.py follow"
+  },
+  "fleet.remote.stop_ask": {
+   "kind": "action",
+   "label": "Stop",
+   "does": "Asks whether to stop the run on its machine. Nothing is sent until you confirm.",
+   "undo": "Keep it running closes the question.",
+   "connectsOut": false,
+   "source": "web/src/features/fleet/RemoteRun.tsx StopRun"
+  },
+  "fleet.remote.stop": {
+   "kind": "action",
+   "label": "Stop the run there",
+   "does": "Asks the machine to stop the run with its own Stop: a running run ends after the update it is on and saves a checkpoint unless that step is saved; a queued run leaves the queue. The page then says what the machine answered, or that it could not be reached.",
+   "undo": "Not from this lab: a copy cannot continue a run. The run's own lab can continue it from its checkpoint.",
+   "connectsOut": "Yes: the run's machine, one signed request.",
+   "source": "web/src/features/fleet/RemoteRun.tsx StopRun; server/modellab/fleet/remote_runs.py stop; server/modellab/fleet/peer_run_routes.py stop"
+  },
+  "fleet.remote.forget_ask": {
+   "kind": "action",
+   "label": "Forget this copy",
+   "does": "Lists what forgetting the copy would delete here: the record of the send and the rows fetched. Nothing is deleted yet.",
+   "undo": "Cancel closes the list.",
+   "connectsOut": false,
+   "source": "web/src/features/fleet/RemoteRun.tsx RemoteRun; server/modellab/deletion_fleet_kinds.py _remote_listing, _remote_lock"
+  },
+  "fleet.remote.forget": {
+   "kind": "action",
+   "label": "Forget the copy",
+   "does": "Deletes this lab's copy of the run as listed. The run on the machine is not stopped and nothing there changes.",
+   "undo": "Not undone. The run's own record stays on its machine.",
+   "connectsOut": false,
+   "source": "web/src/features/fleet/RemoteRun.tsx RemoteRun; server/modellab/deletion_fleet_kinds.py _remote_listing, _remote_lock"
   }
  }
 }
