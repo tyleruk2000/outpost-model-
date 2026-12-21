@@ -62,6 +62,7 @@ type Fields = Record<string, unknown>;
 const object = (value: unknown): Fields | null => typeof value === "object" && value !== null && !Array.isArray(value) ? value as Fields : null;
 const finite = (value: unknown): number | null => typeof value === "number" && Number.isFinite(value) ? value : null;
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const rows = (count: number, noun: string) => `${formatCount(count)} ${noun}${count === 1 ? "" : "s"}`;
 
 /** The state an error stands for: a machine's refusal of this run is its own code. */
 function stateCode(error: Fields | null): string | null {
@@ -396,9 +397,9 @@ export function RemoteRun() {
       <section className="fleet-remote" aria-labelledby="fleet-remote-copy">
         <h2 className="section__title" id="fleet-remote-copy">The <GlossaryTerm term="Copy as fetched">copy as fetched</GlossaryTerm></h2>
         <p>
-          {formatCount(reportedCount(copyFacts.metrics_rows) ?? 0)} rows of training steps and evaluations and{" "}
-          {formatCount(reportedCount(copyFacts.hardware_rows) ?? 0)} hardware rows, {formatBytes(reportedCount(copyFacts.bytes) ?? 0)}, each kept with
-          the time this lab fetched it, so a comparison still works when {machineName} is off.
+          {rows(reportedCount(copyFacts.metrics_rows) ?? 0, "row")} of training steps and evaluations and{" "}
+          {rows(reportedCount(copyFacts.hardware_rows) ?? 0, "hardware row")}, {formatBytes(reportedCount(copyFacts.bytes) ?? 0)}, each kept with
+          the time this lab fetched it, so this page still shows them when {machineName} is off.
         </p>
         {copyFacts.full === true ? <p className="note">The copy is full; the run's full record stays on {machineName}.</p> : null}
         {diverged !== null ? (

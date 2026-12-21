@@ -308,8 +308,22 @@
    list of runs sent (SentRuns.tsx). Every name, path and setting a machine or a dataset
    gave can be long: everything wraps, nothing scrolls sideways. */
 
+/* The copy's sections hold the run's loss chart, which lays out its own header:
+   only their text wraps anywhere. */
+.fleet-remote {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  max-inline-size: var(--content-max);
+}
+
+.fleet-remote > p,
+.fleet-remote > h2,
+.fleet-remote > .fleet-card__facts {
+  overflow-wrap: anywhere;
+}
+
 .fleet-send,
-.fleet-remote,
 .fleet-send__panel,
 .fleet-send__preview,
 .fleet-send__progress,
