@@ -105,6 +105,8 @@ Read only by the test suites and the Playwright browser tests, never by the runn
 | `MODELLAB_SCREENSHOTS_DIR` | Saves the Follow browser test's screenshots into this folder. | `e2e/follow-example.spec.ts`, `e2e/model-chat-handoff.spec.ts`, `e2e/tiny-laboratory.spec.ts` |
 | `MODELLAB_SPARK_UI_SCREENSHOTS` | `1` saves the Spark browser test's screenshots. | `e2e/dataset-spark.spec.ts` |
 | `MODELLAB_TEST_BUSY_DIR` | A folder a test's child process waits on, to hold a tokeniser build busy. | `server/tests/bpe_children.py`, `server/tests/test_tokenisers_bpe.py` |
+| `MODELLAB_TEST_CLIPSEG_DIR` | The lab's downloaded CLIPSeg folder, for the Hub lesson's real-model tests (skipped without it). | `examples/hub_models/tests/test_reproduce.py`, `examples/hub_models/tests/test_segment.py` |
+| `MODELLAB_TEST_CLIPSEG_PICTURE` | The Hub lesson's example picture, for the same real-model tests. | `examples/hub_models/tests/test_reproduce.py`, `examples/hub_models/tests/test_segment.py` |
 | `MODELLAB_TEST_CODING_CONTAINER` | `1` runs the coding runner's container tests. | `server/tests/test_coding_laboratory.py`, `server/tests/test_coding_runner_launcher.py` |
 | `MODELLAB_TEST_QWEN_BUNDLE` | A verified local Qwen3-0.6B bundle for the tests that need one. | `examples/standard_tools/tests/test_chat_notes.py`, `examples/standard_tools/tests/test_chat_tuning.py`, `examples/standard_tools/tests/test_chat_tuning_evaluation.py` |
 | `MODELLAB_TEST_QWEN_TRAIN` | `1` runs the own-example Qwen tests on the real model: training, and the whole path from authoring to checked GGUF files (needs MODELLAB_TEST_QWEN_BUNDLE; the second also the built llama.cpp checkout). | `server/tests/prerequisites.py`, `server/tests/test_qwen_examples_end_to_end_real.py` |
