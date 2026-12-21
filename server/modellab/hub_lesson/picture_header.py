@@ -2,9 +2,10 @@
 
 The lab's server has no Pillow, so before a person's picture is written anywhere this
 small parser reads only its header: a PNG's `IHDR` chunk (checked against its CRC) or the
-first JPEG frame header (`SOF0` to `SOF15`, except the `DHT`, `JPG` and `DAC` markers,
-which share those numbers but are not frames). Anything else, a header cut short, a JPEG
-scan before any frame header or a frame with no height is refused as unreadable. The
+JPEG's frame header (`SOF0` to `SOF15`, except the `DHT`, `JPG` and `DAC` markers, which
+share those numbers but are not frames), read up to the start of the scan. Anything else,
+a header cut short, a JPEG scan before any frame header, a second frame header, no scan
+or a frame with no height is refused as unreadable. The
 model process checks again with Pillow before it decodes a pixel (`clipseg_segment.open_picture`).
 """
 
@@ -49,6 +50,7 @@ def _png(data: bytes) -> tuple[PictureKind, int, int]:
 
 def _jpeg(data: bytes) -> tuple[PictureKind, int, int]:
     position = 2
+    size: tuple[int, int] | None = None
     while True:
         # A marker is 0xFF, any number of 0xFF fill bytes, then its code.
         if position >= len(data) or data[position] != 0xFF:
@@ -61,6 +63,8 @@ def _jpeg(data: bytes) -> tuple[PictureKind, int, int]:
         position += 1
         if code in _STANDALONE:
             continue
+        if code == _START_OF_SCAN and size is not None:
+            return "jpeg", *size  # the pixels start after exactly one frame header
         if code in (0x00, _START_OF_SCAN, _END_OF_IMAGE, 0xD8):
             raise unreadable()  # pixels, or the end, before any frame header
         if position + 2 > len(data):
@@ -69,12 +73,13 @@ def _jpeg(data: bytes) -> tuple[PictureKind, int, int]:
         if length < 2 or position + length > len(data):
             raise unreadable()
         if code in _FRAMES:
-            if length < 8:
+            # A second frame header is refused: Pillow takes the last one before the scan.
+            if length < 8 or size is not None:
                 raise unreadable()
             height, width = struct.unpack(">HH", data[position + 3:position + 7])
             if width == 0 or height == 0:
                 raise unreadable()
-            return "jpeg", width, height
+            size = (width, height)
         position += length
 
 

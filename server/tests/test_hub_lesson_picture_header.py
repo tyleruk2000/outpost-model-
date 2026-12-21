@@ -20,10 +20,10 @@ def segment(code: int, payload: bytes) -> bytes:
     return bytes([0xFF, code]) + struct.pack(">H", len(payload) + 2) + payload
 
 
-def jpeg(width: int, height: int, *, frame: int = 0xC0, before: bytes = b"") -> bytes:
+def jpeg(width: int, height: int, *, frame: int = 0xC0, before: bytes = b"", after: bytes = b"") -> bytes:
     exif = segment(0xE1, b"Exif\0\0" + b"\x11" * 300)
     sof = segment(frame, struct.pack(">BHHB", 8, height, width, 3) + b"\x01\x22\x00" * 3)
-    return b"\xff\xd8" + before + exif + sof + segment(0xDA, b"\0" * 10) + b"\xff\xd9"
+    return b"\xff\xd8" + before + exif + sof + after + segment(0xDA, b"\0" * 10) + b"\xff\xd9"
 
 
 def refused(data: bytes) -> None:
@@ -69,3 +69,16 @@ def test_a_jpeg_scan_before_any_frame_or_a_frame_with_no_height_is_refused():
     refused(jpeg(640, 0))
     refused(b"\xff\xd8\xff\xd9")
     refused(b"\xff\xd8\x00\x00")
+
+
+def test_a_jpeg_with_a_second_frame_header_or_no_scan_is_refused():
+    """The design refuses more than one frame header: Pillow takes the last one before the
+    scan, so a small first frame could otherwise hide a large second one from this check."""
+    second = segment(0xC0, struct.pack(">BHHB", 8, 9000, 9000, 3) + b"\x01\x22\x00" * 3)
+    refused(jpeg(10, 10, after=second))
+    refused(jpeg(10, 10, after=segment(0xC2, struct.pack(">BHHB", 8, 10, 10, 3) + b"\x01\x22\x00" * 3)))
+    no_scan = jpeg(640, 480)
+    refused(no_scan[:no_scan.index(b"\xff\xda")])
+    # a DHT or quantisation table after the frame header is not a second frame
+    assert picture_header(jpeg(10, 20, after=segment(0xC4, b"\0" * 20) + segment(0xDB, b"\0" * 65))) == (
+        "jpeg", 10, 20)
