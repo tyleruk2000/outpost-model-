@@ -193,6 +193,21 @@ def test_a_revision_the_hub_no_longer_answers_for_is_not_reachable(lab, hub):
     assert models[SAM3]["reachable"] is True
 
 
+def test_what_the_hub_says_reaches_the_page_only_as_short_plain_values(lab, hub):
+    """A reply the lab does not control: a fact's value is passed on only as a short plain
+    value (text of at most 200 characters, a number, true or false), and `main` only as a
+    40-digit revision; anything else reads as not given."""
+    hub.replies[pinned_path(SAM3)] = (200, reply(pinned_path(SAM3), gated={"x": ["y"] * 50},
+                                                  pipeline_tag="<script>" + "a" * 500, library_name=7))
+    hub.replies[main_path(SAM3)] = (200, reply(main_path(SAM3), sha="not a revision <b>"))
+    model = lab.client.post("/api/hub-lesson/check", headers=PAGE).json()["models"][SAM3]
+    facts = {f["name"]: f for f in model["facts"]}
+    assert facts["Gated"]["now"] is None and facts["Gated"]["same"] is False
+    assert facts["Task tag"]["now"] is None and facts["Task tag"]["same"] is False
+    assert facts["Library"]["now"] == 7 and facts["Library"]["same"] is False
+    assert model["main_revision"] is None
+
+
 def _closed_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))

@@ -19,6 +19,7 @@ and the recorded facts still stand.
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, datetime
 from typing import Any
 
@@ -97,7 +98,20 @@ def _licence_tag(reply: dict[str, Any]) -> str | None:
     return found[0] if len(found) == 1 else None
 
 
+LONGEST_VALUE = 200  # characters of one value from the Hub passed on to the page
+_REVISION = re.compile(r"[0-9a-f]{40}")
+
+
+def _plain(value: Any) -> str | int | float | bool | None:
+    """A value from the Hub's reply as the page may show it: short text, a number, true
+    or false. Anything else (an object, a list, a long text) reads as not given."""
+    if isinstance(value, (bool, int, float)) or (isinstance(value, str) and len(value) <= LONGEST_VALUE):
+        return value
+    return None
+
+
 def _fact(name: str, recorded: Any, now: Any) -> dict[str, Any]:
+    now = _plain(now)
     return {"name": name, "recorded": recorded, "now": now, "same": now == recorded and now is not None}
 
 
@@ -139,7 +153,8 @@ def check_model(facts: ModelFacts) -> dict[str, Any]:
         pinned = _get(revision_url(facts.repository, facts.revision))
     except _Answered:
         pinned, reachable = None, False
-    main_revision = main.get("sha") if main is not None and isinstance(main.get("sha"), str) else None
+    sha = main.get("sha") if main is not None else None
+    main_revision = sha if isinstance(sha, str) and _REVISION.fullmatch(sha) else None
     return {"reachable": reachable, "facts": compare(facts, pinned), "main_revision": main_revision}
 
 
