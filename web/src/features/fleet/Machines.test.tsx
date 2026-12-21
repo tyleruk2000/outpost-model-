@@ -51,12 +51,13 @@ describe("Machines: loading, error and empty", () => {
     expect(await screen.findByRole("heading", { name: "No machines yet" })).toBeVisible();
   });
 
-  it("a record of machines the lab cannot open safely says to run chmod go-w on the data folder", async () => {
+  it("a record of machines the lab cannot open safely says to run chmod go-w on the data folder and its fleet folder", async () => {
     lab({ [LIST]: { status: 409, body: { error: { code: "unsafe_fleet_store", message: "server words", hint: "server hint" } } } });
     renderWithApp(<Machines />);
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("could not safely open its record of machines");
-    expect(within(alert).getByText("chmod go-w '/Users/me/lab data'")).toBeVisible();
+    // The data folder alone is not enough: the fleet folder and those in it are checked too.
+    expect(within(alert).getByText("chmod go-w '/Users/me/lab data' && chmod -R go-w '/Users/me/lab data/fleet'")).toBeVisible();
   });
 
   it("with no machine, teaches what a fleet is for, shows the diagram and the exact command, and offers Add a machine", async () => {

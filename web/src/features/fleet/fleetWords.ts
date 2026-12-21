@@ -239,8 +239,9 @@ export function stateWords(code: string, fields: Fields = {}, options: {
     case "unsafe_fleet_store":
       return { title: "Record not safe", tone: "danger",
         what: "The lab could not safely open its record of machines (the fleet folder in its data folder).",
-        next: "The data folder, its fleet folder and the folders in it must be folders you own that other users cannot write to. On the lab's computer, run this on the data folder, then try again. If a key file in fleet/keys was changed, remove that machine and add it again.",
-        command: `chmod go-w ${dataDir ? quoted(dataDir) : "<the lab's data folder>"}` };
+        next: "The data folder, its fleet folder and the folders and files in it must be yours, and other users must not be able to write to them. On the lab's computer, run this, then try again. If a key file in fleet/keys was changed, remove that machine and add it again.",
+        command: dataDir ? `chmod go-w ${quoted(dataDir)} && chmod -R go-w ${quoted(`${dataDir}/fleet`)}`
+          : "chmod go-w <the lab's data folder> && chmod -R go-w <the lab's data folder>/fleet" };
     default: {
       const words = options.serverWords;
       return { title: "Could not check", tone: "warn", what: words?.message ?? "Something went wrong.", next: words?.hint ?? "Try again." };
