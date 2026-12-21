@@ -101,6 +101,10 @@ describe("Send from a run: the consent screen", () => {
       expect(text.toLowerCase()).toContain(part.toLowerCase());
     }
     expect(within(preview).getByRole("link", { name: "SSH tunnel" })).toBeVisible();
+    // A size under a kilobyte is said once; a larger one is rounded, then given exactly.
+    expect(within(preview).getByRole("heading", { name: `The run “Run ${LOCAL_RUN}” and every setting (512 bytes)` })).toBeVisible();
+    expect(text).not.toContain("bytes (512 bytes)");
+    expect(text).toContain("2.0 kB (2,048 bytes)");
     // Focus goes to what is listed, never to the button that sends.
     expect(heading).toHaveFocus();
     expect(screen.getByRole("button", { name: /^Send/ })).not.toHaveFocus();
