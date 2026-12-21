@@ -235,3 +235,10 @@ def test_a_record_or_key_not_as_made_never_reaches_a_client(lab, fake, tmp_path,
     answer = lab.client.get(f"/api/fleet/machines/{MACHINE}/check", headers=PAGE)
     assert answer.json()["error"]["code"] == "unsafe_fleet_store"
     assert len(fake.requests) == 1
+
+
+def test_the_unsafe_store_hint_gives_the_command_that_works():
+    """Fleet decision 4: `chmod go-w` on the data folder alone leaves a group-writable
+    `fleet` folder refused; the screen (`fleetWords.ts`) and the hint name both commands."""
+    hint = machines.unsafe_store().hint
+    assert "chmod go-w <data folder> && chmod -R go-w <data folder>/fleet" in hint
