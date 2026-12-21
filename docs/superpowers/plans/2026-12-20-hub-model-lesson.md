@@ -269,3 +269,15 @@ Task 4, built 21 December 2026:
 - `test_pixels_between_one_and_two_limits_refused` uses 5,000 × 5,000 as the plan says; at Pillow's default limit that picture is not in the warning band, so `test_pillow_warning_band_is_an_error` lowers `Image.MAX_IMAGE_PIXELS` to check the warning is made an error.
 - `reproduce.json` is `{"directory", "phrases", "threshold", "commands"}`; the test runs the three commands joined with `&&` from the repository's root with `UV_OFFLINE=1`.
 - `MODELLAB_TEST_CLIPSEG_DIR` and `MODELLAB_TEST_CLIPSEG_PICTURE` are registered in `scripts/environment_variables.py` (and `docs/environment-variables.md`), which the drift test requires.
+
+Task 7, built 21 December 2026:
+
+- The card's own text needs a route no task listed: the card step asks `GET /api/hub-lesson/card` → `{"text": <README.md as UTF-8>}` only when `model_files == "ready"`, and shows its error state otherwise. Task 2, which owns the published folder, adds it (read `README.md` after the same stat check as the status; 409 `hub_model_files_changed` on a difference) and its path to `web/src/features/guides/guideApiPaths.json`.
+- Progress and failure details come from Downloads (`GET /api/downloads`, read only while a state is `downloading` or `failed`, then kept current from `download.updated` events). The card step finds the lesson's entries by `purpose.kind == "hub-lesson"` and tells the model's from the picture's by `purpose.key`: a key that is one of CLIPSeg's 8 file names is the model's, any other is the picture's. Task 2 must key them so. Pause and Cancel are Downloads' own, linked from the step.
+- "Download turned off" is shown where the status says `sandbox: false` (no `/usr/bin/sandbox-exec`: Linux, the Docker image), as Chat-model fine-tuning turns its download off on a computer that cannot run it; both the model and the picture buttons are then absent, with the reason. On Linux the step still shows "Not downloaded" and the size.
+- Not enough disk is the download route's `disk_low` refusal (Downloads' `check_room`, which names the free space and the size), shown after the press, so opening the page still reads only `GET /api/hub-lesson`; the free space is not shown before the press.
+- "Remove and download again" for a changed file links to Storage, which removes the folder (task 2 registers it); no remove route is called from the card step.
+- `/hub-model/code`, `/run` and `/yourself` show "This step is not built yet" inside `StepFrame` until tasks 8 and 9 replace `NotBuilt` in `HubLesson.tsx`'s `stepContent`.
+- The controls registry entries (`web/src/content/controls/hubLesson.ts`) name `web/src/features/hubLesson/queries.ts` and `downloads/service.py` as their source, because task 2's and task 3's modules did not exist yet; those tasks point them at `assets.py` and `hub_check.py`.
+- Glossary: task 7 added "Model card" and "Gated model" (and pointed "Gated dataset" to it); task 10 adds the spec's other entries.
+- `/api/hub-lesson` was missing from `guideApiPaths.json` (task 1's route); task 7 added it.

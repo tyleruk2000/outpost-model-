@@ -672,7 +672,16 @@ saved file that holds everything needed to carry training on. See
 
 A dataset on the Hugging Face Hub whose owners ask each person to accept their terms
 and sign in before reading it. Fetching one needs the person's own access token, which
-the lab does not use yet, so it only links to the dataset's page.
+the lab does not use yet, so it only links to the dataset's page. A model can be gated
+in the same way: see [Gated model](#gated-model).
+
+### Gated model
+
+A model on the Hugging Face Hub whose files open only to a person who signs in and
+agrees to its owners' conditions; with manual gating the owners then approve each
+request by hand. SAM 3 (`facebook/sam3`) is gated by hand, so the lesson Use a model
+from the Hub explains its code without running it and runs CLIPSeg, which is not gated.
+The lab handles no Hub access token.
 
 ### GELU
 
@@ -983,6 +992,16 @@ Open-source tools for recording experiments, evaluating models and managing mode
 ### Misroute
 
 In a routing workflow, sending an input to a handler that cannot answer it. The handler does not see the facts it needs, so the answer is wrong or says it cannot know. The lab's Workflows tab has a task written to provoke one. See [agentic workflows](concepts/agentic-workflows.md).
+
+### Model card
+
+The description that opens a model's page on the Hugging Face Hub: the file `README.md`
+in the model's repository, written in Markdown with a block of metadata at its top
+(licence, task, library) that the Hub shows as tags below the model's name. Some cards
+explain the model and show example code; others, such as CLIPSeg's, are short and point
+to the library's documentation. Source: Hugging Face Hub documentation, Model Cards
+(https://huggingface.co/docs/hub/model-cards, read 21 December 2026): "You can find a
+model card as the `README.md` file in any model repo."
 
 ### Model digest
 

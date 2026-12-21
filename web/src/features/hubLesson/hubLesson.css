@@ -1,0 +1,340 @@
+/* Use a model from the Hub (`/hub-model`): the step list beside one step at a time. */
+
+.hub-lesson {
+  display: grid;
+  grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.hub-lesson__body,
+.hub-first,
+.hub-card-step,
+.hub-kinds,
+.hub-step,
+.hub-purpose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+:is(.hub-lesson__body, .hub-first, .hub-card-step, .hub-kinds, .hub-step, .hub-purpose, .hub-panel) > * {
+  min-inline-size: 0;
+}
+
+.hub-purpose {
+  margin-block-end: var(--space-5);
+}
+
+.hub-prose,
+.hub-panel p {
+  margin: 0;
+  max-inline-size: var(--measure);
+  overflow-wrap: anywhere;
+}
+
+.hub-purpose .hub-prose {
+  font-size: var(--text-lg);
+}
+
+.hub-first p {
+  margin: 0;
+}
+
+.hub-quiet {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+/* The step list: Panel index style (DESIGN.md), a sticky rail beside the step. */
+
+.hub-steps {
+  position: sticky;
+  inset-block-start: calc(var(--header-height) + var(--space-3));
+  min-inline-size: 0;
+}
+
+.hub-steps__toggle {
+  display: none;
+}
+
+.hub-steps__caption {
+  margin: 0 0 var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.hub-steps__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hub-steps__link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0);
+  padding: var(--space-2) var(--space-3);
+  border: var(--line-width) solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--ink-1);
+  text-decoration: none;
+}
+
+.hub-steps__link:hover {
+  background: var(--surface-hover);
+}
+
+.hub-steps__link:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* The step shown: the button's on state (DESIGN.md, Buttons). */
+.hub-steps__link--here,
+.hub-steps__link--here:hover {
+  border-color: var(--accent);
+  background: var(--surface-selected);
+  color: var(--accent-ink);
+}
+
+.hub-steps__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-weight: var(--weight-medium);
+}
+
+.hub-steps__link--here .hub-steps__title {
+  font-weight: var(--weight-bold);
+}
+
+.hub-steps__number {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.hub-steps__link--here .hub-steps__number {
+  color: inherit;
+}
+
+.hub-steps__line {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.hub-steps__chevron {
+  color: var(--ink-2);
+}
+
+/* One step. */
+
+.hub-step__position {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.hub-step__title {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.hub-step__title:focus {
+  outline: none;
+}
+
+.hub-step__title:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.hub-step__neighbours {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block-start: var(--space-4);
+  border-block-start: var(--line-width) solid var(--line-1);
+  font-size: var(--text-sm);
+}
+
+.hub-step__next {
+  margin-inline-start: auto;
+}
+
+/* Sections of a step. */
+
+.hub-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--surface-panel);
+  border: var(--line-width) solid var(--line-2);
+  border-radius: var(--radius-md);
+}
+
+.hub-panel :is(h3, h4) {
+  margin: 0;
+}
+
+.hub-panel h3 {
+  font-size: var(--text-lg);
+}
+
+.hub-panel h4 {
+  font-size: var(--text-md);
+}
+
+.hub-state {
+  font-weight: var(--weight-bold);
+}
+
+.hub-state--ready {
+  color: var(--status-ok-ink);
+}
+
+.hub-state--problem {
+  color: var(--status-danger-ink);
+}
+
+.hub-off {
+  padding: var(--space-3) var(--space-4);
+  background: var(--status-info-wash);
+  border: var(--line-width) solid var(--status-info);
+  border-radius: var(--radius-md);
+}
+
+.hub-refusal-title {
+  color: var(--status-danger-ink);
+}
+
+.hub-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.hub-progress progress {
+  inline-size: min(100%, 20rem);
+  accent-color: var(--accent);
+}
+
+.hub-address {
+  overflow-wrap: anywhere;
+}
+
+.hub-card {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.hub-card__text {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-md);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Wide enough that no word breaks; on a phone the table scrolls sideways in its box. */
+.hub-facts {
+  min-inline-size: 54rem;
+}
+
+.hub-kinds__table {
+  min-inline-size: 50rem;
+}
+
+.hub-facts caption,
+.hub-kinds__table caption {
+  text-align: start;
+}
+
+.hub-facts th[scope="row"] {
+  white-space: nowrap;
+}
+
+.hub-facts td,
+.hub-kinds__table td {
+  vertical-align: top;
+}
+
+.hub-facts__where,
+.hub-facts__why {
+  min-inline-size: 12rem;
+  color: var(--ink-2);
+}
+
+.hub-facts code,
+.hub-kinds__table code {
+  overflow-wrap: normal;
+}
+
+.hub-check__result {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+/* On a narrow screen the step list folds into one button that names the step shown. */
+@media (max-width: 60rem) {
+  .hub-lesson {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+
+  .hub-steps {
+    position: static;
+  }
+
+  .hub-steps__toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    inline-size: 100%;
+    min-block-size: var(--control-height);
+    padding: var(--space-2) var(--space-3);
+    font: inherit;
+    font-weight: var(--weight-medium);
+    color: var(--ink-1);
+    text-align: start;
+    background: var(--surface-panel);
+    border: var(--line-width) solid var(--line-control);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+  }
+
+  .hub-steps__toggle:focus-visible {
+    outline: var(--focus-width) solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .hub-steps__body {
+    display: none;
+  }
+
+  .hub-steps--open .hub-steps__body {
+    display: block;
+    margin-block-start: var(--space-3);
+  }
+
+  .hub-steps__link {
+    min-block-size: var(--control-height);
+  }
+
+  .hub-panel {
+    padding: var(--space-4);
+  }
+}
