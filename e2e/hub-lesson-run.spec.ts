@@ -80,7 +80,7 @@ async function answerRuns(page: Page, lab: Lab, picture: () => Buffer) {
     const real = await (await route.fetch()).json();
     const latest = lab.phase === "none" ? null : summary(runIn(lab.phase));
     await route.fulfill({ json: { ...real, model_files: "ready", picture: "ready", sandbox: true,
-      environment: { present: true, python: "/stand-in/python" }, latest_run: latest } });
+      environment: { present: true, absolute: true, python: "/stand-in/python" }, latest_run: latest } });
   });
   await page.route("**/api/hub-lesson/runs", async (route: Route) => {
     const request = route.request();
@@ -215,7 +215,7 @@ for (const theme of ["light", "dark"] as const) {
 
     // The numbers, the legend and the keyboard read-out.
     await expect(main.getByRole("table", { name: /^Each phrase’s numbers at the threshold 0.50/ })).toBeVisible();
-    await expect(main.getByRole("list", { name: "The phrases, their colours and their masks" })).toContainText("a cat: 1,936 of 123,904 squares (1.56%) at or above 0.50");
+    await expect(main.getByRole("list", { name: "The phrases, their colours and their masks" })).toContainText("a cat, blue: 1,936 of 123,904 squares (1.56%) at or above 0.50");
     const mask = main.getByRole("group", { name: /^Your picture with each phrase’s mask/ });
     await mask.focus();
     await page.keyboard.press("Shift+ArrowDown");

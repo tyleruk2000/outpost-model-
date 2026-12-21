@@ -88,7 +88,7 @@ function NoSandbox({ container }: { container: boolean }) {
 function Readiness({ status }: { status: HubLessonStatus }) {
   const blocks: ReactNode[] = [];
   if (!status.sandbox) blocks.push(<NoSandbox key="sandbox" container={status.downloads_off} />);
-  if (!status.environment.absolute) {
+  if (status.environment.absolute === false) {
     blocks.push(<Empty key="environment" title="MODELLAB_HUB_MODELS_PYTHON is not a full path" hint={<>
       It is set to <code className="hub-address">{status.environment.python}</code>. The model process starts in a folder of its
       own, where a path that does not start at <code>/</code> names nothing, so the lab does not use it. Set it to the
