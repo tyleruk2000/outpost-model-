@@ -73,14 +73,22 @@ def verified_numerical_history(device):
     stops,count=selected['stop_restarts'],(449 if device=='cpu' else 450)
     reference={item['step']:item['tensors_sha256'] for item in stops['reference_saves']
                if item['tensor_count']==(count if item['step'] else count-336)}  # step 0 has no AdamW state
+    # Every field is one this check reads (no unchecked claim), one reference save per step, and the
+    # run through the lab stopped between scheduled saves, saved there and matched bit for bit.
+    end=stops.get('end_to_end') if set(stops)=={'all_bitwise_equal','control_saves_bitwise_equal','end_to_end','reference_saves','restarts'} else None
     if (sorted(reference)!=list(range(13)) or stops['all_bitwise_equal'] is not True or stops['control_saves_bitwise_equal'] is not True
+        or len(stops['reference_saves'])!=13 or any(set(item)!={'step','tensor_count','tensors_sha256'} for item in stops['reference_saves'])
+        or not isinstance(end,dict) or set(end)!={'bitwise_equal','saved_steps','stopped_at'} or end['bitwise_equal'] is not True
+        or end['stopped_at'] not in c.STOP_SAVE_STEPS or end['saved_steps']!=sorted({*c.RECIPE['save_steps'],end['stopped_at']})
         or [reference[8],reference[12]]!=[item['uninterrupted_tensors_sha256'] for item in selected['checkpoints']]
         or tuple(item['restored_from'] for item in stops['restarts'])!=c.STOP_SAVE_STEPS):
         raise ValueError('stop-save restart history missing')
     for item in stops['restarts']:
-        saves=[(s['step'],s['tensors_sha256'],s['tensor_count'],s['all_tensors_bitwise_equal']) for s in item['saves']]
+        saves=[(s['step'],s['tensors_sha256'],s['tensor_count'],s['all_tensors_bitwise_equal'] is True,set(s)) for s in item['saves']]
         if (item['all_tensors_bitwise_equal'] is not True or item['subsequent_losses_identical'] is not True
-            or saves!=[(step,reference[step],count,True) for step in c.RECIPE['save_steps'] if step>item['restored_from']]):
+            or set(item)!={'all_tensors_bitwise_equal','restored_file_sha256','restored_from','saves','subsequent_losses_identical'}
+            or saves!=[(step,reference[step],count,True,{'all_tensors_bitwise_equal','file_sha256','step','tensor_count','tensors_sha256'})
+                       for step in c.RECIPE['save_steps'] if step>item['restored_from']]):
             raise ValueError('stop-save restart history inconsistent')
     return {**expected,'device_history':selected},HISTORY_SHA256
 
