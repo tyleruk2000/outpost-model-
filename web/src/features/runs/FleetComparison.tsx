@@ -173,7 +173,7 @@ function LikeForLike({ data }: { data: Comparison }) {
       <p className="section__note">
         Checked equal: the {formatCount(checked.length)} settings the runs trained with ({checked.join(", ")}), the seed among them; and the
         SHA-256 hashes of the training text, the validation text and the tokeniser each run recorded. The device asked for is not compared;
-        the device each run used is shown above.
+        the device each run used is shown below.
         {remote ? " For a run on another machine, the settings are those this lab sent, which a machine accepts only as sent, and the hashes are those in its report." : ""}
       </p>
     </Section>
