@@ -1397,3 +1397,33 @@ def test_an_import_of_a_row_rule_export_of_many_rows_is_refused_saying_why(lab, 
         "export, and the import keeps each row taken from a Hugging Face Hub split as a document of its own.")
     assert error["hint"] == ("Only a dataset made from the Hub split itself is read in groups of rows. Make the dataset "
                              "from the Hub again, or import an export of fewer rows.")
+
+
+def test_two_hub_splits_of_very_different_sizes_beside_a_note_are_grouped_alike_and_apart(lab, site):
+    # 300 rows (270 + 30) and 20 rows (18 + 2) beside a note (two records): two rows a record
+    # would be 135 + 15 + 9 + 1 + 2 = 162 records, three are 90 + 10 + 6 + 1 + 2 = 109.
+    r = lab.client.post("/api/datasets", json={"name": "two splits", "sources": [
+        {"type": "hub", "config": "default", "id": "lab/stories", "split": "train", "columns": ["text"]},
+        {"type": "text", "title": "Field notes", "text": "The mast faces north east.\n\nThe radio sits on the shelf."},
+        {"type": "hub", "config": "default", "id": "lab/stories", "split": "validation", "columns": ["title", "text"]},
+    ]})  # fmt: skip
+    info = wait_built(lab, r.json()["id"])
+    assert info.status == "ready", info.error
+    snapshot = _knowledge(lab, info.id)
+    assert snapshot.row_groups.rows_per_record == 3 and len(snapshot.records) == 109
+    by_split = {"lab/stories (default, train)": [story(i) for i in range(300)],
+                "lab/stories (default, validation)": [f"V{i}\nValid {i}." for i in range(20)]}
+    for label, rows in by_split.items():
+        entry = next(item for item in info.files if item["path"] == label)
+        grouped = [record for record in snapshot.records if record.document == label]
+        assert all(record.origin == "hub_rows" for record in grouped)
+        numbered = []
+        for record in grouped:
+            first, count = record.rows.first, record.rows.count
+            assert 1 <= count <= 3 and record.text == "\n\n".join(rows[first - 1:first - 1 + count])
+            assert (record.split == "val") == (first > entry["stored_documents"]["train"])
+            assert first + count - 1 <= entry["stored_documents"]["train"] or first > entry["stored_documents"]["train"]
+            numbered.extend(range(first, first + count))
+        assert numbered == list(range(1, len(rows) + 1))
+    assert [record.split for record in snapshot.records if record.document == "Field notes"] == ["train", "val"]
+    assert sum(record.characters for record in snapshot.records) + snapshot.totals.separator_characters == snapshot.totals.characters

@@ -329,3 +329,83 @@ def test_rows_per_record_refuses_only_when_a_part_a_record_is_already_too_many()
     with pytest.raises(LabError) as caught:
         rows_per_record(127, [5, 5])
     assert caught.value.code == "knowledge_record_limit"
+
+
+def _brute_rows_per_record(other, parts):
+    """The smallest k for which the records fit, tried one k at a time; None when none does."""
+    for k in range(1, max(parts, default=1) + 1):
+        if other + sum(-(-n // k) for n in parts) <= 128:
+            return k
+    return None
+
+
+def test_rows_per_record_agrees_with_trying_every_number_of_rows():
+    import random
+
+    from modellab.errors import LabError
+    from modellab.knowledge.source import rows_per_record
+
+    pick = random.Random(20261221)
+    cases = [(other, parts) for other in (0, 1, 2, 126, 127, 128) for parts in ([1, 1], [127, 1], [128, 1], [64, 64])]
+    for _ in range(1500):
+        splits = pick.randint(0, 6)
+        sizes = [pick.choice([1, 2, 3, 10, 127, 128, 129, 1000, 5000]) + pick.randint(0, 3) for _ in range(splits)]
+        cases.append((pick.choice([0, 0, 2, 4, 60, 120, 124, 126, 128]), [n for size in sizes for n in (size, max(1, size // 9))]))
+    for other, parts in cases:
+        expected = _brute_rows_per_record(other, parts)
+        if expected is None:
+            with pytest.raises(LabError) as caught:
+                rows_per_record(other, parts)
+            assert caught.value.code == "knowledge_record_limit"
+            assert other + len(parts) > 128  # refused only when a record for each part is already too many
+        else:
+            assert rows_per_record(other, parts) == expected, (other, parts)
+
+
+def test_row_groups_follow_each_part_of_each_hub_split_and_number_its_rows():
+    """`_expected_documents` against a plain reference, for Hub splits of very different sizes
+    beside ordinary documents: a group never crosses a part or a split, every row is in one
+    group, rows are numbered from 1 for each Hub split, the held-back rows after its training rows."""
+    import random
+    from types import SimpleNamespace
+
+    from modellab.knowledge.source import _expected_documents, _row_plan, _Rows
+
+    pick = random.Random(7)
+    for _ in range(400):
+        sources, files = [], []
+        for position in range(pick.randint(1, 6)):
+            if pick.random() < 0.5:
+                train = pick.choice([1, 2, 9, 40, 270, 1800, 25000])
+                val = 1 if train == 1 else max(1, train // pick.choice([3, 9, 50]))
+                sources.append({"type": "hub", "label": f"split {position}"})
+                files.append({"path": f"lab/s (default, {position})", "chars": 1, "source": position,
+                              "stored_documents": {"train": train, "val": val}})
+            else:
+                sources.append({"type": "text", "label": f"note {position}"})
+                files.append({"path": f"note {position}", "chars": 1, "source": position})
+        info = SimpleNamespace(split_rule={"hub_unit": "row"}, files=files, sources=sources)
+        other = sum(2 for item in files if "stored_documents" not in item)
+        parts = [n for item in files if "stored_documents" in item for n in item["stored_documents"].values()]
+        if not parts:
+            assert _row_plan(info) is None
+            continue
+        k = _brute_rows_per_record(other, parts)
+        if k is None:
+            continue
+        plan = _row_plan(info)
+        assert plan.per_record == k
+        total = 0
+        for split in ("train", "val"):
+            reference = []
+            for item in files:
+                if "stored_documents" not in item:
+                    reference.append((item["path"], item["source"]))
+                    continue
+                stored = item["stored_documents"]
+                low = 1 + (stored["train"] if split == "val" else 0)
+                high = low + stored[split]
+                reference.extend(_Rows(item["path"], item["source"], first, min(k, high - first)) for first in range(low, high, k))
+            assert _expected_documents(info, split, plan) == reference
+            total += len(reference)
+        assert total <= 128
