@@ -21,7 +21,7 @@ threat model ("The control lab's own page and network used as a scanner"):
   cloud metadata services live), the other known cloud metadata addresses, multicast,
   broadcast (`255.255.255.255` and this computer's own broadcast addresses), and the
   control lab's own listening port on a loopback address or on any of this computer's
-  own addresses.
+  own addresses (on every address, if this computer's addresses cannot be read).
 - Loopback and private addresses stay allowed: an SSH tunnel's local end is loopback,
   home machines are private, and the tests run their fake machine on `127.0.0.1` on a
   port of their own.
@@ -69,6 +69,7 @@ CLOUD_METADATA = frozenset(
     ipaddress.ip_address(ip)
     for ip in (
         "fd00:ec2::254",  # Amazon's IPv6 instance metadata
+        "fd20:ce::254",  # Google Cloud's IPv6 instance metadata
         "100.100.100.200",  # Alibaba Cloud's instance metadata
         "192.0.0.192",  # Oracle Cloud's older instance metadata
     )
@@ -242,8 +243,10 @@ def _embedded_v4(ip: ipaddress.IPv6Address) -> list[ipaddress.IPv4Address]:
     return found
 
 
-def _rule(ip, *, port: int, own_port: int, own: frozenset[str], broadcast: frozenset[str]) -> str | None:
-    """The rule that refuses `ip` at `port`, or None."""
+def _rule(ip, *, port: int, own_port: int, own: frozenset[str] | None, broadcast: frozenset[str]) -> str | None:
+    """The rule that refuses `ip` at `port`, or None. `own` is None when this computer's
+    addresses could not be read: then any address might be its own, and `own_port` is
+    refused on every address (the rule fails closed)."""
     candidates = [ip] + (_embedded_v4(ip) if ip.version == 6 else [])
     for candidate in candidates:
         if candidate.is_unspecified or (candidate.version == 4 and candidate in _UNSPECIFIED_V4):
@@ -256,7 +259,7 @@ def _rule(ip, *, port: int, own_port: int, own: frozenset[str], broadcast: froze
             return "broadcast"
         if candidate in CLOUD_METADATA:
             return "cloud_metadata"
-    if port == own_port and any(c.is_loopback or str(c) in own for c in candidates):
+    if port == own_port and (own is None or any(c.is_loopback or str(c) in own for c in candidates)):
         return "own_port"
     return None
 
@@ -280,14 +283,15 @@ def _kind(ip) -> AddressKind:
     return "other"
 
 
-def _own_addresses() -> tuple[frozenset[str], frozenset[str]]:
-    """This computer's own addresses and its interfaces' broadcast addresses."""
+def _own_addresses() -> tuple[frozenset[str] | None, frozenset[str]]:
+    """This computer's own addresses and its interfaces' broadcast addresses; the own
+    addresses are None when the interfaces cannot be listed."""
     own: set[str] = set()
     broadcast: set[str] = set()
     try:
         interfaces = psutil.net_if_addrs()
     except (OSError, RuntimeError, psutil.Error):
-        interfaces = {}
+        return None, frozenset()
     for entries in interfaces.values():
         for entry in entries:
             if entry.family not in (socket.AF_INET, socket.AF_INET6):

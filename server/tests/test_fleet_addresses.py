@@ -10,6 +10,7 @@ No test here uses the network: names are resolved through a patched `getaddrinfo
 
 import socket
 
+import psutil
 import pytest
 
 from modellab.fleet import addresses
@@ -179,6 +180,7 @@ def answer_with(monkeypatch, *ips, calls=None):
         ("http://[64:ff9b::169.254.169.254]:80", "link_local"),
         ("http://[2002:a9fe:a9fe::1]:80", "link_local"),
         ("http://[fd00:ec2::254]:80", "cloud_metadata"),
+        ("http://[fd20:ce::254]:80", "cloud_metadata"),
         ("http://100.100.100.200:80", "cloud_metadata"),
         ("http://192.0.0.192:80", "cloud_metadata"),
         ("http://224.0.0.1:1", "multicast"),
@@ -260,6 +262,19 @@ def test_a_name_resolving_to_this_labs_own_port_is_refused(monkeypatch, own_addr
     with pytest.raises(FleetError) as caught:
         resolve(parse_address(f"http://localhost:{OWN_PORT}"), own_port=OWN_PORT)
     assert caught.value.detail["rule"] == "own_port"
+
+
+def test_own_port_is_refused_everywhere_when_own_addresses_cannot_be_read(monkeypatch, no_dns):
+    # If the interfaces cannot be listed, any address might be this computer's own, so
+    # the own-port rule fails closed rather than open.
+    def broken():
+        raise psutil.AccessDenied()
+
+    monkeypatch.setattr(addresses.psutil, "net_if_addrs", broken)
+    with pytest.raises(FleetError) as caught:
+        resolve(parse_address(f"http://192.168.1.20:{OWN_PORT}"), own_port=OWN_PORT)
+    assert caught.value.detail["rule"] == "own_port"
+    assert resolve(parse_address("http://192.168.1.20:8321"), own_port=OWN_PORT).kind == "private"
 
 
 def test_a_name_is_resolved_once_and_its_addresses_returned_in_order(monkeypatch, own_addresses):
