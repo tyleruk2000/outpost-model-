@@ -345,6 +345,44 @@ def test_non_string_request_fields_are_refused(field):
             request_text(**{**REQUEST, field: value})
 
 
+class _Liar(str):
+    """A string that claims to equal anything, as a hostile or buggy caller could pass."""
+
+    def __eq__(self, other):
+        return True
+
+    __hash__ = str.__hash__
+
+
+@pytest.mark.parametrize("field", REQUEST_STRINGS)
+def test_string_subclasses_are_refused(field):
+    # `method in METHODS` would ask the subclass's own __eq__, which can say yes to a
+    # value holding the newline that joins the fields. Only exact `str` is accepted.
+    with pytest.raises(ValueError):
+        request_text(**{**REQUEST, field: _Liar(REQUEST[field])})
+    with pytest.raises(ValueError):
+        request_text(**{**REQUEST, "method": _Liar("DELETE\nX")})
+
+
+@pytest.mark.parametrize("field", ANSWER_STRINGS)
+def test_string_subclasses_are_refused_in_answers(field):
+    with pytest.raises(ValueError):
+        answer_text(**{**ANSWER, field: _Liar(ANSWER[field])})
+
+
+def test_string_subclasses_are_refused_as_key_signature_or_nonce():
+    text = request_text(**REQUEST)
+    with pytest.raises(ValueError):
+        sign(_Liar(KEY), text)
+    with pytest.raises(ValueError):
+        short_key_id(_Liar(KEY))
+    assert verify(KEY, text, _Liar(SIGNATURE_A)) is False
+    with pytest.raises(ValueError):
+        NonceCache().admit(_Liar("ab" * 16))
+    with pytest.raises(ValueError):
+        parse_query(_Liar("after=40"))
+
+
 def test_queries_that_are_well_formed_are_accepted():
     for query in ("after=0", "after=40", "tokeniser=" + "a" * 64 + "&train=" + "b" * 64 + "&validation=" + "c" * 64):
         request_text(**{**REQUEST, "query": query})

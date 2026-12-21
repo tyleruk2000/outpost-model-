@@ -12,7 +12,9 @@ pure: standard library only, no files, no network, no logging.
 
 Every field is checked by a full match against its own alphabet before it is used, and
 no alphabet holds the newline that joins the fields, so a joined text can be split
-back into its fields one way only. Malformed input is refused with ValueError, never
+back into its fields one way only. Text fields must be exactly `str` (not a subclass,
+whose own comparison could accept a value its alphabet refuses) and numbers exactly
+`int` (not `bool`). Malformed input is refused with ValueError, never
 repaired. No error message carries a key or the value that failed its check.
 """
 
@@ -67,18 +69,18 @@ _ANSWER_LABEL = "modellab-fleet-answer"
 
 
 def _checked(value: object, pattern: re.Pattern[str], name: str) -> str:
-    """`value` if it is a string that fully matches `pattern`; ValueError otherwise.
+    """`value` if it is exactly a `str` that fully matches `pattern`; ValueError otherwise.
 
     The message names the field, never the value, which may be a secret or hostile.
     """
-    if not isinstance(value, str) or pattern.fullmatch(value) is None:
+    if type(value) is not str or pattern.fullmatch(value) is None:
         raise ValueError(f"fleet message field {name} is malformed")
     return value
 
 
 def _key_bytes(key_text: object) -> bytes:
     """The 32 bytes of a key given as its 64 lowercase hex characters."""
-    if not isinstance(key_text, str) or KEY_TEXT.fullmatch(key_text) is None:
+    if type(key_text) is not str or KEY_TEXT.fullmatch(key_text) is None:
         raise ValueError("fleet key must be 64 lowercase hex characters")
     return bytes.fromhex(key_text)
 
@@ -139,7 +141,7 @@ def request_text(
     header's text, the nonce, the controller's identity and the body's SHA-256. There
     is no trailing newline. Raises ValueError if any field is outside its alphabet.
     """
-    if not isinstance(method, str) or method not in METHODS:
+    if type(method) is not str or method not in METHODS:
         raise ValueError("fleet message field method is malformed")
     parse_query(query)
     fields = (
@@ -203,7 +205,7 @@ def verify(key_text: str, text: bytes, signature: str) -> bool:
     that is not bytes is a mistake in the caller and raises ValueError.
     """
     expected = sign(key_text, text)
-    if not isinstance(signature, str) or HEX64.fullmatch(signature) is None:
+    if type(signature) is not str or HEX64.fullmatch(signature) is None:
         return False
     return hmac.compare_digest(expected, signature)
 
