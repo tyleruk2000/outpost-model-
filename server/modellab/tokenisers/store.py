@@ -607,12 +607,17 @@ def checked_tokeniser(raw: bytes) -> Tokeniser:
             raise ValueError("The byte-pair merges are not a list of the allowed length.")
         lengths = [1] * BYTE_COUNT
         total = BYTE_COUNT
+        pairs = set()
         for index, merge in enumerate(merges):
             if (type(merge) is not dict or merge.keys() != {"left", "right", "count"}
                     or not _whole(merge["left"], 0, BYTE_COUNT + index - 1)
                     or not _whole(merge["right"], 0, BYTE_COUNT + index - 1)
                     or not _whole(merge["count"], 0, 2**63 - 1)):
                 raise ValueError("A merge does not join two earlier tokens.")
+            pair = (merge["left"], merge["right"])
+            if pair in pairs:  # training merges every place a pair occurs, so never learns it twice
+                raise ValueError("A pair of tokens is merged twice.")
+            pairs.add(pair)
             length = lengths[merge["left"]] + lengths[merge["right"]]
             total += length
             if length > RECEIVED_TOKEN_BYTES or total > RECEIVED_VOCAB_BYTES:

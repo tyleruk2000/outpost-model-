@@ -619,6 +619,9 @@ def _bpe(merges) -> bytes:
     b'{"type": "bpe", "merges": [{"left": 1, "right": 1, "count": NaN}]}',
     b'{"type": "bpe", "merges": [{"left": true, "right": 1, "count": 2}]}',
     _bpe([{"left": 97, "right": 97, "count": 2}] + [{"left": 256 + i, "right": 256 + i, "count": 2} for i in range(40)]),
+    # The same pair merged twice: this lab's training never learns a pair again once merged.
+    _bpe([{"left": 97, "right": 98, "count": 2}, {"left": 97, "right": 98, "count": 1}]),
+    b'{"type": "char", "chars": ' + b"[" * 100_000 + b"]" * 100_000 + b"}",
     b'{"type": "word", "pieces": [1]}',
     b'{"type": "pickle", "data": "x"}',
     b"[]",
