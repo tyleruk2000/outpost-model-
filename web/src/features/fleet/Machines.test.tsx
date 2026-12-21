@@ -242,7 +242,9 @@ describe("Machines: removing", () => {
       { id: MACHINE, kind: "machine key", name: "Fleet key of “Desk”", bytes: 300, files: 1 },
     ] };
     const confirm = vi.fn((_init?: RequestInit) => { list = []; return { body: { bytes: 900, files: 2 } }; });
-    lab({ [LIST]: () => ({ body: list }), [route]: { body: preview }, [`POST ${route}`]: confirm });
+    // The list after the removal comes a moment after the removal's answer, as in a browser.
+    lab({ [LIST]: () => list.length ? { body: list } : new Promise<Route>(resolve => setTimeout(() => resolve({ body: list }), 100)),
+      [route]: { body: preview }, [`POST ${route}`]: confirm });
     renderWithApp(<Machines />);
     const card = await screen.findByRole("article", { name: "Desk" });
     expect((await screen.findAllByRole("link", { name: "fleet access" }))[0]).toBeVisible();
@@ -257,9 +259,8 @@ describe("Machines: removing", () => {
     await screen.findByRole("region", { name: "Remove this machine?" });
     await user.click(screen.getByRole("button", { name: "Remove the machine" }));
     expect(JSON.parse(String(confirm.mock.calls[0]?.[0]?.body))).toEqual({ token: "t1" });
-    const line = await screen.findByText("Removed Desk. Nothing on the machine changed.");
-    await waitFor(() => expect(line).toHaveFocus());
     expect(await screen.findByRole("heading", { name: "No machines yet" })).toBeVisible();
+    await waitFor(() => expect(screen.getByText("Removed Desk. Nothing on the machine changed.")).toHaveFocus());
   });
 });
 

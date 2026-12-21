@@ -1,11 +1,13 @@
 import { createServer, type Server, type Socket } from "node:net";
 import { expect, type Page, test } from "@playwright/test";
+import { startMachineLab } from "./fleet-processes.mjs";
 
-// The Machines screen on the suite's own lab, as the control lab, without a second
-// machine (task 14 of the fleet plan adds one): the empty state at 1440 and 390 px in
-// both themes, and the adds a person can get wrong on their own (an address that is not
-// one, a refused address, nothing listening, something that is not a lab), by keyboard.
-// The lab connects out only for the one add pressed, to a loopback port opened here.
+// The Machines screen on the suite's own lab, as the control lab: the empty state at
+// 1440 and 390 px in both themes; the adds a person can get wrong on their own (an
+// address that is not one, a refused address, nothing listening, something that is not a
+// lab), by keyboard; and a real second lab started here as a machine (fleet-processes.mjs),
+// added with the key read from its file, checked, stopped, started again and removed.
+// The lab connects out only to the loopback ports opened here.
 
 const KEY = "0123456789abcdef".repeat(4);
 
@@ -130,4 +132,80 @@ test("adds a person can get wrong are refused in plain words, and the lab connec
   await page.getByRole("textbox", { name: "Name", exact: true }).focus();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Add a machine", exact: true })).toBeFocused();
+});
+
+test("a real machine lab is added by keyboard with the key from its file, checked, stopped, started again and removed", async ({ page }) => {
+  test.setTimeout(180_000);
+  const machine = await startMachineLab();
+  try {
+    const elsewhere = watchRequests(page);
+    const keyBodies: string[] = [];
+    const keyed: string[] = [];
+    const key = machine.keyFile().trim();
+    page.on("request", request => {
+      if (request.url().includes(key)) keyed.push(request.url());
+      if ((request.postData() ?? "").includes(key)) keyBodies.push(`${request.method()} ${new URL(request.url()).pathname}`);
+    });
+    // The start-up lines the screen sends the person to.
+    const lines = machine.lines();
+    expect(lines).toContain(`Read it with: cat ${machine.dataDir}/fleet-key`);
+    const shortId = /Fleet key short id: ([0-9a-f]{12})/.exec(lines)?.[1];
+    expect(shortId).toBeTruthy();
+    expect(lines).not.toContain(key);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/machines");
+    await openForm(page);
+    await page.keyboard.type("Second lab");
+    await page.getByRole("textbox", { name: "Address", exact: true }).focus();
+    await page.keyboard.type(machine.address);
+    await page.getByLabel("Fleet key", { exact: true }).focus();
+    // As `cat` prints it: with its newline, after a stray space.
+    await page.keyboard.insertText(` ${machine.keyFile()}`);
+    await page.keyboard.press("Enter");
+
+    const heading = page.getByRole("heading", { level: 3, name: "Second lab" });
+    await expect(heading).toBeFocused({ timeout: 20_000 });
+    const card = page.getByRole("article", { name: "Second lab" });
+    await expect(card.getByText(shortId!, { exact: true })).toBeVisible();
+    await expect(card.getByText("Reachable", { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText(/checks each machine when you open this screen, then every 10 seconds/)).toBeVisible();
+
+    const check = card.getByRole("button", { name: "Check Second lab" });
+    await check.focus();
+    await page.keyboard.press("Enter");
+    await expect(card.getByText("Checked Second lab: reachable.")).toBeAttached({ timeout: 20_000 });
+    await expect(check).toBeFocused();
+
+    await machine.stop();
+    await page.keyboard.press("Enter");
+    await expect(card.getByText("Nothing at that address accepted the connection.")).toBeVisible({ timeout: 20_000 });
+    await expect(card.getByText(/^Last known, from /)).toBeVisible();
+    await noPageScroll(page, 390);
+
+    await machine.start();
+    await page.keyboard.press("Enter");
+    await expect(card.getByText("Checked Second lab: reachable.")).toBeAttached({ timeout: 20_000 });
+    await expect(card.getByText("Reachable", { exact: true })).toBeVisible();
+
+    const remove = card.getByRole("button", { name: "Remove Second lab" });
+    await remove.focus();
+    await page.keyboard.press("Enter");
+    const question = page.getByRole("region", { name: "Remove this machine?" });
+    await expect(question).toContainText("Nothing on the machine changes");
+    const confirm = page.getByRole("button", { name: "Remove the machine", exact: true });
+    await expect(confirm).toBeVisible();
+    await confirm.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Removed Second lab. Nothing on the machine changed.")).toBeFocused();
+    await expect(page.getByRole("heading", { name: "No machines yet" })).toBeVisible();
+    expect(await (await page.request.get("/api/fleet/machines")).json()).toEqual([]);
+
+    // The key went once, in the add's JSON body, to this lab; never in an address.
+    expect(keyBodies).toEqual(["POST /api/fleet/machines"]);
+    expect(keyed).toEqual([]);
+    expect(elsewhere).toEqual([]);
+  } finally {
+    await machine.remove();
+  }
 });

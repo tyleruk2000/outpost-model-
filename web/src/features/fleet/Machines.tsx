@@ -168,7 +168,6 @@ export function Machines() {
     body = <ListFailure error={list.error} dataDir={dataDir} retry={() => { void list.refetch(); }} />;
   } else if (machines.length === 0) {
     body = <>
-      {announcements}
       <section className="fleet-intro" aria-labelledby="fleet-purpose">
         <h2 id="fleet-purpose">What a fleet is for</h2>
         <p>
@@ -202,7 +201,6 @@ export function Machines() {
         checks in a row is asked once a minute; one whose key was refused or whose identity changed is asked only when you
         press Check.
       </p>
-      {announcements}
       <div className="fleet-toolbar">{addOpener}</div>
       {addForm}
       <ul className="fleet-list" aria-label="Machines">
@@ -227,6 +225,9 @@ export function Machines() {
 
   return (
     <Page title="Machines" lede="Other computers running Model lab that this lab can check on.">
+      {/* In one place for every state, so removing the last machine does not draw the
+          line again (and lose its focus) when the screen turns to its empty state. */}
+      {list.isPending || list.isError ? null : announcements}
       {body}
     </Page>
   );
