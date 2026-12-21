@@ -110,6 +110,9 @@ class Network:
     roots: tuple[Path, ...]
     machine: str
     require_access_token: bool = True
+    fleet_peer: bool = False
+    """`MODELLAB_FLEET_PEER=1`: other labs holding this lab's fleet key may use it as a
+    machine. It adds nothing to where the lab may listen (the bind rules above apply)."""
 
 
 def _network_host(name: str) -> str:
@@ -140,6 +143,11 @@ def network_settings() -> Network:
         raise LabError("bad_access_token_setting", "MODELLAB_REQUIRE_ACCESS_TOKEN needs 0 or 1.",
                        "Leave it unset or use 1 to require a token; 0 allows anyone who can reach the lab.")
     require_access_token = token_flag == "1"
+    fleet_flag = os.environ.get("MODELLAB_FLEET_PEER", "0").strip()
+    if fleet_flag not in ("0", "1", ""):
+        raise LabError("bad_fleet_peer", "MODELLAB_FLEET_PEER needs 0 or 1.",
+                       "Leave it unset or use 0 to keep fleet access off; 1 lets control labs holding this lab's fleet key use it.")
+    fleet_peer = fleet_flag == "1"
     machine = socket.gethostname()
     bind = os.environ.get("MODELLAB_BIND", "").strip() or ("0.0.0.0" if enabled else HOST)
     try:
@@ -154,7 +162,7 @@ def network_settings() -> Network:
             raise LabError("bad_bind", "MODELLAB_BIND must be local when network mode is off.",
                            "Use 127.0.0.1 or enable network mode and choose the folders to share.")
         hosts = tuple(dict.fromkeys((*LOOPBACK_HOSTS, bind))) if local else LOOPBACK_HOSTS
-        return Network(False, bind, hosts, (), machine, require_access_token)
+        return Network(False, bind, hosts, (), machine, require_access_token, fleet_peer)
     roots = []
     for raw in os.environ.get("MODELLAB_ROOTS", "").split(os.pathsep):
         if not raw.strip():
@@ -185,4 +193,5 @@ def network_settings() -> Network:
         import psutil
         hosts.extend(address.address.split("%", 1)[0] for group in psutil.net_if_addrs().values()
                      for address in group if address.family in (socket.AF_INET, socket.AF_INET6))
-    return Network(True, bind, tuple(dict.fromkeys(hosts)), tuple(dict.fromkeys(roots)), machine, require_access_token)
+    return Network(True, bind, tuple(dict.fromkeys(hosts)), tuple(dict.fromkeys(roots)), machine, require_access_token,
+                   fleet_peer)
