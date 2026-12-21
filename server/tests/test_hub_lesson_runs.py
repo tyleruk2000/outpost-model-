@@ -512,3 +512,19 @@ def test_a_stopping_lab_says_so(tmp_path):
         hub.start(runs.parse_request(header(["a cat"])), png(), "image/png")
     assert refused.value.code == "training_busy"
     assert refused.value.message == "The lab is stopping, so it starts no new model work."
+
+
+@pytest.mark.parametrize("foreign", [{"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site"},
+                                     {"Origin": "http://evil.example"}])
+def test_a_page_on_another_site_cannot_start_stop_or_clear_a_run(lab, foreign):
+    assert error(post(lab, ["a cat"], **foreign))[0] == 403
+    assert lab.app.state.hub_runs.summary() is None and not jobs.jobs_dir(lab.data_dir).exists()
+    summary = post(lab, ["load"]).json()
+    try:
+        assert error(lab.client.post(f"{URL}/{summary['id']}/stop", headers=foreign))[0] == 403
+        assert error(lab.client.delete(f"{URL}/{summary['id']}", headers=foreign))[0] == 403
+        assert error(lab.client.get(f"{URL}/latest", headers=foreign))[0] == 403
+        assert error(lab.client.get(f"{URL}/latest/picture", headers=foreign))[0] == 403
+        assert lab.app.state.hub_runs.summary()["state"] == "running"
+    finally:
+        lab.client.post(f"{URL}/{summary['id']}/stop")

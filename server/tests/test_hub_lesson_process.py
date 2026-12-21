@@ -348,3 +348,44 @@ def test_the_reply_counts_are_whole_numbers():
         with pytest.raises(process._Ended) as refused:
             process.check_reply(_reply(**changes), 1)
         assert refused.value.error.code == "hub_run_bad_reply", changes
+
+
+@pytest.mark.parametrize("where", ["stage", "watch"])
+def test_a_failure_in_the_supervisor_itself_ends_the_child_and_gives_the_slot_back(
+        data, tmp_path, monkeypatch, popens, where):
+    worker = FakeWorker()
+    runs = make_runs(data, worker, tmp=tmp_path)
+    if where == "stage":
+        real_stage = runs._stage
+
+        def stage(run, name, seconds):
+            if name == "start_process":
+                raise OSError("the state could not be saved")
+            real_stage(run, name, seconds)
+
+        monkeypatch.setattr(runs, "_stage", stage)
+    else:
+        def broken(self, child):
+            raise psutil.AccessDenied(child.pid)
+
+        monkeypatch.setattr(process.ChildRun, "_group_rss", broken)
+    start(runs, ["load"])
+    final = ended(runs, 10)
+    assert final["state"] == "failed" and final["error"]["code"] == "hub_run_failed"
+    assert gone(popens[0].pid)
+    assert worker.events[-2:] == ["confirm_teardown", "release"]
+    assert not jobs.flock_held_elsewhere(tmp_path / "native.lock")
+
+
+def test_stop_pressed_twice_and_after_the_end(data, tmp_path, popens):
+    worker = FakeWorker()
+    runs = make_runs(data, worker, tmp=tmp_path)
+    summary = start(runs, ["load"])
+    grandchild(job_of(data, summary))
+    assert runs.stop(summary["id"])["state"] == "stopped"
+    assert runs.stop(summary["id"])["state"] == "stopped"
+    assert worker.events.count("release") == 1
+    summary = start(runs, ["a cat"])
+    assert ended(runs)["state"] == "finished"
+    assert runs.stop(summary["id"])["state"] == "finished"  # too late: the run had finished
+    assert runs.latest()["reply"] is not None
