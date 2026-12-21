@@ -71,6 +71,7 @@ export function runTensors(run: RunResult) {
 }
 
 const toStep1 = <Link to={stepPath("card")} state={{ focusStep: true }}>Step 1, Read the card</Link>;
+const toStep4 = <Link to={stepPath("yourself")} state={{ focusStep: true }}>Step 4, Run it yourself</Link>;
 
 // ---------------------------------------------------------------- what keeps the step from running
 
@@ -105,7 +106,8 @@ function Readiness({ status }: { status: HubLessonStatus }) {
       <code>{sync}</code> (the first time, this downloads the locked packages from PyPI, and on Linux PyTorch from the PyTorch index). Or
       set <code>MODELLAB_HUB_MODELS_PYTHON</code> to that environment’s Python; the lab looks for{" "}
       <code className="hub-address">{status.environment.python}</code>. Then reload this page: Run appears here once the lab
-      finds it. A changed <code>MODELLAB_HUB_MODELS_PYTHON</code> needs the lab restarted first.
+      finds it. A changed <code>MODELLAB_HUB_MODELS_PYTHON</code> needs the lab restarted first. {toStep4}, explains Terminal and
+      gives these commands with a Copy button: its commands 1 to 3.
     </>} />);
   }
   const files: Partial<Record<HubLessonStatus["model_files"], string>> = {

@@ -226,6 +226,9 @@ describe("what keeps the step from running", () => {
     expect(notice).toHaveTextContent("Then reload this page: Run appears here once the lab finds it");
     // The lock takes PyTorch from its own index only on Linux (examples/hub_models/pyproject.toml), as step 4 says.
     expect(notice).toHaveTextContent("from PyPI, and on Linux PyTorch from the PyTorch index");
+    // A beginner who has never used Terminal is sent to the step that explains it and gives the commands to copy.
+    expect(notice).toHaveTextContent("Step 4, Run it yourself, explains Terminal and gives these commands with a Copy button: its commands 1 to 3.");
+    expect(within(notice as HTMLElement).getByRole("link", { name: "Step 4, Run it yourself" })).toHaveAttribute("href", "/hub-model/yourself");
     expect(screen.queryByRole("button", { name: "Run" })).toBeNull();
   });
 
