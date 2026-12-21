@@ -3216,3 +3216,28 @@ gives the median speed of the steps numbered above 10 as "after warm-up", beside
 over every step; 10 is this lab's choice, not a measured boundary
 (`server/modellab/fleet/compare.py median_after_warmup`). Not the same as the learning
 rate's [warm-up steps](#warm-up-steps-warmup_steps-warm-up), a setting.
+
+### Fleet machine (machine of a fleet)
+
+Another computer running Model lab, started with fleet access on and added to a control
+lab with its address and fleet key; on screen it is simply a machine. It trains the runs a
+control lab sends in its own queue, beside its own runs, and keeps their weights and saves
+on its own disk; its person sees them in its Runs screen as "Sent by" the control lab's
+name and can stop or delete them there. See [a fleet of machines](concepts/a-fleet-of-machines.md).
+
+### Encryption (encrypted)
+
+Turning a message into a form only the holder of a key can turn back into the original,
+so that someone who sees it on the way cannot read it. Not the same as a [message
+signature](#message-signature-hmac), which shows who made a message and that it was not
+changed but leaves it readable. The lab's own connections are plain HTTP, not encrypted;
+an [SSH tunnel](#ssh-tunnel) or a private network tool that encrypts adds it.
+
+### SSH tunnel
+
+A connection through SSH (Secure Shell, the program for signing in to another computer)
+that carries another program's traffic, encrypted, between a port on your computer and an
+address on the other one. `ssh -N -L 127.0.0.1:8322:127.0.0.1:8321 name@lab-machine` makes
+`http://127.0.0.1:8322` on your computer lead to port 8321 on the lab machine. See [using
+an SSH tunnel](running-on-another-machine.md#use-an-ssh-tunnel) and [encrypting fleet
+traffic](concepts/a-fleet-of-machines.md#encrypt-the-traffic-with-an-ssh-tunnel).
