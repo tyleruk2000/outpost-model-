@@ -109,6 +109,9 @@ describe("Machines: the list", () => {
     expect(container.querySelector("img")).toBeNull();
     expect(card.innerHTML).not.toContain("<img");
     expect(card.textContent).not.toContain("x".repeat(201));
+    // A direction override from a record changed on disk would reorder what follows it.
+    expect(card.textContent).not.toMatch(/[‮​]/);
+    expect(within(card).getAllByText("Deskpotname", { exact: false }).length).toBeGreaterThan(0);
     // A field of the wrong type is not shown as if it were a value.
     expect(within(card).getAllByText("Not reported").length).toBeGreaterThan(0);
     for (const element of card.querySelectorAll("*")) {

@@ -9,7 +9,7 @@ export const SCRIPT = "<img src=x onerror=alert(1)>";
 export const BIDI = "Desk‮pot\nname​";
 
 /** 21 December 2026, 10:00:00 UTC, in seconds. */
-export const HEARD = 1_766_311_200;
+export const HEARD = 1_797_847_200;
 
 export function machineView(over: Partial<MachineView> = {}): MachineView {
   return {

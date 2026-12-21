@@ -149,7 +149,7 @@ export function Machines() {
   }, [client]);
 
   const addOpener = (
-    <button ref={opener} type="button" className="button button--primary" aria-expanded={adding}
+    <button ref={opener} type="button" className={adding ? "button" : "button button--primary"} aria-expanded={adding}
       aria-controls="fleet-add" onClick={() => setAdding(true)}>Add a machine</button>
   );
   const addForm = adding ? <div id="fleet-add"><AddMachine onAdded={onAdded} onClose={onClose} /></div> : null;

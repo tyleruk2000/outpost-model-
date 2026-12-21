@@ -35,9 +35,13 @@ const LIST = 16;
 
 /** A machine's text, if it is text, cut to `limit` characters (code points). */
 export function shown(value: unknown, limit: number): string | null {
-  if (typeof value !== "string" || value.length === 0) return null;
-  const characters = Array.from(value);
-  return characters.length > limit ? `${characters.slice(0, limit).join("")}…` : value;
+  if (typeof value !== "string") return null;
+  // The server removes these (`fleet/text.py clean_text`); a record changed on disk is not
+  // trusted to: a direction override would reorder what follows it on screen.
+  const cleaned = value.replace(/[\u0000-\u001f\u007f-\u009f؜​-‏‪-‮⁦-⁩﻿]/g, "");
+  if (cleaned.length === 0) return null;
+  const characters = Array.from(cleaned);
+  return characters.length > limit ? `${characters.slice(0, limit).join("")}…` : cleaned;
 }
 
 const count = (value: unknown): number | null =>
