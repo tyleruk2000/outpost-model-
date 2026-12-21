@@ -415,3 +415,24 @@ it("explains a matched held-back target and preserves the loss when its probabil
   expect(within(flowB).getByText("Chance assigned to r, ID 1.")).toBeVisible();
   expect(within(validation).getByRole("link", { name: /Read how loss measures/ })).toBeVisible();
 });
+
+describe("Comparing runs made here only", () => {
+  beforeEach(() => fakeEventSource());
+
+  // Pinned on 21 December 2026, before comparisons learned runs on other machines: a
+  // comparison of local runs must stay exactly as it was (ids React makes are replaced,
+  // since they follow the shape of the component tree, not what is shown).
+  it.each([
+    ["two finished runs", [compareRun(A), compareRun(B)]],
+    ["a run without a hardware summary and different settings", [compareRun(A), compareRun(B, { hardware_summary: null, config: { ...tinyConfig, seed: 3 } })]],
+  ])("renders %s exactly as before", async (name, runs) => {
+    const fetch = fakeFetch(compareRoutes(runs));
+    renderAt(`/runs/compare?ids=${A},${B}`);
+    await screen.findByRole("table", { name: "Final losses and speed" });
+    await waitFor(() => expect(document.querySelectorAll("path[data-series]").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.queryAllByText(/^Loading/)).toHaveLength(0));
+    const html = document.body.innerHTML.replace(/«r[0-9a-z]+»|:r[0-9a-z]+:|_r_[0-9a-z]+_/g, "«id»");
+    await expect(html).toMatchFileSnapshot(`./__snapshots__/CompareRuns.local.${name.replace(/\W+/g, "-")}.html`);
+    expect(fetch.mock.calls.some(([input]) => String(input).includes("/api/fleet/"))).toBe(false);
+  });
+});
