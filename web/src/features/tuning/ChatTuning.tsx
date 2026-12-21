@@ -131,7 +131,7 @@ function StopLoss({step,saved}:{step:number;saved:number[]}){
  // Shown only once the saved steps are read: before then nothing true can be said about them.
  const latest=Math.max(-1,...saved.filter(s=>s<=step));
  const recipe='The recipe saves at steps 0, 1, 4, 8 and 12, and Stop adds a save where it stops.';
- if(latest<0)return <p>Completed step {step}. No save is published yet: stopping now ends the run before its first save, and nothing has been trained. {recipe}</p>;
+ if(latest<0)return <p>Completed step {step}. No save is published yet and no update has been made, so stopping now loses no training. {recipe}</p>;
  if(step===latest)return <p>Completed step {step}. The latest save is step {latest}, so stopping now loses no updates. {recipe}</p>;
  return <p>Completed step {step}. The latest save is step {latest}. Stop lets the update in progress finish, then saves the step it has reached, so no completed update is lost. {recipe}</p>;
 }
@@ -140,6 +140,13 @@ function StoppedShort({status,saved}:{status:string;saved:number[]}){
  const latest=Math.max(-1,...saved);
  if(latest<0||latest>=12||!RESUMABLE.has(status))return null;
  return <p>The latest save is step {latest}{savedAtStop(latest)?', saved when Stop was pressed':''}. This is not the recipe’s result: the held-back comparison runs only after all 12 updates. Continue from latest save carries on from step {latest}.</p>;
+}
+/** In place of export for a save made at Stop: where the next exportable save is, or that Continue reaches it. */
+function NoStopSaveExport({step,saved}:{step:number;saved:number[]}){
+ const next=SCHEDULED_SAVES.find(s=>s>step);
+ return <p>Only the recipe’s scheduled saves (steps 0, 1, 4, 8 and 12) can be exported. {next!==undefined&&saved.includes(next)
+  ?<>Step {step} was saved at Stop; the scheduled save after it, step {next}, can be chosen above.</>
+  :<>Step {step} was saved at Stop: continue the run to reach step {next}.</>}</p>;
 }
 function SavedRun({id,selection,select}:{id:string;selection:ReturnType<typeof lessonSelection>;select:(changes:Record<string,string>)=>void}){
  const client=useQueryClient(),meta=useQuery(evidenceQuery(id)),run=useQuery(runQuery(id));
@@ -171,7 +178,7 @@ function SavedRun({id,selection,select}:{id:string;selection:ReturnType<typeof l
  </>}
  </>}
  {exists&&!stale&&step!==null&&(savedAtStop(step)
-  ?<p>Only the recipe’s scheduled saves (steps 0, 1, 4, 8 and 12) can be exported. Step {step} was saved at Stop: continue the run to reach step {SCHEDULED_SAVES.find(s=>s>step)}.</p>
+  ?<NoStopSaveExport step={step} saved={meta.data?.saved_steps??[]}/>
   :<ChatTuningExport runId={id} step={step}/>)}
  <p><Link to={chatTuningPath(id)}>Return to this run’s saved step selection</Link> · <Link to='/train/chat-tuning'>Open setup without a run</Link></p>
  </section>;

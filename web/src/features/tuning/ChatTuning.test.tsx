@@ -243,6 +243,10 @@ it('says Stop loses nothing when the latest save is the completed step',async()=
  setup({},`?run=${id}&step=1`);
  expect(await screen.findByText('Completed step 1. The latest save is step 1, so stopping now loses no updates. The recipe saves at steps 0, 1, 4, 8 and 12, and Stop adds a save where it stops.')).toBeVisible();
 });
+it('before the first save says only that no update has been made, since the step 0 save may still be published after Stop',async()=>{
+ setup({['/api/runs/'+id]:{body:{...run,step:0,checkpoints:[]}},[root+'/runs/'+id]:{body:{...f.run_evidence,saved_steps:[]}}},`?run=${id}`);
+ expect(await screen.findByText('Completed step 0. No save is published yet and no update has been made, so stopping now loses no training. The recipe saves at steps 0, 1, 4, 8 and 12, and Stop adds a save where it stops.')).toBeVisible();
+});
 it('says nothing about saves before Stop while the saves cannot be read, rather than claiming any',async()=>{
  setup({[root+'/runs/'+id]:{status:500,body:{code:'internal',message:'Saved evidence could not be read.'}},['/api/runs/'+id]:{body:{...run,step:3}}},`?run=${id}`);
  expect(await screen.findByRole('button',{name:'Stop'})).toBeVisible();
@@ -269,6 +273,13 @@ it('does not offer to export a save made at Stop',async()=>{
  const {fetch}=stoppedAtSix();
  expect(await screen.findByText('Only the recipe’s scheduled saves (steps 0, 1, 4, 8 and 12) can be exported. Step 6 was saved at Stop: continue the run to reach step 8.')).toBeVisible();
  expect(fetch.mock.calls.some(([url])=>String(url).includes('/export'))).toBe(false);
+});
+it('points a save made at Stop to the scheduled save after it when that save exists, not to Continue',async()=>{
+ setup({['/api/runs/'+id]:{body:{...run,status:'stopped',step:10,checkpoints:[0,1,4,6,8,10]}},
+  [root+'/runs/'+id]:{body:{...f.run_evidence,saved_steps:[0,1,4,6,8,10]}},
+  [`${root}/runs/${id}/steps/6?revision=${f.run_evidence.revision}`]:{body:stopSaved}},`?run=${id}&step=6`);
+ expect(await screen.findByText('Only the recipe’s scheduled saves (steps 0, 1, 4, 8 and 12) can be exported. Step 6 was saved at Stop; the scheduled save after it, step 8, can be chosen above.')).toBeVisible();
+ expect(screen.queryByText(/continue the run to reach step 8/)).toBeNull();
 });
 it('chooses a save made at Stop by keyboard',async()=>{
  stoppedAtSix(`?run=${id}`);const user=userEvent.setup();
