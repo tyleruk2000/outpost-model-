@@ -100,6 +100,11 @@ def _stored(data_dir: Path, dataset_id: str):
     except FileNotFoundError:
         return None
     except OSError:
+        if folder.is_symlink():
+            # A dataset folder that is a link was not made by this lab (the deletion
+            # refuses it as not ours), and the fleet's build writes its mark only into a
+            # folder it has just made: no control lab sent it.
+            return None
         return _UNREADABLE
 
 

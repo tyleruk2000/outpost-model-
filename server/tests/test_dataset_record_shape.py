@@ -179,6 +179,22 @@ def test_a_mark_in_info_json_is_ignored(tmp_path):
     assert not (data / "datasets" / FIXTURE_ID / received_mark.MARK_FILE).exists()  # nothing written
 
 
+def test_a_dataset_folder_that_is_a_link_is_not_taken_for_a_received_one(tmp_path):
+    """The lab reads a dataset whose folder a person replaced with a link, but never made
+    one (the deletion refuses it as not ours) and the fleet's build writes its mark only
+    into a folder it has just made: so it was not received, and its retry is not refused
+    as sent by a control lab."""
+    from modellab.datasets import received_mark
+
+    data = lab_with_pre_fleet_dataset(tmp_path)
+    folder = data / "datasets" / FIXTURE_ID
+    elsewhere = tmp_path / "elsewhere"
+    folder.rename(elsewhere)
+    folder.symlink_to(elsewhere, target_is_directory=True)
+    assert store.get_dataset(data, FIXTURE_ID).status == "ready"
+    assert received_mark.state(data, FIXTURE_ID) == (False, None)
+
+
 def test_a_mark_file_is_preferred_and_must_be_whole(tmp_path):
     from modellab.datasets import received_mark
 
