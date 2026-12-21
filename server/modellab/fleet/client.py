@@ -89,6 +89,8 @@ PAGE_PARSES = 1
 """Pages of rows parsed at once (`_page`)."""
 _page_parses = threading.BoundedSemaphore(PAGE_PARSES)
 _SIGNED_ANSWER_HEADERS = (protocol.H_MACHINE, protocol.H_BODY, protocol.H_SIGNATURE)
+_KIND_WORDS = {"loopback": "this computer (a loopback address)", "private": "a private-network address",
+               "other": "an address on neither this computer nor a private network"}
 _DECIMAL = re.compile(r"[0-9]{1,20}")
 _NO_ROUTE = {errno.EHOSTUNREACH, errno.ENETUNREACH, errno.ENETDOWN, getattr(errno, "EHOSTDOWN", errno.EHOSTUNREACH)}
 
@@ -537,8 +539,8 @@ class FleetClient:
             if self.require_kind is not None and resolved.kind != self.require_kind:
                 raise FleetError(
                     "fleet_address_changed",
-                    f"The machine's address now leads to a {resolved.kind} address, not the {self.require_kind} "
-                    "one you confirmed.",
+                    f"The machine's address now leads to {_KIND_WORDS[resolved.kind]}, not to "
+                    f"{_KIND_WORDS[self.require_kind]} as when you confirmed.",
                     "Nothing more was sent. Abandon this send and look at what would be sent again.",
                     status=409,
                     detail={"kind": resolved.kind, "confirmed": self.require_kind},

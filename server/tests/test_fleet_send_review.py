@@ -65,6 +65,9 @@ def test_the_address_kind_is_checked_where_the_bytes_go(pair, monkeypatch):
     asked = len(pair.exchanges())
     held = advance(pair, shown["request_id"])
     assert held["state"] == "confirmed" and held["error"]["code"] == "fleet_address_changed", held
+    assert held["error"]["message"] == ("The machine's address now leads to an address on neither this computer "
+                                        "nor a private network, not to this computer (a loopback address) as when "
+                                        "you confirmed.")
     assert len(pair.exchanges()) == asked
 
 

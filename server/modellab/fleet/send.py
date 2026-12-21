@@ -620,9 +620,13 @@ def confirm(state, request_id: str, *, confirmation: str, device: str, send_data
             raise LabError("fleet_data_needed", "That machine does not hold this run's data, so it must be sent too.",
                            "Choose to send the data, or choose another machine.", status=409)
         if record.get("private_needed") and not confirm_private:
-            raise LabError("private_dataset",
-                           f"The data is private. Sending it to {record['machine_name']} sends its original writing "
-                           "without encryption.",
+            if needs["dataset"] and record["dataset"]["private"]:
+                said = (f"The data is private. Sending it to {record['machine_name']} sends its original writing "
+                        "without encryption.")
+            else:
+                said = (f"The tokeniser was made from private writing. Sending it to {record['machine_name']} sends "
+                        "its vocabulary, learnt from that writing, without encryption.")
+            raise LabError("private_dataset", said,
                            "Tick the box to send this private data to that machine, every time you send it.",
                            status=409)
         # What was shown must still be what would be sent.
@@ -714,8 +718,8 @@ def _as_confirmed(state, record: dict) -> dict:
     before any of it leaves. Checked before every step that carries data."""
     try:
         local = _local(state, record["run"])
-    except LabError as error:
-        raise _Stop(_body(_changed(f"the run or its data: {error.message}"))) from None
+    except LabError:
+        raise _Stop(_body(_changed("the run or its data is no longer what it was"))) from None
     if _binding(local) != record["binding"]:
         raise _Stop(_body(_changed("the run, its settings, its data or its private mark")))
     return local

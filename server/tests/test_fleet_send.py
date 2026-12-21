@@ -355,7 +355,10 @@ def test_tokeniser_of_private_dataset_needs_private_confirmation(pair):
     assert shown["needs"] == {"dataset": False, "tokeniser": True}
     tokeniser = next(item for item in shown["leaving"] if item["what"] == "tokeniser")
     assert tokeniser["private"] is True and shown["private_needed"] is True
-    assert code(confirm(pair, shown)) == "private_dataset"
+    refused = confirm(pair, shown)
+    assert code(refused) == "private_dataset"
+    # Only the tokeniser leaves: the words say what it carries, not "its original writing".
+    assert "vocabulary" in refused.json()["error"]["message"]
 
 
 def test_a_changed_dataset_or_machine_between_preview_and_send_is_refused(pair):
