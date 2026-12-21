@@ -3,9 +3,9 @@
  * whose score is at or above the threshold, filled lightly and outlined at full strength
  * in that phrase's series colour (`--series-1` to `--series-4`), so the mask's edge
  * shows without relying on its colour. A one-square casing in a dark ink
- * (`--hub-mask-casing`, the theme's darkest ink) runs just outside the outline, so the
- * outline shows on a light picture as well as a dark one, whatever its colour: green and
- * amber alone are under 3:1 against white.
+ * (`--hub-mask-casing`) runs just outside the outline and a second in a light ink
+ * (`--hub-mask-casing-light`) outside that, so the outline shows on a light picture and on
+ * a dark one, whatever its colour: green and amber alone are under 3:1 against white.
  *
  * Sizes. The model process reports the picture's width and height after its EXIF
  * rotation (`reply.image_width`, `image_height`); the box is drawn at that shape, not at
@@ -45,26 +45,28 @@ function MaskLayer({ scores, phrase, threshold, hidden }: { scores: Float32Array
     if (!element || !context) return;
     const started = performance.now();
     const style = getComputedStyle(element);
-    // The casing first, in a dark ink, then the mask in its series colour on a second
-    // canvas drawn over it: two alpha shapes, each coloured with `source-in`.
-    const paint = (target: CanvasRenderingContext2D, alpha: Uint8ClampedArray<ArrayBuffer>, colour: string) => {
+    // Three alpha shapes, each coloured with `source-in` on a canvas of its own and drawn
+    // in turn: the light ring two squares out, the dark ring one square out, then the mask.
+    const shape = (alpha: Uint8ClampedArray<ArrayBuffer>, colour: string) => {
+      const made = document.createElement("canvas");
+      made.width = GRID;
+      made.height = GRID;
+      const target = made.getContext("2d");
+      if (!target) return null;
       target.globalCompositeOperation = "source-over";
-      target.clearRect(0, 0, GRID, GRID);
       target.putImageData(new ImageData(alpha, GRID, GRID), 0, 0);
       target.globalCompositeOperation = "source-in";
       target.fillStyle = colour;
       target.fillRect(0, 0, GRID, GRID);
       target.globalCompositeOperation = "source-over";
+      return made;
     };
-    paint(context, maskCasing(scores, phrase, threshold), style.getPropertyValue("--hub-mask-casing").trim());
-    const mask = document.createElement("canvas");
-    mask.width = GRID;
-    mask.height = GRID;
-    const maskContext = mask.getContext("2d");
-    if (maskContext) {
-      paint(maskContext, maskAlpha(scores, phrase, threshold, FILL, EDGE), style.getPropertyValue(`--series-${phrase + 1}`).trim());
-      context.drawImage(mask, 0, 0);
-    }
+    context.clearRect(0, 0, GRID, GRID);
+    for (const made of [
+      shape(maskCasing(scores, phrase, threshold, 2), style.getPropertyValue("--hub-mask-casing-light").trim()),
+      shape(maskCasing(scores, phrase, threshold, 1), style.getPropertyValue("--hub-mask-casing").trim()),
+      shape(maskAlpha(scores, phrase, threshold, FILL, EDGE), style.getPropertyValue(`--series-${phrase + 1}`).trim()),
+    ]) if (made) context.drawImage(made, 0, 0);
     performance.measure("hub-lesson.mask-layer", { start: started });
   }, [scores, phrase, threshold, theme]);
   return <canvas ref={canvas} className="hub-mask__layer" width={GRID} height={GRID} hidden={hidden} aria-hidden="true"

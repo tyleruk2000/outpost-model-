@@ -145,22 +145,24 @@ export function maskAlpha(scores: Float32Array, phrase: number, threshold: numbe
 }
 
 /**
- * The casing around one phrase's mask, as RGBA alpha: 255 for a square outside the mask
- * that touches it (side or corner), 0 elsewhere. The page draws it in a dark ink under the
- * mask's coloured outline, so every outline has a dark edge against a light picture and its
- * colour against a dark one, whatever the series colour and the theme.
+ * A ring of casing around one phrase's mask, as RGBA alpha: 255 for a square outside the
+ * mask whose nearest mask square is `distance` squares away (side or corner), 0 elsewhere.
+ * The page draws ring 1 in a dark ink and ring 2 in a light one under the mask's coloured
+ * outline, so every outline has a dark edge against a light picture and a light edge
+ * against a dark one, whatever the series colour and the theme.
  */
-export function maskCasing(scores: Float32Array, phrase: number, threshold: number): Uint8ClampedArray<ArrayBuffer> {
+export function maskCasing(scores: Float32Array, phrase: number, threshold: number, distance: 1 | 2 = 1): Uint8ClampedArray<ArrayBuffer> {
   const start = phrase * CELLS;
   const pixels = new Uint8ClampedArray(new ArrayBuffer(CELLS * 4));
   const inside = (row: number, col: number) =>
     row >= 0 && row < GRID && col >= 0 && col < GRID && scores[start + row * GRID + col]! >= threshold;
+  const within = (row: number, col: number, reach: number) => {
+    for (let dr = -reach; dr <= reach; dr++) for (let dc = -reach; dc <= reach; dc++) if (inside(row + dr, col + dc)) return true;
+    return false;
+  };
   for (let row = 0; row < GRID; row++) {
     for (let col = 0; col < GRID; col++) {
-      if (inside(row, col)) continue;
-      let touches = false;
-      for (let dr = -1; dr <= 1 && !touches; dr++) for (let dc = -1; dc <= 1; dc++) if ((dr || dc) && inside(row + dr, col + dc)) { touches = true; break; }
-      if (!touches) continue;
+      if (inside(row, col) || !within(row, col, distance) || (distance === 2 && within(row, col, 1))) continue;
       const at = (row * GRID + col) * 4;
       pixels[at] = 255;
       pixels[at + 1] = 255;

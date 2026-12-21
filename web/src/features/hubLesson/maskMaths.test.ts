@@ -121,4 +121,18 @@ describe("maskCasing", () => {
     for (let index = 3; index < casing.length; index += 4) if (casing[index] === 255) marked++;
     expect(marked).toBe(5 * 5 - 3 * 3);
   });
+
+  it("marks a second ring, two squares out, for the light edge a dark picture needs", () => {
+    const scores = new Float32Array(GRID * GRID).fill(0.1);
+    for (let row = 10; row < 13; row++) for (let col = 20; col < 23; col++) scores[row * GRID + col] = 0.9;
+    const outer = maskCasing(scores, 0, 0.5, 2);
+    const alpha = (row: number, col: number) => outer[(row * GRID + col) * 4 + 3];
+    expect(alpha(9, 19)).toBe(0); // the first ring
+    expect(alpha(8, 18)).toBe(255); // a corner of the second
+    expect(alpha(11, 24)).toBe(255); // beside it
+    expect(alpha(11, 25)).toBe(0); // three away
+    let marked = 0;
+    for (let index = 3; index < outer.length; index += 4) if (outer[index] === 255) marked++;
+    expect(marked).toBe(7 * 7 - 5 * 5);
+  });
 });

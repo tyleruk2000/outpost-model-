@@ -15,6 +15,7 @@ afterEach(() => {
   document.documentElement.style.removeProperty("--series-1");
   document.documentElement.style.removeProperty("--series-2");
   document.documentElement.style.removeProperty("--hub-mask-casing");
+  document.documentElement.style.removeProperty("--hub-mask-casing-light");
 });
 
 describe("maskAlpha", () => {
@@ -36,8 +37,9 @@ describe("MaskOverlay", () => {
       threshold={threshold} shown={[true, true]} onShown={() => undefined} />);
   }
 
-  it("draws one 352 × 352 layer per phrase, coloured with that phrase's series token over a dark casing", () => {
+  it("draws one 352 × 352 layer per phrase, coloured with that phrase's series token over a dark and a light casing", () => {
     document.documentElement.style.setProperty("--hub-mask-casing", "rgb(9, 9, 9)");
+    document.documentElement.style.setProperty("--hub-mask-casing-light", "rgb(250, 250, 250)");
     document.documentElement.style.setProperty("--series-1", "rgb(1, 2, 3)");
     document.documentElement.style.setProperty("--series-2", "rgb(4, 5, 6)");
     const fills: string[] = [];
@@ -51,10 +53,10 @@ describe("MaskOverlay", () => {
     draw();
     const layers = document.querySelectorAll<HTMLCanvasElement>(".hub-mask__layer");
     expect([...layers].map((layer) => [layer.width, layer.height])).toEqual([[GRID, GRID], [GRID, GRID]]);
-    // Each layer: its casing, then its mask drawn over it from a second canvas.
-    expect(context.putImageData).toHaveBeenCalledTimes(4);
-    expect(context.drawImage).toHaveBeenCalledTimes(2);
-    expect(fills).toEqual(["rgb(9, 9, 9)", "rgb(1, 2, 3)", "rgb(9, 9, 9)", "rgb(4, 5, 6)"]);
+    // Each layer: the light ring two squares out, the dark ring one square out, then the mask.
+    expect(context.putImageData).toHaveBeenCalledTimes(6);
+    expect(context.drawImage).toHaveBeenCalledTimes(6);
+    expect(fills).toEqual(["rgb(250, 250, 250)", "rgb(9, 9, 9)", "rgb(1, 2, 3)", "rgb(250, 250, 250)", "rgb(9, 9, 9)", "rgb(4, 5, 6)"]);
   });
 
   it("sizes its box by the picture the model process read and names it for a screen reader", () => {
