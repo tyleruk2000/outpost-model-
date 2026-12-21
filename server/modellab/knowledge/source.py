@@ -43,6 +43,16 @@ def record_limit():
                     "Choose a dataset with fewer saved split records.", 413)
 
 
+def hub_rows_limit():
+    """`record_limit` for a dataset that read a Hub split a row a document (the row rule,
+    `records.RowSplit`): what counts as a document there is a row, which a person would not guess."""
+    return LabError("knowledge_record_limit",
+                    f"This dataset holds more than {limits.MAX_RECORDS} documents, the most a knowledge source reads: "
+                    "each row taken from a Hugging Face Hub split is a document of its own.",
+                    "Make the dataset again with a smaller text limit, so that it takes fewer rows. A Hub dataset made "
+                    "before 20 December 2026 kept the whole split as one document, so it is not refused for this.", 413)
+
+
 def private_confirmation():
     return LabError("knowledge_private_confirmation", "This operation uses a private copy of saved text or model evidence.",
                     "Confirm private content before continuing.", 403)
@@ -98,6 +108,8 @@ def _manifest(folder, dataset_id, confirm_private):
     _valid(type(info.sources) is list and type(info.files) is list)
     if len(info.sources) > limits.MAX_RECORDS:
         raise record_limit()
+    if type(info.split_rule) is dict and info.split_rule.get("hub_unit") == "row" and _split_records(info) > limits.MAX_RECORDS:
+        raise hub_rows_limit()
 
     sources = []
     for origin in info.sources:
@@ -110,6 +122,19 @@ def _manifest(folder, dataset_id, confirm_private):
             portable_import="imported_from" in origin,
         ))
     return info, hashlib.sha256(raw).hexdigest(), tuple(sources)
+
+
+def _split_records(info) -> int:
+    """The records the splits will hold, as `_expected_documents` counts them: a part of
+    each document in each split, or an entry's kept documents (a Hub split's rows)."""
+    total = 0
+    for item in info.files:
+        parts = item.get("stored_documents") if type(item) is dict else None
+        if type(parts) is dict:
+            total += sum(value for value in parts.values() if _count(value))
+        else:
+            total += len(records.FILE_SPLITS)
+    return total
 
 
 @dataclass

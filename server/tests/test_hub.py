@@ -605,6 +605,18 @@ def test_a_knowledge_source_reads_each_row_as_a_record(lab, site):
     assert texts == [f"V{i}\nValid {i}." for i in range(20)]
 
 
+def test_a_knowledge_source_says_why_a_hub_split_of_many_rows_is_too_many_documents(lab, site):
+    # 300 rows are 300 documents; a knowledge source reads at most 128 (knowledge/limits.py).
+    info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text")["id"])
+    r = lab.client.post("/api/knowledge/preview", json={"dataset_id": info.id, "recipe": {"size": 600, "overlap": 80}})
+    assert r.status_code == 413
+    error = r.json()["error"]
+    assert error["code"] == "knowledge_record_limit"
+    assert error["message"] == ("This dataset holds more than 128 documents, the most a knowledge source reads: "
+                                "each row taken from a Hugging Face Hub split is a document of its own.")
+    assert "smaller text limit" in error["hint"] and "before 20 December 2026" in error["hint"]
+
+
 def test_a_dataset_without_a_hub_split_records_the_rule_it_always_did(lab):
     r = lab.client.post("/api/datasets", json={"name": "notes", "sources": [{"type": "text", "title": "n", "text": "x" * 200}]})
     info = wait_built(lab, r.json()["id"])
