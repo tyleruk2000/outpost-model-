@@ -73,7 +73,15 @@ def _invalid(what: str) -> LabError:
 
 async def _add_body(request: Request) -> tuple[str, str, str]:
     """The add form's three texts. Read by hand, so no refusal ever repeats what was
-    sent (FastAPI's own would quote a field that failed, and one of them is a key)."""
+    sent (FastAPI's own would quote a field that failed, and one of them is a key).
+
+    Only as JSON, as the lab's page sends it: a form on another site can send
+    `text/plain` without the browser asking first, and its body can be made to read as
+    this JSON. Origin and `Sec-Fetch-Site` refuse such a form already; this holds for a
+    browser that sends neither."""
+    if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
+        raise LabError("json_required", "Send this request as JSON.",
+                       "Add the machine from the lab's Machines page.", status=415)
     raw = bytearray()
     async for chunk in request.stream():
         raw.extend(chunk)
@@ -149,6 +157,11 @@ def check_machine(state, machine: str, *, own_port: int) -> dict:
         hello = fleet.hello(_controller_name(state))
         status = fleet.status()
     except FleetError as error:
+        if error.code == "fleet_busy_here":
+            # This lab had no free place for the request, so the machine was not asked:
+            # what the last real check found stays as it was.
+            return {"machine": machines.view(record), "state": error.code, "detail": error.as_body()["error"],
+                    "status": None, "checked_at": now}
         answered = error.detail.get("answered") if error.code == "fleet_identity_changed" else None
         shown = machines.remember(state.data_dir, machine, now=now, state=error.code, answered=answered)
         if shown is None:

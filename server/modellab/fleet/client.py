@@ -726,10 +726,11 @@ def _one(headers: httpx.Headers, name: str, pattern) -> str:
 def _host_refused(host: str) -> FleetError:
     return FleetError(
         "fleet_host_refused",
-        f"The lab at that address refused the name it was asked by ({host}), so it did not read the request.",
-        "On the machine, start its lab in network mode with that name or address in MODELLAB_HOSTS. A lab not in "
-        "network mode (or in the container) answers only to 127.0.0.1 and localhost: reach it through an SSH "
-        "tunnel and add the tunnel's 127.0.0.1 address instead.",
+        f"The address answered that it does not accept the name it was asked by ({host}). The answer was not "
+        "signed, so this is what it said, not something checked.",
+        "If a Model lab runs there, start it in network mode with that name or address in MODELLAB_HOSTS. A lab "
+        "not in network mode (or in the container) answers only to 127.0.0.1 and localhost: reach it through an "
+        "SSH tunnel and add the tunnel's 127.0.0.1 address instead.",
         status=502,
         detail={"host": host},
     )

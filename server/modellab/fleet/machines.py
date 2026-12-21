@@ -26,6 +26,7 @@ Nothing here connects anywhere; `controller_routes.py` does, only while answerin
 person's own page. Delete lab data removes the whole `fleet` folder (`reset_data`).
 """
 
+import ipaddress
 import json
 import os
 import re
@@ -76,10 +77,10 @@ def unsafe_store() -> LabError:
     return LabError(
         "unsafe_fleet_store",
         "The lab could not safely open its record of machines (the fleet folder in its data folder).",
-        "The fleet folder and the folders in it must be plain folders you own that other users cannot write to, "
-        "and each key in fleet/keys a private file (permissions 0600) holding 64 lowercase hex characters. The lab "
-        "does not repair them: remove the machine and add it again, or delete the fleet folder and add the "
-        "machines again.",
+        "The data folder, its fleet folder and the folders in it must be plain folders you own that other users "
+        "cannot write to (for the data folder, chmod go-w followed by its path), and each key in fleet/keys a "
+        "private file (permissions 0600) holding 64 lowercase hex characters. The lab does not repair them: "
+        "remove the machine and add it again, or delete the fleet folder and add the machines again.",
         status=409,
     )
 
@@ -312,8 +313,28 @@ def _refuse_add(records: list[dict], address: Address, machine: str | None = Non
     if len(records) >= MAX_MACHINES:
         raise _too_many()
     for record in records:
-        if not record.get("damaged") and record["address"] == address.text:
+        if not record.get("damaged") and _endpoint(record["address"]) == _endpoint(address):
             raise _address_taken(view(record)["name"])
+
+
+def _endpoint(address: "Address | str") -> tuple[str, int] | None:
+    """An address in one spelling: an IPv6 literal in its shortest form, and one that
+    holds an IPv4 address (`::ffff:127.0.0.1`) as that IPv4 address. A name is compared
+    as typed (lower case): telling a name from the address it resolves to would mean
+    connecting, and the pinned identity refuses the same machine added twice anyway."""
+    from modellab.fleet.addresses import parse_address
+
+    try:
+        parsed = parse_address(address) if type(address) is str else address
+    except FleetError:
+        return None
+    try:
+        literal = ipaddress.ip_address(parsed.name)
+    except ValueError:
+        return parsed.name, parsed.port
+    if literal.version == 6 and literal.ipv4_mapped is not None:
+        literal = literal.ipv4_mapped
+    return str(literal), parsed.port
 
 
 def _reported(hello: schemas.Hello) -> dict:
