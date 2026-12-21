@@ -436,3 +436,235 @@ describe("Comparing runs made here only", () => {
     expect(fetch.mock.calls.some(([input]) => String(input).includes("/api/fleet/"))).toBe(false);
   });
 });
+
+// ---------------------------------------------------------------- runs on other machines
+
+const MACHINE = "ab".repeat(16);
+const REMOTE = "0123456789ab";
+const REMOTE_KEY = `m:${MACHINE}:${REMOTE}`;
+const HEARD = 1_766_300_000;
+
+function environment(overrides: Record<string, unknown> = {}) {
+  return { lab_version: "0.1.0+658a1609", torch_version: "2.9.1", python_version: "3.13.1", operating_system: "Darwin", machine: "arm64",
+    recorded_at: "2026-12-21T08:00:00+00:00", devices: ["cpu", "mps"], threads: 5, ...overrides };
+}
+
+function comparedRun(key: string, overrides: Record<string, unknown> = {}) {
+  const remote = key.startsWith("m:");
+  return {
+    key, where: remote ? "machine" : "here", run_id: remote ? REMOTE : key, kind: "gpt", status: "finished", step: 14, total_steps: 14,
+    machine: remote ? { id: MACHINE, name: "Desk", removed: false, heard_at: HEARD, checked_at: HEARD, lab_version_now: "0.1.0+658a1609" } : null,
+    private: false, settings: { seed: 0, n_layer: 2, device: "auto" }, data: { train: "1".repeat(64), validation: "2".repeat(64), tokeniser: "3".repeat(64) },
+    environment: environment(), summary: { peak_rss_bytes: 512_000_000, peak_gpu_bytes: null, mean_tokens_per_s: 41_234, duration_s: 2, device: "cpu" },
+    device: "cpu", final_val_loss: 2.3,
+    rows: { steps: 14, evals: 2, set_aside: 0, complete: true, damaged: false, capped: false, diverged: false },
+    measures: { mean_tokens_per_s: 41_234.5, median_tokens_per_s_after_warmup: 45_000, steps_after_warmup: 4, step_time_to_target: 0.239, target_reached_at_step: 14 },
+    evals: remote ? [{ step: 7, train_loss: 2.6, val_loss: 2.5, sample: "remote at 7" }, { step: 14, train_loss: 2.2, val_loss: 2.3, sample: "remote at 14" }] : null,
+    evals_thinned: false, tokens_per_step: 2048,
+    ...overrides,
+  };
+}
+
+function fleetAnswer(overrides: Record<string, unknown> = {}, runs = [comparedRun(A), comparedRun(REMOTE_KEY)]) {
+  return {
+    runs, warmup_steps: 10, target: { value: 2.3, default: 2.3, chosen: false },
+    like_for_like: { settings_checked: ["n_layer", "seed"], settings_differ: [], same_settings: true, data_checked: ["train", "validation", "tokeniser"], same_data: true },
+    losses: [{ run: REMOTE_KEY, against: A, steps_compared: 14, evals_compared: 2, identical: true, first_difference: null, largest_difference: null, differing: 0 }],
+    versions: { state: "same", values: ["0.1.0+658a1609", "0.1.0+658a1609"] },
+    devices: { values: ["cpu", "cpu"], same_kind: true },
+    reasons: [],
+    ...overrides,
+  };
+}
+
+const comparePath = (ids: string, target?: string) => `/api/fleet/compare?${new URLSearchParams(target ? { ids, target } : { ids })}`;
+
+function fleetRoutes(answer: unknown = fleetAnswer(), extra = {}) {
+  return compareRoutes(undefined, {
+    [comparePath(`${A},${REMOTE_KEY}`)]: { body: answer },
+    "/api/fleet/machines": { body: [] },
+    ...extra,
+  });
+}
+
+describe("Comparing a run here with a run on another machine", () => {
+  beforeEach(() => fakeEventSource());
+
+  it("shows where each run trained, with every remote value labelled as that machine's report", async () => {
+    const fetch = fakeFetch(fleetRoutes());
+    renderAt(`/runs/compare?ids=${A},${REMOTE_KEY}`);
+    const where = await screen.findByRole("table", { name: /Where each run trained/ });
+    for (const column of ["Machine", "Device used", "CPU threads", "Lab version", "PyTorch"]) {
+      expect(within(where).getByRole("columnheader", { name: column })).toBeInTheDocument();
+    }
+    const remote = within(where).getByRole("link", { name: "Desk · 012345" }).closest("tr") as HTMLElement;
+    expect(remote).toHaveTextContent(/reported by Desk at/);
+    expect(within(where).getByRole("link", { name: "Desk · 012345" })).toHaveAttribute("href", `/machines/${MACHINE}/runs/${REMOTE}`);
+    expect(remote).toHaveTextContent("0.1.0+658a1609");
+    const local = within(where).getByRole("link", { name: "aaaaaa" }).closest("tr") as HTMLElement;
+    expect(local).toHaveTextContent("This lab");
+    expect(local).not.toHaveTextContent(/reported by/);
+    const speed = screen.getByRole("table", { name: /Speed and memory/ });
+    expect(within(speed).getByRole("link", { name: "Desk · 012345" }).closest("tr")).toHaveTextContent(/reported by Desk at/);
+    expect(within(speed).getAllByText("41,235 tokens/s")).toHaveLength(2);
+    expect(within(speed).getAllByText("0.239 s")).toHaveLength(2);
+    expect(screen.getByText("Every run recorded the same lab version, with the commit its code came from.")).toBeInTheDocument();
+    // Read from this lab only; the only fleet request is the comparison itself.
+    const fleet = fetch.mock.calls.map(([input]) => String(input)).filter((path) => path.includes("/api/fleet/"));
+    expect(fleet.every((path) => path.startsWith("/api/fleet/compare?"))).toBe(true);
+    expectEveryControlExplained();
+  });
+
+  it("says exactly what was checked equal and that the losses are identical", async () => {
+    fakeFetch(fleetRoutes());
+    renderAt(`/runs/compare?ids=${A},${REMOTE_KEY}`);
+    const like = await screen.findByRole("region", { name: "Like for like?" });
+    expect(like).toHaveTextContent("Yes, as far as the runs recorded.");
+    expect(like).toHaveTextContent("the 2 settings the runs trained with (n_layer, seed), the seed among them");
+    expect(like).toHaveTextContent("hashes of the training text, the validation text and the tokeniser");
+    const loss = await screen.findByRole("region", { name: "Loss" });
+    expect(loss).toHaveTextContent("At all 14 steps both recorded, Desk · 012345 and aaaaaa have the same training-batch loss, and the same validation loss at all 2 evaluations, to the last digit recorded.");
+    await waitFor(() => expect(loss.querySelectorAll("path[data-series]")).toHaveLength(4));
+    expect([...loss.querySelectorAll("path[data-series]")].map((path) => path.getAttribute("data-series")))
+      .toEqual(["aaaaaa training", "aaaaaa validation", "Desk · 012345 training", "Desk · 012345 validation"]);
+  });
+
+  it("says from which step the losses differ, by how much, and offers causes without asserting one", async () => {
+    const differ = fleetAnswer({
+      losses: [{ run: REMOTE_KEY, against: A, steps_compared: 14, evals_compared: 2, identical: false,
+        first_difference: { step: 3, what: "training batch", values: [3.1234567, 3.1234571], difference: 4e-7 }, largest_difference: 0.00213, differing: 9 }],
+    }, [comparedRun(A), comparedRun(REMOTE_KEY, { device: "mps", environment: environment({ torch_version: "2.8.0", threads: 4 }) })]);
+    fakeFetch(fleetRoutes(differ));
+    renderAt(`/runs/compare?ids=${A},${REMOTE_KEY}`);
+    const loss = await screen.findByRole("region", { name: "Loss" });
+    expect(loss).toHaveTextContent("The first step both recorded at which they differ is step 3: the training batch loss of Desk · 012345 is 3.1234571 and of aaaaaa 3.1234567, a difference of 0.0000004.");
+    expect(loss).toHaveTextContent("The largest difference at any step both recorded is 0.00213 (9 of 16 matched values differ).");
+    expect(loss).toHaveTextContent("Possible causes, not measured here");
+    expect(loss).toHaveTextContent("the device: cpu and mps");
+    expect(loss).toHaveTextContent("PyTorch 2.9.1 and 2.8.0");
+    expect(loss).toHaveTextContent("the number of CPU threads: 5 and 4");
+    expect(loss).not.toHaveTextContent(/faster|slower|learns better/);
+  });
+
+  it("does not compare memory across kinds of device, and never names a faster machine", async () => {
+    const answer = fleetAnswer({ devices: { values: ["cpu", "mps"], same_kind: false } },
+      [comparedRun(A), comparedRun(REMOTE_KEY, { device: "mps", summary: { peak_rss_bytes: 900_000_000, peak_gpu_bytes: 70_000_000, mean_tokens_per_s: 9, duration_s: 1, device: "mps" } })]);
+    fakeFetch(fleetRoutes(answer));
+    renderAt(`/runs/compare?ids=${A},${REMOTE_KEY}`);
+    const speed = await screen.findByRole("region", { name: "Speed and memory" });
+    expect(speed).toHaveTextContent("Peak memory: not comparable: different kinds of memory. The runs used cpu and mps");
+    expect(document.body).not.toHaveTextContent(/faster|slower/i);
+  });
+
+  it("says lab versions differ only when both name a commit, and that it cannot tell otherwise", async () => {
+    fakeFetch(fleetRoutes(fleetAnswer({ versions: { state: "differ", values: ["0.1.0+658a1609", "0.1.0+41c5934f"] } })));
+    const { unmount } = renderAt(`/runs/compare?ids=${A},${REMOTE_KEY}`);
+    expect(await screen.findByText(/Lab versions differ: the training code may differ/)).toBeInTheDocument();
+    unmount();
+    fakeFetch(fleetRoutes(fleetAnswer({ versions: { state: "unknown", values: ["0.1.0+658a1609", "0.1.0"] } },
+      [comparedRun(A), comparedRun(REMOTE_KEY, { environment: environment({ lab_version: "0.1.0" }) })])));
+    renderAt(`/runs/compare?ids=${A},${REMOTE_KEY}`);
+    expect(await screen.findByText(/Whether these labs ran the same code cannot be told: Desk · 012345 recorded its lab/)).toBeInTheDocument();
+    expect(screen.queryByText(/Lab versions differ/)).not.toBeInTheDocument();
+  });
+
+  it("asks for the comparison again with a typed target loss", async () => {
+    const chosen = fleetAnswer({ target: { value: 2.5, default: 2.3, chosen: true } });
+    const fetch = fakeFetch(fleetRoutes(undefined, { [comparePath(`${A},${REMOTE_KEY}`, "2.5")]: { body: chosen } }));
+    renderAt(`/runs/compare?ids=${A},${REMOTE_KEY}`);
+    const input = await screen.findByRole("spinbutton", { name: "Target validation loss" });
+    expect(input).toHaveAttribute("placeholder", "2.300");
+    expect(screen.getByRole("columnheader", { name: "Training-step time to reach 2.300" })).toBeInTheDocument();
+    await userEvent.type(input, "2.5");
+    expect(await screen.findByRole("columnheader", { name: "Training-step time to reach 2.500" })).toBeInTheDocument();
+    expect(fetch.mock.calls.map(([path]) => String(path))).toContain(comparePath(`${A},${REMOTE_KEY}`, "2.5"));
+    await userEvent.clear(input);
+    await userEvent.type(input, "-1");
+    expect(screen.getByRole("alert")).toHaveTextContent("Type a loss above 0");
+  });
+
+  it("offers neither saved-model comparison nor training by hand, and says why in one sentence", async () => {
+    const fetch = fakeFetch(fleetRoutes());
+    renderAt(`/runs/compare?ids=${A},${REMOTE_KEY}`);
+    expect(await screen.findByText(/the weights of a run on another machine stay on that machine/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Verify saved GPT models" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Practise this workflow in Terminal")).not.toBeInTheDocument();
+    expect(fetch.mock.calls.some(([path]) => String(path).includes(REMOTE) && !String(path).startsWith("/api/fleet/compare"))).toBe(false);
+  });
+
+  it("says why the runs are not like for like instead of comparing their speed", async () => {
+    const answer = fleetAnswer({
+      like_for_like: { settings_checked: ["n_layer", "seed"], settings_differ: ["seed"], same_settings: false, same_data: true },
+      reasons: [{ code: "still_training", run: REMOTE_KEY }, { code: "copy_capped", run: REMOTE_KEY }, { code: "different_settings", run: null }],
+    }, [comparedRun(A), comparedRun(REMOTE_KEY, { status: "running", settings: { seed: 1, n_layer: 2 } })]);
+    fakeFetch(fleetRoutes(answer));
+    renderAt(`/runs/compare?ids=${A},${REMOTE_KEY}`);
+    const like = await screen.findByRole("region", { name: "Like for like?" });
+    expect(like).toHaveTextContent("Not yet.");
+    expect(like).toHaveTextContent("Desk · 012345 was still training or waiting (as last fetched from Desk), so its numbers will change. Open its page to fetch the rest.");
+    expect(like).toHaveTextContent("The copy of Desk · 012345 is full (a copy keeps at most 200,000 rows of each kind). The rest stays on Desk.");
+    expect(like).toHaveTextContent("The runs were trained with different settings (seed)");
+    expect(screen.queryByRole("table", { name: /Speed and memory/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Speed and memory" })).toHaveTextContent("Not compared until the runs are like for like");
+    expect(screen.queryByText(/Identical losses/)).not.toBeInTheDocument();
+    const settings = screen.getByRole("table", { name: "Settings that differ" });
+    expect(within(settings).getByRole("rowheader", { name: "Seed" }).closest("tr")).toHaveTextContent("01");
+  });
+
+  it("has its own words for a copy this lab no longer keeps, naming the machine", async () => {
+    fakeFetch(fleetRoutes(undefined, {
+      [comparePath(`${A},${REMOTE_KEY}`)]: { status: 404, body: { error: { code: "fleet_remote_run_unknown", entry: REMOTE_KEY, message: "This lab has no record.", hint: "Refresh." } } },
+      "/api/fleet/machines": { body: [{ machine: MACHINE, name: "Desk" }] },
+    }));
+    renderAt(`/runs/compare?ids=${A},${REMOTE_KEY}`);
+    expect(await screen.findByRole("heading", { name: "No copy of that run here" })).toBeInTheDocument();
+    expect(await screen.findByText(/keeps no copy of run 0123456789ab from the machine Desk: the copy was forgotten here, or the run was never sent from this lab/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Choose runs" })).toHaveAttribute("href", "/runs");
+  });
+
+  it("says it is loading, and shows the lab's error", async () => {
+    fakeFetch(fleetRoutes(undefined, { [comparePath(`${A},${REMOTE_KEY}`)]: never }));
+    const { unmount } = renderAt(`/runs/compare?ids=${A},${REMOTE_KEY}`);
+    expect(screen.getByText("Reading the runs and the copies kept here…")).toBeInTheDocument();
+    unmount();
+    fakeFetch(fleetRoutes(undefined, { [comparePath(`${A},${REMOTE_KEY}`)]: { status: 409, body: { error: { code: "unsafe_fleet_store", message: "The lab could not safely open its record of machines.", hint: "chmod" } } } }));
+    renderAt(`/runs/compare?ids=${A},${REMOTE_KEY}`);
+    expect(await screen.findByRole("alert")).toHaveTextContent("The lab could not safely open its record of machines.");
+  });
+
+  it.each([
+    ["not a run id", `${A},nonsense`, "not a run"],
+    ["an upper-case machine", `${A},m:${MACHINE.toUpperCase()}:${REMOTE}`, "not a run"],
+    ["a run part too short", `${A},m:${MACHINE}:${REMOTE.slice(1)}`, "not a run"],
+    ["nine runs", Array.from({ length: 9 }, (_, index) => index.toString(16).padStart(12, "0")).join(","), "at most 8 are compared at once"],
+  ])("refuses an address with %s, in words, and asks for nothing", async (_, ids, words) => {
+    const fetch = fakeFetch(fleetRoutes());
+    renderAt(`/runs/compare?ids=${encodeURIComponent(ids)}`);
+    expect(await screen.findByRole("alert")).toHaveTextContent(words);
+    expect(fetch.mock.calls.some(([path]) => String(path).startsWith("/api/runs/") || String(path).startsWith("/api/fleet/compare"))).toBe(false);
+  });
+
+  it("shows a hostile copy's text as text, and unusable numbers as not recorded", async () => {
+    const hostile = comparedRun(REMOTE_KEY, {
+      machine: { id: MACHINE, name: "Desk‮gnp.exe", removed: true, heard_at: HEARD, checked_at: HEARD, lab_version_now: null },
+      environment: environment({ torch_version: "<b>2.9</b>", threads: "NaN" }),
+      measures: { mean_tokens_per_s: 1e300, median_tokens_per_s_after_warmup: "Infinity", steps_after_warmup: -3, step_time_to_target: null, target_reached_at_step: null },
+      evals: [{ step: 7, train_loss: 2.6, val_loss: 2.5, sample: "<img src=x onerror=alert(1)>" }, { step: -1, train_loss: "NaN", val_loss: 1e300, sample: 4 }],
+      summary: { peak_rss_bytes: -5, peak_gpu_bytes: 1.5, mean_tokens_per_s: "1", duration_s: null, device: "cpu" },
+    });
+    fakeFetch(fleetRoutes(fleetAnswer({}, [comparedRun(A), hostile])));
+    renderAt(`/runs/compare?ids=${A},${REMOTE_KEY}`);
+    const where = await screen.findByRole("table", { name: /Where each run trained/ });
+    expect(within(where).getByRole("link", { name: "Deskgnp.exe · 012345" })).toBeInTheDocument();
+    expect(where).toHaveTextContent("removed from this lab; the copy stays");
+    expect(where).toHaveTextContent("<b>2.9</b>");
+    expect(document.querySelector("img")).toBeNull();
+    const speed = screen.getByRole("table", { name: /Speed and memory/ });
+    const row = within(speed).getByRole("link", { name: "Deskgnp.exe · 012345" }).closest("tr") as HTMLElement;
+    expect(within(row).getAllByText("not recorded").length).toBeGreaterThanOrEqual(2);
+    expect(row).toHaveTextContent("fewer than 11 steps");
+    const samples = await screen.findByRole("region", { name: "Samples" });
+    expect(samples).toHaveTextContent("<img src=x onerror=alert(1)>");
+    expect(document.body.innerHTML).not.toMatch(/NaN|Infinity/);
+  });
+});

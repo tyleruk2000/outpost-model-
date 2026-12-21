@@ -3130,10 +3130,15 @@ differ.
 
 ### Lab version
 
-The version of the Model lab code a lab runs: its package version and, when it runs from
-a git checkout, the commit (`version` in `/api/system`, for example `0.1.0+41c5934`). Two
-labs of different lab versions with the same fleet protocol version still work together,
-and the Machines screen says that their versions differ.
+The version of the Model lab code a lab runs: its package version and the commit it was
+made from (`version` in `/api/system`, for example `0.1.0+41c5934`). A git checkout asks
+git; a copy made with `git archive` reads the commit git wrote into
+`server/modellab/_archive_commit.txt`, and the container the one its build was given
+(`LAB_COMMIT`). A copy that knows no commit reports the package version alone, and then
+two copies of different code look the same. Two labs of different lab versions with the
+same fleet protocol version still work together, and the Machines screen says that their
+versions differ; a comparison of runs says the versions differ only when both name a
+commit, and that it cannot tell when either does not.
 
 ### Machine identity
 
@@ -3171,3 +3176,24 @@ How far a machine's clock is from the control lab's, in seconds. A machine refus
 request whose time is more than 300 seconds from its own clock (part of the protection
 against a replay attack), and its signed refusal says what time it has, so the Machines
 screen can say how far ahead or behind it is.
+
+### Training-step time to a loss (training-step time to reach a loss)
+
+How long a run's training steps took to bring its validation loss down to a chosen
+target, in seconds of that run's own machine: the sum of each step's own measured
+`step_duration_s`, from step 1 to the first evaluation whose validation loss is at or
+below the target. Evaluations and saves are left out (a step's time does not include
+them) and step rows carry no wall-clock time, so it is never a difference between two
+machines' clocks. When a step up to the target has no row or no time, the comparison
+says so instead of giving a sum that would be too small. The comparison of runs uses the
+higher of the runs' final validation losses as the default target, so every run reached
+it (`server/modellab/fleet/compare.py step_time_to_loss`).
+
+### Warm-up (first steps of a run, after warm-up)
+
+The first steps of a training run, which also set up memory and, on a graphics processor,
+prepare its programs, so they are slower than the steps after them. The comparison of runs
+gives the median speed of the steps numbered above 10 as "after warm-up", beside the mean
+over every step; 10 is this lab's choice, not a measured boundary
+(`server/modellab/fleet/compare.py median_after_warmup`). Not the same as the learning
+rate's [warm-up steps](#warm-up-steps-warmup_steps-warm-up), a setting.
