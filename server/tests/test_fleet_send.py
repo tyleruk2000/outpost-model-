@@ -248,6 +248,14 @@ def test_a_run_sent_with_its_data_trains_there_and_is_followed_here(pair):
     assert copy["next"]["metrics"] == view["copy"]["metrics_rows"]
     listed = pair.client.get("/api/fleet/runs").json()
     assert [(item["machine"], item["run_id"]) for item in listed] == [(pair.machine, remote["run_id"])]
+    key = pair.machine_app.state.fleet.key
+    for path in ("/api/fleet/runs", "/api/fleet/sends", f"/api/fleet/sends/{shown['request_id']}",
+                 f"/api/fleet/runs/{pair.machine}/{remote['run_id']}/copy"):
+        assert key not in pair.client.get(path).text
+    assert key not in json.dumps([shown, done, body])
+    for path in files_under(pair.control.data_dir / "fleet"):
+        if path.is_file() and path.parent.name != "keys":
+            assert key not in path.read_text(errors="replace"), path
 
 
 def _lines(pair: Pair, run_id: str, name: str) -> int:
@@ -964,3 +972,38 @@ def test_ids_from_paths_must_be_hex(lab):
     assert lab.client.get("/api/fleet/runs").json() == []
     assert lab.client.get("/api/fleet/sends").json() == []
     assert not (lab.data_dir / "fleet").exists()
+
+
+def test_pages_are_parsed_one_at_a_time(monkeypatch):
+    """A signed 4 MiB page can cost about 200 MB to parse: several followed runs must not
+    parse at once, whatever the number of exchanges in flight."""
+    import threading
+
+    with FakeMachine(metric_rows=50) as fake:
+        fake.runs["0a1b2c3d4e5f"] = {"status": "running", "controller": "c0" * 16,
+                                     "data": {"train": "1" * 64, "validation": "2" * 64, "tokeniser": "3" * 64}}
+        parsing = []
+        most = []
+        guard = threading.Lock()
+        original = schemas.metrics_page
+
+        def slow(value, *, after, run_id):
+            with guard:
+                parsing.append(1)
+                most.append(len(parsing))
+            time.sleep(0.1)
+            with guard:
+                parsing.pop()
+            return original(value, after=after, run_id=run_id)
+
+        monkeypatch.setattr(schemas, "metrics_page", slow)
+
+        def fetch():
+            FleetClient(fake.address, KEY, "c0" * 16, machine=MACHINE, own_port=1).metrics("0a1b2c3d4e5f", 0)
+
+        threads = [threading.Thread(target=fetch) for _ in range(4)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+    assert len(most) == 4 and max(most) == 1
