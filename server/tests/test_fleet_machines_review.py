@@ -39,7 +39,7 @@ def test_an_add_that_is_not_sent_as_json_is_refused_before_connecting(lab, fake,
     be JSON would otherwise add a machine of that page's choosing if a browser left out
     `Origin` and `Sec-Fetch-Site`. The lab's own page sends `application/json`."""
     headers = {} if content_type is None else {"Content-Type": content_type}
-    answer = lab.client.post("/api/fleet/machines", content=json.dumps(_body(fake)).encode(), headers=headers)
+    answer = lab.client.post("/api/fleet/machines", content=json.dumps(_body(fake)).encode(), headers={"X-Modellab-Page": "1", **(headers or {})})
     assert (answer.status_code, answer.json()["error"]["code"]) == (415, "json_required")
     assert fake.requests == []
     assert KEY not in answer.text
@@ -48,7 +48,7 @@ def test_an_add_that_is_not_sent_as_json_is_refused_before_connecting(lab, fake,
 
 def test_json_with_a_charset_is_accepted(lab, fake):
     answer = lab.client.post("/api/fleet/machines", content=json.dumps(_body(fake)).encode(),
-                             headers={"Content-Type": "application/json; charset=utf-8"})
+                             headers={"X-Modellab-Page": "1", "Content-Type": "application/json; charset=utf-8"})
     assert answer.status_code == 200, answer.text
 
 
@@ -56,7 +56,7 @@ def test_a_data_folder_others_can_write_to_is_named_as_the_problem(lab, fake):
     """Ubuntu's usual umask 002 makes the data folder group-writable; the lab must say
     that the data folder itself is what to fix, not only the fleet folder."""
     os.chmod(lab.data_dir, 0o775)
-    answer = lab.client.post("/api/fleet/machines", json=_body(fake))
+    answer = lab.client.post("/api/fleet/machines", headers={"X-Modellab-Page": "1"}, json=_body(fake))
     assert (answer.status_code, answer.json()["error"]["code"]) == (409, "unsafe_fleet_store")
     assert "data folder" in answer.json()["error"]["hint"]
     assert "chmod" in answer.json()["error"]["hint"]
@@ -66,7 +66,7 @@ def test_a_data_folder_others_can_write_to_is_named_as_the_problem(lab, fake):
 def test_folders_are_made_private_under_umask_002(lab, fake):
     previous = os.umask(0o002)
     try:
-        assert lab.client.post("/api/fleet/machines", json=_body(fake)).status_code == 200
+        assert lab.client.post("/api/fleet/machines", headers={"X-Modellab-Page": "1"}, json=_body(fake)).status_code == 200
     finally:
         os.umask(previous)
     fleet = lab.data_dir / "fleet"
@@ -125,7 +125,7 @@ def _every_get_path(app) -> list[str]:
 
 
 def test_no_get_route_answers_a_key_after_adds_checks_and_refusals(lab, fake):
-    assert lab.client.post("/api/fleet/machines", json=_body(fake)).status_code == 200
+    assert lab.client.post("/api/fleet/machines", headers={"X-Modellab-Page": "1"}, json=_body(fake)).status_code == 200
     other = "b" * 64
     # Refused adds with a key in every field and every shape of mistake.
     tries = [
@@ -139,11 +139,11 @@ def test_no_get_route_answers_a_key_after_adds_checks_and_refusals(lab, fake):
     ]
     texts = []
     for body in tries:
-        texts.append(lab.client.post("/api/fleet/machines", json=body).text)
+        texts.append(lab.client.post("/api/fleet/machines", headers={"X-Modellab-Page": "1"}, json=body).text)
     texts.append(lab.client.post("/api/fleet/machines", content=b'{"key": "' + other.encode() + b'", ',
-                                 headers={"Content-Type": "application/json"}).text)
+                                 headers={"X-Modellab-Page": "1", "Content-Type": "application/json"}).text)
     texts.append(lab.client.post("/api/fleet/machines", content=b"x" * 5000 + other.encode(),
-                                 headers={"Content-Type": "application/json"}).text)
+                                 headers={"X-Modellab-Page": "1", "Content-Type": "application/json"}).text)
     texts.append(lab.client.post(f"/api/fleet/machines?key={other}", json={"key": other}).text)
     texts.append(lab.client.get(f"/api/fleet/machines/{MACHINE}/check", headers=PAGE).text)
     fake.mode = "key_rejected"
@@ -173,7 +173,7 @@ def test_a_check_refused_here_for_lack_of_room_is_not_kept_as_the_machines_state
 
     from modellab.fleet import client as client_module
 
-    assert lab.client.post("/api/fleet/machines", json=_body(fake)).status_code == 200
+    assert lab.client.post("/api/fleet/machines", headers={"X-Modellab-Page": "1"}, json=_body(fake)).status_code == 200
     before = lab.client.get("/api/fleet/machines").json()[0]
     monkeypatch.setattr(client_module, "_slots", threading.BoundedSemaphore(1))
     monkeypatch.setattr(client_module, "BUSY_WAIT_S", 0)
@@ -188,7 +188,7 @@ def test_a_check_refused_here_for_lack_of_room_is_not_kept_as_the_machines_state
 @pytest.mark.parametrize("place", ["fleet", "fleet/machines", "fleet/keys"])
 @pytest.mark.parametrize("damage", ["group_writable", "link"])
 def test_every_registry_folder_not_as_made_is_refused_and_not_repaired(lab, fake, tmp_path, place, damage):
-    assert lab.client.post("/api/fleet/machines", json=_body(fake)).status_code == 200
+    assert lab.client.post("/api/fleet/machines", headers={"X-Modellab-Page": "1"}, json=_body(fake)).status_code == 200
     target = lab.data_dir / place
     if damage == "group_writable":
         os.chmod(target, 0o770)
@@ -199,7 +199,7 @@ def test_every_registry_folder_not_as_made_is_refused_and_not_repaired(lab, fake
     before = sorted(str(p) for p in (lab.data_dir / "fleet").rglob("*"))
     for answer in (lab.client.get("/api/fleet/machines"),
                    lab.client.get(f"/api/fleet/machines/{MACHINE}/check", headers=PAGE),
-                   lab.client.post("/api/fleet/machines", json={**_body(fake), "name": "Again"}),
+                   lab.client.post("/api/fleet/machines", headers={"X-Modellab-Page": "1"}, json={**_body(fake), "name": "Again"}),
                    lab.client.get(f"/api/deletions/fleet-machine/{MACHINE}")):
         assert answer.status_code == 409, answer.text
         assert answer.json()["error"]["code"] == "unsafe_fleet_store"
@@ -213,7 +213,7 @@ def test_every_registry_folder_not_as_made_is_refused_and_not_repaired(lab, fake
 
 @pytest.mark.parametrize("damage", ["mode_0644", "link", "hard_link", "uppercase", "short"])
 def test_a_record_or_key_not_as_made_never_reaches_a_client(lab, fake, tmp_path, damage):
-    assert lab.client.post("/api/fleet/machines", json=_body(fake)).status_code == 200
+    assert lab.client.post("/api/fleet/machines", headers={"X-Modellab-Page": "1"}, json=_body(fake)).status_code == 200
     key = lab.data_dir / "fleet" / "keys" / f"{MACHINE}.key"
     if damage == "mode_0644":
         os.chmod(key, 0o644)
@@ -242,3 +242,14 @@ def test_the_unsafe_store_hint_gives_the_command_that_works():
     `fleet` folder refused; the screen (`fleetWords.ts`) and the hint name both commands."""
     hint = machines.unsafe_store().hint
     assert "chmod go-w <data folder> && chmod -R go-w <data folder>/fleet" in hint
+
+
+@pytest.mark.parametrize("headers", [{}, {"Origin": "http://evil.example"}])
+def test_an_add_without_the_page_header_connects_nowhere(lab, fake, headers):
+    """Adding connects out (a signed hello), so, like every other route that does, it
+    needs the lab's own page header; JSON from anything else is refused unsent."""
+    answer = lab.client.post("/api/fleet/machines", json=_body(fake), headers=headers)
+    assert answer.status_code == 403
+    assert fake.requests == []
+    assert KEY not in answer.text
+    assert not (lab.data_dir / "fleet").exists()

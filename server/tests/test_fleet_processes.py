@@ -64,7 +64,7 @@ def _local_run(control) -> dict:
 
 
 def _add(control, machine, name: str) -> str:
-    added = control.client.post("/api/fleet/machines", json={"name": name, "address": machine.url,
+    added = control.client.post("/api/fleet/machines", headers={"X-Modellab-Page": "1"}, json={"name": name, "address": machine.url,
                                                              "key": machine.key()})
     assert added.status_code == 200, added.text
     return added.json()["machine"]

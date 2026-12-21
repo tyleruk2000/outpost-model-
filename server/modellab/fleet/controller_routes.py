@@ -30,7 +30,7 @@ Sending a run and following it (task 9; `send.py`, `remote_runs.py`):
 - `POST /api/fleet/runs/{machine}/{run}/stop`: the machine's ordinary stop.
 - Forgetting a copy is the shared deletion preview, kind `fleet-remote-run`.
 
-Every route that connects to a machine, GET or POST, needs the lab's page header
+Every route that connects to a machine, GET or POST (adding a machine too), needs the lab's page header
 (`require_page`): no image, link, form or script of another site can send it, so a
 machine is asked only because the lab's own page asked. Nothing connects at start-up or
 on a timer.
@@ -146,7 +146,7 @@ def add_machine(state, name_text: str, address_text: str, key_text: str, *, own_
     return machines.add(state.data_dir, name=name, address=address, key=key, hello=hello, now=_now())
 
 
-@router.post("/machines")
+@router.post("/machines", dependencies=[Depends(require_page)])
 async def add(request: Request):
     """Add a machine by name, address and key: one signed hello, then stored."""
     name, address, key = await _add_body(request)

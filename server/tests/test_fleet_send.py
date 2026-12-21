@@ -101,7 +101,7 @@ def pair(tmp_path, monkeypatch):
 
         monkeypatch.setattr(controller_routes, "_client", joined)
         peer = machine_app.state.fleet
-        added = control.client.post("/api/fleet/machines", json={"name": "Desk", "address": ADDRESS, "key": peer.key})
+        added = control.client.post("/api/fleet/machines", headers={"X-Modellab-Page": "1"}, json={"name": "Desk", "address": ADDRESS, "key": peer.key})
         assert added.status_code == 200, added.text
         seen.clear()
         yield Pair(control, machine_app, machine_client, peer.machine, transport, seen)
@@ -852,7 +852,7 @@ def test_storage_counts_the_fleet_folder(pair):
 @pytest.fixture
 def fake_pair(lab):
     with FakeMachine() as fake:
-        added = lab.client.post("/api/fleet/machines", json={"name": "Fake", "address": fake.address.text, "key": KEY})
+        added = lab.client.post("/api/fleet/machines", headers={"X-Modellab-Page": "1"}, json={"name": "Fake", "address": fake.address.text, "key": KEY})
         assert added.status_code == 200, added.text
         run_id = "0a1b2c3d4e5f"
         fake.runs[run_id] = {"status": "running", "controller": _controller(lab),

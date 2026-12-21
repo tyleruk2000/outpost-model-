@@ -93,7 +93,7 @@ async function press(page: Page, name: string | RegExp) {
 const added: string[] = [];
 
 async function addMachine(request: APIRequestContext, name: string, address: string, key: string): Promise<string> {
-  const answer = await request.post("/api/fleet/machines", { data: { name, address, key } });
+  const answer = await request.post("/api/fleet/machines", { data: { name, address, key }, headers: { "X-Modellab-Page": "1" } });
   expect(answer.ok(), await answer.text()).toBeTruthy();
   added.push(address);
   return (await answer.json()).machine;

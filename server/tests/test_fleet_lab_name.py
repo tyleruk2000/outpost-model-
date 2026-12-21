@@ -89,7 +89,7 @@ def test_the_host_name_is_in_no_fleet_request_or_answer(tmp_path, monkeypatch, n
             return FleetClient(address, key, controller, machine=machine, own_port=own_port, transport=transport)
 
         monkeypatch.setattr(controller_routes, "_client", joined)
-        added = control.client.post("/api/fleet/machines",
+        added = control.client.post("/api/fleet/machines", headers={"X-Modellab-Page": "1"},
                                     json={"name": "Desk", "address": ADDRESS, "key": machine_app.state.fleet.key})
         assert added.status_code == 200, added.text
         machine = machine_app.state.fleet.machine

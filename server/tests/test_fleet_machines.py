@@ -48,7 +48,7 @@ def events(lab):
 
 def add(lab, fake, *, name="Desk", key=KEY, address=None, **headers):
     body = {"name": name, "address": address or fake.address.text, "key": key}
-    return lab.client.post("/api/fleet/machines", json=body, headers=headers)
+    return lab.client.post("/api/fleet/machines", json=body, headers={"X-Modellab-Page": "1", **(headers or {})})
 
 
 def code(response) -> str:
@@ -146,7 +146,7 @@ def test_a_key_that_is_not_a_key_is_refused_without_repeating_it(lab, fake):
     for body in ({"name": "Desk", "address": fake.address.text, "key": secret, "extra": 1},
                  {"name": 5, "address": fake.address.text, "key": secret},
                  {"name": "Desk", "address": fake.address.text, "key": [secret]}):
-        refused = lab.client.post("/api/fleet/machines", json=body)
+        refused = lab.client.post("/api/fleet/machines", headers={"X-Modellab-Page": "1"}, json=body)
         assert (refused.status_code, code(refused)) == (422, "invalid_request")
         assert secret not in refused.text
     assert fake.requests == []
@@ -233,7 +233,7 @@ def real_machine(tmp_path, monkeypatch):
 
 def test_add_and_check_a_real_machine(lab, real_machine):
     peer = real_machine.state.fleet
-    added = lab.client.post("/api/fleet/machines", json={"name": "Desk", "address": "http://127.0.0.1:18421",
+    added = lab.client.post("/api/fleet/machines", headers={"X-Modellab-Page": "1"}, json={"name": "Desk", "address": "http://127.0.0.1:18421",
                                                           "key": peer.key})
     assert added.status_code == 200, added.text
     assert added.json()["machine"] == peer.machine
@@ -258,7 +258,7 @@ def test_adding_this_lab_itself_is_refused(tmp_path, monkeypatch):
         monkeypatch.setattr(controller_routes, "_client", lambda address, key, controller, *, machine, own_port:
                             FleetClient(address, key, controller, machine=machine, own_port=own_port,
                                         transport=both._transport))
-        refused = both.post("/api/fleet/machines", json={"name": "Me", "address": "http://127.0.0.1:18421",
+        refused = both.post("/api/fleet/machines", headers={"X-Modellab-Page": "1"}, json={"name": "Me", "address": "http://127.0.0.1:18421",
                                                          "key": app.state.fleet.key})
         assert (refused.status_code, code(refused)) == (400, "fleet_own_lab")
         assert both.get("/api/fleet/machines").json() == []
@@ -560,12 +560,12 @@ def test_in_network_mode_the_registry_needs_the_access_token(tmp_path, monkeypat
     app = create_app(tmp_path / "control")
     with TestClient(app, base_url="http://lab.test", client=("192.0.2.15", 32001)) as remote:
         body = {"name": "Desk", "address": fake.address.text, "key": KEY}
-        refused = remote.post("/api/fleet/machines", json=body)
+        refused = remote.post("/api/fleet/machines", headers={"X-Modellab-Page": "1"}, json=body)
         assert (refused.status_code, code(refused)) == (401, "access_required")
         assert remote.get("/api/fleet/machines").status_code == 401
         assert fake.requests == []
         token = app.state.access.token.decode()
-        allowed = remote.post("/api/fleet/machines", json=body, headers={"Authorization": f"Bearer {token}"})
+        allowed = remote.post("/api/fleet/machines", json=body, headers={"X-Modellab-Page": "1", "Authorization": f"Bearer {token}"})
         assert allowed.status_code == 200, allowed.text
 
 
