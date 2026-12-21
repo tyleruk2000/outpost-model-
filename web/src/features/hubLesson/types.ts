@@ -166,9 +166,12 @@ export interface HubLessonStatus {
   file_downloads: Record<"model" | "picture", { downloads: string[]; error: string | null }>;
   /** True only in the lab's Docker container, where the server refuses both downloads. */
   downloads_off: boolean;
-  environment: { present: boolean; python: string };
+  /** `present` only when `python` is a full path to a file; a relative `MODELLAB_HUB_MODELS_PYTHON` is refused (`absolute: false`). */
+  environment: { present: boolean; absolute: boolean; python: string };
   /** Whether `/usr/bin/sandbox-exec` is here: step 3 runs only where it is. */
   sandbox: boolean;
+  /** Where step 4's commands find things on this computer (`assets.paths`): shown to the person, never logged. */
+  paths: { lab_folder: string; model_folder: string; example_picture: string };
   latest_run: RunSummary | null;
 }
 

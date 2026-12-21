@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from modellab.config import REPO_ROOT
+from modellab.errors import LabError
 
 MANIFEST_PATH = Path(__file__).with_name("manifest.json")
 CLIPSEG = "CIDAS/clipseg-rd64-refined"
@@ -260,6 +261,18 @@ def hub_models_python() -> Path:
     return Path(os.environ.get(ENVIRONMENT_VARIABLE, str(DEFAULT_PYTHON))).expanduser()
 
 
+def relative_python(python: Path) -> LabError:
+    """A relative `MODELLAB_HUB_MODELS_PYTHON` is refused: the model process starts in its
+    own job folder, where a relative path names nothing (it crashed there), and resolving it
+    against wherever the lab happened to be started would be a guess."""
+    return LabError("hub_environment_relative",
+                    f"{ENVIRONMENT_VARIABLE} is set to {str(python)!r}, which is not a full path, so the lab "
+                    "cannot tell which Python it means.",
+                    f"Set {ENVIRONMENT_VARIABLE} to the environment's Python from / (for example the lab's folder "
+                    "followed by /examples/hub_models/.venv/bin/python), or unset it, then restart the lab.",
+                    status=409)
+
+
 def recorded() -> dict[str, Any]:
     """The manifest's recorded facts as the status route sends them."""
     pinned = manifest()
@@ -277,4 +290,6 @@ def recorded() -> dict[str, Any]:
 def local_tools() -> dict[str, Any]:
     """Whether the optional environment and `sandbox-exec` are on this computer: `stat` only."""
     python = hub_models_python()
-    return {"environment": {"present": python.is_file(), "python": str(python)}, "sandbox": SANDBOX_EXEC.is_file()}
+    absolute = python.is_absolute()
+    return {"environment": {"present": absolute and python.is_file(), "absolute": absolute, "python": str(python)},
+            "sandbox": SANDBOX_EXEC.is_file()}

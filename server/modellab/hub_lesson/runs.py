@@ -421,6 +421,8 @@ class HubRuns:
         if not catalogue.SANDBOX_EXEC.is_file():
             raise unsupported_platform()
         python = catalogue.hub_models_python()
+        if not python.is_absolute():
+            raise catalogue.relative_python(python)
         if not python.is_file():
             raise environment_missing(python)
         return Launch(python=python)

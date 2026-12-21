@@ -571,8 +571,10 @@ def test_the_web_tests_use_the_status_routes_real_reply(lab):
     data folder, with the machine's own facts (the environment's path, `sandbox`) fixed,
     so the page's tests are shaped by the real reply. The web's `lessonStatus` starts from it."""
     body = lab.client.get("/api/hub-lesson").json()
-    body["environment"] = {"present": False, "python": "/lab/examples/hub_models/.venv/bin/python"}
+    body["environment"] = {"present": False, "absolute": True, "python": "/lab/examples/hub_models/.venv/bin/python"}
     body["sandbox"] = True
+    body["paths"] = {"lab_folder": "/lab", "model_folder": "/lab-data/hub-models/clipseg-rd64-refined-999e0328",
+                     "example_picture": "/lab-data/hub-models/examples/coco-000000039769.jpg"}
     assert json.loads((WEB_FIXTURES / "status.json").read_text(encoding="utf-8")) == body, json.dumps(body, indent=1)
 
 

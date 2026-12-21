@@ -355,6 +355,27 @@ def test_environment_missing_is_said(tmp_path, monkeypatch):
         assert "uv sync --locked --python 3.13" in response.json()["error"]["hint"]
 
 
+def test_a_relative_environment_path_is_refused_before_launch(tmp_path, monkeypatch):
+    """A relative `MODELLAB_HUB_MODELS_PYTHON` names a file only from where the lab was
+    started; the model process starts elsewhere and crashed (`hub_run_crashed`). It is
+    refused before anything starts, saying what to set, even when the file exists from here."""
+    present = tmp_path / "sandbox-exec"
+    present.write_text("")
+    monkeypatch.setattr(catalogue, "SANDBOX_EXEC", present)
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "python").write_text("")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(catalogue.ENVIRONMENT_VARIABLE, "bin/python")
+    with running_lab(tmp_path / "data") as lab:
+        lab.app.state.hub_runs.model_state = lambda: "ready"
+        response = post(lab, ["a cat"])
+        assert error(response) == (409, "hub_environment_relative")
+        said = response.json()["error"]
+        assert "MODELLAB_HUB_MODELS_PYTHON" in said["message"] and "full path" in said["message"]
+        assert "restart the lab" in said["hint"]
+        assert not (lab.data_dir / "hub-lesson" / "jobs").exists() or not any((lab.data_dir / "hub-lesson" / "jobs").iterdir())
+
+
 def _settled_job(data: Path, run_id: str, *, age: float = 0.0, state: str = "finished") -> Path:
     job = jobs.make_job(data, run_id)
     (job / "input" / "picture").write_bytes(png())

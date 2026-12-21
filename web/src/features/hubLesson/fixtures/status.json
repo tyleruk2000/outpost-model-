@@ -297,9 +297,15 @@
  },
  "environment": {
   "present": false,
+  "absolute": true,
   "python": "/lab/examples/hub_models/.venv/bin/python"
  },
  "sandbox": true,
+ "paths": {
+  "lab_folder": "/lab",
+  "model_folder": "/lab-data/hub-models/clipseg-rd64-refined-999e0328",
+  "example_picture": "/lab-data/hub-models/examples/coco-000000039769.jpg"
+ },
  "downloads_off": false,
  "latest_run": null
 }

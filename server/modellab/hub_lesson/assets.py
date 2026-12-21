@@ -48,6 +48,7 @@ from typing import Any, Callable, Literal
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict
 
+from modellab.config import REPO_ROOT
 from modellab.downloads.safefs import CompletedFile, Folder, UnsafeFile
 from modellab.errors import LabError
 from modellab.hub_lesson import catalogue
@@ -86,6 +87,15 @@ def model_folder_name() -> str:
     """`clipseg-rd64-refined-999e0328`: the repository's name and the revision's first 8 digits."""
     facts = catalogue.manifest().models[CLIPSEG]
     return f"{facts.repository.split('/')[-1]}-{facts.revision[:8]}"
+
+
+def paths(data_dir: Path) -> dict[str, str]:
+    """Where step 4's commands find things on this computer: the lab's folder (the commands
+    start there), the published model folder and the example picture. Strings only, no
+    `stat`: the page shows them to the person, and they go in no event or log line."""
+    collection = Path(data_dir).resolve() / COLLECTION
+    return {"lab_folder": str(REPO_ROOT), "model_folder": str(collection / model_folder_name()),
+            "example_picture": str(collection / EXAMPLES / PICTURE_NAME)}
 
 
 def _place(kind: FileKind) -> str:

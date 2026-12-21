@@ -81,7 +81,14 @@ function NoSandbox() {
 function Readiness({ status }: { status: HubLessonStatus }) {
   const blocks: ReactNode[] = [];
   if (!status.sandbox) blocks.push(<NoSandbox key="sandbox" />);
-  if (!status.environment.present) {
+  if (!status.environment.absolute) {
+    blocks.push(<Empty key="environment" title="MODELLAB_HUB_MODELS_PYTHON is not a full path" hint={<>
+      It is set to <code className="hub-address">{status.environment.python}</code>. The model process starts in a folder of its
+      own, where a path that does not start at <code>/</code> names nothing, so the lab does not use it. Set it to the
+      environment’s Python from <code>/</code>, or unset it to use the lab’s own <code>examples/hub_models/.venv</code>, then
+      restart the lab.
+    </>} />);
+  } else if (!status.environment.present) {
     const [cd, sync] = reproduce.commands;
     blocks.push(<Empty key="environment" title="The lesson’s environment is not installed" hint={<>
       The model runs in its own locked Python environment. In Terminal, from the lab’s folder: <code>{cd}</code>, then{" "}
@@ -119,6 +126,7 @@ const REFUSAL_TITLES: Record<string, string> = {
   hub_phrases_invalid: "The phrases were refused",
   hub_run_request_invalid: "The request was refused",
   hub_environment_missing: "The lesson’s environment is not installed",
+  hub_environment_relative: "MODELLAB_HUB_MODELS_PYTHON is not a full path",
   unsupported_platform: "Not available on this computer",
   hub_run_teardown_unconfirmed: "The model slot is still held",
   hub_model_not_downloaded: "CLIPSeg is not downloaded yet",

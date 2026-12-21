@@ -30,6 +30,8 @@ def status(request: Request):
         "file_downloads": {kind: {"downloads": progress[kind]["downloads"], "error": progress[kind]["error"]}
                            for kind in assets.KINDS},
         **catalogue.local_tools(),
+        # For step 4's commands: shown to the person on this computer, never logged.
+        "paths": assets.paths(data_dir),
         # True only in the lab's Docker container, where the downloads are refused.
         "downloads_off": assets.downloads_off(),
         "latest_run": runs.latest_summary(request.app.state),

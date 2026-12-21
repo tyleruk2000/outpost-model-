@@ -34,7 +34,7 @@ afterEach(() => {
 
 const ready: Partial<HubLessonStatus> = {
   model_files: "ready", picture: "ready", sandbox: true,
-  environment: { present: true, python: "/lab/examples/hub_models/.venv/bin/python" },
+  environment: { present: true, absolute: true, python: "/lab/examples/hub_models/.venv/bin/python" },
 };
 
 /** Three phrases' scores: "a cat" 0.9 in rows 10 to 19, columns 20 to 39; the others 0.25 or 0.1. */
@@ -180,13 +180,22 @@ describe("what keeps the step from running", () => {
   });
 
   it("gives the exact commands when the lesson's environment is not installed", async () => {
-    mount({ environment: { present: false, python: "/lab/examples/hub_models/.venv/bin/python" } });
+    mount({ environment: { present: false, absolute: true, python: "/lab/examples/hub_models/.venv/bin/python" } });
     const notice = (await screen.findByText("The lesson’s environment is not installed")).closest(".state")!;
     expect(notice).toHaveTextContent("cd examples/hub_models");
     expect(notice).toHaveTextContent("uv sync --locked --python 3.13");
     expect(notice).toHaveTextContent("MODELLAB_HUB_MODELS_PYTHON");
     expect(notice).toHaveTextContent("/lab/examples/hub_models/.venv/bin/python");
     expect(notice).toHaveTextContent("Then reload this page: Run appears here once the lab finds it");
+    expect(screen.queryByRole("button", { name: "Run" })).toBeNull();
+  });
+
+  it("says a relative MODELLAB_HUB_MODELS_PYTHON is not a full path, not that nothing is installed", async () => {
+    mount({ environment: { present: false, absolute: false, python: "examples/hub_models/.venv/bin/python" } });
+    const notice = (await screen.findByText("MODELLAB_HUB_MODELS_PYTHON is not a full path")).closest(".state")!;
+    expect(notice).toHaveTextContent("examples/hub_models/.venv/bin/python");
+    expect(notice).toHaveTextContent("restart the lab");
+    expect(screen.queryByText("The lesson’s environment is not installed")).toBeNull();
     expect(screen.queryByRole("button", { name: "Run" })).toBeNull();
   });
 
@@ -331,6 +340,7 @@ describe("refusals, each with what to do", () => {
     ["hub_picture_unreadable", "The picture is not a PNG or JPEG file the lab can read.", "The picture was refused"],
     ["hub_phrases_invalid", "Each phrase must be 1 to 60 characters of text.", "The phrases were refused"],
     ["hub_environment_missing", "The lesson's optional environment is not installed.", "The lesson’s environment is not installed"],
+    ["hub_environment_relative", "MODELLAB_HUB_MODELS_PYTHON is set to 'bin/python', which is not a full path, so the lab cannot tell which Python it means.", "MODELLAB_HUB_MODELS_PYTHON is not a full path"],
     ["unsupported_platform", "Running the model needs macOS's sandbox-exec, which this computer does not have.", "Not available on this computer"],
     ["hub_run_teardown_unconfirmed", "The lab could not confirm that the model process ended, so it keeps the model slot held.", "The model slot is still held"],
   ])("%s: %s", async (code, message, title) => {

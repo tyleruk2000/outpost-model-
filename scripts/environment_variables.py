@@ -82,7 +82,7 @@ VARIABLES: dict[str, tuple[str, str, str, str]] = {
         "The Python that runs the optional MiniLM embedding process (Knowledge search and MiniLM training).",
         "`examples/embeddings/minilm/.venv/bin/python`", OPERATOR),
     "MODELLAB_HUB_MODELS_PYTHON": ("Optional local tools and models",
-        "The Python of the optional environment in `examples/hub_models/`, for Use a model from the Hub. The lesson's status reports whether this file exists; nothing starts it yet.",
+        "The Python of the optional environment in `examples/hub_models/`, which runs CLIPSeg under `sandbox-exec` for step 3 of Use a model from the Hub. It must be a full path: a relative one is refused (the model process starts in its own folder). The lab reads it on each status and run; restart the lab after changing it. This names a program the lab will start, so set it only to one you trust.",
         "`examples/hub_models/.venv/bin/python`", OPERATOR),
     "MODELLAB_MINILM_ASSETS": ("Optional local tools and models",
         "The folder holding the pinned MiniLM model files.",

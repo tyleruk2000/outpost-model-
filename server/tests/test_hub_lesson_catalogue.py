@@ -3,6 +3,7 @@
 import copy
 import hashlib
 import json
+import logging
 import socket
 import subprocess
 
@@ -165,10 +166,46 @@ def test_status_needs_no_network(lab, monkeypatch):
 def test_status_reports_whether_the_environment_is_installed(lab, monkeypatch, tmp_path):
     python = tmp_path / "bin" / "python"
     monkeypatch.setenv("MODELLAB_HUB_MODELS_PYTHON", str(python))
-    assert lab.client.get("/api/hub-lesson").json()["environment"] == {"present": False, "python": str(python)}
+    assert lab.client.get("/api/hub-lesson").json()["environment"] == {"present": False, "absolute": True, "python": str(python)}
     python.parent.mkdir()
     python.write_bytes(b"")
-    assert lab.client.get("/api/hub-lesson").json()["environment"] == {"present": True, "python": str(python)}
+    assert lab.client.get("/api/hub-lesson").json()["environment"] == {"present": True, "absolute": True, "python": str(python)}
+
+
+def test_a_relative_environment_path_is_not_present(lab, monkeypatch, tmp_path):
+    """A relative `MODELLAB_HUB_MODELS_PYTHON` would be read from the model process's own
+    folder, where it is not, and the process would crash: the status says it is not a full
+    path rather than calling it installed, even when the file is there from here."""
+    python = tmp_path / "bin" / "python"
+    python.parent.mkdir()
+    python.write_bytes(b"")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MODELLAB_HUB_MODELS_PYTHON", "bin/python")
+    assert lab.client.get("/api/hub-lesson").json()["environment"] == {"present": False, "absolute": False, "python": "bin/python"}
+
+
+def test_status_gives_the_folders_step_4_needs(lab):
+    """Step 4's commands need the lab's folder, the model folder and the example picture
+    on this computer; the status sends them (a `stat`-free string each), so the page can
+    fill the commands' placeholders."""
+    paths = lab.client.get("/api/hub-lesson").json()["paths"]
+    data = lab.data_dir.resolve()
+    assert paths == {
+        "lab_folder": str(REPO_ROOT),
+        "model_folder": str(data / "hub-models" / "clipseg-rd64-refined-999e0328"),
+        "example_picture": str(data / "hub-models" / "examples" / "coco-000000039769.jpg"),
+    }
+
+
+def test_the_folders_go_in_no_event_or_log(lab, caplog):
+    """A path on the person's computer may be shown to them, but never logged or broadcast."""
+    events: list = []
+    lab.app.state.bus.listen(events.append)
+    with caplog.at_level(logging.DEBUG):
+        paths = lab.client.get("/api/hub-lesson").json()["paths"]
+    said = caplog.text + json.dumps(events, default=str)
+    for path in paths.values():
+        assert path not in said
 
 
 def test_status_reports_the_sandbox_from_the_file(lab, monkeypatch):
