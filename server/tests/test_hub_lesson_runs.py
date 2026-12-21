@@ -455,3 +455,60 @@ def test_lab_shutdown_ends_a_running_child(tmp_path):
     receipt = json.loads((jobs.job_dir(tmp_path / "data", summary["id"]) / jobs.RECEIPT).read_text())
     assert receipt["child_exit_confirmed"] is True
     assert hub.summary()["state"] == "stopped"
+
+
+def test_the_body_is_refused_while_it_is_read():
+    """No Content-Length: the picture is refused at the block that passes 10 MiB, not after the
+    whole body is buffered (the test client buffers a streamed body, so `_body` is driven here)."""
+    import asyncio
+
+    sent = []
+
+    class Streamed:
+        headers: dict = {}
+
+        async def stream(self):
+            for _ in range(64):
+                sent.append(1)
+                yield b"\0" * (1024 * 1024)
+
+    with pytest.raises(LabError) as refused:
+        asyncio.run(runs._body(Streamed(), runs.MAX_PICTURE_BYTES))
+    assert refused.value.code == "hub_picture_too_many_bytes"
+    assert len(sent) == 11
+    for length in ("12000000", "1e9", "-1", "٣"):
+        Streamed.headers = {"content-length": length}
+        with pytest.raises(LabError):
+            asyncio.run(runs._body(Streamed(), runs.MAX_PICTURE_BYTES))
+
+
+def test_a_run_still_ending_refuses_a_new_one_as_running(tmp_path):
+    """Between the run's end and the slot being given back its state already reads as ended;
+    a new run is refused as this lesson's own, not as some other model job's."""
+    import threading
+
+    data = tmp_path / "data"
+    data.mkdir()
+    hub = make_runs(data, FakeWorker(refuse=True), tmp=tmp_path)
+    release = threading.Event()
+    thread = threading.Thread(target=release.wait, daemon=True)
+    thread.start()
+    try:
+        hub._current = runs.Run(id="f" * 32, request=runs.parse_request(header(["a cat"])), picture_type="png",
+                                width=64, height=48, state="finished", thread=thread)
+        with pytest.raises(LabError) as refused:
+            hub.start(runs.parse_request(header(["a cat"])), png(), "image/png")
+        assert refused.value.code == "hub_run_running"
+    finally:
+        release.set()
+
+
+def test_a_stopping_lab_says_so(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    hub = make_runs(data, FakeWorker(), tmp=tmp_path)
+    hub.close()
+    with pytest.raises(LabError) as refused:
+        hub.start(runs.parse_request(header(["a cat"])), png(), "image/png")
+    assert refused.value.code == "training_busy"
+    assert refused.value.message == "The lab is stopping, so it starts no new model work."

@@ -128,11 +128,12 @@ def already_running() -> LabError:
                     "Wait for it to finish, or stop it, then run again.", status=409)
 
 
-def slot_busy(worker) -> LabError:
+def slot_busy(worker, *, closing: bool = False) -> LabError:
     """The locked lease refusal (`training_busy`) does not name its holder; say what the lab
-    can tell from `worker.work_status()`, and no more."""
+    can tell from `worker.work_status()`, and no more. `closing`: the lesson's own runs are
+    already closed (the lab's shutdown closes them before the worker)."""
     active, queued, _ = worker.work_status()
-    if getattr(worker, "_closing", False):
+    if closing or getattr(worker, "_closing", False):
         message = "The lab is stopping, so it starts no new model work."
     elif active is not None:
         message = "A training run is using the model slot."
@@ -140,8 +141,8 @@ def slot_busy(worker) -> LabError:
         message = "Training runs are waiting for the model slot, and they go first."
     else:
         message = "Another model job is using the model slot."
-    return LabError("training_busy", message, "Wait for it to finish, then run again. The run does not wait in a queue.",
-                    status=409)
+    return LabError("training_busy", message,
+                    "Wait for that work to finish, then run again. A run here does not wait in a queue.", status=409)
 
 
 def absent() -> LabError:
@@ -439,8 +440,11 @@ class HubRuns:
             kind, width, height = check_picture(picture, content_type)
         with self._lock:
             if self._closed:
-                raise slot_busy(self.worker)
-            if self._starting or (self._current is not None and self._current.state == "running"):
+                raise slot_busy(self.worker, closing=True)
+            current = self._current
+            # A run whose thread is still giving the slot back counts as running.
+            if self._starting or (current is not None and (
+                    current.state == "running" or (current.thread is not None and current.thread.is_alive()))):
                 raise already_running()
             if self._kept_flocks:
                 raise run_error("hub_run_teardown_unconfirmed")
