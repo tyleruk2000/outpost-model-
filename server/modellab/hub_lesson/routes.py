@@ -8,7 +8,7 @@ once, so it needs no further change.
 
 from fastapi import APIRouter, Request
 
-from modellab.hub_lesson import catalogue
+from modellab.hub_lesson import catalogue, hub_check
 
 router = APIRouter(prefix="/api/hub-lesson")
 
@@ -28,3 +28,4 @@ def status(request: Request):
 
 
 # Each later task's router, one line each (keep every line when merging):
+router.include_router(hub_check.router)
