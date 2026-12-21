@@ -322,6 +322,42 @@ describe("Dataset detail", () => {
       "Worked by hand. This dataset is one document of 6,810 characters. 6,810 × 0.1 = 681, rounded down to 681 whole characters held back. So characters 1–6,129 are training text and 6,130–6,810 are validation text.");
   });
 
+  it("labels a Hub dataset made before rows became documents with the old rule and why its scores stand apart", async () => {
+    // As fixtures/hub_one_document_dataset/info.json, made on main before the row rule: no hub_unit in its rule.
+    const rule = { rule: "The last 10% of each document, by characters, is held back for validation.", unit: "document", validation_fraction: 0.1, seed: null };
+    const old = dataset({
+      files: [{ path: "lab/stories (default, validation)", chars: 278, source: 0, format: "parquet" }], train_chars: 251, val_chars: 27,
+      sources: [{ type: "hub", label: "lab/stories (default, validation)", files: 1, chars: 278 }], processor: "python", split_rule: rule,
+      cleaning: { steps: [], passages_in: 20, passages_out: 20 },
+    });
+    fakeFetch({ "/api/datasets/aaaaaaaaaaaa": { body: old }, "/api/source/dataset_split": { body: excerpt } });
+    renderAt("/datasets/aaaaaaaaaaaa");
+    const label = await screen.findByText("Hub split as one document.");
+    expect(label.closest("p")).toHaveTextContent(
+      "Hub split as one document. This dataset was made before the lab read each Hugging Face Hub row as a document of its own, so it kept the split as one document and held back the last tenth of its text, which can start partway through a row. Its validation scores are not comparable with a dataset made from the same Hub split with whole rows held back, because the two hold back different text.");
+    // Its own split is still worked by hand: it is one document cut by the old rule.
+    expect(screen.getByText(/Worked by hand\./)).toBeVisible();
+  });
+
+  it("says a new Hub dataset holds back whole rows and gives it no old-rule label", async () => {
+    const rule = {
+      rule: "The last 10% of each document, by characters, is held back for validation. Each row of a Hugging Face Hub split is a document of its own, and its rows are held back whole: the split is cut at the row boundary nearest the start of its last 10% of characters, and the rows after the cut go to validation.",
+      unit: "document", validation_fraction: 0.1, seed: null, hub_unit: "row" as const,
+    };
+    const rows = dataset({
+      files: [{ path: "lab/stories (default, validation)", chars: 272, source: 0, format: "parquet" }], train_chars: 244, val_chars: 28,
+      sources: [{ type: "hub", label: "lab/stories (default, validation)", files: 1, chars: 278 }], processor: "python", split_rule: rule,
+      cleaning: { steps: [], passages_in: 20, passages_out: 20 },
+    });
+    fakeFetch({ "/api/datasets/aaaaaaaaaaaa": { body: rows }, "/api/source/dataset_split": { body: excerpt } });
+    renderAt("/datasets/aaaaaaaaaaaa");
+    expect(await screen.findByText(rule.rule)).toBeVisible();
+    expect(screen.queryByText("Hub split as one document.")).toBeNull();
+    expect(screen.queryByText(/Worked by hand\./)).toBeNull();
+    await userEvent.click(screen.getByRole("link", { name: "Pipeline" }));
+    expect(await screen.findByRole("heading", { name: "Split with Python, Hub rows whole" })).toBeVisible();
+  });
+
   it("does not work the split by hand when the totals do not prove one document cut by the rule", async () => {
     const rule = { rule: "The last 10% of each document, by characters, is held back for validation.", unit: "document", validation_fraction: 0.1, seed: null };
     fakeFetch({ "/api/datasets/aaaaaaaaaaaa": { body: dataset({ split_rule: rule }) }, "/api/source/dataset_split": { body: excerpt } });

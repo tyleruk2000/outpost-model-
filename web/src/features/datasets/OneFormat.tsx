@@ -34,7 +34,7 @@ const COLUMN_WORDS: Record<string, string> = {
   text: "the passage itself",
   source: "which of the dataset's sources it came from, counting from 0",
   doc: "the file, page or Hub split it came from",
-  doc_index: "that document's place in the dataset's list of documents, from 0",
+  doc_index: "that document's place among the documents in this file's split, from 0 (each row of a Hub split read row by row counts as one)",
   position: "where the passage starts in that document, in characters, from 0",
   chars: "how many characters the passage has",
 };
@@ -123,7 +123,8 @@ function Rows({ answer }: { answer: OneFormatAnswer }) {
         <span className="one-format__mono">{example.source.label}</span>). Its first saved training row starts at character{" "}
         {example.source.row.position.toLocaleString("en-GB")} of document {example.source.row.doc_index}{" "}
         (<span className="one-format__mono">{example.source.row.doc}</span>) and is {example.source.row.chars.toLocaleString("en-GB")} characters long.
-        This is the training file, so it holds the first nine tenths of each document; the last tenth is in the validation file.</p>
+        This is the training file, so it holds the first nine tenths of each document; the last tenth is in the validation file.
+        A Hub split whose rows are documents is the exception: its training file holds whole rows, and its last rows are in the validation file.</p>
       {example.source.row.text && <blockquote className="one-format__text">{example.source.row.text}{example.source.row.text_cut ? "…" : ""}</blockquote>}
     </section>}
     <section className="panel" aria-labelledby="one-format-rows">

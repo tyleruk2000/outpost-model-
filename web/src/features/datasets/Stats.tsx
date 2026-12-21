@@ -129,7 +129,8 @@ export function Stats({ dataset }: { dataset: DatasetInfo }) {
   const expectedVal = files.reduce((sum, file) => sum + heldBack(file.chars), joins);
   const expectedTrain = files.reduce((sum, file) => sum + file.chars - heldBack(file.chars), joins);
   const rule = dataset.split_rule;
-  const usesFinalTenth = rule?.unit === "document" && rule.validation_fraction === 0.1 && !rule.stored_split_rows;
+  // A Hub split read row by row holds back whole rows, not each file's final tenth.
+  const usesFinalTenth = rule?.unit === "document" && rule.validation_fraction === 0.1 && !rule.stored_split_rows && !rule.hub_unit;
   const showFileSplits = usesFinalTenth && !dataset.converted &&
     expectedVal === dataset.val_chars && expectedTrain === dataset.train_chars;
   return <div className="dataset-stats">

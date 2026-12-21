@@ -135,7 +135,7 @@ export const entries: Record<StartTopic, ExplainEntry> = {
     title: "Datasets from the Hugging Face Hub",
     body: [
       "Search asks the Hugging Face Hub for dataset metadata. Opening a result asks for its details, including the licence and the start of the dataset card when available. Read the card to check where the text came from and whether you may use it.",
-      "A configuration can identify one language or edition. A split is a set of rows supplied by the publisher. Choose a configuration, a split and the columns to read. The lab can extract text, lists of text and supported conversation fields. It joins the chosen columns and takes whole rows in order up to your extracted-text limit.",
+      "A configuration can identify one language or edition. A split is a set of rows supplied by the publisher. Choose a configuration, a split and the columns to read. The lab can extract text, lists of text and supported conversation fields. It joins the chosen columns and takes whole rows in order up to your extracted-text limit. Each row becomes a document of its own, and the lab holds back the last rows whole for validation, so no row is cut in two.",
       "The lab reads Parquet files available through the Hub’s dataset viewer. A gated dataset requires access from its publisher. A dataset that only offers a loading script cannot supply rows through this route. The lab does not execute a publisher’s code.",
       "Downloading a Parquet file and keeping text from it measure different things. The download size refers to the file. The amount of text kept depends on the rows and columns chosen. After building, compare the source record with your choices and inspect the preview.",
     ].join("\n\n"),

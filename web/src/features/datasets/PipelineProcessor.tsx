@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import type { DatasetInfo, SparkDatasetReceipt } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { guideHref } from "../guides/guideSlugs";
-import { importedSplitHistory } from "./DatasetSplitNote";
+import { hubSplitRule, importedSplitHistory } from "./DatasetSplitNote";
 import "./processor.css";
 
 const sha256 = /^[a-f0-9]{64}$/;
@@ -63,13 +63,21 @@ function preparationSplit(dataset: DatasetInfo, spark: boolean, hasSparkReceipt:
     detail: "An imported document keeps the amount of text assigned to each split in the export. Python splits any new documents using the final tenth by character count, rounded down.",
     example: "If an imported note already had 75 practice characters and 25 for checking, those parts keep their existing assignments.",
   };
+  if (!hasSparkReceipt && imported !== "unknown" && rule?.hub_unit === "row" && rule.rule.startsWith(`${ordinaryRule} `) &&
+      rule.unit === "document" && rule.validation_fraction === 0.1 && rule.seed === null) return {
+    title: "Split with Python, Hub rows whole",
+    note: null,
+    detail: "Python holds back the final tenth of each prepared document by character count, rounded down. A Hugging Face Hub split is different: each row is a document of its own, and the last rows go to validation whole, from the row boundary nearest the start of the last tenth of the rows’ characters. With two rows or more, at least one row trains and one is held back. A split of one row goes to training.",
+    example: "A Hub split of 20 rows of equal length supplies its first 18 rows for practice and its last 2 rows for checking.",
+  };
   if (hasSparkReceipt || (imported !== "unknown" && rule?.rule === ordinaryRule &&
       rule.unit === "document" && rule.validation_fraction === 0.1 && rule.seed === null)) {
     const processor = spark ? "Spark" : "Python";
+    const oldHub = !hasSparkReceipt && hubSplitRule(dataset, rule) === "split";
     return {
       title: `Split with ${processor}`,
       note: null,
-      detail: `${processor} holds back the final tenth of each prepared document by character count, rounded down. The start of that document goes to training. With fewer than ten characters, the whole document goes to training.`,
+      detail: `${processor} holds back the final tenth of each prepared document by character count, rounded down. The start of that document goes to training. With fewer than ten characters, the whole document goes to training.${oldHub ? " This dataset kept each Hugging Face Hub split as one document, so its held-back part is the end of the split’s text and can start partway through a row." : ""}`,
       example: "A prepared document of 100 characters supplies its first 90 for practice and the final 10 for checking.",
     };
   }

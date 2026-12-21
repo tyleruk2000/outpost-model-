@@ -358,7 +358,9 @@ export interface DatasetInfo {
   private?: boolean;
   format_version?: number;
   fingerprint?: string | null;
-  split_rule?: { rule: string; unit: string; seed: number | null; validation_fraction: number | null; stored_split_rows?: boolean } | null;
+  /** `hub_unit: "row"` from the row rule (records.split_rule): each Hub row a document, held back whole.
+   * A dataset that read a Hub split without it kept each split as one document. */
+  split_rule?: { rule: string; unit: string; seed: number | null; validation_fraction: number | null; stored_split_rows?: boolean; hub_unit?: "row" } | null;
   converted?: { at: string; old_files: string[]; old_files_kept: boolean } | null;
   /** Only a ready dataset can be tokenised or trained on. Left out by fixtures written before datasets had states. */
   status?: DatasetStatus;
@@ -411,7 +413,6 @@ export interface HubDatasetSource {
   split: string;
   columns: string[];
   max_bytes: number;
-  join: string;
   confirmed_bytes?: number;
 }
 

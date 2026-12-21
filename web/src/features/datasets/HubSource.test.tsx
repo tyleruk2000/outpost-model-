@@ -27,7 +27,7 @@ const detail = {
     { name: "count", type: "not text (int64)", text: false },
   ], splits: [train, tiny] }],
 };
-const source = { type: "hub" as const, id, config: "en", split: "train", columns: ["text"], max_bytes: 50e6, join: "\n\n", confirmed_bytes: 90e6 };
+const source = { type: "hub" as const, id, config: "en", split: "train", columns: ["text"], max_bytes: 50e6, confirmed_bytes: 90e6 };
 const selectionPath = path + "?config=en&split=train";
 function setup(extra: Routes = {}) {
   const fetch = fakeFetch({
@@ -90,7 +90,9 @@ describe("Hub sources", () => {
   it("says beside Split that the lab splits the chosen rows again, whatever the Hub calls them", async () => {
     setup({ [selectionPath]: { body: detail } });
     await open();
-    expect(screen.getByText("Whichever split you choose, the lab holds back the last tenth of its text for validation when the dataset is made. The rows taken are joined in order into one document, so that tenth is the end of the last rows, not a part of every row. A Hub split named validation or test is not used as the lab’s validation text.")).toBeVisible();
+    expect(screen.getByText("Each row you take becomes a document of its own, with a blank line before the next. Whichever split you choose, the lab holds back whole rows for validation when the dataset is made: the last rows, from the row boundary nearest the start of the last tenth of their text. No row is cut between training and validation. A Hub split named validation or test is not used as the lab’s validation text.")).toBeVisible();
+    // Rows are always separated by a blank line, so there is no separator to choose.
+    expect(screen.queryByLabelText("Between rows")).toBeNull();
   });
 
   it("removes the old preview, choices and authorisation while fetching a changed split, even if options arrive out of order", async () => {
@@ -175,9 +177,8 @@ describe("Hub sources", () => {
     expect(await screen.findByText("Bonjour")).toBeVisible();
     expect(screen.queryByText("It was raining.")).toBeNull();
     expect(screen.queryByRole("checkbox", { name: "Allow this download" })).toBeNull();
-    await userEvent.selectOptions(screen.getByLabelText("Between rows"), " ");
     await userEvent.click(addButton());
-    expect(add).toHaveBeenCalledWith({ type: "hub", id, config: "fr", split: "validation", columns: ["récit"], max_bytes: 50000000, join: " " }, expect.any(String));
+    expect(add).toHaveBeenCalledWith({ type: "hub", id, config: "fr", split: "validation", columns: ["récit"], max_bytes: 50000000 }, expect.any(String));
     const stored = add.mock.calls[0]![0];
     const before = fetch.mock.calls.length;
     await validateHubSource(stored);
