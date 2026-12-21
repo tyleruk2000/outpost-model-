@@ -19,7 +19,8 @@ import { CardStep } from "./CardStep";
 import { CodeStep } from "./CodeStep";
 import { LESSON_PATH, STEPS, StepFrame, StepIndex, stepPath, type StepId } from "./HubSteps";
 import { KindsStep } from "./KindsStep";
-import { useHubLesson } from "./queries";
+import { useHubLesson, useLatestRun } from "./queries";
+import { RunStep, runTensors, runTime } from "./RunStep";
 import type { HubLessonStatus } from "./types";
 import "./hubLesson.css";
 
@@ -62,14 +63,22 @@ function FirstScreen() {
 
 function NotBuilt({ step }: { step: StepId }) {
   return <StepFrame step={step}>
-    <Empty title="This step is not built yet" hint="The lab does not have this step yet. Steps 1, 2 and 5 work now." />
+    <Empty title="This step is not built yet" hint="The lab does not have this step yet. Steps 1, 2, 3 and 5 work now." />
   </StepFrame>;
+}
+
+/** The code step, with a finished run's shapes beside the example's lines when there is one. */
+function CodeWithRun({ status }: { status: HubLessonStatus }) {
+  const latest = useLatestRun(status.latest_run?.state === "finished");
+  const run = latest.data?.state === "finished" && latest.data.reply ? latest.data : null;
+  return <CodeStep status={status} measured={run ? runTensors(run) : undefined} measuredAt={run ? runTime(run) : undefined} />;
 }
 
 function stepContent(step: StepId, status: HubLessonStatus): ReactNode {
   switch (step) {
     case "card": return <StepFrame step="card"><CardStep status={status} /></StepFrame>;
-    case "code": return <StepFrame step="code"><CodeStep status={status} /></StepFrame>;
+    case "code": return <StepFrame step="code"><CodeWithRun status={status} /></StepFrame>;
+    case "run": return <StepFrame step="run"><RunStep status={status} /></StepFrame>;
     case "kinds": return <StepFrame step="kinds"><KindsStep status={status} /></StepFrame>;
     default: return <NotBuilt step={step} />;
   }

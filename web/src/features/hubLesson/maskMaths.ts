@@ -119,9 +119,9 @@ export function scoreAt(scores: Float32Array, phrase: number, row: number, col: 
  * edge), 0 elsewhere. The page colours it with the phrase's series colour and stretches
  * it over the picture, so the outline as well as the fill marks the mask.
  */
-export function maskAlpha(scores: Float32Array, phrase: number, threshold: number, fill: number, edge: number): Uint8ClampedArray {
+export function maskAlpha(scores: Float32Array, phrase: number, threshold: number, fill: number, edge: number): Uint8ClampedArray<ArrayBuffer> {
   const start = phrase * CELLS;
-  const pixels = new Uint8ClampedArray(CELLS * 4);
+  const pixels = new Uint8ClampedArray(new ArrayBuffer(CELLS * 4));
   const inside = (row: number, col: number) =>
     row >= 0 && row < GRID && col >= 0 && col < GRID && scores[start + row * GRID + col]! >= threshold;
   for (let row = 0; row < GRID; row++) {
