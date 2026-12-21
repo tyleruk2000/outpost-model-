@@ -147,3 +147,33 @@ def test_stop_reaches_only_a_run_this_lab_sent_to_that_machine(pair):
         refused = pair.client.post(f"/api/fleet/runs/{machine}/{run}/stop", headers=PAGE)
         assert (refused.status_code, code(refused)) == (404, "fleet_remote_run_unknown")
     assert pair.exchanges() == []
+
+
+@pytest.mark.parametrize("step", ["announce", "upload"])
+def test_an_export_changed_in_the_outbox_after_confirming_never_leaves(pair, step):
+    run_id = make_run(pair.control)
+    shown = preview(pair, run_id).json()
+    confirm(pair, shown)
+    if step == "upload":
+        assert advance(pair, shown["request_id"])["step"] == "upload"
+    zipped = pair.control.data_dir / "fleet" / "outbox" / shown["request_id"] / "dataset.zip"
+    original = zipped.read_bytes()
+    zipped.write_bytes(original[:-1] + bytes([original[-1] ^ 1]))
+    asked = len(pair.exchanges())
+    ended = advance(pair, shown["request_id"])
+    assert ended["state"] == "refused" and ended["error"]["code"] == "fleet_send_changed", ended["error"]
+    assert len(pair.exchanges()) == asked
+
+
+def test_the_client_sends_only_the_export_it_was_told_to(tmp_path):
+    from fleet_fake_peer import KEY, FakeMachine
+    from modellab.fleet.client import FleetClient
+
+    export = tmp_path / "e.zip"
+    export.write_bytes(b"PK" + b"\0" * 100)
+    with FakeMachine() as fake:
+        fleet = FleetClient(fake.address, KEY, "c0" * 16, machine=MACHINE, own_port=1)
+        with pytest.raises(Exception) as raised:
+            fleet.upload_dataset("0" * 32, export, sha256="0" * 64)
+        assert getattr(raised.value, "code", None) == "fleet_export_changed"
+        assert not any(request["path"].endswith("/datasets/" + "0" * 32) for request in fake.requests)

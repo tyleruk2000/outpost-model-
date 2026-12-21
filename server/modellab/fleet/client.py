@@ -429,11 +429,12 @@ class FleetClient:
         _, raw = self._exchange("POST", "datasets", body=body, cap=ANSWER_CAPS["small"])
         return schemas.announced(schemas.load_json(raw))
 
-    def upload_dataset(self, upload: str, path: Path) -> str:
+    def upload_dataset(self, upload: str, path: Path, *, sha256: str | None = None) -> str:
         """`PUT datasets/{upload}` with the export ZIP at `path`; the dataset id there.
 
         The file is opened once: it is hashed, then the same open file is streamed with
-        its length declared (never chunked).
+        its length declared (never chunked). With `sha256`, a file whose hash is not that
+        one is refused before anything is sent (`fleet_export_changed`).
         """
         _match(upload, protocol.IDENTITY, "upload")
         with open(path, "rb") as file:
@@ -441,6 +442,10 @@ class FleetClient:
             if size > MAX_UPLOAD_BYTES:
                 raise _too_large_to_send(size, MAX_UPLOAD_BYTES)
             digest = _hash_file(file, size)
+            if sha256 is not None and digest != sha256:
+                raise FleetError("fleet_export_changed", "The export to send is not the one you confirmed.",
+                                 "Nothing was sent. Abandon this send and look at what would be sent again.",
+                                 status=409)
             file.seek(0)
             _, raw = self._exchange(
                 "PUT", f"datasets/{upload}", body=_FileBody(file, size, digest), cap=ANSWER_CAPS["small"],

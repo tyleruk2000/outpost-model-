@@ -750,6 +750,10 @@ def _ensure_export(state, record: dict) -> Path:
             _remove_outbox(data_dir, request_id)
             raise machines.unsafe_store()
         record["export"] = {"bytes": facts[0], "sha256": facts[1]}
+    elif record.get("export") is None or list(facts) != [record["export"]["bytes"], record["export"]["sha256"]]:
+        # Not the export the person confirmed (or that was made again since): it stays here.
+        _remove_outbox(data_dir, request_id)
+        raise _Stop(_body(_changed("the export in this lab's outbox is not the one confirmed")))
     return _zip_path(data_dir, request_id)
 
 
@@ -786,7 +790,7 @@ def _announce(state, record: dict, client) -> None:
 def _upload(state, record: dict, client) -> None:
     _as_confirmed(state, record)
     path = _ensure_export(state, record)
-    dataset_id = client.upload_dataset(record["upload"], path)
+    dataset_id = client.upload_dataset(record["upload"], path, sha256=record["export"]["sha256"])
     record["dataset_there"] = dataset_id
     record["step"] = "preparing"
     _left(record, "dataset")
