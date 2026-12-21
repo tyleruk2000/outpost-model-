@@ -174,6 +174,8 @@ test("a run is sent to a real second lab, followed to finished, stopped, forgott
     await press(page, "Remove Second lab");
     await expect(page.getByRole("region", { name: "Remove this machine?" })).toContainText("copies of runs sent to Second lab stay here");
     await press(page, "Remove the machine");
+    // Leave only once the removal has been answered: a navigation at once can cut it short.
+    await expect(page.getByText("Removed Second lab. Nothing on the machine changed.")).toBeVisible({ timeout: 30_000 });
     await page.goto(second);
     await expect(page.getByText(/was removed from this lab/).first()).toBeVisible();
     await expect(page.getByRole("button", { name: "Fetch the latest now" })).toHaveCount(0);

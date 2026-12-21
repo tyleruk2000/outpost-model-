@@ -22,7 +22,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -166,12 +166,18 @@ export async function startMachineLab({ port: wanted } = {}) {
       detached: true,
     });
     running.set(child.pid, entry);
+    // Once the whole group has ended on its own, its id may be reused by another process
+    // group: forget it, so the exit handler never signals a group that is not ours.
+    const started = child;
+    started.on("exit", () => { if (!groupAlive(started.pid)) running.delete(started.pid); });
     child.stdout.on("data", chunk => { output += chunk.toString(); log += chunk.toString(); });
     child.stderr.on("data", chunk => { log += chunk.toString(); });
     for (let tries = 0; tries < 600; tries++) {
-      const status = await fetch(`http://127.0.0.1:${port}/api/system`).then(answer => answer.status, () => 0);
-      if (status === 200) return;
+      // Our own lab's exit is checked first: another process that took the spare port
+      // between its choice and the lab's bind must never be taken for this machine.
       if (child.exitCode !== null) throw new Error(`The machine lab stopped at start:\n${log}`);
+      const status = await fetch(`http://127.0.0.1:${port}/api/system`).then(answer => answer.status, () => 0);
+      if (status === 200 && child.exitCode === null && existsSync(join(dataDir, "fleet-machine-id"))) return;
       await delay(100);
     }
     throw new Error("The machine lab did not answer within 60 s.");
@@ -234,6 +240,9 @@ export async function startFakeMachine() {
     detached: true,
   });
   let errors = "";
+  // A missing interpreter (no server/.venv) is said, not an uncaught 'error' that ends the worker.
+  child.on("error", error => { errors += `${error}\n`; });
+  child.stdin.on("error", () => undefined);
   child.stderr.on("data", chunk => { errors += chunk.toString(); });
   const answers = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   let queue = Promise.resolve();
@@ -248,6 +257,7 @@ export async function startFakeMachine() {
     }
   }
   running.set(child.pid, { remove: stop });
+  child.on("exit", () => { if (child.pid !== undefined && !groupAlive(child.pid)) running.delete(child.pid); });
 
   async function next() {
     const line = await Promise.race([
