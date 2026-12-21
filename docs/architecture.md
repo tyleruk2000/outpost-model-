@@ -182,6 +182,8 @@ data/
     ├── status.json        status, last step, last evaluation's losses, error; rewritten as it changes
     ├── metrics.jsonl      training rows, one JSON object per line
     ├── hardware.jsonl     hardware samples and optional completed training-phase intervals
+    ├── environment.json   GPT runs made since 21 December 2026 only: lab, PyTorch and Python versions,
+    │                      devices, operating system, processor, threads when the run was queued; written once
     ├── checkpoints/
     │   └── step_<N>.pt    model weights, optimiser state, step, config, batch generator state
     ├── snapshots/

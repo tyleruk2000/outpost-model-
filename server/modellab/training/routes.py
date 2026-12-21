@@ -16,6 +16,7 @@ from modellab.errors import LabError
 from modellab.kinds import registry
 from modellab.tokenisers.store import get_tokeniser
 from modellab.training import experiments, one_step
+from modellab.training.environment import read_environment, record_environment
 from modellab.training.experiments import ExperimentStore
 from modellab.training.lesson import LESSON_MARKER, LESSON_VERSION
 from modellab.training.runs import RunStore
@@ -124,7 +125,15 @@ def _reject_lesson_marker(config: dict) -> None:
 def _admit_run(request: Request, kind: str, config: dict) -> dict:
     """Prepare the inputs and check room again when claiming a queue slot."""
     run = admit_run(_worker(request), kind, config, prepare=check_can_train)
+    if run.kind == "gpt":
+        _record_environment(request, run.id)
     return _run(request, run.id)
+
+
+def _record_environment(request: Request, run_id: str) -> None:
+    """Write the GPT run's environment record, "when the run was queued" (see
+    `training/environment.py`). A failure is logged and leaves the run as it is."""
+    record_environment(request.app.state.data_dir, run_id, threads=request.app.state.threads)
 
 
 @router.post("/api/training-lesson/runs")
@@ -151,8 +160,12 @@ def start_training_lesson(body: NewTrainingLessonRun, request: Request) -> dict:
 
 @router.get("/api/runs/{run_id}")
 def run(run_id: str, request: Request) -> dict:
-    """One run: its settings, status, latest step, error and checkpoint steps."""
-    return _run(request, run_id)
+    """One run: its settings, status, latest step, error and checkpoint steps, and
+    `environment`: the record of a GPT run's environment when it was queued, or None
+    for a run made before the record existed or of another kind ("not recorded")."""
+    stored = _run(request, run_id)
+    gpt = stored["kind"] == "gpt"
+    return {**stored, "environment": read_environment(request.app.state.data_dir, run_id) if gpt else None}
 
 
 @router.get("/api/runs/{run_id}/metrics")
@@ -418,6 +431,9 @@ def new_experiment(body: NewExperiment, request: Request) -> dict:
     except Exception:
         store.remove(experiment_id)  # neither run was made
         raise
+    for made in runs:
+        if made.kind == "gpt":
+            _record_environment(request, made.id)
     return {**record, "runs": [_run(request, run.id) for run in runs]}
 
 

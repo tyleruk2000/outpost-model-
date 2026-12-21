@@ -504,3 +504,14 @@ No code. A second agent reviews the branch against the spec's threat model table
 - Spec coverage: goals 1–2 → T2, T3, T7, T8, T10; goal 3 → T5, T6, T9, T11; goals 4–5 → T6, T9, T11; goal 6 → T4, T12; goal 7 → T3, T7, T10, T12; goal 8 → T10–T13. Threat table rows → T1, T3, T7, T8, T9 tests; reviewed in T15.
 - Review of 20 December 2026: added the normative protocol and vectors, header-only signature checking, the idempotence tests, address rules, the asynchronous receive and page-driven send, GPT-only environment records, the fleet-only dataset and export entries, the copy caps, the `fleet` reset collection, and the shared-file notes on parallel groups.
 - Unverified on one machine (owner's checks, in the guide): real network paths and readable traffic; NVIDIA (with lab-mn5); Raspberry Pi install, fit and clock; a container as a machine; real version differences between checkouts; long runs and a sleeping control lab.
+
+## Deviations
+
+Task 4 (built 21 December 2026):
+
+- `record_environment(data_dir, run_id, *, threads: int | None = None)` has no `machine` argument. The record's `machine` field is the processor architecture (`platform.machine()`, for example `arm64`), never the computer's name: `/api/system`'s `machine` is the host name, and the record must hold nothing personal. T6 calls `record_environment(data_dir, run_id, threads=app.state.threads)`.
+- `threads` may be left out: the Tiny laboratory and native fine-tuning admissions have only the worker, so they record `torch.get_num_threads()`, the number the lab set at start-up with `apply_torch_threads`. The routes pass `app.state.threads`.
+- `FLEET_PROTOCOL = 1` is a constant in `training/environment.py`, because `fleet/protocol.py` (T1) is built at the same time. Once both are merged, `environment.py` should import it from `modellab.fleet.protocol` (one line; T6 does it).
+- Any exception while describing or writing the record is logged and returns `None`, not only `OSError`: the run is already made, and the design says a failure leaves it as it is.
+- `read_environment` returns `None` also for a link, a file that is not plain, a record whose `version` is not 1, or one over 16 KiB, and returns exactly the record's eleven fields. `GET /api/runs/{id}` reads it for `kind == "gpt"` only and gives `environment: null` for every other kind without opening the folder; `GET /api/runs` and the answers to `POST` are unchanged.
+- The record is written with the safe-folder writer (`Folder.write(..., durable=True)`: `.environment.json.tmp`, fsync, rename, folder fsync; a left-over is cleared at start by `RunStore.clear_temporary_files`), and only into a run folder that already has `config.json`.

@@ -28,6 +28,7 @@ from modellab.ngram.limits import MAX_TOKENISER_BYTES
 from modellab.ngram.store import checked_tokeniser
 from modellab.tokenisers.checked import CatalogueReceipt, catalogue_versions, read_bounded_ready
 from modellab.training.loop import model_config, step_file_version
+from modellab.training.environment import record_environment
 from modellab.training.runs import RunStore
 
 if TYPE_CHECKING:
@@ -412,6 +413,8 @@ def start(worker: "TrainingWorker", body: StartRequest, cancelled) -> "RunInfo":
             readers.pop_all()
             [run] = worker.create_runs([NewRun("gpt", config, prepared.inputs, run_id=run_id,
                                               native=NativeAdmission(stage, run_id, prepared, prepared.starting, cancelled))])
+            # The run is made; its environment record "when queued" (a failure is only logged).
+            record_environment(data_dir, run.id)
             return run
     except EncodeStopped as error:
         raise _cancelled() from error

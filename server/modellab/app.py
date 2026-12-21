@@ -3,9 +3,6 @@
 import os
 import platform
 import shutil
-import subprocess
-from importlib import metadata
-from functools import cache
 
 import psutil
 from collections.abc import AsyncIterator, Iterable
@@ -24,7 +21,7 @@ from modellab.recorder.service import RecorderService
 from modellab.fine_tuning import gpt2_routes, gpt2_services, gpt2_run_routes
 from modellab import access, deletion, events, reset_data, retention_host, settings, storage_routes, tasks
 from modellab.chat import routes as chat_routes
-from modellab.config import REPO_ROOT, WEB_DIST, Network, apply_torch_threads, available_devices, network_settings, pick_device, torch_threads
+from modellab.config import WEB_DIST, Network, apply_torch_threads, available_devices, network_settings, pick_device, torch_threads
 from modellab.datasets import encoded, export_routes
 from modellab.datasets import routes as datasets_routes
 from modellab.datasets import sources, store
@@ -89,20 +86,10 @@ from modellab.training import one_step, retention_preview_routes, retention_reti
 from modellab.training import routes as runs_routes
 from modellab.training.runs import RunStore
 from modellab.training.worker import TrainingWorker, mark_interrupted_runs
+# Re-exported: it lived here before `modellab/version.py`, and callers import it from here.
+from modellab.version import software_version  # noqa: F401
 
 system_router = APIRouter()
-
-
-@cache
-def software_version():
-    """The installed package version and, in a checkout, the commit running here."""
-    version = metadata.version("modellab")
-    try:
-        result = subprocess.run(["git", "-C", str(REPO_ROOT), "rev-parse", "--short", "HEAD"],
-                                capture_output=True, text=True, timeout=1, check=True)
-        return version + "+" + result.stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return version
 
 
 @system_router.get("/api/system")
