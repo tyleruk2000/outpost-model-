@@ -51,4 +51,8 @@ export const FIRST_USE_TERMS: readonly FirstUseTerm[] = [
   { term: "ReAct", words: ["ReAct"] },
   { term: "Ollama context window", words: ["num_ctx"] },
   { term: "Embedding", words: ["embedding", "embeddings"] },
+  // The Machines screen (a fleet of machines).
+  { term: "Control lab", words: ["control lab"] },
+  { term: "Fleet access", words: ["fleet access"] },
+  { term: "Fleet key", words: ["fleet key"] },
 ];
