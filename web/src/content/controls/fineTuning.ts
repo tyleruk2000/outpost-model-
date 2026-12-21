@@ -209,7 +209,7 @@ export const fineTuningControls = {
     kind: "setting",
     label: "Prose dataset",
     short: "The text the adapter learns to continue. Preparation splits it by whole documents, so this is not the usual 90/10 text split.",
-    choices: [["A ready dataset", "Up to 256 documents and 262,144 targets in all. Choosing it prepares nothing."]],
+    choices: [["A ready dataset", "At least two distinct documents and up to 256, with 262,144 targets in all. A file, a page or a pasted text is one document, and so is a Hugging Face Hub split, however many rows it holds. Choosing it prepares nothing."]],
     defaultValue: "None: you choose one",
     defaultWhy: NO_REASON,
     range: "Ready datasets with a fingerprint; others are listed as unavailable.",

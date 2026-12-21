@@ -332,8 +332,10 @@ dataset's `sources/`), and holds back whole rows (`records.RowSplit`):
   GPT-2 fine-tuning prepares each Hub split as one complete document: its rows in order,
   joined by a blank line. Preparation checks that the rows each split holds are the ones
   the row rule gives, so no row is cut in two, and then makes its own split of whole
-  documents, so a dataset of a single Hub split is refused there as one document. A split of one row has an empty validation part, so training and the N-gram lab
-  refuse it, as they refuse any dataset with no validation text.
+  documents. It needs two distinct documents, so a dataset of one Hub split and nothing
+  else is refused there, as a dataset of one file is; the page says only that the work
+  was refused. A split of one row has an empty validation part, so training and the
+  N-gram lab refuse it, as they refuse any dataset with no validation text.
 
 For example, the 20 rows `V0\nValid 0.` to `V19\nValid 19.` hold 240 characters; the
 last tenth starts at 216, inside row 18 (characters 214 to 227), whose start is nearer,
