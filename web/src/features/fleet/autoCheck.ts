@@ -17,6 +17,8 @@
  *   lab's eight places for requests to machines;
  * - after `FAILURES_BEFORE_SLOWING` failed checks in a row, one a minute; a check that
  *   reaches the machine goes back to every 10 seconds;
+ * - none while the machine's removal preview is open (`MachineCard`): a check rewrites the
+ *   record the preview binds, and would make Remove refuse;
  * - none at all for a machine whose identity changed or whose record is unreadable, and
  *   none after a check ends in a state only the person can change (`STOPS`, or the lab's
  *   own refusal) until they press Check.

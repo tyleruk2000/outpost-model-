@@ -113,6 +113,34 @@ describe("Machines: the screen's own checks", () => {
     expect(checksOf(network)).toBe(2);
   });
 
+  it("asks nothing while the removal preview is open, so its own check cannot make the preview stale", async () => {
+    // A check rewrites the machine's record, and the removal preview binds that file: a timed
+    // check landing while the person reads the preview made Remove refuse ("has changed since
+    // the preview"), every time the person took longer than 10 seconds.
+    const route = `/api/deletions/fleet-machine/${MACHINE}`;
+    const preview = { token: "t1", bytes: 900, files: 2, items: [
+      { id: MACHINE, kind: "machine", name: "Machine “Desk”", bytes: 600, files: 1 },
+      { id: MACHINE, kind: "machine key", name: "Fleet key of “Desk”", bytes: 300, files: 1 },
+    ] };
+    const network = fakeFetch({
+      "/api/system": { body: SYSTEM },
+      [LIST]: { body: [machineView()] },
+      [check(MACHINE)]: () => ({ body: checked("reachable", null) }),
+      [route]: { body: preview },
+    });
+    renderWithApp(<Machines />);
+    const card = await find(() => screen.getByRole("article", { name: "Desk" }));
+    await wait(10);
+    expect(checksOf(network)).toBe(1);
+    act(() => within(card).getByRole("button", { name: "Remove Desk" }).click());
+    await find(() => screen.getByRole("region", { name: "Remove this machine?" }));
+    await wait(5 * 60_000);
+    expect(checksOf(network)).toBe(1);
+    act(() => screen.getByRole("button", { name: "Keep it" }).click());
+    await wait(10_100);
+    expect(checksOf(network)).toBe(2);
+  });
+
   it("asks nothing on opening while the page is hidden", async () => {
     visibility = "hidden";
     const network = lab();

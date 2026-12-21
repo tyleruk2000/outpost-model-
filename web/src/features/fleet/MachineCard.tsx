@@ -119,6 +119,9 @@ export const MachineCard = forwardRef<HTMLHeadingElement, Props>(function Machin
   const client = useQueryClient();
   const [checking, setChecking] = useState<Checking>({ at: "idle" });
   const [announcement, setAnnouncement] = useState("");
+  // While the removal preview is open no timed check is made: a check rewrites this
+  // machine's record, which the preview binds, so it would make Remove refuse.
+  const [removing, setRemoving] = useState(false);
   const pending = useRef(false);
   const name = machine.name;
   const headingId = `fleet-machine-${machine.machine}`;
@@ -153,7 +156,7 @@ export const MachineCard = forwardRef<HTMLHeadingElement, Props>(function Machin
     );
   };
   const { afterCheck } = useAutomaticChecks({
-    check: () => ask(false), limiter, enabled: !machine.damaged && machine.identity_changed === null,
+    check: () => ask(false), limiter, enabled: !machine.damaged && machine.identity_changed === null && !removing,
   });
   const check = () => { void ask(true).then(afterCheck); };
 
@@ -278,6 +281,7 @@ export const MachineCard = forwardRef<HTMLHeadingElement, Props>(function Machin
               {removing ? "Removing…" : "Remove the machine"}
             </button>}
           </Explained>}
+          onOpenChange={setRemoving}
           onDeleted={() => onRemoved(name)} />
       </div>
       <p className="visually-hidden" role="status">{announcement}</p>
