@@ -51,6 +51,7 @@ LOCAL_ID = protocol.RUN_ID
 """Run, dataset and tokeniser ids on a machine: 12 lowercase hex."""
 ROW_TYPE = re.compile(r"run\.[a-z_]{1,32}")
 ROW_KEY = re.compile(r"[A-Za-z0-9_.:\-]{1,128}")
+_PROTOTYPE_KEYS = frozenset({"__proto__", "constructor", "prototype"})
 RUN_STATUSES = frozenset({"queued", "running", "paused", "stopped", "finished", "failed", "interrupted"})
 DATASET_STATUSES = frozenset({"building", "ready", "failed", "refused"})
 METRIC_ROW_TYPES = None  # any `run.<word>` row; the typed fields below are checked where present
@@ -568,6 +569,14 @@ _TYPED_COUNTS = frozenset({
 })
 
 
+def _row_key(key: Any, field: str) -> str:
+    # Rows reach the page as JSON objects; these names would reach an object's
+    # prototype in JavaScript code that copies a row's keys one by one.
+    if _match(key, field, ROW_KEY) in _PROTOTYPE_KEYS:
+        raise _Invalid(field)
+    return key
+
+
 def _row_value(value: Any, field: str, depth: int) -> Any:
     if value is None or type(value) is bool:
         return value
@@ -587,7 +596,7 @@ def _row_value(value: Any, field: str, depth: int) -> Any:
     if type(value) is dict:
         if len(value) > MAX_ROW_LIST:
             raise _Invalid(field)
-        return {_match(key, field, ROW_KEY): _row_value(item, field, depth + 1) for key, item in value.items()}
+        return {_row_key(key, field): _row_value(item, field, depth + 1) for key, item in value.items()}
     raise _Invalid(field)
 
 

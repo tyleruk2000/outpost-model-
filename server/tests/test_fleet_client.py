@@ -279,6 +279,19 @@ def test_unsigned_answers_map_to_plain_states(fake, mode, code):
     assert SCRIPT not in rendered and "evil" not in rendered
 
 
+@pytest.mark.parametrize(("value", "claimed"), [(b"\xb2", None), ("١".encode(), None), (b"2", 2), (b"0002", 2)])
+def test_a_protocol_header_in_other_digits_is_a_plain_state(value, claimed):
+    # Anyone at the address can send these, with no key: "²" passes str.isdigit but
+    # not int(), and "١" (Arabic-Indic one) passes both, so only ASCII digits count.
+    transport = httpx.MockTransport(lambda request: httpx.Response(
+        200, content=b"{}", headers=[(protocol.H_PROTOCOL.encode(), value), (protocol.H_MACHINE.encode(), b"x")]))
+    fleet = FleetClient(Address("127.0.0.1", 18421), KEY, CONTROLLER, machine=MACHINE, own_port=OWN_PORT,
+                        transport=transport)
+    error = error_of(fleet.status)
+    assert error.code == "fleet_protocol_mismatch"
+    assert error.detail["machine_protocol"] == claimed and error.detail["verified"] is False
+
+
 def test_protocol_mismatch_is_marked_as_the_machines_unverified_claim(fake):
     fake.mode = "protocol_2"
     error = error_of(make_client(fake).status)
@@ -731,6 +744,8 @@ def test_pages_keep_rows_checked_and_text_cleaned():
         {"type": "run.step", "step": 1, "loss": "3.5"},
         {"type": "run.step", "step": 1, "input_tokens": 2.5},
         {"type": "run.step", "step": 1, "../x": 1},
+        {"type": "run.step", "step": 1, "__proto__": {"polluted": 1}},
+        {"type": "run.step", "step": 1, "phases": {"constructor": {"prototype": 1}}},
         {"type": "run.step", "step": 1, "deep": [[[[[[[[[[1]]]]]]]]]]},
         {"type": "run.step", "step": 1, "many": list(range(5000))},
         "not an object",

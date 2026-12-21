@@ -41,6 +41,7 @@ the key.
 import errno
 import json
 import os
+import re
 import socket
 import threading
 import time
@@ -82,6 +83,7 @@ NAME_LIMIT = 80
 
 _slots = threading.BoundedSemaphore(MAX_CONCURRENT)
 _SIGNED_ANSWER_HEADERS = (protocol.H_MACHINE, protocol.H_BODY, protocol.H_SIGNATURE)
+_DECIMAL = re.compile(r"[0-9]{1,20}")
 _NO_ROUTE = {errno.EHOSTUNREACH, errno.ENETUNREACH, errno.ENETDOWN, getattr(errno, "EHOSTDOWN", errno.EHOSTUNREACH)}
 
 
@@ -583,7 +585,10 @@ class FleetClient:
             raise _answer_unsigned("headers")
         if protocols[0] != str(protocol.FLEET_PROTOCOL):
             claimed = protocols[0]
-            raise _protocol_mismatch(int(claimed) if claimed.isdigit() and len(claimed) <= 6 else None, verified=False)
+            # ASCII digits only: str.isdigit also accepts "²", which int() refuses, and
+            # int() accepts other scripts' digits, which no lab writes.
+            readable = _DECIMAL.fullmatch(claimed) is not None and len(claimed) <= 6
+            raise _protocol_mismatch(int(claimed) if readable else None, verified=False)
         machine = _one(headers, protocol.H_MACHINE, protocol.IDENTITY)
         body_header = _one(headers, protocol.H_BODY, protocol.HEX64)
         answer_signature = _one(headers, protocol.H_SIGNATURE, protocol.HEX64)
@@ -678,7 +683,7 @@ def _read(response: httpx.Response, cap: int, deadline: float) -> bytes:
     if response.headers.get_list("content-encoding"):
         raise schemas.invalid("content_encoding")
     for declared in response.headers.get_list("content-length"):
-        if declared.isdigit() and int(declared) > cap:
+        if _DECIMAL.fullmatch(declared) is not None and int(declared) > cap:
             raise _too_large(cap)
     if response.is_stream_consumed:
         # An in-process transport (httpx.MockTransport) hands over a body already read;
