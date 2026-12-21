@@ -4,7 +4,9 @@ The fixture `fixtures/pre_fleet_dataset/e9e7264b163f/` was made by the lab at co
 658a1609 (21 December 2026, before "A fleet of machines" was merged): the real
 `store.create_dataset` of that commit, two pasted texts and the white-space cleaning
 step, with its `info.json`, Parquet shards and source copies kept byte for byte. It
-stands for every dataset already in a person's lab.
+stands for every dataset already in a person's lab. Its `data/` folder is kept as
+`shards/` (the repository ignores every folder named `data/`) and is put back in place
+when the fixture is copied into a test's data folder.
 
 GPT-2 preparation (`fine_tuning/gpt2_preparation.py`, source-locked) admits a dataset
 only if its `info.json`, parsed, equals `asdict(DatasetInfo)`: a field added to the
@@ -44,7 +46,9 @@ WHY = (
 
 def lab_with_pre_fleet_dataset(tmp_path: Path) -> Path:
     data = tmp_path / "data"
-    shutil.copytree(FIXTURE / FIXTURE_ID, data / "datasets" / FIXTURE_ID)
+    dataset = data / "datasets" / FIXTURE_ID
+    shutil.copytree(FIXTURE / FIXTURE_ID, dataset)
+    (dataset / "shards").rename(dataset / "data")
     return data
 
 
