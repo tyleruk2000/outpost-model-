@@ -1,6 +1,6 @@
 # Current state of the lab
 
-Where Model lab stands on 20 December 2026: what works, what has been measured, what
+Where Model lab stands on 21 December 2026: what works, what has been measured, what
 needs files or programs the lab does not ship with, and what is left. The
 [README](../README.md) describes each screen; the [learning path](learning-path.md)
 orders the ideas.
@@ -575,11 +575,11 @@ review (records in the ledger):
   missing from data sources: a count of the bytes actually read from the drive (macOS
   gives no per-process disk counters; see [storage and timing](storage-and-timing.md)),
   and any live link to a notes service (an export is a snapshot, not a sync).
-- **From the beginner review**, proposed and not yet done: defining nats and perplexity
-  where they first appear; plain decimals for learning rates; glossary links for the Tiny
-  form's terms; the Evaluate table at 390 px; and a few choices that still show a full id:
-  the N-gram lab's run choice for held-back scores shows only the run's id, and its model
-  choice and the training lesson's tokeniser choice end in the full id. Done on 18
+- **From the beginner review**, done on 20 December (`lab-1tt`, `lab-bnc`, reviewed by a
+  second agent): nats and perplexity are defined where they first appear; learning rates
+  read as plain decimals; the Tiny form links its terms to the glossary; the Evaluate
+  tables read at 390 px; the N-gram choices, the training lesson's tokeniser choice and
+  the model tree's choice name records with a short id. Done on 18
   December (`lab-sf8.22`, reviewed by a second agent): the Tiny laboratory's lesson-run
   list and pinned readings, the neuron lesson, Compare's shared-bytes table, the
   experiments' "Your runs" and Knowledge's model choices name runs and tokenisers with a
