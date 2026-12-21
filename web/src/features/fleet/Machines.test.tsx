@@ -7,6 +7,7 @@ import { fakeFetch, type Route } from "../../test/fakes";
 import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { renderWithApp } from "../../test/render";
 import { BIDI, checked, HEARD, MACHINE, machineView, OTHER, SCRIPT, SYSTEM } from "./fleetFixtures";
+import { shown } from "./MachineCard";
 import { Machines } from "./Machines";
 
 const LIST = "/api/fleet/machines";
@@ -291,5 +292,17 @@ describe("Machines: adding", () => {
     expect(JSON.stringify({ ...sessionStorage })).not.toContain(key);
     expect(window.location.href).not.toContain(key);
     expectEveryControlExplained();
+  });
+});
+
+describe("Machine text on the page", () => {
+  it("removes what the server's clean_text removes: controls, format characters, separators, lone surrogates, mark towers", () => {
+    expect(shown("a\u2028b\u2029c\u2060d\u2066e\u2069f\u00adg\ufffeh", 80)).toBe("abcdefgh");
+    expect(shown("x\ud800y", 80)).toBe("xy");
+    expect(shown(`e${"\u0301".repeat(20)}!`, 80)).toBe(`e${"\u0301".repeat(8)}!`);
+    expect(shown("\u202e\u200b\n", 80)).toBeNull();
+    expect(shown("ab", 1)).toBe("a…");
+    expect(shown("😀😀😀", 2)).toBe("😀😀…");
+    expect(shown(7, 80)).toBeNull();
   });
 });

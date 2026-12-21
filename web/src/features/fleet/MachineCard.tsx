@@ -34,15 +34,32 @@ const SYSTEM_TEXT = 200;
 const WORD = 40;
 const LIST = 16;
 
-/** A machine's text, if it is text, cut to `limit` characters (code points). */
+/** Removed as `fleet/text.py clean_text` removes them: controls (Cc), format characters
+ * (Cf: direction overrides and isolates, zero-width characters), lone surrogates (Cs),
+ * unassigned code points and noncharacters (Cn), and the line and paragraph separators. */
+const REMOVED = /[\p{Cc}\p{Cf}\p{Cs}\p{Cn}\p{Zl}\p{Zp}]/gu;
+const MARK = /[\p{Mn}\p{Me}]/u;
+const MAX_COMBINING_RUN = 8;
+
+/** A machine's text, if it is text, cleaned as the server cleans it and cut to `limit`
+ * characters (code points). The server cleans what it stores; a record changed on disk
+ * is not trusted to be clean: a direction override would reorder what follows it. */
 export function shown(value: unknown, limit: number): string | null {
   if (typeof value !== "string") return null;
-  // The server removes these (`fleet/text.py clean_text`); a record changed on disk is not
-  // trusted to: a direction override would reorder what follows it on screen.
-  const cleaned = value.replace(/[\u0000-\u001f\u007f-\u009f؜​-‏‪-‮⁦-⁩﻿]/g, "");
-  if (cleaned.length === 0) return null;
-  const characters = Array.from(cleaned);
-  return characters.length > limit ? `${characters.slice(0, limit).join("")}…` : cleaned;
+  const kept: string[] = [];
+  let marks = 0;
+  for (const character of value.replace(REMOVED, "")) {
+    if (MARK.test(character)) {
+      marks += 1;
+      if (marks > MAX_COMBINING_RUN) continue;
+    } else {
+      marks = 0;
+    }
+    kept.push(character);
+    if (kept.length > limit) break;
+  }
+  if (kept.length === 0) return null;
+  return kept.length > limit ? `${kept.slice(0, limit).join("")}…` : kept.join("");
 }
 
 const count = (value: unknown): number | null =>
