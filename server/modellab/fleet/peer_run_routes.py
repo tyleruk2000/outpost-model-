@@ -17,7 +17,6 @@ from modellab.errors import LabError
 from modellab.fleet import protocol, received, schemas
 from modellab.fleet.peer_auth import PeerRoutes, _invalid, controller, query, query_integer, read_json
 from modellab.fleet.text import clean_text
-from modellab.kinds.gpt_kind import FIELDS
 from modellab.training.environment import read_environment
 
 routes = PeerRoutes()
@@ -33,7 +32,17 @@ PAGE_SLACK = 4 * KIB
 REFUSED_SETTINGS = ("dataset_id", "tokeniser_id", "token_location_id", "checkpoint_location_id", "token_read_mode")
 """GPT settings a control lab may not send: the data is named by `data`, and a control
 lab cannot choose another machine's storage."""
-SETTINGS = frozenset(field["name"] for field in FIELDS) - frozenset(REFUSED_SETTINGS)
+SETTINGS = frozenset({
+    "n_layer", "n_head", "n_embd", "block_size", "dropout", "batch_size", "steps", "learning_rate", "warmup_steps",
+    "weight_decay", "grad_clip", "seed", "sampling", "eval_interval", "checkpoint_interval", "save_initial",
+    "snapshot_interval", "sample_prompt", "device", "measure_phases", "measure_weight_updates",
+    "record_layer_gradients", "use_position", "use_causal_mask", "use_residual", "use_layer_norm", "use_mlp",
+    "tie_weights",
+})
+"""GPT settings a control lab may send, written out rather than taken from the GPT kind's
+fields, so a setting added to the kind later (one naming a folder, say) is refused until
+it is added here on purpose; a test fails until every field is in this list or in
+`REFUSED_SETTINGS`."""
 SETTLING = ("queued", "running", "paused")
 
 

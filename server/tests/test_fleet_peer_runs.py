@@ -698,3 +698,29 @@ def test_resend_of_an_unreadable_run_names_no_path(machine):
     _assert_nothing_of_the_machine(machine, resend.content)
     for answer in _every_read(machine, run_id, CONTROLLER):
         _assert_nothing_of_the_machine(machine, answer.content)
+
+
+def test_every_gpt_setting_is_chosen_on_purpose():
+    """The settings a control lab may send are a written list, not the GPT kind's fields:
+    a field added to the kind later fails here until it is put in one list or the other,
+    and until then the machine refuses it."""
+    from modellab.kinds.gpt_kind import FIELDS
+
+    names = {field["name"] for field in FIELDS}
+    assert peer_run_routes.SETTINGS | set(peer_run_routes.REFUSED_SETTINGS) == names
+    # Written out here too, so the list cannot quietly become "every field but these".
+    assert peer_run_routes.SETTINGS == {
+        "n_layer", "n_head", "n_embd", "block_size", "dropout", "batch_size", "steps", "learning_rate", "warmup_steps",
+        "weight_decay", "grad_clip", "seed", "sampling", "eval_interval", "checkpoint_interval", "save_initial",
+        "snapshot_interval", "sample_prompt", "device", "measure_phases", "measure_weight_updates",
+        "record_layer_gradients", "use_position", "use_causal_mask", "use_residual", "use_layer_norm", "use_mlp",
+        "tie_weights",
+    }
+    assert not peer_run_routes.SETTINGS & set(peer_run_routes.REFUSED_SETTINGS)
+
+
+def test_a_setting_the_list_does_not_name_is_refused(machine, monkeypatch):
+    monkeypatch.setattr(peer_run_routes, "SETTINGS", peer_run_routes.SETTINGS - {"sample_prompt"})
+    response = machine.post_run(_rid(91), SHORT)
+    assert response.status_code == 422 and "settings.sample_prompt" in response.json()["error"]["message"]
+    assert machine.run_dirs() == set()
