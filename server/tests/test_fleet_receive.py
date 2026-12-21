@@ -791,6 +791,32 @@ def test_the_browser_dataset_form_still_refuses_folders_in_the_data_folder(machi
                                      received_from={})
 
 
+def test_only_the_lab_s_own_incoming_folder_is_exempt_from_chosen_folders(tmp_path):
+    """In network mode the build child reads only chosen folders (`MODELLAB_ROOTS`); the one
+    exception is an export under this data folder's own `fleet/incoming/`, judged on the
+    path's parts, never on its spelling as text."""
+    from modellab.datasets.build_process import _received_export
+    from modellab.path_policy import Binding
+
+    data = _data(tmp_path, "data").resolve()
+    snapshot = Binding(data, ((tmp_path / "allowed",),), (0, 0), data)
+    inside = data / "fleet" / "incoming" / ("ab" * 16) / "export"
+    assert _received_export(snapshot, {"type": "export", "path": str(inside)})
+    for entry in (
+        {"type": "outpost", "path": str(inside)},
+        {"type": "zim", "path": str(inside)},
+        {"type": "export", "path": str(data / "fleet" / "incoming")},
+        {"type": "export", "path": str(data / "fleet" / "incoming-evil" / "export")},
+        {"type": "export", "path": str(data / "fleet" / "incomingx")},
+        {"type": "export", "path": str(data / "fleet" / "incoming" / ".." / ".." / "datasets")},
+        {"type": "export", "path": "fleet/incoming/" + "ab" * 16},
+        {"type": "export", "path": str(data / "Fleet" / "Incoming" / "export")},
+        {"type": "export", "path": str(tmp_path / "other" / "fleet" / "incoming" / "export")},
+        {"type": "export", "path": str(data.parent / (data.name + "x") / "fleet" / "incoming" / "export")},
+    ):
+        assert not _received_export(snapshot, entry), entry
+
+
 def test_staging_is_cleared_when_the_lab_starts(fleet_env, tmp_path):
     data = _data(tmp_path, "b")
     leftover = data / "fleet" / "incoming" / ("ab" * 16)
