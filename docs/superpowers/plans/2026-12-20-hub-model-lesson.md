@@ -301,7 +301,7 @@ Task 8, built 21 December 2026 (not yet reviewed by a second agent):
 - `CodeStep` takes optional `measured` and `measuredAt` props; task 9 passes them from the latest run; without them the CLIPSeg lines show only their written explanation, and SAM 3's lines say they are not run.
 - The line listbox is a registry entry, `hubLesson.code.line` (a view choice with `term: null`); the two "CLIPSeg: run in the lab" and "SAM 3: not run in the lab" switch buttons are exempt as views (`web/src/content/controls/exempt/hubLesson.json`).
 - Glossary: task 8 added Bounding box, Hub token, Hugging Face processor, Image processor, Inference mode, Instance segmentation, Mask threshold, Post-processing, Python import and Segmentation mask, and widened Batch to say what it means outside training; task 10 adds Image segmentation, Zero-shot and Task tag.
-- `HubLesson.tsx`'s not-built hint now reads "Steps 1, 2 and 5 work now."
+- `HubLesson.tsx`'s not-built hint now reads "Steps 1, 2 and 5 work now." (task 9: "Steps 1, 2, 3 and 5")
 
 Task 8's review, 21 December 2026:
 
@@ -328,3 +328,15 @@ Task 5 review, 21 December 2026:
 - A JPEG must have exactly one frame header, and a scan after it (the design's "more than one frame type").
 - If `Popen` itself fails, the `launched` mark is removed (no child exists), so the folder reads as settled. Without this, the approved line in `assert_jobs_settled` would refuse every model job until a restart.
 - `/api/hub-lesson/runs/latest` and `/runs/latest/picture` are listed in `guideApiPaths.json`.
+
+Task 9, built 21 December 2026 (the run step; not yet reviewed):
+
+- `maps` holds sigmoid scores in [0, 1], not logits (the child writes `result.probabilities` and the server checks the range), so the page applies only the threshold. The table's lowest and highest logit come from the reply's `logits_min` and `logits_max`.
+- `maskMaths.statisticsAt` is checked against `web/src/features/hubLesson/fixtures/statistics.json`, which `server/tests/test_hub_lesson_web_statistics.py` writes from `clipseg_segment.statistics` itself (three known grids, two thresholds, two picture sizes), not against task 6's recorded run, which did not exist yet; `fixtures/runLimits.json` is checked equal to `runs.py`'s picture and phrase limits, and the page reads the run limits from `limits` in `/runs/latest`.
+- `GET /runs/latest` also sends `started_at` and `finished_at`, so the code step can say when its shapes were measured. `fixtures/standInRun.json` is the route's real reply after a stand-in run, normalised; `server/tests/test_hub_lesson_run_reply.py` keeps the two equal.
+- `api.postBytes` sends the picture as the raw body. While a run is running the page also polls `/runs/latest` once a second, besides the `hub_lesson.stage` and `hub_lesson.run` events, so a missed event cannot leave it waiting.
+- The picture is drawn at the reply's `image_width` × `image_height` (after EXIF orientation); if the browser's decoded size differs, the page says the squares may not line up.
+- Run and Stop are one button position with two literal ids, so the focus stays; it is never disabled while a request is out (`aria-disabled`).
+- Glossary: EXIF.
+- Test seam for `e2e/hub-lesson-run.spec.ts`: the suite's lab cannot run CLIPSeg, so, as `own-qwen-fixture.ts` does, the spec answers the run routes with `page.route`: the status is the lab's real reply with the files marked ready, and a run's reply is `standInRun.json` with scores made in the spec; the picture is a JPEG made in the browser with EXIF orientation 6. The spec's first test reads the real lab's status and asserts the notice its platform should give. No server switch was added.
+- Not built here: `YourselfStep.tsx` and its test (step 4, Reproduce). `/hub-model/yourself` still shows "This step is not built yet".
