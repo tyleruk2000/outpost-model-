@@ -262,7 +262,8 @@ export const MachineCard = forwardRef<HTMLHeadingElement, Props>(function Machin
           confirm={serverDeletion("fleet-machine", machine.machine).confirm}
           describe={() => <p>
             This lab forgets {shown(name, NAME)}: its record and the copy of its fleet key kept here. Nothing on the machine
-            changes: its runs, data and key stay there.
+            changes: its runs, data and key stay there. The copies of runs sent to {shown(name, NAME)} stay here, on Runs, until
+            you forget each one.
           </p>}
           keeps={<p>To use it again, add it again with its key.</p>}
           opener={(open, busy) => <Explained action="fleet.machine.remove_ask">
