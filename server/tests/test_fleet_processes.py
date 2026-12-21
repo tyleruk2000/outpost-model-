@@ -11,6 +11,8 @@ exchange crosses a real socket, signed. If a process cannot start, the test is s
 with the reason; it never fails for that.
 """
 
+from pathlib import Path
+
 import pytest
 
 from conftest import TINY_RUN_CONFIG
@@ -24,17 +26,16 @@ SETTLED = ("finished", "stopped", "failed", "interrupted")
 def labs(tmp_path):
     started = []
     try:
-        for name, fleet in (("control", False), ("desk", True), ("pi", True)):
-            process = LabProcess(tmp_path / name, fleet=fleet)
-            process.start()
-            started.append(process)
-    except StartFailed as error:
-        for process in started:
-            process.stop()
-        pytest.skip(f"a lab process could not start here: {error}")
-    try:
+        try:
+            for name, fleet in (("control", False), ("desk", True), ("pi", True)):
+                process = LabProcess(tmp_path / name, fleet=fleet)
+                started.append(process)
+                process.start()
+        except StartFailed as error:
+            pytest.skip(f"a lab process could not start here: {error}")
         yield started
     finally:
+        # Every process, also when a later one failed to start or the run was interrupted.
         for process in started:
             process.stop()
 
@@ -148,3 +149,51 @@ def test_same_tiny_run_on_two_machines(labs):
     # The runs sent away are never runs of the control lab's own.
     assert [item["id"] for item in control.client.get("/api/runs").json()] == [run["id"]]
     assert len(control.client.get("/api/fleet/runs").json()) == 3
+
+
+def test_a_lab_process_is_stopped_when_its_start_is_interrupted(tmp_path, monkeypatch):
+    """An interrupt (Ctrl-C) or any error while waiting for a lab to answer stops it: the
+    process is in its own session, so nothing else would."""
+    import subprocess
+
+    import fleet_processes
+
+    started = []
+
+    class Child:
+        returncode = None
+
+        def __init__(self, *args, **kwargs):
+            self.pid = 999_999_999
+            self.stopped = False
+            started.append(self)
+
+        def poll(self):
+            return 0 if self.stopped else None
+
+        def terminate(self):
+            self.stopped = True
+
+        def kill(self):
+            self.stopped = True
+
+        def wait(self, timeout=None):
+            return 0
+
+    def interrupted(self, path):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(subprocess, "Popen", Child)
+    monkeypatch.setattr(fleet_processes.httpx.Client, "get", interrupted)
+    process = fleet_processes.LabProcess(tmp_path / "lab", port=18_999)
+    with pytest.raises(KeyboardInterrupt):
+        process.start()
+    assert started and started[0].stopped and process.process is None
+
+
+def test_the_owners_ports_are_refused():
+    import fleet_processes
+
+    for port in (8321, 8399):
+        with pytest.raises(ValueError):
+            fleet_processes.LabProcess(Path("/nonexistent"), port=port)

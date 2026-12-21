@@ -12,6 +12,7 @@ with that reason rather than fail.
 """
 
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -80,19 +81,25 @@ class LabProcess:
             log.close()
             raise StartFailed(f"the lab process could not be started: {error}") from None
         log.close()
-        self.client = httpx.Client(base_url=self.url, trust_env=False, timeout=60.0)
-        deadline = time.monotonic() + START_S
-        while time.monotonic() < deadline:
-            if self.process.poll() is not None:
-                raise StartFailed(f"the lab process ended at start (code {self.process.returncode}): {self.output()}")
-            try:
-                if self.client.get("/api/system").status_code == 200:
-                    return
-            except httpx.TransportError:
-                pass
-            time.sleep(0.2)
-        self.stop()
-        raise StartFailed(f"the lab process did not answer within {START_S:.0f} s: {self.output()}")
+        try:
+            self.client = httpx.Client(base_url=self.url, trust_env=False, timeout=60.0)
+            deadline = time.monotonic() + START_S
+            while time.monotonic() < deadline:
+                if self.process.poll() is not None:
+                    raise StartFailed(f"the lab process ended at start (code {self.process.returncode}): "
+                                      f"{self.output()}")
+                try:
+                    if self.client.get("/api/system").status_code == 200:
+                        return
+                except httpx.TransportError:
+                    pass
+                time.sleep(0.2)
+            raise StartFailed(f"the lab process did not answer within {START_S:.0f} s: {self.output()}")
+        except BaseException:
+            # Interrupted (Ctrl-C) or refused while waiting: the process is in its own
+            # session, so nothing else would stop it.
+            self.stop()
+            raise
 
     def output(self, last: int = 2000) -> str:
         try:
@@ -109,13 +116,25 @@ class LabProcess:
             self.client.close()
             self.client = None
         if self.process is not None and self.process.poll() is None:
-            self.process.terminate()
+            # The lab leads its own session: the signal goes to its whole group (a
+            # training child too), sent while the lab is not yet reaped, so its id cannot
+            # have been given to another process.
+            self._signal(signal.SIGTERM)
             try:
                 self.process.wait(timeout=20)
             except subprocess.TimeoutExpired:
-                self.process.kill()
+                self._signal(signal.SIGKILL)
                 self.process.wait(timeout=10)
         self.process = None
+
+    def _signal(self, number: int) -> None:
+        try:
+            os.killpg(self.process.pid, number)
+        except (ProcessLookupError, PermissionError):
+            if number == signal.SIGKILL:
+                self.process.kill()
+            else:
+                self.process.terminate()
 
 
 def wait(check, *, timeout: float, interval: float = 0.2, what: str = "the condition"):
