@@ -9,9 +9,9 @@ is an error, so a mistaken edit fails the tests rather than reaching the page.
 
 `GET /api/hub-lesson` (`routes.py`) sends `recorded()`, `local_tools()` and the state of
 the files and the latest run. It reads no file's bytes, starts no process and connects to
-nothing: whether the environment and `sandbox-exec` are there is a `stat`. `files_state`
-and `latest_run` here are stand-ins: plan task 2 (the download) and task 5 (the run)
-point the route at their own and delete these.
+nothing: whether the environment and `sandbox-exec` are there is a `stat`. The files'
+state comes from `assets.files_state` (plan task 2). `latest_run` here is a stand-in:
+plan task 5 (the run) points the route at its own and deletes it.
 """
 
 from __future__ import annotations
@@ -255,12 +255,6 @@ def manifest() -> Manifest:
 def hub_models_python() -> Path:
     """The optional environment's Python: `MODELLAB_HUB_MODELS_PYTHON`, else the example's .venv."""
     return Path(os.environ.get(ENVIRONMENT_VARIABLE, str(DEFAULT_PYTHON))).expanduser()
-
-
-def files_state(data_dir: Path, kind: FileKind) -> FilesState:
-    """Whether the model's files or the example picture are there. Stand-in until the
-    download (plan task 2) replaces it: nothing can be downloaded yet, so always absent."""
-    return "absent"
 
 
 def latest_run(data_dir: Path) -> dict[str, Any] | None:
