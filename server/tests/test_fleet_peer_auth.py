@@ -111,7 +111,7 @@ def _test_routes(monkeypatch, routes: PeerRoutes) -> None:
     monkeypatch.setattr(peer_mount, "MODULES", (*peer_mount.MODULES, routes))
 
 
-def _raw(client, *, method, path, headers, receive, raw_path=None, query=b"", peer=LOCAL):
+def _raw(client, *, method, path, headers, receive, raw_path=None, query=b"", peer=LOCAL, root_path=""):
     """Call the app's ASGI entry directly, so a test controls every message it receives."""
     sent = []
 
@@ -119,7 +119,7 @@ def _raw(client, *, method, path, headers, receive, raw_path=None, query=b"", pe
         sent.append(message)
 
     scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": method, "scheme": "http",
-             "path": path, "raw_path": (raw_path if raw_path is not None else path).encode(), "root_path": "",
+             "path": path, "raw_path": (raw_path if raw_path is not None else path).encode(), "root_path": root_path,
              "query_string": query, "headers": [(k.lower().encode(), v if isinstance(v, bytes) else v.encode())
                                                 for k, v in headers],
              "client": peer, "server": ("testserver", 80), "state": {}}
@@ -300,6 +300,63 @@ def test_percent_encoded_raw_path_is_refused(machine):
     assert asked == []
 
 
+@pytest.mark.parametrize("operation", ["hello", "have", "status"])
+def test_a_root_path_cannot_route_a_request_around_the_check(machine, operation):
+    # Starlette routes on the path without `root_path`; an unsigned request whose path
+    # carries one must still meet the check, never reach a peer route unverified.
+    body = HELLO if operation == "hello" else json.dumps({"pairs": [{"train": "1" * 64, "validation": "2" * 64,
+                                                                     "tokeniser": "3" * 64}]}).encode()
+    method = "GET" if operation == "status" else "POST"
+    if method == "GET":
+        body = b""
+    receive, asked = _counting_receive([(body, False)])
+    path = "/lab" + PEER_PREFIX + operation
+    status, headers, answer = _raw(machine.client, method=method, path=path, root_path="/lab", receive=receive,
+                                   headers=[("host", "testserver"), ("content-length", str(len(body)))])
+    assert status == 401, (status, answer[:200])
+    assert json.loads(answer)["error"]["code"] == "fleet_signature"
+    assert not any(name.startswith("x-modellab-fleet-") for name in headers)
+    assert asked == []
+
+
+@pytest.mark.parametrize("operation", ["hello", "have", "status"])
+def test_every_peer_route_refuses_a_request_the_middleware_did_not_verify(machine, operation):
+    # Defence in depth: should a request ever reach a peer route around the middleware,
+    # the route fails rather than answering.
+    from starlette.requests import Request as StarletteRequest
+
+    from modellab.fleet import peer_routes
+
+    async def receive():
+        return {"type": "http.request", "body": b'{"controller_name":"x"}', "more_body": False}
+
+    scope = {"type": "http", "method": "POST", "path": PEER_PREFIX + operation, "headers": [], "query_string": b"",
+             "app": machine.app, "state": {}}
+    request = StarletteRequest(scope, receive)
+
+    async def call():
+        result = getattr(peer_routes, operation)(request)
+        return await result if asyncio.iscoroutine(result) else result
+
+    with pytest.raises(RuntimeError, match="not a verified fleet request"):
+        machine.client.portal.call(call)
+
+
+def test_the_route_is_chosen_by_the_path_that_was_signed(test_machine):
+    # The signature covers the raw path; routing uses the decoded one. Should the two
+    # ever differ (another server, or something between them), the request is refused
+    # rather than routed somewhere its signature does not cover.
+    machine, seen = test_machine
+    request = sign_request(machine.key, op="echo/signed")
+    receive, asked = _counting_receive([(b"", False)])
+    status, _, body = _raw(machine.client, method="GET", path=PEER_PREFIX + "echo/routed",
+                           raw_path=PEER_PREFIX + "echo/signed", headers=request.header_list() + [("host", "testserver")],
+                           receive=receive)
+    assert (status, json.loads(body)["error"]["code"]) == (401, "fleet_signature")
+    assert "controller" not in seen
+    assert asked == []
+
+
 def test_non_ascii_header_bytes_are_refused(machine):
     request = sign_request(machine.key, op="status")
     receive, asked = _counting_receive([(b"", False)])
@@ -445,6 +502,20 @@ def test_clock_refusal_is_signed_and_names_the_difference(machine, offset):
 def test_time_inside_the_window_is_accepted(machine):
     request = sign_request(machine.key, op="status", time=int(time.time()) - 290)
     assert request.send(machine.client).status_code == 200
+
+
+@pytest.mark.parametrize(("offset", "accepted"), [(-301, False), (-300, True), (300, True), (301, False)])
+def test_the_time_window_at_its_edges(machine, monkeypatch, offset, accepted):
+    now = 1_766_232_000
+    monkeypatch.setattr(peer_auth, "_now", lambda: now)
+    request = sign_request(machine.key, op="status", time=now + offset)
+    response = request.send(machine.client)
+    assert machine.signed(response, request)
+    if accepted:
+        assert response.status_code == 200
+    else:
+        assert (response.status_code, _code(response)) == (401, "fleet_clock")
+        assert response.json()["error"]["machine_time"] == now
 
 
 def test_changed_body_fails(machine):
@@ -711,6 +782,7 @@ def test_hello_and_status_hide_data_dir_roots_and_own_run_names(machine):
         assert status["active"]["kind"] == "gpt" and status["active"]["status"] == "running"
         assert status["active"]["sent_by_you"] is False and status["active"]["run_id"] is None
         assert status["active"]["total_steps"] == 100_000
+        assert status["active"]["device"] in status["devices"]
         assert status["queued"] == 0
         _, hello = machine.hello()
         for answer in (response, hello):

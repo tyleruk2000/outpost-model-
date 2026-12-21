@@ -41,6 +41,7 @@ KINDS = ["gpt"]
 @routes.operation("POST", "hello", request_cap=4 * 1024, answer_cap=16 * 1024)
 async def hello(request: Request) -> dict:
     """Who this machine is and what it can do, for a control lab adding or checking it."""
+    controller(request)  # only a request the middleware verified
     body = await read_json(request)
     if type(body) is not dict or body.keys() != {"controller_name"} or type(body["controller_name"]) is not str:
         raise _invalid('the body must be {"controller_name": text}')
@@ -103,8 +104,10 @@ def _active_run(state, worker, run_id: str, asking: str) -> dict | None:
         run = worker.store.get(run_id, measure=False)
     except (LabError, OSError, ValueError):
         return None  # it settled (or was deleted) since the worker was asked
-    with worker._changed:  # the device the active run resolved to, as `live_hardware` reads it
-        device = worker._device if worker._run_id == run_id else None
+    try:  # the device the worker resolved and recorded when it launched this run
+        _, device = worker.store.hardware_session(run_id)
+    except (LabError, OSError, ValueError):
+        device = None
     mine = sent_by(state.data_dir, run_id, asking)
     return {
         "kind": run.kind,
@@ -125,6 +128,7 @@ async def have(request: Request) -> dict:
     """For each (train, validation, tokeniser) hash triple, in order: whether a ready
     dataset with both split hashes is held, and a ready tokeniser of that hash fitted
     on such a dataset."""
+    controller(request)  # only a request the middleware verified
     body = await read_json(request)
     pairs = body.get("pairs") if type(body) is dict and body.keys() == {"pairs"} else None
     if type(pairs) is not list or not 1 <= len(pairs) <= MAX_PAIRS:

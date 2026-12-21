@@ -558,6 +558,17 @@ class _Signer:
 # ---------------------------------------------------------------- the middleware
 
 
+def _in_namespace(scope) -> bool:
+    """Whether the request is the machine API's, judged on the path as received and on
+    the path the router matches (which leaves out a `root_path`), so no server setting
+    can route a request to a peer route without it passing the check. Step 1 then
+    refuses any request whose raw path is not exactly a peer path."""
+    path = scope.get("path", "")
+    root = scope.get("root_path") or ""
+    paths = (path, path[len(root):]) if root and path.startswith(root) else (path,)
+    return any(item == NAMESPACE or item.startswith(NAMESPACE + "/") for item in paths)
+
+
 class FleetPeerMiddleware:
     """Verify every request under `/api/fleet/peer/` and sign every answer to a verified one.
 
@@ -575,8 +586,7 @@ class FleetPeerMiddleware:
         self._short_id = peer.short_key_id
 
     async def __call__(self, scope, receive, send):
-        path = scope.get("path", "")
-        if scope["type"] not in ("http", "websocket") or not (path == NAMESPACE or path.startswith(NAMESPACE + "/")):
+        if scope["type"] not in ("http", "websocket") or not _in_namespace(scope):
             await self.app(scope, receive, send)
             return
         if scope["type"] != "http":
