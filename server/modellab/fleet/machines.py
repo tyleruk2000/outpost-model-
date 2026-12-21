@@ -77,10 +77,11 @@ def unsafe_store() -> LabError:
     return LabError(
         "unsafe_fleet_store",
         "The lab could not safely open its record of machines (the fleet folder in its data folder).",
-        "The data folder, its fleet folder and the folders in it must be plain folders you own that other users "
-        "cannot write to (for the data folder, chmod go-w followed by its path), and each key in fleet/keys a "
-        "private file (permissions 0600) holding 64 lowercase hex characters. The lab does not repair them: "
-        "remove the machine and add it again, or delete the fleet folder and add the machines again.",
+        "The data folder, its fleet folder and the folders and files in it must be yours, and other users must not "
+        "be able to write to them. On the lab's computer, run chmod go-w <data folder> && chmod -R go-w "
+        "<data folder>/fleet, then try again. Each key in fleet/keys must be a private file (permissions 0600) "
+        "holding 64 lowercase hex characters; the lab does not repair one: if a key file was changed, remove that "
+        "machine and add it again.",
         status=409,
     )
 

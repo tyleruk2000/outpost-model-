@@ -544,6 +544,15 @@
   padding-inline-start: var(--space-5);
 }
 
+.compare-reasons {
+  margin: 0;
+  padding-inline-start: var(--space-5);
+}
+
+.compare-target {
+  max-inline-size: 16rem;
+}
+
 .compare-warnings__title {
   font-weight: var(--weight-bold);
 }

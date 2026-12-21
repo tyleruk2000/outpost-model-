@@ -17,6 +17,7 @@ from fastapi import Request
 from starlette.concurrency import run_in_threadpool
 
 from modellab.config import available_devices
+from modellab.config import lab_name as config_lab_name
 from modellab.datasets.formats import MAX_INPUT
 from modellab.errors import LabError
 from modellab.fleet import protocol
@@ -54,7 +55,7 @@ def hello_answer(state) -> dict:
     _, queued, _ = state.worker.work_status()
     return {
         "machine": state.fleet.machine,
-        "name": clean_text(state.network.machine, NAME_LIMIT),
+        "name": config_lab_name(),  # never the host name (fleet decision 2)
         "protocol": protocol.FLEET_PROTOCOL,
         "lab_version": software_version(),
         "torch_version": torch.__version__,

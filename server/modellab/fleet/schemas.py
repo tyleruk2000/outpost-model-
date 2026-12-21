@@ -18,6 +18,7 @@ limit rather than refused: cutting is as safe and keeps the rest of a useful ans
 import json
 import math
 import re
+import sys
 from dataclasses import dataclass
 from typing import Any
 
@@ -167,7 +168,10 @@ def _optional_int(value: Any, field: str, low: int = 0, high: int = MAX_INT) -> 
 
 
 def _number(value: Any, field: str, low: float | None = None) -> float:
-    if type(value) not in (int, float) or not math.isfinite(value) or (low is not None and value < low):
+    # An integer too large for a float (which a copy edited on disk can hold: it is read
+    # with plain `json.loads`) is not a finite number either, and must not raise.
+    if type(value) not in (int, float) or not -sys.float_info.max <= value <= sys.float_info.max \
+            or (low is not None and value < low):
         raise _Invalid(field)
     return value
 

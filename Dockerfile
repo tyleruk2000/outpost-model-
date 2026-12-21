@@ -57,6 +57,10 @@ RUN groupadd --gid 10001 modellab && \
     install -d -o modellab -g modellab /data
 COPY --from=server-build /opt/venv /opt/venv
 COPY --from=server-build /app/server/modellab ./modellab
+# The commit this image was built from, as `git archive` would write it, so the lab can
+# report it (server/modellab/version.py): LAB_COMMIT=$(git rev-parse HEAD) docker compose build
+ARG LAB_COMMIT=
+RUN if [ -n "$LAB_COMMIT" ]; then printf '%s\n' "$LAB_COMMIT" > modellab/_archive_commit.txt; fi
 COPY --from=web-build /app/web/dist /app/web/dist
 # The server checks the GPT-2 product policy at start-up.
 COPY runtime/gpt2_product /app/runtime/gpt2_product

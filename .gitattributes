@@ -1,0 +1,2 @@
+# `git archive` writes the archived commit into this file (see server/modellab/version.py).
+server/modellab/_archive_commit.txt export-subst
