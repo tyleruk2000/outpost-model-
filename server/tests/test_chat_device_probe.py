@@ -7,9 +7,47 @@ def test_history_is_bound_to_accepted_numerical_source():
     cpu,revision=verified_numerical_history('cpu')
     mps,other=verified_numerical_history('mps')
     assert revision==other
-    assert cpu['source_revision']=='63b4b7c3e8a971109635ba75bc737d913a1ec40b86260707825bb3e912c205c3'
+    assert cpu['source_revision']=='b5306db374c04f0a83858bbf4618f57fa82e22a5f646764e8a63f8aa80d1d1cc'
     assert [v['tensor_count'] for v in cpu['device_history']['checkpoints']]==[449,449]
     assert [v['tensor_count'] for v in mps['device_history']['checkpoints']]==[450,450]
+    from modellab.tuning.chat_lesson_contract import STOP_SAVE_STEPS
+    for history in (cpu,mps):
+        restarts=history['device_history']['stop_restarts']['restarts']
+        assert tuple(r['restored_from'] for r in restarts)==STOP_SAVE_STEPS==(2,3,5,6,7,9,10,11)
+        assert all(r['all_tensors_bitwise_equal'] and r['subsequent_losses_identical'] for r in restarts)
+
+
+def _history_copy(tmp_path,monkeypatch,change):
+    """A copy of the real history, changed, with the code's pinned digest following it."""
+    import hashlib,json
+    from modellab.tuning import chat_device_probe as p
+    history=json.loads((p.ROOT/p.HISTORY_PATH).read_bytes())
+    change(history['devices']['mps']['stop_restarts'])
+    raw=json.dumps(history,indent=2).encode()
+    target=tmp_path/p.HISTORY_PATH;target.parent.mkdir(parents=True);target.write_bytes(raw)
+    monkeypatch.setattr(p,'ROOT',tmp_path);monkeypatch.setattr(p,'HISTORY_SHA256',hashlib.sha256(raw).hexdigest())
+    return p
+
+
+def test_history_copy_unchanged_is_accepted(tmp_path,monkeypatch):
+    p=_history_copy(tmp_path,monkeypatch,lambda value:None)
+    assert p.verified_numerical_history('mps')[0]['device_history']['stop_restarts']['restarts']
+
+
+def _drop_stop_step(value):value['restarts'].pop(3)
+def _failed_comparison(value):value['restarts'][0]['all_tensors_bitwise_equal']=False
+def _failed_save(value):value['restarts'][4]['saves'][0]['all_tensors_bitwise_equal']=False
+def _losses_differ(value):value['restarts'][1]['subsequent_losses_identical']=False
+def _digest_differs(value):value['restarts'][2]['saves'][-1]['tensors_sha256']='0'*64
+def _save_missing(value):value['restarts'][0]['saves'].pop(0)
+def _no_evidence(value):value.clear()
+
+@pytest.mark.parametrize('change',[_drop_stop_step,_failed_comparison,_failed_save,_losses_differ,_digest_differs,
+                                   _save_missing,_no_evidence])
+def test_history_refuses_missing_or_failed_stop_restart(tmp_path,monkeypatch,change):
+    p=_history_copy(tmp_path,monkeypatch,change)
+    with pytest.raises((ValueError,KeyError,TypeError)):p.verified_numerical_history('mps')
+    assert p.verified_numerical_history('cpu')  # the other device's evidence is untouched
 
 def test_historical_check_refuses_runtime_lie():
     assert importlib.util.find_spec('modellab.tuning.chat_device_probe') is not None,'lightweight probe is missing'

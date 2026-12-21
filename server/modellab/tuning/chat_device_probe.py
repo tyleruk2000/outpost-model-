@@ -26,7 +26,7 @@ from . import chat_process as process
 from .chat_custody import construct_owned,cleanup_owned
 
 ROOT=Path(__file__).resolve().parents[3]
-HISTORY_SHA256='05698ee7ffbb88a8cc1988e3071ad29cddbc32d8daa422366295f4d6820d2635'
+HISTORY_SHA256='1f4e54e44ece56d8629ca430a8e23743c7e881e7834ac02f851676b3c7f78335'
 HISTORY_PATH='runtime/chat_tuning/numerical-history.json'
 PROBE_PATH='examples/standard_tools/chat_tuning_device/probe.py'
 LOCK_PATH='runtime/chat_tuning_device/source-hashes.json'
@@ -68,6 +68,20 @@ def verified_numerical_history(device):
             or not item['all_tensors_bitwise_equal']
             or item['uninterrupted_tensors_sha256']!=item['restored_tensors_sha256']):
             raise ValueError('numerical checkpoint history inconsistent')
+    # Saving on Stop: a fresh child restored from every step Stop can save reached every later
+    # scheduled save bit for bit, and those saves are the uninterrupted run's steps 8 and 12.
+    stops,count=selected['stop_restarts'],(449 if device=='cpu' else 450)
+    reference={item['step']:item['tensors_sha256'] for item in stops['reference_saves']
+               if item['tensor_count']==(count if item['step'] else count-336)}  # step 0 has no AdamW state
+    if (sorted(reference)!=list(range(13)) or stops['all_bitwise_equal'] is not True or stops['control_saves_bitwise_equal'] is not True
+        or [reference[8],reference[12]]!=[item['uninterrupted_tensors_sha256'] for item in selected['checkpoints']]
+        or tuple(item['restored_from'] for item in stops['restarts'])!=c.STOP_SAVE_STEPS):
+        raise ValueError('stop-save restart history missing')
+    for item in stops['restarts']:
+        saves=[(s['step'],s['tensors_sha256'],s['tensor_count'],s['all_tensors_bitwise_equal']) for s in item['saves']]
+        if (item['all_tensors_bitwise_equal'] is not True or item['subsequent_losses_identical'] is not True
+            or saves!=[(step,reference[step],count,True) for step in c.RECIPE['save_steps'] if step>item['restored_from']]):
+            raise ValueError('stop-save restart history inconsistent')
     return {**expected,'device_history':selected},HISTORY_SHA256
 
 
