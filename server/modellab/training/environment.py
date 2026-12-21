@@ -9,7 +9,9 @@ one, and a run carried on later may train on yet another.
 
 It holds only the lab version, the fleet protocol version, library versions, the
 devices PyTorch can use, the processor and operating system and the CPU thread count:
-never a host name, user name, path or network address. No other file of the run is
+never a host name, user name, path or network address. `devices` is what PyTorch could
+use when the run was queued, not the device the run trained on (that is its `device`
+setting), and `threads` is what the lab gave PyTorch then. No other file of the run is
 touched, so `config.json` (with `trained_on`) and `status.json`, and everything
 recorded about them, stay as they were. A failure to write it is logged and leaves the
 run as it is. Runs made before the record existed, and runs of every other kind, have
@@ -25,6 +27,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from modellab.downloads.safefs import Folder
+# Standard library only: importing it costs admission nothing.
+from modellab.fleet.protocol import FLEET_PROTOCOL
 
 log = logging.getLogger(__name__)
 
@@ -32,9 +36,6 @@ FILENAME = "environment.json"
 # Larger than any record this module writes; a bigger file is not one of ours.
 READ_LIMIT = 16 * 1024
 RECORD_VERSION = 1
-# The fleet's message protocol version (the fleet design's `FLEET_PROTOCOL`). Kept here
-# until `modellab/fleet/protocol.py` exists to import it from.
-FLEET_PROTOCOL = 1
 FIELDS = ("version", "lab_version", "fleet_protocol", "torch_version", "python_version", "operating_system",
           "machine", "devices", "threads", "recorded_at", "when")
 
