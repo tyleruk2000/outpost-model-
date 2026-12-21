@@ -914,3 +914,14 @@ it("names the rows a found passage came from", async () => {
   mount({ [saved("snapshots", ids.snapshot)]: { body: grouped } }, `/knowledge/searches/${ids.search}?snapshot=${ids.snapshot}`);
   expect((await screen.findAllByText(`${groupedLabel}, rows 2,001 to 2,016`))[0]).toBeVisible();
 });
+
+it("says rows are numbered among the rows the dataset kept, and that one row a record needed no grouping", async () => {
+  const single = { ...grouped, row_groups: { rule: "consecutive_rows", rows_per_record: 1 },
+    records: [{ ...grouped.records[0]!, rows: { first: 1, count: 1 } }, { ...grouped.records[1]!, rows: { first: 2, count: 1 } }] };
+  mount({ [saved("snapshots", ids.snapshot)]: { body: single } }, `/knowledge?snapshot=${ids.snapshot}`);
+  const evidence = await screen.findByRole("region", { name: "Document snapshot evidence" });
+  expect(within(evidence).getByText(/Its rows fit within the 128 records a knowledge source reads, so each record holds one row/)).toBeVisible();
+  expect(within(evidence).queryByText(/consecutive rows of the training/)).toBeNull();
+  expect(within(evidence).getByText(/numbered from 1 among the rows the dataset kept/)).toBeVisible();
+  expect(within(evidence).getByText(/can differ from the row's place in the Hub split/)).toBeVisible();
+});

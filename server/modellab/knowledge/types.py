@@ -132,8 +132,8 @@ class DatasetIdentity(Frozen):
 
 
 class RowRange(Frozen):
-    """The rows of a Hub split in a grouped record: numbered from 1 in the order the dataset
-    read them, the held-back rows after the training rows. A one-row split's empty
+    """The rows of a Hub split in a grouped record: numbered from 1 among the rows the dataset
+    kept (not empty, not emptied by cleaning), the held-back rows after the training rows. A one-row split's empty
     held-back part has no rows (`count` 0)."""
     first: Annotated[int, Field(ge=1)]
     count: Count

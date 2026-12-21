@@ -124,10 +124,12 @@ such a split in **row groups** of consecutive rows, so that the whole source sta
 - A group never crosses from the training rows into the held-back rows, nor from one Hub
   split into another. Grouping takes nothing at random: the same dataset always gives the
   same groups.
-- Rows are numbered from 1 in the order the dataset read them, and the held-back rows
-  carry on after the training rows: with 1,800 training rows, the first held-back row is
-  row 1,801. A split of one row holds nothing back, so its held-back part is a record of
-  no rows.
+- Rows are numbered from 1 among the rows the dataset kept, in its order, and the
+  held-back rows carry on after the training rows: with 1,800 training rows, the first
+  held-back row is row 1,801. A row the dataset left out (an empty row, or one that
+  cleaning emptied) has no number, so a number can differ from the row's place in the Hub
+  split. A split of one row holds nothing back, so its held-back part is a record of no
+  rows.
 - A record's text is its rows exactly as the dataset holds them, each pair joined by the
   blank line between rows. A chunk can hold the end of one row, that blank line and the
   start of the next; the blank line stays where it is, and a chunk's cut moves back to a

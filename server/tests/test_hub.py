@@ -1427,3 +1427,15 @@ def test_two_hub_splits_of_very_different_sizes_beside_a_note_are_grouped_alike_
         assert numbered == list(range(1, len(rows) + 1))
     assert [record.split for record in snapshot.records if record.document == "Field notes"] == ["train", "val"]
     assert sum(record.characters for record in snapshot.records) + snapshot.totals.separator_characters == snapshot.totals.characters
+
+
+def test_grouped_rows_are_numbered_among_the_rows_the_dataset_kept(lab, site):
+    # Cleaning drops the ten shortest rows ("V0\nValid 0." to "V9\nValid 9.", 11 characters):
+    # the first row kept, the Hub's eleventh, is row 1 of the dataset and of its record.
+    r = lab.client.post("/api/datasets", json={"name": "cleaned", "cleaning": [{"name": "min_length", "min_chars": 12}],
+                                               "sources": [{"type": "hub", "config": "default", "id": "lab/stories",
+                                                            "split": "validation", "columns": ["title", "text"]}]})
+    info = wait_built(lab, r.json()["id"])
+    assert info.status == "ready", info.error
+    snapshot = _knowledge(lab, info.id)
+    assert [(record.rows.first, record.text) for record in snapshot.records[:2]] == [(1, "V10\nValid 10."), (2, "V11\nValid 11.")]

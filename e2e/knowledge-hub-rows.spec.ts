@@ -47,7 +47,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(evidence.getByRole("link", { name: "row group" })).toBeVisible();
     expect(await overflow(page, 390), `snapshot preview (${theme})`).toBeNull();
 
-    // Rows are numbered in the order read; the held-back rows follow the training rows.
+    // Rows are numbered among the rows kept; the held-back rows follow the training rows.
     const record = evidence.getByRole("combobox", { name: /Prepared record/ });
     await expect(record.locator("option").first()).toHaveText(`1 · Training split · ${LABEL}, rows 1 to 3`);
     await expect(record.locator("option").last()).toHaveText(`100 · Validation split · ${LABEL}, rows 298 to 300`);

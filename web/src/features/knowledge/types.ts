@@ -9,7 +9,7 @@ export interface SourceLabel {
   kind: string; label: string; archive_name: string | null; archive_path: string | null; portable_import: boolean;
 }
 /** The rows of a Hub split in a grouped record (`knowledge/types.py` `RowRange`): numbered from 1
- * in the order the dataset read them, the held-back rows after the training rows. */
+ * among the rows the dataset kept, the held-back rows after the training rows. */
 export interface RowRange { first: number; count: number }
 export interface SourceRecord {
   id: string; split: Split; origin: "prepared_document" | "flattened_split" | "hub_rows"; document_index: number | null;

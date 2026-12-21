@@ -153,12 +153,14 @@ function SnapshotEvidence({ snapshot, saved, preparationMs, level }: {
     <p className="section__note">Both splits keep their saved boundaries. A document index applies only within one split.
       {snapshot.totals.empty_records > 0 && ` ${snapshot.totals.empty_records} empty records produce no chunks.`}
       {snapshot.totals.separator_characters > 0 && ` ${snapshot.totals.separator_characters} characters between records are excluded from chunks.`}</p>
-    {snapshot.row_groups && <p className="section__note">This dataset keeps each row of a Hugging Face Hub split as a document. To stay
-      within the 128 records a knowledge source reads, each record holds {snapshot.row_groups.rows_per_record} consecutive
-      {snapshot.row_groups.rows_per_record === 1 ? " row" : " rows"} of the training or the held-back part of the split (the last of each
-      part can hold fewer): a <GlossaryTerm term="row group">row group</GlossaryTerm>. The rows keep the blank line between them, so a
-      passage can run from one row into the next. Rows are numbered from 1 in the order the dataset read them; the held-back rows follow
-      the training rows.</p>}
+    {snapshot.row_groups && <p className="section__note">This dataset keeps each row of a Hugging Face Hub split as a document.
+      {snapshot.row_groups.rows_per_record === 1 ? <> Its rows fit within the 128 records a knowledge source reads, so each record holds
+        one row: a <GlossaryTerm term="row group">row group</GlossaryTerm> of one.</> : <> To stay within the 128 records a knowledge
+        source reads, each record holds {snapshot.row_groups.rows_per_record} consecutive rows of the training or the held-back part of
+        the split (the last of each part can hold fewer): a <GlossaryTerm term="row group">row group</GlossaryTerm>. The rows keep the
+        blank line between them, so a passage can run from one row into the next.</>} Rows are numbered from 1 among the rows the
+      dataset kept, the held-back rows after the training rows. A row it left out (an empty one, or one cleaning dropped) has no
+      number, so a number can differ from the row's place in the Hub split.</p>}
     <div className="kb-fields"><Explained id="knowledge.prepare.record">
       {control => <label>Prepared record<select {...control} value={recordId} onChange={event => selectRecord(event.target.value)}>
         {snapshot.records.map((item, i) => <option key={item.id} value={item.id}>{i + 1} · {splitTitle[item.split]} · {recordName(item)}</option>)}
