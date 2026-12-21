@@ -15,8 +15,9 @@ Its first phrase says what to do (the tests choose it):
 - "nan maps", "negative maps": a scores file of the right size holding a NaN, or -1;
 - "allocate": hold about 300 MB, then sleep;
 - "write": write 80 MB into output/, then sleep;
-- "env": write its environment's names and the values of the Hub variables to
-  output/env.json, then answer.
+- "burst": write 80 MB into output/ as fast as it can, then answer and exit at once;
+- "env": write its environment's names, the values of the Hub variables and its file-size
+  limit (RLIMIT_FSIZE) to output/env.json, then answer.
 """
 
 import json
@@ -92,11 +93,25 @@ def main():
             handle.write(b"\0" * (80 * 1024 * 1024))
         time.sleep(120)
         return 0
+    if mode == "burst":
+        # Between two of the supervisor's checks: write 80 MB (keeping going past any
+        # refused write), then answer and exit at once.
+        with open(os.path.join(output, "filler"), "wb") as handle:
+            for _ in range(80):
+                try:
+                    handle.write(b"\0" * (1024 * 1024))
+                    handle.flush()
+                except OSError:
+                    break
+        answer(request, phrases)
+        return 0
     if mode == "env":
         with open(os.path.join(output, "env.json"), "w") as handle:
             json.dump({"names": sorted(os.environ), "HF_HOME": os.environ.get("HF_HOME"),
                        "HF_HUB_OFFLINE": os.environ.get("HF_HUB_OFFLINE"),
-                       "TRANSFORMERS_OFFLINE": os.environ.get("TRANSFORMERS_OFFLINE")}, handle)
+                       "TRANSFORMERS_OFFLINE": os.environ.get("TRANSFORMERS_OFFLINE"),
+                       "RLIMIT_FSIZE": list(__import__("resource").getrlimit(__import__("resource").RLIMIT_FSIZE))},
+                      handle)
     answer(request, phrases)
     return 0
 

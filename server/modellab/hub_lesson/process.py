@@ -14,27 +14,36 @@ lease) and the shared native flock before it calls `ChildRun.run`. This module t
   Hub token, `HF_HUB_OFFLINE=1`, `TRANSFORMERS_OFFLINE=1`, `HF_HOME` inside the job's
   `cache/`), the native flock's descriptor passed on so a child the lab cannot reap still
   holds it;
+- starts it with a file-size limit set in the kernel (RLIMIT_FSIZE, `FSIZE_LAUNCHER`), so
+  no file it writes can pass `job_write_bytes` even between two checks;
 - watches it every 125 ms: Stop, the lab stopping (`lease.cancelled`), the deadline, the
-  sampled memory of its whole process group, how much it wrote, the size of its reply;
+  sampled memory of its whole process group, how much it wrote in all (checked once more
+  after it exits), the size of its reply;
 - ends it (SIGTERM to the group, SIGKILL after 0.25 s), confirms the exit without
   collecting it first (`waitid(WNOWAIT)`), reaps the whole group (`reap_owned_group`),
   writes `supervisor.json` in the shape `chat_ownership._confirmed_receipt` accepts, and
   only then may the caller confirm the lease's teardown. If the exit cannot be confirmed,
   the outcome says so and the caller keeps the slot and the flock.
 
-The limits below are placeholders until plan task 6 measures a real run on the owner's
-Mac; they are in one place, `LIMITS`, so that task changes one line each.
+The deadline, the memory backstop and the free-memory check were set from the first real
+measurement, on the owner's Mac on 21 December 2026 (`runtime/hub_models/measurement.json`,
+whose `limits` section gives each rule and margin); every limit is in one place, `LIMITS`.
+This file is in the `runtime/hub_models` source lock: change it only with the owner's
+approval and a fresh measurement.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import select
+import shutil
 import signal
 import stat
 import subprocess
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -58,6 +67,8 @@ from modellab.tuning.chat_process import (
     wait_exited,
 )
 
+log = logging.getLogger(__name__)
+
 HUB_MODELS = REPO_ROOT / "examples" / "hub_models"
 CHILD_SCRIPT = HUB_MODELS / "child.py"
 PROTOCOL = 1
@@ -68,14 +79,15 @@ GRID = 352
 class Limits:
     """Every limit of a run. Tests pass lowered ones; the lab uses `LIMITS`."""
 
-    # The whole run, from starting the process to its reply. A first estimate: plan
-    # task 6 sets it to the larger of 60 s and three times the slowest measured run.
-    deadline_seconds: float = 180.0
-    # The sampled resident memory of the child's whole process group. A first estimate:
-    # task 6 sets it to the larger of 2 GiB and twice the highest measured peak.
-    rss_backstop_bytes: int = 4 * 1024**3
-    # A run is refused when the computer has less memory available than this at start.
-    minimum_available_bytes: int = 2 * 1024**3
+    # The whole run, from starting the process to its reply: the larger of 60 s and three
+    # times the slowest measured run (18.9 s), rounded up to 10 s.
+    deadline_seconds: float = 60.0
+    # The sampled resident memory of the child's whole process group: the larger of 2 GiB
+    # and twice the highest measured peak (1,800,716,288 bytes), rounded up to 256 MiB.
+    rss_backstop_bytes: int = 3584 * 1024**2  # 3.5 GiB
+    # A run is refused when the computer has less memory available than this at start:
+    # as much as the run is allowed to use.
+    minimum_available_bytes: int = 3584 * 1024**2
     reply_bytes: int = 64 * 1024  # the child's one JSON line
     maps_bytes: int = 4 * GRID * GRID * 4  # 1,982,464: at most 4 phrases of float32
     # What the child may write into output/ and cache/ (its maps, and any cache file a
@@ -86,6 +98,14 @@ class Limits:
 
 
 LIMITS = Limits()
+
+# Run by the lab's own Python (`-I -S`, so nothing is imported from the folder) before the
+# command: it sets RLIMIT_FSIZE, soft and hard, to its first argument and becomes the rest
+# by exec. The child cannot raise a hard limit, and the kernel refuses a write past it (the
+# limit is inherited across `sandbox-exec`'s own exec). Between the supervisor's checks a
+# burst of writes therefore cannot make any one file larger than `job_write_bytes`.
+FSIZE_LAUNCHER = ("import os, resource, sys; n = int(sys.argv[1]); "
+                  "resource.setrlimit(resource.RLIMIT_FSIZE, (n, n)); os.execv(sys.argv[2], sys.argv[2:])")
 
 # The child's own stages (task 4's `Stage.name`) and the supervisor's, in order.
 CHILD_STAGES = ("load_processor", "load_model", "prepare", "call", "post")
@@ -332,12 +352,14 @@ class ChildRun:
     def _argv(self) -> list[str]:
         python = self.launch.python
         argv = [str(python), "-I", "-B", str(self.launch.script)]
-        if not self.launch.sandbox:
-            return argv
-        profile = run_profile(self.job, self.model_dir, python)
-        # The record; the profile itself goes inline (-p), so nothing is read from disk.
-        (self.job / "profile.sb").write_text(profile, encoding="utf-8")
-        return [str(catalogue.SANDBOX_EXEC), "-p", profile, *argv]
+        if self.launch.sandbox:
+            profile = run_profile(self.job, self.model_dir, python)
+            # The record; the profile itself goes inline (-p), so nothing is read from disk.
+            (self.job / "profile.sb").write_text(profile, encoding="utf-8")
+            argv = [str(catalogue.SANDBOX_EXEC), "-p", profile, *argv]
+        # The lab's own Python sets the file-size limit, then becomes the command (same
+        # process, same group): no file the child writes can pass the limit.
+        return [sys.executable, "-I", "-S", "-c", FSIZE_LAUNCHER, str(self.limits.job_write_bytes), *argv]
 
     def _start(self, lease) -> subprocess.Popen:
         lease.assert_active()
@@ -406,7 +428,6 @@ class ChildRun:
         poller = select.poll()
         poller.register(stdout, select.POLLIN | select.POLLHUP)
         eof = False
-        tick = 0
         while True:
             reason = self.should_stop()
             if reason is not None:
@@ -428,9 +449,8 @@ class ChildRun:
             self.samples += 1
             if rss > limits.rss_backstop_bytes:
                 raise _Ended("failed", "memory", run_error("hub_run_memory"))
-            if tick % 8 == 0 and _job_bytes(self.job) > limits.job_write_bytes:
+            if _job_bytes(self.job) >= limits.job_write_bytes:
                 raise _Ended("failed", "wrote_too_much", run_error("hub_run_wrote_too_much"))
-            tick += 1
             if eof:
                 time.sleep(limits.watch_seconds)
                 continue
@@ -540,7 +560,20 @@ class ChildRun:
                 "hub_run_teardown_unconfirmed"), None
         elif outcome.state == "finished":
             self._finish(outcome)
-        self._receipt(outcome)
+        try:
+            self._receipt(outcome)
+        except Exception as error:  # noqa: BLE001: a full disk, say; only its type is logged
+            log.error("hub_lesson.run receipt not written: %s", type(error).__name__)
+            if outcome.exit_confirmed:
+                # The exit is confirmed and the child collected, so no child of this folder
+                # can run. Without its receipt the `launched` mark alone would read as one
+                # that might (and the prior-job guard would refuse every model job until a
+                # restart): take the mark away, or failing that the whole folder.
+                try:
+                    (self.job / LAUNCHED).unlink(missing_ok=True)
+                except OSError:
+                    shutil.rmtree(self.job, ignore_errors=True)
+            # Not confirmed: the folder stays unsettled, which is the truth.
         return outcome
 
     def _finish(self, outcome: Outcome) -> None:
@@ -548,6 +581,10 @@ class ChildRun:
         line, outcome.reply = outcome.reply, None
         code = outcome.return_code
         try:
+            # Checked again after the exit, before anything else: a child that wrote up to
+            # the limit and ended before the next check still fails, whatever it replied.
+            if _job_bytes(self.job) >= self.limits.job_write_bytes:
+                raise _Ended("failed", "wrote_too_much", run_error("hub_run_wrote_too_much"))
             if code == 2:
                 raise _Ended("failed", "exit_2", run_error("hub_run_token_refused"))
             if code == 3:

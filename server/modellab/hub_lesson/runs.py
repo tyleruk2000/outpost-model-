@@ -104,9 +104,11 @@ def environment_missing(python: Path) -> LabError:
 
 
 def memory_low(available: int, needed: int) -> LabError:
+    # Tenths of a GiB, the available memory rounded down so it never reads as the limit
+    # it is below (3.46 GiB is "3.4", not "3.5" beside a limit of 3.5 GiB).
     return LabError("hub_memory_low",
-                    f"This computer has {available / GIB:.1f} GiB of memory available; a run needs at least "
-                    f"{needed / GIB:.0f} GiB.",
+                    f"This computer has {available * 10 // GIB / 10:.1f} GiB of memory available; a run needs at "
+                    f"least {needed / GIB:.1f} GiB.",
                     "Close other programs, then run again.", status=409)
 
 

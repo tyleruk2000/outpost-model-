@@ -232,6 +232,14 @@ def inspect_jobs(data: int, budget) -> None:
     Until then the bounded version holds: the child ends itself (its deadline plus 10 s,
     or when its parent changes), and the start-up `sweep` keeps an unconfirmed folder while
     the native flock is held.
+
+    One difference from the chat guard's own layouts, which refuse every unexpected name:
+    a plain file whose name starts with a dot is passed over. Finder writes `.DS_Store`
+    (and `._<name>` on some drives) into any folder a person opens, and this folder sits in
+    the data folder a person may browse; refusing it would block every model job until
+    they found and deleted it. Such a file cannot hide a child: a job is only ever a folder
+    named by 32 hex digits, and its child's exit is judged by that folder's receipt. A
+    hidden folder, a link, or any other name is still refused.
     """
     from modellab.tuning.chat_ownership import _entries as entries, _opened, _present, _receipt
 
@@ -242,6 +250,8 @@ def inspect_jobs(data: int, budget) -> None:
             return
         with _opened(lesson, JOBS, directory=True) as root:
             for name in entries(root, budget):
+                if name.startswith(".") and stat.S_ISREG(os.stat(name, dir_fd=root, follow_symlinks=False).st_mode):
+                    continue
                 if not JOB_NAME.fullmatch(name):
                     raise ValueError("Unexpected managed entry")
                 with _opened(root, name, directory=True) as job:
