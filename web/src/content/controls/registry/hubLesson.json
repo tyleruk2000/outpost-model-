@@ -1,0 +1,187 @@
+{
+ "controls": {
+  "hubLesson.card.check": {
+   "kind": "action",
+   "label": "Check the Hub now",
+   "does": "Asks huggingface.co for these two models' public details. Sends no picture and no account.",
+   "technical": "Four requests, each a GET of the Hub's public model information: /api/models/<repository> and /api/models/<repository>/revision/<pinned revision>?blobs=true, for CLIPSeg and SAM 3, each within 10 seconds and at most 1 MiB. No token and no cookie are sent. The answer is compared fact by fact with what the lab recorded; the lab never moves to a newer revision because of it.",
+   "undo": "Nothing to undo: it reads, changes nothing in the lab and saves nothing.",
+   "connectsOut": "huggingface.co, for the two models' public details only",
+   "source": "server/modellab/hub_lesson/hub_check.py check, compare; server/modellab/datasets/fetch.py open_stream"
+  },
+  "hubLesson.card.download": {
+   "kind": "action",
+   "label": "Download CLIPSeg (604.6 MB)",
+   "does": "Downloads CLIPSeg's 8 files, 604.6 MB, from huggingface.co through Downloads, which shows the progress and can pause or cancel it.",
+   "technical": "Each file is fetched at the pinned revision 999e0328 and kept only if its size and SHA-256 match the ones the lab recorded; the lab publishes the folder only when all 8 have arrived and match.",
+   "undo": "Remove the model's folder in Storage. The files are a copy of what is on the Hub; downloading again fetches the same bytes.",
+   "connectsOut": "huggingface.co, for the 8 files of CIDAS/clipseg-rd64-refined at revision 999e0328",
+   "source": "server/modellab/hub_lesson/assets.py HubAssets.download, _publish; server/modellab/downloads/service.py DownloadService.check_room"
+  },
+  "hubLesson.card.retry": {
+   "kind": "action",
+   "label": "Try again",
+   "does": "Starts CLIPSeg's download again through Downloads. A file that failed its check was deleted, so it is fetched from the start.",
+   "technical": "Each file is fetched at the pinned revision 999e0328 and kept only if its size and SHA-256 match the ones the lab recorded; the lab publishes the folder only when all 8 have arrived and match.",
+   "undo": "Remove the model's folder in Storage. The files are a copy of what is on the Hub; downloading again fetches the same bytes.",
+   "connectsOut": "huggingface.co, for the files of CIDAS/clipseg-rd64-refined at revision 999e0328",
+   "source": "server/modellab/hub_lesson/assets.py HubAssets.download, _publish"
+  },
+  "hubLesson.card.fetch_picture": {
+   "kind": "action",
+   "label": "Fetch the example picture",
+   "does": "Downloads the library example's picture (173 kB) from images.cocodataset.org through Downloads. The address is plain http, not encrypted, so the lab keeps the file only if its SHA-256 matches the recorded one.",
+   "technical": "The address is http://images.cocodataset.org/val2017/000000039769.jpg; its https address did not answer when the lesson was written (20 December 2026). The picture is “Cats and remote controllers” by DocChewbacca, licensed CC BY-SA 2.0, and the lesson shows that wherever it draws it.",
+   "undo": "Remove the picture in Storage; fetching it again downloads the same bytes.",
+   "connectsOut": "images.cocodataset.org, over plain http, for one picture",
+   "source": "server/modellab/hub_lesson/assets.py HubAssets.download, _publish"
+  },
+  "hubLesson.card.retry_picture": {
+   "kind": "action",
+   "label": "Try again",
+   "does": "Starts fetching the example picture again through Downloads, from its plain http address, checked by its SHA-256.",
+   "undo": "Remove the picture in Storage; fetching it again downloads the same bytes.",
+   "connectsOut": "images.cocodataset.org, over plain http, for one picture",
+   "source": "server/modellab/hub_lesson/assets.py HubAssets.download, _publish"
+  },
+  "hubLesson.code.line": {
+   "kind": "setting",
+   "label": "CLIPSeg’s example, transformers v4.57.6, modeling_clipseg.py lines 1251 to 1269",
+   "short": "Choose a line of the example, by clicking it or with ↑ and ↓ (Home and End for the first and last), to read what it is for, what it does, what goes in and what comes out. Nothing is run.",
+   "choices": [
+    [
+     "CLIPSeg’s example, transformers v4.57.6, modeling_clipseg.py lines 1251 to 1269",
+     "The example the lab runs, from the docstring of CLIPSegForImageSegmentation.forward. A run's measured shapes are shown beside its lines when the page has a run to show."
+    ],
+    [
+     "SAM 3’s example, transformers v5.0.0, sam3.md lines 45 to 77, not run in the lab",
+     "SAM 3's “Text-Only Prompts” example, explained from the library's source. No shapes are shown, because the lab has not run it."
+    ]
+   ],
+   "defaultValue": "The first line of the example",
+   "defaultWhy": "web/src/features/hubLesson/LineExplainer.tsx starts at the first line (useState(0)): an example is read from the top, where its first lines load what the rest uses.",
+   "range": "Every code line, and the line the example prints. A blank line keeps its number but is not a choice; a call written over two lines is one choice.",
+   "term": null,
+   "noTermReason": "Choosing which line to read is not a setting of the lab and has no wider name.",
+   "notMeasured": "A choice of what to read, not an amount the lab uses.",
+   "source": "web/src/features/hubLesson/LineExplainer.tsx LineExplainer; web/src/content/hubLesson/clipsegExample.ts CLIPSEG_EXAMPLE; web/src/content/hubLesson/sam3Example.ts SAM3_EXAMPLE"
+  },
+  "hubLesson.run.picture": {
+   "kind": "setting",
+   "label": "Picture",
+   "short": "Which picture the run sends to CLIPSeg: the library example's, which the lab fetched on step 1, or a PNG or JPEG from this computer.",
+   "choices": [
+    [
+     "The example picture",
+     "Runs on the lab's checked copy of the library example's picture, with its three phrases filled in. Nothing is sent with the request; the server reads its own copy after checking its SHA-256 again."
+    ],
+    [
+     "Your own picture",
+     "Runs on a PNG or JPEG you choose. It is sent once, to the lab's own server on this computer, as the request's body, and kept in the run's job folder until the run is cleared or replaced by the next one, or the lab removes it when it starts, once it is 24 hours old."
+    ]
+   ],
+   "defaultValue": "The example picture",
+   "defaultWhy": "web/src/features/hubLesson/RunStep.tsx starts with useState<PictureChoice>(\"example\"): the lesson follows the library example from its code to its result.",
+   "range": "One of the two. The example needs the picture fetched on step 1; your own must be a PNG or JPEG of at most 10 MiB and 4,096 pixels a side (server/modellab/hub_lesson/runs.py check_picture).",
+   "term": null,
+   "noTermReason": "Choosing which picture to run on is a choice of input, not a setting with a wider name.",
+   "notMeasured": "A choice of input, not an amount the lab uses.",
+   "source": "web/src/features/hubLesson/PictureChooser.tsx PictureChooser; server/modellab/hub_lesson/runs.py HubRuns.start"
+  },
+  "hubLesson.run.choose_file": {
+   "kind": "action",
+   "label": "Choose a picture",
+   "does": "Opens this computer's file chooser. The picture is checked and drawn here; nothing is sent until you press Run.",
+   "technical": "The page reads the file's first bytes (PNG or JPEG), its size (at most 10 MiB) and, once the browser has decoded it with its EXIF orientation applied, its size in pixels (at most 4,096 a side and 16,777,216 in all), the limits the server refuses at.",
+   "undo": "Choose another picture, or switch to the example picture. Nothing was sent or saved.",
+   "connectsOut": false,
+   "source": "web/src/features/hubLesson/PictureChooser.tsx readPicture"
+  },
+  "hubLesson.run.phrase": {
+   "kind": "setting",
+   "label": "Phrase",
+   "short": "What CLIPSeg looks for in the picture: each phrase gets its own 352 × 352 grid of scores and its own mask.",
+   "up": "More phrases: one more grid of scores and mask each, and a little more work in the same model call. At most 4.",
+   "down": "Fewer phrases: fewer grids. At least one is needed.",
+   "defaultValue": "“a cat”, “a remote”, “a blanket” for the example picture; empty for your own",
+   "defaultWhy": "examples/hub_models/reproduce.json phrases: the phrases in the library's own example (transformers v4.57.6, modeling_clipseg.py line 1261).",
+   "range": "1 to 4 phrases, each 1 to 60 characters and not only spaces (server/modellab/hub_lesson/runs.py parse_request). A phrase longer than CLIPSeg's 77 tokens is refused by the model process before the weights load, never cut short. Empty boxes are left out; spaces at either end are removed.",
+   "term": "Prompt",
+   "notMeasured": "No experiment in the repository measures how phrases change CLIPSeg's masks.",
+   "source": "web/src/features/hubLesson/RunStep.tsx Phrases; server/modellab/hub_lesson/runs.py parse_request; examples/hub_models/clipseg_segment.py check_phrases"
+  },
+  "hubLesson.yourself.copy": {
+   "kind": "action",
+   "label": "Copy",
+   "does": "Copies this one command to your clipboard, exactly as shown, to paste into Terminal yourself. Nothing is sent or run from here.",
+   "technical": "The text is examples/hub_models/reproduce.json's command with only its {model} and {image} placeholders filled from this computer's folders (the lab's status sends them); the first command, cd to the lab's folder, is the page's own.",
+   "undo": "Nothing in the lab changes. The clipboard keeps the command until you copy something else.",
+   "connectsOut": false,
+   "source": "web/src/features/hubLesson/YourselfStep.tsx Command; examples/hub_models/reproduce.json"
+  },
+  "hubLesson.run.start": {
+   "kind": "action",
+   "label": "Run",
+   "does": "Runs CLIPSeg on the picture and phrases, on this computer, in a process that cannot reach the network. It takes the lab's model slot at once or is refused; it never waits in a queue.",
+   "technical": "One POST to the lab's own server: the picture as the body (none for the example), the phrases in the X-Hub-Lesson-Request header, never in the address. The server checks the picture's header and the free memory, takes the model slot, re-hashes CLIPSeg's 8 files, then starts the model process under sandbox-exec. It replaces the previous run, which is deleted.",
+   "undo": "Stop ends it; Clear this run deletes its picture, phrases and scores.",
+   "connectsOut": false,
+   "source": "server/modellab/hub_lesson/runs.py HubRuns.start, start_run; server/modellab/hub_lesson/process.py ChildRun"
+  },
+  "hubLesson.run.stop": {
+   "kind": "action",
+   "label": "Stop",
+   "does": "Ends the model process at once and frees the model slot. No result is kept from a stopped run.",
+   "technical": "The server sends SIGTERM to the process's group, then SIGKILL after 0.25 s, confirms the exit, and only then gives the slot back. A reply that arrives as it stops is discarded.",
+   "undo": "Run again.",
+   "connectsOut": false,
+   "source": "server/modellab/hub_lesson/runs.py HubRuns.stop, stop_run; server/modellab/hub_lesson/process.py ChildRun"
+  },
+  "hubLesson.run.clear": {
+   "kind": "action",
+   "label": "Clear this run",
+   "does": "Deletes this run's job folder: its picture, phrases, scores and record.",
+   "undo": "It cannot be undone: run again to make a new one.",
+   "connectsOut": false,
+   "source": "server/modellab/hub_lesson/runs.py HubRuns.clear, clear_run"
+  },
+  "hubLesson.run.threshold": {
+   "kind": "setting",
+   "label": "Threshold",
+   "short": "The score a square needs, at or above, to count as part of a phrase's segmentation mask: the coloured squares and the table's counts and box.",
+   "linkTerms": [
+    "segmentation mask"
+   ],
+   "up": "Higher: fewer squares count, so each mask shrinks to where the model's scores are highest; at 0.95 there may be none.",
+   "down": "Lower: more squares count, so each mask grows; at 0.05 it can cover most of the picture.",
+   "defaultValue": "0.50",
+   "defaultWhy": "web/src/features/hubLesson/RunStep.tsx useState(0.5), the same as examples/hub_models/reproduce.json threshold, so the page's table starts equal to the Reproduce script's.",
+   "range": "0.05 to 0.95 in steps of 0.05. It is applied in this page to the scores the model process wrote; changing it runs nothing again.",
+   "term": "Mask threshold",
+   "notMeasured": "No experiment in the repository measures which threshold suits CLIPSeg's scores.",
+   "source": "web/src/features/hubLesson/maskMaths.ts statisticsAt, maskAlpha; examples/hub_models/clipseg_segment.py statistics"
+  },
+  "hubLesson.run.show_phrase": {
+   "kind": "setting",
+   "label": "Show",
+   "short": "Whether this phrase's mask is drawn over the picture. Its numbers stay in the table and the list either way.",
+   "choices": [
+    [
+     "Ticked",
+     "The phrase's squares at or above the threshold are drawn in its colour, filled and outlined."
+    ],
+    [
+     "Not ticked",
+     "The phrase's layer is hidden, so the others and the picture show through."
+    ]
+   ],
+   "defaultValue": "Ticked",
+   "defaultWhy": "web/src/features/hubLesson/RunStep.tsx starts every phrase shown (run.phrases.map(() => true)), so the whole result is seen first.",
+   "range": "Ticked or not, for each phrase. It changes only what is drawn.",
+   "term": null,
+   "noTermReason": "Showing or hiding a layer is a view choice of this page.",
+   "notMeasured": "A view choice, not an amount the lab uses.",
+   "source": "web/src/features/hubLesson/MaskOverlay.tsx MaskOverlay"
+  }
+ }
+}

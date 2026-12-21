@@ -2592,7 +2592,8 @@ questions, not explanation gaps. The limits were brought together on 6 December,
   after a final line break is refused on the page too.
 - **Effects that are now stated but may be unwanted.** Continue from a step drops later
   loss rows and snapshots; changing or clearing the archive folder strands archived runs
-  until it is set again; chat tuning saves only at steps 0, 1, 4, 8 and 12; each Tiny
+  until it is set again; chat tuning saves at steps 0, 1, 4, 8 and 12 and, since
+  21 December 2026, at the step reached when Stop is pressed between them; each Tiny
   laboratory initialise makes a new dataset and tokeniser; Retry in Chat reuses the seed.
 - **Nothing to delete with.** On 5 December, saved practice attempts, saved corpora,
   MiniLM exports, ONNX comparisons and admitted GPT-2 copies had no delete of their own.

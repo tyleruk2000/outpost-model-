@@ -72,6 +72,9 @@ from modellab.kinds import routes as kinds_routes
 from modellab.classic import routes as classic_routes
 from modellab.classic.service import ClassicService
 from modellab.model_tree import routes as model_tree_routes
+from modellab.hub_lesson import assets as hub_lesson_assets
+from modellab.hub_lesson import routes as hub_lesson_routes
+from modellab.hub_lesson import runs as hub_lesson_runs
 from modellab.model_tree.service import ModelTreeService
 from modellab.ngram import routes as ngram_routes
 from modellab.ngram.service import NgramService
@@ -93,6 +96,13 @@ from modellab.training.worker import TrainingWorker, mark_interrupted_runs
 from modellab.version import software_version  # noqa: F401
 
 system_router = APIRouter()
+
+
+def _downloads_or_refusal(state):
+    """The lab's download manager, or the reason it could not start (`downloads_unavailable`)."""
+    if state.downloads is None:
+        raise state.downloads_failure or downloads.unavailable("it did not start")
+    return state.downloads
 
 
 @system_router.get("/api/system")
@@ -118,7 +128,8 @@ def system(request: Request, response: Response) -> dict:
     # does not acquire any lease or issue permission to stop a changing system.
     busy = bool(training_busy or task_count or download_count or any(inspections.values())
                 or state.ngram.busy() or state.classic.busy() or state.model_tree.busy() or state.recorder.activity_busy
-                or state.chat_assets.busy() or state.chat_runs.busy or unsettled_chat_jobs)
+                or state.chat_assets.busy() or state.chat_runs.busy or unsettled_chat_jobs or state.hub_assets.busy()
+                or state.hub_runs.busy())
     response.headers["Cache-Control"] = "no-store"
     return {
         "network": state.network.enabled,
@@ -309,11 +320,14 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         await stop_owned(app.state.qwen_preparation.close)
         await stop_owned(gpt2_services.close_services, app.state.gpt2_assets, app.state.gpt2_jobs)
         await stop_owned(_close_chat_assets, app.state.chat_assets)
+        await stop_owned(app.state.hub_assets.close)
         # A download stops where it is and carries on from its partial file next time.
         await stop_owned(downloads.close_service, data_dir)
         # Shutting down stops the run cleanly: it saves a checkpoint, is "stopped",
         # and can carry on next time. Waited for off the event loop, which keeps
         # serving, and for at most STOP_RUN_SECONDS.
+        # A Hub lesson run is stopped and its model process reaped before the slot's owner stops.
+        await stop_owned(app.state.hub_runs.close)
         await stop_owned(app.state.worker.shutdown, STOP_RUN_SECONDS)
         await stop_owned(app.state.chat_runs.close)
         await stop_owned(stop_local_sessions, data_dir)
@@ -439,6 +453,13 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         app.state.downloads_failure = error
     app.state.chat_assets, app.state.chat_runs = chat_services.open_services(
         data_dir, app.state.worker, app.state.downloads)
+    app.state.hub_assets = hub_lesson_assets.HubAssets(data_dir, downloads=lambda: _downloads_or_refusal(app.state))
+    # A Hub lesson download the lab's stopping cut short: wait for it again (starts nothing).
+    app.state.hub_assets.rejoin()
+    # Hub lesson runs: the start-up sweep of earlier job folders happens here (starts nothing).
+    app.state.hub_runs = hub_lesson_runs.HubRuns(
+        data_dir, app.state.worker, app.state.bus,
+        model_state=lambda: hub_lesson_assets.files_state(data_dir, "model", app.state.hub_assets))
     store.fail_interrupted_builds(data_dir, app.state.downloads)
     # No fleet upload outlives the lab that announced it: its staging goes (fleet/incoming/).
     from modellab.fleet.peer_receive import clear_incoming
@@ -462,6 +483,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.include_router(ngram_routes.router)
     app.include_router(classic_routes.router)
     app.include_router(model_tree_routes.router)
+    app.include_router(hub_lesson_routes.router)
     app.include_router(embeddings_routes.router)
     app.include_router(development_routes.router)
     app.include_router(minilm_routes.router)

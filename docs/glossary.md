@@ -131,8 +131,8 @@ A reference result or simple system used to judge whether a change improves a ta
 
 ### Batch
 
-The windows of text one training step learns from at once, inputs of shape `(B, T)`.
-See [loss and gradients](concepts/loss-and-gradients.md).
+Several inputs a model takes in one call. In training, the windows of text one training
+step learns from at once, inputs of shape `(B, T)`. See [loss and gradients](concepts/loss-and-gradients.md).
 
 ### Batch pipeline orchestrator (workflow orchestrator)
 
@@ -178,6 +178,14 @@ layer-normed copy of the residual stream and added back to it. See
 ### Bottleneck (training phases, Measure training phases, `measure_phases`)
 
 The part that limits how fast work can finish. The phase chart measures where a run spent the most active time. To test a suspected cause, change one thing and compare the time for the same work.
+
+### Bounding box
+
+A rectangle around one object in a picture, given by the pixel positions of two corners.
+SAM 3's post-processing gives each box as the top-left x and y, then the bottom-right x and
+y (transformers v5.0.0, `models/sam3/image_processing_sam3_fast.py` lines 888–889,
+"(top_left_x, top_left_y, bottom_right_x, bottom_right_y) format"). CLIPSeg gives no
+boxes; the lab works out a box around the squares a phrase's mask keeps.
 
 ### Branching
 
@@ -603,6 +611,18 @@ A pause in training to measure without learning: the loss averaged over 20 batch
 each split, a 200-token sample, and every parameter's size and spread. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
+### EXIF (picture metadata)
+
+Data a camera or phone stores in a JPEG (and sometimes a PNG) beside its pixels: when and
+with what it was taken, often where (a GPS position), and which way up to show it (its
+orientation). The Hub lesson's model process uses only the orientation: it turns the
+picture the right way up with Pillow's `ImageOps.exif_transpose` before CLIPSeg sees it
+(`examples/hub_models/clipseg_segment.py`, `open_picture`), and the run step turns its
+drawing the same way (`createImageBitmap` with `imageOrientation: "from-image"`). The lab
+sends none of it off the computer, but keeps the picture as it was chosen, EXIF
+included, in the run's job folder until the run is cleared or replaced by the next one,
+or the lab removes it when it starts, once it is 24 hours old.
+
 ### Fan-out and gather (parallel workers, orchestrator-workers)
 
 Splitting a task into parts, sending each part to its own model calls at the same time, then joining the answers. Anthropic's "Building effective agents" calls a version of this orchestrator-workers and parallelisation (https://www.anthropic.com/research/building-effective-agents). Whether the calls really run at once depends on the server. See the [agents lab](concepts/agents.md).
@@ -672,7 +692,17 @@ saved file that holds everything needed to carry training on. See
 
 A dataset on the Hugging Face Hub whose owners ask each person to accept their terms
 and sign in before reading it. Fetching one needs the person's own access token, which
-the lab does not use yet, so it only links to the dataset's page.
+the lab does not use yet, so it only links to the dataset's page. A model can be gated
+in the same way: see [Gated model](#gated-model).
+
+### Gated model
+
+A model on the Hugging Face Hub whose files open only to a person who signs in and
+agrees to its owners' conditions; with manual gating the owners then approve each
+request by hand. SAM 3 (`facebook/sam3`) is gated by hand and needs a newer version of
+transformers than the lab has, so the lesson Use a model from the Hub explains its code
+without running it and runs CLIPSeg, which is not gated. The lab handles no Hub access
+token.
 
 ### GELU
 
@@ -779,6 +809,17 @@ A chart that groups measurements into ranges and shows how many fall in each ran
 
 The computer running a service or container. A browser may be on a different computer. In an HTTP request, the Host header names the server the request is intended for; it is not a sign-in credential. See [running on another machine](running-on-another-machine.md).
 
+### Hub token (Hugging Face token, `HF_TOKEN`)
+
+A secret from a person's Hugging Face account that lets a program download what that
+account may open, such as the files of a [gated model](#gated-model) the account was
+approved for. transformers sends it when `token` is given or after `hf auth login`
+(transformers v4.57.6, `modeling_utils.py` lines 4474–4476), and the Hub's own library
+reads it from the `HF_TOKEN` environment variable first (huggingface_hub 0.36.2,
+`utils/_auth.py`, `get_token`). The lab handles no Hub
+token: the Hub lesson's model process refuses to run if `HF_TOKEN` or
+`HUGGING_FACE_HUB_TOKEN` is in its environment (`examples/hub_models/child.py`).
+
 ### Hugging Face Hub
 
 A website that hosts machine-learning datasets, models and demos. Each dataset is a
@@ -786,6 +827,16 @@ Git repository holding the files for its splits, often with a dataset card and a
 dataset viewer. The lab searches it and reads chosen splits only when you press a
 button that says so. Source: Hugging Face Hub documentation, Datasets Overview
 (https://huggingface.co/docs/hub/datasets-overview).
+
+### Hugging Face processor (processor class)
+
+The object that turns a person's inputs into the tensors one model reads, with the
+settings saved beside that model, so they are laid out as in its training. For a model
+that takes a picture and text it holds a [tokeniser](#tokeniser-tokeniser_id) for the text
+and an [image processor](#image-processor) for the picture: CLIPSeg's `CLIPSegProcessor`
+"wraps a CLIPSeg image processor and a CLIP tokenizer into a single processor"
+(transformers v4.57.6, `models/clipseg/processing_clipseg.py` line 27).
+`AutoProcessor.from_pretrained` builds the class the model's files name.
 
 ### Hyperparameter (training setting)
 
@@ -799,9 +850,46 @@ Said of work that waits on reading or writing storage, or a network, more than o
 
 The packaged application files used to start a container, including its dependencies. An image is separate from the lab's datasets and trained model weights stored in its data volume. See [Docker](docker.md).
 
+### Image processor
+
+The part of a [Hugging Face processor](#hugging-face-processor-processor-class) that
+turns a picture into the numbers a model reads. CLIPSeg's, `ViTImageProcessor`, resizes
+the picture to 352 × 352 pixels, scales each value to between 0 and 1 and subtracts a mean
+and divides by a standard deviation for each colour (transformers v4.57.6,
+`models/vit/image_processing_vit.py` lines 262–284, with the model's
+`preprocessor_config.json`). Its output is called `pixel_values`.
+
+### Image segmentation
+
+Dividing a picture into regions by saying, for each pixel or small square, which thing it
+shows. The result is a [segmentation mask](#segmentation-mask) for each thing asked for.
+CLIPSeg's [task tag](#task-tag-pipeline-tag) on the Hugging Face Hub is
+`image-segmentation`, and its [model card](#model-card) calls it "zero-shot and one-shot
+image segmentation" (`CIDAS/clipseg-rd64-refined` at revision `999e0328`, recorded
+20 December 2026). The lab's Hub lesson runs it on your own picture: see
+[use a model from the Hub](use-a-model-from-the-hub.md).
+
 ### Inference
 
 Using trained model weights to calculate a prediction. In this lab, inference does not update those weights. See [the learning path](learning-path.md).
+
+### Inference mode (`torch.inference_mode`, `no_grad`)
+
+A switch in PyTorch for when a program only wants a model's results: operations are not
+recorded for working out [gradients](#gradient), which saves memory. PyTorch's
+own words: `torch.inference_mode` "is analogous to `no_grad` and should be used when you
+are certain your operations will not interact with autograd", and it is "more
+restrictive" (torch 2.15.0, `torch/autograd/grad_mode.py` lines 213–222). It does not
+switch off dropout by itself: "`inference_mode` does NOT automatically set the model to
+evaluation mode" (lines 241–242).
+
+### Instance segmentation
+
+Finding each separate object a prompt describes in a picture and giving each its own
+[segmentation mask](#segmentation-mask), box and score, so two cats are two masks. SAM 3
+does this ("predicts instance and semantic masks for every single object matching the
+concept", transformers v5.0.0, `docs/source/en/model_doc/sam3.md` line 32). CLIPSeg
+does not: it gives one grid of scores for each phrase.
 
 ### Instruction tuning
 
@@ -943,6 +1031,15 @@ row count and checksum of each Parquet file written by the lab. The microscope's
 saved-model manifest records the verified file version, model shape, counts,
 settings and frozen tokeniser identity. Its raw JSON shows that summary.
 
+### Mask threshold
+
+The score a pixel or square must pass to count as part of a
+[segmentation mask](#segmentation-mask). SAM 3's post-processing turns each mask's
+logits into scores with a sigmoid and keeps the pixels above `mask_threshold`, 0.5 by
+default (transformers v5.0.0, `models/sam3/image_processing_sam3_fast.py` lines 867, 910
+and 939). The lab does something similar with CLIPSeg's scores, keeping the squares at or
+above a threshold the person chooses (`examples/hub_models/clipseg_segment.py`, `statistics`).
+
 ### MCP (Model Context Protocol)
 
 A protocol through which an application (an MCP client) can list the tools a server offers and call them. Tool results can be supplied to a model as input; calling a tool does not train the model. See [the learning path](learning-path.md).
@@ -983,6 +1080,16 @@ Open-source tools for recording experiments, evaluating models and managing mode
 ### Misroute
 
 In a routing workflow, sending an input to a handler that cannot answer it. The handler does not see the facts it needs, so the answer is wrong or says it cannot know. The lab's Workflows tab has a task written to provoke one. See [agentic workflows](concepts/agentic-workflows.md).
+
+### Model card
+
+The description that opens a model's page on the Hugging Face Hub: the file `README.md`
+in the model's repository, written in Markdown with a block of metadata at its top
+(licence, task, library) that the Hub shows as tags below the model's name. Some cards
+explain the model and show example code; others, such as CLIPSeg's, are short and point
+to the library's documentation. Source: Hugging Face Hub documentation, Model Cards
+(https://huggingface.co/docs/hub/model-cards, read 21 December 2026): "You can find a
+model card as the `README.md` file in any model repo."
 
 ### Model digest
 
@@ -1214,6 +1321,14 @@ A learned table with one row per position, added to the token embedding so the m
 can tell order. The [break-it switch](#break-it-switches-break-it) No position
 embeddings builds a model without the table. See [embeddings](concepts/embeddings.md).
 
+### Post-processing
+
+The step after a model's call that turns its raw output into something a person can use.
+SAM 3's `post_process_instance_segmentation` "converts the raw output of" `Sam3Model` "into
+instance segmentation predictions with bounding boxes and masks" (transformers v5.0.0,
+`models/sam3/processing_sam3.py` line 603). CLIPSeg's library example has none: it stops
+at the logits, and the lab adds a sigmoid and a [mask threshold](#mask-threshold).
+
 ### Preset
 
 A starting point for the model's shape and learning rate: Tiny, Small or Medium. Every
@@ -1280,6 +1395,15 @@ A library from a model provider that sends requests to its models over the inter
 ### PySpark
 
 The Python interface to Apache Spark. Python describes the operations; Spark executes the data-processing work. See [data platforms](real-world/data-platforms.md).
+
+### Python import (import statement)
+
+The line that makes a library's code available to a Python program under a name, such as
+`import torch` or `from transformers import AutoProcessor`. Python finds and loads the
+module, then defines the name where the statement is (Python 3.13 language reference,
+"The import statement", https://docs.python.org/3.13/reference/simple_stmts.html#the-import-statement,
+read 21 December 2026). A name used before it is imported stops the program with a
+`NameError`.
 
 ### Query
 
@@ -1418,6 +1542,16 @@ Parallelisation by "Breaking a task into independent subtasks run in parallel": 
 *(setting)* The number random draws start from, so the same settings give the same
 starting weights, batches or text. See [sampling](concepts/sampling.md).
 
+### Segmentation mask
+
+A grid the size of a picture, or of a resized copy, saying for each pixel or square
+whether it belongs to the thing asked for: 1 or 0, or a score before a
+[mask threshold](#mask-threshold) is applied. SAM 3's post-processing returns "binary
+segmentation masks for each instance" (transformers v5.0.0,
+`models/sam3/image_processing_sam3_fast.py` line 890); CLIPSeg's model gives a grid of
+352 × 352 logits for each phrase (`models/clipseg/modeling_clipseg.py` line 107 at
+v4.57.6), which the lab turns into a mask.
+
 ### Sequential read or write
 
 Reading or writing the bytes of a file in order. Storage reports sequential transfer speed in megabytes per second. Its separate random-read measurement times fetching short pieces from different positions.
@@ -1494,6 +1628,15 @@ OpenAI-compatible API puts any system messages first, as plain lines. See
 ### Task evaluation
 
 Testing a model on the job an application needs it to perform, using suitable examples and measures. Low next-token loss alone does not establish correct answers, good retrieval or reliable instruction following. See [standard tools](standard-tools.md).
+
+### Task tag (pipeline tag)
+
+The Hugging Face Hub's name for the kind of job a model does, shown as a tag under the
+model's name and sent as `pipeline_tag` in the Hub's model information: for example
+`image-segmentation` for CLIPSeg and `mask-generation` for SAM 3 (both recorded from
+`https://huggingface.co/api/models/<repository>` on 20 December 2026). It says what goes
+in and what comes out, not how well the model does it. See
+[use a model from the Hub](use-a-model-from-the-hub.md).
 
 ### Spark (Apache Spark)
 
@@ -1924,6 +2067,16 @@ The saved record of every finished step of one workflow run, kept so that the ru
 ### Workflow replay (durable replay)
 
 How a durable workflow carries on: its code runs again from the top, and each step already in the history is given its recorded result instead of being done again. Temporal: "A Replay is the method by which a Workflow Execution resumes making progress" (<https://docs.temporal.io/workflow-execution>, read 6 December 2026). Not the same as the lab's [request replay](#request-replay-replay), which sends a saved request again on purpose. See [agentic workflows](concepts/agentic-workflows.md#durable-steps-a-journal-and-resume).
+
+### Zero-shot
+
+Doing a task for things a model was not given examples of for that task, from a
+description alone. CLIPSeg takes any phrase you write, such as "a remote", rather than
+choosing from a fixed list of classes; its [model card](#model-card) calls it "zero-shot
+and one-shot image segmentation" (`CIDAS/clipseg-rd64-refined` at revision `999e0328`,
+recorded 20 December 2026). Zero-shot does not mean the result is right: the lab has not
+measured how good CLIPSeg's masks are. See
+[use a model from the Hub](use-a-model-from-the-hub.md).
 
 ### ZIM archive
 

@@ -54,6 +54,7 @@ export const navItems: NavItem[] = [
   { path: "/ngram", label: "N-gram lab", group: "closer", utility: true, relatedPaths: ["/ngram/:modelId"] },
   { path: "/classic", label: "Classic models", group: "closer", utility: true, relatedPaths: ["/classic/:view"] },
   { path: "/model-tree", label: "Model tree", group: "closer", utility: true },
+  { path: "/hub-model", label: "Use a model from the Hub", group: "build", utility: true, relatedPaths: ["/hub-model/*"] },
   { path: "/embeddings", label: "Embeddings", group: "build", utility: true, relatedPaths: ["/embeddings/:bundleId"] },
   { path: "/knowledge", label: "Knowledge-base lab", group: "build", utility: true, relatedPaths: ["/knowledge/*"] },
   { path: "/agents", label: "Agents lab", group: "build", utility: true, relatedPaths: ["/agents/*"] },

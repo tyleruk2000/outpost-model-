@@ -5,37 +5,291 @@
       "checkpoints": [
         {
           "all_tensors_bitwise_equal": true,
-          "restored_file_sha256": "669d11ed191984de5ffd6be1c8d2ba5fe33f672be39ade81bb7de989fef169e7",
+          "restored_file_sha256": "8d2e8fe6f212334258514cdb7b38a512a663810b809418c70f92334dab2d87dd",
           "restored_tensors_sha256": "caea7e385a3b7a0fceeeeb92be5efa555baab82d29f4a03d5f2001cba01704cc",
           "step": 8,
           "tensor_count": 449,
-          "uninterrupted_file_sha256": "d1cfe89b3010ffceb0c1a86ea5e309501447ef75f55e2fe437046c193ae3dc47",
+          "uninterrupted_file_sha256": "e06993d35db71441d10369ea94e7aa84ed641991a6ada98d012d3af8de5d0bad",
           "uninterrupted_tensors_sha256": "caea7e385a3b7a0fceeeeb92be5efa555baab82d29f4a03d5f2001cba01704cc"
         },
         {
           "all_tensors_bitwise_equal": true,
-          "restored_file_sha256": "643b000382fde03046823e154330a6ab01cf7c050a1a3d97e58cb4f4cb3d0522",
+          "restored_file_sha256": "eecd3bfc0594c4128b9417e680b4866507cd9e2b22f9ac84a30c12478b2b33d7",
           "restored_tensors_sha256": "08cefc38f91d989ea047a346c511938dc153fc55796411aafe8c54ea466d5ff5",
           "step": 12,
           "tensor_count": 449,
-          "uninterrupted_file_sha256": "d541010d74cc591a0df5eb1d7df012508285ee5325f3806663bbc67410641451",
+          "uninterrupted_file_sha256": "41dd4ce61953084b55261b1c486cbc693b5a3ccc59179e13a6a0436209255148",
           "uninterrupted_tensors_sha256": "08cefc38f91d989ea047a346c511938dc153fc55796411aafe8c54ea466d5ff5"
         }
       ],
       "restored_from": 4,
+      "stop_restarts": {
+        "all_bitwise_equal": true,
+        "control_saves_bitwise_equal": true,
+        "end_to_end": {
+          "bitwise_equal": true,
+          "saved_steps": [
+            0,
+            1,
+            4,
+            6,
+            8,
+            12
+          ],
+          "stopped_at": 6
+        },
+        "reference_saves": [
+          {
+            "step": 0,
+            "tensor_count": 113,
+            "tensors_sha256": "d14f4872ae7a526023f3732212ce20c9b39e257387b60e193e4872170dd768f6"
+          },
+          {
+            "step": 1,
+            "tensor_count": 449,
+            "tensors_sha256": "6dc31b33a8be9cbd47c2dd6a328a3c37c9d75999d9a4fb2b1e1e97b41d63519e"
+          },
+          {
+            "step": 2,
+            "tensor_count": 449,
+            "tensors_sha256": "ee6d39126de4994148725de35d902a9dcc875995c3835c98e8e1e4559e3d80d8"
+          },
+          {
+            "step": 3,
+            "tensor_count": 449,
+            "tensors_sha256": "3f74f6c2ae71ce27fb9facc8fe3029435f7c56d50e3be5963774b85c631ad7a9"
+          },
+          {
+            "step": 4,
+            "tensor_count": 449,
+            "tensors_sha256": "7520948d3fd3e529236bd2044314cb370bf4e1fb064280afa8c18d820212a74d"
+          },
+          {
+            "step": 5,
+            "tensor_count": 449,
+            "tensors_sha256": "d02cadbd0d33d94836799a4b2ae3ee60080ce27ab9def11a40e43d1a61fe056b"
+          },
+          {
+            "step": 6,
+            "tensor_count": 449,
+            "tensors_sha256": "dd27d64e1611b4df8e8e01d7bb515eea9ff7a6363fdfa75806ad726e93265338"
+          },
+          {
+            "step": 7,
+            "tensor_count": 449,
+            "tensors_sha256": "3156e9597ded8e7dba83aba18978dad49971e22dd5247c81b124a1cdb9c548aa"
+          },
+          {
+            "step": 8,
+            "tensor_count": 449,
+            "tensors_sha256": "caea7e385a3b7a0fceeeeb92be5efa555baab82d29f4a03d5f2001cba01704cc"
+          },
+          {
+            "step": 9,
+            "tensor_count": 449,
+            "tensors_sha256": "8e0c3dc8e0a0884c9cad6ccc8f2203a3ad1e779e8ba0f1ae64fc835a3adf8320"
+          },
+          {
+            "step": 10,
+            "tensor_count": 449,
+            "tensors_sha256": "36322e077a26751f8d54e8014f7580f58092204de6c7dc6907350fe77f5ce4b1"
+          },
+          {
+            "step": 11,
+            "tensor_count": 449,
+            "tensors_sha256": "efa2e31f1ee7e90befd424379060cf5a31610e2c67648e156c6325b154da7102"
+          },
+          {
+            "step": 12,
+            "tensor_count": 449,
+            "tensors_sha256": "08cefc38f91d989ea047a346c511938dc153fc55796411aafe8c54ea466d5ff5"
+          }
+        ],
+        "restarts": [
+          {
+            "all_tensors_bitwise_equal": true,
+            "restored_file_sha256": "206f1590a1cb8ca38418f9fab583626af31526b11cff4b25b019d6e3beda9f94",
+            "restored_from": 2,
+            "saves": [
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "649a2e1580e0a8da9e4a696f473cc719e6be746b27951e06ea65613dd67e9940",
+                "step": 4,
+                "tensor_count": 449,
+                "tensors_sha256": "7520948d3fd3e529236bd2044314cb370bf4e1fb064280afa8c18d820212a74d"
+              },
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "56a5392d6e81f9865c8834d50b2dd73a6ef510318d27ff13e6da464b8075103e",
+                "step": 8,
+                "tensor_count": 449,
+                "tensors_sha256": "caea7e385a3b7a0fceeeeb92be5efa555baab82d29f4a03d5f2001cba01704cc"
+              },
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "189baf6bb7f100133b834f84eb39de968c57a78dfebd0f22c9e368442097057b",
+                "step": 12,
+                "tensor_count": 449,
+                "tensors_sha256": "08cefc38f91d989ea047a346c511938dc153fc55796411aafe8c54ea466d5ff5"
+              }
+            ],
+            "subsequent_losses_identical": true
+          },
+          {
+            "all_tensors_bitwise_equal": true,
+            "restored_file_sha256": "d19763c4bf3046461edd8bc62ea51529944d6d060588d2102ccc7af9e7d88103",
+            "restored_from": 3,
+            "saves": [
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "2e80881cd2d6fa7e9a71bf21b3ed612e4304e4bbf05dd99df81634e7ff45b68e",
+                "step": 4,
+                "tensor_count": 449,
+                "tensors_sha256": "7520948d3fd3e529236bd2044314cb370bf4e1fb064280afa8c18d820212a74d"
+              },
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "1abc7e7e66b3962b15cce277e7e4cce4175cdf82f2d038e03b17def1b62bd3df",
+                "step": 8,
+                "tensor_count": 449,
+                "tensors_sha256": "caea7e385a3b7a0fceeeeb92be5efa555baab82d29f4a03d5f2001cba01704cc"
+              },
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "4084f411b6b29b45a2fa7eb7a236915b68721eef30733200c323fa20835491a0",
+                "step": 12,
+                "tensor_count": 449,
+                "tensors_sha256": "08cefc38f91d989ea047a346c511938dc153fc55796411aafe8c54ea466d5ff5"
+              }
+            ],
+            "subsequent_losses_identical": true
+          },
+          {
+            "all_tensors_bitwise_equal": true,
+            "restored_file_sha256": "c9348e23e7768885654a489ddf405034778e2dd11bdbbe84d53703d71eda1556",
+            "restored_from": 5,
+            "saves": [
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "161077b3747f30001fddedb3f2cf009ba40ded4d92cc24454dfedf4823bd677a",
+                "step": 8,
+                "tensor_count": 449,
+                "tensors_sha256": "caea7e385a3b7a0fceeeeb92be5efa555baab82d29f4a03d5f2001cba01704cc"
+              },
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "ed886427c5dbda77a765672f3cbab78fcfbfb8bc62e8cb7235c66710e73fce05",
+                "step": 12,
+                "tensor_count": 449,
+                "tensors_sha256": "08cefc38f91d989ea047a346c511938dc153fc55796411aafe8c54ea466d5ff5"
+              }
+            ],
+            "subsequent_losses_identical": true
+          },
+          {
+            "all_tensors_bitwise_equal": true,
+            "restored_file_sha256": "9fb6cb7d96f238c4927fc55be294d0fc5469e0628884e882439480ab42e8a522",
+            "restored_from": 6,
+            "saves": [
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "57b69cd93aa4acf99e993b3da062a32161b1f37769ffb61143e3f65058c8266e",
+                "step": 8,
+                "tensor_count": 449,
+                "tensors_sha256": "caea7e385a3b7a0fceeeeb92be5efa555baab82d29f4a03d5f2001cba01704cc"
+              },
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "ec9d9d550e1d4731a32e1dc89abd29b8223fef71422e610cf912d1f99c16cae8",
+                "step": 12,
+                "tensor_count": 449,
+                "tensors_sha256": "08cefc38f91d989ea047a346c511938dc153fc55796411aafe8c54ea466d5ff5"
+              }
+            ],
+            "subsequent_losses_identical": true
+          },
+          {
+            "all_tensors_bitwise_equal": true,
+            "restored_file_sha256": "81badb4cee76be98efb6c96e458c3137a056a7e4096359f307502cf8a8964154",
+            "restored_from": 7,
+            "saves": [
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "e5caa61f21857e5812506a9201ff9f6e2aab58ce7b847c5c6af8074cb7193097",
+                "step": 8,
+                "tensor_count": 449,
+                "tensors_sha256": "caea7e385a3b7a0fceeeeb92be5efa555baab82d29f4a03d5f2001cba01704cc"
+              },
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "594fe183d20d16ed90103f6c59d5aa8272e3e310fca4cb0ede35433d16032b35",
+                "step": 12,
+                "tensor_count": 449,
+                "tensors_sha256": "08cefc38f91d989ea047a346c511938dc153fc55796411aafe8c54ea466d5ff5"
+              }
+            ],
+            "subsequent_losses_identical": true
+          },
+          {
+            "all_tensors_bitwise_equal": true,
+            "restored_file_sha256": "8b35b6174c2eff39a5e780947337a85524dce06bc7a52709cc31d4feb8aa4c05",
+            "restored_from": 9,
+            "saves": [
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "33fff93997a865e236cb89370be36a4d30fe15b559c653416bbd1bfa16fddf33",
+                "step": 12,
+                "tensor_count": 449,
+                "tensors_sha256": "08cefc38f91d989ea047a346c511938dc153fc55796411aafe8c54ea466d5ff5"
+              }
+            ],
+            "subsequent_losses_identical": true
+          },
+          {
+            "all_tensors_bitwise_equal": true,
+            "restored_file_sha256": "18769cd510250f21f06a4b4663ea46e75fc7a42d9e431721ad447a9b58890027",
+            "restored_from": 10,
+            "saves": [
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "568cc8a961666344331da8a2a674d2024d11ceb8650f7bbd2887dac7fc3e2031",
+                "step": 12,
+                "tensor_count": 449,
+                "tensors_sha256": "08cefc38f91d989ea047a346c511938dc153fc55796411aafe8c54ea466d5ff5"
+              }
+            ],
+            "subsequent_losses_identical": true
+          },
+          {
+            "all_tensors_bitwise_equal": true,
+            "restored_file_sha256": "55be5b57f0ef7cdc04d2d97ffaf7358b381dd0f1fb565bd564732442e94da4bf",
+            "restored_from": 11,
+            "saves": [
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "a5e40e77136d5a18664402befbcc9e4f99dc40943dc90a61b3e1bbe6b4a0a9a6",
+                "step": 12,
+                "tensor_count": 449,
+                "tensors_sha256": "08cefc38f91d989ea047a346c511938dc153fc55796411aafe8c54ea466d5ff5"
+              }
+            ],
+            "subsequent_losses_identical": true
+          }
+        ]
+      },
       "subsequent_losses_identical": true,
       "supervisors": [
         {
           "child_exit_confirmed": true,
-          "profile_revision": "806d5d88a27ce22f554c1fd65b25d53f1bdd9e00e383adca69a901f31ad3ade2",
+          "profile_revision": "ab9f57d0c89c002090435e9163cb9caeb074255083a12d68281ba70cf4702f63",
           "return_code": 0,
-          "sha256": "afbc502815cdbf9fe059f2a019e1d5196b31a430fe16890a1e401544eb621429"
+          "sha256": "e4b8e94708f19926b2d53d4884fbafe8ecb82d1295d3f85619f9ce2e0cf862ab"
         },
         {
           "child_exit_confirmed": true,
-          "profile_revision": "a18262f05130d9c12df1b20377b9cb5b79e84d33d844ca32c1a704f5b4a90d18",
+          "profile_revision": "81ac6c66fbc961e74388daad96b7b6e9d72f5ac1ca26bf701aeb7565fd5079dd",
           "return_code": 0,
-          "sha256": "1f4044818bd0d531f796881eb6310d0c7c9e7de10bda4335bd07aadec38ec275"
+          "sha256": "356e022c745ade0061f3089e241d609cf467b8830c0e956528267960e0a7bc3d"
         }
       ],
       "updates": 12
@@ -44,37 +298,291 @@
       "checkpoints": [
         {
           "all_tensors_bitwise_equal": true,
-          "restored_file_sha256": "a06626b066122457cd77ab691e83be2f7b4379fe40dda5e57f87edbf85426edd",
+          "restored_file_sha256": "f699d4300869ddfe797a91773462a5564b0ee2a40ec7d52b10f0ee6683a0c9ea",
           "restored_tensors_sha256": "74285a3ea9dcb53ceb5f886ca965e10b5ff2d40dfdb28571f55508c7d8230a17",
           "step": 8,
           "tensor_count": 450,
-          "uninterrupted_file_sha256": "28d4c2e1857c788144bc696eeacfcbca5dce83c48defa059967cedfb4c1b0cf4",
+          "uninterrupted_file_sha256": "f8513d422f9f48ec122697a038bb68f287d3e1a7af2ea3242b9d142f7059f544",
           "uninterrupted_tensors_sha256": "74285a3ea9dcb53ceb5f886ca965e10b5ff2d40dfdb28571f55508c7d8230a17"
         },
         {
           "all_tensors_bitwise_equal": true,
-          "restored_file_sha256": "a6fad8bdba90b27d5c144873a8d3984082bf1ebdd1ecf007ed36d37f59478d3f",
+          "restored_file_sha256": "dbc88630b69508be4f4fff65add5174fef75cf47601b8caabbc011f053640006",
           "restored_tensors_sha256": "f2810ac4e34bbf74cbd9e4e37a03dd6129ed45d952690cd4039efa5f0d1ae640",
           "step": 12,
           "tensor_count": 450,
-          "uninterrupted_file_sha256": "08e7c6cff9d86ff8da3a0ba2e4c6a643601ba1e96a755cdfc7f2e1527538de69",
+          "uninterrupted_file_sha256": "e6849dee3c7099036bccf5bad88031312c56cdf3375dbcbdb402f62cafff53e9",
           "uninterrupted_tensors_sha256": "f2810ac4e34bbf74cbd9e4e37a03dd6129ed45d952690cd4039efa5f0d1ae640"
         }
       ],
       "restored_from": 4,
+      "stop_restarts": {
+        "all_bitwise_equal": true,
+        "control_saves_bitwise_equal": true,
+        "end_to_end": {
+          "bitwise_equal": true,
+          "saved_steps": [
+            0,
+            1,
+            4,
+            6,
+            8,
+            12
+          ],
+          "stopped_at": 6
+        },
+        "reference_saves": [
+          {
+            "step": 0,
+            "tensor_count": 114,
+            "tensors_sha256": "1380930c53ad1a6bd94576c22a3334211de5af901ae0c13712a39fb98363281e"
+          },
+          {
+            "step": 1,
+            "tensor_count": 450,
+            "tensors_sha256": "1f837b5d1cec1cfcca4d7d2a7a7b36dbdcea4705f8189b8a684c4c348ebda5b3"
+          },
+          {
+            "step": 2,
+            "tensor_count": 450,
+            "tensors_sha256": "78e10d93b85d4df370784ab3bf2718cea7bef2844adf9653e4f34e3c113164e7"
+          },
+          {
+            "step": 3,
+            "tensor_count": 450,
+            "tensors_sha256": "4d0a8905dc60d70b6a6304b9758b9ba938b578c8218bec9a992c80b140b6328b"
+          },
+          {
+            "step": 4,
+            "tensor_count": 450,
+            "tensors_sha256": "1b232171c6635ab947606827cb424bc364b99dbee301006c2b80d23bfa199ca7"
+          },
+          {
+            "step": 5,
+            "tensor_count": 450,
+            "tensors_sha256": "006b9ebbe7b91594fe5987ff0f19c1a10a9ee12e8f9e762b570a32af53ef1a5c"
+          },
+          {
+            "step": 6,
+            "tensor_count": 450,
+            "tensors_sha256": "0773317cffdd2b3dd07e39376cc339fea34559d4604b9c2809066a5199e5e78d"
+          },
+          {
+            "step": 7,
+            "tensor_count": 450,
+            "tensors_sha256": "787eed3edce1361abf34507df51a516e68d166f0849dbd373a8f1311cbda84cf"
+          },
+          {
+            "step": 8,
+            "tensor_count": 450,
+            "tensors_sha256": "74285a3ea9dcb53ceb5f886ca965e10b5ff2d40dfdb28571f55508c7d8230a17"
+          },
+          {
+            "step": 9,
+            "tensor_count": 450,
+            "tensors_sha256": "078fb19691d59d6a5048da68c413bc00080c7542c79e01bef87a142f5bdf3427"
+          },
+          {
+            "step": 10,
+            "tensor_count": 450,
+            "tensors_sha256": "fbece30edb7c8aa22d65198b0f0fa2a4650ebf04a4b77586434713a1c344e486"
+          },
+          {
+            "step": 11,
+            "tensor_count": 450,
+            "tensors_sha256": "864be3e10419c1a6efa669dd1d7199024a5ba03ef303f979dd18f77f854449f2"
+          },
+          {
+            "step": 12,
+            "tensor_count": 450,
+            "tensors_sha256": "f2810ac4e34bbf74cbd9e4e37a03dd6129ed45d952690cd4039efa5f0d1ae640"
+          }
+        ],
+        "restarts": [
+          {
+            "all_tensors_bitwise_equal": true,
+            "restored_file_sha256": "a93ccd6dfb0bee0ee5c737e978a8e647f0583e8c310d695246ca0edc1d7c9394",
+            "restored_from": 2,
+            "saves": [
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "048ac4a4e637aa8b2eb653ca1d6643f27109d62a5446b9728dc9e06a14a41a77",
+                "step": 4,
+                "tensor_count": 450,
+                "tensors_sha256": "1b232171c6635ab947606827cb424bc364b99dbee301006c2b80d23bfa199ca7"
+              },
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "b308fccfa34c8abc76edab84cbe56941bcad17a8fe97d660c174880bea29db72",
+                "step": 8,
+                "tensor_count": 450,
+                "tensors_sha256": "74285a3ea9dcb53ceb5f886ca965e10b5ff2d40dfdb28571f55508c7d8230a17"
+              },
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "bf2fd7eb554a7480aab66e7b0956ddb41387a38b5476dfee747ea9e458a9ff4a",
+                "step": 12,
+                "tensor_count": 450,
+                "tensors_sha256": "f2810ac4e34bbf74cbd9e4e37a03dd6129ed45d952690cd4039efa5f0d1ae640"
+              }
+            ],
+            "subsequent_losses_identical": true
+          },
+          {
+            "all_tensors_bitwise_equal": true,
+            "restored_file_sha256": "9e693e8f398da71647d2bb141172750d95fdd165925bc9c58b43c04a9e17788e",
+            "restored_from": 3,
+            "saves": [
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "8698903bf9842845ec5c7418f285514d31dddb68a1ed5a077bf972391f038c68",
+                "step": 4,
+                "tensor_count": 450,
+                "tensors_sha256": "1b232171c6635ab947606827cb424bc364b99dbee301006c2b80d23bfa199ca7"
+              },
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "13be8be206117b497c1338840d7c36d0580224dc1c7410d416428c76b2462011",
+                "step": 8,
+                "tensor_count": 450,
+                "tensors_sha256": "74285a3ea9dcb53ceb5f886ca965e10b5ff2d40dfdb28571f55508c7d8230a17"
+              },
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "c10f6e66cf058cf75431688177f5e022bf0fd8d0f03d040787a00ccc6a69dca8",
+                "step": 12,
+                "tensor_count": 450,
+                "tensors_sha256": "f2810ac4e34bbf74cbd9e4e37a03dd6129ed45d952690cd4039efa5f0d1ae640"
+              }
+            ],
+            "subsequent_losses_identical": true
+          },
+          {
+            "all_tensors_bitwise_equal": true,
+            "restored_file_sha256": "65197636f8600e6660e29330059fa95e91ec814e8ec1ad84ff19f51f2a61e2c8",
+            "restored_from": 5,
+            "saves": [
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "364c67bf191dc1f80eadf361999f10546eed6e9fd6a2a653e4a212b5ee490f23",
+                "step": 8,
+                "tensor_count": 450,
+                "tensors_sha256": "74285a3ea9dcb53ceb5f886ca965e10b5ff2d40dfdb28571f55508c7d8230a17"
+              },
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "f02c9c25282121b60c01f84828599deb42dd11f096f178671d323b98b0d1fc59",
+                "step": 12,
+                "tensor_count": 450,
+                "tensors_sha256": "f2810ac4e34bbf74cbd9e4e37a03dd6129ed45d952690cd4039efa5f0d1ae640"
+              }
+            ],
+            "subsequent_losses_identical": true
+          },
+          {
+            "all_tensors_bitwise_equal": true,
+            "restored_file_sha256": "464934c6eb975075f8161177c13025af0f50099c771cfd64d431d7a14621cc07",
+            "restored_from": 6,
+            "saves": [
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "c62d4622de1b7b62685b26d38bc9fe10d8a0a1379c4929bdfc643c2be70ef0bf",
+                "step": 8,
+                "tensor_count": 450,
+                "tensors_sha256": "74285a3ea9dcb53ceb5f886ca965e10b5ff2d40dfdb28571f55508c7d8230a17"
+              },
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "ce15b12b9f6b91fa76ae7fec964326a6cf45c1fd3d97fbef7622bdfe4bab7c1b",
+                "step": 12,
+                "tensor_count": 450,
+                "tensors_sha256": "f2810ac4e34bbf74cbd9e4e37a03dd6129ed45d952690cd4039efa5f0d1ae640"
+              }
+            ],
+            "subsequent_losses_identical": true
+          },
+          {
+            "all_tensors_bitwise_equal": true,
+            "restored_file_sha256": "1c44e07990e20995a2a970e47cafae7ecd7490b4ab2b423c11cf6a7ffe098cd6",
+            "restored_from": 7,
+            "saves": [
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "7bf2c4f6a9f5e037825c913da74d60b735ce8f08ee7d84f228a57994104cee17",
+                "step": 8,
+                "tensor_count": 450,
+                "tensors_sha256": "74285a3ea9dcb53ceb5f886ca965e10b5ff2d40dfdb28571f55508c7d8230a17"
+              },
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "84964b6c944ad8ada619e206bf4a8bed6d71b032204c72ba2c65af7bbf14a78c",
+                "step": 12,
+                "tensor_count": 450,
+                "tensors_sha256": "f2810ac4e34bbf74cbd9e4e37a03dd6129ed45d952690cd4039efa5f0d1ae640"
+              }
+            ],
+            "subsequent_losses_identical": true
+          },
+          {
+            "all_tensors_bitwise_equal": true,
+            "restored_file_sha256": "27e6ddcca9efb03e49646762d53ec195f2c008c0ee2416a8198ec8295dde70d5",
+            "restored_from": 9,
+            "saves": [
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "bf89ead93bfd89c2320496198dbbd01b7d96f8af9387882f00f129d66b5f4efa",
+                "step": 12,
+                "tensor_count": 450,
+                "tensors_sha256": "f2810ac4e34bbf74cbd9e4e37a03dd6129ed45d952690cd4039efa5f0d1ae640"
+              }
+            ],
+            "subsequent_losses_identical": true
+          },
+          {
+            "all_tensors_bitwise_equal": true,
+            "restored_file_sha256": "3b31570c80a7718ddb20ace653e14280bbbf177b290476dcdf63112454f4501f",
+            "restored_from": 10,
+            "saves": [
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "ea065c23957b3aa0c073cae1bb3ab867b604be5ea9e314ade805721f4d35ac79",
+                "step": 12,
+                "tensor_count": 450,
+                "tensors_sha256": "f2810ac4e34bbf74cbd9e4e37a03dd6129ed45d952690cd4039efa5f0d1ae640"
+              }
+            ],
+            "subsequent_losses_identical": true
+          },
+          {
+            "all_tensors_bitwise_equal": true,
+            "restored_file_sha256": "ab33142b86c9cc60538f9bde3f0da367be05fe09b8669e028c8ae12d5a17b589",
+            "restored_from": 11,
+            "saves": [
+              {
+                "all_tensors_bitwise_equal": true,
+                "file_sha256": "2f4a7814d678516fcf32cf610ff734201626153b14e54ca1812e420548d4567d",
+                "step": 12,
+                "tensor_count": 450,
+                "tensors_sha256": "f2810ac4e34bbf74cbd9e4e37a03dd6129ed45d952690cd4039efa5f0d1ae640"
+              }
+            ],
+            "subsequent_losses_identical": true
+          }
+        ]
+      },
       "subsequent_losses_identical": true,
       "supervisors": [
         {
           "child_exit_confirmed": true,
-          "profile_revision": "1351c48e7c9f3e8500734ba87ebe580c58824b4687e100a73f5bbe823158203d",
+          "profile_revision": "5352607ade44e0d5704fd896ce7495ea7eed01a2af7394f3e9eba5b0cb6721ba",
           "return_code": 0,
-          "sha256": "beb48b1afbe1a8b41a4d30853c4749ddfcf4562b782ae09b03b260274b245831"
+          "sha256": "0533b56006b29bbd316a681808dad716ba7fbbb7fb495aee8dad8ebcae1c0c47"
         },
         {
           "child_exit_confirmed": true,
-          "profile_revision": "4bb2d5e00bda98424997db915ebe63ea4ec15aca4b6e133258867e00e05f0d7f",
+          "profile_revision": "a07bf0337af34af7d3bd5674b2b4ff43304fe088ea87dd61e34aa873993cb0d0",
           "return_code": 0,
-          "sha256": "9a46c7327873d4db1cf9bc7af9c5bf1c8fe5e75762c1d1afb1b1385225591935"
+          "sha256": "4e0fe3089067ad1ab18f4375a5de9e2f30c43e9d374a86e7b4e4246b9d4bd1f2"
         }
       ],
       "updates": 12
@@ -82,14 +590,16 @@
   },
   "guard_policy_revision": "ebb0c9bc9d481f147274c4f5cb6904a38bf63fd852becc4711b02b8d5c2fabe5",
   "independent_review": {
-    "path": "docs/superpowers/handoff/2026-12-03-backlog-continuation/qwen-worker/fix1-review.md",
-    "sha256": "7acb858c28b6326de6a9a40058906478c5242b9bafc48c2aeffcdc5812edfa87"
+    "path": "docs/superpowers/handoff/2026-12-03-backlog-continuation/qwen-worker/stop-save-2026-12-21-independent-review.md",
+    "sha256": "bbe5ee867031ba444577926af11452102701f32369af12aa15d1bccc223adc01"
   },
   "inference_available": false,
   "origins": {
+    "chat-tuning-stop-save-2026-12-21/MANIFEST.sha256": "e38eb12541b7960f1c5801de64ad5e3163b6abe5a69ef0f59ace97f5740403bc",
     "fix1-evidence-hashes.json": "45b3b545e906b5339706c60f90272b3ff3ef510d1f437fbb89f754bf13d4ccf1",
     "fix1-measurement-summary.json": "82934b4987a732eacdc3dbb755fbcfd5403e995a9c645659dbef30fe43d3b3ff",
-    "fix1-parity-summary.json": "956a0c4bec6c07133e336d621e06a3aacbcb64e44fd5aba085a98d29c9f56b32"
+    "fix1-parity-summary.json": "956a0c4bec6c07133e336d621e06a3aacbcb64e44fd5aba085a98d29c9f56b32",
+    "stop-save-2026-12-21-report.md": "826b82c1a31ef7ab385ac934877a1f800e64b67a8f493e126ebaa3da79d61398"
   },
   "platform": {
     "hardware": "Apple M2 Max",
@@ -107,7 +617,7 @@
     "transformers": "4.57.6"
   },
   "runtime_revision": "f6b5c784a9d272b5e88ffc18568cee9a8bbf4e3b9b13a79496fe751dbacbd42e",
-  "scope": "authored 12-update same-device restart proof; not live admission or inference",
-  "source_revision": "63b4b7c3e8a971109635ba75bc737d913a1ec40b86260707825bb3e912c205c3",
+  "scope": "authored 12-update same-device restart proof; not live admission or inference. Stop-save restarts measured 21 December 2026 on one Apple M2 Max, macOS 15.6.1, Python 3.13, torch 2.15.0, transformers 4.57.6, peft 0.18.1, CPU and MPS separately: a fresh child restored from each step Stop can save (2, 3, 5, 6, 7, 9, 10, 11) and from 4 and trained on to 12; every tensor of every later scheduled save equal bit for bit to an uninterrupted run that saved at every step, whose scheduled saves equal those of a run that saved only on the schedule. Not measured: equality across devices, another Mac, another macOS, Python or library version, other load (the Mac was shared; one-minute load average 3.3 to 14.5), or inference.",
+  "source_revision": "b5306db374c04f0a83858bbf4618f57fa82e22a5f646764e8a63f8aa80d1d1cc",
   "version": "qwen-numerical-history-v1"
 }

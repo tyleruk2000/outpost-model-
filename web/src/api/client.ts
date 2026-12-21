@@ -136,6 +136,16 @@ export const api = {
   post<T>(path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
     return request<T>("POST", path, body, options);
   },
+  /**
+   * POST raw bytes (a picture) with their content type, or no body, and the request's
+   * own headers; return the JSON answer. The bytes are sent as they are, never encoded.
+   */
+  async postBytes<T>(path: string, body: Blob | null, headers: Record<string, string>, options: RequestOptions = {}): Promise<T> {
+    const response = await send(path, {
+      method: "POST", headers: { Accept: "application/json", ...headers }, body, signal: options.signal ?? null, cache: "no-store",
+    });
+    return (await response.json()) as T;
+  },
   /** Keep the original JSON text, including integers beyond JavaScript's exact range. */
   async postJsonText(path: string, body: unknown, { signal, cache }: RequestOptions & { cache?: RequestCache } = {}): Promise<string> {
     const response = await send(path, {

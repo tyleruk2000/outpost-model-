@@ -1,0 +1,166 @@
+{
+  "recorded": "Measured on the owner's Mac on 21 December 2026 (Darwin, 12 CPUs, 32 GiB): run f14-locked-code of runtime/hub_models/measurement.json",
+  "route": "GET /api/hub-lesson/runs/latest",
+  "maps_file": "recorded-example-maps.f32",
+  "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff",
+  "note": "result is the route's reply as it came, except maps: null here. The scores are in maps_file (float32 little-endian, 3 x 352 x 352, the bytes the route sent base64-encoded).",
+  "result": {
+    "id": "797d6ca843d74b0ab37ae66d459137fe",
+    "state": "finished",
+    "stage": null,
+    "stages": [
+      {
+        "name": "check_model_files",
+        "seconds": 0.3344057078938931
+      },
+      {
+        "name": "start_process",
+        "seconds": 0.011551541974768043
+      },
+      {
+        "name": "load_processor",
+        "seconds": 0.10463779210112989
+      },
+      {
+        "name": "load_model",
+        "seconds": 0.0727362500037998
+      },
+      {
+        "name": "prepare",
+        "seconds": 0.012948625022545457
+      },
+      {
+        "name": "call",
+        "seconds": 0.5899703330360353
+      },
+      {
+        "name": "post",
+        "seconds": 0.0013382909819483757
+      }
+    ],
+    "error": null,
+    "picture": "example",
+    "phrases": [
+      "a cat",
+      "a remote",
+      "a blanket"
+    ],
+    "picture_type": "jpeg",
+    "picture_width": 640,
+    "picture_height": 480,
+    "reply": {
+      "protocol": 1,
+      "ok": true,
+      "image_width": 640,
+      "image_height": 480,
+      "grid": 352,
+      "phrases": 3,
+      "token_counts": [
+        4,
+        4,
+        4
+      ],
+      "logits_min": [
+        -8.22849178314209,
+        -8.41041374206543,
+        -5.87129545211792
+      ],
+      "logits_max": [
+        3.1645071506500244,
+        2.6747806072235107,
+        1.0926873683929443
+      ],
+      "stages": [
+        {
+          "name": "load_processor",
+          "seconds": 0.10463779210112989,
+          "shapes": {},
+          "dtypes": {}
+        },
+        {
+          "name": "load_model",
+          "seconds": 0.0727362500037998,
+          "shapes": {},
+          "dtypes": {}
+        },
+        {
+          "name": "prepare",
+          "seconds": 0.012948625022545457,
+          "shapes": {
+            "input_ids": [
+              3,
+              4
+            ],
+            "attention_mask": [
+              3,
+              4
+            ],
+            "pixel_values": [
+              3,
+              3,
+              352,
+              352
+            ]
+          },
+          "dtypes": {
+            "input_ids": "int64",
+            "attention_mask": "int64",
+            "pixel_values": "float32"
+          }
+        },
+        {
+          "name": "call",
+          "seconds": 0.5899703330360353,
+          "shapes": {
+            "logits": [
+              3,
+              352,
+              352
+            ]
+          },
+          "dtypes": {
+            "logits": "float32"
+          }
+        },
+        {
+          "name": "post",
+          "seconds": 0.0013382909819483757,
+          "shapes": {
+            "probabilities": [
+              3,
+              352,
+              352
+            ]
+          },
+          "dtypes": {
+            "probabilities": "float32"
+          }
+        }
+      ],
+      "versions": {
+        "python": "3.13.5",
+        "torch": "2.15.0",
+        "transformers": "4.57.6",
+        "tokenizers": "0.22.2",
+        "safetensors": "0.8.0",
+        "numpy": "2.5.5",
+        "pillow": "13.0.0"
+      },
+      "classes": {
+        "tokenizer": "CLIPTokenizerFast",
+        "image_processor": "ViTImageProcessor"
+      }
+    },
+    "peak_rss_bytes": 1118945280,
+    "rss_sample_count": 25,
+    "sample_interval_ms": 125,
+    "seconds": 3.3549695420078933,
+    "device": "cpu",
+    "model_revision": "999e0328d9e10b484360c477313983f9afdd7050",
+    "limits": {
+      "deadline_seconds": 60.0,
+      "rss_backstop_bytes": 3758096384
+    },
+    "maps": null
+  }
+}

@@ -551,14 +551,22 @@ review (records in the ledger):
   admissions already saved in a data folder name the old device-check identity; and
   export receipts written by the Terminal commands before 7 December name the old export
   code.
-- **Saving on Stop in the chat lesson is not built.** The lesson still saves only after
-  updates 0, 1, 4, 8 and 12 (own-example training uses the same steps). The save steps
-  are part of the recipe in `chat_lesson_contract.RECIPE`, whose revision is bound into
-  the numerical history with the `chat_tuning` identity; changing them means a new
-  recipe revision, re-running the restore-and-compare measurements on CPU and MPS on this
-  Mac, a new history with an independent review and a new eligibility review. Instead,
-  before Stop, each screen says which save Stop keeps and how many completed updates are
-  in no save.
+- **Saving on Stop in the chat lesson** (built on 21 December 2026, an owner-approved
+  change to locked files). A run stopped between the scheduled saves (after update 2, 3,
+  5, 6, 7, 9, 10 or 11) saves the step it reached, complete and checked or not at all,
+  and **Continue from latest save** carries on from it. Such a save is labelled "saved at
+  Stop", is not exported and is not the recipe's result. The recipe's schedule (0, 1, 4,
+  8, 12) and its revision are unchanged; own-example training still saves only on the
+  schedule. Measured on this Mac on 21 December on CPU and MPS: restarts from every such
+  step, and a run stopped at 6 and continued through the app, equalled an uninterrupted
+  run bit for bit, and the 3 December digests were reproduced; a second agent recomputed
+  it from the kept files. New identities: `chat_tuning` `b5306db3…`,
+  `chat_tuning_evaluator` `81c4500e…`, `chat_tuning_device` `ead872fb…`. Chat lesson
+  saves and comparisons made before this change no longer read or continue. Open: the
+  child keeps a second copy of every save under `data/chat-tuning-jobs/` (115.5 MB after
+  one stopped and continued run on CPU) that Storage does not list and only resetting
+  the lab's data clears; and on MPS the held-back comparison's base arm still loses its
+  last case at the 64 KiB limit on the child's error output, as it has since 3 December.
 - **Sandbox file writes.** The embeddings rerun's sandbox blocks the network but not
   file writes outside the job's folder (`lab-539`). A profile that allows writes only
   inside the job's folder and to `/dev/null` is built (`confined_profile` in
@@ -574,9 +582,13 @@ review (records in the ledger):
   lesson), the Engineering patterns tab, the Agents lab, Classic models, notes against
   retrieval (Learn or look up, on the lab's small GPTs and on Qwen3-0.6B), the model tree
   and the browser agent, as a simulated browser over authored pages; a real browser
-  (Playwright, a new download) and any public-internet task are not built. Not built:
-  using a model from the Hub with its card and example code (SAM 3 as the example,
-  `lab-5rj.4`). Still
+  (Playwright, a new download) and any public-internet task are not built. Built on
+  21 December 2026: **Use a model from the Hub** (`/hub-model`, `lab-5rj.4`), five steps
+  on CLIPSeg's card, its example code, running it on a picture, running it yourself and
+  the kinds of model. The run step works only on a Mac with Apple silicon and the
+  optional `examples/hub_models` environment; Linux and the container get the other
+  steps. Its measured facts come only from `runtime/hub_models/measurement.json`. SAM 3
+  is explained and not run. Still
   missing from data sources: a count of the bytes actually read from the drive (macOS
   gives no per-process disk counters; see [storage and timing](storage-and-timing.md)),
   and any live link to a notes service (an export is a snapshot, not a sync).

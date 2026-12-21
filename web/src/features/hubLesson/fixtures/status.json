@@ -1,0 +1,311 @@
+{
+ "recorded_on": "2026-12-20",
+ "models": {
+  "CIDAS/clipseg-rd64-refined": {
+   "repository": "CIDAS/clipseg-rd64-refined",
+   "revision": "999e0328d9e10b484360c477313983f9afdd7050",
+   "licence": "Apache-2.0",
+   "licence_tag": "apache-2.0",
+   "licence_url": "https://www.apache.org/licenses/LICENSE-2.0",
+   "task_tag": "image-segmentation",
+   "library": "transformers",
+   "gated": false,
+   "runs_in_lab": true,
+   "reason_not_run": null,
+   "files": [
+    {
+     "name": "model.safetensors",
+     "bytes": 603049496,
+     "sha256": "d00ca85d6b859f9d07b7cfb8ef26fe9771cb275b34c9368f2ecf603139307f55",
+     "upstream_algorithm": "sha256",
+     "upstream_digest": "d00ca85d6b859f9d07b7cfb8ef26fe9771cb275b34c9368f2ecf603139307f55"
+    },
+    {
+     "name": "config.json",
+     "bytes": 4732,
+     "sha256": "c023375966d31b3b1392764f7bd91df47098ce19f62f11b0263d8eedcf708bcd",
+     "upstream_algorithm": "git",
+     "upstream_digest": "9c1a3a8693f29070857102aea691cadcb7e8a806"
+    },
+    {
+     "name": "preprocessor_config.json",
+     "bytes": 380,
+     "sha256": "4fb09ebcfd7651205ca8299b993c30088e5535ef350a72d46c5c4580eeac0440",
+     "upstream_algorithm": "git",
+     "upstream_digest": "30fe86be4cc83725316cbc68ed8c78f9d1483642"
+    },
+    {
+     "name": "tokenizer_config.json",
+     "bytes": 974,
+     "sha256": "4c75d57fd9bd0be8478ad2d6f8b9cebdd4a45338eb108547329c2b6333476ca6",
+     "upstream_algorithm": "git",
+     "upstream_digest": "446c39016ef7112b9ace812c98641502da0193d1"
+    },
+    {
+     "name": "special_tokens_map.json",
+     "bytes": 472,
+     "sha256": "c4864a9376a8401918425bed71fc14fc0e81f9b59ec45c1cf96cccb2df508eac",
+     "upstream_algorithm": "git",
+     "upstream_digest": "2c2130b544c0c5a72d5d00da071ba130a9800fb2"
+    },
+    {
+     "name": "vocab.json",
+     "bytes": 1059962,
+     "sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+     "upstream_algorithm": "git",
+     "upstream_digest": "469be27c5c010538f845f518c4f5e8574c78f7c8"
+    },
+    {
+     "name": "merges.txt",
+     "bytes": 524619,
+     "sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+     "upstream_algorithm": "git",
+     "upstream_digest": "76e821f1b6f0a9709293c3b6b51ed90980b3166b"
+    },
+    {
+     "name": "README.md",
+     "bytes": 596,
+     "sha256": "c1e26ac022542015a04d804460bdc1159d753c4349b628e086f127475d2fcf25",
+     "upstream_algorithm": "git",
+     "upstream_digest": "bdb1f87160d83a7fc2aa6a4837f09a17546ea099"
+    }
+   ],
+   "total_bytes": 604641231,
+   "minimum_transformers": "4.25.1"
+  },
+  "facebook/sam3": {
+   "repository": "facebook/sam3",
+   "revision": "3c879f39826c281e95690f02c7821c4de09afae7",
+   "licence": "SAM License",
+   "licence_tag": "other",
+   "licence_url": "https://github.com/facebookresearch/sam3/blob/main/LICENSE",
+   "task_tag": "mask-generation",
+   "library": "transformers",
+   "gated": "manual",
+   "runs_in_lab": false,
+   "reason_not_run": "Meta approves each person's access by hand, and it needs transformers 5.0.0 or later; the lab's environments use 4.57.6.",
+   "files": [],
+   "total_bytes": 3439938512,
+   "minimum_transformers": "5.0.0"
+  }
+ },
+ "examples": {
+  "CIDAS/clipseg-rd64-refined": {
+   "tag": "v4.57.6",
+   "path": "src/transformers/models/clipseg/modeling_clipseg.py",
+   "first_line": 1251,
+   "last_line": 1269,
+   "bytes": 806,
+   "sha256": "9237320825b6ca010dcddfa65626e7cbad5f921ce8a053cdaa2ac471c5b833fd",
+   "local_path": "examples/hub_models/pinned/clipseg_forward_example_v4.57.6.txt"
+  },
+  "facebook/sam3": {
+   "tag": "v5.0.0",
+   "path": "docs/source/en/model_doc/sam3.md",
+   "first_line": 45,
+   "last_line": 77,
+   "bytes": 1121,
+   "sha256": "c7a0b279be9a8fa5fd66d09fe74c9f38bf976fd266b7b1b02b4b86d2a19a4eb5",
+   "local_path": "examples/hub_models/pinned/sam3_text_prompt_example_v5.0.0.txt"
+  }
+ },
+ "example_picture": {
+  "url": "http://images.cocodataset.org/val2017/000000039769.jpg",
+  "bytes": 173131,
+  "sha256": "dea9e7ef97386345f7cff32f9055da4982da5471c48d575146c796ab4563b04e",
+  "title": "Cats and remote controllers",
+  "author": "DocChewbacca",
+  "source_page": "https://www.flickr.com/photo.gne?id=210383891",
+  "licence": "CC BY-SA 2.0",
+  "licence_url": "https://creativecommons.org/licenses/by-sa/2.0/"
+ },
+ "sam3_card": {
+  "recorded_on": "2026-12-21",
+  "source_page": "https://huggingface.co/facebook/sam3",
+  "headings": [
+   {
+    "level": 3,
+    "text": "Basic Usage"
+   },
+   {
+    "level": 2,
+    "text": "Usage with 🤗 Transformers"
+   },
+   {
+    "level": 3,
+    "text": "SAM3 - Promptable Concept Segmentation (PCS) for Images"
+   },
+   {
+    "level": 4,
+    "text": "Text-Only Prompts"
+   },
+   {
+    "level": 4,
+    "text": "Single Bounding Box Prompt"
+   },
+   {
+    "level": 4,
+    "text": "Multiple Box Prompts (Positive and Negative)"
+   },
+   {
+    "level": 4,
+    "text": "Combined Prompts (Text + Negative Box)"
+   },
+   {
+    "level": 4,
+    "text": "Batched Inference with Text Prompts"
+   },
+   {
+    "level": 4,
+    "text": "Batched Mixed Prompts"
+   },
+   {
+    "level": 4,
+    "text": "Semantic Segmentation Output"
+   },
+   {
+    "level": 3,
+    "text": "SAM3 Video - Promptable Concept Segmentation (PCS) for Videos"
+   },
+   {
+    "level": 4,
+    "text": "Pre-loaded Video Inference"
+   },
+   {
+    "level": 4,
+    "text": "Streaming Video Inference"
+   },
+   {
+    "level": 3,
+    "text": "SAM3 Tracker - Promptable Visual Segmentation (PVS) for Images"
+   },
+   {
+    "level": 4,
+    "text": "Automatic Mask Generation with Pipeline"
+   },
+   {
+    "level": 4,
+    "text": "Basic Image Segmentation"
+   },
+   {
+    "level": 5,
+    "text": "Single Point Click"
+   },
+   {
+    "level": 5,
+    "text": "Multiple Points for Refinement"
+   },
+   {
+    "level": 5,
+    "text": "Bounding Box Input"
+   },
+   {
+    "level": 5,
+    "text": "Multiple Objects Segmentation"
+   },
+   {
+    "level": 4,
+    "text": "Batch Inference"
+   },
+   {
+    "level": 3,
+    "text": "SAM3 Tracker Video - Promptable Visual Segmentation (PVS) for Videos"
+   },
+   {
+    "level": 4,
+    "text": "Basic Video Tracking"
+   },
+   {
+    "level": 4,
+    "text": "Multi-Object Video Tracking"
+   },
+   {
+    "level": 4,
+    "text": "Streaming Video Inference"
+   }
+  ]
+ },
+ "tour": [
+  {
+   "kind": "Text generation",
+   "repository": "openai-community/gpt2",
+   "revision_prefix": "607a30d7",
+   "licence": "MIT",
+   "weights_bytes": 548105171,
+   "in_lab": true
+  },
+  {
+   "kind": "Sentence embeddings",
+   "repository": "sentence-transformers/all-MiniLM-L6-v2",
+   "revision_prefix": "1110a243",
+   "licence": "Apache-2.0",
+   "weights_bytes": 90868376,
+   "in_lab": true
+  },
+  {
+   "kind": "Image segmentation from a phrase",
+   "repository": "CIDAS/clipseg-rd64-refined",
+   "revision_prefix": "999e0328",
+   "licence": "Apache-2.0",
+   "weights_bytes": 603049496,
+   "in_lab": true
+  },
+  {
+   "kind": "Image classification",
+   "repository": "google/vit-base-patch16-224",
+   "revision_prefix": "3f49326e",
+   "licence": "Apache-2.0",
+   "weights_bytes": 346293852,
+   "in_lab": false
+  },
+  {
+   "kind": "Speech to text",
+   "repository": "openai/whisper-tiny",
+   "revision_prefix": "169d4a43",
+   "licence": "Apache-2.0",
+   "weights_bytes": 151061672,
+   "in_lab": false
+  },
+  {
+   "kind": "Segmentation from a click",
+   "repository": "facebook/sam-vit-base",
+   "revision_prefix": "70c1a07f",
+   "licence": "Apache-2.0",
+   "weights_bytes": 374979480,
+   "in_lab": false
+  },
+  {
+   "kind": "Gated example",
+   "repository": "facebook/sam3",
+   "revision_prefix": "3c879f39",
+   "licence": "SAM License",
+   "weights_bytes": 3439938512,
+   "in_lab": false
+  }
+ ],
+ "model_files": "absent",
+ "picture": "absent",
+ "file_downloads": {
+  "model": {
+   "downloads": [],
+   "error": null
+  },
+  "picture": {
+   "downloads": [],
+   "error": null
+  }
+ },
+ "environment": {
+  "present": false,
+  "absolute": true,
+  "python": "/lab/examples/hub_models/.venv/bin/python"
+ },
+ "sandbox": true,
+ "paths": {
+  "lab_folder": "/lab",
+  "model_folder": "/lab-data/hub-models/clipseg-rd64-refined-999e0328",
+  "example_picture": "/lab-data/hub-models/examples/coco-000000039769.jpg"
+ },
+ "downloads_off": false,
+ "latest_run": null
+}

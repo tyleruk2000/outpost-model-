@@ -1,0 +1,10 @@
+{
+  "directory": "examples/hub_models",
+  "phrases": ["a cat", "a remote", "a blanket"],
+  "threshold": 0.5,
+  "commands": [
+    "cd examples/hub_models",
+    "uv sync --locked --python 3.13",
+    "uv run --locked --offline python clipseg_segment.py --model \"{model}\" --image \"{image}\" --phrase \"a cat\" --phrase \"a remote\" --phrase \"a blanket\" --threshold 0.5"
+  ]
+}

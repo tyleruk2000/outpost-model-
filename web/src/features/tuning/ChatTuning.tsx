@@ -121,16 +121,32 @@ function SetupPanel({setup,mode,selectedCase,position,onSelect}:{setup:Setup;mod
  </section>;
 }
 /**
- * Said before Stop: how many completed updates come after the latest published save, which Stop
- * loses. The recipe saves at steps 0, 1, 4, 8 and 12 (server/modellab/tuning/chat_lesson_contract.py RECIPE).
+ * The recipe's scheduled saves (server/modellab/tuning/chat_lesson_contract.py RECIPE save_steps).
+ * Any other saved step was saved when Stop was pressed between them (STOP_SAVE_STEPS, tuning/chat_run.drive).
  */
+const SCHEDULED_SAVES=[0,1,4,8,12];
+const savedAtStop=(step:number)=>!SCHEDULED_SAVES.includes(step);
+/** Said before Stop: what Stop keeps, from the saved steps as read. */
 function StopLoss({step,saved}:{step:number;saved:number[]}){
  // Shown only once the saved steps are read: before then nothing true can be said about them.
  const latest=Math.max(-1,...saved.filter(s=>s<=step));
- const recipe='The recipe saves only at steps 0, 1, 4, 8 and 12.';
- if(latest<0)return <p>Completed step {step}. No save is published yet, so stopping now loses every update so far. {recipe}</p>;
- const lost=step-latest;
- return <p>Completed step {step}. The latest save is step {latest}, so stopping now loses {lost===0?'no updates. ':<>{lost===1?'1 update':`${lost} updates`}; Continue from latest save repeats them. </>}{recipe}</p>;
+ const recipe='The recipe saves at steps 0, 1, 4, 8 and 12, and Stop adds a save where it stops.';
+ if(latest<0)return <p>Completed step {step}. No save is published yet and no update has been made, so stopping now loses no training. {recipe}</p>;
+ if(step===latest)return <p>Completed step {step}. The latest save is step {latest}, so stopping now loses no updates. {recipe}</p>;
+ return <p>Completed step {step}. The latest save is step {latest}. Stop lets the update in progress finish, then saves the step it has reached, so no completed update is lost. {recipe}</p>;
+}
+/** Said once a run has stopped short of its goal: where Continue starts, and that it has no comparison yet. */
+function StoppedShort({status,saved}:{status:string;saved:number[]}){
+ const latest=Math.max(-1,...saved);
+ if(latest<0||latest>=12||!RESUMABLE.has(status))return null;
+ return <p>The latest save is step {latest}{savedAtStop(latest)?', saved when Stop was pressed':''}. This is not the recipe’s result: the held-back comparison runs only after all 12 updates. Continue from latest save carries on from step {latest}.</p>;
+}
+/** In place of export for a save made at Stop: where the next exportable save is, or that Continue reaches it. */
+function NoStopSaveExport({step,saved}:{step:number;saved:number[]}){
+ const next=SCHEDULED_SAVES.find(s=>s>step);
+ return <p>Only the recipe’s scheduled saves (steps 0, 1, 4, 8 and 12) can be exported. {next!==undefined&&saved.includes(next)
+  ?<>Step {step} was saved at Stop; the scheduled save after it, step {next}, can be chosen above.</>
+  :<>Step {step} was saved at Stop: continue the run to reach step {next}.</>}</p>;
 }
 function SavedRun({id,selection,select}:{id:string;selection:ReturnType<typeof lessonSelection>;select:(changes:Record<string,string>)=>void}){
  const client=useQueryClient(),meta=useQuery(evidenceQuery(id)),run=useQuery(runQuery(id));
@@ -146,13 +162,14 @@ function SavedRun({id,selection,select}:{id:string;selection:ReturnType<typeof l
  const changedComparison=!!comparisonRevision&&receipt!==null&&receipt!==comparisonRevision;
  async function perform(action:RunAction){setBusy(true);setError(null);try{const info=await runAction(id,action);client.setQueryData(runQuery(id).queryKey,info);await client.invalidateQueries({queryKey:['runs',id]});}catch(e){setError(e);}finally{setBusy(false);}}
  return <section id='chat-tuning-saved' tabIndex={-1} className='chat-tuning__saved' aria-label='Saved lesson run'><h2>Your training run</h2><p><Link to={'/runs/'+id}>Open run {id}</Link></p>
- {run.isPending?<Loading label='Reading run status'/>:run.isError?<ErrorState error={run.error} retry={()=>void run.refetch()}/>:<><p><RunStatusWord status={run.data.status}/> · completed step {run.data.step}</p>{run.data.error&&<ErrorState error={new Error(run.data.error.message)}/>}{isActive(run.data)&&meta.data&&<StopLoss step={run.data.step} saved={meta.data.saved_steps}/>}<div className='chat-tuning__actions'>
+ {run.isPending?<Loading label='Reading run status'/>:run.isError?<ErrorState error={run.error} retry={()=>void run.refetch()}/>:<><p><RunStatusWord status={run.data.status}/> · completed step {run.data.step}</p>{run.data.error&&<ErrorState error={new Error(run.data.error.message)}/>}{isActive(run.data)&&meta.data&&<StopLoss step={run.data.step} saved={meta.data.saved_steps}/>}{meta.data&&<StoppedShort status={run.data.status} saved={meta.data.saved_steps}/>}<div className='chat-tuning__actions'>
  {isActive(run.data)&&<button className='button' data-action='tuning.run.stop' aria-describedby={help.stop.help.describedId} disabled={busy} onClick={()=>void perform('stop')}>Stop</button>}{run.data.status==='running'&&<button className='button' data-action='tuning.run.pause' aria-describedby={help.pause.help.describedId} disabled={busy} onClick={()=>void perform('pause')}>Pause</button>}{run.data.status==='paused'&&<button className='button' data-action='tuning.run.resume' aria-describedby={help.resume.help.describedId} disabled={busy} onClick={()=>void perform('resume')}>Resume paused training</button>}{RESUMABLE.has(run.data.status)&&<button className='button' data-action='tuning.run.continue' aria-describedby={help.continue.help.describedId} disabled={busy} onClick={()=>void perform('continue')}>Continue from latest save</button>}</div>
  {isActive(run.data)&&<ControlHelp {...help.stop.help}/>}{run.data.status==='running'&&<ControlHelp {...help.pause.help}/>}{run.data.status==='paused'&&<ControlHelp {...help.resume.help}/>}{RESUMABLE.has(run.data.status)&&<ControlHelp {...help.continue.help}/>}<p>Stop takes effect at a completed update boundary. Continue uses the latest verified save; it does not start from the step selected for reading.</p></>}
  {error!==null&&<ErrorState error={error}/>}
  {meta.isPending?<Loading label='Reading saved lesson evidence'/>:meta.isError?<ErrorState error={meta.error} retry={()=>void meta.refetch()}/>:<>
  {!stale&&selection.mode!=='learn'&&<ModelInventory observation={meta.data.model_observation} reason={meta.data.model_observation_unavailable_reason}/>}
- <h3 id='chat-tuning-update' tabIndex={-1}>Read a saved update</h3><Explained id='tuning.run.step'>{control=><label className='field'><span className='field__label'>Saved step</span><select className='field__input' {...control} value={selection.step} onChange={e=>select({step:e.target.value})}><option value=''>Choose an exact saved step</option>{step!==null&&!exists&&<option value={selection.step}>{selection.step} · unavailable</option>}{meta.data.saved_steps.map(s=><option key={s} value={s}>{s}</option>)}</select></label>}</Explained>
+ <h3 id='chat-tuning-update' tabIndex={-1}>Read a saved update</h3><Explained id='tuning.run.step'>{control=><label className='field'><span className='field__label'>Saved step</span><select className='field__input' {...control} value={selection.step} onChange={e=>select({step:e.target.value})}><option value=''>Choose an exact saved step</option>{step!==null&&!exists&&<option value={selection.step}>{selection.step} · unavailable</option>}{meta.data.saved_steps.map(s=><option key={s} value={s}>{savedAtStop(s)?`${s} · saved at Stop`:s}</option>)}</select></label>}</Explained>
+ {exists&&step!==null&&savedAtStop(step)&&<p>Step {step} was saved when Stop was pressed; the recipe’s schedule has no save here.</p>}
  {!meta.data.saved_steps.length&&<p>No complete checkpoint has been published yet.</p>}
  {stale?<p role='status'>Saved evidence changed. The requested selection is preserved. <button className='button' data-no-explain='view' onClick={()=>{setPinned(meta.data.revision);setReceipt(null);void client.invalidateQueries({queryKey:['runs',id,'chat-tuning']});}}>Reopen current evidence</button></p>:<>
  {step!==null&&!exists?<p role='status'>The selected step is unavailable. Choose a saved step explicitly.</p>:exists?(saved.isPending?<Loading label='Reading the exact saved step'/>:saved.isError?<><ErrorState error={saved.error}/><button className='button' data-no-explain='view' onClick={()=>void meta.refetch().then(result=>{if(result.data){setPinned(result.data.revision);setReceipt(null);void client.invalidateQueries({queryKey:['runs',id,'chat-tuning','step']});}})}>Reopen current evidence</button></>:<StepReadout evidence={saved.data} mode={selection.mode} position={selection.position} onPosition={p=>select({position:String(p)})}/>):null}
@@ -160,7 +177,9 @@ function SavedRun({id,selection,select}:{id:string;selection:ReturnType<typeof l
  {comparison.isPending?<Loading label='Reading saved comparison status'/>:comparison.isError?<ErrorState error={comparison.error} retry={()=>void comparison.refetch()}/>:changedComparison?<p role='status'>Saved comparison changed. <button className='button' data-no-explain='view' onClick={()=>setReceipt(comparisonRevision!)}>Reopen current comparison</button></p>:comparison.data.result?<Replies comparison={comparison.data.result} selectedCase={selection.selectedCase} mode={selection.mode} onCase={value=>select({case:value})}/>:<p role='status'>Comparison {comparison.data.status}: {comparison.data.reason}</p>}
  </>}
  </>}
- {exists&&!stale&&step!==null&&<ChatTuningExport runId={id} step={step}/>}
+ {exists&&!stale&&step!==null&&(savedAtStop(step)
+  ?<NoStopSaveExport step={step} saved={meta.data?.saved_steps??[]}/>
+  :<ChatTuningExport runId={id} step={step}/>)}
  <p><Link to={chatTuningPath(id)}>Return to this run’s saved step selection</Link> · <Link to='/train/chat-tuning'>Open setup without a run</Link></p>
  </section>;
 }

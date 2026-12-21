@@ -65,25 +65,97 @@ stays reserved.
   a tuned export).
 - Three recorder images are in Docker on the owner's Mac (about 825 MB).
 
-**Designed and reviewed, not built.**
+**The lesson on using a Hub model (lab-5rj.4), merged at 35a04b77.** "Use a model from
+the Hub" at `/hub-model`, five steps: read CLIPSeg's card, read its example code line by
+line, run it on a picture, run it yourself from Terminal, and the kinds of model there
+are. CLIPSeg (`CIDAS/clipseg-rd64-refined`, pinned revision, 604.8 MB, fetched only when
+the person presses) runs on the CPU in a sandboxed child with a 60-second deadline, a
+3.5 GiB memory backstop and a 64 MiB write limit; step 3 runs only on a Mac with Apple
+silicon and the optional `examples/hub_models` environment. SAM 3 is explained and not
+run. Each of the eleven plan tasks was reviewed by a second agent, the last pass by a
+whole-lesson review (a32375ad to e3910b5a); the fixes made by reviews were not themselves
+reviewed again. A new source lock, `hub_models` (identity 4f9a6dfd…), covers the child,
+the example, its environment and the limits; its record is
+`runtime/hub_models/measurement.json`, 26 runs on the owner's Mac on 21 December,
+measured again by a second agent with identical results. Every measured sentence on the
+pages is generated from that record. Found on the way: the container image had not built
+on `main` since 020d9647, because the web build type-checks a test that imports a server
+fixture the Dockerfile did not copy; fixed in a32375ad, and the container test now counts
+test files. Left: at 390 px the long command in step 4 wraps inside `--phrase`; a copied
+model folder reads as "changed" because receipts record inode and modification time; the
+free-memory check is 3.5 GiB where 2 GiB would do (changing it moves the lock); the lab
+cannot make the one-time Terminal install for the person. The owner has not yet read the
+lesson. A builder briefly (about a minute, 21 December) started a lab with a temporary
+data folder on 127.0.0.1:8321 beside the owner's by setting `MODELLAB_PORT`, which the
+lab does not read; the owner's lab and `data/` were not touched, and the owner was told.
 
-- The lesson on using a Hub model (lab-5rj.4): design and plan dated 2026-12-20 on branch
-  `worktree-agent-a59006b5e227b7b41`, reviewed (dba2b3b7). SAM 3 is gated by hand, 3.44 GB
-  and needs transformers 5, so CLIPSeg runs and SAM 3 is explained without running. Task 1
-  of 11 is built (16656c19), not reviewed.
-- A fleet of machines (lab-166): design and first-release plan dated 2026-12-20 on branch
-  `worktree-agent-a2d9c0d112b995c4c`, rewritten in part by its security review (057f908e).
-  Nobody has reviewed the rewrite. Plain HTTP, signed and not encrypted.
+**A fleet of machines (lab-166), in progress on branch `worktree-agent-af77cc0f4b86060d4`,
+not merged.** Tasks 1 to 10 and 12 of 15 are built, each reviewed by a second agent as a
+security review, and merged on that branch (ae5f58d4): the signed protocol, identity and
+key, the machine's routes, receiving data and runs, the client, the machines registry
+and screen, sending a run and following it, and the comparison of a local and a remote
+run. Task 11 (the send and remote-run screens) is built and in review. Tasks 13 (guide
+and measured example), 14 (end-to-end spec) and 15 (whole-feature review) remain; review
+fixes are covered only by task 15. Decisions taken for the owner, each reversible: a lab
+names itself "Model lab" to other labs unless `MODELLAB_LAB_NAME` is set, never the host
+name; private data a machine lost is never sent again without asking; removing a machine
+keeps the copies of its runs. A reviewer briefly ran a test lab on all interfaces on port
+18383 with a temporary data folder; the owner was told. The task 12 review also fixed a
+fault on `main` since 2 December: two local runs were always drawn on separate loss
+charts under a false sentence, because `matchedLossWindows` read `val` where runs record
+`validation`; the fix is on the fleet branch.
 
-**Built, in review, not merged.** Hub rows as documents for new datasets (lab-52o item 2,
-5708c3b8 to 5c3dcb64). The locked `fine_tuning/gpt2_preparation.py` accepts only the old
-split rule, so GPT-2 fine-tuning would refuse every Hub dataset made after the change;
-the merge waits for the owner's answer on that locked file.
+**Saving on Stop in chat tuning (lab-0ha item 2), merged at e468a191.** An owner-approved
+change to locked files. Built (2e10387b to eb8b5058), reviewed (aa6e6703, 0cf68dab),
+measured on CPU and MPS on the owner's Mac on 21 December (705f9455, f89ff622, d65ff4e1)
+and the measurement independently reviewed and accepted (fdc3c9ca, 14b8d53d, cd651ed8):
+every save, restore and loss recomputed from the kept files, the 3 December digests
+reproduced, one AdamW update reproduced bit for bit by hand. Locked files changed:
+`chat_tuning/worker.py`, `tuning/chat_lesson_contract.py` and `tuning/chat_device_probe.py`
+(the new history's digest, and a check that the history carries the stop-and-continue
+evidence; the second goes beyond what the owner approved by name and the owner was told).
+The recipe revision did not change. Identities: `chat_tuning` b5306db3…,
+`chat_tuning_evaluator` 81c4500e…, `chat_tuning_device` ead872fb…, history 44be950a….
+The report and the review are beside the 3 December files in
+`2026-12-03-backlog-continuation/qwen-worker/` (an existing folder; named by hash in the
+history); raw evidence is in the untracked `.evidence/chat-tuning-stop-save-2026-12-21/`
+of the branch's worktree. No new eligibility review was made; the one of 3 December has
+named older device and evaluator code since 7 December. Not yet seen: a device check on
+CPU and MPS with the final history in a deployed lab. The measurement report says every
+child exited 0, which is not true of the MPS comparison's base arm; the review records
+it. Open, both older than this change: the second copy of every save under
+`data/chat-tuning-jobs/`, and the MPS comparison losing its base arm's last case at the
+64 KiB limit on error output (a fix needs a locked change to `chat_process.py`; asked of
+the owner).
 
-**Gates on the Mac, 21 December, at dd1dc859.** Server 6,789 passed and 38 skipped. Web
-3,004 tests, typecheck and build clean. End to end 193 tests: 183 passed and 10 skipped;
-the saved-file limits spec on its own, 1 passed. Examples 610 passed and 9 skipped.
-Every lock unchanged.
+**GitHub, 21 December.** The push of the Hub lesson (ca1a0990) failed on Linux: a Hub
+lesson test that needs Python 3.14 or later for a dataclass run outside a registered
+module (the Mac's gates run 3.15, GitHub 3.13), a durable-agents test that read a run's
+record before its first save, and the saved-file limits spec timing out once. The first
+two were fixed in 2d4a461a, the whole server suite was run under Python 3.13 on the Mac
+(6,983 passed), and the push of 2d4a461a passed all three jobs (run 50770702436). The
+owner's lab was restarted on 2d4a461a from `~/.modellab-owner-lab/2d4a461a736f`.
+
+**MiniLM export set-up.** A separate copy of the pinned Outpost commit and the export
+environment are under `~/.modellab-owner-lab/` (5.6 GB); the start script's four export
+variables point at them and take effect at the next restart. The real rerun for lab-539
+still cannot complete: the repository pins three identities of 2 December that hold
+timings and absolute paths and whose originals are gone; the owner decides whether the
+pins move.
+
+**Built, reviewed, not merged.** Hub rows as documents for new datasets (lab-52o item 2)
+on branch `worktree-agent-a8078bf9732e69b50`, with a knowledge source reading such a
+dataset by grouping rows, the locked `fine_tuning/gpt2_preparation.py` accepting the row
+rule and eight token-wording lines in locked files (e8117531 to 62c46557, review 1869c43e,
+adc5754f). Three locks move (`chat_export`, `gpt2_product`, `gpt2_tuning`), so it waits
+for the real GPT-2 acceptance and the `chat_export` re-confirmation.
+
+**Gates on the Mac, 21 December, at e468a191.** Server 7,032 passed and 44 skipped. Web
+3,229 tests, typecheck and build clean. End to end 205 tests: 194 passed, 10 skipped and
+1 failed with the Mac's load average at 43 (`model-targets.spec.ts`, a 409 logged in the
+console); that spec passed on its own straight after. The saved-file limits spec on its
+own, 1 passed. Examples 629 passed and 9 skipped. Every lock unchanged. (At 35a04b77:
+6,983 and 44; 3,224; 193 passed and 10 skipped; examples 610 and 9.) (At dd1dc859: 6,789 and 38; 3,004; 193.)
 
 **Tickets.** Closed: lab-983, lab-1tt, lab-bnc, lab-ebu, lab-5dj, lab-qxy, lab-ocx.
 lab-6h8 stays open for the Coding laboratory runner, a download's detail, live web and

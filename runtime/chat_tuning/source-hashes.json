@@ -8,6 +8,6 @@
   "examples/standard_tools/chat_tuning/recipe.py": "c7657ddc1475b4fb363c1821c8b9d192ef94804ddb53609c113dc9913a594936",
   "examples/standard_tools/chat_tuning/resources.py": "ed0ce638e21837dd5ac25041a85baf64ab884f9b84eb42d784d064700d531d7e",
   "examples/standard_tools/chat_tuning/targets.py": "2d3a7fba819a3f80af4a79f4f145a2e6f44f561f8d8ebe90f9a8af5dc8c1e778",
-  "examples/standard_tools/chat_tuning/worker.py": "38cfa37187b2c5598a3d6969aaf1d31ad1cac39ed02f6c6b45c93f98254ac23e",
+  "examples/standard_tools/chat_tuning/worker.py": "a99ebd9e7f38695333bf4d0ede5ab7f73addf9d898cf1b80489ed28feddea629",
   "runtime/chat_tuning/policy.json": "fec46308fac217351d632a79672139827bd9bf3fea6293b54ad43e66fc19d71e"
 }
