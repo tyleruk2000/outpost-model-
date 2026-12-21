@@ -150,8 +150,8 @@ export const hubLessonControls = {
   "hubLesson.run.threshold": {
     kind: "setting",
     label: "Threshold",
-    short: "The score a square needs, at or above, to count as part of a phrase's mask: the coloured squares and the table's counts and box.",
-    linkTerms: ["mask"],
+    short: "The score a square needs, at or above, to count as part of a phrase's segmentation mask: the coloured squares and the table's counts and box.",
+    linkTerms: ["segmentation mask"],
     up: "Higher: fewer squares count, so each mask shrinks to where the model's scores are highest; at 0.95 there may be none.",
     down: "Lower: more squares count, so each mask grows; at 0.05 it can cover most of the picture.",
     defaultValue: "0.50",
