@@ -179,12 +179,13 @@ function settingValue(value: unknown): string {
   return shown(JSON.stringify(value) ?? "null", VALUE) ?? "";
 }
 
-function SettingsItem({ item, settings }: { item: LeavingItem | undefined; settings: Record<string, unknown> | null }) {
-  const entries = Object.entries(settings ?? {}).sort(([a], [b]) => a.localeCompare(b));
+function SettingsItem({ item, settings, device }: { item: LeavingItem | undefined; settings: Record<string, unknown> | null; device: string }) {
+  // The device sent is the one chosen below (the server sets it on confirming), not the run's own.
+  const entries = Object.entries({ ...(settings ?? {}), device }).sort(([a], [b]) => a.localeCompare(b));
   return (
     <section className="fleet-send__item" aria-labelledby="fleet-send-settings">
       <h4 id="fleet-send-settings">The run “{shown(item?.name, NAME) ?? "unnamed"}” and every setting ({bytes(item?.bytes)})</h4>
-      <p className="fleet-card__hint">Every setting below leaves as written, the sample prompt among them.</p>
+      <p className="fleet-card__hint">Every setting below leaves as written, the sample prompt among them; the device is the one you choose below.</p>
       <dl className="fleet-send__settings">
         {entries.map(([name, value]) => <div key={name}><dt><code>{shown(name, 64)}</code></dt><dd><code>{settingValue(value)}</code></dd></div>)}
       </dl>
@@ -327,7 +328,7 @@ function SendPreview({ send, onClose, onConfirmed, onLookAgain }: {
         )}
         {needs.dataset && dataset ? <DatasetItem item={dataset} /> : null}
         {needs.tokeniser && tokeniser ? <TokeniserItem item={tokeniser} /> : null}
-        <SettingsItem item={settingsItem} settings={send.settings} />
+        <SettingsItem item={settingsItem} settings={send.settings} device={device} />
         {notSent.length > 0 ? (
           <details className="fleet-details">
             <summary>What stays here</summary>
@@ -353,7 +354,7 @@ function SendPreview({ send, onClose, onConfirmed, onLookAgain }: {
             {control => <label className="choice">
               <input {...control} ref={dataBox} type="checkbox" checked={sendData} aria-labelledby={`${ids}-data ${ids}-data-to`}
                 onChange={event => setSendData(event.target.checked)} />
-              <span id={`${ids}-data`}>Send the data listed above</span> <span id={`${ids}-data-to`}>to {machineName}</span>
+              <span><span id={`${ids}-data`}>Send the data listed above</span> <span id={`${ids}-data-to`}>to {machineName}</span></span>
             </label>}
           </Explained>
         ) : null}
@@ -370,7 +371,7 @@ function SendPreview({ send, onClose, onConfirmed, onLookAgain }: {
               {control => <label className="choice">
                 <input {...control} ref={privateBox} type="checkbox" checked={privateOk} aria-labelledby={`${ids}-private ${ids}-private-to`}
                   onChange={event => setPrivateOk(event.target.checked)} />
-                <span id={`${ids}-private`}>Send this private data</span> <span id={`${ids}-private-to`}>to {machineName} without encryption</span>
+                <span><span id={`${ids}-private`}>Send this private data</span> <span id={`${ids}-private-to`}>to {machineName} without encryption</span></span>
               </label>}
             </Explained>
           </fieldset>

@@ -108,6 +108,18 @@ describe("Send from a run: the consent screen", () => {
     expectEveryControlExplained();
   });
 
+  it("the device listed among the settings is the one chosen, since that is what is sent", async () => {
+    const user = userEvent.setup();
+    lab({ [PREVIEW]: { body: sendView({ settings: { steps: 40, device: "cpu" } }) } });
+    renderWithApp(<SendRun runId={LOCAL_RUN} />);
+    await openPreview(user);
+    const device = () => within(screen.getByRole("heading", { name: /and every setting/ }).closest("section")!).getByText("device").closest("div")!;
+    expect(device()).toHaveTextContent('"auto"');
+    await user.selectOptions(screen.getByRole("combobox", { name: "Device" }), "mps");
+    expect(device()).toHaveTextContent('"mps"');
+    expect(device()).not.toHaveTextContent("cpu");
+  });
+
   it("only the settings leave when the machine holds the data, and it says why", async () => {
     const user = userEvent.setup();
     lab({ [PREVIEW]: { body: sendView({ needs: { dataset: false, tokeniser: false }, leaving: [{ what: "settings", name: `Run ${LOCAL_RUN}`, bytes: 512, private: false }] }) } });
