@@ -611,7 +611,9 @@ class HubAssets:
             job.error = error.message if isinstance(error, LabError) else "The files could not be downloaded and checked."
             if not isinstance(error, LabError):
                 logger.exception("The Hub lesson's %s download failed", kind)
-            if service is not None:
+            # The lab stopping leaves the downloads where they are, as for every download:
+            # Downloads carries them on at the next start, and `rejoin` waits for them again.
+            if service is not None and not self._stop.is_set():
                 for item in job.downloads:
                     try:
                         if service.get(item)["state"] not in ("completed", "cancelled"):
@@ -625,6 +627,42 @@ class HubAssets:
                     service.release(item)
             self._threads.pop(kind, None)
             self._locks[kind].release()
+
+    def rejoin(self) -> None:
+        """At start: wait again for the downloads of a press the lab's stopping cut short.
+
+        For each kind not already published as checked, if every one of its pinned files
+        has a matching entry in Downloads (unfinished, or completed and not yet published),
+        the worker waits for them and publishes them, as after the press. Starts no
+        download and connects to nothing itself; Downloads carries on its own entries, as
+        it does for every download left unfinished. Anything less is left for the next press."""
+        if self._closed:
+            return
+        try:
+            service = self._service()
+        except LabError:
+            return
+        for kind in KINDS:
+            lock = self._locks[kind]
+            if not lock.acquire(blocking=False):
+                continue
+            try:
+                files = _pinned(kind)
+                found = [service.find(None, f.name, f.url, f.bytes, f.sha256) for f in files]
+                if any(item is None for item in found) or _published(self.data_dir, kind) == "ready":
+                    lock.release()
+                    continue
+                job = _Job(tuple(item["id"] for item in found))
+                self._jobs[kind] = job
+                thread = threading.Thread(target=self._finish, args=(kind, job), name=f"hub-lesson-download-{kind}", daemon=True)
+                job.thread = thread
+                self._threads[kind] = thread
+                thread.start()
+            except BaseException:
+                self._jobs.pop(kind, None)
+                if lock.locked():
+                    lock.release()
+                raise
 
     def close(self, timeout: float = 5.0) -> None:
         """Stop waiting (the downloads themselves stay in Downloads) and refuse new presses."""

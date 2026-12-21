@@ -437,6 +437,8 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.chat_assets, app.state.chat_runs = chat_services.open_services(
         data_dir, app.state.worker, app.state.downloads)
     app.state.hub_assets = hub_lesson_assets.HubAssets(data_dir, downloads=lambda: _downloads_or_refusal(app.state))
+    # A Hub lesson download the lab's stopping cut short: wait for it again (starts nothing).
+    app.state.hub_assets.rejoin()
     store.fail_interrupted_builds(data_dir, app.state.downloads)
     # The tasks list keeps up with the progress events of the lab's background work.
     app.state.tasks = tasks.TaskBoard(data_dir, app.state.worker, app.state.recorder, app.state.knowledge, app.state.gpt2_jobs)

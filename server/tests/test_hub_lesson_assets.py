@@ -599,3 +599,77 @@ def test_downloads_stay_on_without_sandbox_exec(lab, monkeypatch):
     monkeypatch.setattr(lab.app.state.hub_assets, "download", lambda kind: started.append(kind) or {"downloads": []})
     assert lab.client.post("/api/hub-lesson/download", json={"acknowledge": True}).status_code == 200
     assert started == ["model"]
+
+
+# ---------------------------------------------------------------- the lab stopping mid-download
+
+
+def test_stopping_the_lab_leaves_the_downloads_to_carry_on_next_time(tmp_path, served):
+    """As every download in the lab: stopping keeps the partial files (Downloads carries
+    them on at the next start), rather than cancelling 604.6 MB half fetched."""
+    data = tmp_path / "data"
+    data.mkdir()
+    downloads = _service(data)
+    hub = assets.HubAssets(data, downloads=lambda: downloads)
+    try:
+        ids = hub.download("model")["downloads"]  # queue not started: all eight wait
+        hub.close()
+        assert not hub.busy()
+        assert [downloads._records[i]["state"] for i in ids] == ["queued"] * 8
+    finally:
+        downloads.close()
+
+
+def test_the_next_start_rejoins_the_downloads_and_publishes_them(tmp_path, served):
+    data = tmp_path / "data"
+    data.mkdir()
+    downloads = _service(data)
+    first = assets.HubAssets(data, downloads=lambda: downloads)
+    second = assets.HubAssets(data, downloads=lambda: downloads)
+    try:
+        ids = first.download("model")["downloads"]
+        first.close()
+        before = len(downloads._records)
+        second.rejoin()
+        # The page says what is happening, and pressing again joins the same downloads.
+        assert assets.files_state(data, "model", second) == "downloading"
+        assert second.progress("model")["downloads"] == ids
+        assert assets.files_state(data, "picture", second) == "absent"  # never pressed
+        assert len(downloads._records) == before
+        downloads.start_scheduler()
+        _finished(second, "model")
+        assert assets.files_state(data, "model", second) == "ready", second.progress("model")
+    finally:
+        second.close()
+        downloads.close()
+
+
+def test_rejoining_starts_nothing_and_connects_nowhere(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir()
+    downloads = _service(data)
+    hub = assets.HubAssets(data, downloads=lambda: downloads)
+    try:
+        hub.rejoin()
+        assert not hub.busy() and downloads._records == {}
+    finally:
+        hub.close()
+        downloads.close()
+
+
+def test_rejoining_without_downloads_is_quiet(tmp_path):
+    def unavailable():
+        raise LabError("downloads_unavailable", "Downloads are not available.", status=503)
+
+    hub = assets.HubAssets(tmp_path, downloads=unavailable)
+    hub.rejoin()
+    assert not hub.busy()
+
+
+def test_the_lab_rejoins_at_start(tmp_path, monkeypatch):
+    from tests.conftest import running_lab
+
+    calls = []
+    monkeypatch.setattr(assets.HubAssets, "rejoin", lambda self: calls.append(self))
+    with running_lab(tmp_path / "data") as lab:
+        assert calls == [lab.app.state.hub_assets]
