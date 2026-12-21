@@ -91,11 +91,24 @@ Hub sources and the three guides that need model files. New: the Outpost search 
 refuses joiners; the 20-second proof limit includes Python and PyTorch start-up; Chat
 redraws per character; focus is lost when a pressed button is disabled.
 
-**For the owner.** Whether `gpt2_preparation.py` may join the locked batch. Whether the
-one-line `chat_ownership` change for the Hub lesson's crash case is wanted. Whether to
-rebuild the MiniLM export set-up. Pressing Verify for the Qwen model after the lab
-restarts. Enrolling the real data folder for saved-file limits. The twelve fleet design
-decisions, above all plain HTTP. Reading the teaching screens.
+**The owner's answers of 21 December.** Hub rows: "Fix both, then merge", so the locked
+`fine_tuning/gpt2_preparation.py` joins the locked batch and a knowledge source is to read
+a row-rule Hub dataset by grouping rows; the branch stays unmerged until both work. The
+Hub lesson's crash guard: "Yes, add it", so the one-line `chat_ownership` change joins the
+locked batch. The MiniLM export set-up: "Separate copy" of the pinned Outpost commit under
+`~/.modellab-owner-lab`, the owner's Outpost folder only read. The fleet: "Yes, signed
+HTTP" for the first release. The locked batch is therefore: the token wording, saving on
+Stop in chat tuning, `gpt2_preparation.py` for the row rule and `chat_ownership` for Hub
+run folders, then one fresh GPT-2 acceptance.
+
+**GitHub and the lab.** The push of 41c5934f passed all three jobs on Linux (run
+50699915735), including the new saved-file limits step. The owner's lab on port 8321 was
+restarted on that commit on 21 December from `~/.modellab-owner-lab/41c5934f8084`, with the
+start script pointing at the kept Qwen3 and MiniLM folders.
+
+**For the owner.** Pressing Verify for the Qwen model in chat tuning (it copies about
+1.5 GB into `data/`). Enrolling the real data folder for saved-file limits. The other
+fleet design decisions listed in its design. Reading the teaching screens.
 
 ## The owner's answers of 19 December 2026, carried out
 
