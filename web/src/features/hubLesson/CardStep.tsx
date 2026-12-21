@@ -211,7 +211,7 @@ function ModelFiles({ status }: { status: HubLessonStatus }) {
     <h3 id="hub-files-title">CLIPSeg’s files</h3>
     {state === "absent" && <>
       <p className="hub-state">Not downloaded</p>
-      <p>{clipseg.files.length} files, {size}, from huggingface.co at revision <code>{shortRevision(clipseg.revision)}</code>, under the licence <Licence facts={clipseg} />. The lab checks each file’s size and <GlossaryTerm term="Checksum (SHA-256)">SHA-256</GlossaryTerm> before it uses it; it downloads <code>model.safetensors</code>, not <code>pytorch_model.bin</code>.</p>
+      <p>{clipseg.files.length} files, {size}, from huggingface.co at revision <code>{shortRevision(clipseg.revision)}</code>, under the licence <Licence facts={clipseg} />. The lab checks each file’s size and <GlossaryTerm term="Checksum (SHA-256)">SHA-256</GlossaryTerm> before it uses it; it downloads <code>model.safetensors</code>, not <code>pytorch_model.bin</code>. CLIPSeg needs no sign-in, so the lab sends no account details with the requests.</p>
       {status.downloads_off ? <TurnedOff size={size} /> : <>
         {!status.sandbox && <NoSandbox />}
         <Explained action="hubLesson.card.download">

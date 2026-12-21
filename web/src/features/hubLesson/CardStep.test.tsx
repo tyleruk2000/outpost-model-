@@ -64,6 +64,8 @@ it("offers the download, with its size and licence, while the files are absent",
   expect(within(files).getByRole("button", { name: "Download CLIPSeg (604.6 MB)" })).toBeEnabled();
   expect(within(files).getByRole("link", { name: "Apache-2.0" })).toHaveAttribute("href", "https://www.apache.org/licenses/LICENSE-2.0");
   expect(files).toHaveTextContent("8 files, 604.6 MB, from huggingface.co at revision 999e0328");
+  // What is not sent, before the person presses Download (the fetcher sends no credentials).
+  expect(files).toHaveTextContent("CLIPSeg needs no sign-in, so the lab sends no account details with the requests.");
   expectEveryControlExplained();
 });
 
