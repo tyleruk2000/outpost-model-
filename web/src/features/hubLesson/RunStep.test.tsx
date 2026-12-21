@@ -588,6 +588,8 @@ describe("the result", () => {
     await user.click(await screen.findByRole("button", { name: "Clear this run" }));
     await waitFor(() => expect(cleared).toBe(true));
     expect(await screen.findByText("No run yet")).toBeInTheDocument();
+    // The button is gone with the run: the focus goes to the panel's heading, not the page's body.
+    expect(screen.getByRole("heading", { name: "The run" })).toHaveFocus();
   });
 
   it("shows the example picture's attribution with the result", async () => {

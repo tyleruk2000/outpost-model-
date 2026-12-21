@@ -382,6 +382,7 @@ export function RunStep({ status }: { status: HubLessonStatus }) {
   const chosenAt = useRef(0);
   const runId = useId();
   const resultId = useId();
+  const resultHeading = useRef<HTMLHeadingElement>(null);
   const { help: startHelp } = useExplained("hubLesson.run.start", "action");
   const { help: stopHelp } = useExplained("hubLesson.run.stop", "action");
 
@@ -459,7 +460,10 @@ export function RunStep({ status }: { status: HubLessonStatus }) {
   const clearButton = run && ended && run.state !== "teardown_unconfirmed"
     ? <Explained action="hubLesson.run.clear">
       {(control) => <button type="button" className="button" {...control} aria-disabled={clear.isPending || undefined}
-        onClick={() => { if (!clear.isPending) clear.mutate(run.id); }}>Clear this run</button>}
+        onClick={() => {
+          // The button goes with the run, so the focus moves to the panel's heading.
+          if (!clear.isPending) clear.mutate(run.id, { onSuccess: () => resultHeading.current?.focus() });
+        }}>Clear this run</button>}
     </Explained>
     : null;
 
@@ -494,7 +498,7 @@ export function RunStep({ status }: { status: HubLessonStatus }) {
     </section>
     <p className="visually-hidden" aria-live="polite" data-testid="run-announcer">{announcement(run)}</p>
     <section className="hub-panel" aria-labelledby={resultId}>
-      <h3 id={resultId}>{finished ? "Result" : "The run"}</h3>
+      <h3 id={resultId} ref={resultHeading} tabIndex={-1}>{finished ? "Result" : "The run"}</h3>
       {latest.isPending && latest.fetchStatus !== "idle" ? <Loading label="Reading the latest run" />
         : latest.isError ? <ErrorState error={latest.error} retry={() => void latest.refetch()} />
         : !run ? <Empty title="No run yet" hint="Choose a picture and phrases, then press Run. The stages, the masks and their numbers appear here." />
