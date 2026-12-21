@@ -442,34 +442,34 @@ test("a private run sent by keyboard to a real machine lab, compared with the sa
     const local = await localRun(request, { name: "Private tides", priv: true, finished: true });
     const unlike = await localRun(request, { name: "Private tides", priv: true, finished: true, learningRate: 0.01,
       dataset: { id: local.dataset, tokeniser: local.tokeniser } });
-    machine = await addMachine(request, "Second lab", machineLab.address, key);
+    machine = await addMachine(request, "Real machine lab", machineLab.address, key);
     await page.setViewportSize({ width: 390, height: 844 });
 
     // The private step, by keyboard. Before the confirmation only hello and have leave.
     let before = machineLab.exchanges().length;
-    await preview(page, local.run, "Second lab");
+    await preview(page, local.run, "Real machine lab");
     await expect(page.getByRole("heading", { name: LEAVING })).toBeFocused({ timeout: 30_000 });
     const privateStep = page.getByRole("group", { name: "Private data" });
     await atBothWidths(page, async () => {
       await expect(privateStep).toBeVisible();
-      await expect(privateStep.getByRole("checkbox", { name: /Send this private data to Second lab without encryption/ })).not.toBeChecked();
+      await expect(privateStep.getByRole("checkbox", { name: /Send this private data to Real machine lab without encryption/ })).not.toBeChecked();
     });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(2_500); // a page that sent anything on its own would have by now
     expect(machineLab.exchanges().slice(before)).toEqual(["POST hello", "POST have"]);
-    await confirm(page, "Second lab", "Send a copy of the data and the run");
-    const progress = page.getByRole("region", { name: "Sending to Second lab" });
-    await expect(progress.locator("strong", { hasText: "Queued on Second lab." })).toBeVisible({ timeout: 90_000 });
+    await confirm(page, "Real machine lab", "Send a copy of the data and the run");
+    const progress = page.getByRole("region", { name: "Sending to Real machine lab" });
+    await expect(progress.locator("strong", { hasText: "Queued on Real machine lab." })).toBeVisible({ timeout: 90_000 });
     const sent = machineLab.exchanges().slice(before);
     expect(sent.filter(line => line.startsWith("PUT datasets/"))).toHaveLength(1);
     expect(sent.filter(line => line === "POST runs")).toHaveLength(1);
     expect((await machineDatasets(machineLab.address)).map(item => item.private)).toEqual([true]);
 
     // Followed to finished on the copy's page.
-    const follow = page.getByRole("link", { name: "Follow the run on Second lab" });
+    const follow = page.getByRole("link", { name: "Follow the run on Real machine lab" });
     await follow.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { level: 1, name: /^Copy of run [0-9a-f]{12} from Second lab$/ })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: /^Copy of run [0-9a-f]{12} from Real machine lab$/ })).toBeVisible();
     await expect(page.getByText("Finished", { exact: true }).first()).toBeVisible({ timeout: 120_000 });
     await expect(page.getByText("step 40 of 40")).toBeVisible();
     const remote = /\/runs\/([0-9a-f]{12})$/.exec(new URL(page.url()).pathname)![1];
@@ -488,7 +488,7 @@ test("a private run sent by keyboard to a real machine lab, compared with the sa
     // Both environments, each as its own lab recorded it.
     const environments = page.getByRole("table").filter({ hasText: "PyTorch" }).first();
     await expect(environments.getByRole("row")).toHaveCount(3);
-    await expect(environments).toContainText("Second lab");
+    await expect(environments).toContainText("Real machine lab");
     // A target loss, typed by keyboard.
     const target = page.getByRole("spinbutton", { name: "Target validation loss" });
     await target.focus();
@@ -517,11 +517,11 @@ test("a private run sent by keyboard to a real machine lab, compared with the sa
     await deleteOnMachine(machineLab.address, "dataset", held.id);
     await page.setViewportSize({ width: 390, height: 844 });
     before = machineLab.exchanges().length;
-    await preview(page, local.run, "Second lab");
+    await preview(page, local.run, "Real machine lab");
     await expect(page.getByRole("heading", { name: LEAVING })).toBeFocused({ timeout: 30_000 });
     await expect(page.getByRole("checkbox", { name: /Send the data listed above/ })).not.toBeChecked();
     await expect(privateStep.getByRole("checkbox")).not.toBeChecked();
-    await confirm(page, "Second lab", "Send a copy of the data and the run");
+    await confirm(page, "Real machine lab", "Send a copy of the data and the run");
     // Leave the page, so nothing follows the send, and take its steps here until the data
     // is on the machine; then the machine loses it again.
     await page.goto("/runs");
@@ -544,7 +544,7 @@ test("a private run sent by keyboard to a real machine lab, compared with the sa
     await page.goto(`/runs/${local.run}`);
     await press(page, "Continue");
     await atBothWidths(page, async () => {
-      await expect(page.locator("main")).toContainText("Second lab no longer holds the private data it was sent. Nothing was sent again: this lab sends private data only when you confirm it.", { timeout: 30_000 });
+      await expect(page.locator("main")).toContainText("Real machine lab no longer holds the private data it was sent. Nothing was sent again: this lab sends private data only when you confirm it.", { timeout: 30_000 });
     });
     await page.waitForTimeout(2_500);
     expect(machineLab.exchanges().slice(before).filter(line => line.startsWith("PUT datasets/"))).toHaveLength(uploads);

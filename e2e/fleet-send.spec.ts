@@ -11,6 +11,8 @@ import { forgetMachinesAt, startMachineLab } from "./fleet-processes.mjs";
 // no page scroll at 390 px, and the page's requests never leave the lab that served it.
 
 test.describe.configure({ timeout: 240_000 });
+// A control that never appears fails the test in good time, so its finally still runs.
+test.use({ actionTimeout: 30_000, navigationTimeout: 60_000 });
 
 const TEXT = Array.from({ length: 40 }, (_, index) => `Line ${index}: the tide turns and the gulls settle.\n`).join("");
 
@@ -131,15 +133,9 @@ test("a run is sent to a real second lab, followed to finished, stopped, forgott
     const second = await send(page, long, 1440, { data: false });
     await expect(page.getByText(/^step [1-9][0-9,]* of 100,000$/)).toBeVisible({ timeout: 60_000 });
 
-    // The machine stops while the page follows: the page says so and keeps the copy.
-    await machine.stop();
-    await expect(page.getByText(/^Not answering\.$/).first()).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole("heading", { name: "Loss" })).toBeVisible();
-    await machine.start();
-    await press(page, "Fetch the latest now");
-    await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible({ timeout: 30_000 });
-
-    // Stop asks first; Escape keeps it running; then it is stopped there.
+    // Stop asks first; Escape keeps it running; then it is stopped there. (Before the
+    // machine is stopped below: a lab shut down mid-run marks it "stopped" if it stops
+    // within STOP_RUN_SECONDS and "interrupted" if not, which depends on the computer's load.)
     await press(page, "Stop");
     await expect(page.getByRole("heading", { name: "Stop this run on Second lab?" })).toBeFocused();
     await page.keyboard.press("Escape");
@@ -148,6 +144,16 @@ test("a run is sent to a real second lab, followed to finished, stopped, forgott
     await press(page, "Stop the run there");
     await expect(page.getByText(/Asked Second lab to stop at .* It answered: /)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText("Stopped", { exact: true }).first()).toBeVisible({ timeout: 60_000 });
+
+    // The machine stops: fetching says so and keeps the copy; started again, it answers.
+    await machine.stop();
+    await press(page, "Fetch the latest now");
+    await expect(page.getByText(/^Not answering\.$/).first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("heading", { name: "Loss" })).toBeVisible();
+    await machine.start();
+    await press(page, "Fetch the latest now");
+    await expect(page.getByText(/^Not answering\.$/)).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByText("Stopped", { exact: true }).first()).toBeVisible();
 
     // Runs lists both copies from this lab's records.
     await page.goto("/runs");
