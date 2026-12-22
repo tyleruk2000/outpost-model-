@@ -11,11 +11,13 @@ import hashlib
 import http.server
 import io
 import json
+import shutil
 import subprocess
 import sys
 import threading
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import pyarrow
@@ -23,7 +25,7 @@ import pyarrow.parquet
 import pytest
 
 from modellab.app import create_app
-from modellab.datasets import builds, hub, hub_rows
+from modellab.datasets import builds, hub, hub_rows, records
 from modellab.datasets import fetch as fetching
 from modellab.datasets.store import create_dataset, load_split, read_dataset
 from modellab.hosts import PAGE_HEADER
@@ -493,8 +495,8 @@ def test_a_build_takes_whole_rows_up_to_max_bytes_and_fetches_no_more_files(lab,
     assert len("\n\n".join(passages).encode()) <= 1000 < len("\n\n".join([*passages, story(len(passages))]).encode())
     assert summary["taken"] == f"first {summary['rows']} rows of 300" and summary["complete"] is False
     assert fetched_files(site) == ["/storage/lab/stories/train/0000.parquet"]  # the rest were not needed
-    # Every passage is in the dataset, split as any text is: the last tenth to validation.
-    assert text_of(lab, made["id"]).replace("|", "") == "\n\n".join(passages)
+    # Every passage is in the dataset, a row a document: whole rows at the end are held back.
+    assert text_of(lab, made["id"]).replace("|", "\n\n") == "\n\n".join(passages)
 
 
 def test_a_build_records_provenance_and_licence(lab, site):
@@ -510,25 +512,243 @@ def test_a_build_records_provenance_and_licence(lab, site):
     assert summary["parquet_files"] == [{"url": f"{site.base}/datasets/lab/stories/resolve/{CONVERSION}/default/validation/0000.parquet",
                                          "bytes": len(_BYTES[("lab/stories", "validation", 0)])}]  # fmt: skip
     kept = sorted(path.name for path in (lab.data_dir / "datasets" / info.id / "sources").iterdir())
-    assert kept == ["1-lab-stories-default-validation.txt"]  # the text taken, not the Parquet file
+    assert kept == ["1-lab-stories-default-validation.jsonl"]  # the rows taken, not the Parquet file
+    lines = (lab.data_dir / "datasets" / info.id / "sources" / kept[0]).read_text(encoding="utf-8").splitlines()
+    assert [json.loads(line) for line in lines] == [f"Valid {i}." for i in range(20)]  # one row a line
+    assert summary["documents"] == 20 and "join" not in summary
 
 
 def test_a_build_takes_files_in_order_until_the_split_ends(lab, site):
     info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text")["id"])
     assert info.sources[0]["taken"] == "all 300 rows"
     assert fetched_files(site) == [f"/storage/lab/stories/train/000{i}.parquet" for i in range(3)]
-    assert text_of(lab, info.id).replace("|", "") == "\n\n".join(story(i) for i in range(300))
+    assert text_of(lab, info.id).replace("|", "\n\n") == "\n\n".join(story(i) for i in range(300))
 
 
-def test_two_columns_make_one_passage_a_row_joined_as_asked(lab, site):
-    info = wait_built(lab, make(lab, id="lab/stories", split="validation", columns=["title", "text"], join="\n---\n")["id"])
-    assert text_of(lab, info.id).replace("|", "") == "\n---\n".join(f"V{i}\nValid {i}." for i in range(20))
+def test_two_columns_make_one_passage_a_row_a_line_each(lab, site):
+    info = wait_built(lab, make(lab, id="lab/stories", split="validation", columns=["title", "text"])["id"])
+    assert text_of(lab, info.id).replace("|", "\n\n") == "\n\n".join(f"V{i}\nValid {i}." for i in range(20))
+
+
+def test_rows_are_documents_and_the_last_rows_are_held_back_whole(lab, site):
+    info = wait_built(lab, make(lab, id="lab/stories", split="validation", columns=["title", "text"])["id"])
+    rows = [f"V{i}\nValid {i}." for i in range(20)]
+    # 240 characters of rows: the last tenth starts at 216, inside row 18 ("V18\nValid 18.",
+    # characters 214 to 227), nearer its start, so rows 18 and 19 are held back whole.
+    assert sum(map(len, rows)) == 240 and records.RowSplit(20, 240).cut == 216
+    assert load_split(lab.data_dir, info.id, "train") == "\n\n".join(rows[:18])
+    assert load_split(lab.data_dir, info.id, "val") == "\n\n".join(rows[18:])
+    assert info.split_rule == records.split_rule(hub_rows=True) and info.split_rule["hub_unit"] == "row"
+    hashes = {name: split["text_sha256"] for name, split in info.splits.items()}
+    assert info.fingerprint == records.fingerprint(hashes, [], info.split_rule)
+    (entry,) = info.files
+    assert entry["stored_documents"] == {"train": 18, "val": 2}
+    assert entry["chars"] == info.train_chars + info.val_chars
+    # Each row is a document in the records: its own document index, starting at 0.
+    folder = lab.data_dir / "datasets" / info.id
+    train_rows = list(records.iter_rows(records.split_files(folder, info.data_files, "train")))
+    assert [row["doc_index"] for row in train_rows] == list(range(18))
+    assert {row["position"] for row in train_rows} == {0} and {row["doc"] for row in train_rows} == {entry["path"]}
+
+
+def test_a_split_of_one_row_trains_on_it_and_holds_back_nothing(lab, site):
+    budget = len(story(0).encode())  # room for the first row only
+    info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text", max_bytes=budget)["id"])
+    assert info.status == "ready", info.error
+    assert (info.sources[0]["rows"], info.sources[0]["documents"]) == (1, 1)
+    assert load_split(lab.data_dir, info.id, "train") == story(0)
+    assert load_split(lab.data_dir, info.id, "val") == ""
+    assert info.files[0]["stored_documents"] == {"train": 1, "val": 1}  # an empty held-back part is still a row
+
+
+def test_a_hub_split_beside_other_sources_keeps_their_rule_and_its_own(lab, site):
+    note = "The mast faces north east.\n\nThe radio sits on the shelf by the door, under the barometer."
+    r = lab.client.post("/api/datasets", json={"name": "mixed", "sources": [
+        {"type": "text", "title": "Field notes", "text": note},
+        {"type": "hub", "config": "default", "id": "lab/stories", "split": "validation", "columns": ["title", "text"]},
+    ]})  # fmt: skip
+    info = wait_built(lab, r.json()["id"])
+    assert info.status == "ready", info.error
+    rows = [f"V{i}\nValid {i}." for i in range(20)]
+    cut = len(note) - int(len(note) * 0.1)  # the note: its last tenth, as ever
+    assert load_split(lab.data_dir, info.id, "train") == "\n\n".join([note[:cut], *rows[:18]])
+    assert load_split(lab.data_dir, info.id, "val") == "\n\n".join([note[cut:], *rows[18:]])
+    assert info.split_rule["hub_unit"] == "row" and "stored_documents" not in info.files[0]
+
+
+def test_an_export_of_a_row_split_dataset_imports_with_the_same_rows(lab, site, tmp_path):
+    r = lab.client.post("/api/datasets", json={"name": "mixed", "sources": [
+        {"type": "text", "title": "Field notes", "text": "The mast faces north east.\n\nThe radio sits by the door."},
+        {"type": "hub", "config": "default", "id": "lab/stories", "split": "validation", "columns": ["title", "text"]},
+    ]})  # fmt: skip
+    made = wait_built(lab, r.json()["id"])
+    folder = tmp_path / "exported"
+    exported = lab.client.post(f"/api/datasets/{made.id}/export", json={"folder": str(folder)})
+    assert exported.status_code == 200, exported.text
+    assert json.loads((folder / "model-lab-export.json").read_text())["stored_split_rows"] is True
+    again = lab.client.post("/api/datasets", json={"name": "again", "sources": [{"type": "folder", "path": str(folder)}]})
+    restored = wait_built(lab, again.json()["id"])
+    assert restored.status == "ready", restored.error
+    for short in records.FILE_SPLITS:
+        before = records.iter_rows(records.split_files(lab.data_dir / "datasets" / made.id, made.data_files, short))
+        after = records.iter_rows(records.split_files(lab.data_dir / "datasets" / restored.id, restored.data_files, short))
+        assert [{k: row[k] for k in ("text", "doc", "doc_index", "position")} for row in after] == [
+            {k: row[k] for k in ("text", "doc", "doc_index", "position")} for row in before]
+    assert restored.splits == made.splits and restored.split_rule["stored_split_rows"] is True
+
+
+def _knowledge(lab, dataset_id):
+    from modellab.knowledge.source import read_snapshot
+    from modellab.knowledge.types import PreviewRequest
+
+    return read_snapshot(lab.data_dir, PreviewRequest(dataset_id=dataset_id), check_stop=lambda: None)
+
+
+def _groups_follow_the_split(lab, info, snapshot, entry_rows):
+    """Each grouped record is its rows exactly as the split holds them, in order, with no row
+    missed, none twice, and none crossing from the training rows into the held-back rows."""
+    grouped = [record for record in snapshot.records if record.origin == "hub_rows"]
+    k = snapshot.row_groups.rows_per_record
+    train_rows = info.files[-1]["stored_documents"]["train"]
+    numbered = []
+    for record in grouped:
+        first, count = record.rows.first, record.rows.count
+        assert count <= k and record.document == info.files[-1]["path"]
+        rows = entry_rows[first - 1:first - 1 + count]
+        assert record.text == "\n\n".join(rows)
+        assert (first > train_rows) == (record.split == "val")
+        assert first + count - 1 <= train_rows or first > train_rows
+        numbered.extend(range(first, first + count))
+    assert numbered == list(range(1, len(entry_rows) + 1))
+    assert len({record.id for record in snapshot.records}) == len(snapshot.records)
+
+
+def test_a_knowledge_source_reads_a_split_of_few_rows_a_row_a_record(lab, site):
+    info = wait_built(lab, make(lab, id="lab/stories", split="validation", columns=["title", "text"])["id"])
+    snapshot = _knowledge(lab, info.id)
+    rows = [f"V{i}\nValid {i}." for i in range(20)]
+    assert [record.text for record in snapshot.records] == rows
+    assert snapshot.row_groups.model_dump() == {"rule": "consecutive_rows", "rows_per_record": 1}
+    assert [(record.rows.first, record.rows.count) for record in snapshot.records] == [(i, 1) for i in range(1, 21)]
+    _groups_follow_the_split(lab, info, snapshot, rows)
+
+
+def test_a_knowledge_source_reads_a_split_of_many_rows_in_row_groups(lab, site):
+    # 300 rows were 300 documents, more than the 128 records a knowledge source reads
+    # (knowledge/limits.py). 270 rows train and 30 are held back; two rows a record would
+    # make 135 + 15, three make 90 + 10, so three rows go in each record.
+    info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text")["id"])
+    assert info.files[0]["stored_documents"] == {"train": 270, "val": 30}
+    r = lab.client.post("/api/knowledge/preview", json={"dataset_id": info.id, "recipe": {"size": 600, "overlap": 80}})
+    assert r.status_code == 200, r.text
+    evidence = r.json()
+    assert evidence["row_groups"] == {"rule": "consecutive_rows", "rows_per_record": 3}
+    assert len(evidence["records"]) == 100
+    assert evidence["records"][0]["rows"] == {"first": 1, "count": 3}
+    assert evidence["records"][90]["rows"] == {"first": 271, "count": 3} and evidence["records"][90]["split"] == "val"
+    snapshot = _knowledge(lab, info.id)
+    _groups_follow_the_split(lab, info, snapshot, [story(i) for i in range(300)])
+    # The blank lines inside a record are its text; those between records are not.
+    totals = snapshot.totals
+    assert totals.separator_characters == 2 * (90 - 1) + 2 * (10 - 1)
+    assert sum(record.characters for record in snapshot.records) + totals.separator_characters == totals.characters
+    # A chunk can cross a row boundary inside a record, keeping the blank line.
+    assert any("\n\n" in chunk.text for chunk in snapshot.chunks)
+
+
+def test_beside_other_documents_only_the_hub_rows_are_grouped(lab, site):
+    # The validation split's 20 rows beside a note: 18 train, 2 held back.
+    note = "The mast faces north east.\n\nThe radio sits on the shelf by the door, under the barometer."
+    r = lab.client.post("/api/datasets", json={"name": "mixed", "sources": [
+        {"type": "text", "title": "Field notes", "text": note},
+        {"type": "hub", "config": "default", "id": "lab/stories", "split": "validation", "columns": ["title", "text"]},
+    ]})  # fmt: skip
+    info = wait_built(lab, r.json()["id"])
+    snapshot = _knowledge(lab, info.id)
+    # Few enough rows for one a record: the note keeps its two records as any document does.
+    notes = [record for record in snapshot.records if record.origin == "prepared_document"]
+    assert [(record.split, record.document, record.rows) for record in notes] == [
+        ("train", "Field notes", None), ("val", "Field notes", None)]
+    _groups_follow_the_split(lab, info, snapshot, [f"V{i}\nValid {i}." for i in range(20)])
+
+
+def test_a_one_row_split_holds_back_a_record_of_no_rows(lab, site):
+    budget = len(story(0).encode())
+    info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text", max_bytes=budget)["id"])
+    snapshot = _knowledge(lab, info.id)
+    assert [(record.split, record.text, record.rows.first, record.rows.count) for record in snapshot.records] == [
+        ("train", story(0), 1, 1), ("val", "", 2, 0)]
+
+
+def test_a_grouped_snapshot_is_saved_and_reopened_as_it_was_previewed(lab, site):
+    from test_knowledge_jobs import finish
+
+    info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text")["id"])
+    shown = lab.client.post("/api/knowledge/preview", json={"dataset_id": info.id}).json()
+    r = lab.client.post("/api/knowledge/prepare", json={"dataset_id": info.id, "recipe": shown["recipe"],
+                                                        "expected_digest": shown["digest"]})
+    assert r.status_code == 202, r.text
+    job = finish(lab, r.json()["id"])
+    assert job["state"] == "complete", job
+    assert lab.client.get(f"/api/knowledge/snapshots/{job['result_id']}").json() == shown
+
+
+@pytest.mark.parametrize("damage", ["more_rows", "fewer_rows", "not_hub"])
+def test_a_grouped_source_whose_row_counts_do_not_match_its_records_is_not_read(lab, site, damage):
+    info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text")["id"])
+    manifest = lab.data_dir / "datasets" / info.id / "info.json"
+    saved = json.loads(manifest.read_text())
+    if damage == "not_hub":
+        saved["sources"][0]["type"] = "folder"  # read a document a record: 300 are too many
+    else:
+        saved["files"][0]["stored_documents"]["train"] += 1 if damage == "more_rows" else -1
+    manifest.write_text(json.dumps(saved))
+    r = lab.client.post("/api/knowledge/preview", json={"dataset_id": info.id})
+    expected = ("knowledge_record_limit", 413) if damage == "not_hub" else ("knowledge_source_unavailable", 409)
+    assert (r.json()["error"]["code"], r.status_code) == expected, r.text
+
+
+def test_a_dataset_without_a_hub_split_records_the_rule_it_always_did(lab):
+    r = lab.client.post("/api/datasets", json={"name": "notes", "sources": [{"type": "text", "title": "n", "text": "x" * 200}]})
+    info = wait_built(lab, r.json()["id"])
+    assert info.split_rule == records.SPLIT_RULE and "hub_unit" not in info.split_rule
+
+
+def test_cleaning_works_a_row_at_a_time_and_drops_rows_it_empties(lab, site):
+    r = lab.client.post("/api/datasets", json={"name": "clean", "cleaning": [{"name": "min_length", "min_chars": 9}], "sources": [
+        {"type": "hub", "config": "default", "id": "lab/stories", "split": "validation", "column": "text"},
+    ]})  # fmt: skip
+    info = wait_built(lab, r.json()["id"])
+    assert info.status == "ready", info.error
+    kept = [f"Valid {i}." for i in range(10, 20)]  # "Valid 0." to "Valid 9." are 8 characters
+    assert info.files[0]["stored_documents"] == {"train": 9, "val": 1}
+    assert load_split(lab.data_dir, info.id, "train") + "\n\n" + load_split(lab.data_dir, info.id, "val") == "\n\n".join(kept)
+    assert not list((lab.data_dir / "datasets" / info.id).rglob(".hub-rows-*"))  # the cleaned copy is removed
+
+
+def test_a_failed_request_with_an_old_separator_says_why_it_cannot_be_retried(lab, site):
+    info = wait_built(lab, make(lab, id="lab/gated", split="train", column="text")["id"])
+    assert info.status == "failed"
+    kept = lab.data_dir / "datasets" / info.id / builds.REQUEST_FILE
+    request = json.loads(kept.read_text(encoding="utf-8"))
+    request["sources"][0]["join"] = " "  # as the "Between rows" choice could write it before
+    kept.write_text(json.dumps(request), encoding="utf-8")
+    r = lab.client.post(f"/api/datasets/{info.id}/retry")
+    assert r.status_code == 409 and "document of its own" in r.json()["error"]["message"]
+
+
+def test_a_separator_other_than_a_blank_line_is_refused(lab, site):
+    r = lab.client.post("/api/datasets", json={"name": "hub", "sources": [
+        {"type": "hub", "config": "default", "id": "lab/stories", "split": "validation", "column": "text", "join": " "},
+    ]})  # fmt: skip
+    assert r.status_code == 422 and "a document of its own" in r.text
+    assert fetched_files(site) == []
 
 
 def test_conversations_and_lists_of_texts_are_flattened(lab, site):
     info = wait_built(lab, make(lab, id="lab/chat", split="train", columns=["messages", "tags"])["id"])
     assert info.status == "ready", info.error
-    assert text_of(lab, info.id).replace("|", "").startswith("user: Hi 0\nassistant: Hello 0\na\nb\n\nuser: Hi 1")
+    assert text_of(lab, info.id).replace("|", "\n\n").startswith("user: Hi 0\nassistant: Hello 0\na\nb\n\nuser: Hi 1")
 
 
 @pytest.mark.parametrize(
@@ -564,7 +784,7 @@ def test_a_cut_in_the_second_file_takes_the_first_whole(lab, site):
     assert (summary["rows"], summary["taken"], summary["bytes"]) == (150, "first 150 rows of 300", budget)
     assert summary["note"] == f"Stopped at the limit of {budget:,} bytes of text."
     assert fetched_files(site) == ["/storage/lab/stories/train/0000.parquet", "/storage/lab/stories/train/0001.parquet"]
-    assert text_of(lab, info.id).replace("|", "") == "\n\n".join(story(i) for i in range(150))
+    assert text_of(lab, info.id).replace("|", "\n\n") == "\n\n".join(story(i) for i in range(150))
 
 
 def test_a_split_that_could_fetch_more_than_50_mb_is_refused_unconfirmed_fetching_nothing(lab, site):
@@ -823,7 +1043,7 @@ def test_a_split_with_files_over_the_limit_is_downloaded_once_confirmed(lab, sit
     site.requests.clear()
     info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text", confirmed_bytes=sum(sizes))["id"])
     assert info.status == "ready", info.error
-    assert text_of(lab, info.id).replace("|", "") == "\n\n".join(story(i) for i in range(300))
+    assert text_of(lab, info.id).replace("|", "\n\n") == "\n\n".join(story(i) for i in range(300))
     # The checksums come from the Hub's file tree at the conversion's commit, one request.
     assert [path for path in site.requests if "/tree/" in path] == [f"/api/datasets/lab/stories/tree/{CONVERSION}/default/train"]
     downloads = downloads_api.for_dataset(info.id)
@@ -1142,3 +1362,80 @@ def test_managed_file_checksums_match_the_fetched_commit_and_path(lab, site, dow
     finally:
         if read_dataset(lab.data_dir, made["id"]).status == "building":
             lab.client.post(f"/api/datasets/{made['id']}/cancel")
+
+
+def test_the_committed_row_rule_dataset_reads_three_rows_a_record(lab):
+    # `fixtures/hub_row_groups_dataset/` is the 300-row `lab/stories` train split, made by
+    # this file's fixture Hub on 21 December 2026; the knowledge screen's browser test
+    # (e2e/knowledge-hub-rows.spec.ts) reads it.
+    fixture = Path(__file__).parent / "fixtures" / "hub_row_groups_dataset"
+    manifest = json.loads((fixture / "info.json").read_text(encoding="utf-8"))
+    shutil.copytree(fixture, lab.data_dir / "datasets" / manifest["id"])
+    snapshot = _knowledge(lab, manifest["id"])
+    assert snapshot.row_groups.rows_per_record == 3 and len(snapshot.records) == 100
+    assert [(record.split, record.rows.first, record.rows.count) for record in snapshot.records[89:91]] == [
+        ("train", 268, 3), ("val", 271, 3)]
+
+
+def test_an_import_of_a_row_rule_export_of_many_rows_is_refused_saying_why(lab, site, tmp_path):
+    # An import keeps a document for each row and is not grouped (docs/knowledge-base-lab.md,
+    # "A Hub split's rows in a knowledge source"): the refusal says so, and what reads them in groups.
+    made = wait_built(lab, make(lab, id="lab/stories", split="train", column="text")["id"])
+    folder = tmp_path / "exported"
+    assert lab.client.post(f"/api/datasets/{made.id}/export", json={"folder": str(folder)}).status_code == 200
+    again = lab.client.post("/api/datasets", json={"name": "again", "sources": [{"type": "folder", "path": str(folder)}]})
+    restored = wait_built(lab, again.json()["id"])
+    assert restored.status == "ready", restored.error
+    # The import keeps the rows as the export held them, under the rule for kept rows (no `hub_unit`).
+    assert "hub_unit" not in restored.split_rule and "imported_from" in restored.sources[0]
+    r = lab.client.post("/api/knowledge/preview", json={"dataset_id": restored.id})
+    assert r.status_code == 413, r.text
+    error = r.json()["error"]
+    assert error["code"] == "knowledge_record_limit"
+    assert error["message"] == (
+        "This dataset holds more than 128 documents, the most a knowledge source reads: it was imported from an "
+        "export, and the import keeps each row taken from a Hugging Face Hub split as a document of its own.")
+    assert error["hint"] == ("Only a dataset made from the Hub split itself is read in groups of rows. Make the dataset "
+                             "from the Hub again, or import an export of fewer rows.")
+
+
+def test_two_hub_splits_of_very_different_sizes_beside_a_note_are_grouped_alike_and_apart(lab, site):
+    # 300 rows (270 + 30) and 20 rows (18 + 2) beside a note (two records): two rows a record
+    # would be 135 + 15 + 9 + 1 + 2 = 162 records, three are 90 + 10 + 6 + 1 + 2 = 109.
+    r = lab.client.post("/api/datasets", json={"name": "two splits", "sources": [
+        {"type": "hub", "config": "default", "id": "lab/stories", "split": "train", "columns": ["text"]},
+        {"type": "text", "title": "Field notes", "text": "The mast faces north east.\n\nThe radio sits on the shelf."},
+        {"type": "hub", "config": "default", "id": "lab/stories", "split": "validation", "columns": ["title", "text"]},
+    ]})  # fmt: skip
+    info = wait_built(lab, r.json()["id"])
+    assert info.status == "ready", info.error
+    snapshot = _knowledge(lab, info.id)
+    assert snapshot.row_groups.rows_per_record == 3 and len(snapshot.records) == 109
+    by_split = {"lab/stories (default, train)": [story(i) for i in range(300)],
+                "lab/stories (default, validation)": [f"V{i}\nValid {i}." for i in range(20)]}
+    for label, rows in by_split.items():
+        entry = next(item for item in info.files if item["path"] == label)
+        grouped = [record for record in snapshot.records if record.document == label]
+        assert all(record.origin == "hub_rows" for record in grouped)
+        numbered = []
+        for record in grouped:
+            first, count = record.rows.first, record.rows.count
+            assert 1 <= count <= 3 and record.text == "\n\n".join(rows[first - 1:first - 1 + count])
+            assert (record.split == "val") == (first > entry["stored_documents"]["train"])
+            assert first + count - 1 <= entry["stored_documents"]["train"] or first > entry["stored_documents"]["train"]
+            numbered.extend(range(first, first + count))
+        assert numbered == list(range(1, len(rows) + 1))
+    assert [record.split for record in snapshot.records if record.document == "Field notes"] == ["train", "val"]
+    assert sum(record.characters for record in snapshot.records) + snapshot.totals.separator_characters == snapshot.totals.characters
+
+
+def test_grouped_rows_are_numbered_among_the_rows_the_dataset_kept(lab, site):
+    # Cleaning drops the ten shortest rows ("V0\nValid 0." to "V9\nValid 9.", 11 characters):
+    # the first row kept, the Hub's eleventh, is row 1 of the dataset and of its record.
+    r = lab.client.post("/api/datasets", json={"name": "cleaned", "cleaning": [{"name": "min_length", "min_chars": 12}],
+                                               "sources": [{"type": "hub", "config": "default", "id": "lab/stories",
+                                                            "split": "validation", "columns": ["title", "text"]}]})
+    info = wait_built(lab, r.json()["id"])
+    assert info.status == "ready", info.error
+    snapshot = _knowledge(lab, info.id)
+    assert [(record.rows.first, record.text) for record in snapshot.records[:2]] == [(1, "V10\nValid 10."), (2, "V11\nValid 11.")]

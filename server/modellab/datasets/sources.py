@@ -193,10 +193,14 @@ def check_hub_name(name: str, what: str = "name") -> str:
 
 class HubSource(_Source):
     """Rows of one split of a dataset on the Hugging Face Hub (`hub.py`): the chosen text
-    column, or columns, of each row, one passage a row, joined by `join`, up to
-    `max_bytes` of text (whole rows only; at most the per-dataset cap,
-    `max_dataset_bytes`). Parquet files over 50 MB are downloaded, once the person
-    has confirmed `confirmed_bytes`: at least the total of those files."""
+    column, or columns, of each row, each row a document of its own, up to `max_bytes`
+    of text (whole rows only, counting a blank line between rows; at most the
+    per-dataset cap, `max_dataset_bytes`). Parquet files over 50 MB are downloaded, once
+    the person has confirmed `confirmed_bytes`: at least the total of those files.
+
+    `join` is kept so that a request written before rows became documents still reads,
+    but only its default, a blank line, is accepted: documents are always joined by one
+    (`records.SEPARATOR`), so any other separator could not be what the dataset holds."""
 
     download_location_id: str | None = Field(default=None, pattern=r"^(local|[a-f0-9]{32})$")
     type: Literal["hub"]
@@ -215,6 +219,14 @@ class HubSource(_Source):
         cap = max_dataset_bytes()
         if value > cap:
             raise ValueError(f"max_bytes may be at most {cap:,} (MODELLAB_MAX_DATASET_BYTES), the most a dataset may take")
+        return value
+
+    @field_validator("join")
+    @classmethod
+    def _a_blank_line(cls, value: str) -> str:
+        if value != "\n\n":
+            raise ValueError("join may only be a blank line: each row of a Hub split is a document of its own, "
+                             "and documents are always separated by a blank line")
         return value
 
     @field_validator("id")

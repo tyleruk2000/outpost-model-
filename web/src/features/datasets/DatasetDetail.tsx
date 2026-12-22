@@ -63,7 +63,7 @@ function SplitEvidence({ train, val, worked }: { train: number; val: number; wor
  */
 export function splitArithmetic(dataset: DatasetInfo): { total: number; held: number; fraction: number } | null {
   const fraction = dataset.split_rule?.validation_fraction;
-  if (!fraction || dataset.split_rule?.stored_split_rows || dataset.processor === "spark" || dataset.converted) return null;
+  if (!fraction || dataset.split_rule?.stored_split_rows || dataset.split_rule?.hub_unit || dataset.processor === "spark" || dataset.converted) return null;
   if (importedSplitHistory(dataset) !== null || dataset.files.length !== 1) return null;
   const total = dataset.files[0]!.chars;
   const held = Math.floor(total * fraction);

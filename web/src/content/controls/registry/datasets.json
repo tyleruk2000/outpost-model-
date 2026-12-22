@@ -1219,7 +1219,7 @@
   "datasets.hub.text_limit": {
    "kind": "setting",
    "label": "Text limit (bytes)",
-   "short": "The most text to take from the split: whole rows are taken in file order until the next row would pass this many bytes of text.",
+   "short": "The most text to take from the split: whole rows are taken in file order until the next row would pass this many bytes of text, counting the blank line between rows.",
    "up": "More rows are taken, so a larger dataset; above 50 MB a download permission is needed, and the whole split's files may be fetched.",
    "down": "Fewer rows, from the start of the split only, so the text may not represent the rest of it. If even the first row is larger than the limit, nothing is taken and the build fails.",
    "defaultValue": "50,000,000 bytes, or the dataset cap if smaller",
@@ -1229,54 +1229,6 @@
    "noTermReason": "The lab's own byte budget; it has no wider name.",
    "notMeasured": "No experiment in the repository measures this setting.",
    "source": "web/src/features/datasets/HubChoice.tsx; server/modellab/datasets/hub.py gather"
-  },
-  "datasets.hub.join": {
-   "kind": "setting",
-   "label": "Between rows",
-   "short": "What is put between one row's text and the next: it becomes part of the text the model trains on, and decides where passages end for the cleaning steps.",
-   "choices": [
-    [
-     "Blank line",
-     "Each row ends a passage, so cleaning judges rows one by one."
-    ],
-    [
-     "New line",
-     "Rows run together into one passage until a blank line, so duplicate and length steps judge several rows at once."
-    ],
-    [
-     "Space",
-     "Rows run together on one line, as above."
-    ],
-    [
-     "Custom separator",
-     "The characters you type, up to 100."
-    ]
-   ],
-   "defaultValue": "Blank line",
-   "defaultWhy": "It is the server's default (HubSource.join in server/modellab/datasets/sources.py); the code records no reason.",
-   "range": "Any of the four; a custom separator may be empty or up to 100 characters, and the server refuses longer.",
-   "term": null,
-   "noTermReason": "A separator; it has no wider setting name.",
-   "notMeasured": "A choice, not an amount; no experiment measures it.",
-   "source": "server/modellab/datasets/hub.py gather; server/modellab/datasets/records.py passages"
-  },
-  "datasets.hub.separator": {
-   "kind": "setting",
-   "label": "Row separator (up to 100 characters)",
-   "short": "The exact characters put between rows when Between rows is Custom separator; they are trained on like any other text.",
-   "choices": [
-    [
-     "Any characters",
-     "Inserted between every pair of rows. Without a blank line in it, rows run together into the same passage."
-    ]
-   ],
-   "defaultValue": "Empty",
-   "defaultWhy": "The code records no reason for this default.",
-   "range": "Up to 100 characters; the form stops there and the server refuses longer. Empty joins rows with nothing between them.",
-   "term": null,
-   "noTermReason": "A separator; it has no wider setting name.",
-   "notMeasured": "A choice, not an amount; no experiment measures it.",
-   "source": "server/modellab/datasets/sources.py HubSource"
   },
   "datasets.hub.download_limit": {
    "kind": "setting",

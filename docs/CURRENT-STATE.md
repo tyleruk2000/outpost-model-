@@ -515,42 +515,29 @@ review (records in the ledger):
   on a phone the run page's loss chart starts at about 778 px of 844; at 1440 x 900 the
   selected step's links, Open model diagram among them, come before the loss chart, at
   about 570 px (`e2e/first-screen.spec.ts`).
-- **Local GPT-2 fine-tuning: accepted against `672f2ad3…` and independently reviewed (confirmed with limits); not activated.**
-  The acceptance run of 7 December 2026 (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-07-recipe-v2.md`,
-  SHA-256 `55298f29a0e3473e103d3b13656f18c6207af870ba8b26977b4350f89d9c5eef` with the
-  review's appended correction; evidence in the git-ignored
-  `.evidence/gpt2-acceptance-2026-12-07/`) passed every stage for this identity:
-  recipe v2 (the adapter's gradient clipped to norm 1.0 before each AdamW step, a
-  constant learning rate), the segment probe guard, finishing an interrupted save, the
-  memory, disk and time refusals, an older copy and the deletion refusals. Not shown
-  live: the probe guard refusing an unconfirmed child, the comparison's refusal reasons,
-  a memory stop and a queued changed preparation (unit tests only). Its independent
-  review (`reacceptance-2026-12-07-recipe-v2-independent-review.md`, SHA-256
-  `417b2a4c931aaf1b2cbb6f9836c4d12da34b04c51f8235ddb1197ee6436e7392`, 7 December)
-  recomputed the updates, losses and identity from the saved states and confirmed it with
-  limits. GPT-2 training stays off until the owner activates it with these two hashes
-  ([fine-tune your model](fine-tune-your-model.md)). Background: the batch of
-  owner-approved changes to source-locked files merged on 7 December 2026
-  (`finish/locked`) changed the GPT-2 product's source identity from `442880c1…` to
-  `672f2ad3948f6c3b457c5858decc25ffe0a64b274a381a22e73cd35172210346` (`digest` of
-  `runtime/gpt2_product/source-hashes.json`, as the runtime computes it). The older
-  acceptance and re-acceptance records in `docs/superpowers/handoff/2026-12-03-local-gpt2/`
-  describe older identities, and so does the `gpt2_tuning` proof (that lock moved from
-  `b333b3a3…` to `ffeada1e…`); they cannot be cited for activation. Copies of GPT-2
-  made by the older code no longer open: the fine-tune page says so and offers **Delete
-  this older copy**, and Storage lists them under Other saved records.
-- **Chat lesson identities.** The same batch changed the chat lesson's device check
-  (`chat_tuning_device`, `1d07b188…` to `610979a8…`) and evaluator
-  (`chat_tuning_evaluator`, `10fbb229…` to `e513fcba…`) and added `chat_notes` and
-  `chat_export` locks. The chat lesson's training code (`chat_tuning`, `63b4b7c3…`) did
-  not change, so its numerical history (`runtime/chat_tuning/numerical-history.json`)
-  still applies; on 6 December the lesson re-ran on this Mac with losses and frozen digest
-  identical to the recorded ones. Stale: the device and evaluator checks recorded in
-  `docs/superpowers/handoff/2026-12-03-chat-tuning/` (the eligibility review's guarded
-  negative cases and boundary probe) name the old device and evaluator code; chat lesson
-  admissions already saved in a data folder name the old device-check identity; and
-  export receipts written by the Terminal commands before 7 December name the old export
-  code.
+- **Local GPT-2 fine-tuning remains off.** The 22 December 2026 run at a7f710da
+  exercised GPT-2 product source
+  `8d1176b40f31cd4924d9db96164564dc509ebc9d49ae511e61b94e704f9ffb45`.
+  The [acceptance report](superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-22.md)
+  has SHA-256 `17d02255d3a2bfe372d4475ffb4dc00b136a3ed1c43dc94ff79a48fd49c31c7c`.
+  The [independent review](superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-22-independent-review.md)
+  has SHA-256 `d8c457990b4fa1bbd322fbf681b1329f609b65535b49e6cd2b6bfa1a663875dd`.
+  The full-size control replayed all 40 updates. A dataset combining a Hub
+  split and ten notes trained for three updates. A single split counted as
+  one complete document and was refused. A staged Hub job without a confirmed
+  exit blocked preparation. See the review for limits and
+  [fine-tune your model](fine-tune-your-model.md) for the owner's activation
+  steps. A copy admitted by older code can be deleted after a preview on
+  Fine-tune or Storage and the original model admitted again.
+- **Other source identities on 22 December.** The GPT-2 tuning lock is now
+  `2ea3d4fd7fa1b89af742036ab100f7dc2110a16aa03671862a41ee089efee338`.
+  Earlier immutable proofs still name earlier code. The chat export lock is
+  `6c6ef72e44c8cb6213581e09669ee03c948d405007683d8e8f4f8bed0a0f6367`.
+  The real own-example Qwen test trained 12 updates and checked both GGUF
+  files against the rebuilt llama.cpp reader. It did not import into Ollama.
+  Earlier export receipts name older code. The device and evaluator eligibility
+  checks under `docs/superpowers/handoff/2026-12-03-chat-tuning/` also name
+  older code. The 21 December numerical review did not replace them.
 - **Saving on Stop in the chat lesson** (built on 21 December 2026, an owner-approved
   change to locked files). A run stopped between the scheduled saves (after update 2, 3,
   5, 6, 7, 9, 10 or 11) saves the step it reached, complete and checked or not at all,

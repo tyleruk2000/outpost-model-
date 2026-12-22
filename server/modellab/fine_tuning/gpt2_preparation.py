@@ -83,7 +83,9 @@ def _cleaning_steps(funnel):
 
 
 def _metadata(info):
-    if (info.format_version != 2 or info.split_rule != records.SPLIT_RULE
+    # The row rule: each Hub split is one entry whose rows are documents (records.RowSplit).
+    rows=info.split_rule==records.split_rule(hub_rows=True)
+    if (info.format_version != 2 or (info.split_rule != records.SPLIT_RULE and not rows)
             or not 1 <= len(info.files) <= MAX_DOCUMENTS or not info.sources):
         raise _refuse()
     hashes={name:info.splits[name]['text_sha256'] for name in records.FILE_SPLITS.values()}
@@ -91,10 +93,15 @@ def _metadata(info):
     # Historical exports can number documents/sources independently in each
     # split. Their aggregate file records cannot prove a cross-split identity.
     for entry in info.files:
+        source=info.sources[entry['source']] if type(entry.get('source')) is int and 0<=entry['source']<len(info.sources) else None
+        hub=rows and isinstance(source,dict) and source.get('type')=='hub'
         if (type(entry.get('chars')) is not int or not 0 <= entry['chars'] <= MAX_DOCUMENT_BYTES
                 or type(entry.get('source')) is not int or not 0 <= entry['source'] < len(info.sources)
                 or not isinstance(entry.get('path'),str)
-                or any(k in entry for k in ('stored_documents','source_chars','stored_rows'))):
+                or any(k in entry for k in (('stored_rows',) if hub else ('stored_documents','source_chars','stored_rows')))
+                or hub and (entry.get('source_chars')!={str(entry['source']):entry['chars']}
+                            or not isinstance(entry.get('stored_documents'),dict) or set(entry['stored_documents'])!=set(records.FILE_SPLITS)
+                            or any(type(n) is not int or n<1 for n in entry['stored_documents'].values()))):
             raise _refuse()
     if (not isinstance(info.data_files,list) or not 2 <= len(info.data_files) <= 512
             or sum(e['bytes'] for e in info.data_files) > MAX_SHARD_BYTES
@@ -188,8 +195,12 @@ def stage_documents(data_dir,dataset_id,expected_revision,consent,check_stop):
 
 def _read_documents(manifest,out,progress,*,directory,info,stamps):
     """Runs only in the existing limited dataset child, never parent Parquet."""
+    from bisect import bisect_right
+    from itertools import accumulate
     from modellab.datasets import export_read
     entries=info['files']
+    # Each split's documents, entry by entry: one, or a Hub entry's rows (_metadata checked).
+    starts={s:list(accumulate((e.get('stored_documents',{}).get(s,1) for e in entries),initial=0)) for s in records.FILE_SPLITS}
     texts=[{'train':[],'val':[]} for _ in entries]
     positions=[[] for _ in entries]
     byte_counts=[0]*len(entries)
@@ -209,7 +220,8 @@ def _read_documents(manifest,out,progress,*,directory,info,stamps):
                     rows+=1
                     if rows>MAX_ROWS:raise _refuse()
                     index=row['doc_index']
-                    if type(index) is not int or not 0<=index<len(entries):raise _refuse()
+                    if type(index) is not int or not 0<=index<starts[split][-1]:raise _refuse()
+                    index=bisect_right(starts[split],index)-1;local=row['doc_index']-starts[split][index]
                     entry=entries[index];text=row['text'];start=row['position'];chars=row['chars']
                     if (type(row['source']) is not int or row['source']!=entry['source'] or row['doc']!=entry['path']
                             or not isinstance(text,str) or type(start) is not int or start<0
@@ -217,13 +229,13 @@ def _read_documents(manifest,out,progress,*,directory,info,stamps):
                     size=len(text.encode('utf-8'));byte_counts[index]+=size;total+=size
                     if byte_counts[index]>MAX_DOCUMENT_BYTES or total>MAX_TEXT_BYTES or total+2*len(entries)>MAX_TOKENS:
                         raise ValueError('Complete document preparation exceeds its byte or pretoken bound')
-                    texts[index][split].append((start,text))
+                    texts[index][split].append((local,start,text) if 'stored_documents' in entry else (start,text))
                     positions[index].append({'split':split,'start':start,'chars':chars})
     documents=[]
     for index,entry in enumerate(entries):
         cut=entry['chars']-int(entry['chars']*.1)
-        full=[]
-        for split,start,end in (('train',0,cut),('val',cut,entry['chars'])):
+        full=[_hub_rows(entry,texts[index])] if 'stored_documents' in entry else []
+        for split,start,end in () if 'stored_documents' in entry else (('train',0,cut),('val',cut,entry['chars'])):
             parts=texts[index][split]
             if not parts:raise _refuse()
             at=start
@@ -236,12 +248,34 @@ def _read_documents(manifest,out,progress,*,directory,info,stamps):
                           'text':text,'source_sha256':hashlib.sha256(text.encode()).hexdigest(),
                           'source_length':len(text.encode()),'document_index':index,'source_index':entry['source'],
                           'positions':positions[index]})
+    # Rebuilt Hub entries gain the blank lines between their rows.
+    if any(d['source_length']>MAX_DOCUMENT_BYTES for d in documents) or sum(d['source_length'] for d in documents)>min(MAX_TEXT_BYTES,MAX_TOKENS-2*len(entries)):
+        raise ValueError('Complete document preparation exceeds its byte or pretoken bound')
     # The catalogue's text digests independently bind document order and splits.
     for split,name in records.FILE_SPLITS.items():
         joined=records.SEPARATOR.join(''.join(t for _,t in parts[split]) for parts in texts)
         if hashlib.sha256(joined.encode()).hexdigest()!=info['splits'][name]['text_sha256']:
             raise _refuse()
     (out/'result.json').write_bytes(canonical({'documents':documents}))
+
+
+def _hub_rows(entry,parts):
+    """A Hub entry's rows joined by a blank line, held back where records.RowSplit cuts.
+    parts[split] is (row, position, text) per record and becomes that split's text."""
+    rows={}
+    for split in records.FILE_SPLITS:
+        found=rows[split]=[]
+        for local,start,text in parts[split]:
+            if text and local==len(found) and start==0:found.append(text)
+            elif text and found and local==len(found)-1 and start==len(found[-1]):found[-1]+=text
+            # One row trains; its held-back part is one empty record after it.
+            elif not (split=='val' and len(rows['train'])==1 and parts[split]==[(0,len(rows['train'][0]),'')]):raise _refuse()
+    every=rows['train']+rows['val'];cut=records.RowSplit(len(every),sum(map(len,every)))
+    if ([cut.held_back(len(row)) for row in every]!=[False]*len(rows['train'])+[True]*len(rows['val'])
+            or entry['stored_documents']!={'train':len(rows['train']),'val':len(rows['val']) or len(parts['val'])}
+            or entry['chars']!=sum(len(records.SEPARATOR.join(rows[s])) for s in records.FILE_SPLITS)):raise _refuse()
+    for split in records.FILE_SPLITS:parts[split]=[(0,records.SEPARATOR.join(rows[split]))]
+    return records.SEPARATOR.join(every)
 
 
 MAX_PREPARATION_BYTES=128*1024**2

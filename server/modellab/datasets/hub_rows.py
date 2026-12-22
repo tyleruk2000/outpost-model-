@@ -93,12 +93,16 @@ def read_parquet(manifest: list[dict], out: Path, progress=None) -> dict:
     """Decode Parquet files' chosen columns into text: the child process's job (any
     reader `build_process.start` runs has this shape).
 
-    `manifest` holds one entry: {"file", "text" (the file to append passages to),
-    "columns" [[name, rule]], "join", "budget" (the most bytes of text in all),
-    "written" (bytes already in "text"), "label"}. Rows are read in order, a batch at a
-    time; a row whose passage would take the text past the budget ends the reading
-    ("full"), so only whole rows are taken. Empty passages are skipped (counted in
-    "empty"). Writes and returns {"rows", "empty", "written", "full", "rows_in_file"}.
+    `manifest` holds one entry: {"file", "rows" (the file to append rows to), "columns"
+    [[name, rule]], "join", "budget" (the most bytes of text in all), "written" (bytes
+    of text already taken, the joins between rows included), "label"}. Each row's
+    passage is appended to "rows" as one line of JSON (a string), so a row stays one row
+    whatever it holds: each becomes a document of its own (`records.RowSplit`). Rows are
+    read in order, a batch at a time; a row whose passage would take the text, joined by
+    "join", past the budget ends the reading ("full"), so only whole rows are taken.
+    Empty passages are skipped (counted in "empty"). Writes and returns {"rows" (read,
+    empty ones included), "empty", "taken" (rows appended), "chars" (their characters,
+    without joins), "written", "full", "rows_in_file"}.
     """
     import pyarrow  # here, not at the top: only the child that decodes needs it
     import pyarrow.parquet
@@ -107,7 +111,7 @@ def read_parquet(manifest: list[dict], out: Path, progress=None) -> dict:
     columns = [(name, rule) for name, rule in entry["columns"]]
     join = entry["join"].encode("utf-8")
     written, budget = entry["written"], entry["budget"]
-    rows = empty = 0
+    rows = empty = taken = chars = 0
     full = False
     try:
         source = entry["download"].open() if "download" in entry else open(entry["file"], "rb")
@@ -122,7 +126,7 @@ def read_parquet(manifest: list[dict], out: Path, progress=None) -> dict:
                 )
             _check_parts(parquet.metadata, chosen_chunks(parquet.schema_arrow, {name for name, _ in columns}, parquet.metadata.num_columns))
             last = 0.0
-            with open(entry["text"], "a", encoding="utf-8", newline="") as text:
+            with open(entry["rows"], "a", encoding="utf-8", newline="") as lines:
                 for batch in parquet.iter_batches(batch_size=_BATCH_ROWS, columns=[name for name, _ in columns]):
                     values = {name: batch.column(name).to_pylist() for name, _ in columns}
                     for index in range(batch.num_rows):
@@ -135,8 +139,10 @@ def read_parquet(manifest: list[dict], out: Path, progress=None) -> dict:
                         if written + encoded > budget:
                             full = True
                             break
-                        text.write((entry["join"] if written else "") + piece)
+                        lines.write(json.dumps(piece, ensure_ascii=False) + "\n")
                         written += encoded
+                        taken += 1
+                        chars += len(piece)
                         rows += 1
                     if progress is not None and (full or time.monotonic() - last >= _PROGRESS_SECONDS):
                         last = time.monotonic()
@@ -149,7 +155,7 @@ def read_parquet(manifest: list[dict], out: Path, progress=None) -> dict:
             f"A Parquet file of the dataset could not be read ({type(error).__name__}).",
             "Try again; if it fails again, the file on the Hub may be damaged.",
         ) from None
-    result = {"rows": rows, "empty": empty, "written": written, "full": full, "rows_in_file": total}
+    result = {"rows": rows, "empty": empty, "taken": taken, "chars": chars, "written": written, "full": full, "rows_in_file": total}
     (Path(out) / "result.json").write_text(json.dumps(result), encoding="utf-8")
     return result
 

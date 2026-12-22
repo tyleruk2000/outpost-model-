@@ -65,7 +65,7 @@ def build(tools=None, receipt=None):
 
 
 def read_gguf(gguf, prompts, texts, *, tools, sandbox=True, work, nested=False):
-    """Ask the reference reader for IDs, pieces and logits. Returns (template, ids, pieces, logits)."""
+    """Ask the reference reader for token IDs, each token's text and logits. Returns (template, ids, pieces, logits)."""
     import torch
     binary = tools / toolchain.REFERENCE_BINARY
     job = guard.fresh_job(work, Path(gguf).stem)
@@ -95,7 +95,7 @@ def read_gguf(gguf, prompts, texts, *, tools, sandbox=True, work, nested=False):
         for _ in prompts[case]:
             reply = next(lines).split(' ')
             if reply[0] != 'P':
-                raise guard.Refused('piece failed')
+                raise guard.Refused('token text failed')
             got.append(bytes.fromhex(reply[1]) if len(reply) > 1 else b'')
         pieces[case] = got
         reply = next(lines).split(' ')
@@ -107,7 +107,7 @@ def read_gguf(gguf, prompts, texts, *, tools, sandbox=True, work, nested=False):
 
 
 def prompt_checks(ids, expected, pieces, texts):
-    """Exact token IDs (not just their number) and pieces that rebuild each prompt's bytes."""
+    """Exact token IDs (not just their number) and token texts that rebuild each prompt's bytes."""
     id_differ = [c for c in sorted(expected) if ids.get(c) != expected[c]]
     piece_differ = [c for c in sorted(expected) if b''.join(pieces.get(c, [])) != texts[c].encode('utf-8')]
     return {'prompt_ids_identical': not id_differ, 'prompt_ids_differ': id_differ,

@@ -102,6 +102,57 @@ An old experiment still has its original snapshot. This local lesson accepts
 at most 512 KiB of prepared UTF-8 text, 128 records, 512 chunks and an 8 MiB
 snapshot. The app refuses an over-limit preparation before publishing it.
 
+### A Hub split's rows in a knowledge source
+
+A record is one document of one split (for a dataset kept as text files, the whole
+split): its text, where it sits, and the source it came from. Each record is cut into chunks of its own, so a chunk never crosses from one
+record into the next, and a search result or an answer's citation names the record its
+chunk came from. The limit of 128 records keeps that list short enough to read and
+choose from, and bounds the work and memory of preparing a source.
+
+A dataset made from 20 December 2026 keeps each row of a Hugging Face Hub split as a
+document of its own ([the row rule](data-pipeline.md#the-row-rule-for-hub-splits)), so
+a split of a few hundred short rows is hundreds of documents. A knowledge source reads
+such a split in **row groups** of consecutive rows, so that the whole source stays within
+128 records:
+
+- One number, the rows in each record, holds for the whole source. It is the smallest
+  whole number that keeps every record within 128: the dataset's other documents count
+  one record each in each split, as before, and each part (training or validation) of a
+  Hub split gives one record for each run of that many rows. The last record of a part
+  can hold fewer.
+- A group never crosses from the training rows into the held-back rows, nor from one Hub
+  split into another. Grouping takes nothing at random: the same dataset always gives the
+  same groups.
+- Rows are numbered from 1 among the rows the dataset kept, in its order, and the
+  held-back rows carry on after the training rows: with 1,800 training rows, the first
+  held-back row is row 1,801. A row the dataset left out (an empty row, or one that
+  cleaning emptied) has no number, so a number can differ from the row's place in the Hub
+  split. A split of one row holds nothing back, so its held-back part is a record of no
+  rows.
+- A record's text is its rows exactly as the dataset holds them, each pair joined by the
+  blank line between rows. A chunk can hold the end of one row, that blank line and the
+  start of the next; the blank line stays where it is, and a chunk's cut moves back to a
+  blank line when one is near its end.
+- The source records the rule and the number of rows in each record (`row_groups` in the
+  snapshot), and each grouped record its rows (`rows`: the first, and how many). The
+  screen names each record by its Hub split and rows, for example "lab/stories (default,
+  train), rows 2,001 to 2,016", wherever it lists a record, a passage or a citation.
+- Nothing else is grouped. A dataset without a Hub split, a Hub dataset made before 20
+  December 2026 (each split one document) and a dataset imported from an export keep the
+  records they always had, and so the same record ids, chunk ids and snapshots
+  (`server/tests/test_knowledge_sources_unchanged.py`). An import of a row-rule dataset's
+  export keeps a record for each row (the import records the rule for kept rows, not the
+  row rule), so above 128 rows it is refused, and the refusal says that the import keeps
+  each row as a document and that only a dataset made from the Hub split is grouped.
+- The other limits are unchanged. A dataset over 512 KiB of text is refused as before,
+  and a Hub split's rows count the blank lines between them. A row-rule dataset is
+  refused for its records only when its other documents and two records for each Hub
+  split already pass 128, which is when the same split read as one document would have
+  been refused.
+- The count of characters between records, which no chunk holds, leaves out the blank
+  lines inside a group, as they are part of the record's text.
+
 **Preparation wall time** in the saved snapshot shows the time from the start
 of its preparation job through saving. Reopening the snapshot on its own
 shows the time as unavailable because the timestamps belong to the job.

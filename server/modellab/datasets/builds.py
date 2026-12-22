@@ -786,14 +786,14 @@ def _gather(
                 report.excluded_download()
             download = _downloader(data_dir, dataset_id, index, bus, should_stop, used,
                                    source.download_location_id or "local", source_type=source.type)
-            text, provenance = hub.gather(
+            text, provenance, rows = hub.gather(
                 source, kept, number, should_stop, progress_for, decode, download=download,
                 reuse=_borrower(data_dir, should_stop),
                 room=lambda size, key, url, sha256: _room_for_file(data_dir, dataset_id, size, key, url, sha256, source.download_location_id or "local"),
                 take=budget.take, give=budget.give, **({"place_all": True} if source.download_location_id not in (None, "local") else {}),
             )  # fmt: skip
             summary.update(provenance)
-            add(summary["label"], text, "text", format="parquet")
+            add(summary["label"], text, "text", format="parquet", hub_rows=rows)
         else:  # fetched: an address the person gave, or a public text
             sha256 = None
             if isinstance(source, src.PublicSource):
@@ -1786,13 +1786,25 @@ def retry_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
                 "Delete it; the control lab sends it again with its next run.",
                 status=409,
             )
+        old_separator = False
         try:
             request = json.loads((_datasets_dir(data_dir) / dataset_id / REQUEST_FILE).read_text(encoding="utf-8"))
+            # Asked for before each Hub row became a document of its own (docs/data-pipeline.md).
+            old_separator = any(isinstance(item, dict) and item.get("type") == "hub" and item.get("join", "\n\n") != "\n\n"
+                                for item in request["sources"])
             sources = _SOURCES.validate_python(request["sources"])
             processor = request.get("processor", "python")
             if processor not in ("python", "spark") or processor != info.processor:
                 raise ValueError
         except (OSError, ValueError, KeyError, TypeError, LabError):
+            if old_separator:
+                raise LabError(
+                    "dataset_not_retryable",
+                    f"The dataset {info.name!r} asked for Hub rows joined by another separator. Each row of a Hub split is "
+                    "now a document of its own, and documents are separated by a blank line, so it cannot be made as it was.",
+                    "Delete it and make it again, choosing the Hub split again.",
+                    status=409,
+                ) from None
             raise LabError(
                 "dataset_not_retryable",
                 f"What the dataset {info.name!r} was made from was not kept, so it cannot be retried.",

@@ -116,17 +116,13 @@ local GPT-2 command-line example.
 
 ## Use a supported local GPT-2 model
 
-Local GPT-2 fine-tuning is not turned on yet. On 7 December 2026 an
-owner-approved batch of changes (recipe v2 with gradient clipping, the segment probe
-guard, tighter sandbox limits, finishing an interrupted save, deletion of older copies)
-changed the GPT-2 product's source identity from `442880c1…` to
-`672f2ad3948f6c3b457c5858decc25ffe0a64b274a381a22e73cd35172210346`. The acceptance and
-re-acceptance records in `docs/superpowers/handoff/2026-12-03-local-gpt2/` were made
-against the older identity, so they do not cover the code the lab has now. An acceptance
-run against `672f2ad3…` passed on 7 December 2026
-(`reacceptance-2026-12-07-recipe-v2.md` in that folder) and its independent review
-(`reacceptance-2026-12-07-recipe-v2-independent-review.md`) confirmed it with limits; the
-owner can now activate it. Model execution remains
+Local GPT-2 fine-tuning stays off until the owner activates it. On 22 December
+2026 the lab passed the local checks for source identity
+`8d1176b40f31cd4924d9db96164564dc509ebc9d49ae511e61b94e704f9ffb45`.
+The [acceptance report](superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-22.md)
+and [independent review](superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-22-independent-review.md)
+explain what was measured on the authored models. The earlier reports cover
+older code. Model execution remains
 unavailable without an approval matching the installed execution code, runtime,
 policy and guard in the reviewed environment. A GPT-2 copy admitted by the older code
 is shown as made by other GPT-2 code and can no longer be opened; **Delete this older
@@ -149,7 +145,8 @@ files or an Ollama tag. A familiar model name alone does not establish compatibi
 | Start new GPT-2 run | Creates a fresh adapter and optimiser, then performs the chosen updates. | A new child with step zero and each committed update. |
 | Compare saved states | Reopens child zero and the chosen saved step on matching inputs. | Measured held-back loss and next-token probabilities for one fixed prompt. |
 
-Use at least two distinct non-empty complete documents. Preparation strips
+Use at least two distinct non-empty complete documents. A Hugging Face Hub split
+is one complete document, however many rows it holds. Preparation strips
 outer whitespace, excludes empty and duplicate documents, then shuffles documents
 with split seed 42. It holds back `max(1, floor(document_count / 5))` whole
 documents before creating token windows. This is a new split, separate from the
@@ -337,11 +334,10 @@ lab's account and is not writable by group or others.
 ### Turn local GPT-2 training on
 
 This is for the owner, once an acceptance run and its independent review have
-passed for one source identity. The steps follow the review of 6 December 2026. For the
-identity the lab has now (`672f2ad3…`) the acceptance report is
-`reacceptance-2026-12-07-recipe-v2.md` (cite it with its correction note) and its review is
-`reacceptance-2026-12-07-recipe-v2-independent-review.md`; the
-reports from 6 December name `442880c1…` and cannot be used for a receipt.
+passed for one source identity. For `8d1176b4…` use
+`reacceptance-2026-12-22.md` and `reacceptance-2026-12-22-independent-review.md`
+in `docs/superpowers/handoff/2026-12-03-local-gpt2/`. The reports from 6 and
+7 December name earlier source identities and cannot be used for this receipt.
 
 1. Unpack the accepted commit into a folder that survives a restart and has no
    symbolic link anywhere in its path (not `/tmp` or `/private/tmp`):

@@ -19,9 +19,6 @@ export function HubChoice({ selection, config, split, onAdd }: {
   const columnId = useId();
   const textHelp = useId();
   const allowSize = useId();
-  const [separator, setSeparator] = useState("\n\n");
-  const [custom, setCustom] = useState("");
-  const join = separator === "custom" ? custom : separator;
   const textBytes = Number(textLimit);
   const downloadBytes = Number(budget);
   const needsConsent = needsConfirmation(split, textBytes);
@@ -35,7 +32,7 @@ export function HubChoice({ selection, config, split, onAdd }: {
 
   function add() {
     if (!ready) return;
-    onAdd({ type: "hub", id: detail.id, config: config.name, split: split.name, columns, join, max_bytes: textBytes,
+    onAdd({ type: "hub", id: detail.id, config: config.name, split: split.name, columns, max_bytes: textBytes,
       ...(needsConsent ? { confirmed_bytes: downloadBytes } : {}) }, `${detail.id} · ${config.name}/${split.name} · ${columns.join(", ")}`);
   }
   function chooseColumn(name: string, checked: boolean) {
@@ -97,19 +94,6 @@ export function HubChoice({ selection, config, split, onAdd }: {
       </>}
     </Explained>
     {!validText && <p className="note">Enter a whole number from 1 to {formatCount(split.cap_bytes)} bytes.</p>}
-    <Explained id="datasets.hub.join">
-      {control => <label className="field"><span className="field__label">Between rows</span>
-        <select {...control} className="field__input" value={separator} onChange={e => setSeparator(e.target.value)}>
-          <option value={"\n\n"}>Blank line</option><option value={"\n"}>New line</option>
-          <option value=" ">Space</option><option value="custom">Custom separator</option>
-        </select>
-      </label>}
-    </Explained>
-    {separator === "custom" && <Explained id="datasets.hub.separator">
-      {control => <label className="field"><span className="field__label">Row separator (up to 100 characters)</span>
-        <textarea {...control} className="field__input" maxLength={100} rows={2} value={custom} onChange={e => setCustom(e.target.value)} />
-      </label>}
-    </Explained>}
     {needsConsent && <div className="hub-cost hub-stack">
       <h4>Download size</h4>
       <p>Up to <strong>{formatBytes(maxTransfer)}</strong> from Hugging Face and its storage hosts, taken a file at a time until the text limit is reached.

@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { Explained } from "../../../components/ControlHelp";
 import { catalogueKey, knowledge, knowledgePath } from "../api";
 import { PromptEvidence } from "../PromptEvidence";
-import { armTitle, short, Table } from "../Teaching";
+import { armTitle, recordName, short, Table } from "../Teaching";
 import type { AnswerArm, Comparison, Model, PromptPreview, PromptRequest, SearchReceipt, Snapshot } from "../types";
 import { digitEvidence, generation, promptRequest, topK, verifiedSearch } from "./evidence";
 import { ActionStatus, finished, useLessonAction } from "./work";
@@ -18,7 +18,8 @@ export function SearchEvidence({ search, snapshot }: Reading) {
       {search.selected_chunk_ids.map(id => {
         const chunk = snapshot.chunks.find(item => item.id === id);
         const row = search.candidates.find(item => item.chunk_id === id);
-        return <tr key={id}><td>{row?.rank}</td><td>{snapshot.records.find(item => item.id === chunk?.record_id)?.document}</td>
+        const record = snapshot.records.find(item => item.id === chunk?.record_id);
+        return <tr key={id}><td>{row?.rank}</td><td>{record && recordName(record)}</td>
           <td>{chunk?.text}</td><td>{row?.score}</td></tr>;
       })}
     </Table> : <p role="status">No matching passages. A source-backed answer is unavailable from this search. A model-only answer would be a separate generation.</p>}

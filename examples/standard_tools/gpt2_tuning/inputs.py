@@ -218,7 +218,7 @@ def _checked_tokeniser_graph(data):
 
     No normalisation or postprocessing, no padding/truncation, and no subword
     prefixes/suffixes or unknown/byte-fallback expansion. ByteLevel adds at most
-    one prefix byte; BPE only joins existing byte pieces. Thus encoded length is
+    one prefix byte; BPE only joins existing tokens. Thus encoded length is
     at most UTF-8 source bytes + one, bounded before any encode call. Added
     specials are restricted to the multi-byte end-of-text/pad literals: their
     compression accounts for any extra prefix at the resulting text segments.

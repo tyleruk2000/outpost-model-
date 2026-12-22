@@ -151,9 +151,9 @@ export function HubSource({ onAdd }: { onAdd: AddHubSource }) {
           </label>}
         </Explained>}
       </div>}
-      {/* server/modellab/datasets/store.py split_texts: VALIDATION_FRACTION 0.1 of each document, whatever its Hub split;
-          hub.gather writes the rows taken, in order, into one text file, so the split is one document (lab-52o item 2). */}
-      {config && <p className="section__note">Whichever split you choose, the lab holds back the last tenth of its text for validation when the dataset is made. The rows taken are joined in order into one document, so that tenth is the end of the last rows, not a part of every row. A Hub split named validation or test is not used as the lab’s validation text.</p>}
+      {/* server/modellab/datasets/records.py RowSplit and split_rule(hub_rows=True): each row taken is a document;
+          the cut moves to the row boundary nearest the start of the rows' last tenth of characters (lab-52o item 2). */}
+      {config && <p className="section__note">Each row you take becomes a document of its own, with a blank line before the next. Whichever split you choose, the lab holds back whole rows for validation when the dataset is made: the last rows, from the row boundary nearest the start of the last tenth of their text. No row is cut between training and validation. A Hub split named validation or test is not used as the lab’s validation text.</p>}
     </>}
     {busy && <Loading label={target ? "Reading dataset details" : "Searching Hugging Face"} />}
     {error != null && <ErrorState error={error} retry={() => void (target ? open(target) : search())} />}

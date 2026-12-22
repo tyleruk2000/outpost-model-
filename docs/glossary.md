@@ -789,7 +789,7 @@ Problems a model is checked on that were left out of its training text, so a rig
 
 ### Held-out documents
 
-Whole documents kept out of the training set for evaluation. The same document, including identical copies under different names, must not appear on both sides of that split. The standard-tools example removes exact duplicates before splitting; the lab's ordinary dataset split instead holds back the end of each file. See [standard tools](standard-tools.md).
+Whole documents kept out of the training set for evaluation. The same document, including identical copies under different names, must not appear on both sides of that split. The standard-tools example removes exact duplicates before splitting; the lab's ordinary dataset split instead holds back the end of each file, and the last rows of a Hub split, whole. See [standard tools](standard-tools.md).
 
 ### Hexadecimal (hex)
 
@@ -1474,6 +1474,26 @@ saved-rank comparison it is the `top_k` field of the evaluation request, also 1 
 different setting with the same letter: it limits the candidate tokens when generating.
 Defined here from this repository's code.
 
+### Row group (rows in a knowledge source)
+
+Consecutive rows of one part (training or validation) of a Hugging Face Hub split that a
+knowledge source reads as one record, when the dataset uses the [row rule](#row-rule-hub-rows-held-back-whole),
+so that the source stays within its 128 records. Every group holds the same number of
+rows, the smallest that fits, except the last of each part, which can hold fewer; the
+rows keep the blank line between them. The screen names each such record by its rows,
+for example "rows 2,001 to 2,016", numbered among the rows the dataset kept. See
+[the knowledge-base lab](knowledge-base-lab.md#a-hub-splits-rows-in-a-knowledge-source).
+
+### Row rule (Hub rows held back whole)
+
+How the lab splits a Hugging Face Hub split in a dataset made from 20 December 2026: each
+row is a document of its own, and the last rows go to validation whole, from the row
+boundary nearest the start of the last tenth of the rows' characters. The dataset records
+it as `hub_unit: "row"` in its split rule. A dataset made before kept the whole split as
+one document and held back the last tenth of its text, which can start partway through a
+row, so the two are scored on different text. See
+[the data pipeline](data-pipeline.md#the-row-rule-for-hub-splits).
+
 ### Run
 
 One training of one model with one set of settings, kept on disk with its metrics,
@@ -1601,7 +1621,8 @@ download speed in bytes/sec"). Source: the aria2c manual
 A portion of a dataset with a particular use, such as training or validation. A Hub
 source reads rows from one publisher-provided split. For new documents the lab
 usually makes its own splits by holding back the last tenth of each document’s
-characters, rounded down. Reading back an export can preserve existing splits.
+characters, rounded down; the rows of a Hub split are held back whole (the row rule).
+Reading back an export can preserve existing splits.
 
 ### Step
 
@@ -1949,7 +1970,8 @@ packages. See [development setup](../CONTRIBUTING.md#set-up).
 
 ### Validation split (validation)
 
-The last 10% of each file of a dataset, never trained on, so its loss shows whether what
+The last 10% of each file of a dataset (for a Hugging Face Hub split made from 20 December
+2026, its last rows, whole: the row rule), never trained on, so its loss shows whether what
 the model learned carries over. See [loss and gradients](concepts/loss-and-gradients.md).
 
 ### Value

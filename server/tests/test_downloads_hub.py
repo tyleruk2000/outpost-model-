@@ -91,7 +91,7 @@ def test_a_dataset_reads_the_files_the_downloads_page_fetched_instead_of_fetchin
     info = wait_built(lab, make(lab, id="lab/stories", split="train", column="text")["id"])
     assert info.status == "ready", info.error
     assert fetched_files(site) == []  # the Hub is asked for the listing, never for a file
-    assert text_of(lab, info.id).replace("|", "") == "\n\n".join(story(i) for i in range(300))
+    assert text_of(lab, info.id).replace("|", "\n\n") == "\n\n".join(story(i) for i in range(300))
     (summary,) = info.sources
     assert [entry["from_downloads"] for entry in summary["parquet_files"]] == ids
     assert [entry["sha256"] for entry in summary["parquet_files"]] == [file["sha256"] for file in plan["files"]]
@@ -157,7 +157,7 @@ def test_a_downloaded_file_changed_since_it_was_checked_is_fetched_again_and_the
     info = wait_built(lab, make(lab, id="lab/stories", split="validation", column="text")["id"])
     assert info.status == "ready", info.error
     assert fetched_files(site) == ["/storage/lab/stories/validation/0000.parquet"]
-    assert text_of(lab, info.id).replace("|", "") == "\n\n".join(f"Valid {i}." for i in range(20))
+    assert text_of(lab, info.id).replace("|", "\n\n") == "\n\n".join(f"Valid {i}." for i in range(20))
     (summary,) = info.sources
     assert "from_downloads" not in summary["parquet_files"][0]
     assert summary["note"] == ("1 Parquet file in Downloads had changed or gone since its SHA-256 was checked, "

@@ -891,3 +891,37 @@ it("names answer model runs the way the rest of the lab does, never an id twice"
   expect(within(picker).getByRole("option", { name: `Tiny · ${model.run_id.slice(0, 6)}` })).toBeInTheDocument();
   expect(await within(picker).findByRole("option", { name: "Falcon notes · 00b72d" })).toBeInTheDocument();
 });
+
+const groupedLabel = "lab/stories (default, train)";
+const grouped = { ...snapshot, row_groups: { rule: "consecutive_rows", rows_per_record: 16 },
+  records: [
+    { ...snapshot.records[0]!, origin: "hub_rows", document: groupedLabel, rows: { first: 2001, count: 16 } },
+    { ...snapshot.records[0]!, id: "7".repeat(32), split: "val", origin: "hub_rows", document: groupedLabel, rows: { first: 2017, count: 1 } },
+  ] };
+
+it("names each record of a row-rule Hub split by its rows, and says how the rows were grouped", async () => {
+  mount({ [saved("snapshots", ids.snapshot)]: { body: grouped } }, `/knowledge?snapshot=${ids.snapshot}`);
+  const evidence = await screen.findByRole("region", { name: "Document snapshot evidence" });
+  expect(within(evidence).getByText(/each record holds 16 consecutive rows/)).toBeVisible();
+  const choice = within(evidence).getByRole("combobox", { name: /Prepared record/ });
+  expect(within(choice).getByRole("option", { name: `1 · Training split · ${groupedLabel}, rows 2,001 to 2,016` })).toBeInTheDocument();
+  expect(within(choice).getByRole("option", { name: `2 · Validation split · ${groupedLabel}, row 2,017` })).toBeInTheDocument();
+  expect(within(evidence).getByText(/Rows 2,001 to 2,016 of a Hugging Face Hub split/)).toBeVisible();
+  expect(await within(evidence).findByRole("link", { name: "row group" })).toHaveAttribute("href", expect.stringContaining("glossary"));
+});
+
+it("names the rows a found passage came from", async () => {
+  mount({ [saved("snapshots", ids.snapshot)]: { body: grouped } }, `/knowledge/searches/${ids.search}?snapshot=${ids.snapshot}`);
+  expect((await screen.findAllByText(`${groupedLabel}, rows 2,001 to 2,016`))[0]).toBeVisible();
+});
+
+it("says rows are numbered among the rows the dataset kept, and that one row a record needed no grouping", async () => {
+  const single = { ...grouped, row_groups: { rule: "consecutive_rows", rows_per_record: 1 },
+    records: [{ ...grouped.records[0]!, rows: { first: 1, count: 1 } }, { ...grouped.records[1]!, rows: { first: 2, count: 1 } }] };
+  mount({ [saved("snapshots", ids.snapshot)]: { body: single } }, `/knowledge?snapshot=${ids.snapshot}`);
+  const evidence = await screen.findByRole("region", { name: "Document snapshot evidence" });
+  expect(within(evidence).getByText(/Its rows fit within the 128 records a knowledge source reads, so each record holds one row/)).toBeVisible();
+  expect(within(evidence).queryByText(/consecutive rows of the training/)).toBeNull();
+  expect(within(evidence).getByText(/numbered from 1 among the rows the dataset kept/)).toBeVisible();
+  expect(within(evidence).getByText(/can differ from the row's place in the Hub split/)).toBeVisible();
+});

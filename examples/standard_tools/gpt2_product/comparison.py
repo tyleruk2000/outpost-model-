@@ -88,7 +88,7 @@ def observe_saved(base,body,identity,saved,*,prompt,expected_prompt_ids,source_r
     top=sorted(range(probabilities.numel()),key=lambda i:(-float(probabilities[i]),i))[:8]
     tokens=[{'id':i,'piece':tokenizer.decode([i],skip_special_tokens=False)} for i in top]
     if any(not isinstance(t['piece'],str) or len(t['piece'].encode('utf-8'))>1024 for t in tokens):
-        raise ValueError('Decoded original token piece exceeds receipt bound')
+        raise ValueError('Decoded original token exceeds receipt bound')
     windows=[asdict(w) for w in numerical.windows if w.split=='validation']
     heldout=digest({'version':1,'windows':windows,'targets':count,'numerical_preparation_revision':numerical.digest})
     owned.read()
