@@ -1312,12 +1312,11 @@ See the [reference guide](docs/resources.md#visual-learning-library).
    judgement coverage. No live Outpost model is replaced.
 5. **Tuning lab.** Partly built. **Fine-tune a saved model** continues a lab GPT on
    new text. **Fine-tune a chat model** trains a LoRA adapter on Qwen3-0.6B with fixed
-   authored examples and needs the model files. Local GPT-2 fine-tuning was accepted
-   against its current source identity (`672f2ad3…`) on 7 December 2026 and the
-   acceptance was confirmed with limits by an independent review the same day
-   (`reacceptance-2026-12-07-recipe-v2.md` and its review in
-   `docs/superpowers/handoff/2026-12-03-local-gpt2/`); it stays off until the owner
-   activates it. The older acceptance records in that folder describe older code. GPT-2 copies made by the older code can no longer be opened and
+   authored examples and needs the model files. The GPT-2 acceptance run for `8d1176b4…` passed on
+   22 December 2026. See `reacceptance-2026-12-22.md` and its independent review in
+   `docs/superpowers/handoff/2026-12-03-local-gpt2/` for the checks and their limits.
+   Local GPT-2 fine-tuning stays off until the owner activates it.
+   GPT-2 copies made by the older code can no longer be opened and
    can be deleted from the fine-tune page or Storage. **Own chat examples for Qwen**
    checks and saves your examples; preparing, a short training, a comparison on the
    held-back rows and merge, convert and the reference check run only in a practice lab the owner switches on
