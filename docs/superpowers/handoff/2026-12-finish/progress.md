@@ -185,12 +185,30 @@ still cannot complete: the repository pins three identities of 2 December that h
 timings and absolute paths and whose originals are gone; the owner decides whether the
 pins move.
 
-**Built, reviewed, not merged.** Hub rows as documents for new datasets (lab-52o item 2)
-on branch `worktree-agent-a8078bf9732e69b50`, with a knowledge source reading such a
-dataset by grouping rows, the locked `fine_tuning/gpt2_preparation.py` accepting the row
-rule and eight token-wording lines in locked files (e8117531 to 62c46557, review 1869c43e,
-adc5754f). Three locks move (`chat_export`, `gpt2_product`, `gpt2_tuning`), so it waits
-for the real GPT-2 acceptance and the `chat_export` re-confirmation.
+**Where the run stopped, 21 December (the owner asked to wrap up).** `main` is green on
+the Mac and on GitHub and the owner's lab runs 9affe838. One piece is unfinished and NOT
+on `main`: the rest of the locked batch, on branch `worktree-agent-a8078bf9732e69b50`
+(worktree `.claude/worktrees/agent-a8078bf9732e69b50`). It holds Hub rows as documents
+(lab-52o item 2), a knowledge source reading such a dataset by grouping rows, the locked
+`gpt2_preparation.py` accepting the row rule, eight token-wording lines in locked example
+files, the owner-approved `chat_ownership` line settling Hub lesson run folders (d79e3cdc,
+moves only `gpt2_product`), the GPT-2 page marking one-document datasets (b8a4ce3e), and
+Delete lab data answering "busy" before the prior-job guard (ab600df6, unreviewed);
+everything else there was reviewed, the last review on 21 December. Its commit 13d19494
+relocks `chat_export`, `gpt2_product` and `gpt2_tuning`, but the real acceptance that must
+justify that relock was stopped a few minutes in, with no result. So the branch must not
+be merged as it stands. To finish: run the real GPT-2 acceptance and the `chat_export`
+re-confirmation from that worktree (the procedure is in the session's reports and follows
+the 7 December one; scripts in the main checkout's
+`.evidence/gpt2-acceptance-2026-12-07/scripts/`, to be copied, never run in place; the
+authored bundles were restored to `/private/tmp/gpt2-fullsize-authored-v3` and
+`/private/tmp/gpt2-product-development-authored`, which a reboot can clear; partial
+evidence in the worktree's `.evidence/gpt2-acceptance-2026-12-21/` should be discarded),
+then an independent review, then the merge. Open owner questions are in lab-cb9 (the
+`chat_process.py` error-output limit for the MPS comparison; `hub_lesson/jobs.py` joining
+the `gpt2_product` lock; five "piece" wordings in locked server files) and lab-cuo (limits
+for a fleet machine). Not started: the refactoring audit (lab-hhq). Merged worktrees and
+older lab copies under `~/.modellab-owner-lab/` are still on disk.
 
 **Gates on the Mac, 21 December, with the received-mark fix merged.** Server 8,085 passed
 and 44 skipped. Web 3,445 tests, typecheck and build clean. End to end 214 tests: 204
