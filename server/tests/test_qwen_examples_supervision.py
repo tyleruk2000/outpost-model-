@@ -122,6 +122,8 @@ def prepare(self, group):
     return {{**self._publish('preparation.json', outcomes), 'row_count': len(outcomes)}}
 original_close = entrypoint.PreparationBackend.close
 def close(self):
+    if variant == 'exit-at-close':
+        os._exit(0)
     result = original_close(self)
     if variant == 'grandchild':
         if os.fork() == 0:
@@ -245,14 +247,20 @@ def admitted(service, tmp_path, monkeypatch, *, entrypoint=None, seconds_left=No
                 ticket.finish()
 
 
-def settle(job, native):
-    for _ in range(200):
+def settle(job, native, seconds=60.0):
+    # Each unconfirmed attempt can take the supervisor's reap and join windows (2 s and
+    # 3 s); a loaded computer needs several. Give up loudly, never fall through to read
+    # a receipt that was not written.
+    deadline = time.monotonic() + seconds
+    while True:
         try:
             native.finish_after_launch()
             break
         except CleanupUnconfirmed:
             if native.cleanup_failed:
                 raise
+            if time.monotonic() >= deadline:
+                raise AssertionError(f'the child\'s teardown was not confirmed within {seconds:.0f} s') from None
             time.sleep(0.05)
     job.child.finish_after_exit()
     assert job.child.settled()
@@ -313,6 +321,54 @@ def test_child_that_exits_before_replying_is_reaped_and_recorded(service, tmp_pa
             native.run()
         settle(job, native)
         assert job.child.terminal['return_code'] == 3 and not job.child.successful
+    assert_jobs_settled(service.data_dir)
+
+
+def _slow_to_read_the_close_reply(monkeypatch, seconds):
+    """Hold the parent's command thread after it has read the close reply and before it
+    records it, as a loaded computer can (lab-44b): the child has replied and exits
+    meanwhile, and the watchdog samples that exit."""
+    original = process._supervisor
+
+    def delayed(execution):
+        cls = original(execution)
+        found = cls._read_reply.__globals__
+        decode = found['decode_reply']
+
+        def slow(line):
+            reply = decode(line)
+            if reply['command'] == 'close':
+                time.sleep(seconds)
+            return reply
+        found['decode_reply'] = slow
+        return cls
+    monkeypatch.setattr(process, '_supervisor', delayed)
+
+
+@needs_macos_sandbox
+def test_a_child_that_exits_after_its_close_reply_is_not_judged_to_have_exited_early(service, tmp_path, monkeypatch):
+    """lab-44b: under load the watchdog saw the child's normal exit after its close reply
+    before the parent had recorded the reply, called it an exit before close, and the run
+    failed with a receipt that contradicted the parent's own record."""
+    # Over four watchdog samples (125 ms each): the child has long exited when it is read.
+    _slow_to_read_the_close_reply(monkeypatch, 0.6)
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'boundary')) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        native.run()
+        assert native.backend.failure is None
+        settle(job, native)
+        assert job.child.successful and job.child.terminal['return_code'] == 0
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_a_child_that_exits_when_told_to_close_without_replying_still_fails(service, tmp_path, monkeypatch):
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'exit-at-close')) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        with pytest.raises(ValueError, match='worker_failed'):
+            native.run()
+        settle(job, native)
+        assert not job.child.successful
     assert_jobs_settled(service.data_dir)
 
 
