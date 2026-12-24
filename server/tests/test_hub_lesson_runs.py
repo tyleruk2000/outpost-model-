@@ -490,9 +490,12 @@ def test_a_run_requested_after_the_earlier_child_ended_clears_its_kept_folder(tm
             hub.close()
 
 
-def test_the_still_ending_hint_says_restarting_the_lab_is_enough():
+def test_the_still_ending_hint_says_run_again_then_restart_the_computer():
+    # Running again sweeps as a restart of the lab would, so restarting the lab adds nothing.
+    # A child of an earlier lab that still holds the flock after its time limit is ended only
+    # by restarting the computer (or by hand).
     hint = runs.still_ending()["hint"]
-    assert "computer" not in hint and "restart the lab" in hint
+    assert "Run again" in hint and "restart the computer" in hint and "restart the lab" not in hint
 
 
 def test_the_locked_guard_settles_hub_lesson_folders(tmp_path):

@@ -166,7 +166,7 @@ def interrupted() -> dict:
 def still_ending() -> dict:
     return {"code": "hub_run_still_ending",
             "message": "An earlier Hub run may still be ending: its model process was not confirmed to have ended.",
-            "hint": "It ends itself within its time limit. Run again after that; if this stays, restart the lab."}
+            "hint": "It ends itself within its time limit. Run again after that; if this stays, restart the computer."}
 
 
 # ------------------------------------------------------------------ the request
