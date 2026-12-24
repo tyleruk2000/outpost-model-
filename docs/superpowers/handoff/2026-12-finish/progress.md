@@ -928,3 +928,15 @@ against 10 on 21 December, so these are recorded as load failures, not diagnosed
 further (lab-44b). The landing commits were not reviewed by a second agent. The
 22 December acceptance was not checked again here; its report and independent review
 stand.
+
+**GitHub, 24 December.** The push of 6b51b0f0 passed web and end to end and failed six
+server tests on Linux. Five were the knowledge snapshot fixture added on 22 December
+(`test_knowledge_sources_unchanged.py`): the word index records the Unicode database of
+the Python that built it (`lexical.NORMALISATION_VERSION`, by the design of 2 December),
+17.0.0 on the Mac's Python 3.15 and 15.1.0 on Python 3.13, and a snapshot's id is a digest
+of its content. The test now seals the new snapshot again with the fixture's stamp and
+compares everything else byte for byte (967caef4). The sixth, a Spark retry test, read
+the events before `dataset.ready` was published, which happens after the record is
+written; it now waits for the closing event (8a61c1ab). Both were reproduced on the Mac
+(Python 3.13, and an injected delay). Tests only; no product code and no stored record
+changed. Not reviewed by a second agent.
