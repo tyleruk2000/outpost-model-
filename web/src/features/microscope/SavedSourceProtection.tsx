@@ -4,6 +4,7 @@ import type { SavedModelFormat } from "../../api/types";
 import { Explained } from "../../components/ControlHelp";
 import { runPath } from "../runs/queries";
 import { canReadSavedEvidence, type MicroscopeSelection } from "./selection";
+import { BUSY_RETRY_DELAYS_MS } from "./useSavedObservations";
 
 const base = "/api/saved-source-protection";
 const renewalMs = 30_000;
@@ -43,6 +44,20 @@ function cancelRenewal(lease: Lease) {
   lease.renewTimer = undefined;
 }
 
+function isBusy(error: unknown) {
+  return error instanceof ApiError && error.code === "model_state_busy";
+}
+
+/** Resolves after `ms`, or at once if the check is cancelled first. */
+function pause(ms: number, signal: AbortSignal) {
+  return new Promise<void>(resolve => {
+    if (signal.aborted) return resolve();
+    const timer = window.setTimeout(done, ms);
+    signal.addEventListener("abort", done, { once: true });
+    function done() { window.clearTimeout(timer); signal.removeEventListener("abort", done); resolve(); }
+  });
+}
+
 function release(tab: string, lease: string) {
   void api.post(`${base}/release`, { tab, lease }).catch(() => {});
 }
@@ -77,7 +92,8 @@ export function SavedSourceProtection({ sources, authorise }: { sources: readonl
     discard();
     setReason(error instanceof ApiError && error.code === "checkpoint_protection_capacity"
       ? "Protection is full. Release another saved selection or try later."
-      : "Protection is unavailable. Check the selected saved steps and try again.");
+      : isBusy(error) ? "Another saved step is still being read. Try again when it finishes."
+        : "Protection is unavailable. Check the selected saved steps and try again.");
     setPhase("unavailable");
   }, [discard]);
 
@@ -202,9 +218,23 @@ export function SavedSourceProtection({ sources, authorise }: { sources: readonl
       const receipts = [];
       for (const source of sources) {
         if (!stillCurrent()) return;
-        const receipt = await api.post<ReceiptReply>(`${runPath(source.runId)}/model-state/protection-receipt`, {
-          tab: token, step: source.step, format: source.format, expected_revision: source.revision, confirm_private: source.confirmPrivate,
-        }, { signal });
+        // The server reads one saved model at a time and refuses a receipt at once while
+        // another read runs (this page's own, for instance): wait and ask again with the same
+        // bounded back-off as the other saved model reads, `BUSY_RETRY_DELAYS_MS`.
+        let receipt: ReceiptReply | undefined;
+        for (const delay of [...BUSY_RETRY_DELAYS_MS, null]) {
+          try {
+            receipt = await api.post<ReceiptReply>(`${runPath(source.runId)}/model-state/protection-receipt`, {
+              tab: token, step: source.step, format: source.format, expected_revision: source.revision, confirm_private: source.confirmPrivate,
+            }, { signal });
+            break;
+          } catch (error) {
+            if (delay === null || !isBusy(error)) throw error;
+          }
+          await pause(delay, signal);
+          if (!stillCurrent()) return;
+        }
+        if (receipt === undefined) throw new Error("Invalid receipt");
         if (!tokenPattern.test(receipt.receipt) || !validExpiry(receipt.expires_in_ms, 30_000)) throw new Error("Invalid receipt");
         receipts.push(receipt.receipt);
       }
