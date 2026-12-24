@@ -10,6 +10,13 @@ hash is left out because it covers Parquet files whose bytes name the `pyarrow` 
 that wrote them). For the old one-document Hub dataset, whose files are committed, it
 also holds the snapshot's full canonical JSON, so a snapshot saved before is checked to
 load, verify and serialise byte for byte as it was.
+
+The word index records the Unicode database of the Python that built it
+(`lexical.NORMALISATION_VERSION`), and a snapshot's id is a digest of its content, so the
+same dataset gets a different snapshot id under another Python (the fixture was written
+with Unicode 17.0.0; Python 3.13 has 15.1.0). That stamp is a fact about the
+environment, not about the source, so the comparison seals the new snapshot again with
+the fixture's stamp; everything else, the word index included, must still match.
 """
 
 import json
@@ -18,6 +25,7 @@ from pathlib import Path
 
 import pytest
 
+from modellab.knowledge.lexical import NORMALISATION_VERSION
 from modellab.knowledge.source import read_snapshot
 from modellab.knowledge.types import PreviewRequest, Snapshot, canonical_bytes, content_digest
 from test_knowledge_sources import DATASET_ID, saved_dataset
@@ -59,9 +67,24 @@ CASES = {"prepared_documents": _prepared, "format_1": _format_1, "portable_impor
          "hub_one_document": _old_hub}
 
 
+def _recorded_normalisation() -> str:
+    before = json.loads(BEFORE.read_text(encoding="utf-8"))["hub_one_document_snapshot"]
+    return json.loads(before)["lexical"]["normalisation_version"]
+
+
 def _snapshot(data_dir, case):
+    """The source's snapshot as the fixture's Python sealed it: only the Unicode stamp differs."""
     dataset_id = CASES[case](data_dir)
-    return read_snapshot(data_dir, PreviewRequest(dataset_id=dataset_id), check_stop=lambda: None)
+    snapshot = read_snapshot(data_dir, PreviewRequest(dataset_id=dataset_id), check_stop=lambda: None)
+    recorded = _recorded_normalisation()
+    assert snapshot.lexical.normalisation_version == NORMALISATION_VERSION
+    assert NORMALISATION_VERSION.split("/unicode-")[0] == recorded.split("/unicode-")[0]
+    stamped = snapshot.model_copy(update={
+        "lexical": snapshot.lexical.model_copy(update={"normalisation_version": recorded})})
+    digest = stamped.payload_digest()
+    resealed = stamped.model_copy(update={"digest": digest, "id": Snapshot.make_id(digest)})
+    assert resealed.verify_identity() and (recorded != NORMALISATION_VERSION or resealed == snapshot)
+    return resealed
 
 
 def summary(snapshot: Snapshot) -> dict:
