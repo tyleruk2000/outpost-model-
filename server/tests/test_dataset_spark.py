@@ -641,8 +641,12 @@ def test_cancelled_group_is_gone_before_retry_and_shutdown_includes_detached_att
     ready = _finished(lab, dataset_id, 15)
     assert ready["status"] == "ready", ready
     assert _absent(worker["leader"]) and _absent(worker["child"]) and not attempt.exists()
-    final_events = [event["type"] for event in events[before:] if event.get("dataset_id") == dataset_id]
-    assert final_events.count("dataset.ready") == 1 and "dataset.failed" not in final_events
+
+    def final_events():
+        return [event["type"] for event in events[before:] if event.get("dataset_id") == dataset_id]
+    # The manifest says "ready" a moment before the build thread publishes `dataset.ready`.
+    _wait_for(lambda: {"dataset.ready", "dataset.failed"} & set(final_events()))
+    assert final_events().count("dataset.ready") == 1 and "dataset.failed" not in final_events()
 
 
 @pytest.mark.parametrize("failure", ["timeout", "disk_low", "leader_exit"])
