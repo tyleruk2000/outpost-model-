@@ -694,6 +694,41 @@ def test_too_large_dataset_is_refused_before_sending(pair, monkeypatch):
     assert (refused.status_code, code(refused)) == (409, "fleet_data_too_large")
 
 
+def test_a_run_too_large_for_the_machine_is_refused_in_the_preview(pair, monkeypatch):
+    """The control lab checks a machine's limits on sent runs against the memory the
+    machine reported, before any export is made or anything but hello and have leaves."""
+    from modellab.fleet import run_limits
+
+    run_id = make_run(pair.control)
+    monkeypatch.setattr(run_limits, "MAX_STEPS", 3)
+    shown = preview(pair, run_id).json()
+    assert shown["state"] == "refused" and shown["refusal"]["code"] == "fleet_run_too_large"
+    assert "4 steps" in shown["refusal"]["message"] and shown["refusal"]["hint"] == "Send a run with fewer steps."
+    assert shown.get("confirmation") is None
+    assert not (pair.control.data_dir / "fleet" / "outbox" / shown["request_id"]).exists()
+    assert pair.exchanges() == ["POST hello", "POST have"]
+    # The memory check uses the machine's own report.
+    monkeypatch.setattr(run_limits, "MAX_STEPS", 20_000)
+    monkeypatch.setattr(run_limits, "reported_memory_bytes", lambda: 64 * 1024)
+    shown = preview(pair, run_id).json()
+    assert shown["refusal"]["code"] == "fleet_run_too_large" and "quarter of its memory" in shown["refusal"]["message"]
+
+
+def test_the_machine_refuses_a_run_too_large_that_a_control_lab_did_not_check(pair, monkeypatch):
+    """An older control lab checks nothing: the machine's own check refuses the run before
+    it queues, and its words reach the send screen."""
+    from modellab.fleet import run_limits
+
+    run_id = make_run(pair.control)
+    monkeypatch.setattr(send, "_size_refusal", lambda local, hello: None)
+    monkeypatch.setattr(run_limits, "MAX_STEPS", 3)
+    done = send_run(pair, run_id)
+    assert done["state"] == "refused" and done["error"]["machine_code"] == "fleet_run_too_large"
+    assert "4 steps" in done["error"]["machine_message"]
+    assert done["left_on_machine"] == ["dataset", "tokeniser"]
+    assert machine_runs(pair) == []
+
+
 def test_an_export_gone_after_a_restart_is_made_again_with_the_same_text(pair):
     run_id = make_run(pair.control)
     shown = preview(pair, run_id).json()

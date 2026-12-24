@@ -3,7 +3,10 @@ the short sequence the open page drives (task 9 of the fleet plan).
 
 **Preview** (`preview`): the local run must be an ordinary GPT run whose dataset and
 tokeniser are still exactly what it trained on. The machine is asked `hello` and `have`
-(two exchanges, the only ones a preview makes). If the machine lacks the dataset, its
+(two exchanges, the only ones a preview makes). The run is checked against the limits a
+machine holds a run from a control lab to (`run_limits.check_size`: its context, batch,
+steps, parameters and memory estimate against the memory `hello` reported); a run past
+them is refused here, before any export. If the machine lacks the dataset, its
 export ZIP is made here by the lab's ordinary export child into
 `fleet/outbox/<request id>/dataset.zip` (folder 0700, file 0600) and measured, and
 checked against the machine's limit and the ZIP bounds a machine applies, before
@@ -477,10 +480,10 @@ def preview(state, machine: str, run_id: str, connect: Callable[[], object], *, 
     created = now()
     with _store_lock(data_dir):
         _prune(data_dir, created)
-    refusal = None
+    refusal = _size_refusal(local, hello)
     zip_facts = None
     leaving = []
-    if needs["dataset"]:
+    if needs["dataset"] and refusal is None:
         # The larger split's text must fit one ZIP member on the machine (16 MiB); its
         # characters are at least that many bytes, so this refuses before any export.
         from modellab.datasets.formats import MAX_MEMBER
@@ -534,6 +537,19 @@ def preview(state, machine: str, run_id: str, connect: Callable[[], object], *, 
     with _store_lock(data_dir):
         _write(data_dir, record)
     return {**view(record), "confirmation": record["confirmation"]}
+
+
+def _size_refusal(local: dict, hello: schemas.Hello) -> dict | None:
+    """The machine's limits on a run from a control lab (`run_limits.check_size`), checked
+    here against the memory it reported in `hello`, before any export is made: the
+    refusal the page shows, or None. The machine checks again when the run arrives."""
+    from modellab.fleet import run_limits
+
+    try:
+        run_limits.check_size(local["settings"], local["tokeniser"]["vocab_size"], hello.memory_bytes)
+    except LabError as error:
+        return {"code": error.code, "message": error.message, "hint": error.hint}
+    return None
 
 
 def _here_version() -> str:
