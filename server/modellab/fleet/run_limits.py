@@ -53,8 +53,13 @@ MAX_STEPS = 20_000
 machine's only training place for their time; its person can stop a run sooner."""
 MEMORY_SHARE = 4
 """A sent run's estimated arrays may take at most a quarter of the machine's memory. The
-estimate leaves out activations and workspace, which for these sizes can be several
-times the arrays, and the machine's lab and its person's own programs need the rest."""
+estimate leaves out activations and workspace, and the machine's lab and its person's own
+programs need the rest. The activations can be far larger than the arrays: measured on
+24 December 2026 (macOS, CPU, PyTorch's peak resident memory), a run within every other
+limit (12 layers of width 448, 8 heads, context 512, batch 32, vocabulary 256) has an
+estimate of 0.47 GB and peaked at 10.4 GB, mostly each layer's (batch, heads, context,
+context) attention scores kept for the backward pass. So this check does not keep a sent
+run within a small machine's memory; see the fleet guide."""
 MAX_SENT_RUNS_PER_LAB = 30
 """Sent runs a machine keeps from one control lab. Three times the queue of 10, so a
 control lab can fill the queue, let it train, and fill it again twice before the
