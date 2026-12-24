@@ -140,3 +140,37 @@ it("does not show a pre-blur validation as a fresh check after refocus", async (
   expect(renewals).toBe(2);
   expect(screen.getByText(label)).toBeVisible();
 });
+
+it("waits and asks again when the lab is still reading another save, as the other saved reads do", async () => {
+  // The server reads one saved model at a time and refuses a receipt at once while the page's
+  // own reads are still running (the saved-file limits spec on GitHub, 21 December).
+  let asked = 0;
+  const fetch = fakeFetch({
+    [verify]: () => (++asked === 1
+      ? { status: 409, body: { error: { code: "model_state_busy", message: "A saved model inspection is already in progress." } } }
+      : { body: { receipt: "r".repeat(32), expires_in_ms: 30000 } }),
+    [`${base}/acquire`]: { body: { lease, expires_in_ms: 90000 } },
+    [`${base}/renew`]: { body: { lease, expires_in_ms: 90000 } },
+    [`${base}/release`]: { body: { released: true } },
+  });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "performance"] });
+  render(<SavedSourceProtection sources={[source]} />);
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Protect these saved steps" })); });
+  expect(screen.queryByText(/Protection is unavailable/)).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(250));
+  expect(fetch.mock.calls.filter(([path]) => String(path).endsWith("/protection-receipt"))).toHaveLength(2);
+  expect(screen.getByText(label)).toBeVisible();
+});
+
+it("says the selection is unavailable once the lab stays busy past the last retry", async () => {
+  const fetch = fakeFetch({
+    [verify]: { status: 409, body: { error: { code: "model_state_busy", message: "busy" } } },
+    [`${base}/release`]: { body: { released: true } },
+  });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "performance"] });
+  render(<SavedSourceProtection sources={[source]} />);
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Protect these saved steps" })); });
+  await act(() => vi.advanceTimersByTimeAsync(8_000));
+  expect(fetch.mock.calls.filter(([path]) => String(path).endsWith("/protection-receipt"))).toHaveLength(6);
+  expect(screen.getByText(/Another saved step is still being read/)).toBeVisible();
+});

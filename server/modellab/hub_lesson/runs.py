@@ -166,7 +166,7 @@ def interrupted() -> dict:
 def still_ending() -> dict:
     return {"code": "hub_run_still_ending",
             "message": "An earlier Hub run may still be ending: its model process was not confirmed to have ended.",
-            "hint": "It ends itself within its time limit. If this stays, restart the computer."}
+            "hint": "It ends itself within its time limit. Run again after that; if this stays, restart the computer."}
 
 
 # ------------------------------------------------------------------ the request
@@ -458,6 +458,14 @@ class HubRuns:
                 raise run_error("hub_run_teardown_unconfirmed")
             self._starting = True
         try:
+            # A folder the start-up sweep kept because an earlier lab's child still held the
+            # flock blocks every native job through the locked prior-job guard. Sweep again
+            # now: once that child has ended, its folder goes (lab-6vp). No run of this lab
+            # is running or starting here, so no folder of a live child of its own is touched.
+            with self._lock:
+                if jobs.any_unsettled(self.data_dir):
+                    self._current = None
+                    self._sweep()
             available = self.available_memory()
             if available < self.limits.minimum_available_bytes:
                 raise memory_low(available, self.limits.minimum_available_bytes)

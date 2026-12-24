@@ -122,6 +122,27 @@ def prepare(self, group):
     return {{**self._publish('preparation.json', outcomes), 'row_count': len(outcomes)}}
 original_close = entrypoint.PreparationBackend.close
 def close(self):
+    if variant == 'exit-at-close':
+        os._exit(0)
+    if variant == 'exit-at-close-holding-pipe':
+        # A descendant keeps the reply pipe open while the worker ends without a reply.
+        if os.fork() == 0:
+            time.sleep(30)
+            os._exit(0)
+        os._exit(0)
+    if variant == 'malformed-at-close':
+        os.write(1, b'{{"not": "a reply"}}\\n')
+        os._exit(0)
+    if variant == 'truncated-at-close':
+        os.write(1, b'{{"command": "close", "seq')
+        os._exit(0)
+    if variant == 'hang-at-close':
+        time.sleep(60)
+    if variant in ('exit-7-after-reply', 'killed-after-reply', 'hang-after-reply'):
+        import atexit, signal
+        atexit.register({{'exit-7-after-reply': lambda: os._exit(7),
+                         'killed-after-reply': lambda: os.kill(os.getpid(), signal.SIGKILL),
+                         'hang-after-reply': lambda: time.sleep(60)}}[variant])
     result = original_close(self)
     if variant == 'grandchild':
         if os.fork() == 0:
@@ -245,14 +266,20 @@ def admitted(service, tmp_path, monkeypatch, *, entrypoint=None, seconds_left=No
                 ticket.finish()
 
 
-def settle(job, native):
-    for _ in range(200):
+def settle(job, native, seconds=60.0):
+    # Each unconfirmed attempt can take the supervisor's reap and join windows (2 s and
+    # 3 s); a loaded computer needs several. Give up loudly, never fall through to read
+    # a receipt that was not written.
+    deadline = time.monotonic() + seconds
+    while True:
         try:
             native.finish_after_launch()
             break
         except CleanupUnconfirmed:
             if native.cleanup_failed:
                 raise
+            if time.monotonic() >= deadline:
+                raise AssertionError(f'the child\'s teardown was not confirmed within {seconds:.0f} s') from None
             time.sleep(0.05)
     job.child.finish_after_exit()
     assert job.child.settled()
@@ -313,6 +340,120 @@ def test_child_that_exits_before_replying_is_reaped_and_recorded(service, tmp_pa
             native.run()
         settle(job, native)
         assert job.child.terminal['return_code'] == 3 and not job.child.successful
+    assert_jobs_settled(service.data_dir)
+
+
+def _slow_to_read_the_close_reply(monkeypatch, seconds):
+    """Hold the parent's command thread after it has read the close reply and before it
+    records it, as a loaded computer can (lab-44b): the child has replied and exits
+    meanwhile, and the watchdog samples that exit."""
+    original = process._supervisor
+
+    def delayed(execution):
+        cls = original(execution)
+        found = cls._read_reply.__globals__
+        decode = found['decode_reply']
+
+        def slow(line):
+            reply = decode(line)
+            if reply['command'] == 'close':
+                time.sleep(seconds)
+            return reply
+        found['decode_reply'] = slow
+        return cls
+    monkeypatch.setattr(process, '_supervisor', delayed)
+
+
+@needs_macos_sandbox
+@pytest.mark.xfail(strict=True, raises=(ValueError, RuntimeError), reason=(
+    'lab-44b, waiting for the owner: the fix is a change to this supervisor, whose bytes are part of '
+    'the own-Qwen source and guard revisions, so every existing own-Qwen practice lab would need remaking'))
+def test_a_child_that_exits_after_its_close_reply_is_not_judged_to_have_exited_early(service, tmp_path, monkeypatch):
+    """lab-44b: under load the watchdog saw the child's normal exit after its close reply
+    before the parent had recorded the reply, called it an exit before close, and the run
+    failed with a receipt that contradicted the parent's own record."""
+    service.expected_unsettled = True
+    # Over four watchdog samples (125 ms each): the child has long exited when it is read.
+    _slow_to_read_the_close_reply(monkeypatch, 0.6)
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'boundary')) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        native.run()
+        assert native.backend.failure is None
+        settle(job, native)
+        assert job.child.successful and job.child.terminal['return_code'] == 0
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_a_child_that_exits_when_told_to_close_without_replying_still_fails(service, tmp_path, monkeypatch):
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'exit-at-close')) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        with pytest.raises(ValueError, match='worker_failed'):
+            native.run()
+        settle(job, native)
+        assert not job.child.successful
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_a_child_that_ends_at_close_while_a_descendant_holds_its_pipe_fails_at_once(service, tmp_path, monkeypatch):
+    """No reply can come and the pipe never closes: the exit is judged at once, not left to
+    the command thread to wait for the whole attempt's deadline (lab-44b review)."""
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'exit-at-close-holding-pipe'),
+                  seconds_left=40) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        started = time.monotonic()
+        with pytest.raises(ValueError, match='worker_failed'):
+            native.run()
+        assert time.monotonic() - started < 15
+        settle(job, native)
+        assert not job.child.successful
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+@pytest.mark.parametrize('variant', ['malformed-at-close', 'truncated-at-close'])
+def test_a_bad_close_reply_then_an_exit_still_fails(service, tmp_path, monkeypatch, variant):
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, variant)) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        with pytest.raises(ValueError, match='worker_failed'):
+            native.run()
+        settle(job, native)
+        assert not job.child.successful and job.child.terminal['return_code'] == 0
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+@pytest.mark.parametrize('variant,code', [('exit-7-after-reply', 7), ('killed-after-reply', -9),
+                                          ('hang-after-reply', -9)])
+@pytest.mark.xfail(strict=True, raises=(ValueError, RuntimeError), reason=(
+    'Found in the lab-44b review, not yet fixed: the parent records the commands as completed from the '
+    'close reply alone, the receipt also needs a zero exit, and the two disagree '
+    '(invalid_qwen_custody_files), so custody is never confirmed'))
+def test_a_child_that_replies_to_close_and_then_ends_badly_is_not_successful(service, tmp_path, monkeypatch,
+                                                                              variant, code):
+    service.expected_unsettled = True
+    # The parent is slow to record the reply, so the exit falls after the close was sent.
+    _slow_to_read_the_close_reply(monkeypatch, 0.6)
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, variant)) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        native.run()
+        settle(job, native)
+        assert job.child.terminal['return_code'] == code and not job.child.successful
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_the_deadline_still_ends_a_child_that_hangs_at_close(service, tmp_path, monkeypatch):
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'hang-at-close'),
+                  seconds_left=3) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        started = time.monotonic()
+        with pytest.raises(ValueError, match='worker_failed'):
+            native.run()
+        assert time.monotonic() - started < 10
+        settle(job, native)
+        assert job.child.terminal['return_code'] == -9 and not job.child.successful
     assert_jobs_settled(service.data_dir)
 
 

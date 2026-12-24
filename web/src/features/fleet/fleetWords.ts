@@ -213,10 +213,15 @@ export function stateWords(code: string, fields: Fields = {}, options: {
         next: (machineCode && MACHINE_CODES[machineCode]) || `Read what ${machineName} said above; the person at that machine may need to act.`,
         quote: { code: machineCode ?? "", message, hint } };
     }
-    case "fleet_busy_here":
+    case "fleet_busy_here": {
+      // fleet/addresses.py MAX_LOOKUPS_IN_FLIGHT: names whose lookups have not answered.
+      const names = fields.waiting_on === "names" ? whole(fields.limit) : null;
       return { title: "Too many requests here", tone: "warn",
-        what: `This lab is already waiting on ${MAX_EXCHANGES} answers from machines, the most it waits on at once, so the machine was not asked.`,
+        what: names !== null
+          ? `This lab is already waiting on ${names} machine names to be found, the most it looks up at once, so the machine was not asked.`
+          : `This lab is already waiting on ${MAX_EXCHANGES} answers from machines, the most it waits on at once, so the machine was not asked.`,
         next: "Try again in a moment." };
+    }
     case "fleet_request_too_large": {
       const bytes = whole(fields.bytes);
       const limit = whole(fields.limit);

@@ -114,7 +114,13 @@ test("real saved steps show native shifted batches, a snapshot window and access
     encoding: "utf8", env: { ...process.env, PYTHONPATH: resolve("../server") },
   })) as { starts: number[]; inputs: number[][]; targets: number[][]; tokens: number };
 
+  // The page reads the saved step as it opens, and the server reads one saved model at a
+  // time. Opening the targets view starts a new read; pressed while the first is still
+  // being answered (a loaded computer, lab-44b), it was answered 409 model_state_busy and
+  // retried, and the browser logged the 409. Wait for the first read, as a person would.
+  const opened = page.waitForResponse(response => /\/api\/runs\/[0-9a-f]+\/model-state$/.test(new URL(response.url()).pathname));
   await page.goto(`/microscope?run=${run.id}&step=0`);
+  expect((await opened).ok()).toBeTruthy();
   await page.getByRole("link", { name: title }).press("Enter");
   const panel = page.getByRole("region", { name: title });
   await expect(panel.getByRole("heading", { name: "Choose the data to read" })).toBeVisible();

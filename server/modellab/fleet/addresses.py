@@ -15,6 +15,8 @@ threat model ("The control lab's own page and network used as a scanner"):
 - A name is resolved **once per exchange** (`resolve`), every address it gives is
   checked, and the connection is then made to a checked address (see `client.py`),
   so a name cannot resolve to something else between the check and the connection.
+  Exchanges that ask for a name while its lookup is still running share that lookup's
+  answer, so a name whose resolver hangs holds one thread and stalls no other name.
 - Refused, in IPv4 and IPv6 and in every IPv6 form that carries an IPv4 address
   (IPv4-mapped, IPv4-compatible, NAT64, 6to4, Teredo): unspecified addresses
   (`0.0.0.0/8`, `::`), link-local addresses (`169.254.0.0/16`, `fe80::/10`, where the
@@ -35,8 +37,6 @@ import re
 import socket
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
-from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
 from typing import Literal
 
@@ -82,8 +82,13 @@ _NAT64 = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("64:ff9b:1:
 _LIMITED_BROADCAST = ipaddress.ip_address("255.255.255.255")
 _KIND_ORDER = {"loopback": 0, "private": 1, "other": 2}
 
-_resolver = ThreadPoolExecutor(max_workers=8, thread_name_prefix="fleet-resolve")
-_resolver_lock = threading.Lock()
+MAX_LOOKUPS_IN_FLIGHT = 32
+"""At most this many different names are looked up at once. A name past this limit is
+refused at once with `fleet_busy_here` (it was never looked up, so the machine was not
+asked), rather than queued behind names that hang."""
+
+_lookups: dict[tuple[str, int], "_Lookup"] = {}
+_lookups_lock = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -314,19 +319,76 @@ def _unreachable(reason: str) -> FleetError:
     return FleetError("fleet_unreachable", words[0], words[1], status=502, detail={"reason": reason})
 
 
-def _lookup(address: Address, deadline: float) -> list[str]:
-    """The addresses `address.name` resolves to, asked once, within `deadline`."""
-    with _resolver_lock:
-        future = _resolver.submit(
-            socket.getaddrinfo, address.name, address.port, type=socket.SOCK_STREAM, proto=socket.IPPROTO_TCP
-        )
+class _Lookup:
+    """One call to the system's resolver for one name and port, on a thread of its own.
+
+    `getaddrinfo` cannot be interrupted, so a lookup that outlives its exchange's
+    deadline keeps its thread until the resolver answers. While it runs, later
+    exchanges with the same name and port wait on it instead of asking again; once it
+    has answered it is forgotten, so no answer is ever kept for a later exchange.
+    """
+
+    def __init__(self, key: tuple[str, int]):
+        self.key = key
+        self.done = threading.Event()
+        self.answers: list | None = None
+        self.failed = False
+        self.thread = threading.Thread(target=self._run, name=f"fleet-resolve-{key[0]}", daemon=True)
+
+    def _run(self) -> None:
+        try:
+            self.answers = socket.getaddrinfo(
+                self.key[0], self.key[1], type=socket.SOCK_STREAM, proto=socket.IPPROTO_TCP
+            )
+        except Exception:  # gaierror, UnicodeError, OSError: the name was not found
+            self.failed = True
+        finally:
+            with _lookups_lock:
+                if _lookups.get(self.key) is self:
+                    del _lookups[self.key]
+            self.done.set()
+
+
+def _start_lookup(address: Address) -> _Lookup | None:
+    """The running lookup of `address`, started now if none is running, or None when
+    `MAX_LOOKUPS_IN_FLIGHT` other names are already being looked up."""
+    key = (address.name, address.port)
+    with _lookups_lock:
+        running = _lookups.get(key)
+        if running is not None:
+            return running
+        if len(_lookups) >= MAX_LOOKUPS_IN_FLIGHT:
+            return None
+        lookup = _lookups[key] = _Lookup(key)
     try:
-        answers = future.result(timeout=max(0.0, deadline - time.monotonic()))
-    except FutureTimeout:
-        future.cancel()
-        raise _unreachable("timeout") from None
-    except (socket.gaierror, UnicodeError, OSError):
-        raise _unreachable("name_not_found") from None
+        lookup.thread.start()
+    except BaseException:
+        with _lookups_lock:
+            if _lookups.get(key) is lookup:
+                del _lookups[key]
+        raise
+    return lookup
+
+
+def _lookup(address: Address, deadline: float) -> list[str]:
+    """The addresses `address.name` resolves to, asked once, within `deadline`.
+
+    A name whose resolver hangs holds one thread, whatever the number of exchanges
+    that ask for it, so it cannot stall the lookups of other names (lab-ryv)."""
+    lookup = _start_lookup(address)
+    if lookup is None:
+        raise FleetError(
+            "fleet_busy_here",
+            f"This lab is already waiting on {MAX_LOOKUPS_IN_FLIGHT} machine names to be found.",
+            "Try again in a moment.",
+            status=503,
+            detail={"waiting_on": "names", "limit": MAX_LOOKUPS_IN_FLIGHT},
+        )
+    if not lookup.done.wait(timeout=max(0.0, deadline - time.monotonic())):
+        raise _unreachable("timeout")
+    if lookup.failed or lookup.answers is None:
+        raise _unreachable("name_not_found")
+    answers = lookup.answers
     found: list[str] = []
     for family, _type, _proto, _name, sockaddr in answers:
         if family not in (socket.AF_INET, socket.AF_INET6):
@@ -345,7 +407,8 @@ def resolve(address: Address, *, own_port: int, deadline: float | None = None) -
     `link_local`, `cloud_metadata`, `multicast`, `broadcast`, `own_port`) if any of
     them is refused, and `fleet_unreachable` (`detail["reason"]` `name_not_found` or
     `timeout`) when the name cannot be resolved by `deadline` (a `time.monotonic`
-    reading). An IPv4-mapped address is returned as the IPv4 address it holds.
+    reading), and `fleet_busy_here` (status 503) when `MAX_LOOKUPS_IN_FLIGHT` other
+    names are still being looked up. An IPv4-mapped address is returned as the IPv4 address it holds.
     """
     if deadline is None:
         deadline = time.monotonic() + RESOLVE_TIMEOUT_S

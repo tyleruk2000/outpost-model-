@@ -3,6 +3,7 @@
 import os
 import re
 import shutil
+import stat
 from pathlib import Path
 
 from fastapi import APIRouter, Request
@@ -180,8 +181,50 @@ def _the_rest(data_dir: Path, items: list[dict]) -> list[dict]:
             name = f"Other files in the {entry.name} folder"
         else:
             name = COLLECTIONS.get(entry.name, f"Other lab files: {entry.name}")
-        rest.append({"type": "other", "id": entry.name, "name": name, "bytes": left, "archived": False})
+        row = {"type": "other", "id": entry.name, "name": name, "bytes": left, "archived": False}
+        if entry.name == CHAT_JOBS and entry.is_dir(follow_symlinks=False):
+            row["save_copies_bytes"] = _chat_save_copies(Path(entry.path))
+        rest.append(row)
     return rest
+
+
+CHAT_JOBS = "chat-tuning-jobs"
+
+
+def _chat_save_copies(jobs: Path) -> int:
+    """Bytes of the copies of saves the chat children left in their job folders.
+
+    The training child writes each save to `<job>/output/step-N.safetensors`
+    (examples/standard_tools/chat_tuning/worker.py) and the lab copies it into the run
+    (tuning/chat_run.py, `publish`). A continued run and each comparison arm get a copy
+    of the save they start from as `<job>/restore.safetensors` (tuning/chat_process.py,
+    tuning/chat_evaluation.py). Nothing removes these copies (lab-w70); the files that
+    write and would remove them are source-locked, so Storage says what the folder holds
+    instead. Each file is measured without following a link, as `folder_bytes` measures
+    the whole folder."""
+    total = 0
+    try:
+        jobs_entries = list(os.scandir(jobs))
+    except OSError:
+        return 0
+    for job in jobs_entries:
+        if not job.is_dir(follow_symlinks=False):
+            continue
+        found = [Path(job.path) / "restore.safetensors"]
+        output = Path(job.path) / "output"
+        try:
+            if output.is_dir() and not output.is_symlink():
+                found += [Path(save.path) for save in os.scandir(output) if save.name.endswith(".safetensors")]
+        except OSError:  # removed while it was read
+            pass
+        for path in found:
+            try:
+                mode = path.lstat()
+            except OSError:
+                continue
+            if stat.S_ISREG(mode.st_mode):
+                total += mode.st_size
+    return total
 
 
 @router.get("/api/storage")
