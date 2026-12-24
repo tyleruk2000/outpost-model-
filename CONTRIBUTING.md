@@ -49,7 +49,8 @@ Other tests that need something only some machines have skip with the reason
 your own `server/.venv` has a newer Python, `scripts/server-tests-py313.sh` (optional,
 arguments go to pytest) runs it under an installed 3.13 in an environment of its own
 outside the repository (`~/.cache/modellab/server-py313`), from `server/uv.lock` as it
-is, and downloads no interpreter. pytest itself sets no time limit; on
+is, offline. It downloads no interpreter, and the 3.13 packages only when run once
+with `--install`. pytest itself sets no time limit; on
 GitHub the server job stops after 60 minutes, the web job after 30 and the end-to-end
 job after 90.
 
