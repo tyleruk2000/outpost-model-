@@ -128,6 +128,10 @@ Learner documents under `docs/` and the project's reader documents appear in
 and include links back to the screen and the actual code. Use simple Mermaid
 flowcharts with a text description and leave measured results tied to a
 saved run or a recorded experiment. Add any new teaching term to the glossary.
+Guides link the first use of each glossary term, except the everyday words
+key, kind, sample and id: those link only in the guides listed for them in
+`SENSE_GUIDES` in `web/src/features/guides/guideGlossary.ts`. Add a new guide
+there if its first use of one of them is in the glossary's sense.
 
 Each screen shows the code that does what it explains. The code is marked in place:
 
