@@ -92,7 +92,7 @@ def test_a_tokeniser_from_a_lab_that_sent_no_dataset_has_no_name_but_its_identit
     assert (mark["controller"], mark["controller_name"]) == (OTHER_CONTROLLER, "")
 
 
-@pytest.mark.parametrize("planted", ["link", "fifo", "oversized", "not_json", "not_whole"])
+@pytest.mark.parametrize("planted", ["link", "fifo", "folder", "oversized", "not_json", "deep", "not_whole", "extra_key"])
 def test_a_mark_that_cannot_be_read_still_counts_and_names_nobody(machine, held, tmp_path, planted):
     train, validation, raw = held
     tokeniser_id = put(machine, raw, train, validation).json()["tokeniser_id"]
@@ -106,8 +106,17 @@ def test_a_mark_that_cannot_be_read_still_counts_and_names_nobody(machine, held,
         os.mkfifo(path)
     elif planted == "oversized":
         path.write_bytes(b" " * (received_mark.MARK_LIMIT + 1))
+    elif planted == "folder":
+        path.mkdir()
     elif planted == "not_json":
         path.write_text("not json")
+    elif planted == "deep":
+        path.write_text("[" * 2000 + "]" * 2000)  # within the size limit, past the reader's nesting
+    elif planted == "extra_key":
+        mark = {"controller": CONTROLLER, "controller_name": "Laptop", "at": "2026-12-24T10:00:00+00:00",
+                "tokeniser": hashlib.sha256(raw).hexdigest(), "train": train, "validation": validation,
+                "received_from": {"controller": CONTROLLER}}
+        path.write_text(json.dumps(mark))
     else:
         path.write_text(json.dumps({"controller": CONTROLLER}))
     assert received_mark.state(machine.data_dir, tokeniser_id) == (True, None)  # returns, even for a FIFO
@@ -116,6 +125,18 @@ def test_a_mark_that_cannot_be_read_still_counts_and_names_nobody(machine, held,
     assert shown["received_from"] is None and shown["status"] == "ready"
     items = {(item["type"], item["id"]): item for item in machine.client.get("/api/storage").json()["items"]}
     assert items[("tokeniser", tokeniser_id)]["received_from"] is None
+
+
+def test_a_tokeniser_folder_that_is_a_link_is_not_taken_as_received(machine, held, tmp_path):
+    """A folder this lab did not make (a link) is not one the fleet received, whatever it holds."""
+    train, validation, raw = held
+    tokeniser_id = put(machine, raw, train, validation).json()["tokeniser_id"]
+    folder = machine.data_dir / "tokenisers" / tokeniser_id
+    elsewhere = tmp_path / "elsewhere"
+    folder.rename(elsewhere)
+    folder.symlink_to(elsewhere, target_is_directory=True)
+    assert received_mark.state(machine.data_dir, tokeniser_id) == (False, None)
+    assert received_mark.counts(machine.data_dir) == ({}, 0)
 
 
 def test_a_mark_put_beside_the_person_s_own_tokeniser_gives_no_control_lab_anything(machine, held):
