@@ -426,9 +426,21 @@ def test_too_many_names_hanging_at_once_refuse_a_new_name_at_once(fake_resolver,
     for n in range(3):
         _cut_off(f"http://slow{n}.example:8321")
     started = time.monotonic()
-    assert _cut_off("http://slow9.example:8321", seconds=5).detail == {"reason": "timeout"}
+    refused = _cut_off("http://slow9.example:8321", seconds=5)
     assert time.monotonic() - started < 1
+    # Never tried, so not "took too long": the lab's own limit, and the machine was not asked.
+    assert refused.code == "fleet_busy_here" and refused.status == 503
+    assert refused.detail == {"waiting_on": "names", "limit": 3}
     assert "slow9.example" not in fake_resolver.calls
     # A name already being looked up still waits on its own lookup.
     _cut_off("http://slow0.example:8321")
     assert fake_resolver.calls.count("slow0.example") == 1
+
+
+def test_a_lookup_whose_thread_cannot_start_frees_its_place(fake_resolver, monkeypatch):
+    def refuse(self):
+        raise RuntimeError("can't start new thread")
+    monkeypatch.setattr(addresses.threading.Thread, "start", refuse)
+    with pytest.raises(RuntimeError):
+        resolve(parse_address("http://fast.example:8321"), own_port=OWN_PORT, deadline=time.monotonic() + 1)
+    assert addresses._lookups == {}

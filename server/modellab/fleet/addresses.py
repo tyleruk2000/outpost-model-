@@ -84,7 +84,8 @@ _KIND_ORDER = {"loopback": 0, "private": 1, "other": 2}
 
 MAX_LOOKUPS_IN_FLIGHT = 32
 """At most this many different names are looked up at once. A name past this limit is
-refused at once as taking too long, rather than queued behind names that hang."""
+refused at once with `fleet_busy_here` (it was never looked up, so the machine was not
+asked), rather than queued behind names that hang."""
 
 _lookups: dict[tuple[str, int], "_Lookup"] = {}
 _lookups_lock = threading.Lock()
@@ -359,7 +360,13 @@ def _start_lookup(address: Address) -> _Lookup | None:
         if len(_lookups) >= MAX_LOOKUPS_IN_FLIGHT:
             return None
         lookup = _lookups[key] = _Lookup(key)
-    lookup.thread.start()
+    try:
+        lookup.thread.start()
+    except BaseException:
+        with _lookups_lock:
+            if _lookups.get(key) is lookup:
+                del _lookups[key]
+        raise
     return lookup
 
 
@@ -369,7 +376,15 @@ def _lookup(address: Address, deadline: float) -> list[str]:
     A name whose resolver hangs holds one thread, whatever the number of exchanges
     that ask for it, so it cannot stall the lookups of other names (lab-ryv)."""
     lookup = _start_lookup(address)
-    if lookup is None or not lookup.done.wait(timeout=max(0.0, deadline - time.monotonic())):
+    if lookup is None:
+        raise FleetError(
+            "fleet_busy_here",
+            f"This lab is already waiting on {MAX_LOOKUPS_IN_FLIGHT} machine names to be found.",
+            "Try again in a moment.",
+            status=503,
+            detail={"waiting_on": "names", "limit": MAX_LOOKUPS_IN_FLIGHT},
+        )
+    if not lookup.done.wait(timeout=max(0.0, deadline - time.monotonic())):
         raise _unreachable("timeout")
     if lookup.failed or lookup.answers is None:
         raise _unreachable("name_not_found")
@@ -392,7 +407,8 @@ def resolve(address: Address, *, own_port: int, deadline: float | None = None) -
     `link_local`, `cloud_metadata`, `multicast`, `broadcast`, `own_port`) if any of
     them is refused, and `fleet_unreachable` (`detail["reason"]` `name_not_found` or
     `timeout`) when the name cannot be resolved by `deadline` (a `time.monotonic`
-    reading). An IPv4-mapped address is returned as the IPv4 address it holds.
+    reading), and `fleet_busy_here` (status 503) when `MAX_LOOKUPS_IN_FLIGHT` other
+    names are still being looked up. An IPv4-mapped address is returned as the IPv4 address it holds.
     """
     if deadline is None:
         deadline = time.monotonic() + RESOLVE_TIMEOUT_S

@@ -205,6 +205,7 @@ describe("Machines: checking", () => {
     ["fleet_protocol_mismatch", { machine_protocol: 2, lab_protocol: 1, verified: false }, /answered that it speaks fleet protocol 2; this lab speaks 1.*not signed, so this is the machine's own claim/, /git pull/],
     ["fleet_protocol_mismatch", { machine_protocol: 2, lab_protocol: 1, verified: true }, /That machine speaks fleet protocol 2; this lab speaks 1\./, /git pull/],
     ["fleet_busy_here", {}, /already waiting on 8 answers from machines/, /Try again in a moment/],
+    ["fleet_busy_here", { waiting_on: "names", limit: 32 }, /already waiting on 32 machine names to be found, the most it looks up at once, so the machine was not asked/, /Try again in a moment/],
     ["fleet_answer_unsigned", { check: "signature" }, /did not verify with this machine's key/, /Check again/],
     ["fleet_answer_invalid", { field: "status" }, /not in the form this lab expects \(status\)/, /same version/],
     ["fleet_answer_too_large", { limit: 65536 }, /larger than this lab reads \(65,536 bytes\)/, /same version/],
