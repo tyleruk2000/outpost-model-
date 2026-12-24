@@ -9,6 +9,8 @@ No test here uses the network: names are resolved through a patched `getaddrinfo
 """
 
 import socket
+import threading
+import time
 
 import psutil
 import pytest
@@ -344,3 +346,89 @@ def test_own_addresses_are_read_from_this_computer():
     assert "127.0.0.1" in own
     assert all("%" not in ip for ip in own)
     assert isinstance(broadcast, frozenset)
+
+
+# --- A slow name stalls only itself (lab-ryv) -------------------------------------------
+#
+# The resolver here is a fake `getaddrinfo`: a name starting with "slow" blocks on an
+# event until the test releases it, every other name answers at once. No real DNS is
+# asked and nothing sleeps; the fixture releases every blocked lookup and joins its
+# thread before the test ends, and fails the test if one is left.
+
+
+class _FakeResolver:
+    def __init__(self):
+        self.release = threading.Event()
+        self.calls: list[str] = []
+        self.started = threading.Semaphore(0)
+
+    def __call__(self, host, port, *args, **kwargs):
+        self.calls.append(host)
+        if host.startswith("slow"):
+            self.started.release()
+            self.release.wait()
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.168.1.30", port))]
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.168.1.20", port))]
+
+
+@pytest.fixture
+def fake_resolver(monkeypatch, own_addresses):
+    fake = _FakeResolver()
+    monkeypatch.setattr(addresses.socket, "getaddrinfo", fake)
+    try:
+        yield fake
+    finally:
+        fake.release.set()
+        for thread in threading.enumerate():
+            if thread.name.startswith("fleet-resolve"):
+                thread.join(timeout=5)
+    leftover = [t.name for t in threading.enumerate() if t.name.startswith("fleet-resolve") and t.is_alive()]
+    assert leftover == []
+    assert addresses._lookups == {}
+
+
+def _cut_off(text: str, seconds: float = 0.02) -> FleetError:
+    with pytest.raises(FleetError) as caught:
+        resolve(parse_address(text), own_port=OWN_PORT, deadline=time.monotonic() + seconds)
+    return caught.value
+
+
+def test_a_name_that_hangs_does_not_stall_other_names(fake_resolver):
+    # More exchanges with the slow name than the old shared pool had threads (8).
+    for _ in range(12):
+        assert _cut_off("http://slow.example:8321").detail == {"reason": "timeout"}
+    resolved = resolve(parse_address("http://fast.example:8321"), own_port=OWN_PORT, deadline=time.monotonic() + 5)
+    assert resolved.ip == "192.168.1.20"
+    # The slow name was asked once: later exchanges waited on the lookup still running.
+    assert fake_resolver.calls.count("slow.example") == 1
+
+
+def test_an_exchange_waiting_on_a_running_lookup_gets_its_answer(fake_resolver):
+    assert _cut_off("http://slow.example:8321").detail == {"reason": "timeout"}
+    answers: list[str] = []
+    waiting = threading.Thread(
+        target=lambda: answers.append(
+            resolve(parse_address("http://slow.example:8321"), own_port=OWN_PORT, deadline=time.monotonic() + 10).ip
+        )
+    )
+    waiting.start()
+    fake_resolver.release.set()
+    waiting.join(timeout=5)
+    assert answers == ["192.168.1.30"]
+    assert fake_resolver.calls.count("slow.example") == 1
+    # A finished lookup is not kept: the next exchange asks the resolver again.
+    resolve(parse_address("http://slow.example:8321"), own_port=OWN_PORT)
+    assert fake_resolver.calls.count("slow.example") == 2
+
+
+def test_too_many_names_hanging_at_once_refuse_a_new_name_at_once(fake_resolver, monkeypatch):
+    monkeypatch.setattr(addresses, "MAX_LOOKUPS_IN_FLIGHT", 3)
+    for n in range(3):
+        _cut_off(f"http://slow{n}.example:8321")
+    started = time.monotonic()
+    assert _cut_off("http://slow9.example:8321", seconds=5).detail == {"reason": "timeout"}
+    assert time.monotonic() - started < 1
+    assert "slow9.example" not in fake_resolver.calls
+    # A name already being looked up still waits on its own lookup.
+    _cut_off("http://slow0.example:8321")
+    assert fake_resolver.calls.count("slow0.example") == 1
