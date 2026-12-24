@@ -117,6 +117,33 @@ describe("Tokenisers list", () => {
     await waitFor(() => expect(row).toHaveTextContent("Sample"));
   });
 
+  it("says which control lab sent a received tokeniser, and nothing for the lab's own", async () => {
+    const received = { controller: "c0".repeat(16), controller_name: "Laptop", at: "2026-12-24T10:00:00+00:00",
+      tokeniser: "3".repeat(64), train: "1".repeat(64), validation: "2".repeat(64) };
+    fakeFetch({ ...excerpts, "/api/datasets": { body: [dataset] }, "/api/tokenisers": { body: [
+      tokeniser({ received_from: received }), tokeniser({ id: "eeeeeeeeeeee", received_from: null })] } });
+    renderAt("/tokenisers");
+    const sent = (await linkTo("cccccccccccc")).closest("tr") as HTMLElement;
+    expect(within(sent).getByText("Received from Laptop")).toBeVisible();
+    const own = (await linkTo("eeeeeeeeeeee")).closest("tr") as HTMLElement;
+    expect(own).not.toHaveTextContent("Received from");
+  });
+
+  it("names a control lab that gave no name as a control lab, and wraps a long name as text", async () => {
+    const name = "<b>W</b>" + "W".repeat(72);
+    const mark = (controller_name: string) => ({ controller: "c0".repeat(16), controller_name, at: "2026-12-24T10:00:00+00:00",
+      tokeniser: "3".repeat(64), train: "1".repeat(64), validation: "2".repeat(64) });
+    fakeFetch({ ...excerpts, "/api/datasets": { body: [dataset] }, "/api/tokenisers": { body: [
+      tokeniser({ received_from: mark("") }), tokeniser({ id: "eeeeeeeeeeee", received_from: mark(name) })] } });
+    renderAt("/tokenisers");
+    const unnamed = (await linkTo("cccccccccccc")).closest("tr") as HTMLElement;
+    expect(within(unnamed).getByText("Received from a control lab")).toBeVisible();
+    const longRow = (await linkTo("eeeeeeeeeeee")).closest("tr") as HTMLElement;
+    const long = within(longRow).getByText(`Received from ${name}`);
+    expect(longRow.querySelector("b")).toBeNull();
+    expect(long).toHaveClass("tokeniser-received");
+  });
+
   it("shows a training tokeniser's progress from live events", async () => {
     fakeFetch({
       ...excerpts,
@@ -282,6 +309,17 @@ describe("Tokeniser detail", () => {
     expect(screen.getByText(/ID 0 for a token missing from the vocabulary/)).toBeInTheDocument();
     await userEvent.click(screen.getByText("Browse the saved vocabulary", { selector: "summary" }));
     expect(await screen.findByText("Tokens found")).toBeInTheDocument();
+  });
+
+  it("says on a received tokeniser's page which control lab sent it", async () => {
+    const received = { controller: "c0".repeat(16), controller_name: "Laptop", at: "2026-12-24T10:00:00+00:00",
+      tokeniser: "3".repeat(64), train: "1".repeat(64), validation: "2".repeat(64) };
+    fakeFetch({ ...excerpts, "/api/tokenisers/cccccccccccc": { body: tokeniser({ status: "failed",
+      error: { code: "training_failed", message: "m", hint: null }, received_from: received }) },
+      "/api/datasets/dddddddddddd": { body: dataset } });
+    renderAt("/tokenisers/cccccccccccc");
+    const fact = (await screen.findByText("Received from", { selector: "dt" })).closest("div") as HTMLElement;
+    expect(fact).toHaveTextContent("Received fromLaptop");
   });
 
   it("shows the server's error for a tokeniser that is not there", async () => {

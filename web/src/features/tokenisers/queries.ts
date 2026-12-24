@@ -8,6 +8,11 @@ import type { EncodeResult, Merge, NewTokeniser, Token, TokeniserInfo } from "..
 
 type Signal = { signal: AbortSignal };
 
+/** A tokeniser a control lab sent to this lab, named by that control lab, as a dataset's is. */
+export function tokeniserReceivedFrom(received: NonNullable<TokeniserInfo["received_from"]>): string {
+  return `Received from ${received.controller_name || "a control lab"}`;
+}
+
 /** Every tokeniser, newest first. */
 export const tokenisersQuery = {
   queryKey: ["tokenisers"] as const,

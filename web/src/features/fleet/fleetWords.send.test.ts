@@ -37,6 +37,16 @@ describe("the words of a send and of a copy, from their codes", () => {
     expect(words.next.toLowerCase()).toContain(next.toLowerCase());
   });
 
+  it.each([
+    ["fleet_run_too_large", "smaller run"],
+    ["fleet_sent_runs_full", "delete runs sent to it"],
+    ["fleet_tokenisers_full", "delete received tokenisers"],
+  ])("a machine's %s refusal says what the person can do", (machineCode, next) => {
+    const words = stateWords("fleet_refused", { machine_code: machineCode, machine_message: "m", machine_hint: "h" }, named);
+    expect(words.next).toContain(next);
+    expect(words.quote?.message).toBe("m");
+  });
+
   it("the address that changed names both kinds", () => {
     const words = stateWords("fleet_address_changed", { kind: "other", confirmed: "private" }, named);
     expect(words.what).toContain("may cross the internet");

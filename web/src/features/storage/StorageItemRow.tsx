@@ -138,6 +138,7 @@ function StoredItem({ item, type, run, connected, reading, onDeleted }: Props & 
         <h3 id={titleId}>{isRun && !item.error ? <Link to={"/runs/" + encodeURIComponent(item.id)}>{item.name}</Link> : item.name}</h3>
         <p className="section__note">{names[type]}{item.name !== item.id && <> · <code>{item.id}</code></>}
           {trainedOn && <> · trained on {trainedOn}</>}
+          {typeof item.received_from === "string" && <> · <span className="storage-item__received">Received from {item.received_from || "a control lab"}</span></>}
           {item.archived && " · Archived"}
           {run?.checkpoint_location_connected != null && <> · Saved weights on {String(run.config.checkpoint_location_name ?? "the chosen location")} ({run.checkpoint_location_connected ? "connected" : "disconnected"})</>}</p>
       </div>

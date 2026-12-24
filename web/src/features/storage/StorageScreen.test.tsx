@@ -244,6 +244,17 @@ describe("Storage", () => {
     expect(await screen.findByText("No stored items")).toBeVisible();
     expect(screen.getByText("No archive folder set.")).toBeVisible();
   });
+  it("says which control lab sent a received dataset or tokeniser, and nothing for the lab's own", async () => {
+    const items = [
+      { type: "dataset", id: "c0ffee000000", name: "April notes", bytes: 200, archived: false, received_from: "Laptop" },
+      { type: "tokeniser", id: "0123456789ab", name: "Character tokeniser", bytes: 300, archived: false, received_from: "" },
+      { type: "tokeniser", id: "0123456789ac", name: "Byte-pair tokeniser", bytes: 300, archived: false, received_from: null },
+    ];
+    open({ "/api/storage": { body: { ...storage, items } } });
+    expect(within(await screen.findByRole("group", { name: "April notes" })).getByText(/Received from Laptop/)).toBeVisible();
+    expect(within(screen.getByRole("group", { name: "Character tokeniser" })).getByText(/Received from a control lab/)).toBeVisible();
+    expect(screen.getByRole("group", { name: "Byte-pair tokeniser" })).not.toHaveTextContent("Received from");
+  });
   it("keeps a dataset a run uses, naming the run, with the delete out of reach", async () => {
     const user = userEvent.setup();
     const dataset = { type: "dataset", id: "c0ffee000000", name: "My corpus", bytes: 200, archived: false };

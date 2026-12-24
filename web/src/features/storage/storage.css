@@ -158,3 +158,5 @@ rect.space-part { fill: var(--space-fill); }
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
+/* A control lab names itself, up to 80 characters and possibly without a space. */
+.storage-item__received { overflow-wrap: anywhere; }
