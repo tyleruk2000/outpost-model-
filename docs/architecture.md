@@ -178,7 +178,9 @@ data/
 │   └── files/<id>/<name>.part   the file as it arrives; renamed to <name> once whole and checked
 ├── tokenisers/<id>/
 │   ├── info.json          type, dataset, vocabulary size, status (training/ready/failed), error
-│   └── tokeniser.json     char: {"type", "chars"}; bpe: {"type", "merges": [{left, right, count}]}
+│   ├── tokeniser.json     char: {"type", "chars"}; bpe: {"type", "merges": [{left, right, count}]}
+│   └── received.json      only on a machine, for a tokeniser a control lab sent: that lab's identity
+│                          and name, when, its hash and the dataset's split hashes; never part of info.json
 ├── embedding_corpora/
 │   ├── bundles/<pair_id>.jsonl  immutable sources, passages, questions and grades
 │   └── staged/outpost-docs/    verified local copy of selected pinned documentation
@@ -273,7 +275,15 @@ as the browser's. A received dataset is an ordinary dataset with one more file,
 refusal and the machine's rules for its sender read. It is kept beside `info.json`, not
 in it, because `DatasetInfo` is stored whole and the source-locked GPT-2 preparation
 admits a dataset only if its `info.json` equals that record exactly
-(`server/tests/test_dataset_record_shape.py`). The control lab is any lab: its browser API under `/api/fleet/`
+(`server/tests/test_dataset_record_shape.py`). A received tokeniser has its own
+`received.json` (`tokenisers/received_mark.py`) for the same reason: `TokeniserInfo` is
+read with `TokeniserInfo(**record)`, by the source-locked training worker too
+(`server/tests/test_tokeniser_record_shape.py`). A machine keeps at most 16 received
+tokenisers from one control lab and 48 in all (`peer_receive.py`), takes a run from a
+control lab only within the size limits of `run_limits.py` (context, tokens a step,
+steps, parameters, and the memory estimate against a quarter of the memory it reports),
+and keeps at most 30 sent runs from one control lab and 100 in all, stopped ones
+included; only its person deleting one frees a place. The control lab is any lab: its browser API under `/api/fleet/`
 (`controller_routes.py`) adds and checks machines (`machines.py`), previews and advances
 sends (`send.py`), follows, stops and copies remote runs (`remote_runs.py`) and compares
 them (`compare.py`). It connects to a machine only while answering a request from its own

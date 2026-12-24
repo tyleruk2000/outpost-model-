@@ -7,7 +7,8 @@ queued runs and sending them again grew the machine's runs without bound, since 
 queue limit counts only runs that are waiting.
 
 **Size.** A sent run is refused (`fleet_run_too_large`, 422) before it is queued, and
-before the machine reads its data, when its settings pass any of the limits below, or
+before the machine loads its text to train on, when its settings pass any of the limits
+below (checked before the machine looks for its data at all), or
 when the lab's own memory estimate of its arrays (`kinds.memory.gpt_memory`, the figure
 the Train screen shows: weights, gradients, the two AdamW moments and a batch of token
 ids, with activations and workspace left out) is more than `MEMORY_SHARE` of the memory

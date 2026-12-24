@@ -90,8 +90,9 @@ and the words in bold are the labels on the screens.
    the copy; the machine card says **Not answering**.
 
 On the second lab, the run is listed in its Runs screen as "Sent by Model lab", and the
-dataset and tokeniser are in its own Datasets and Tokenisers screens; the person at that
-computer can stop or delete them there like any of their own.
+dataset and tokeniser are in its own Datasets and Tokenisers screens, each marked
+"Received from Model lab" there and in Storage; the person at that computer can stop or
+delete them there like any of their own.
 
 ## What crossed between the two labs
 
@@ -351,19 +352,63 @@ The key does not protect against someone who holds it. Anyone with a machine's k
 use that machine as a control lab can, and can claim to be any control lab, so they can
 also read and stop the runs other control labs sent it. They can:
 
-- queue GPT runs, up to the machine's ordinary limit of 10 waiting runs;
+- queue GPT runs, up to the machine's ordinary limit of 10 waiting runs, each within the
+  size limits below, and at most 100 runs held on the machine from all control labs
+  together;
 - send it datasets of up to 50,000,000 bytes each, at most 2 at a time, each refused
-  unless the machine keeps 1 GiB plus twice its size free; and tokenisers of up to 8 MiB.
-  Run after run and dataset after dataset, that can fill its disk down to about those
+  unless the machine keeps 1 GiB plus twice its size free; and tokenisers of up to 8 MiB,
+  at most 48 in all. Dataset after dataset, that can fill its disk down to about those
   margins: a training run is warned about below three checkpoints' worth of free space
   and stopped below two, and the machine's saved-file limits apply to the runs as to its own;
 - ask what it is doing and whether it holds data with given fingerprints.
 
-They cannot delete anything, read files or settings, browse its folders, or read the
-names or data of the machine's own runs. If a key was shared or copied, replace it:
+They cannot delete anything, replace a tokeniser or dataset the machine holds, read
+files or settings, browse its folders, or read the names or data of the machine's own
+runs. If a key was shared or copied, replace it:
 stop the machine's lab, delete its `fleet-key` file and start it again. Every control lab
 that used the old key is then refused (its card says "Key refused"), and you remove the
 machine there and add it again with the new key.
+
+### What a machine takes from a control lab
+
+A machine holds what a control lab sends to the limits below, whoever sends it. They are
+named constants in the code, chosen on 24 December 2026 for this lab's own presets and
+the guide's example run; none of them was measured as the most a machine can hold. A run
+made in the machine's own browser is held to none of them: its person chose it.
+
+| What | Limit | Why this number |
+|---|---|---|
+| Context length of a sent run | 512 tokens | Twice the Medium preset's 256. Each layer's attention scores grow with the square of the context. |
+| Tokens one step trains on (batch size times context length) | 16,384 | Eight times the example run here (32 × 64) and twice the Medium preset with the Train screen's batch of 32 (32 × 256). What a step keeps for its backward pass grows with it. |
+| Steps | 20,000 | Forty times the Train screen's 500. A run holds the machine's only training place for as long as its steps take. |
+| Parameters | 30,000,000 | Five times the Medium preset (about 6 million): about 480 MB for the weights, their gradients and the optimiser's two running averages, at 4 bytes each. |
+| The lab's memory estimate | A quarter of the memory the machine reports | The estimate is the one the Train screen shows under **Memory and saved files**: the weights, gradients and optimiser state, and one batch of token ids. It leaves out activations and workspace, which can be several times as much, and the machine's lab and its person's own programs need the rest. |
+| Runs a machine holds from one control lab | 30 | Three times the queue of 10. |
+| Runs a machine holds from all control labs | 100 | Its person sees each one on Runs; the bound on what a key holder can leave there. |
+| Tokenisers a machine keeps from one control lab | 16 | One send carries at most one tokeniser, and none when the machine has it already. |
+| Tokenisers a machine keeps from all control labs | 48 | At most 8 MiB each: 384 MiB of tokenisers in all. |
+
+The size limits are checked twice. When you choose **See what would be sent**, the
+control lab checks the run against them, with the memory the machine reported in its
+`hello`; a run past one is refused there, before any export is made, and the send screen
+says "Too large for that machine", which limit the run passed, with the run's figure
+and the limit, and that nothing was sent. The machine checks again when the run arrives,
+before it is queued and before it loads the run's text to train on. A control lab of an
+older version, which does not check, sees the machine's refusal quoted on the send screen
+("Desk said: …"), with any data it had already sent left on the machine. The machine's figure is its
+whole memory, as its card shows it; it does not report a graphics card's own memory, so
+the check uses the computer's memory even for a run on an NVIDIA card.
+
+Every run a control lab sent counts while the machine holds it, whatever its state:
+waiting, training, paused, finished, failed, interrupted or stopped. Stopping a run does not free its place;
+only the machine's person deleting it does, on its Runs screen or in Storage. A received
+tokeniser counts the same way until its person deletes it. A tokeniser the machine
+already holds with the same bytes, fitted on the same text, is given back as it is and
+takes no place: a tokeniser its person made is never marked and never replaced. One more
+run or tokeniser past a count is refused, and the send screen quotes the machine. The
+count for one control lab keeps two honest control labs from crowding each other out;
+since a key holder can claim to be any control lab, only the count for all of them
+together bounds what a key holder can leave on the machine.
 
 A machine that holds the key can still report numbers that are not true. That is why the
 control lab labels every remote figure "reported by" the machine, bounds the size of every
@@ -381,15 +426,15 @@ reaches it through an SSH tunnel. With network mode, the machine addresses need 
 fleet key and not the access token; the rest of the lab is protected as before.
 
 On the machine, a run a control lab sent is listed in Runs as "Sent by" that lab's name,
-and a dataset it sent is marked "Received from" that name in Datasets; the person at the
-machine can stop or delete them there. No screen says that fleet access is on, which
+and a dataset or tokeniser it sent is marked "Received from" that name in Datasets or
+Tokenisers and in Storage; the person at the machine can stop or delete them there. No screen says that fleet access is on, which
 control labs have asked, or that a request was refused. The terminal says fleet access is
 on when the lab starts, and its log has a line for each request with its path and answer
 code, never the part after `?` or the body.
 
 To turn fleet access off, stop the lab and start it again without `MODELLAB_FLEET_PEER`.
 The files stay: `fleet-key`, `fleet-machine-id`, the records under `fleet/received`, and
-the datasets, tokenisers and runs that were sent, until you delete them.
+the datasets, tokenisers and runs that were sent, with their marks, until you delete them.
 
 ### Private data is asked about every time
 
@@ -474,6 +519,8 @@ The control lab's own records are readable at
   machine checks a request before it reads the body.
 - [`server/modellab/fleet/send.py`](../../server/modellab/fleet/send.py): what a send
   shows, what it binds you to and the steps it takes.
+- [`server/modellab/fleet/run_limits.py`](../../server/modellab/fleet/run_limits.py): the
+  size limits on a run from a control lab and the count of sent runs.
 - [`server/modellab/fleet/compare.py`](../../server/modellab/fleet/compare.py): mean
   speed, the median after warm-up and the training-step time to a loss.
 - The design, with the threat model this guide summarises, is
