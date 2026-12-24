@@ -9,6 +9,88 @@ per ticket or item, corrected in place where a fact was wrong. Evidence is the c
 and, where one exists, a short report next to the work. Earlier hand-over folders are
 history; nothing new is added to them.
 
+## The run of 22 December 2026
+
+**Owner decisions.** Finish the reviewed batch before starting the next one. Raise
+the error-output limit for the MPS comparison, add `hub_lesson/jobs.py` to
+`gpt2_product` and change the five remaining server wordings together, then
+measure again. Keep the extra check in `chat_device_probe.py`. Mark and count
+received tokenisers, limit sent runs and count stopped runs. The owner authorised
+Codex to do the work. Keep the independent review and skip lab-hhq.5.
+
+**Where the run stopped, 22 December.** The locked batch passed independent
+review and is merged locally on main at 17363630. The web gate caught a real
+fault in the coordinator's documentation commit 20231966. Four new relative
+Markdown links to the two reports resolve in the repository but lead outside
+the bundled Guides catalogue. See `docs/CURRENT-STATE.md` lines 521 and 523
+and `docs/fine-tune-your-model.md` lines 122 and 123. Give the repository
+paths as plain code as in the earlier guide. The failing test is
+`web/src/features/guides/catalogue.test.ts`, “resolves rendered guide, source,
+image and lab screen destinations in Start here”. 3,451 passed and one failed.
+The log is `.evidence/gates-2026-12-22-17363630/web.log`. Stopped on that
+fault at the owner's instruction. No retry, no change to the gate. All eight
+locks checked unchanged on main. The other gates, push, Linux run, lab
+restart and ticket closures are pending. No new batch or refactoring started.
+The earlier Beads reads exported existing ticket changes into
+`.beads/issues.jsonl`. They are uncommitted.
+
+**lab-0ha and lab-52o item 2.** Merged main b9d31ebe into
+`worktree-agent-a8078bf9732e69b50` at a7f710da. Only Beads and this ledger
+changed. All eight source locks checked unchanged. The 21 December attempt has
+been discarded. The evidence for this attempt is in the worktree under
+`.evidence/gpt2-acceptance-2026-12-22/`. Both authored bundles matched the
+recorded inventories. Opus prepared copies of the 7 December scripts and ran
+nothing. The coordinator corrected the combined PORT and Python variables and
+the case where no lab variables needed clearing. The web build and the real
+one-update 124M trial passed, with four clean exit receipts, on loopback 8397.
+The main run started at 10:11:53 UTC with a one-minute load of 3.35 and passed
+at 10:29:57. All six fault stages, the 40-update replay, the older-copy and
+deletion scenario, the Chromium spec and the runner's audit passed. Every
+stage started below 8. The main workspace has 115 launches and 115 exit
+receipts, including the forced exit. The report and independent review are
+`reacceptance-2026-12-22.md` and `reacceptance-2026-12-22-independent-review.md`
+beside the 7 December records. Confirmed with limits. The independent Codex
+reviewer checked the three locks, the unreviewed reset change ab600df6 and
+all 24,820 evidence hashes. They reconstructed the updates, clipping and
+losses, all 56 merged projections and all 596,049,920 values in each GGUF.
+They caught a rounding error in the merged maximum difference, corrected to
+0.036804 before publication. The targeted server tests passed 154 of 154
+and the documentation tests passed 30 of 30 on the branch.
+
+**Extra Hub checks.** The first setup request got 403 because my script used
+Starlette's default client name and the acceptance app requires an IP address
+on loopback. The real loopback setup then started a second app in the spawned
+reader because my Python script ran at import. That interrupted the dataset
+build. Both processes exited. Kept both failures and their scripts. With the
+entry point guarded, the real lab built two datasets from the repository's
+loopback Hub fixture (20 Parquet rows, 18 training and two held back). GPT-2
+refused the single split, which counts as one complete document. Chromium
+showed why and kept Prepare disabled even with consent at 390 and 1280 px.
+With ten notes added, a staged Hub job folder without an exit receipt blocked
+preparation before any native launch. With the receipt it prepared 2,078 training
+targets and 450 held-back targets. Run 8c130c386ad1 finished three updates.
+The upstream service and the crash state were fixtures. No live Hub download
+or real crash was tested. Browser plugin not available, used local Playwright.
+
+**Evidence storage.** Cloned the seven workspaces into the worktree's evidence
+folder. Five identical copies of the authored weights there use APFS clones of
+the original. Checked the files in both trees against each original SHA-256
+listing before removing the temporary duplicates. The archives have new inodes.
+The pinned llama.cpp reader rebuilt in a separate clone. A disposable lab
+verified the nine Qwen files. The real export test started with 10,687,033,344
+bytes free and passed in 219.47 seconds. Both GGUFs passed 16 checks each.
+Keep the worktree for this evidence and the independent scripts in its
+`.evidence/independent-2026-12-22/`. About 2 GiB remained free after export.
+The request to remove additional large scratch copies from the 20 and 21
+December session is still open. Those copies have been left in place.
+
+**Cleanup approved by the owner.** Removed 32 clean merged worktrees and their
+branches, four inactive lab copies, the two stopped 21 December GPT-2 temporary
+workspaces and nine older temporary duplicates after matching their file hashes
+and directory listings against the kept archives. Kept the merged worktrees
+holding the chat measurement (aaebd5303f2a462ac) and a live Claude process's
+lock (a4f94ae88defae7ec).
+
 ## The run of 20 and 21 December 2026
 
 On 20 December the owner asked for the small open tickets to be done and for the larger
@@ -828,3 +910,21 @@ Asked once, answered by the owner in the session.
 | Independent review of the recipe v2 acceptance, 7 December | **CONFIRMED WITH LIMITS.** Review `2026-12-03-local-gpt2/reacceptance-2026-12-07-recipe-v2-independent-review.md` (sha256 `417b2a4c931aaf1b2cbb6f9836c4d12da34b04c51f8235ddb1197ee6436e7392`). Identity recomputed (46 members, four values equal at 1d6aa8bc, 1cc8b72e and HEAD). Manifest and all 30,046 files verified. Recomputed from saved states: AdamW bit-exact in float32 for all 40 updates, the same 8 clipped updates (norms 0.99999903 to 1.00000012), held-back loss 10.913000930883946 to 5.424790701843225, 41 states equal the control, and base hashes. The replay was re-run for real and matched. Runner bug found and fixed test-first (f736f0c3): the profile check passed an appended `(allow network*)` or `(allow process-exec*)`, and the segment check trusted the index. A wrong hash (`20dc…`, which should be `c5925c19…`) is corrected by a dated note appended to the report, whose final sha256 is `55298f29a0e3473e103d3b13656f18c6207af870ba8b26977b4350f89d9c5eef`. No product bug. The review's own runner fix (f736f0c3) is unreviewed. Not activated. |
 | Courses second hands-on pass (finish/handson2) | Its first 12 commits (c637d198 to da30c1d2) were reviewed by a second agent, who recomputed the widgets on a private lab (penalties' mean against the recorded update-1 loss to 4e-7, from saved step 0 and from fresh weights; AdamW's sum; the split counts; the adapter's numbers; the chat script against `/api/chat`'s own prompt event) and fixed: a batch of more than four windows is judged by the replay's whole-batch loss; two runs also compare clipping, batch drawing and evaluation batches; the chat script names the unknown token; a no-model, nothing-written test for the endpoint. NOT reviewed by a second agent, that reviewer's own further work on course 3: word search word by word (`POST /api/courses/word-scores`, an IDF to work out, predict the first passage, change one word) and search by meaning beside word search (`POST /api/courses/meaning-scores`, check `encoder_ready`, a do-it that trains a scratch encoder). That work was then reviewed by an independent second agent, who recomputed BM25 by hand from the snapshot's passages (every IDF, part, length correction and score matched to 2e-16; the dense ranking matched `rank_dense` called directly) and fixed: a pick tied with the first counts as right; each passage's sum written out; a repeated question word said to count once; the IDF step's fallback word no longer described as the question's; the meaning step says what a 24-update encoder reading 64 characters can show, and when it ranks nothing; private confirmation strict (a real `true`) with server tests for a private snapshot and encoder. NOT reviewed by a second agent, that reviewer's own further work: the agent loop stepped through the learner's fixed-script run with predictions and a request-size chart (`POST /api/courses/agent-loop`), tool requests checked by the host (`POST /api/courses/agent-try`), the basil message sent to the host after a prediction, an approval do-it, and word search's last three questions made hands-on. That work was then reviewed by an independent second agent, who ran the real `browser_runs.agent` loop on the script's actions with a replaying fake model and found the chart's sizes exactly (979, 1,255, 1,644; 979, 920, 1,142), sent crafted bodies to both endpoints (outside addresses, file paths, out-of-range and huge numbers, 13 actions, extra fields such as `approved`; all refused or answered by the host's own checks, none approved an order) and found the data folder unchanged byte for byte after 100 calls, recomputed 1.77, took every step by keyboard from an empty lab at 390 and 1440 px in both themes, and fixed: a person's approved click is no longer counted as a loop request; a run still going is refused in words, not with a crash; the two word-search reveals read from the scores whether the person's own snapshot holds the word the right answer says no passage holds; focus moves to the next action's heading in the stepper; a step's first-use word patterns are made once (the first lesson screen drew in half the time), and the every-step and routes tests load their lazy screens in `beforeAll`. The original description follows. Course 2: loss worked out on the learner's own first batch (pick a position, −ln p, the batch average beside the recorded loss), one real weight's move predicted from its gradient with AdamW's sum, the dataset's real split, two runs compared (new check `scratch_runs_finished`), and the fine-tuning lesson read from the learner's model tree or the recorded one (owner's Mac, 6 December 2026). Course 3: a system line and message laid out with their token IDs (new read-only `POST /api/courses/chat-script`, tokenising only). Should-fix items: `run_finished` passes over a finished run with no saved step, as the web does (shared cases); the search check's "saved searches by search"; the fast heading reader's three wrong fast paths; course 3's search step says earlier searches count; the browser check's empty-lab assertion restored. Taken on a private empty lab at 390 and 1440 px, light and dark, by keyboard. Design note: the courses spec, "Second hands-on pass". |
 | Final tidy, 7 December | README, `docs/CURRENT-STATE.md`, `docs/learning-path.md` and AGENTS.md checked against the code at 6b26fb81 and corrected: GPT-2 described as accepted and reviewed, not awaiting acceptance; course numbers recounted; the courses' "mostly text with a quiz" lessons and the build do-its that passed on older work were out of date; Learn or look up's Qwen arms and own-example training, comparison and export were described as not built in places; the next-projects list now says what is built; `lab-hk` was `lab-539`. The duplicate GGUF glossary heading merged. AGENTS.md: the gates' current counts, the examples suite, `MODELLAB_E2E_PORT`, source locks and `scripts/relock.py --check`. Beads: lab-nnm closed (ec2d7f44); comments on lab-0ha, lab-036.9, lab-wwg, lab-hhq.4, lab-52o, lab-hhq.17, lab-sf8.22 and lab-12e saying what remains; lab-x4r and lab-dvd filed. Not reviewed by a second agent. |
+
+**Landing the 22 December merge, 24 December (Claude).** The four links the web gate
+refused are now plain paths in `docs/fine-tune-your-model.md` and `docs/CURRENT-STATE.md`.
+The first full gate run failed for disk space: the Mac had 2.3 GB free, and 33 server
+tests failed and 24 errored on the lab's own disk safety checks. With the owner's
+approval about 17 GB of disposable lab and model copies in the 20 and 21 December
+session's scratch folder were removed, and the finished test runs' temporary folders
+(5 GB each run). Second full run: server 8,254 passed, 44 skipped and one failed
+(`test_qwen_examples_supervision.py`, custody still stopping); web 3,452 passed, typecheck
+and build clean; end to end 207 passed, 10 skipped and one failed (`wide-text.spec.ts:627`,
+the decoded text not shown within 30 s, also failed in the first run); examples 629
+passed and 9 skipped; every lock unchanged. Both failures passed alone straight after
+(18 of 18, and the wide-text and fleet specs 26 of 26). The server and end-to-end gates
+ran together with a load average above 20 and the end-to-end suite took 19 minutes
+against 10 on 21 December, so these are recorded as load failures, not diagnosed
+further (lab-44b). The landing commits were not reviewed by a second agent. The
+22 December acceptance was not checked again here; its report and independent review
+stand.
