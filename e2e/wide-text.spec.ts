@@ -635,7 +635,12 @@ test("keeps the n-gram set-aside note and the not-available-here state within 39
   await page.goto(`/ngram/${model}`);
   const prompt = main.getByLabel("Prompt", { exact: true });
   await prompt.fill("the cat");
-  await main.getByRole("button", { name: "Continue text", exact: true }).press("Enter");
+  // Continue text stays disabled until the lab's N-gram limits (`GET /api/limits`) have
+  // arrived to check the sampling fields; Enter on it before then does nothing, and the
+  // decoded text never came on a loaded computer (lab-44b).
+  const continueText = main.getByRole("button", { name: "Continue text", exact: true });
+  await expect(continueText).toBeEnabled();
+  await continueText.press("Enter");
   await expect(main.getByLabel("Decoded text")).toBeVisible({ timeout: 30_000 });
   await prompt.press("End");
   await prompt.pressSequentially(" sat");
