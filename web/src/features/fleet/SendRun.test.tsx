@@ -223,6 +223,22 @@ describe("Send from a run: the consent screen", () => {
     expect(screen.queryByRole("button", { name: /^Send/ })).toBeNull();
   });
 
+  it("a preview refused as too large for the machine says why in the lab's words and that nothing was sent", async () => {
+    const user = userEvent.setup();
+    const message = "The run takes 30,000 steps; a machine takes runs from a control lab of at most 20,000.";
+    lab({ [PREVIEW]: { body: sendView({ state: "refused", step: "refused", confirmation: null,
+      refusal: { code: "fleet_run_too_large", message, hint: "Send a run with fewer steps." } }) } });
+    renderWithApp(<SendRun runId={LOCAL_RUN} />);
+    await user.click(await screen.findByRole("button", { name: "Run these settings on another machine" }));
+    await user.click(await screen.findByRole("radio", { name: "Send to Desk" }));
+    await user.click(screen.getByRole("button", { name: "See what would be sent" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Too large for that machine.");
+    expect(alert).toHaveTextContent(`Nothing was sent. ${message}`);
+    expect(alert).toHaveTextContent("Send a run with fewer steps.");
+    expect(screen.queryByRole("button", { name: /^Send/ })).toBeNull();
+  });
+
   it("a preview that could not reach the machine says so and can be tried again", async () => {
     const user = userEvent.setup();
     lab({ [PREVIEW]: { status: 502, body: { error: { code: "fleet_unreachable", message: "m", hint: "h", reason: "refused" } } } });

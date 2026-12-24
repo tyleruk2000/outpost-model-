@@ -40,6 +40,9 @@ SETTLED = ("finished", "stopped", "failed")
 REPORT_FIELDS = {"run_id", "status", "step", "total_steps", "error", "losses", "hardware_summary", "environment",
                  "trained_on"}
 SETTINGS = {key: value for key, value in TINY_RUN_CONFIG.items() if key not in ("dataset_id", "tokeniser_id")}
+LONG_STEPS = 20_000
+"""A sent run long enough to be stopped while it trains: the most steps a machine takes
+from a control lab (`run_limits.MAX_STEPS`)."""
 SHORT = {**SETTINGS, "steps": 4, "batch_size": 4, "eval_interval": 2, "checkpoint_interval": 2}
 _ENV = ("MODELLAB_FLEET_PEER", "MODELLAB_NETWORK", "MODELLAB_BIND", "MODELLAB_CONTAINER", "MODELLAB_ROOTS",
         "MODELLAB_HOSTS", "MODELLAB_REQUIRE_ACCESS_TOKEN")
@@ -321,7 +324,13 @@ def _unavailable_device() -> str:
     {"sampling": "epochs", "batch_size": 512},
     {"sample_prompt": ""},
 ])
-def test_settings_get_exactly_the_browsers_checks(machine, change):
+def test_settings_get_exactly_the_browsers_checks(machine, change, monkeypatch):
+    """Within the limits a run from a control lab is held to (`run_limits`, lifted here past
+    the GPT kind's own ranges so the kind's checks are reached), the browser's checks."""
+    from modellab.fleet import run_limits
+
+    monkeypatch.setattr(run_limits, "MAX_CONTEXT", 10**9)
+    monkeypatch.setattr(run_limits, "MAX_BATCH_TOKENS", 10**9)
     if change.get("device") == "unavailable":
         change = {"device": _unavailable_device()}
     fleet = machine.post_run(_rid(30), {**SHORT, **change})
@@ -398,7 +407,7 @@ def test_machines_own_run_is_invisible_to_controllers(machine):
 
 
 def test_status_names_the_run_this_controller_sent(machine):
-    settings = {**SETTINGS, "steps": 100_000, "eval_interval": 100_000, "checkpoint_interval": 100_000,
+    settings = {**SETTINGS, "steps": LONG_STEPS, "eval_interval": 100_000, "checkpoint_interval": 100_000,
                 "save_initial": False, "batch_size": 2, "n_layer": 1, "n_embd": 16, "n_head": 1, "block_size": 16}
     run_id = machine.post_run(_rid(41), settings).json()["run_id"]
     wait_for_status(machine.client, run_id, "running")
@@ -554,7 +563,7 @@ def test_stop_of_settled_run_changes_nothing(machine):
 
 
 def test_stop_of_a_training_run_stops_it(machine):
-    settings = {**SETTINGS, "steps": 100_000, "eval_interval": 100_000, "checkpoint_interval": 100_000,
+    settings = {**SETTINGS, "steps": LONG_STEPS, "eval_interval": 100_000, "checkpoint_interval": 100_000,
                 "save_initial": False, "batch_size": 2, "n_layer": 1, "n_embd": 16, "n_head": 1, "block_size": 16}
     run_id = machine.post_run(_rid(62), settings).json()["run_id"]
     wait_for_status(machine.client, run_id, "running")

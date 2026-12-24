@@ -11,7 +11,6 @@ import platform
 import shutil
 import time
 
-import psutil
 import torch
 from fastapi import Request
 from starlette.concurrency import run_in_threadpool
@@ -21,6 +20,7 @@ from modellab.config import lab_name as config_lab_name
 from modellab.datasets.formats import MAX_INPUT
 from modellab.errors import LabError
 from modellab.fleet import protocol
+from modellab.fleet import run_limits
 from modellab.fleet.peer_auth import PeerRoutes, _invalid, controller, read_json
 from modellab.fleet.text import clean_text
 from modellab.training.worker import QUEUE_LIMIT
@@ -62,7 +62,7 @@ def hello_answer(state) -> dict:
         "operating_system": platform.system(),
         "container": os.environ.get("MODELLAB_CONTAINER") == "1",
         "devices": available_devices(),
-        "memory_bytes": psutil.virtual_memory().total,
+        "memory_bytes": run_limits.reported_memory_bytes(),  # what a sent run's memory limit uses
         "free_disk_bytes": shutil.disk_usage(state.data_dir).free,
         "max_dataset_bytes": MAX_INPUT,
         "queue_room": max(QUEUE_LIMIT - queued, 0),
@@ -87,7 +87,7 @@ def status(request: Request) -> dict:
     return {
         "time": int(time.time()),
         "free_disk_bytes": shutil.disk_usage(state.data_dir).free,
-        "memory_bytes": psutil.virtual_memory().total,
+        "memory_bytes": run_limits.reported_memory_bytes(),  # what a sent run's memory limit uses
         "devices": available_devices(),
         "queued": queued,
         "active": active,

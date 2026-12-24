@@ -10,7 +10,7 @@ import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { NewTokeniserForm } from "./NewTokeniserForm";
 import { tokeniserName, useRecordNames } from "../../components/recordNames";
-import { tokenisersQuery } from "./queries";
+import { tokeniserReceivedFrom, tokenisersQuery } from "./queries";
 import { TokeniserStatus } from "./TokeniserStatus";
 import { TableScroll } from "../../components/TableScroll";
 
@@ -108,6 +108,7 @@ export function TokeniserList() {
                 <th scope="row" className="tokeniser-list__name">
                   <Link to={tokeniser.id}>{tokeniserName(tokeniser, names)}</Link>
                   {" "}<span className="data-table__meta data-table__mono">{tokeniser.id.slice(0, 6)}</span>
+                  {tokeniser.received_from && <span className="data-table__meta tokeniser-received">{tokeniserReceivedFrom(tokeniser.received_from)}</span>}
                 </th>
                 <td className="data-table__num">{formatCount(tokeniser.vocab_size)}</td>
                 <td>

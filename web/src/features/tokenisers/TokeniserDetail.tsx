@@ -183,6 +183,10 @@ function TokeniserBody({ tokeniser }: { tokeniser: TokeniserInfo }) {
           <dt>Made</dt>
           <dd>{formatDate(tokeniser.created_at)}</dd>
         </div>
+        {tokeniser.received_from && <div>
+          <dt>Received from</dt>
+          <dd className="tokeniser-received">{tokeniser.received_from.controller_name || "a control lab"}</dd>
+        </div>}
       </dl>
 
       {tokeniser.status === "training" ? (

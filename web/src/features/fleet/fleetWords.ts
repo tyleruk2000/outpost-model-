@@ -93,6 +93,10 @@ const MACHINE_CODES: Record<string, string> = {
   fleet_busy: "The machine is busy with other requests. Try again in a moment.",
   internal_error: "Something went wrong on the machine. The terminal where its lab runs has the details.",
   not_found: "The machine does not offer that request; it may run an older lab. Compare the two labs' versions.",
+  fleet_run_too_large: "Send a smaller run, within the limits the machine named, or train this one on the machine itself.",
+  fleet_sent_runs_full: "The person at that machine can delete runs sent to it, on its Runs screen or in Storage; stopping a run does not free its place.",
+  fleet_tokenisers_full: "The person at that machine can delete received tokenisers, on its Tokenisers screen or in Storage, then you can send again.",
+  fleet_datasets_full: "The person at that machine can delete received datasets, on its Datasets screen or in Storage, then you can send again.",
 };
 
 /** What an address kind (`addresses.py`: judged on what the name resolved to) means for
@@ -327,6 +331,13 @@ export function stateWords(code: string, fields: Fields = {}, options: {
           ? `The dataset is ${counted.format(bytes)} bytes; at most ${counted.format(limit)} can be sent.`
           : "The dataset is larger than a machine accepts.",
         next: "Nothing was sent. Send a run on a smaller dataset: the larger split's text must be under 16 MiB, and the whole export (the text three times over) under 64 MiB." };
+    }
+    case "fleet_run_too_large": {
+      // This lab's own check of a machine's limits on sent runs (run_limits.py), in its words.
+      const said = options.serverWords;
+      return { title: "Too large for that machine", tone: "warn",
+        what: `${nothing}. ${said?.message ?? "The run is larger than a machine takes from a control lab."}`,
+        next: said?.hint || "Send a smaller run." };
     }
     case "fleet_kind_unsupported":
       return { title: "Not sendable", tone: "warn",

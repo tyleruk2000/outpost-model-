@@ -7,8 +7,12 @@ import { forgetMachinesAt, startMachineLab } from "./fleet-processes.mjs";
 // anything is sent; the steps of the send are taken while the page is open; the copy's
 // page follows the run to finished. A second, longer run is sent, stopped from its copy
 // and followed while the machine is stopped and started again; a copy is forgotten; the
-// machine is removed and the copies stay. Keyboard only for the sending and stopping,
-// no page scroll at 390 px, and the page's requests never leave the lab that served it.
+// machine is removed and the copies stay. A run past the limits a machine holds a run from
+// a control lab to (server/modellab/fleet/run_limits.py) is refused in the preview, before
+// anything but hello and have is sent. On the machine, the dataset and tokeniser it was
+// sent say where they came from, on their screens and in Storage. Keyboard only for the
+// sending and stopping, no page scroll at 390 px, and the page's requests never leave the
+// lab that served it.
 
 test.describe.configure({ timeout: 240_000 });
 // A control that never appears fails the test in good time, so its finally still runs.
@@ -99,7 +103,10 @@ async function send(page: Page, id: string, width: number, { data }: { data: boo
 
 test("a run is sent to a real second lab, followed to finished, stopped, forgotten, and its copy outlives the machine", async ({ browser, page, request }) => {
   const short = await localRun(request, 30);
-  const long = await localRun(request, 100_000);
+  // The most steps a machine takes from a control lab (run_limits.MAX_STEPS): long enough
+  // to be stopped while it trains there.
+  const long = await localRun(request, 20_000);
+  const tooLong = await localRun(request, 20_001);
   const machine = await startMachineLab();
   try {
     const elsewhere = watchRequests(page);
@@ -119,6 +126,20 @@ test("a run is sent to a real second lab, followed to finished, stopped, forgott
     await expect(page.getByRole("article", { name: "Second lab" }).getByText("Reachable", { exact: true })).toBeVisible({ timeout: 20_000 });
     const keyedAtAdd = keyed.length;
 
+    // A run past a machine's limits is refused in the preview, in plain words, at 390 px.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/runs/${tooLong}`);
+    await press(page, "Run these settings on another machine");
+    const desk = page.getByRole("radio", { name: "Send to Second lab" });
+    await desk.focus();
+    await page.keyboard.press("Space");
+    await press(page, "See what would be sent");
+    const refused = page.getByRole("alert").filter({ hasText: "Too large for that machine." });
+    await expect(refused).toContainText("Nothing was sent. The run takes 20,001 steps; a machine takes runs from a control lab of at most 20,000.");
+    await expect(refused).toContainText("Send a run with fewer steps.");
+    await expect(page.getByRole("button", { name: /^Send (a copy|the run)/ })).toHaveCount(0);
+    await fits(page, 390);
+
     // The short run, sent with its data, followed to finished at 390 px.
     await page.setViewportSize({ width: 390, height: 844 });
     const first = await send(page, short, 390, { data: true });
@@ -130,10 +151,23 @@ test("a run is sent to a real second lab, followed to finished, stopped, forgott
 
     // On the machine's own Datasets screen (its own browser context, so not counted as this
     // lab's requests), the dataset it was sent says where it came from.
-    const there = await browser.newPage({ baseURL: machine.address });
+    const there = await browser.newPage({ baseURL: machine.address, viewport: { width: 390, height: 844 } });
     try {
       await there.goto("/datasets");
       await expect(there.getByText(/^Received from \S/).first()).toBeVisible({ timeout: 20_000 });
+      // So does the tokeniser, in its list, on its page and in Storage.
+      await there.goto("/tokenisers");
+      const sentTokeniser = there.getByRole("row").filter({ hasText: /Received from \S/ });
+      await expect(sentTokeniser).toHaveCount(1, { timeout: 20_000 });
+      await fits(there, 390);
+      const opened = sentTokeniser.getByRole("link");
+      await opened.focus();
+      await there.keyboard.press("Enter");
+      await expect(there.locator("dt", { hasText: "Received from" })).toBeVisible({ timeout: 20_000 });
+      await fits(there, 390);
+      await there.goto("/storage");
+      await expect(there.getByText(/Received from \S/)).toHaveCount(2, { timeout: 30_000 });
+      await fits(there, 390);
     } finally {
       await there.close();
     }
@@ -141,7 +175,7 @@ test("a run is sent to a real second lab, followed to finished, stopped, forgott
     // The long run: its data is already there, so only the run is sent.
     await page.setViewportSize({ width: 1440, height: 900 });
     const second = await send(page, long, 1440, { data: false });
-    await expect(page.getByText(/^step [1-9][0-9,]* of 100,000$/)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(/^step [1-9][0-9,]* of 20,000$/)).toBeVisible({ timeout: 60_000 });
 
     // Stop asks first; Escape keeps it running; then it is stopped there. (Before the
     // machine is stopped below: a lab shut down mid-run marks it "stopped" if it stops

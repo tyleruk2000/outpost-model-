@@ -473,6 +473,8 @@ export interface TokeniserInfo {
   error: ErrorInfo | null;
   has_fitting_input?: true;
   fitting_input_private?: true;
+  /** The mark of a tokeniser a control lab sent to this machine (`tokenisers/received_mark.py`), or null. */
+  received_from?: { controller: string; controller_name: string; at: string; tokeniser: string; train: string; validation: string } | null;
 }
 
 /** `POST /api/tokenisers`. `vocab_size` is for byte-pair and whole-word (1,024 if left out). */
@@ -1158,6 +1160,8 @@ export interface StorageItem {
   private?: boolean | null;
   /** A run only: whether its saved steps hold a copy of its corpus text, not only weights. */
   saved_steps_hold_text?: boolean;
+  /** A dataset or tokeniser only: the name the control lab that sent it gave itself ("" for none), or null when none sent it. */
+  received_from?: string | null;
   error?: ErrorInfo;
 }
 

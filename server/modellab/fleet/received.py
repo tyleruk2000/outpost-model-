@@ -11,8 +11,11 @@ memory, two at once) makes one run:
    recorded refusal; an admitted one answers its run (`fleet_run_deleted` once the
    machine's person has deleted it). Otherwise the request record is written with a
    new run id and `state: "admitting"` (temporary name, fsync, rename).
-2. The data identities are mapped to this machine's own dataset and tokeniser, and the
-   run is checked and made exactly as `POST /api/runs` makes one.
+2. The run is held to the limits a run from a control lab has (`run_limits.py`: its
+   size, then how many sent runs this machine still holds, counted under one lock with
+   the making and recording of the run); the data identities are mapped to this
+   machine's own dataset and tokeniser, the parameters and memory estimate are checked,
+   and the run is checked and made exactly as `POST /api/runs` makes one.
 3. The run record is written, and the request record marked `admitted`. A refusal at
    step 2 is recorded as `refused` (the control lab sends a new request id to try
    again). A record left `admitting` by a crash is finished by the next request with
@@ -96,6 +99,7 @@ def _data_missing() -> LabError:
 _RELAYED = frozenset({
     "queue_full", "device_unavailable", "bad_config", "dataset_too_small", "invalid_request", "weight_update_budget",
     "bad_sampling", "fleet_not_yours", "fleet_run_deleted", "fleet_request_reused", "fleet_data_missing",
+    "fleet_run_too_large", "fleet_sent_runs_full",
 })
 _FIXED_WORDS = {
     "disk_low": ("This machine does not have enough free disk space for the run.",
@@ -238,6 +242,22 @@ def senders(data_dir: Path) -> dict[str, str]:
     return found
 
 
+def latest_name(data_dir: Path, controller: str) -> str:
+    """The name `controller` gave itself on the latest run it sent here (cleaned), or ""."""
+    latest = ("", "")
+    try:
+        with _folder(data_dir, _valid_controller(controller), "runs", create=False) as runs:
+            for name in runs.names() if runs is not None else ():
+                run_id, _, suffix = name.partition(".")
+                if suffix == "json" and protocol.RUN_ID.fullmatch(run_id) is not None:
+                    record = _read(runs, name)
+                    if record is not None and type(record.get("received_at")) is str:
+                        latest = max(latest, (record["received_at"], _name(record)))
+    except (OSError, ValueError) as error:
+        log.warning("Could not read which runs were sent here: %s", type(error).__name__)
+    return latest[1]
+
+
 def _name(record: dict) -> str:
     name = record.get("controller_name")
     return clean_text(name, NAME_LIMIT) if type(name) is str else ""
@@ -353,24 +373,27 @@ def admit(data_dir: Path, worker, *, controller: str, controller_name: str, requ
                       "state": "admitting", "body_sha256": digest, "at": _now_text()}
             _write(data_dir, (REQUESTS,), file, record)
         run_id = record["run_id"]
-        if not _run_exists(worker, run_id):
-            try:
-                _make_run(data_dir, worker, run_id, settings, data, threads)
-            except LabError as error:
-                if not _run_exists(worker, run_id):
-                    _refuse(data_dir, file, request_id, record, error)
-                    raise _refusal({"error": {"code": error.code, "message": error.message, "hint": error.hint},
-                                    "status": error.status}) from None
-        _write(data_dir, (controller, "runs"), f"{run_id}.json", {
-            "version": RECORD_VERSION,
-            "run_id": run_id,
-            "controller": controller,
-            "controller_name": clean_text(controller_name, NAME_LIMIT),
-            "name": clean_text(name, NAME_LIMIT),
-            "request_id": request_id,
-            "received_at": _now_text(),
-            "data_identities": {key: data[key] for key in ("train", "validation", "tokeniser")},
-        })
+        from modellab.fleet.run_limits import counting
+
+        with counting(data_dir):  # counted, made and recorded before another admission counts
+            if not _run_exists(worker, run_id):
+                try:
+                    _make_run(data_dir, worker, run_id, settings, data, threads, controller)
+                except LabError as error:
+                    if not _run_exists(worker, run_id):
+                        _refuse(data_dir, file, request_id, record, error)
+                        raise _refusal({"error": {"code": error.code, "message": error.message, "hint": error.hint},
+                                        "status": error.status}) from None
+            _write(data_dir, (controller, "runs"), f"{run_id}.json", {
+                "version": RECORD_VERSION,
+                "run_id": run_id,
+                "controller": controller,
+                "controller_name": clean_text(controller_name, NAME_LIMIT),
+                "name": clean_text(name, NAME_LIMIT),
+                "request_id": request_id,
+                "received_at": _now_text(),
+                "data_identities": {key: data[key] for key in ("train", "validation", "tokeniser")},
+            })
         _write(data_dir, (REQUESTS,), file, {**record, "state": "admitted"})
         return run_id
 
@@ -385,16 +408,45 @@ def _run_exists(worker, run_id: str) -> bool:
     return True
 
 
-def _make_run(data_dir: Path, worker, run_id: str, settings: dict, data: dict, threads: int | None) -> None:
-    """Steps 2 and 3 of `POST /api/runs`, with the run id chosen beforehand."""
+def held_counts(data_dir: Path, worker) -> dict[str, int]:
+    """{control lab identity: runs it sent that this machine still holds}, whatever their
+    status (`run_limits`: only deleting a run frees its place)."""
+    held: dict[str, int] = {}
+    for controller in _controllers(data_dir):
+        with _folder(data_dir, controller, "runs", create=False) as runs:
+            names = runs.names() if runs is not None else []
+        for name in names:
+            run_id, _, suffix = name.partition(".")
+            if suffix != "json" or protocol.RUN_ID.fullmatch(run_id) is None:
+                continue
+            try:
+                exists = _run_exists(worker, run_id)
+            except LabError:  # there, but unreadable: it still takes its place
+                exists = True
+            if exists:
+                held[controller] = held.get(controller, 0) + 1
+    return held
+
+
+def _make_run(data_dir: Path, worker, run_id: str, settings: dict, data: dict, threads: int | None,
+              controller: str) -> None:
+    """Steps 2 and 3 of `POST /api/runs`, with the run id chosen beforehand, and the
+    limits a run from a control lab is held to (`run_limits`) before its data is read.
+    Called with `run_limits.counting` held, so the count cannot change until the caller
+    has recorded the run."""
+    from modellab.fleet import run_limits
+    from modellab.tokenisers.store import get_tokeniser
     from modellab.training.environment import record_environment
     from modellab.training.worker import NewRun, check_can_train
 
     worker.check_queue_room()
+    run_limits.check_size(settings, None, run_limits.reported_memory_bytes())
+    run_limits.check_room(held_counts(data_dir, worker), controller)
     found = local_inputs(data_dir, data)
     if found is None:
         raise _data_missing()
     config = {**settings, "dataset_id": found[0], "tokeniser_id": found[1]}
+    run_limits.check_size(config, get_tokeniser(data_dir, found[1]).vocab_size, run_limits.reported_memory_bytes())
     inputs = check_can_train(data_dir, KIND, config)
     worker.create_runs([NewRun(KIND, config, inputs, run_id=run_id)])
     record_environment(data_dir, run_id, threads=threads, lock=worker._changed)
