@@ -460,6 +460,41 @@ def test_sweep_keeps_an_unconfirmed_folder_while_the_flock_is_held(tmp_path):
     assert not job.exists() and hub.summary() is None
 
 
+def test_a_run_requested_after_the_earlier_child_ended_clears_its_kept_folder(tmp_path):
+    """lab-6vp: the lab died while a Hub child ran and restarted before the child ended, so
+    the start-up sweep kept the folder, and the locked prior-job guard then refused every
+    native job. Once the child has ended (it held the flock), requesting a Hub run sweeps
+    again: the folder goes, the run goes ahead, and other native work is allowed again."""
+    from modellab.tuning import chat_ownership
+
+    with running_lab(tmp_path / "data") as lab:
+        job = _settled_job(lab.data_dir, "e" * 32, state="running")
+        (job / jobs.RECEIPT).unlink()  # started, exit never confirmed
+        fd = jobs.take_flock(tmp_path / "native.lock")  # the orphaned child, still running
+        try:
+            hub = lab.app.state.hub_runs = make_runs(lab.data_dir, lab.app.state.worker, tmp=tmp_path,
+                                                     bus=lab.app.state.bus)
+            assert hub.summary()["error"]["code"] == "hub_run_still_ending"
+            # While the child runs, its folder stays and the run is refused.
+            assert error(post(lab, ["a cat"]))[1] in {"model_slot_busy", "chat_ownership_unresolved"}
+            assert job.exists()
+        finally:
+            os.close(fd)  # the child ends
+        try:
+            response = post(lab, ["a cat"])
+            assert response.status_code == 200, response.text
+            assert finished(lab)["state"] == "finished"
+            assert not job.exists()
+            chat_ownership.assert_jobs_settled(lab.data_dir)
+        finally:
+            hub.close()
+
+
+def test_the_still_ending_hint_says_restarting_the_lab_is_enough():
+    hint = runs.still_ending()["hint"]
+    assert "computer" not in hint and "restart the lab" in hint
+
+
 def test_the_locked_guard_settles_hub_lesson_folders(tmp_path):
     """`chat_ownership.assert_jobs_settled` calls `jobs.inspect_jobs` (the owner-approved line)."""
     from modellab.tuning import chat_ownership

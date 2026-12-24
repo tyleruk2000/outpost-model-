@@ -453,7 +453,7 @@ describe("a run that ended without a result", () => {
   it("says an earlier run may still be ending", async () => {
     const run = result({ state: "teardown_unconfirmed", reply: null, maps: null, error: {
       code: "hub_run_still_ending", message: "An earlier Hub run may still be ending: its model process was not confirmed to have ended.",
-      hint: "It ends itself within its time limit. If this stays, restart the computer." } });
+      hint: "It ends itself within its time limit. Run again after that; if this stays, restart the lab." } });
     mount({ latest_run: summary(run) }, { "/api/hub-lesson/runs/latest": { body: run } });
     expect(await screen.findByRole("heading", { name: "An earlier run may still be ending" })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("It ends itself within its time limit.");

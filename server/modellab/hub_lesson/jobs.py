@@ -15,7 +15,8 @@ it holds the model slot and the flock (so no earlier child can still be using on
 Clear this run removes it. At start the lab removes folders older than 24 hours and all but
 the newest, except a folder whose child was started and whose exit is not confirmed while
 someone else holds the native flock: that child may still be running, so its folder is
-kept and the page says "an earlier Hub run may still be ending". So there is one folder,
+kept and the page says "an earlier Hub run may still be ending"; a run requested later
+sweeps again, so the folder goes once that child has ended. So there is one folder,
 two at most while an unconfirmed teardown keeps the slot, plus any such kept folder;
 each is at most 10 MiB of picture, 1,982,464 bytes of scores, a 64 KiB reply and what the
 child may write (`process.Limits.job_write_bytes`). Delete lab data removes `hub-lesson/`
@@ -190,8 +191,14 @@ def clear_others(data_dir: Path, keep: str) -> None:
             remove(job)
 
 
+def any_unsettled(data_dir: Path) -> bool:
+    """Whether a job folder had a child started whose exit is not confirmed."""
+    return any(not settled(job) for job in _entries(data_dir))
+
+
 def sweep(data_dir: Path, lock_path: Path = NATIVE_LOCK, now: float | None = None) -> tuple[Path | None, list[Path]]:
-    """At start: keep the newest settled folder if it is under 24 hours old, and every
+    """At start, and again when a run is requested while a kept unconfirmed folder is
+    there (`HubRuns.start`): keep the newest settled folder if it is under 24 hours old, and every
     unsettled folder while the flock is held elsewhere; remove the rest. Returns the
     folder kept as the latest run and the unsettled folders kept."""
     now = time.time() if now is None else now
