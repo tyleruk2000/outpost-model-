@@ -57,6 +57,9 @@ The pinned versions and licences are recorded in [.agents/skills/UPSTREAM.md](.a
   9 skipped; it needs `uv sync --locked --python 3.13` there first). The first three
   run on GitHub for every push (`.github/workflows/gates.yml`); the examples suite
   does not, so run it yourself when you touch `examples/` or a source lock.
+  GitHub runs the server suite under Python 3.13 and the Mac's `server/.venv` a newer
+  one; `scripts/server-tests-py313.sh` (optional, not a gate) runs it under 3.13 in its
+  own environment outside the repository, from the lock as it is.
 - The end-to-end suite starts its own server on a spare port. To choose one, set
   `MODELLAB_E2E_PORT`, never to 8321 (the owner's lab) or 8399 (the try-out copy);
   the harness refuses both. Do not touch either port or the owner's `data/`.

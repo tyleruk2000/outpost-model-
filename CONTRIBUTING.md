@@ -45,7 +45,11 @@ variable set it asks the Ollama at `http://127.0.0.1:11434` whether `qwen3:0.6b`
 installed, skips with the reason if not, and otherwise asks one question with thinking on and off:
 `MODELLAB_TEST_REAL_OLLAMA=1 uv run pytest tests/test_thinking_runs.py -k real -n 0`.
 Other tests that need something only some machines have skip with the reason
-(`server/tests/prerequisites.py`). pytest itself sets no time limit; on
+(`server/tests/prerequisites.py`). GitHub runs the server suite under Python 3.13; if
+your own `server/.venv` has a newer Python, `scripts/server-tests-py313.sh` (optional,
+arguments go to pytest) runs it under an installed 3.13 in an environment of its own
+outside the repository (`~/.cache/modellab/server-py313`), from `server/uv.lock` as it
+is, and downloads no interpreter. pytest itself sets no time limit; on
 GitHub the server job stops after 60 minutes, the web job after 30 and the end-to-end
 job after 90.
 
