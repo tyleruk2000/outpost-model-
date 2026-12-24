@@ -639,7 +639,8 @@ def _remove_staging(staging: Path) -> None:
     if staging.is_symlink() or not staging.is_dir():
         staging.unlink(missing_ok=True)
         return
-    for name in ("tokeniser.json", "info.json", ".tokeniser.json.tmp", ".info.json.tmp"):
+    for name in ("tokeniser.json", "info.json", "received.json", ".tokeniser.json.tmp", ".info.json.tmp",
+                 ".received.json.tmp"):
         (staging / name).unlink(missing_ok=True)
     try:
         staging.rmdir()
@@ -647,17 +648,26 @@ def _remove_staging(staging: Path) -> None:
         logger.warning("Keeping %s: it holds files this lab did not write", staging)
 
 
-def receive_tokeniser(data_dir: Path, raw: bytes, *, dataset_id: str) -> TokeniserInfo:
+def receive_tokeniser(data_dir: Path, raw: bytes, *, dataset_id: str, mark: dict,
+                      before_keeping=lambda: None) -> TokeniserInfo:
     """Fleet only (`fleet/peer_receive.py`): keep a tokeniser a control lab sent, fitted
-    on the ready dataset `dataset_id`, as a ready tokeniser of this lab.
+    on the ready dataset `dataset_id`, as a ready tokeniser of this lab, marked with
+    `mark` (`received_mark.py`).
 
     `raw` is checked and loaded with `checked_tokeniser` first; its type and vocabulary
-    size come from the loaded file, never from the sender. It is written into a hidden
-    folder and renamed into place, so it is listed only once complete. A ready
-    tokeniser with the same bytes on the same dataset is returned instead of a copy.
-    Raises `ValueError` for a file that does not load, and the dataset's own errors
+    size come from the loaded file, never from the sender. A ready tokeniser with the same
+    bytes on the same dataset is returned instead of a copy, unchanged and unmarked
+    whoever made it. Otherwise `before_keeping` is called (it raises the refusal when the
+    machine keeps no more received tokenisers) and the tokeniser, its mark and its
+    `info.json` are written into a hidden folder and renamed into place, so it is listed
+    only once complete and never without its mark. All of this holds one lock, so two
+    tokenisers received at once are counted one after the other. Raises `ValueError` for
+    a file that does not load or a mark that is not whole, and the dataset's own errors
     (`dataset_not_found`, `dataset_not_ready`) if it is not ready here.
     """
+    from modellab.tokenisers import received_mark
+
+    marked = received_mark.encoded(mark)
     tokeniser = checked_tokeniser(raw)
     digest = hashlib.sha256(raw).hexdigest()
     with _receiving, using_dataset(data_dir, dataset_id):  # kept from deletion until it is used
@@ -668,6 +678,7 @@ def receive_tokeniser(data_dir: Path, raw: bytes, *, dataset_id: str) -> Tokenis
                         return info
                 except LabError:
                     continue
+        before_keeping()
         info = TokeniserInfo(id=uuid.uuid4().hex[:12], type=tokeniser.type, dataset_id=dataset_id,
                              vocab_size=tokeniser.vocab_size, status="ready",
                              created_at=datetime.now(UTC).isoformat(timespec="seconds"))
@@ -677,6 +688,7 @@ def receive_tokeniser(data_dir: Path, raw: bytes, *, dataset_id: str) -> Tokenis
         staging.mkdir(mode=0o700)
         try:
             _write_bytes(staging / "tokeniser.json", raw)
+            _write_bytes(staging / received_mark.MARK_FILE, marked)  # before info.json: never listed unmarked
             _write_json(staging / "info.json", _stored_info(info))
             os.rename(staging, tokenisers / info.id)
         except BaseException:

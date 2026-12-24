@@ -238,6 +238,22 @@ def senders(data_dir: Path) -> dict[str, str]:
     return found
 
 
+def latest_name(data_dir: Path, controller: str) -> str:
+    """The name `controller` gave itself on the latest run it sent here (cleaned), or ""."""
+    latest = ("", "")
+    try:
+        with _folder(data_dir, _valid_controller(controller), "runs", create=False) as runs:
+            for name in runs.names() if runs is not None else ():
+                run_id, _, suffix = name.partition(".")
+                if suffix == "json" and protocol.RUN_ID.fullmatch(run_id) is not None:
+                    record = _read(runs, name)
+                    if record is not None and type(record.get("received_at")) is str:
+                        latest = max(latest, (record["received_at"], _name(record)))
+    except (OSError, ValueError) as error:
+        log.warning("Could not read which runs were sent here: %s", type(error).__name__)
+    return latest[1]
+
+
 def _name(record: dict) -> str:
     name = record.get("controller_name")
     return clean_text(name, NAME_LIMIT) if type(name) is str else ""

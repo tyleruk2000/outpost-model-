@@ -31,6 +31,14 @@ The received dataset is an ordinary dataset of the machine, marked as received b
 `received.json` in its folder (`datasets/received_mark.py`; never in its `info.json`),
 which its Datasets screen shows as "Received from …"; its person deletes it there, and
 Delete lab data and Storage cover it (`datasets/`) and the staging (`fleet/`).
+
+A received tokeniser is marked the same way, by `received.json` in its folder
+(`tokenisers/received_mark.py`), shown as "Received from …" on the Tokenisers screen and
+in Storage. At most `MAX_RECEIVED_TOKENISERS_PER_LAB` are kept from one control lab and
+`MAX_RECEIVED_TOKENISERS` from all of them (`fleet_tokenisers_full` beyond); a tokeniser
+the machine already holds with the same bytes on that dataset, its person's own or one
+received, is given back unchanged and takes no place. A control lab never deletes or
+replaces a tokeniser.
 """
 
 import hashlib
@@ -70,6 +78,16 @@ DISK_FLOOR = 1024**3
 MAX_RECEIVING = 2
 """Uploads in progress at once on one machine: announced, streaming or building."""
 MAX_TOKENISER_BYTES = 8 * 1024**2
+MAX_RECEIVED_TOKENISERS_PER_LAB = 16
+"""Received tokenisers a machine keeps from one control lab. One send carries at most one
+tokeniser, and a machine that holds it already is sent none, so this is sixteen different
+tokenisers (several kinds and sizes on a few datasets, say) before the machine's person
+deletes some. It keeps one control lab from using the whole total, but it bounds nothing
+against a key holder, who can claim any control lab's identity: the total does that."""
+MAX_RECEIVED_TOKENISERS = 48
+"""Received tokenisers a machine keeps from every control lab together: at most
+`MAX_TOKENISER_BYTES` each, 384 MiB of tokenisers in all, on top of the disk floor. A
+place is freed only when the machine's person deletes a received tokeniser."""
 MAX_TEXT_CHARS = 2 * MAX_MEMBER
 """The most characters a received export may say it holds: in a real export each split's
 plain text is one member of at most `MAX_MEMBER` bytes, and a character is at least one
@@ -740,6 +758,36 @@ def dataset_status(data_dir: Path, asking: str, dataset_id: str) -> dict:
 # ---------------------------------------------------------------- the tokeniser
 
 
+def _tokenisers_full(message: str) -> LabError:
+    return _refusal("fleet_tokenisers_full", message,
+                    "The person at this machine can delete received tokenisers on its Tokenisers screen or in "
+                    "Storage; then send again.", 409)
+
+
+def _room_for_tokeniser(data_dir: Path, asking: str) -> None:
+    """`fleet_tokenisers_full` unless one more received tokeniser may be kept. Called by
+    the store with its receiving lock held, so the count cannot change meanwhile."""
+    from modellab.tokenisers import received_mark
+
+    by_lab, total = received_mark.counts(data_dir)
+    if by_lab.get(asking, 0) >= MAX_RECEIVED_TOKENISERS_PER_LAB:
+        raise _tokenisers_full(f"This machine already holds {by_lab[asking]:,} tokenisers received from your control "
+                               f"lab, the most it keeps from one control lab ({MAX_RECEIVED_TOKENISERS_PER_LAB:,}).")
+    if total >= MAX_RECEIVED_TOKENISERS:
+        raise _tokenisers_full(f"This machine already holds {total:,} received tokenisers, the most it keeps from all "
+                               f"control labs together ({MAX_RECEIVED_TOKENISERS:,}).")
+
+
+def _sender_name(data_dir: Path, asking: str, dataset_mark: dict) -> str:
+    """The name the control lab `asking` gave itself: on the dataset it sent, else on the
+    latest run it sent here, else none (the tokeniser request carries no name)."""
+    from modellab.fleet import received
+
+    if dataset_mark.get("controller") == asking and type(dataset_mark.get("controller_name")) is str:
+        return clean_text(dataset_mark["controller_name"], NAME_LIMIT)
+    return received.latest_name(data_dir, asking)
+
+
 def receive_tokeniser(data_dir: Path, asking: str, *, tokeniser: str, train: str, validation: str,
                       raw: bytes) -> dict:
     """`PUT tokenisers`: keep the tokeniser, fitted on the ready dataset of those hashes."""
@@ -759,10 +807,15 @@ def receive_tokeniser(data_dir: Path, asking: str, *, tokeniser: str, train: str
             return {"tokeniser_id": digests[tokeniser]}
     _check_disk(data_dir, len(raw), 0)
     # Fitted on the dataset this control lab sent, when it sent one.
-    mine = [info for info in holders if (received_mark.mark(data_dir, info.id) or {}).get("controller") == asking]
+    marks = {info.id: received_mark.mark(data_dir, info.id) or {} for info in holders}
+    mine = [info for info in holders if marks[info.id].get("controller") == asking]
     dataset = (mine or holders)[0]
+    mark = {"controller": asking, "controller_name": _sender_name(data_dir, asking, marks[dataset.id]),
+            "at": datetime.now(UTC).isoformat(timespec="seconds"), "tokeniser": tokeniser, "train": train,
+            "validation": validation}
     try:
-        kept = keep(data_dir, raw, dataset_id=dataset.id)
+        kept = keep(data_dir, raw, dataset_id=dataset.id, mark=mark,
+                    before_keeping=lambda: _room_for_tokeniser(data_dir, asking))
     except ValueError:
         raise _refusal("fleet_tokeniser_invalid", "The tokeniser could not be loaded by this lab.",
                        "Send a tokeniser made by Model lab, unchanged.", 422) from None

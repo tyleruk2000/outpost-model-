@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 
 from modellab.agents.store import total_bytes as agents_bytes
+from modellab.datasets import received_mark as dataset_mark
 from modellab.datasets.store import read_dataset
 from modellab.datasets.uploads import UPLOAD_INFO, get_upload
 from modellab.errors import LabError
@@ -15,6 +16,7 @@ from modellab.hardware import folder_bytes
 from modellab.outpost_chat.store import total_bytes as outpost_chat_bytes
 from modellab.staged_delete import recover_deletes
 from modellab.storage import archive_status
+from modellab.tokenisers import received_mark as tokeniser_mark
 from modellab.tokenisers.store import get_tokeniser
 
 router = APIRouter()
@@ -89,18 +91,26 @@ def _storage_item(state, kind: str, item_id: str) -> dict:
             "archived": run.archived, "bytes": run.disk_bytes, "archived_bytes": run.archive_bytes,
             **saved_steps_privacy(run.kind, run.config),
         }
+    received = None
     if kind == "dataset":
         name = read_dataset(state.data_dir, item_id).name
+        received = dataset_mark.mark(state.data_dir, item_id)
     elif kind == "tokeniser":
         tokeniser = get_tokeniser(state.data_dir, item_id)
         name = {"char": "Character tokeniser", "bpe": "Byte-pair tokeniser",
                 "word": "Whole-word tokeniser"}.get(tokeniser.type, "Tokeniser")
+        received = tokeniser_mark.mark(state.data_dir, item_id)
     else:
         name = get_upload(state.data_dir, item_id).name
-    return {
+    item = {
         "type": kind, "id": item_id, "name": name if isinstance(name, str) else item_id,
         "archived": False, "bytes": folder_bytes(directory),
     }
+    if kind in ("dataset", "tokeniser"):
+        # The name the control lab that sent it gave itself, "" if it gave none; None if
+        # no control lab sent it (or its mark cannot be read: `received_mark.py`).
+        item["received_from"] = received["controller_name"] if received is not None else None
+    return item
 
 
 def _inventory(state) -> list[dict]:

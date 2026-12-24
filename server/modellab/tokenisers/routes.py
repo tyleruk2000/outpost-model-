@@ -15,6 +15,7 @@ from modellab.tokenisers.bpe import BPETokeniser, Merge
 from modellab.tokenisers.compare import compare_saved
 from modellab.tokenisers.fitting_input import Digest, SavedId, verify
 from modellab.tokenisers.lesson import MAX_BODY_BYTES, MAX_TEXT_CHARS, Lesson, tokeniser_lesson
+from modellab.tokenisers import received_mark
 from modellab.tokenisers.store import TokeniserInfo, create_tokeniser, get_tokeniser, list_tokenisers, read_ready_tokeniser
 from modellab.tokenisers.word import WordTokeniser
 
@@ -50,8 +51,12 @@ class FittingCheck(BaseModel):
     confirm_private: bool = False
 
 
-def _public_info(info: TokeniserInfo) -> dict:
+def _public_info(data_dir, info: TokeniserInfo) -> dict:
+    """The tokeniser as the browser reads it: its stored record (without its fitting
+    record) and `received_from`, the mark of a tokeniser a control lab sent to this
+    machine or None (`received_mark.py`)."""
     summary = asdict(info)
+    summary["received_from"] = received_mark.mark(data_dir, info.id)
     fitting = summary.pop("fitting_input")
     if info.status == "ready" and fitting is not None:
         summary["has_fitting_input"] = True
@@ -97,20 +102,21 @@ async def run_lesson(request: Request) -> Lesson:
 @router.get("/api/tokenisers")
 def tokenisers(request: Request) -> list[dict]:
     """Every tokeniser, newest first."""
-    return [_public_info(info) for info in list_tokenisers(request.app.state.data_dir)]
+    data_dir = request.app.state.data_dir
+    return [_public_info(data_dir, info) for info in list_tokenisers(data_dir)]
 
 
 @router.post("/api/tokenisers")
 def new_tokeniser(body: NewTokeniser, request: Request) -> dict:
     """Make a tokeniser; a byte-pair one comes back "training" and finishes in the background."""
     state = request.app.state
-    return _public_info(create_tokeniser(state.data_dir, state.bus, body.dataset_id, body.type, body.vocab_size))
+    return _public_info(state.data_dir, create_tokeniser(state.data_dir, state.bus, body.dataset_id, body.type, body.vocab_size))
 
 
 @router.get("/api/tokenisers/{tokeniser_id}")
 def tokeniser(tokeniser_id: str, request: Request) -> dict:
     """One tokeniser's description, including its status."""
-    return _public_info(get_tokeniser(request.app.state.data_dir, tokeniser_id))
+    return _public_info(request.app.state.data_dir, get_tokeniser(request.app.state.data_dir, tokeniser_id))
 
 
 @router.post("/api/tokenisers/{tokeniser_id}/fitting-input/verify")
