@@ -518,9 +518,9 @@ review (records in the ledger):
 - **Local GPT-2 fine-tuning remains off.** The 22 December 2026 run at a7f710da
   exercised GPT-2 product source
   `8d1176b40f31cd4924d9db96164564dc509ebc9d49ae511e61b94e704f9ffb45`.
-  The [acceptance report](superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-22.md)
+  The acceptance report (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-22.md`)
   has SHA-256 `17d02255d3a2bfe372d4475ffb4dc00b136a3ed1c43dc94ff79a48fd49c31c7c`.
-  The [independent review](superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-22-independent-review.md)
+  The independent review (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-22-independent-review.md`)
   has SHA-256 `d8c457990b4fa1bbd322fbf681b1329f609b65535b49e6cd2b6bfa1a663875dd`.
   The full-size control replayed all 40 updates. A dataset combining a Hub
   split and ten notes trained for three updates. A single split counted as

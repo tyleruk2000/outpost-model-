@@ -119,8 +119,8 @@ local GPT-2 command-line example.
 Local GPT-2 fine-tuning stays off until the owner activates it. On 22 December
 2026 the lab passed the local checks for source identity
 `8d1176b40f31cd4924d9db96164564dc509ebc9d49ae511e61b94e704f9ffb45`.
-The [acceptance report](superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-22.md)
-and [independent review](superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-22-independent-review.md)
+The acceptance report (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-22.md`)
+and independent review (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-22-independent-review.md`)
 explain what was measured on the authored models. The earlier reports cover
 older code. Model execution remains
 unavailable without an approval matching the installed execution code, runtime,
