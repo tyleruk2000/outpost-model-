@@ -13,7 +13,8 @@ What depends on it: the Datasets screen's "Received from …" (the dataset route
 what they return as `received_from`), the retry refusal (`builds.retry_dataset`), and the
 machine's own rules for the control lab that sent it (`peer_receive`: the hash check
 once built, `GET datasets/{id}` only for its sender, the tokeniser fitted on its sender's
-dataset). Being a file in the dataset's folder, it goes with the dataset when it is
+dataset, and the count of received datasets per control lab and in all,
+`peer_receive.MAX_RECEIVED_DATASETS_PER_LAB` and `MAX_RECEIVED_DATASETS`). Being a file in the dataset's folder, it goes with the dataset when it is
 deleted, is counted in its Storage size and is cleared with Datasets by Delete lab data.
 An export never carries it (the export writes only the manifest and the records), so an
 imported dataset is never marked; and a person cannot set it through any route.
@@ -135,3 +136,26 @@ def mark(data_dir: Path, dataset_id: str) -> dict | None:
 def is_received(data_dir: Path, dataset_id: str) -> bool:
     """Whether a control lab sent the dataset, readable mark or not."""
     return state(data_dir, dataset_id)[0]
+
+
+def counts(data_dir: Path) -> tuple[dict[str, int], int]:
+    """({control lab identity: received datasets it sent}, received datasets in all).
+
+    Every dataset folder with a mark counts in all, readable or not; one counts for a
+    control lab only when its mark is whole and names that lab (`peer_receive.announce`).
+    """
+    folder = Path(data_dir) / "datasets"
+    if folder.is_symlink() or not folder.is_dir():
+        return {}, 0
+    by_lab: dict[str, int] = {}
+    total = 0
+    for path in folder.iterdir():
+        if _ID.fullmatch(path.name) is None:
+            continue
+        received, found = state(data_dir, path.name)
+        if not received:
+            continue
+        total += 1
+        if found is not None:
+            by_lab[found["controller"]] = by_lab.get(found["controller"], 0) + 1
+    return by_lab, total

@@ -30,7 +30,10 @@ Where it is kept, and the rules that clear it:
 The received dataset is an ordinary dataset of the machine, marked as received by the file
 `received.json` in its folder (`datasets/received_mark.py`; never in its `info.json`),
 which its Datasets screen shows as "Received from …"; its person deletes it there, and
-Delete lab data and Storage cover it (`datasets/`) and the staging (`fleet/`).
+Delete lab data and Storage cover it (`datasets/`) and the staging (`fleet/`). At most
+`MAX_RECEIVED_DATASETS_PER_LAB` are kept from one control lab and `MAX_RECEIVED_DATASETS`
+from all of them, uploads still to arrive included (`fleet_datasets_full` at announce,
+before anything is written).
 
 A received tokeniser is marked the same way, by `received.json` in its folder
 (`tokenisers/received_mark.py`), shown as "Received from …" on the Tokenisers screen and
@@ -77,6 +80,15 @@ DISK_FLOOR = 1024**3
 """Free disk a machine keeps beyond twice the size of what it receives."""
 MAX_RECEIVING = 2
 """Uploads in progress at once on one machine: announced, streaming or building."""
+MAX_RECEIVED_DATASETS_PER_LAB = 16
+"""Received datasets a machine keeps from one control lab, counting its uploads still to
+arrive. Like the tokenisers' count, it keeps one control lab from using the whole total;
+against a key holder, who can claim any control lab's identity, only the total bounds
+anything."""
+MAX_RECEIVED_DATASETS = 48
+"""Received datasets a machine keeps from every control lab together, counting uploads
+still to arrive: at most 48 builds and Datasets rows a key holder can leave, each also
+held to the disk floor. A place is freed only when the machine's person deletes one."""
 MAX_TOKENISER_BYTES = 8 * 1024**2
 MAX_RECEIVED_TOKENISERS_PER_LAB = 16
 """Received tokenisers a machine keeps from one control lab. One send carries at most one
@@ -484,12 +496,36 @@ def announce(data_dir: Path, asking: str, body: object) -> dict:
         if len(others) >= MAX_RECEIVING:
             raise _refusal("fleet_receive_busy", f"This machine is already receiving {len(others)} datasets, the most "
                            "it receives at once.", "Try again when they have been built, or in a few minutes.", 409)
+        _room_for_dataset(data_dir, asking, others)
         _check_disk(data_dir, size, _reserved(others))
         upload = _Upload(id=os.urandom(16).hex(), controller=asking, controller_name=controller_name, name=name,
                          train=train, validation=validation, private=private, size=size,
                          expires=_clock() + UPLOAD_SECONDS)
         registry.uploads[upload.id] = upload
     return {"upload": upload.id}
+
+
+def _room_for_dataset(data_dir: Path, asking: str, others: list[_Upload]) -> None:
+    """`fleet_datasets_full` unless one more received dataset may be kept: the datasets
+    with a mark (`received_mark.counts`) and the uploads still to arrive, which have no
+    folder yet. Call with the registry's lock held, so two announcements are counted one
+    after the other. (A dataset whose build has just begun may briefly count twice, as
+    an upload and as a folder: one refusal too early, never one too late.)"""
+    from modellab.datasets import received_mark
+
+    by_lab, total = received_mark.counts(data_dir)
+    for upload in others:
+        if upload.state in ("announced", "streaming"):
+            by_lab[upload.controller] = by_lab.get(upload.controller, 0) + 1
+            total += 1
+    hint = "The person at this machine can delete received datasets on its Datasets screen or in Storage; then send again."
+    if by_lab.get(asking, 0) >= MAX_RECEIVED_DATASETS_PER_LAB:
+        raise _refusal("fleet_datasets_full", f"This machine already holds {by_lab[asking]:,} datasets received from your "
+                       f"control lab, the most it keeps from one control lab ({MAX_RECEIVED_DATASETS_PER_LAB:,}).",
+                       hint, 409)
+    if total >= MAX_RECEIVED_DATASETS:
+        raise _refusal("fleet_datasets_full", f"This machine already holds {total:,} received datasets, the most it keeps "
+                       f"from all control labs together ({MAX_RECEIVED_DATASETS:,}).", hint, 409)
 
 
 # ---------------------------------------------------------------- upload

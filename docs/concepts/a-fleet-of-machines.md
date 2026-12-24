@@ -355,9 +355,9 @@ also read and stop the runs other control labs sent it. They can:
 - queue GPT runs, up to the machine's ordinary limit of 10 waiting runs, each within the
   size limits below, and at most 100 runs held on the machine from all control labs
   together;
-- send it datasets of up to 50,000,000 bytes each, at most 2 at a time, each refused
-  unless the machine keeps 1 GiB plus twice its size free; and tokenisers of up to 8 MiB,
-  at most 48 in all. Dataset after dataset, that can fill its disk down to about those
+- send it datasets of up to 50,000,000 bytes each, at most 2 at a time and 48 in all, each
+  refused unless the machine keeps 1 GiB plus twice its size free; and tokenisers of up to
+  8 MiB, at most 48 in all. Dataset after dataset, that can fill its disk down to about those
   margins: a training run is warned about below three checkpoints' worth of free space
   and stopped below two, and the machine's saved-file limits apply to the runs as to its own;
 - ask what it is doing and whether it holds data with given fingerprints.
@@ -387,6 +387,8 @@ made in the machine's own browser is held to none of them: its person chose it.
 | Runs a machine holds from all control labs | 100 | Its person sees each one on Runs; the bound on what a key holder can leave there. |
 | Tokenisers a machine keeps from one control lab | 16 | One send carries at most one tokeniser, and none when the machine has it already. |
 | Tokenisers a machine keeps from all control labs | 48 | At most 8 MiB each: 384 MiB of tokenisers in all. |
+| Datasets a machine keeps from one control lab | 16 | As for tokenisers; uploads still to arrive count too. |
+| Datasets a machine keeps from all control labs | 48 | Each is also refused unless the disk keeps 1 GiB plus twice its size free; the count bounds how many builds and Datasets rows a key holder can leave. |
 
 The size limits are checked twice. When you choose **See what would be sent**, the
 control lab checks the run against them, with the memory the machine reported in its
@@ -402,7 +404,7 @@ the check uses the computer's memory even for a run on an NVIDIA card.
 Every run a control lab sent counts while the machine holds it, whatever its state:
 waiting, training, paused, finished, failed, interrupted or stopped. Stopping a run does not free its place;
 only the machine's person deleting it does, on its Runs screen or in Storage. A received
-tokeniser counts the same way until its person deletes it. A tokeniser the machine
+tokeniser or dataset counts the same way until its person deletes it. A tokeniser the machine
 already holds with the same bytes, fitted on the same text, is given back as it is and
 takes no place: a tokeniser its person made is never marked and never replaced. One more
 run or tokeniser past a count is refused, and the send screen quotes the machine. The

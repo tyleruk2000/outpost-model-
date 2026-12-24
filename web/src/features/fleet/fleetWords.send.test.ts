@@ -41,6 +41,7 @@ describe("the words of a send and of a copy, from their codes", () => {
     ["fleet_run_too_large", "smaller run"],
     ["fleet_sent_runs_full", "delete runs sent to it"],
     ["fleet_tokenisers_full", "delete received tokenisers"],
+    ["fleet_datasets_full", "delete received datasets"],
   ])("a machine's %s refusal says what the person can do", (machineCode, next) => {
     const words = stateWords("fleet_refused", { machine_code: machineCode, machine_message: "m", machine_hint: "h" }, named);
     expect(words.next).toContain(next);

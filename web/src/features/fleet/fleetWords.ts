@@ -96,6 +96,7 @@ const MACHINE_CODES: Record<string, string> = {
   fleet_run_too_large: "Send a smaller run, within the limits the machine named, or train this one on the machine itself.",
   fleet_sent_runs_full: "The person at that machine can delete runs sent to it, on its Runs screen or in Storage; stopping a run does not free its place.",
   fleet_tokenisers_full: "The person at that machine can delete received tokenisers, on its Tokenisers screen or in Storage, then you can send again.",
+  fleet_datasets_full: "The person at that machine can delete received datasets, on its Datasets screen or in Storage, then you can send again.",
 };
 
 /** What an address kind (`addresses.py`: judged on what the name resolved to) means for

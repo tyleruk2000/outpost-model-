@@ -279,7 +279,7 @@ admits a dataset only if its `info.json` equals that record exactly
 `received.json` (`tokenisers/received_mark.py`) for the same reason: `TokeniserInfo` is
 read with `TokeniserInfo(**record)`, by the source-locked training worker too
 (`server/tests/test_tokeniser_record_shape.py`). A machine keeps at most 16 received
-tokenisers from one control lab and 48 in all (`peer_receive.py`), takes a run from a
+tokenisers and 16 received datasets from one control lab and 48 of each in all (`peer_receive.py`), takes a run from a
 control lab only within the size limits of `run_limits.py` (context, tokens a step,
 steps, parameters, and the memory estimate against a quarter of the memory it reports),
 and keeps at most 30 sent runs from one control lab and 100 in all, stopped ones
