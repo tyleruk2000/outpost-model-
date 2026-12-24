@@ -15,7 +15,9 @@ import pytest
 from fleet_signing import CONTROLLER
 from shared_deletion import delete_item
 from test_fleet_peer_runs import OTHER, SETTLED, SHORT, _code, _rid, fleet_env, machine  # noqa: F401
+from conftest import TINY_RUN_CONFIG
 from test_runs_api import wait_for_status
+from modellab.errors import LabError
 from modellab.fleet import received, run_limits
 
 
@@ -65,8 +67,6 @@ def test_settings_of_the_wrong_type_are_left_to_the_kind(machine):
 
 
 def test_the_machine_s_own_runs_are_not_held_to_the_limits(machine):
-    from conftest import TINY_RUN_CONFIG
-
     response = machine.client.post("/api/runs", json={"kind": "gpt", "config": {
         **TINY_RUN_CONFIG, "dataset_id": machine.ids[0], "tokeniser_id": machine.ids[1], "batch_size": 2,
         "n_layer": 1, "n_embd": 16, "n_head": 1, "block_size": 16, "steps": run_limits.MAX_STEPS + 1,
@@ -143,3 +143,131 @@ def test_the_limits_are_named_and_consistent():
     assert run_limits.MAX_SENT_RUNS_PER_LAB <= run_limits.MAX_SENT_RUNS
     assert run_limits.MAX_BATCH_TOKENS >= 32 * 256  # the Medium preset with the Train screen's batch fits
     assert run_limits.MAX_CONTEXT >= 256
+
+
+def test_a_sent_run_whose_record_cannot_be_read_still_takes_its_place(machine, monkeypatch):
+    """A run the store holds but cannot read is not taken as deleted: it still counts."""
+    run_id = machine.post_run(_rid(41)).json()["run_id"]
+    wait_for_status(machine.client, run_id, *SETTLED)
+    store = machine.app.state.worker.store
+
+    def unreadable(found_id, **_):
+        raise LabError("run_unreadable", "The run's record cannot be read.", None, status=500)
+
+    monkeypatch.setattr(store, "get", unreadable)
+    assert received.held_counts(machine.data_dir, machine.app.state.worker) == {CONTROLLER: 1}
+    monkeypatch.undo()  # the fixture's own clean-up reads the run
+
+
+def test_a_run_past_a_fixed_limit_or_the_count_is_refused_before_its_data_is_looked_for(machine, monkeypatch):
+    """The settings' own limits and the count come before the machine hashes its datasets
+    to find the run's data (`received.local_inputs`), the costly part of an admission."""
+    looked = []
+    real = received.local_inputs
+    monkeypatch.setattr(received, "local_inputs", lambda *args: looked.append(args) or real(*args))
+    response = machine.post_run(_rid(42), {**SHORT, "steps": run_limits.MAX_STEPS + 1})
+    assert _code(response) == "fleet_run_too_large" and looked == []
+    monkeypatch.setattr(run_limits, "MAX_SENT_RUNS", 0)
+    response = machine.post_run(_rid(43))
+    assert _code(response) == "fleet_sent_runs_full" and looked == []
+
+
+# ---------------------------------------------------------------- each limit, at and one past it
+
+
+_PLAIN = {key: value for key, value in TINY_RUN_CONFIG.items() if key not in ("dataset_id", "tokeniser_id")}
+_PLENTY = 1 << 50
+"""Memory enough that only the fixed limits refuse."""
+
+
+def _passes(settings, vocab=None, memory=_PLENTY):
+    run_limits.check_size({**_PLAIN, **settings}, vocab, memory)
+
+
+def _refused(settings, vocab=None, memory=_PLENTY) -> str:
+    with pytest.raises(LabError) as refused:
+        run_limits.check_size({**_PLAIN, **settings}, vocab, memory)
+    assert refused.value.code == "fleet_run_too_large" and refused.value.status == 422
+    return refused.value.message
+
+
+def test_each_fixed_limit_takes_its_value_and_refuses_one_more():
+    _passes({"block_size": run_limits.MAX_CONTEXT, "batch_size": 1})
+    assert "context length" in _refused({"block_size": run_limits.MAX_CONTEXT + 1, "batch_size": 1})
+    # 512 x 32 = 16,384 tokens a step, exactly the limit; one more sequence is past it.
+    _passes({"block_size": 512, "batch_size": run_limits.MAX_BATCH_TOKENS // 512})
+    assert "tokens (batch size" in _refused({"block_size": 512, "batch_size": run_limits.MAX_BATCH_TOKENS // 512 + 1})
+    assert run_limits.MAX_BATCH_TOKENS + 1 == 113 * 145  # one token a step past the limit
+    assert "16,385 tokens" in _refused({"block_size": 113, "batch_size": 145})
+    _passes({"steps": run_limits.MAX_STEPS})
+    assert "steps" in _refused({"steps": run_limits.MAX_STEPS + 1})
+
+
+def test_the_parameter_limit_takes_its_value_and_refuses_one_more(monkeypatch):
+    from modellab.kinds import registry
+
+    settings = {"n_layer": 4, "n_embd": 128, "n_head": 4}
+    count = registry.get("gpt").parameter_count({**_PLAIN, **settings}, 100)
+    monkeypatch.setattr(run_limits, "MAX_PARAMETERS", count)
+    _passes(settings, 100)
+    monkeypatch.setattr(run_limits, "MAX_PARAMETERS", count - 1)
+    assert f"{count:,} parameters" in _refused(settings, 100)
+
+
+def test_the_memory_limit_is_a_quarter_of_the_machine_and_counts_the_batch():
+    from modellab.kinds import registry
+    from modellab.kinds.memory import gpt_memory
+    from modellab.training.loop import model_config
+
+    settings = {**_PLAIN, "n_layer": 2, "n_embd": 64, "n_head": 2}
+    parameters = registry.get("gpt").parameter_count(settings, 100)
+    training = gpt_memory(model_config(settings, 100), parameters, settings["batch_size"], "cpu")["training"]
+    assert training["batch_ids_bytes"] > 0
+    estimate = training["core_tensor_bytes"] + training["batch_ids_bytes"]
+    _passes(settings, 100, memory=4 * estimate)
+    assert "a quarter of its memory" in _refused(settings, 100, memory=4 * estimate - 1)
+    # The batch of token ids is part of the estimate: the arrays alone would fit here.
+    _refused(settings, 100, memory=4 * training["core_tensor_bytes"])
+
+
+@pytest.mark.parametrize("value", [10**30, 2**63, 2**64 + 1])
+def test_huge_whole_numbers_are_refused_by_the_limits_without_overflow(value):
+    for name in ("block_size", "steps"):
+        _refused({name: value})
+    _refused({"block_size": 8, "batch_size": value})
+
+
+@pytest.mark.parametrize("change", [
+    {"block_size": -5}, {"batch_size": -1}, {"steps": -1}, {"block_size": 600.0}, {"steps": 1e9},
+    {"block_size": True}, {"steps": "many"}, {"n_layer": None},
+])
+def test_numbers_of_the_wrong_kind_never_pass_the_size_check(change):
+    """A float, a bool, text, a negative number: never taken as within the limits. The
+    first check (no vocabulary yet) leaves them be; the full check refuses them as the
+    GPT kind does (`bad_config`), before any count is made from them."""
+    settings = {**_PLAIN, **change}
+    run_limits.check_size(settings, None, _PLENTY)
+    with pytest.raises(LabError) as refused:
+        run_limits.check_size(settings, 100, _PLENTY)
+    assert refused.value.code == "bad_config"
+
+
+def test_a_missing_setting_is_refused_as_the_kind_refuses_it():
+    settings = {key: value for key, value in _PLAIN.items() if key != "n_embd"}
+    run_limits.check_size(settings, None, _PLENTY)
+    with pytest.raises(LabError) as refused:
+        run_limits.check_size(settings, 100, _PLENTY)
+    assert refused.value.code == "bad_config"
+
+
+def test_the_per_lab_and_total_counts_refuse_exactly_at_their_limits():
+    lab, other = "a" * 32, "b" * 32
+    run_limits.check_room({lab: run_limits.MAX_SENT_RUNS_PER_LAB - 1}, lab)
+    with pytest.raises(LabError) as refused:
+        run_limits.check_room({lab: run_limits.MAX_SENT_RUNS_PER_LAB}, lab)
+    assert refused.value.code == "fleet_sent_runs_full" and refused.value.status == 409
+    run_limits.check_room({lab: run_limits.MAX_SENT_RUNS_PER_LAB}, other)  # another lab still has room
+    run_limits.check_room({other: run_limits.MAX_SENT_RUNS - 1}, lab)
+    with pytest.raises(LabError) as refused:
+        run_limits.check_room({other: run_limits.MAX_SENT_RUNS}, lab)
+    assert "all of them together" in refused.value.message
