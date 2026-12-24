@@ -44,6 +44,10 @@ export function SpacePicture({ items, runs, rest = [] }: { items: StorageItem[];
           <span aria-hidden="true" className={`space-swatch space-part--${part.kind} space-part--${tone}`} />
           <span className="space-legend__label">{part.label}</span>
           <span className="num space-legend__size">{formatBytes(part.bytes)} · {formatShare(part.bytes, total)}{part.archived > 0 && ` · ${formatBytes(part.archived)} of it in the archive`}</span>
+          {part.saveCopies !== undefined && <span className="space-legend__note">
+            {formatBytes(part.saveCopies)} of it are copies of chat training saves: each run keeps its own copy as well.
+            Deleting a run leaves these. Only Delete lab data, in Settings, removes them.
+          </span>}
         </li>)}
       </ul>
       <p className="section__note">

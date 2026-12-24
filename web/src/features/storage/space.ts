@@ -11,6 +11,8 @@ export interface SpacePart {
   bytes: number;
   /** The part of `bytes` the server records as copied to the archive (a run only). */
   archived: number;
+  /** The part of `bytes` that is the chat children's own copies of saves (lab-w70). */
+  saveCopies?: number;
 }
 
 const groups: Record<Exclude<SpaceKind, "run" | "knowledge" | "outpost_chat" | "agents" | "other">, string> = {
@@ -44,7 +46,10 @@ export function spaceShares(items: StorageItem[], runs: RunInfo[] | undefined, r
       grouped.set(item.type, { ...group, bytes: group.bytes + item.bytes, count: group.count + 1 });
     }
   }
-  for (const row of rest) parts.push({ key: "rest:" + row.id, kind: "other", label: row.name, bytes: row.bytes, archived: 0 });
+  for (const row of rest) {
+    parts.push({ key: "rest:" + row.id, kind: "other", label: row.name, bytes: row.bytes, archived: 0,
+      ...(row.save_copies_bytes ? { saveCopies: row.save_copies_bytes } : {}) });
+  }
   for (const [type, group] of grouped) {
     parts.push({ key: type, kind: group.kind, label: `${groups[type as keyof typeof groups]} (${group.count})`, bytes: group.bytes, archived: 0 });
   }

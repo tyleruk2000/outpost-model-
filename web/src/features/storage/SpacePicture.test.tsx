@@ -67,6 +67,19 @@ describe("where the space goes", () => {
     expect(figure).toHaveTextContent("Every other file in the lab’s data folder is counted once");
   });
 
+  it("says how much of the chat worker folder is copies of saves, and what clears them", async () => {
+    const rest = [{ type: "other", id: "chat-tuning-jobs", bytes: 120_000_000, save_copies_bytes: 115_500_000,
+      name: "Chat training worker and device check records, with the workers' own copies of the saves each chat training run and comparison wrote or started from" },
+    { type: "other", id: "ngram", name: "Saved N-gram lab models and frozen tokenisers", bytes: 500_000 }] as const;
+    fakeFetch({ "/api/storage": { body: { data_dir: "/lab", total_bytes: 4e9, free_bytes: 2e9, items: [], rest, archive: null, transfers: [] } } });
+    renderWithApp(<StorageScreen />);
+    const figure = await screen.findByRole("figure", { name: /Where the space goes/ });
+    const [chat, ngram] = within(within(figure).getByRole("list")).getAllByRole("listitem");
+    expect(chat).toHaveTextContent(
+      "116 MB of it are copies of chat training saves: each run keeps its own copy as well. Deleting a run leaves these. Only Delete lab data, in Settings, removes them.");
+    expect(ngram).not.toHaveTextContent("copies");
+  });
+
   it("is not drawn while nothing is stored", async () => {
     fakeFetch({ "/api/storage": { body: { data_dir: "/lab", total_bytes: 4e9, free_bytes: 2e9, items: [], archive: null, transfers: [] } } });
     renderWithApp(<StorageScreen />);

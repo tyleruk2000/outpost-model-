@@ -1168,6 +1168,9 @@ export interface StorageRest {
   id: string;
   name: string;
   bytes: number;
+  /** For `chat-tuning-jobs` only: the part of `bytes` that is the chat children's own
+   * copies of saves, which nothing but Delete lab data removes. */
+  save_copies_bytes?: number;
 }
 
 export interface StorageInfo {

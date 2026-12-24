@@ -37,7 +37,7 @@ COLLECTIONS = {
     "experiments": "Saved experiment records",
     "embedding_corpora": "Embedding corpora, copied source text, questions and grades",
     "chat-tuning-assets": "Copied chat training model and prepared lesson inputs",
-    "chat-tuning-jobs": "Chat training worker and device check records",
+    "chat-tuning-jobs": "Chat training worker and device check records, with the workers' own copies of the saves each chat training run and comparison wrote or started from",
     "chat-export": "Merged copies and GGUF files made from chat lesson steps, their receipts and Ollama import records. A model you imported stays in Ollama: remove it with ollama rm and its name",
     "gpt2-work": "GPT-2 product job and worker records",
     "gpt2-assets": "Owned GPT-2 model copies and admission evidence",

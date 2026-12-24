@@ -546,6 +546,41 @@ def _walk_bytes(root) -> int:
     return total
 
 
+def test_storage_says_the_chat_worker_folder_holds_a_copy_of_every_save(lab):
+    # The chat training child writes each save in its own job folder and the lab copies
+    # it into the run (tuning/chat_run.py, publish); a continued run and each comparison
+    # arm get a copy of the save they start from. Nothing removes them (lab-w70). Storage
+    # names them and their size; the screen says that only Delete lab data clears them.
+    jobs = lab.data_dir / "chat-tuning-jobs"
+    for place, size in ((("worker-a1", "output", "step-0.safetensors"), 400),
+                        (("worker-a1", "output", "step-4.safetensors"), 400),
+                        (("worker-a1", "supervisor.json"), 30),
+                        (("worker-a1", "profile.sb"), 20),
+                        (("worker-b2", "restore.safetensors"), 400),
+                        (("worker-b2", "output", "step-8.safetensors"), 400),
+                        (("worker-b2", "stderr.log"), 5),
+                        (("tuned-d4", "restore.safetensors"), 400),
+                        (("tuned-d4", "output", "progress.json"), 9),
+                        (("probe-c3", "supervisor.json"), 30),
+                        (("outside-sentinel",), 37)):
+        path = jobs.joinpath(*place)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"x" * size)
+    (jobs / "worker-b2" / "output" / "linked.safetensors").symlink_to(jobs / "worker-a1" / "output" / "step-0.safetensors")
+    row = next(row for row in lab.client.get("/api/storage").json()["rest"] if row["id"] == "chat-tuning-jobs")
+    assert row["bytes"] == _walk_bytes(jobs)
+    assert row["save_copies_bytes"] == 2000
+    assert row["name"] == ("Chat training worker and device check records, with the workers' own copies of "
+                           "the saves each chat training run and comparison wrote or started from")
+
+
+def test_storage_gives_no_save_copy_figure_for_other_folders(lab):
+    (lab.data_dir / "ngram").mkdir()
+    (lab.data_dir / "ngram" / "model.json").write_bytes(b"x" * 10)
+    row = next(row for row in lab.client.get("/api/storage").json()["rest"] if row["id"] == "ngram")
+    assert "save_copies_bytes" not in row
+
+
 from modellab.tuning.chat_lesson_contract import ASSET_REVISION  # noqa: E402
 
 OWN_PREPARATION = "11111111-1111-4111-8111-111111111111"

@@ -67,6 +67,7 @@ rect.space-part { fill: var(--space-fill); }
 .space-legend li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); align-items: baseline; }
 .space-swatch { inline-size: var(--space-4); block-size: var(--space-4); border-radius: var(--radius-sm); background: var(--space-fill); align-self: center; }
 .space-legend__size { color: var(--ink-2); text-align: end; }
+.space-legend__note { grid-column: 2 / -1; color: var(--ink-2); font-size: var(--text-sm); }
 @media (max-width: 480px) {
   .space-legend li { grid-template-columns: auto minmax(0, 1fr); }
   .space-legend__size { grid-column: 2; text-align: start; }
