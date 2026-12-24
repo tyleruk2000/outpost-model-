@@ -295,9 +295,6 @@ class NativeSupervisor:
         self.stderr_bytes = 0
         self.stderr_closed = False
         self.close_acknowledged = False
-        # Set just before the close frame is written: from then on the child may reply and
-        # exit before this process has recorded the reply (lab-44b).
-        self.close_sent = False
         self.probe = None
         self.reaped = False
         self.watchdog_joined = False
@@ -482,9 +479,6 @@ class NativeSupervisor:
                 self.sequence += 1
                 frame = encode_request(name, payload, self.sequence)
                 _require(len(frame) <= MAX_REQUEST)
-                if name == 'close':
-                    with self._state:
-                        self.close_sent = True
                 stdin = self.process.stdin.fileno()
                 view = memoryview(frame)
                 while view:
@@ -577,12 +571,8 @@ class NativeSupervisor:
             if len(self.descendants) > MAX_DESCENDANTS:
                 raise RuntimeError('too_many_descendants')
             if exited:
-                # An exit after the close frame was sent is the child's normal end: the
-                # command thread then reads its reply, or fails on the closed pipe
-                # (`native_incomplete_reply`) if it ended without one. Judging it here
-                # raced that thread on a loaded computer (lab-44b).
                 with self._state:
-                    if not (self.close_acknowledged or self.close_sent):
+                    if not self.close_acknowledged:
                         raise RuntimeError('native_exit_before_close')
                 return
             try:
