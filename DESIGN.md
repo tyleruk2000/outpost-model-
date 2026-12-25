@@ -100,9 +100,12 @@ Records are named by `web/src/components/recordNames.ts`: `runName`, `runLabel` 
 picker labels say what a run or tokeniser was made from, and `shortId(id, kind)` writes
 the start of an id at one length per kind (`ID_LENGTHS`): 6 characters for runs,
 datasets, tokenisers and count models, 8 for knowledge-base records and agents and
-Thinking runs, 12 for digests, revisions and machines. No screen slices an id itself,
-except the Hub lesson, which writes a Hugging Face revision at 8 characters
-(`hubLesson/format.ts` `shortRevision`).
+Thinking runs, 12 for digests, revisions and machines. Two kinds are not yet among
+them and are still sliced where they are shown: the Hub lesson writes a Hugging Face
+revision at 8 characters (`hubLesson/format.ts` `shortRevision`), and Embeddings writes
+a saved corpus version as its last 8 characters in the comparison picker
+(`Catalogue.tsx`) but as `pair_` and its first 12 after grades are imported
+(`GradingEditor.tsx`).
 
 | Role | Token | Size |
 |---|---|---|
