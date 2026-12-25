@@ -1297,6 +1297,20 @@ The bytes already saved from a download that has yet to finish. Pausing keeps th
 paused run go on from there. Neither saves or reloads anything. See
 [the architecture](architecture.md).
 
+### Peak while training (estimated peak while training, training peak)
+
+The most memory one training step of a GPT run is expected to take, by the lab's
+estimate (`server/modellab/kinds/memory.py` `gpt_training_peak`): the weights, their
+gradients and AdamW's two running averages, the batch, the activations each layer keeps
+for the backward pass and the logits, with a quarter added for what PyTorch's memory
+allocator holds, working space, and 1 GiB more for a run trained on MPS. The Train
+screen shows it under **Memory and saved files** beside the accounted subtotal (the
+weights, their gradients and AdamW's two running averages alone), and a machine refuses
+a run sent from a control lab when it is more than half the machine's memory. Fitted and checked on one Mac's CPU and MPS with PyTorch 2.15, where it came
+out above the peak physical footprint of every run measured; not measured on Linux, on
+NVIDIA cards or with other PyTorch versions. See
+[a fleet of machines](concepts/a-fleet-of-machines.md).
+
 ### Perplexity
 
 `e` to the mean loss: a perplexity of 5 means the model was, on average, as unsure as

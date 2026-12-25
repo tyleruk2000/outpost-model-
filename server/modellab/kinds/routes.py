@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from modellab.datasets.encoded import known_tokens
 from modellab.datasets.shards import sampling_plan
 from modellab.errors import LabError
+from modellab.fleet import run_limits
 from modellab.kinds import registry
 from modellab.kinds.memory import gpt_memory, scratch_memory
 from modellab.tokenisers.store import ReadyTokeniser, read_ready_tokeniser
@@ -63,6 +64,10 @@ def estimate(kind_id: str, body: EstimateRequest, request: Request) -> dict:
     steps come to against the training text (`shards.sampling_plan`: tokens per epoch,
     and how many epochs, or for random windows how many times the text; None without a
     dataset and tokeniser). Memory accounts for named arrays, independent of saved files.
+    For a GPT, `training_peak` is the estimate of its peak memory while training that a
+    machine checks a sent run against (`fleet.run_limits.training_peak`), on the device
+    this lab would train it on, with this machine's memory (`machine_memory_bytes`, as
+    `hello` reports it); None with `memory`, and for other kinds.
 
     Settings the kind refuses are refused with its own error (`bad_config` for the
     GPT). The dataset is not read, so a dataset too small for the context length is
@@ -73,7 +78,7 @@ def estimate(kind_id: str, body: EstimateRequest, request: Request) -> dict:
     if kind_id == "embedding":
         settings = encoder_settings(body.config, allow_missing_bundle=True)
         result = {"parameters": None, "device": "cpu", "disk": None, "data": None, "memory": None,
-                  "vocab_size": None, "embedding_input_evidence": None}
+                  "training_peak": None, "vocab_size": None, "embedding_input_evidence": None}
         if settings.pair_bundle_id is not None:
             inputs = resolve_embedding_inputs(request.app.state.data_dir, settings.pair_bundle_id)
             vocab_size = inputs.data.tokeniser.vocab_size
@@ -103,10 +108,14 @@ def estimate(kind_id: str, body: EstimateRequest, request: Request) -> dict:
         if all(key in body.config for key in ("batch_size", "block_size", "steps")):
             data = sampling_plan(body.config, tokens)
     device = resolve_device(body.config, parameters)
-    memory = None
+    memory = peak = None
     if kind_id == "gpt" and vocab_size is not None and parameters is not None:
         measurement = (weight_update_budget(parameters, device)
                        if body.config.get("measure_weight_updates") is True else None)
         memory = gpt_memory(model_config(body.config, vocab_size), parameters, body.config["batch_size"], device,
                             weight_update_measurement=measurement)
-    return {"parameters": parameters, "device": device, "disk": disk, "data": data, "memory": memory}
+        # The sent-run check's own function and device rule, so the two figures cannot disagree.
+        peak = {**run_limits.training_peak(body.config, vocab_size, parameters),
+                "machine_memory_bytes": run_limits.reported_memory_bytes()}
+    return {"parameters": parameters, "device": device, "disk": disk, "data": data, "memory": memory,
+            "training_peak": peak}

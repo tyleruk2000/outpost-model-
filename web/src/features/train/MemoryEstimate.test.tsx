@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { renderWithApp } from "../../test/render";
 import { Estimate, type EstimateProps } from "./Estimate";
 import { MemoryEstimate } from "./MemoryEstimate";
+import type { TrainingPeak } from "../../api/types";
 
 const estimate = {
   parameters: 250,
@@ -103,5 +104,71 @@ describe("Train memory estimate", () => {
     expect(screen.queryByText(/target IDs/)).not.toBeInTheDocument();
     await user.click(screen.getByText("Why working memory is needed"));
     expect(screen.getByText("250 × 4 = 1,000 bytes")).toBeVisible();
+  });
+});
+
+const peak: TrainingPeak = {
+  device: "mps", arrays: 4000, batch_ids: 384, attention: 3.8e9, streams: 5.9e9, logits: 1e8, extra: 0,
+  counted: 9.8e9, counted_with_margin: 12.25e9, working_space: 1.1e9, mps_blocks: 2 ** 30, total: 14.4e9,
+  machine_memory_bytes: 32e9,
+};
+
+describe("Train estimated peak while training", () => {
+  const stage = () => screen.getByRole("region", { name: "Training on MPS" });
+
+  it("shows the peak beside the accounted subtotal and says what each figure is", async () => {
+    const user = userEvent.setup();
+    renderWithApp(<Estimate {...props} estimate={{ ...estimate, training_peak: peak }} />);
+    await user.click(screen.getByText("Memory and saved files", { selector: "summary" }));
+    const training = within(stage());
+    expect(training.getByText(/each is as large as the weights, whatever the batch/)).toBeVisible();
+    const figure = training.getByTestId("estimate-training-peak");
+    expect(figure).toHaveTextContent("Estimated peak while training 14.4 GB");
+    expect(figure).toHaveTextContent(/activations each layer keeps for the backward pass/);
+    expect(figure).toHaveTextContent(/1 GiB that PyTorch's MPS allocator can reserve/);
+    expect(figure).toHaveTextContent(/same estimate a machine checks a run sent from a control lab against/);
+    expect(figure).toHaveTextContent(/measured on one Mac, on its CPU and MPS/);
+    expect(figure).toHaveTextContent(/Not measured on Linux, on NVIDIA cards or with other PyTorch versions/);
+    expect(figure).not.toHaveTextContent(/more than the/);
+    expect(figure).not.toHaveTextContent(/NVIDIA card the run/);
+    // The old sentence is replaced by the peak, which counts what it named.
+    expect(training.queryByText("Activations and working space add to this subtotal.")).not.toBeInTheDocument();
+  });
+
+  it("says in words when the estimate is more than this computer's memory, without stopping the run", () => {
+    renderWithApp(<MemoryEstimate memory={estimate.memory} disk={estimate.disk} kind="gpt"
+      peak={{ ...peak, machine_memory_bytes: 8e9 }} />);
+    const figure = screen.getByTestId("estimate-training-peak");
+    expect(figure).toHaveTextContent(/more than the 8.0 GB of memory this computer has/);
+    expect(figure).toHaveTextContent(/The lab does not stop you starting it/);
+    expect(within(figure).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("leaves out the MPS block on the CPU and says the card's memory is not counted on CUDA", () => {
+    const cpuMemory = { ...estimate.memory, training: { ...estimate.memory.training, device: "cpu" as const } };
+    const { rerender } = renderWithApp(<MemoryEstimate memory={cpuMemory} disk={estimate.disk} kind="gpt"
+      peak={{ ...peak, device: "cpu", mps_blocks: 0 }} />);
+    expect(screen.getByTestId("estimate-training-peak")).not.toHaveTextContent(/GiB/);
+    expect(screen.getByTestId("estimate-training-peak")).toHaveTextContent(/on the CPU/);
+    const cudaMemory = { ...estimate.memory, training: { ...estimate.memory.training, device: "cuda" as const } };
+    rerender(<MemoryEstimate memory={cudaMemory} disk={estimate.disk} kind="gpt" peak={{ ...peak, device: "cuda", mps_blocks: 0 }} />);
+    const figure = screen.getByTestId("estimate-training-peak");
+    expect(figure).toHaveTextContent(/On an NVIDIA card the run's arrays are in the card's own memory/);
+    expect(figure).toHaveTextContent(/compared with this computer's system memory, not the card's/);
+  });
+
+  it("says the peak is unavailable for an answer without one and keeps the activations sentence", async () => {
+    const user = userEvent.setup();
+    renderWithApp(<Estimate {...props} estimate={{ ...estimate, training_peak: null }} />);
+    await user.click(screen.getByText("Memory and saved files", { selector: "summary" }));
+    const training = within(stage());
+    expect(training.getByText("An estimate of the peak while training is unavailable for these settings.")).toBeVisible();
+    expect(training.getByText("Activations and working space add to this subtotal.")).toBeVisible();
+    expect(training.queryByTestId("estimate-training-peak")).not.toBeInTheDocument();
+  });
+
+  it("leaves the peak out of the embedding model's estimate", () => {
+    renderWithApp(<MemoryEstimate memory={estimate.memory} disk={estimate.disk} kind="embedding" />);
+    expect(screen.queryByText(/peak while training/)).not.toBeInTheDocument();
   });
 });

@@ -3,7 +3,7 @@
 import { useId } from "react";
 import { Link } from "react-router";
 import { VisualReading } from "../../components/VisualReading";
-import type { Device, DiskEstimate, MemoryEstimate as MemoryEstimateData } from "../../api/types";
+import type { Device, DiskEstimate, MemoryEstimate as MemoryEstimateData, TrainingPeak } from "../../api/types";
 import { formatBytes, formatCount } from "../../components/format";
 import "./MemoryEstimate.css";
 
@@ -102,11 +102,55 @@ export function DiskEstimateLine({ disk, kind }: { disk: DiskEstimate; kind: "gp
   );
 }
 
-export function MemoryEstimate({ memory, disk, kind }: {
+const DEVICE_PHRASE: Record<Device, string> = { cpu: "the CPU", mps: "MPS", cuda: "CUDA" };
+
+/**
+ * The estimated peak while training (`kinds/memory.py` `gpt_training_peak`, through
+ * `fleet/run_limits.py` `training_peak`): the figure a machine checks a sent run against.
+ * Information only: nothing here stops a run from starting.
+ */
+function TrainingPeakFigure({ peak }: { peak: TrainingPeak }) {
+  const over = peak.total > peak.machine_memory_bytes;
+  return (
+    <div className="memory-estimate__peak" data-testid="estimate-training-peak">
+      <p>Estimated peak while training <strong className="num">{formatBytes(peak.total)}</strong></p>
+      <p>
+        The most memory one training step of this run is expected to take on {DEVICE_PHRASE[peak.device]}: the
+        arrays above and the batch, the activations each layer keeps for the backward pass, and the scores for
+        every vocabulary token at every position, with a quarter more for what PyTorch's memory allocator
+        holds, and working space{peak.mps_blocks > 0
+          ? <>, and <span className="num">{formatCount(peak.mps_blocks / 2 ** 30)}</span> GiB that PyTorch's MPS allocator can reserve without filling it</>
+          : null}.
+      </p>
+      <p>It is the same estimate a machine checks a run sent from a control lab against.</p>
+      {over && (
+        <p className="memory-estimate__peak-over">
+          That is more than the {formatBytes(peak.machine_memory_bytes)} of memory this computer has. The lab does not stop you starting it.
+        </p>
+      )}
+      <p>
+        Fitted to 15 runs and checked on 44 more, measured on one Mac, on its CPU and MPS, with PyTorch 2.15: it came
+        out above the peak physical footprint of every one. Not measured on Linux, on NVIDIA cards or with other
+        PyTorch versions.
+      </p>
+      {peak.device === "cuda" && (
+        <p>
+          On an NVIDIA card the run's arrays are in the card's own memory. This estimate is
+          compared with this computer's system memory, not the card's.
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function MemoryEstimate({ memory, disk, kind, peak }: {
   memory: MemoryEstimateData;
   disk: DiskEstimate | null;
   kind: "gpt" | "embedding";
+  /** A GPT's estimated peak while training; null or absent when the server gave none. */
+  peak?: TrainingPeak | null;
 }) {
+  const trainingTitleId = useId();
   const { weights, training, inference } = memory;
   const measurement = training.weight_update_measurement;
   const cache = inference.kv_cache;
@@ -138,21 +182,25 @@ export function MemoryEstimate({ memory, disk, kind }: {
         source="Calculated from the proposed architecture and settings, with shared weights counted once. The cache estimate, when present, assumes one sequence at full context."
         limits="These are selected array payloads, not a measured peak or a guarantee the run fits. Temporary activations, allocator overhead, other processes and concurrent requests can require more. Disk storage preserves a model; it does not replace the working arrays used by this trainer."
       />
-      <div className="memory-estimate__stage">
-        <h4>Training on {DEVICE_LABEL[training.device]}</h4>
+      <section className="memory-estimate__stage" aria-labelledby={trainingTitleId}>
+        <h4 id={trainingTitleId}>Training on {DEVICE_LABEL[training.device]}</h4>
         <MemoryStack segments={trainingSegments} scale={scale} />
         <p>Accounted subtotal <strong className="num">{formatBytes(trainingSubtotal)}</strong></p>
+        <p>The subtotal counts the weights, their gradients and AdamW's two running averages: each is as large as the weights, whatever the batch.</p>
         {measurement && <p>The weight measurement holds {formatCount(measurement.before_copy_bytes)} bytes of starting values
           and uses {formatCount(measurement.scratch_bytes)} bytes of working arrays. Allocator overhead is separate.</p>}
         {training.batch_ids_bytes !== null && (
           <p>Input and target IDs in one batch <span className="num">{formatBytes(training.batch_ids_bytes)}</span></p>
         )}
-        <p>Activations and working space add to this subtotal.</p>
+        {kind === "gpt" && peak ? <TrainingPeakFigure peak={peak} /> : <>
+          <p>Activations and working space add to this subtotal.</p>
+          {kind === "gpt" && <p>An estimate of the peak while training is unavailable for these settings.</p>}
+        </>}
         {training.device === "mps" && <p>On Apple silicon, MPS and the CPU draw from the same system memory.</p>}
         {training.notes.includes("rollback_working_copies_excluded") && (
           <p>The encoder also keeps copies of weights and optimiser state so it can undo a failed update.</p>
         )}
-      </div>
+      </section>
       <div className="memory-estimate__stage">
         <h4>Runtime on {DEVICE_LABEL[inference.device]}</h4>
         <MemoryStack segments={runtimeSegments} scale={scale} />
@@ -185,7 +233,7 @@ export function MemoryEstimate({ memory, disk, kind }: {
         ) : (
           <p>Opening an encoder checkpoint also reads and checks the saved training state. Encoding and ranking use temporary arrays whose sizes depend on the inputs.</p>
         )}
-        <p>Saved files preserve results for later. The live calculation uses working memory. These figures describe selected arrays and saved files for the proposed run. Peak memory has to be measured while the lab is running.</p>
+        <p>Saved files preserve results for later. The live calculation uses working memory. These figures describe selected arrays and saved files for the proposed run{kind === "gpt" && peak ? ", and the peak while training is an estimate" : ""}. The memory a run really takes has to be measured while the lab is running.</p>
       </details>
     </section>
   );

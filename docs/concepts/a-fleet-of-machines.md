@@ -390,10 +390,12 @@ made in the machine's own browser is held to none of them: its person chose it.
 | Datasets a machine keeps from one control lab | 16 | As for tokenisers; uploads still to arrive count too. |
 | Datasets a machine keeps from all control labs | 48 | Each is also refused unless the disk keeps 1 GiB plus twice its size free; the count bounds how many builds and Datasets rows a key holder can leave. |
 
-The memory estimate is not the figure the Train screen shows under **Memory and saved
-files**, which counts the weights, gradients, optimiser state and batch, and says that
-activations and working space add to it. Until 25 December 2026 a machine checked that
-figure against a quarter of its memory, which did not protect a small machine: a run
+The Train screen shows this estimate too, under **Memory and saved files**, as the
+**estimated peak while training**, for the device the lab would train the run on, from
+the same code as the check. Beside it are the figures the screen showed alone before,
+which count the weights, gradients, optimiser state and batch and leave out activations
+and working space. Until 25 December 2026 a machine checked those against a quarter of
+its memory, which did not protect a small machine: a run
 within every other limit (12 layers of width 448 with 8 heads, context 512, batch 32, a
 vocabulary of 256) had an estimate of 0.47 GB and took 10.4 GB at its peak on a Mac's CPU.
 

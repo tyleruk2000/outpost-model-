@@ -114,8 +114,6 @@ def check_size(settings: dict, vocab_size: int | None, memory_bytes: int,
     if vocab_size is None:
         return
     from modellab.kinds import registry
-    from modellab.kinds.memory import gpt_training_peak
-    from modellab.training.loop import model_config
 
     kind = registry.get("gpt")
     # `bad_config` first: the counts need a whole model. The data is named by its hashes,
@@ -126,16 +124,7 @@ def check_size(settings: dict, vocab_size: int | None, memory_bytes: int,
         raise _too_large(f"The model has {parameters:,} parameters; a machine takes runs from a control lab of at most "
                          f"{MAX_PARAMETERS:,}.", "Send a run with fewer layers, a smaller width or a smaller "
                          "vocabulary.")
-    extra = 0
-    if settings.get("measure_weight_updates") is True:  # a copy of the weights and a small scratch array
-        from modellab.training.weight_updates import SCRATCH_BYTES
-        extra = 4 * parameters + SCRATCH_BYTES
-    if devices is None:
-        from modellab.config import available_devices
-        devices = available_devices()
-    on_mps = _trains_on(settings, parameters, devices) == "mps"
-    peak = gpt_training_peak(model_config(settings, vocab_size), parameters, settings["batch_size"],
-                             extra_bytes=extra, mps=on_mps)
+    peak = training_peak(settings, vocab_size, parameters, devices)
     allowed = memory_bytes // MEMORY_SHARE
     if peak["total"] > allowed:
         largest = max(_PARTS, key=lambda part: peak[part])
@@ -145,6 +134,28 @@ def check_size(settings: dict, vocab_size: int | None, memory_bytes: int,
                          f"estimate's margin). A machine takes runs from a control lab whose estimate is at most "
                          f"half its memory: {gigabytes(allowed)} of the {gigabytes(memory_bytes)} it reports.",
                          f"Send a run with {hint}, or train this one on a machine with more memory.")
+
+
+def training_peak(settings: dict, vocab_size: int, parameters: int,
+                  devices: Sequence[str] | None = None) -> dict:
+    """`kinds.memory.gpt_training_peak` for a GPT run with valid `settings`, on the device
+    the training worker would train it on (`_trains_on`, from `devices`, best first; by
+    default this machine's own), with that device as `device`. The one figure both the
+    sent-run check (`check_size`) and the Train screen's estimate (`kinds/routes.py`) use."""
+    from modellab.kinds.memory import gpt_training_peak
+    from modellab.training.loop import model_config
+
+    extra = 0
+    if settings.get("measure_weight_updates") is True:  # a copy of the weights and a small scratch array
+        from modellab.training.weight_updates import SCRATCH_BYTES
+        extra = 4 * parameters + SCRATCH_BYTES
+    if devices is None:
+        from modellab.config import available_devices
+        devices = available_devices()
+    device = _trains_on(settings, parameters, devices)
+    peak = gpt_training_peak(model_config(settings, vocab_size), parameters, settings["batch_size"],
+                             extra_bytes=extra, mps=device == "mps")
+    return {**peak, "device": device}
 
 
 def _trains_on(settings: dict, parameters: int, devices: Sequence[str]) -> str:
