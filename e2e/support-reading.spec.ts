@@ -2,6 +2,8 @@ import { execFileSync } from "node:child_process";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import type { DownloadDetailData, DownloadLists, DownloadPlan, DownloadSettings } from "../web/src/api/types";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
+import { createDataset, fitTokeniser, startRun, waitForRun } from "./helpers/records";
 
 const fitText = "The rain fell on the wet orchard. The river passed the apple trees. abcdefghijklmnopqrstuvwxyz.\n".repeat(90);
 const widths = [1440, 390];
@@ -13,7 +15,7 @@ async function display(page: Page, width: number, theme: string) {
 }
 
 async function capture(page: Page, target: Locator, width: number, theme: string, name: string, info: TestInfo) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  await noPageOverflow(page, width);
   await target.screenshot({ path: info.outputPath(`${name}-${width}-${theme.toLowerCase()}.png`), animations: "disabled",
     style: ".shell__header { position: static !important; visibility: hidden !important; }" });
 }
@@ -21,24 +23,16 @@ async function capture(page: Page, target: Locator, width: number, theme: string
 test("makes the real local Settings send a short test and opens ordinary Chat without sending again", async ({ page, request, baseURL }, info) => {
   test.setTimeout(60_000);
   assertDisposableDataDir((await (await request.get("/api/system")).json()).data_dir);
-  const datasetReply = await request.post("/api/datasets", { data: { name: "Authored orchard note", private: false,
-    sources: [{ type: "text", title: "Orchard", text: fitText }] } });
-  expect(datasetReply.ok(), await datasetReply.text()).toBeTruthy();
-  const dataset = await datasetReply.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
-  const tokenReply = await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "char" } });
-  expect(tokenReply.ok(), await tokenReply.text()).toBeTruthy();
-  const vocabulary = await tokenReply.json();
-  await expect.poll(async () => (await (await request.get(`/api/tokenisers/${vocabulary.id}`)).json()).status).toBe("ready");
-  const runReply = await request.post("/api/runs", { data: { kind: "gpt", config: {
+  const dataset = await createDataset(request, { name: "Authored orchard note", private: false,
+    sources: [{ type: "text", title: "Orchard", text: fitText }] });
+  const vocabulary = await fitTokeniser(request, { dataset_id: dataset.id, type: "char" });
+  const run = await startRun(request, "gpt", {
     dataset_id: dataset.id, tokeniser_id: vocabulary.id, device: "cpu", n_layer: 1, n_head: 2, n_embd: 16,
     block_size: 128, batch_size: 2, steps: 1, dropout: 0, sample_prompt: "The rain", sampling: "random", seed: 91,
     learning_rate: 0.003, warmup_steps: 0, weight_decay: 0.1, grad_clip: 1,
     eval_interval: 1, eval_iters: 1, checkpoint_interval: 1, save_initial: true,
-  } } });
-  expect(runReply.ok(), await runReply.text()).toBeTruthy();
-  const run = await runReply.json();
-  await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status).toBe("finished");
+  });
+  await waitForRun(request, run.id);
 
   const writes: string[] = [];
   const external: string[] = [];

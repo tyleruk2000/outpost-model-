@@ -5,6 +5,8 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type APIRequestContext, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
+import { waitForRun } from "./helpers/records";
 
 const layouts = [[1440, 1000, "light"], [1440, 1000, "dark"], [390, 844, "light"], [390, 844, "dark"]] as const;
 const python = resolve("../server/.venv/bin/python");
@@ -29,7 +31,7 @@ async function proveLayouts(page: Page, evidence: Locator, label: string, info: 
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme === "light" ? "Light" : "Dark", exact: true }).press("Space");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await expect(evidence).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${label} ${width} ${theme}`).toBe(width);
+    await noPageOverflow(page, width, `${label} ${width} ${theme}`);
     await evidence.screenshot({ path: info.outputPath(`${label}-${width}-${theme}.png`), animations: "disabled" });
   }
 }
@@ -52,7 +54,7 @@ async function train(request: APIRequestContext) {
   } } });
   expect(run.ok(), await run.text()).toBeTruthy();
   const { id } = await run.json();
-  await expect.poll(async () => (await (await request.get(`/api/runs/${id}`)).json()).status).toBe("finished");
+  await waitForRun(request, id);
   return id as string;
 }
 

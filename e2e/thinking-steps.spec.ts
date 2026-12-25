@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { fakeSteps, record } from "./steps-fixture";
+import { noPageOverflow } from "./helpers/layout";
 
 /**
  * Can a small model learn to show its working? The real lab serves the page and its fixed
@@ -20,7 +21,7 @@ for (const theme of ["Light", "Dark"] as const) {
       await expect(page.getByText("7+8=15, 4+3+1=8", { exact: true })).toBeVisible();
       await expect(page.getByText(/You have not trained it yet|Recorded on/).first()).toBeVisible();
       expect(posts).toEqual([]);
-      expect(await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       expect(errors).toEqual([]);
     });
   }

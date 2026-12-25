@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 const topics = [
   { path: "resources", summary: "How to choose a tool for an experiment", primary: "TensorFlow Playground" },
@@ -22,10 +23,7 @@ test("shows support status and actions first, then opens their background by key
     return route.abort();
   });
   const main = page.getByRole("main");
-  const checkWidth = async (width: number) => {
-    const scrollWidth = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth));
-    expect(scrollWidth).toBeLessThanOrEqual(width);
-  };
+  const checkWidth = (width: number) => noPageOverflow(page, width);
   const capture = async (path: string, variant: string) => {
     if (!process.env.MODELLAB_LEARNING_SCREENSHOTS) return;
     await page.screenshot({ path: info.outputPath(`${path}-${variant}.png`), animations: "disabled",

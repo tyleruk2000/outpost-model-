@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type TestInfo } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
 
 async function capture(panel: Locator, info: TestInfo, name: string) {
   if (!process.env.MODELLAB_LEARNING_SCREENSHOTS) return;
@@ -48,7 +49,7 @@ test("fits, follows, compares and decodes real tokenisers with a keyboard at pho
   await expect(lab.getByRole("figure", { name: "Recorded practice text" }).locator("mark")).toHaveText(["ll", "ll", "ll"]);
   await expect(lab.getByRole("list", { name: "Exact pair byte ranges" })).toHaveText("[2, 4)");
   await pairs.getByRole("button").first().press("Enter");
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
   await capture(lab, info, "tokeniser-count-phone");
 
   await page.setViewportSize({ width: 1440, height: 1080 });
@@ -80,7 +81,7 @@ test("fits, follows, compares and decodes real tokenisers with a keyboard at pho
   await ancestry.getByRole("button", { name: /Rule 4 · ID 259/ }).press("ArrowRight");
   await expect(ancestry.getByRole("button", { name: /Rule 2 · ID 257/ })).toBeFocused();
   await expect(ancestry.getByRole("figure", { name: "Selected bytes in the practice text" }).locator("mark")).toHaveText("hel");
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
   if (process.env.MODELLAB_LEARNING_SCREENSHOTS) {
     await page.setViewportSize({ width: 1440, height: 1080 });
     await ancestry.getByRole("button", { name: /Rule 4 · ID 259/ }).click();
@@ -111,7 +112,7 @@ test("fits, follows, compares and decodes real tokenisers with a keyboard at pho
   await expect(audit.getByRole("listitem").nth(2)).toContainText("Pair absent");
   await expect(audit.getByRole("listitem").nth(3)).toContainText("257 + 258");
   await expect(audit.getByRole("listitem").nth(3)).toContainText("32 · 257 · 111 · 111");
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
   await capture(lab, info, "tokeniser-lesson-phone");
 
   await page.setViewportSize({ width: 1440, height: 1080 });
@@ -131,19 +132,18 @@ test("long learned tokens stay within the lesson at phone width", async ({ page 
   await page.goto("/learn?lesson=text-and-tokenisation");
   const lab = page.getByRole("region", { name: "Build two tokenisers" });
   const piece = "a".repeat(64);
-  const width = () => page.evaluate(() => document.documentElement.scrollWidth);
   await lab.getByRole("textbox", { name: "Practice text" }).fill("a".repeat(120));
   await lab.getByRole("button", { name: "Run lesson", exact: true }).click();
   await lab.getByText("Follow each group’s contribution").click();
   await expect(lab.getByRole("button", { name: /119 × 1 = 119/ })).toBeVisible();
-  expect(await width(), "long source group in count details").toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390, "long source group in count details");
   await lab.getByText("Follow each group’s contribution").click();
   for (let rule = 1; rule <= 6; rule++) {
     await lab.getByRole("button", { name: "See the winning pair join" }).click();
     if (rule < 6) await lab.getByRole("button", { name: "Count again" }).click();
   }
   await expect(lab.getByRole("list", { name: "Token after the merge" })).toContainText(piece);
-  expect(await width(), "long token during the merge").toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390, "long token during the merge");
   const steps = lab.getByRole("slider", { name: "Fitting step" });
   await steps.press("End");
   await expect(steps).toHaveValue("6");
@@ -154,13 +154,13 @@ test("long learned tokens stay within the lesson at phone width", async ({ page 
   await lab.getByRole("button", { name: "See the vocabulary" }).click();
   await lab.getByText("See the new byte-pair vocabulary entries").click();
   await expect(lab.getByRole("list", { name: "New byte-pair tokens" })).toContainText(piece);
-  expect(await width(), "long token in the vocabulary").toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390, "long token in the vocabulary");
   await lab.getByRole("button", { name: "Try new text" }).click();
   await lab.getByRole("textbox", { name: "New text" }).fill(piece);
   await lab.getByRole("button", { name: "Encode both ways", exact: true }).click();
   const encoded = lab.getByRole("listbox", { name: "Byte-pair tokens" }).getByRole("option");
   await expect(encoded).toContainText(piece);
-  expect(await width(), "long encoded token").toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390, "long encoded token");
   await encoded.press("Enter");
   const repeatedRule = lab.getByRole("button", { name: /Rule 1 · ID 256/ });
   await expect(repeatedRule).toHaveCount(32);
@@ -168,7 +168,7 @@ test("long learned tokens stay within the lesson at phone width", async ({ page 
   await expect(repeatedRule.last()).toHaveAccessibleName(/\[62, 64\)/);
   await lab.getByText("Read the rules and exact byte ranges").click();
   await expect(lab.getByRole("list", { name: "Rules used for this token" })).toBeVisible();
-  expect(await width(), "rules that formed the long token").toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390, "rules that formed the long token");
 });
 
 test("announces incomplete bytes separately from a literal replacement character", async ({ page }) => {

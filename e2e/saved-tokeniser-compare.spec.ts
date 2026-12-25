@@ -6,28 +6,24 @@ import { expect, test, type APIRequestContext, type Locator, type TestInfo } fro
 import type { DatasetInfo, TokeniserInfo } from "../web/src/api/types";
 import type { Comparison } from "../web/src/features/tokenisers/compare/compareApi";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
+import { createDataset, fitTokeniser } from "./helpers/records";
 
 const TEXT = " abab \té🙂\n� ";
 
 async function makeDataset(request: APIRequestContext, name: string, text: string) {
-  const made = await request.post("/api/datasets", { data: {
+  const dataset = await createDataset(request, {
     name, private: true, sources: [{ type: "text", title: name, text }],
-  } });
-  expect(made.ok(), await made.text()).toBeTruthy();
-  const dataset: DatasetInfo = await made.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
+  });
   return dataset.id;
 }
 
 async function makeTokeniser(request: APIRequestContext, datasetId: string, type: "char" | "bpe", bpeSize = 273) {
-  const made = await request.post("/api/tokenisers", { data: {
+  const info = await fitTokeniser(request, {
     dataset_id: datasetId,
     type,
     ...(type === "bpe" ? { vocab_size: bpeSize } : {}),
-  } });
-  expect(made.ok(), await made.text()).toBeTruthy();
-  const info: TokeniserInfo = await made.json();
-  await expect.poll(async () => (await (await request.get(`/api/tokenisers/${info.id}`)).json()).status).toBe("ready");
+  });
   return info.id;
 }
 
@@ -174,7 +170,7 @@ test("compares exact Unicode and byte tokens from two fitted catalogue files", a
     for (const theme of ["Light", "Dark"]) {
       await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).click();
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       if (width === 390) {
         await selectNextPiece(armA, emojiIndex);
         await capture(armA, info, `compare-saved-tokenisers-390-${theme.toLowerCase()}`);

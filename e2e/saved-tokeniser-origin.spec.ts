@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type TestInfo } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
 
 async function capture(target: Locator, info: TestInfo, name: string) {
   if (!process.env.MODELLAB_LEARNING_SCREENSHOTS) return;
@@ -72,7 +73,7 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true }).press("Enter");
     await expect(fit.getByText(/matches the recorded fitting input/)).toBeVisible();
     await expect(fit.getByText(/2 documents from 2 sources/)).toBeVisible();
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     await capture(fit, info, `fitting-input-${width}-${theme.toLowerCase()}`);
   }
   await page.setViewportSize({ width: 1440, height: 1080 });
@@ -127,7 +128,7 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Dark", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
   await inspector.getByRole("button", { name: "Close search" }).click();
   await capture(inspector, info, "saved-tokeniser-origin-phone-dark");
 
@@ -170,7 +171,7 @@ test("follows a saved ID from an uploaded training excerpt to a saved rule and n
   await expect(inspector.getByLabel("Bytes in the enclosing input characters").locator("mark")).toHaveText("c3");
   await expect(inspector.getByRole("button", { name: "Find this text in the current training split", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Light", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
 
   const character = await request.post("/api/tokenisers", { data: { type: "char", dataset_id: datasetId } });
   expect(character.ok()).toBe(true);

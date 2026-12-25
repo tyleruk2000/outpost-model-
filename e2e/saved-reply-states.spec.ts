@@ -3,6 +3,7 @@ import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test, type Locator } from "@playwright/test";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 test("reads exact native and imported replies, expiry and differently configured saved runs", async ({ page, context, request, baseURL }, info) => {
   test.setTimeout(120_000);
@@ -27,7 +28,7 @@ test("reads exact native and imported replies, expiry and differently configured
       await page.getByRole("button", { name: theme, exact: true }).press("Enter");
       await target.scrollIntoViewIfNeeded();
       await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
-      expect(await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       await page.screenshot({ path: info.outputPath(`${name}-${width}-${theme.toLowerCase()}.png`), animations: "disabled" });
     }
     observations.push({ name, url: page.url(), title: await page.title(), text: await target.innerText() });

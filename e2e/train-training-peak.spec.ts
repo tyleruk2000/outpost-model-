@@ -2,6 +2,7 @@ import { expect, test, type TestInfo } from "@playwright/test";
 import type { KindEstimate } from "../web/src/api/types";
 import { formatBytes } from "../web/src/components/format";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 // The run of the fleet guide that peaked near 10 GB while the subtotal read 0.47 GB.
 const LARGE = { n_layer: "12", n_embd: "448", n_head: "8", block_size: "512", batch_size: "32" };
@@ -46,7 +47,7 @@ test("Train shows the estimated peak while training beside the subtotal, by keyb
     await expect(stage.getByText(/^Accounted subtotal/)).toContainText(formatBytes(estimate.memory!.training.core_tensor_bytes));
     // Information only: training can still be started.
     await expect(page.getByRole("button", { name: "Start training", exact: true })).toBeEnabled();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     if (process.env.MODELLAB_LEARNING_SCREENSHOTS) {
       await stage.screenshot({ path: info.outputPath(`train-training-peak-${width}.png`), animations: "disabled" });
     }

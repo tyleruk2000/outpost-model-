@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 test("saved text, dictionary and count states explain their evidence and recover by keyboard", async ({ page, context, request, baseURL }, info) => {
   test.setTimeout(180_000);
@@ -28,7 +29,7 @@ test("saved text, dictionary and count states explain their evidence and recover
     for (const width of [1440, 390]) for (const theme of ["Light", "Dark"]) {
       await page.setViewportSize({ width, height: 950 });
       await page.getByRole("button", { name: theme, exact: true }).press("Enter");
-      expect(await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       const focus = name.includes("error-controlled") || name.includes("unavailable-controlled") ? main.getByRole("alert").first()
         : name.startsWith("ngram-") && !["ngram-empty", "ngram-missing"].includes(name) ? main.getByRole("heading", { name: "Fitted counts", exact: true })
         : name === "map-model-jobs" ? main.getByRole("region", { name: "Models" })

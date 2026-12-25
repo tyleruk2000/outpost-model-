@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { digest, fake } from "./thinking-fixture";
+import { noPageOverflow } from "./helpers/layout";
 
 /**
  * Thinking on and off, against a labelled fake of the lab's /api/thinking routes: no Ollama,
@@ -35,7 +36,7 @@ for (const theme of ["Light", "Dark"] as const) {
       // The run button keeps a visible focus ring after keyboard use, and nothing scrolls sideways.
       await page.getByRole("button", { name: "Run with thinking", exact: true }).focus();
       await expect(page.getByRole("button", { name: "Run with thinking", exact: true })).toBeFocused();
-      expect(await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       expect(errors).toEqual([]);
     });
   }
