@@ -1009,6 +1009,73 @@ def test_hostile_answers_leave_a_true_labelled_copy(fake_pair, mode, expected):
     assert _outside_fleet(lab) == set()
 
 
+def test_a_changed_identity_found_while_following_stops_every_later_request(fake_pair):
+    # Following, not a Check, is what found it: the machine is marked as a Check marks it,
+    # so nothing more is sent to the address (not the run's id, not a signed request).
+    from fleet_fake_peer import OTHER_MACHINE
+
+    lab, fake, run_id = fake_pair
+    _progress(lab, run_id)
+    fake.mode = "other_identity"
+    assert _progress(lab, run_id)["error"]["code"] == "fleet_identity_changed"
+    machine = lab.client.get("/api/fleet/machines").json()[0]
+    assert machine["identity_changed"]["answered"] == OTHER_MACHINE
+    fake.requests.clear()
+    assert _progress(lab, run_id)["error"]["code"] == "fleet_identity_changed"
+    stopped = lab.client.post(f"/api/fleet/runs/{MACHINE}/{run_id}/stop", headers=PAGE)
+    assert stopped.json()["error"]["code"] == "fleet_identity_changed"
+    checked = lab.client.get(f"/api/fleet/machines/{MACHINE}/check", headers=PAGE)
+    assert checked.json()["state"] == "fleet_identity_changed"
+    assert fake.requests == []
+
+
+def _record_change_elsewhere(lab):
+    """What a Check or another page's request does on finding another identity."""
+    from fleet_fake_peer import OTHER_MACHINE
+
+    from modellab.fleet import machines
+
+    machines.remember(lab.data_dir, MACHINE, now=int(time.time()), state="fleet_identity_changed",
+                      answered=OTHER_MACHINE)
+
+
+def test_a_request_racing_with_the_change_being_found_is_not_sent(fake_pair):
+    # The client was made (the record still showed the pinned identity) before another
+    # request found the change: its first exchange is refused before it connects.
+    lab, fake, run_id = fake_pair
+
+    def connect():
+        client = controller_routes.pinned(lab.app.state, MACHINE, own_port=1)
+        _record_change_elsewhere(lab)
+        return client
+
+    answer = remote_runs.follow(lab.data_dir, MACHINE, run_id, connect, now=lambda: int(time.time()))
+    assert answer["error"]["code"] == "fleet_identity_changed"
+    assert fake.requests == []
+
+
+def test_a_change_found_between_two_exchanges_stops_the_second(fake_pair):
+    # The run's report came back, then the change was found elsewhere: the page of rows
+    # that would have followed is not asked for.
+    lab, fake, run_id = fake_pair
+
+    def connect():
+        client = controller_routes.pinned(lab.app.state, MACHINE, own_port=1)
+        asked = client.run
+
+        def run(run):
+            report = asked(run)
+            _record_change_elsewhere(lab)
+            return report
+
+        client.run = run
+        return client
+
+    answer = remote_runs.follow(lab.data_dir, MACHINE, run_id, connect, now=lambda: int(time.time()))
+    assert answer["error"]["code"] == "fleet_identity_changed"
+    assert [request["path"].rsplit("/", 2)[-2:] for request in fake.requests] == [["runs", run_id]]
+
+
 def _outside_fleet(lab) -> set[str]:
     allowed = {"fleet", "fleet-machine-id"}
     return {path.name for path in lab.data_dir.iterdir()} - allowed - _ORDINARY
