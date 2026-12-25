@@ -1079,3 +1079,9 @@ device check must be run again, and GPT-2 activation must name ed341edf…. Evid
 owner: `gpt2_comparison.py:130` still says "Original token pieces differ" (locked);
 whether `chat_process.py` should join `gpt2_product` (the review advises not); the
 unreachable `native stderr bound` entry in locked `chat_evaluation.py:292`.
+
+**Gates on the Mac, 25 December, with locked batch 3 (645642de), suites one after
+another.** All clean in one run: server 8,387 passed, 45 skipped, 4 expected failures;
+web 3,471 passed, typecheck and build clean; end to end 208 passed, 10 skipped;
+saved-file limits spec 1 passed; examples 629 passed, 9 skipped; all eight locks
+unchanged. The descriptor-count test that failed once in the review passed.

@@ -49,7 +49,7 @@ The pinned versions and licences are recorded in [.agents/skills/UPSTREAM.md](.a
 - Work on `main` in small commits. Do not open a pull request unless the owner asks.
 - Commit with explicit paths, in small steps, with tests green.
 - Gates, last measured on 25 December 2026 on the owner's Mac:
-  `cd server && uv run pytest` (8,379 passed, 45 skipped, 4 expected failures, about 10 minutes);
+  `cd server && uv run pytest` (8,387 passed, 45 skipped, 4 expected failures, about 6 minutes);
   `cd web && pnpm test && pnpm typecheck && pnpm build` (3,471 tests);
   `pnpm --dir e2e exec playwright test --trace off` (218 tests: 208 passed and 10
   skipped without optional prerequisites, about 12 minutes);
