@@ -291,6 +291,8 @@ SOURCE_FILES=(
     'server/modellab/training/auxiliary.py',
     'server/modellab/training/worker.py',
     'server/modellab/tuning/chat_ownership.py',
+    # The Hub half of that guard: chat_ownership.assert_jobs_settled imports it.
+    'server/modellab/hub_lesson/jobs.py',
     # The shared prior-job guard reads own-Qwen preparation ledgers through these.
     'server/modellab/fine_tuning/qwen_admission.py',
     'server/modellab/fine_tuning/qwen_constructor.py',

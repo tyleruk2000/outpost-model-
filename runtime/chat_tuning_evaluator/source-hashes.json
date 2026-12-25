@@ -6,8 +6,8 @@
   "server/modellab/tuning/authored_chat_rubric.json": "f3931f1b9f56814065afc96c0aa44bab2f741c57be021925ca95fe8ff385b87d",
   "server/modellab/tuning/chat_custody.py": "a7bd40f3c6115c0c04419e48978d65e13416e1b9c68a7cd581ecf2050ca2ccf4",
   "server/modellab/tuning/chat_evaluation.py": "557f16a3e70e499acb0b2e22b7aa535559877ad431a23ff48fd2df75e84789b7",
-  "server/modellab/tuning/chat_lesson_contract.py": "44bd0cf81bee4d1b5d393de65847697d60a81c4813ca265c435289f26abc4a80",
-  "server/modellab/tuning/chat_process.py": "45787cfdea7cb657b0af6fce8d8628a0c298a74da5a253cb7841847037842349",
+  "server/modellab/tuning/chat_lesson_contract.py": "3640823a90988bb775457dbace9eec8d08f9fa1fc46d4e857900c42fd74404d2",
+  "server/modellab/tuning/chat_process.py": "5ae903d65046aa0c265b12e6833dcb66e11fce17229c5899f97ec7171d4fd958",
   "server/modellab/tuning/chat_protocol.py": "62a371cc24a117ce793f9a8ba9e380c16e58aa995c95e1daebc2166bce36cc3c",
   "server/modellab/tuning/chat_results.py": "0bc96f3fc6b27ff1b07c545222474c06c1e8b9745b577e0ea4388b059f500b71"
 }

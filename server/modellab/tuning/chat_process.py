@@ -98,6 +98,9 @@ class ModelSlotBusy(LabError):
 
 REAP_SECONDS=2.
 MAX_DESCENDANTS=256
+# stderr.log keeps this much of the child's error output; the receipt counts the bytes
+# read after it (stderr_discarded_bytes). Passing it no longer ends the child.
+STDERR_KEPT_BYTES=65536
 
 
 def child_exited(process):
@@ -348,6 +351,7 @@ class NativeWorker:
         self._close_result=None
         self._rss_peak=0
         self._rss_sample_count=0
+        self._stderr_discarded=0  # error output read past STDERR_KEPT_BYTES and not kept
         # (pid, creation time) of every descendant the watchdog has seen, so one
         # that left the process group can still be signalled at teardown.
         self._descendants=set()
@@ -504,8 +508,11 @@ class NativeWorker:
                                     self.buffer+=block
                                     if len(self.buffer)>MAX_FRAME:raise ValueError('native reply bound')
                                 else:
-                                    self.stderr+=block
-                                    if len(self.stderr)>65536:raise ValueError('native stderr bound')
+                                    # Keep the first 64 KiB of error output and count the rest:
+                                    # on MPS the child's graph-cache warnings alone can pass it.
+                                    room=max(0,STDERR_KEPT_BYTES-len(self.stderr))
+                                    self.stderr+=block[:room]
+                                    with self._state_lock:self._stderr_discarded+=len(block)-min(room,len(block))
                     if reply is not None:
                         with self._state_lock:
                             self._raise_failure()
@@ -587,6 +594,7 @@ class NativeWorker:
                 source_revision=self.source_revision,hardware=getattr(self,'hardware',None),wall_seconds=time.monotonic()-self.started,
                 peak_sampled_child_rss_bytes=max(self._rss_peak,max((s['rss_bytes'] for s in samples),default=0)),
                 rss_sample_count=self._rss_sample_count,sample_interval_ms=125,samples=samples,
+                stderr_discarded_bytes=self._stderr_discarded,
                 checkpoint_observations=getattr(self,'checkpoint_observations',[]))
         (self.job/'supervisor.json').write_text(json.dumps(value,allow_nan=False))
         (self.job/'stderr.log').write_bytes(self.stderr)

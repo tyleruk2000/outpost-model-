@@ -83,6 +83,29 @@ def test_measurement_names_the_current_lock():
     assert MEASUREMENT["source_lock"] == _relock().identity(lock)
 
 
+def test_the_lock_change_of_25_december_was_measured_again():
+    """Locked batch 3 changed chat_process.py (lab-dvy), so the identity moved; the runs in
+    `remeasured` were made with the bytes the current identity names, and they leave the
+    limits, the example's scores and the stages as recorded."""
+    again = MEASUREMENT["remeasured"]
+    assert again["measured_on"] == "2026-12-25"
+    assert again["source_lock_before"] == "4f9a6dfd7708b230d3ff5f0d037b653ed3d42d6d9b6378937137f0151d9c9fb3"
+    assert again["source_lock_measured"] == MEASUREMENT["source_lock"]
+    assert again["download"]["model_bytes"] == catalogue.manifest().models[catalogue.CLIPSEG].total_bytes
+    runs = again["runs"]
+    deadline, backstop = _rules(MEASUREMENT["runs"])
+    assert _rules(MEASUREMENT["runs"] + runs) == (deadline, backstop)
+    fixture = json.loads((FIXTURES / "recorded-example-run.json").read_bytes())
+    example = [run for run in runs if run["picture"] == "example" and run["state"] == "finished"
+               and run["phrases"] == ["a cat", "a remote", "a blanket"]]
+    assert len(example) >= 3 and all(run["maps_sha256"] == fixture["maps_sha256"] for run in example)
+    for run in runs:
+        if run["state"] == "finished":
+            assert list(run["stages"]) == list(process.STAGES), run["name"]
+            assert run["receipt"]["child_exit_confirmed"] is True and run["receipt"]["return_code"] == 0, run["name"]
+    assert any(run["state"] == "stopped" for run in runs)
+
+
 def test_the_measurement_is_honest_about_its_review_and_its_scope():
     assert MEASUREMENT["measured_on"] == "2026-12-21"
     review = MEASUREMENT["independent_review"]

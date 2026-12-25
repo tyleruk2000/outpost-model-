@@ -37,7 +37,7 @@ Duration = Annotated[float, Field(ge=0, le=1800, allow_inf_nan=False)]
 
 def _piece(value: str) -> str:
     if len(value.encode('utf-8')) > 1024:
-        raise ValueError('Token piece exceeds 1024 UTF-8 bytes')
+        raise ValueError('Token text exceeds 1024 UTF-8 bytes')
     return value
 
 
@@ -378,7 +378,7 @@ class ComparisonInfo(Strict):
         left = {item.id: item.piece for item in self.zero_next_tokens}
         right = {item.id: item.piece for item in self.final_next_tokens}
         if left != right or len(left) != len(self.zero_next_tokens) or len(right) != len(self.final_next_tokens):
-            raise ValueError('Comparison must use the same unique union of token IDs/pieces')
+            raise ValueError('Comparison must use the same unique union of token IDs and token texts')
         if any(sum(item.probability for item in arm) > 1.000001 for arm in (self.zero_next_tokens, self.final_next_tokens)):
             raise ValueError('Token probabilities exceed total mass')
         return self

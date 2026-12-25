@@ -206,6 +206,105 @@ def test_watchdog_detects_pressure_after_command_returns(tmp_path,monkeypatch,li
     finally:w.abort()
 
 
+def test_error_output_past_64_kib_is_counted_not_fatal(tmp_path):
+    """lab-dvy: on MPS the evaluator child writes macOS graph-cache warnings to standard
+    error, and the held-back comparison's base arm passed 64 KiB and was ended before its
+    last case. The supervisor keeps the first 64 KiB, counts the rest and lets the child
+    finish."""
+    import json,subprocess,sys,time,psutil
+    w=idle_worker(tmp_path)
+    w.process.kill();w.process.wait()
+    # Each command: 100,000 bytes of warnings, a pause so the supervisor has read them all,
+    # then the reply.
+    script=('import sys,time,json\nfor line in sys.stdin:\n x=json.loads(line); x["payload"]={}\n'
+            ' for i in range(100): sys.stderr.write(str(i%10)*999+"\\n")\n sys.stderr.flush(); time.sleep(.3)\n'
+            ' print(json.dumps(x),flush=True)\n if x["command"]=="close":break\n')
+    w.process=subprocess.Popen([sys.executable,'-c',script],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True,bufsize=0)
+    w.creation_time=psutil.Process(w.process.pid).create_time()
+    try:
+        assert w.command('probe',{})=={}
+        assert w.command('update',{})=={}  # 200,000 bytes written: the child is still ours and alive
+        assert w.process.poll() is None
+        assert w.close()=={}
+        assert w.process.returncode==0 and w.stop_reason is None
+        written=b''.join((str(i%10)*999+'\n').encode() for i in range(100))*3
+        kept=(tmp_path/'stderr.log').read_bytes()
+        assert kept==written[:65536]
+        receipt=json.loads((tmp_path/'supervisor.json').read_text())
+        assert receipt['stderr_discarded_bytes']==len(written)-65536
+        assert receipt['child_exit_confirmed'] is True and receipt['return_code']==0
+    finally:w.abort()
+
+
+def test_error_output_under_64_kib_is_kept_whole(tmp_path):
+    import json
+    w=idle_worker(tmp_path)
+    try:
+        assert w.close()=={}
+        assert json.loads((tmp_path/'supervisor.json').read_text())['stderr_discarded_bytes']==0
+    finally:w.abort()
+
+
+def _stderr_worker(tmp_path,body):
+    """An idle worker whose child runs `body` (Python, indented one space, with `sys`,
+    `time` and `json` imported) on each command before it replies."""
+    import subprocess,sys,psutil
+    w=idle_worker(tmp_path)
+    w.process.kill();w.process.wait()
+    script=('import sys,time,json\nfor line in sys.stdin:\n x=json.loads(line); x["payload"]={}\n'
+            +body+' print(json.dumps(x),flush=True)\n if x["command"]=="close":break\n')
+    w.process=subprocess.Popen([sys.executable,'-c',script],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True,bufsize=0)
+    w.creation_time=psutil.Process(w.process.pid).create_time()
+    return w
+
+
+@pytest.mark.parametrize('written,kept,discarded',[
+    (b'a'*65536,b'a'*65536,0),                      # exactly the limit: all kept, nothing counted
+    (b'a'*65537,b'a'*65536,1),                      # one byte over
+    (b'a'*65535+'é'.encode(),b'a'*65535+b'\xc3',1),  # a two-byte character cut at the limit
+])
+def test_error_output_is_cut_at_exactly_64_kib(tmp_path,written,kept,discarded):
+    """Review of lab-dvy: the cut and the count at the boundary. The log keeps raw bytes,
+    so a character split at the limit leaves its first byte; nothing decodes stderr.log."""
+    import json
+    w=_stderr_worker(tmp_path,f' if x["command"]=="probe": sys.stderr.buffer.write({written!r}); sys.stderr.flush(); time.sleep(.3)\n')
+    try:
+        assert w.command('probe',{})=={}
+        assert w.close()=={}
+        assert (tmp_path/'stderr.log').read_bytes()==kept
+        assert json.loads((tmp_path/'supervisor.json').read_text())['stderr_discarded_bytes']==discarded
+    finally:w.abort()
+
+
+@pytest.mark.parametrize('limit',['stop','deadline'])
+def test_endless_error_output_is_drained_bounded_and_still_stoppable(tmp_path,monkeypatch,limit):
+    """Review of lab-dvy: a child that writes error output without end and never replies.
+    The supervisor keeps reading (so the child never blocks on a full pipe), holds only
+    64 KiB, and Stop or the stage deadline still ends the child."""
+    import json,time
+    from modellab.tuning import chat_process as p
+    w=_stderr_worker(tmp_path,' while True: sys.stderr.write("w"*4096)\n')
+    began=time.monotonic()
+    if limit=='stop':
+        def stop():
+            if time.monotonic()-began>1.5:raise InterruptedError('stop while writing error output')
+        w._caller_check_stop=stop
+        expected=InterruptedError
+    else:
+        monkeypatch.setattr(p,'stage_seconds',lambda command:1.5)
+        expected=TimeoutError
+    try:
+        with pytest.raises(expected):w.command('probe',{})
+        assert time.monotonic()-began<10
+        assert w.closed and w.process.returncode is not None
+        assert len(w.stderr)==65536
+        receipt=json.loads((tmp_path/'supervisor.json').read_text())
+        assert receipt['child_exit_confirmed'] is True and receipt['stop_reason']==expected.__name__
+        # Far more than one pipe's worth was read after the kept part: the pipe was drained.
+        assert receipt['stderr_discarded_bytes']>1_000_000
+    finally:w.abort()
+
+
 def test_close_reply_followed_by_bad_exit_is_stored_failure(tmp_path):
     import json
     w=idle_worker(tmp_path,exit_code=7)

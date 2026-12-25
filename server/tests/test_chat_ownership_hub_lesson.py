@@ -4,7 +4,8 @@
 `chat_ownership.assert_jobs_settled` is source-locked (`runtime/gpt2_product`). The line
 it gained calls `hub_lesson.jobs.inspect_jobs`: a Hub lesson folder whose child was
 started (`launched`) and has no confirmed receipt refuses native work with
-`chat_ownership_unresolved`, as an unsettled chat job does.
+`chat_ownership_unresolved`, as an unsettled chat job does. `hub_lesson/jobs.py` joined
+the same lock with the owner's approval of 22 December 2026 (locked batch 3).
 """
 import json
 import os
