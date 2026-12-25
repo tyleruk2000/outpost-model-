@@ -451,7 +451,7 @@ class SourceSpan(Strict):
 class TokenSources(Strict):
     """Partition one token's original UTF-8 bytes, including mixed boundaries.
 
-    Decoded display pieces may contain replacement characters for partial Unicode
+    Decoded token texts for display may contain replacement characters for partial Unicode
     code points; byte_length is the original token bytes, not that display length.
     """
     byte_length: Annotated[int, Field(ge=1, le=2048)]
@@ -486,7 +486,7 @@ class PreparedRow(Strict):
             raise ValueError('prepared train/held-back identity differs from the frozen row')
         n = len(self.input_ids)
         if not (n == len(self.labels) == len(self.pieces) == len(self.spans)):
-            raise ValueError('pieces, sources and unshifted labels must match actual positions')
+            raise ValueError('token texts, sources and unshifted labels must match actual positions')
         start, end = self.assistant_start, self.assistant_end
         if end > n or end - start < 2 or self.input_ids[end - 1] != EOS:
             raise ValueError('require at least one answer token and one terminator')
@@ -517,7 +517,7 @@ class PreparedRow(Strict):
                 if source_text is not None and span.end > len(source_text.encode('utf-8')):
                     raise ValueError('UTF-8 source span extends past the named source')
         if any(len(piece.encode()) > 2048 for piece in self.pieces):
-            raise ValueError('oversized token piece')
+            raise ValueError('oversized token text')
         return self
 
 
