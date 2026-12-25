@@ -222,7 +222,8 @@ are written into each request's tools field by the host, and the host runs them 
 its checks (`server/modellab/agents/tools.py`). That is the job MCP standardises, done by hand
 for three fixed tools.
 
-**What the lab does not show.** No MCP server or client is run. The lab's tools are fixed,
+**What the lab does not show.** The Agents lab runs no MCP server or client (the Datasets screen has an MCP client, used
+only to read text from an Outpost library). The lab's tools are fixed,
 read-only and inside the lab; it offers no shell, network or browser tools.
 
 ## 7. Tracing and evaluation

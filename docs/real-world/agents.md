@@ -296,7 +296,8 @@ conversations about one item do not offer these tools.
 [Outpost chat tool limits](https://github.com/tyleruk2000/outpost/blob/2ff2e7f16f9c621bedce2c154d15fdc171b2ce92/apps/server/src/modules/chat/tools.ts) ·
 [Outpost history source](https://github.com/tyleruk2000/outpost/blob/2ff2e7f16f9c621bedce2c154d15fdc171b2ce92/apps/server/src/modules/chat/context.ts)
 
-**Planned lab.** The standalone agents lab and its pattern exercises
-are tracked as `lab-lsz` and `lab-lsz.2`.
+**In this lab.** The [Agents lab](http://127.0.0.1:8321/agents) runs a fixed workflow, a
+tool-use loop, ReAct and plan-then-execute on the same task with an installed local model,
+and shows the context of every call.
 
 **Try in this lab.** Start an isolated [Outpost recorder](http://127.0.0.1:8321/recorder) session with tools enabled and a model that supports them. Look for tool definitions, a requested call and a result in the next request. Record which of these actually occurred. [Follow a tool round](../outpost-recorder.md#follow-a-tool-round)
