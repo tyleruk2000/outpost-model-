@@ -511,5 +511,9 @@ def test_a_fresh_measurement_stays_at_or_under_the_estimate():
     for device in ["cpu"] + (["mps"] if torch.backends.mps.is_available() else []):
         estimate = _peak(settings, 256, mps=device == "mps")["total"]
         found = measure({**_PLAIN, **settings}, 256, device)
-        peaks = [found[name] for name in ("training_rss", "training_footprint", "mps_driver_peak") if name in found]
+        # On macOS the footprint, not resident memory: resident memory goes on counting
+        # memory freed for reuse, and grew past the estimate over 200 steps of small runs
+        # while the footprint stayed level (the fleet guide).
+        names = ("training_footprint", "mps_driver_peak") if "training_footprint" in found else ("training_rss",)
+        peaks = [found[name] for name in names if name in found]
         assert max(peaks) <= estimate, (device, found, estimate)

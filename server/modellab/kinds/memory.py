@@ -99,8 +99,11 @@ def gpt_training_peak(architecture: GPTConfig, parameters: int, batch_size: int,
     the most for the smallest runs. A review's 44 further runs that day (six steps each)
     found the footprint on MPS up to 9% above the estimate without `MPS_BLOCK_BYTES`
     (small runs, and runs of few layers with a large vocabulary); with it the estimate was
-    at least 1.23 times every peak measured on MPS, and at least 1.22 times every CPU peak.
-    Not measured: Linux, CUDA, other PyTorch versions.
+    at least 1.23 times the footprint or MPS driver memory of every run on MPS, and at
+    least 1.28 times the footprint of every CPU run. Resident memory on macOS is no bound:
+    it counts memory freed for reuse, and over 200 steps of two small CPU runs it grew past
+    the estimate while their footprint stayed level. Not measured: Linux, CUDA, other
+    PyTorch versions.
     """
     B, T = batch_size, architecture.block_size
     C, H, L, V = architecture.n_embd, architecture.n_head, architecture.n_layer, architecture.vocab_size

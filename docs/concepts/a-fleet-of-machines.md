@@ -382,7 +382,7 @@ made in the machine's own browser is held to none of them: its person chose it.
 | Tokens one step trains on (batch size times context length) | 16,384 | Eight times the example run here (32 × 64) and twice the Medium preset with the Train screen's batch of 32 (32 × 256). What a step keeps for its backward pass grows with it. |
 | Steps | 20,000 | Forty times the Train screen's 500. A run holds the machine's only training place for as long as its steps take. |
 | Parameters | 30,000,000 | Five times the Medium preset (about 6 million): about 480 MB for the weights, their gradients and the optimiser's two running averages, at 4 bytes each. |
-| The lab's estimate of the run's peak memory while training | Half the memory the machine reports | The estimate counts the weights, their gradients and the optimiser's two running averages; the batch of token ids; and what each layer keeps for the backward pass: its attention scores (batch × heads × context × context numbers), 16 arrays of batch × context × width numbers, and, for the logits and the loss, four of batch × context × vocabulary. It adds a quarter and working space, so that it came out at or above every measured peak (below). The other half of the memory is for the operating system, the machine's lab and its person's own programs. |
+| The lab's estimate of the run's peak memory while training | Half the memory the machine reports | The estimate counts the weights, their gradients and the optimiser's two running averages; the batch of token ids; and what each layer keeps for the backward pass: its attention scores (batch × heads × context × context numbers), 16 arrays of batch × context × width numbers, and, for the logits and the loss, four of batch × context × vocabulary. It adds a quarter and working space, and 1 GiB more for a run the machine would train on MPS, so that it came out above the peak physical footprint and the MPS driver's memory of every run measured (below). The other half of the memory is for the operating system, the machine's lab and its person's own programs. |
 | Runs a machine holds from one control lab | 30 | Three times the queue of 10. |
 | Runs a machine holds from all control labs | 100 | Its person sees each one on Runs; the bound on what a key holder can leave there. |
 | Tokenisers a machine keeps from one control lab | 16 | One send carries at most one tokeniser, and none when the machine has it already. |
@@ -412,12 +412,33 @@ run's memory is not its attention scores (3.8 GB counted) but the 16 width-sized
 of each layer (5.9 GB). Dropout adds more: with a dropout of 0.2 PyTorch counted 16.7 GB
 for the same run, and resident memory grew by 16.2 GB (and by only 11.6 GB in an earlier
 measurement, when macOS was compressing memory: resident memory then reads low).
+A review that day trained 44 more runs for six steps each, chosen to stress each part
+of the estimate (context 512 with a small width, 29 million parameters at a context of
+32, vocabularies of 8,192 to 50,257 with tied and untied embeddings, 64 heads, 16,384
+tokens a step, dropout on and off). On MPS the physical footprint of some came out above
+the estimate as it then was, by up to 9%: small runs, and runs of one or two layers with a
+large vocabulary. PyTorch's MPS allocator places every array of 10 MiB to 512 MiB in a
+block of 1 GiB that it reserves whole, so up to 1 GiB can be reserved and not used. The
+estimate now adds 1 GiB for a run the machine would train on MPS (a run that names MPS, or
+one left to choose of a million parameters or more, on a machine that reports MPS
+first); with it, the estimate was at least 1.23 times the footprint of every run in that
+review on MPS and at least 1.28 times that of every run on the CPU. A whole lab training two of those runs
+with an evaluation and a checkpoint saved every three steps grew by no more than the
+same run trained alone, give or take 0.1 GB; the lab itself took about 0.3 GB before
+the run. Resident memory is not what the estimate keeps under on macOS: trained for 200
+steps on the CPU, the resident memory of two small runs kept growing, to 1.3 and 2.3 GB
+against estimates of 0.66 and 1.54 GB, while their physical footprint stayed at 0.2 and
+0.9 GB. macOS goes on counting memory a program has freed for reuse as resident until it
+needs that memory back.
 When a run is too large, the refusal says which part of the estimate is largest and
 which settings shrink it.
 
 Not measured: Linux (a Raspberry Pi among them), an NVIDIA card, or another PyTorch
-version. The machine's figure is its whole memory, not what is free when a run arrives,
-so a machine already busy with other programs can still run short.
+version. On an NVIDIA card the run's arrays are in the card's own memory, which the
+machine does not report, so the check does not keep such a run within the card. The
+machine's figure is its whole memory, not what is free when a run arrives, so a machine
+already busy with other programs can still run short: the check makes running out less
+likely, and does not rule it out.
 
 The size limits are checked twice. When you choose **See what would be sent**, the
 control lab checks the run against them, with the memory the machine reported in its
