@@ -11,8 +11,10 @@ import { ErrorState } from "../../components/StateViews";
 import { datasetQuery, datasetsQuery } from "./queries";
 
 type Progress = Extract<DatasetWorkEvent, { type: "dataset.progress" }>;
-const progressUnits: Record<string, string> = {
-  download: "bytes", decode: "rows", rows: "rows", read: "files", pages: "pages", documents: "documents",
+/** Each stage's unit and what is being done to it (server: `builds.py` `progress_for` and its stages). */
+const progressUnits: Record<string, { unit: string; done: string }> = {
+  download: { unit: "bytes", done: "downloaded" }, decode: { unit: "rows", done: "decoded" }, rows: { unit: "rows", done: "read" },
+  read: { unit: "files", done: "read" }, pages: { unit: "pages", done: "read" }, documents: { unit: "documents", done: "read" },
 };
 
 export function BuildProgress({ id }: { id: string }) {
@@ -20,18 +22,18 @@ export function BuildProgress({ id }: { id: string }) {
   useLiveEvents((event) => {
     if (event.type === "dataset.progress" && event.dataset_id === id && event.stage !== "convert") setProgress(event);
   }, { onResync: () => setProgress(null) });
-  const unit = progress ? progressUnits[progress.stage] ?? progress.stage : "";
+  const { unit, done } = progress ? progressUnits[progress.stage] ?? { unit: progress.stage, done: "read" } : { unit: "", done: "" };
   return <section className="section" aria-labelledby="build-title">
     <h2 className="section__title" id="build-title">Building the dataset</h2>
-    <p>The lab is reading the sources into training and validation text. The build carries on if you leave this page; when it is ready, this page offers Make a tokeniser from it.</p>
+    <p>The lab is reading the sources into training and validation text. The build carries on if you leave this page; when it is ready and its source can still be reached, this page offers Make a tokeniser from it.</p>
     {progress?.stage === "spark" ? <p>{progress.label ?? "Preparing text with local Spark."}</p> : progress ? <p className="progress dataset-build__progress">
-      {progress.total != null && progress.total > 0 && <span className="progress__bar" role="progressbar" aria-label={`${unit.charAt(0).toUpperCase()}${unit.slice(1)} read`}
+      {progress.total != null && progress.total > 0 && <span className="progress__bar" role="progressbar" aria-label={`${unit.charAt(0).toUpperCase()}${unit.slice(1)} ${done}`}
         aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done}>
         <span className="progress__fill" style={{ inlineSize: `${Math.min(100, (progress.done / progress.total) * 100)}%` }} />
       </span>}
       <span className="progress__text">
         {progress.label && <>{progress.label} · </>}{formatCount(progress.done)}
-        {progress.total != null && <> of {formatCount(progress.total)}</>} {unit}
+        {progress.total != null && <> of {formatCount(progress.total)}</>} {unit} {done}
       </span>
     </p> : <p>Waiting for the next progress update.</p>}
     <Link to="/downloads">Downloads and tasks</Link>
