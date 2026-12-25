@@ -236,3 +236,58 @@ def test_an_agents_call_to_an_ollama_that_is_not_running_is_refused(local):
             call()
         assert refused.value.code == "ollama_connection" and refused.value.status == 502
         assert refused.value.message == "Ollama is not answering at http://127.0.0.1:11434."
+
+
+# ---- the guards each synchronous client is built with (a reviewer's additions) ----
+
+def test_each_synchronous_client_waits_as_before_never_follows_a_redirect_and_ignores_proxy_settings(tmp_path, local):
+    for made, read in ((replay(tmp_path, daemon())._client(), 120), (AgentOllama()._client(), 180)):
+        timeout = made.timeout
+        assert (timeout.connect, timeout.read, timeout.write, timeout.pool) == (5, read, read, read)
+        assert made.follow_redirects is False and made._trust_env is False
+        assert made.headers["Accept-Encoding"] == "identity"
+
+
+def test_a_redirect_from_ollama_is_kept_as_a_reply_and_not_followed(tmp_path, local):
+    seen = []
+
+    def moved(req):
+        seen.append(str(req.url))
+        return httpx.Response(307, headers={"Location": "http://203.0.113.9/api/chat"}, content=b"moved")
+    saved = compact("grounded_request")
+    case = {"id": "c1", "request_base64": base64.b64encode(saved).decode("ascii"), "outpost_rule": None}
+    run = uuid4().hex
+    result = replay(tmp_path, moved)._one({"id": run, "results": []}, case, "qwen3:0.6b")
+    assert result["http_status"] == 307
+    assert (tmp_path / "outpost_chat" / "runs" / run / "1.response").read_bytes() == b"moved"
+    called = AgentOllama(transport=httpx.MockTransport(moved)).chat({"model": "qwen3:0.6b"})
+    assert called["status"] == 307 and called["error"] == "Ollama answered with HTTP status 307."
+    assert seen == ["http://127.0.0.1:11434/api/chat"] * 2
+
+
+@pytest.mark.parametrize("extra", [0, 1])
+def test_each_reply_budget_holds_its_last_byte_and_refuses_one_more(tmp_path, local, extra):
+    def answer(total):
+        chunks = [b" " * (total // 2), b" " * (total - total // 2)]
+        return lambda req: httpx.Response(200, stream=Chunks(chunks))
+    saved = compact("grounded_request")
+    case = {"id": "c1", "request_base64": base64.b64encode(saved).decode("ascii"), "outpost_rule": None}
+    result = OutpostChat(tmp_path, recorder=None, transport=httpx.MockTransport(answer(8 * MIB + extra)))._one(
+        {"id": uuid4().hex, "results": []}, case, "qwen3:0.6b")
+    assert result["response_bytes"] == 8 * MIB + extra
+    assert ((result["error"] or {}).get("code") == "outpost_chat_large") is bool(extra)
+    client = AgentOllama(transport=httpx.MockTransport(answer(2 * MIB + extra)))
+    if extra:
+        with pytest.raises(LabError) as refused:
+            client.chat({"model": "qwen3:0.6b", "messages": []})
+        assert refused.value.code == "ollama_reply_large"
+    else:
+        assert len(client.chat({"model": "qwen3:0.6b", "messages": []})["response"]) == 2 * MIB
+
+
+def test_a_cloud_alias_with_a_local_looking_tag_is_left_out_of_both_lists(tmp_path, local):
+    from fakes.ollama import cloud
+    wire = FakeOllama(["qwen3:0.6b", cloud("gpt-oss:120b")], entry=lambda name: tag(name, size=1),
+                      show={"capabilities": ["completion", "tools"]})
+    assert [m["name"] for m in replay(tmp_path, wire).installed()["models"]] == ["qwen3:0.6b"]
+    assert [m["name"] for m in AgentOllama(transport=httpx.MockTransport(wire)).models()["models"]] == ["qwen3:0.6b"]
