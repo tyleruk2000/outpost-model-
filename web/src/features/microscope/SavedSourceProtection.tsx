@@ -26,6 +26,11 @@ type Lease = {
   renewTimer?: number;
 };
 type Phase = "idle" | "checking" | "protected" | "paused" | "unavailable";
+const unavailableWords = "Protection is unavailable. Check the selected saved steps and try again.";
+// Protect asks the lab nothing unless this tab is the one in use, and drops a check that is
+// still running when the tab stops being used; either way the page says nothing was protected.
+const inactiveWords = "Nothing is protected: this tab is not active. Select it and try again.";
+const stoppedWords = "Nothing is protected: this tab stopped being active before the check finished. Try again.";
 let tabToken: string | undefined;
 let acquiring = false;
 
@@ -93,7 +98,7 @@ export function SavedSourceProtection({ sources, authorise }: { sources: readonl
     setReason(error instanceof ApiError && error.code === "checkpoint_protection_capacity"
       ? "Protection is full. Release another saved selection or try later."
       : isBusy(error) ? "Another saved step is still being read. Try again when it finishes."
-        : "Protection is unavailable. Check the selected saved steps and try again.");
+        : unavailableWords);
     setPhase("unavailable");
   }, [discard]);
 
@@ -157,7 +162,8 @@ export function SavedSourceProtection({ sources, authorise }: { sources: readonl
       if (request) {
         request.abort();
         pending.current = null;
-        setPhase("idle");
+        setReason(stoppedWords);
+        setPhase("unavailable");
       }
       if (live.current) {
         live.current.visibilityEpoch++;
@@ -201,11 +207,14 @@ export function SavedSourceProtection({ sources, authorise }: { sources: readonl
   }, [discard, renew, visible]);
 
   async function protect() {
-    if (pending.current || live.current || !visible() || !canReadSavedEvidence(authorise)) return;
-    function waitForPrevious() {
-      setReason("The previous protection check is still finishing. Try again.");
+    if (pending.current || live.current) return;
+    function refuse(words: string) {
+      setReason(words);
       setPhase("unavailable");
     }
+    if (!visible()) { refuse(inactiveWords); return; }
+    if (!canReadSavedEvidence(authorise)) { refuse(unavailableWords); return; }
+    function waitForPrevious() { refuse("The previous protection check is still finishing. Try again."); }
     if (acquiring) { waitForPrevious(); return; }
     const controller = new AbortController();
     pending.current = controller;
@@ -213,11 +222,18 @@ export function SavedSourceProtection({ sources, authorise }: { sources: readonl
     const signal = controller.signal;
     let ownsAcquire = false;
     const stillCurrent = () => pending.current === controller && visible() && canReadSavedEvidence(authorise, signal);
+    // A check this page abandoned says why, unless it was cancelled or replaced, whose
+    // owner has already said what happened.
+    const abandoned = () => {
+      if (pending.current !== controller) return;
+      pending.current = null;
+      refuse(visible() ? unavailableWords : stoppedWords);
+    };
     try {
       const token = tab();
       const receipts = [];
       for (const source of sources) {
-        if (!stillCurrent()) return;
+        if (!stillCurrent()) return abandoned();
         // The server reads one saved model at a time and refuses a receipt at once while
         // another read runs (this page's own, for instance): wait and ask again with the same
         // bounded back-off as the other saved model reads, `BUSY_RETRY_DELAYS_MS`.
@@ -232,13 +248,13 @@ export function SavedSourceProtection({ sources, authorise }: { sources: readonl
             if (delay === null || !isBusy(error)) throw error;
           }
           await pause(delay, signal);
-          if (!stillCurrent()) return;
+          if (!stillCurrent()) return abandoned();
         }
         if (receipt === undefined) throw new Error("Invalid receipt");
         if (!tokenPattern.test(receipt.receipt) || !validExpiry(receipt.expires_in_ms, 30_000)) throw new Error("Invalid receipt");
         receipts.push(receipt.receipt);
       }
-      if (!stillCurrent()) return;
+      if (!stillCurrent()) return abandoned();
       if (acquiring) { waitForPrevious(); return; }
       acquiring = ownsAcquire = true;
       const started = performance.now();
@@ -250,6 +266,7 @@ export function SavedSourceProtection({ sources, authorise }: { sources: readonl
       if (!stillCurrent() || !validExpiry(result.expires_in_ms, 90_000) || performance.now() >= started + result.expires_in_ms) {
         release(token, result.lease);
         if (stillCurrent()) unavailable();
+        else abandoned();
         return;
       }
       const lease = { tab: token, token: result.lease, engaged: started,
@@ -260,6 +277,7 @@ export function SavedSourceProtection({ sources, authorise }: { sources: readonl
       void renew(lease);
     } catch (error) {
       if (stillCurrent()) unavailable(error);
+      else abandoned();
     } finally {
       if (ownsAcquire) acquiring = false;
       if (pending.current === controller) pending.current = null;
