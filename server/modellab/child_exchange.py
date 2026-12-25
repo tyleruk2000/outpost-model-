@@ -91,16 +91,23 @@ def reap(process: subprocess.Popen) -> None:
 
 
 def exchange(program: Sequence[str], parts: Sequence[bytes], *, check_stop: Callable[[], None], timeout: float,
-             max_input: int, max_output: int, errors: Errors, env: Mapping[str, str]) -> bytes:
+             max_input: int, max_output: int, errors: Errors, env: Mapping[str, str],
+             ready: bytes = b"", startup: float = 0.0, on_ready: Callable[[], None] | None = None) -> bytes:
     """Write `parts` to a new child's input, read its whole output and require a zero exit status.
 
     `errors` turns a failure kind (START, IO, TIMEOUT, BUDGET or EXIT) into the caller's own error.
     Any other exception, such as one raised by `check_stop`, reaches the caller unchanged once the
     child is reaped; an OSError while the child runs counts as IO.
+
+    With `ready`, the child first writes exactly those bytes once it has started (imported
+    what it needs), within `startup` seconds; nothing is sent to it before. `timeout` then
+    counts from that moment, so a slow start on a busy machine is not taken from the time
+    for the work (lab-l23). `on_ready` is called once when they arrive. The reply returned
+    is what follows them.
     """
     check_stop()
     # A spent, infinite or NaN deadline is refused: without a finite deadline a hung child would never be stopped.
-    if not (isfinite(timeout) and timeout > 0):
+    if not (isfinite(timeout) and timeout > 0) or (ready and not (isfinite(startup) and startup > 0)):
         raise errors(TIMEOUT)
     views = [memoryview(part).cast("B") for part in parts]
     if sum(len(view) for view in views) > max_input:
@@ -113,6 +120,11 @@ def exchange(program: Sequence[str], parts: Sequence[bytes], *, check_stop: Call
                               start_new_session=True) as child:
             started = True
             try:
+                if ready:
+                    _await_ready(child, ready, check_stop, monotonic() + startup, errors)
+                    deadline = monotonic() + timeout
+                    if on_ready is not None:
+                        on_ready()
                 received = _pump(child, views, check_stop, deadline, max_output, errors)
                 while not exited(child):
                     check_stop()
@@ -129,6 +141,31 @@ def exchange(program: Sequence[str], parts: Sequence[bytes], *, check_stop: Call
     except OSError as error:
         raise errors(IO if started else START) from error
     return bytes(received)
+
+
+def _await_ready(child: subprocess.Popen, ready: bytes, check_stop: Callable[[], None], deadline: float,
+                 errors: Errors) -> None:
+    """Read exactly `ready` from the child before `deadline`; anything else, or its end, is refused."""
+    assert child.stdout is not None
+    read_fd = child.stdout.fileno()
+    os.set_blocking(read_fd, False)
+    received = bytearray()
+    with selectors.DefaultSelector() as selector:
+        selector.register(read_fd, selectors.EVENT_READ)
+        while len(received) < len(ready):
+            check_stop()
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                raise errors(TIMEOUT)
+            if not selector.select(min(POLL_SECONDS, remaining)):
+                continue
+            try:
+                chunk = os.read(read_fd, len(ready) - len(received))
+            except BlockingIOError:
+                continue
+            if not chunk or not ready.startswith(bytes(received) + chunk):
+                raise errors(EXIT)
+            received.extend(chunk)
 
 
 def _pump(child: subprocess.Popen, views: list[memoryview], check_stop: Callable[[], None], deadline: float,

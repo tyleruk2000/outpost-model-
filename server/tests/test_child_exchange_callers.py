@@ -100,38 +100,56 @@ def test_debugger_start_failure(monkeypatch):
     assert caught.value.code == "debugger_failed"
 
 
-# The continuation proof in retention
+# The continuation proof in retention: its worker says it has started (`READY`) before it reads
+
+STARTED = "import sys; sys.stdout.buffer.write(b'R'); sys.stdout.buffer.flush(); "
+
 
 def retention(**options):
     from modellab.training import retention_continue
     return retention_continue._exchange(b"{}", b"zip", lambda: None, options.pop("timeout", 5.0),
                                         worker=retention_continue._WORKER,
-                                        max_output=retention_continue.MAX_RESPONSE_BYTES, **options)
+                                        max_output=retention_continue.MAX_RESPONSE_BYTES,
+                                        startup=options.pop("startup", 10.0), **options)
 
 
 def test_retention_uses_the_same_framing_and_its_own_worker(substitute):
     from modellab.inspect.model_debugger_protocol import LENGTHS
-    launched = substitute(ECHO)
+    from modellab.training import retention_continue
+    assert retention_continue.READY == b"R"
+    launched = substitute(STARTED + ECHO)
     assert retention() == LENGTHS.pack(2, 3) + b"{}zip"
     assert launched[0][0][-1] == "modellab.training.retention_continue_worker"
     assert THREADS.items() <= launched[0][1]["env"].items()
     assert_reaped(launched)
 
 
-@pytest.mark.parametrize("script,code", [(FAIL, "debugger_failed"), (flood(4097), "debugger_budget")])
+@pytest.mark.parametrize("script,code", [
+    (STARTED + FAIL, "debugger_failed"), (STARTED + flood(4097), "debugger_budget"), (ECHO, "debugger_timeout"),
+])
 def test_retention_failures_keep_the_debugger_codes(substitute, script, code):
     launched = substitute(script)
     with pytest.raises(LabError) as caught:
-        retention()
+        retention(startup=1.0)
     assert caught.value.code == code
     assert_reaped(launched)
 
 
-def test_retention_deadline(substitute):
-    launched = substitute(HANG)
+@pytest.mark.parametrize("script,options", [(HANG, {"startup": 0.5}), (STARTED + HANG, {"timeout": 0.5})],
+                         ids=["never-starts", "starts-then-hangs"])
+def test_retention_deadline(substitute, script, options):
+    launched = substitute(script)
     with pytest.raises(LabError) as caught:
-        retention(timeout=0.5)
+        retention(**options)
     assert caught.value.code == "debugger_timeout"
+    assert_reaped(launched)
+
+
+def test_retention_start_up_is_not_taken_from_the_proof_time(substitute):
+    """A worker that takes longer to start than the proof's whole time still replies (lab-l23)."""
+    from modellab.inspect.model_debugger_protocol import LENGTHS
+    launched = substitute("import time; time.sleep(1.0); " + STARTED + ECHO)
+    assert retention(timeout=0.5) == LENGTHS.pack(2, 3) + b"{}zip"
     assert_reaped(launched)
 
 
