@@ -382,6 +382,8 @@ describe("the reply budget against the context, on the learner's own model", () 
     await predict(/^The reply may be longer/);
     expect(await screen.findByText(/Running it in your lab/)).toBeVisible();
     await waitFor(() => expect(sent).toBe(1));
+    // Run it and compare has gone, so the keyboard is moved to Stop rather than lost to the page.
+    expect(screen.getByRole("button", { name: "Stop" })).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Stop" }));
     expect(signal!.aborted).toBe(true);
     expect(await screen.findByText(/You stopped it before your model finished writing\./)).toBeVisible();

@@ -24,7 +24,8 @@ import { Feedback, Hint, type ExerciseContext } from "./shared";
 
 const needOf = (reveal: Reveal) => reveal.kind === "token-count" || reveal.kind === "context-chars" ? "tokeniser" as const
   : reveal.kind === "rarest-term" || reveal.kind === "word-query" || reveal.kind === "tree" || reveal.kind === "cosine-self" || reveal.kind === "cosine-sum" || reveal.kind === "rag-input" ? null : "run" as const;
-/** Moves the keyboard to a button that takes the place of the one just pressed. */
+/** Moves the keyboard to a button that takes the place of the one just pressed (Run it and
+ *  compare goes when the writing starts, Stop when it is stopped), so focus is not lost to the page. */
 const focusOnce = (node: HTMLButtonElement | null) => { node?.focus(); };
 const typed = (reveal: Reveal) => reveal.kind === "next-token" || reveal.kind === "rarest-term" ? "text" as const : "number" as const;
 
@@ -125,7 +126,7 @@ function Revealed({ reveal, lab, committed, options, context }: {
   if (result.isPending) return stoppable ? <div className="course-exercise__running">
     <Loading label="Running it in your lab" />
     <Explained action="courses.predict.stop">
-      {control => <button {...control} type="button" className="button" onClick={() => { setStopped(true); void client.cancelQueries({ queryKey, exact: true }); }}>Stop</button>}
+      {control => <button {...control} ref={focusOnce} type="button" className="button" onClick={() => { setStopped(true); void client.cancelQueries({ queryKey, exact: true }); }}>Stop</button>}
     </Explained>
   </div> : <Loading label="Running it in your lab" />;
   if (result.isError) return <ErrorState error={result.error} retry={() => void result.refetch()} />;
