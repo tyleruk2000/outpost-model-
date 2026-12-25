@@ -254,6 +254,8 @@ def test_source_lock_and_metadata_bounds_match_frozen_dependencies():
     required.update({'server/modellab/fine_tuning/qwen_admission.py', 'server/modellab/fine_tuning/qwen_constructor.py',
                      'server/modellab/fine_tuning/qwen_contracts.py', 'server/modellab/fine_tuning/qwen_launch.py',
                      'server/modellab/fine_tuning/qwen_ledger_io.py', 'server/modellab/training/continue_confirmation.py'})
+    # The Hub half of the shared prior-job guard (chat_ownership.assert_jobs_settled calls it).
+    required.add('server/modellab/hub_lesson/jobs.py')
     assert set(lock)==required
     from gpt2_product.supervision import checked_sources
     assert checked_sources() == hashlib.sha256(json.dumps(lock, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
