@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import type { DatasetInfo, DatasetProcessors, SparkDatasetReceipt } from "../web/src/api/types";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 const processorsPath = "/api/datasets/processors";
 const fixtureName = "Private Spark sample";
@@ -43,7 +44,7 @@ async function checkLayout(page: Page, width: number, theme: "Light" | "Dark") {
   await page.setViewportSize({ width, height: 900 });
   await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true }).press("Enter");
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  await noPageOverflow(page, width);
 }
 
 async function capture(section: Locator, info: TestInfo, name: string) {

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, type APIRequestContext, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 const api = "/api/embeddings/bundles";
 const primingQuestion = "How do I fill and prime the brine pump before powering it?";
@@ -16,7 +17,7 @@ async function disposableLab(request: APIRequestContext) {
 }
 
 async function fitsPhone(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
 }
 
 async function capture(panel: Locator, info: TestInfo, name: string, style = "") {

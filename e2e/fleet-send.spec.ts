@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Page, test } from "@playwright/test";
 import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
 import { forgetMachinesAt, startMachineLab } from "./fleet-processes.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 // Sending a run to a real second lab (fleet-processes.mjs) and following it: the suite's
 // lab is the control lab. A GPT run's page shows every item that would leave before
@@ -54,7 +55,7 @@ function watchRequests(page: Page): string[] {
 }
 
 async function fits(page: Page, width: number) {
-  expect(await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+  await noPageOverflow(page, width);
 }
 
 async function press(page: Page, name: string | RegExp) {

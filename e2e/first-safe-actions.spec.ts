@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 test("reaches actual starting weights, editable Python and the bundled corpus from the first view", async ({ page, request, baseURL }, info) => {
   test.setTimeout(90_000);
@@ -31,7 +32,7 @@ test("reaches actual starting weights, editable Python and the bundled corpus fr
   };
   const variants = [];
   const variantCapture = async (entry: string, width: number, theme: string, element: Locator) => {
-    expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth))).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     await element.screenshot({ path: info.outputPath(`${entry}-${width}-${theme.toLowerCase()}.png`), animations: "disabled",
       style: ".shell__header { position: static !important; visibility: hidden !important; }" });
   };

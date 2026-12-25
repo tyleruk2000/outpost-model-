@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { expect, type APIRequestContext, type Page, test } from "@playwright/test";
 import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
 import { forgetMachinesAt, groupAlive, machinePort, processAlive, startFakeMachine, startMachineLab, stopAll } from "./fleet-processes.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 // The fleet in a real browser against machines that are real processes
 // (fleet-processes.mjs): the fake machine of the server's tests, steered into what route
@@ -63,14 +64,11 @@ function clean(seen: Watch) {
 
 async function fits(page: Page) {
   const width = page.viewportSize()!.width;
-  const scroll = await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth));
-  if (scroll > width) {
-    // Name the widest elements with nothing wider inside them, to say what overflowed.
-    const wide = await page.evaluate((limit) => [...document.querySelectorAll("body *")]
-      .filter(node => node.getBoundingClientRect().right > limit + 1 && ![...node.children].some(child => child.getBoundingClientRect().right > limit + 1))
-      .slice(-8).map(node => `${node.tagName.toLowerCase()}.${node.getAttribute("class") ?? ""} in ${node.closest("section")?.getAttribute("aria-label") ?? node.closest("section")?.querySelector("h2,h3")?.textContent ?? "?"} (${Math.round(node.getBoundingClientRect().right)} px): ${(node.textContent ?? "").slice(0, 60)}`), width);
+  try {
+    await noPageOverflow(page, width);
+  } catch (error) {
     await page.screenshot({ path: test.info().outputPath(`overflow-${width}.png`), fullPage: true });
-    expect(scroll, `the page scrolls sideways at ${width} px:\n${wide.join("\n")}`).toBeLessThanOrEqual(width);
+    throw error;
   }
 }
 

@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 const training = "café " + "ab ".repeat(26) + "lights.";
 const validation = "🌙 Moon Z!";
@@ -33,8 +34,7 @@ test("reads an authored dataset and traces its saved text through three fitted t
     for (const width of [1440, 390]) for (const theme of ["Light", "Dark"]) {
       await page.setViewportSize({ width, height: 950 });
       await page.getByRole("button", { name: theme, exact: true }).press("Enter");
-      await expect.poll(() => page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)))
-        .toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       if (process.env.MODELLAB_LEARNING_SCREENSHOTS) {
         await panel.screenshot({ path: info.outputPath(`${name}-${width}-${theme.toLowerCase()}.png`),
           animations: "disabled", style: ".shell__header { position: static !important; }" });
@@ -231,7 +231,7 @@ test("reads an authored dataset and traces its saved text through three fitted t
       await scroll.evaluate(node => { node.scrollLeft = 0; });
       await scroll.press("ArrowRight");
       await expect.poll(() => scroll.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      await noPageOverflow(page, 390);
       if (process.env.MODELLAB_LEARNING_SCREENSHOTS) {
         await scroll.screenshot({ path: info.outputPath("bpe-vocabulary-390-light.png"),
           animations: "disabled", style: ".shell__header { position: static !important; }" });

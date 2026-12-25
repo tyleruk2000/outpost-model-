@@ -4,6 +4,7 @@ import { formatValue } from "../web/src/components/chart";
 import { formatProbability } from "../web/src/components/format";
 import type { CapturedStep } from "../web/src/features/microscope/debugger/debuggerApi";
 import type { TargetData } from "../web/src/features/microscope/targets/targetsApi";
+import { noPageOverflow } from "./helpers/layout";
 
 test("one verified example stays connected through captured arithmetic and inference", async ({ page, request, baseURL }, info) => {
   const created = await request.post('/api/tiny-laboratory/runs', { data: { request_id: randomBytes(16).toString('hex'), horizon: 3 } });
@@ -39,7 +40,7 @@ test("one verified example stays connected through captured arithmetic and infer
   for (const width of [1440, 390]) for (const theme of ["Light", "Dark"]) {
     await page.setViewportSize({ width, height: 900 });
     await page.getByRole("button", { name: theme, exact: true }).press("Enter");
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     if (process.env.MODELLAB_SCREENSHOTS_DIR) {
       await page.locator(".follow-setup").screenshot({ path: info.outputPath(`follow-setup-${width}-${theme.toLowerCase()}.png`) });
     }
@@ -92,7 +93,7 @@ test("one verified example stays connected through captured arithmetic and infer
   for (const width of [1440, 390]) for (const theme of ["Light", "Dark"]) {
     await page.setViewportSize({ width, height: 900 });
     await page.getByRole("button", { name: theme, exact: true }).press("Enter");
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     if (process.env.MODELLAB_SCREENSHOTS_DIR) {
       await page.getByRole("region", { name: "From one answer to the batch loss" }).screenshot({
         path: info.outputPath(`follow-loss-${width}-${theme.toLowerCase()}.png`),
@@ -140,7 +141,7 @@ test("one verified example stays connected through captured arithmetic and infer
     const stages = page.getByRole('navigation', {name:'Follow the data stages'}).getByRole('button');
     for (let stage = 0; stage < 18; stage++) {
       await stages.nth(stage).click();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+      await noPageOverflow(page, 390);
     }
   }
   const beforeExpiry = posts.length;
@@ -165,6 +166,6 @@ test("one verified example stays connected through captured arithmetic and infer
   await page.getByRole("button", { name: "7. Look up a token vector" }).press("Enter");
   await expect(page.getByRole("button", { name: "Capture one isolated update", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Calculate this prediction", exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+  await noPageOverflow(page, 390);
   expect(failures).toEqual([]);
 });

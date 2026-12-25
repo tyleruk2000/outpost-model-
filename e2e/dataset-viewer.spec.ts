@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
 
 test("read saved splits and inspect the same page through its real tokeniser", async ({ page, request, baseURL }, info) => {
   const text = "Rain on the 🌙. ".repeat(90) + "End of the diary.";
@@ -32,7 +33,7 @@ test("read saved splits and inspect the same page through its real tokeniser", a
     await expect(saved).toHaveJSProperty("textContent", chars.slice(512, 1024).join(""));
     const viewer = page.getByRole("region", { name: "Saved dataset text" });
     if (process.env.MODELLAB_VIEWER_SCREENSHOTS) await viewer.screenshot({ path: info.outputPath(`dataset-${width}.png`) });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     await page.getByRole("button", { name: "Previous page" }).press("Enter");
     await expect(saved).toHaveJSProperty("textContent", chars.slice(0, 512).join(""));
     await page.getByLabel("Dataset split", { exact: true }).selectOption("val");
@@ -47,7 +48,7 @@ test("read saved splits and inspect the same page through its real tokeniser", a
     const expectedIds = Array.from(heldBack, char => ids.get(char) ?? 0);
     await expect(page.getByLabel("Token ids on this page")).toHaveText(expectedIds.join(" "));
     await expect(page.getByRole("listbox", { name: "Tokens on this page" }).locator(".token")).toHaveCount(expectedIds.length);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     if (process.env.MODELLAB_VIEWER_SCREENSHOTS) await viewer.screenshot({ path: info.outputPath(`tokens-${width}.png`) });
   }
   expect(problems).toEqual([]);

@@ -6,6 +6,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from "@playwrigh
 import type { PassageRow, Summary } from "../web/src/features/embeddings/api";
 import type { InspectReceipt, RankReceipt, ReplayReceipt } from "../web/src/features/embeddings/scratchApi";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 const api = "/api/embeddings/bundles";
 const trainingQuestion = "When should we put the seedlings outdoors?";
@@ -32,7 +33,7 @@ async function capture(page: Page, shown: Locator, info: TestInfo, variant: stri
     for (const theme of ["Light", "Dark"]) {
       await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true }).press("Enter");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
-      await expect.poll(() => page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       if (variant === "grades") {
         await expect.poll(() => shown.evaluate(table => table.scrollWidth - table.parentElement!.clientWidth)).toBeLessThanOrEqual(1);
       }

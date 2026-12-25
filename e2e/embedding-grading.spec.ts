@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Summary } from "../web/src/features/embeddings/api";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { gradingApi, gradingCorpus, gradingNotes } from "./grading-fixture";
+import { noPageOverflow } from "./helpers/layout";
 
 test("grades a private corpus by keyboard, keeps the draft, and saves a new version beside the old one", async ({ page, request, baseURL }) => {
   test.setTimeout(60_000);
@@ -58,7 +59,7 @@ test("grades a private corpus by keyboard, keeps the draft, and saves a new vers
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true }).press("Enter");
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 844 });
-      await expect.poll(() => page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
     }
   }
   expect(errors).toEqual([]);

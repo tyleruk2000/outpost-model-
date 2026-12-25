@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { DatasetInfo } from "../web/src/api/types";
 import { formatBytes, formatCount, formatReading } from "../web/src/components/format";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 // The exact samples table keeps six significant figures; every other reading is written with formatReading.
 const numbers = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 6 });
@@ -128,8 +129,7 @@ test("reads a real dataset build report by keyboard and matches its saved measur
   for (const width of [1440, 390]) for (const theme of ["Dark", "Light"]) {
     await page.setViewportSize({ width, height: 1040 });
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true }).click();
-    await expect.poll(() => page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)))
-      .toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     if (width === 390) {
       const scroll = report.getByRole("region", { name: "What this build used", exact: true });
       await expect(scroll).toHaveAttribute("tabindex", "0");
@@ -144,7 +144,7 @@ test("reads a real dataset build report by keyboard and matches its saved measur
       await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
       await page.keyboard.press("ArrowRight");
       await expect.poll(() => scroll.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
     }
   }
   await toggleJson.press("Enter");
