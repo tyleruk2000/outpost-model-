@@ -238,7 +238,8 @@ def test_a_kind_that_cannot_estimate_gets_nulls(lab):
         response = lab.client.post("/api/kinds/dummy/estimate", json={"config": {"steps": 3, "device": "cpu"}})
     finally:
         registry.unregister("dummy")
-    assert response.json() == {"parameters": None, "device": "cpu", "disk": None, "data": None, "memory": None}
+    assert response.json() == {"parameters": None, "device": "cpu", "disk": None, "data": None, "memory": None,
+                               "training_peak": None}
 
 
 # Deleting
