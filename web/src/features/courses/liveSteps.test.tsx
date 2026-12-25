@@ -15,6 +15,9 @@ import { fakeEventSource, fakeFetch, streamResponse, type Routes } from "../../t
 import { testQueryClient } from "../../test/render";
 import { EVERY_STEP_FAKES, FAKE_RUN } from "./everyStepFakes";
 import { draw } from "./widgets/Draws";
+import { COURSES } from "../../content/courses";
+import { lessonsOf } from "../../content/courses/types";
+import serverLimits from "../../test/limits.json";
 
 const WRITES = "/courses/how-a-language-model-writes";
 const LEARNS = "/courses/how-a-model-learns";
@@ -349,6 +352,48 @@ describe("the reply budget against the context, on the learner's own model", () 
     expect(screen.getByText(/For its 100th new token the text so far was 139 tokens: it read the last 64, and the first 75 no longer fitted\./)).toBeVisible();
     expect(screen.getByText(/For its 500th new token the text so far was 539 tokens: it read the last 64, and the first 475 no longer fitted\./)).toBeVisible();
     expect(screen.getByText(/it was reading from “w435w436w437w438w439w440”/)).toBeVisible();
+  });
+
+  it("asks for the server's limit for one request, and says that number (lab-8hv)", () => {
+    const maximum = serverLimits.generation.gpt.max_new_tokens.maximum;
+    const writes = COURSES.find(course => course.id === "how-a-language-model-writes")!;
+    const step = lessonsOf(writes).flatMap(({ lesson }) => lesson.steps).find(one => one.id === "budget")!;
+    const exercise = step.exercise!;
+    if (exercise.kind !== "predict" || exercise.reveal.kind !== "budget") throw new Error("The budget step is not a budget prediction.");
+    expect(exercise.reveal.budgets[1]).toBe(maximum);
+    expect(step.text.join(" ")).toContain(`write ${maximum} tokens`);
+    expect(exercise.prompt).toContain(`to ${maximum} new tokens`);
+  });
+
+  it("stops the writing when asked, records nothing, and runs it again on request (lab-8hv)", async () => {
+    let signal: AbortSignal | undefined;
+    let sent = 0;
+    const fetched = lab({
+      [`POST /api/runs/${FAKE_RUN.id}/encode`]: { body: { tokens: Array.from({ length: 40 }, (_, id) => ({ id, text: `p${id}` })), unknown: [] } },
+      "POST /api/generate": init => {
+        sent += 1;
+        signal = init!.signal ?? undefined;
+        if (sent > 1) return streamResponse(steps(40, 64));
+        return new Promise<Response>((_, reject) => signal!.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))));
+      },
+    });
+    open(`${WRITES}/context-window?step=4`);
+    const user = userEvent.setup();
+    await predict(/^The reply may be longer/);
+    expect(await screen.findByText(/Running it in your lab/)).toBeVisible();
+    await waitFor(() => expect(sent).toBe(1));
+    await user.click(screen.getByRole("button", { name: "Stop" }));
+    expect(signal!.aborted).toBe(true);
+    expect(await screen.findByText(/You stopped it before your model finished writing\./)).toBeVisible();
+    expect(screen.queryByText(/Running it in your lab/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Run it again" })).toHaveFocus();
+    const recorded = () => fetched.mock.calls.filter(([url, init]) => String(url).includes("/api/courses/") && String(url).endsWith("/steps") && init?.method === "POST"
+      && String(init.body).includes('"done"'));
+    expect(recorded()).toHaveLength(0);
+    expectEveryControlExplained(document.body);
+    await user.click(screen.getByRole("button", { name: "Run it again" }));
+    expect(await screen.findByRole("group", { name: "Your prediction matches: writing its 500th token, your model read 64 tokens" })).toBeVisible();
+    expect(sent).toBe(2);
   });
 
   it("shows the lab's refusal in place when the newest model would pass the generation limit", async () => {

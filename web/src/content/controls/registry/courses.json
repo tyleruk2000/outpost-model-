@@ -72,6 +72,22 @@
    "connectsOut": false,
    "source": "web/src/features/courses/exercises/Predict.tsx Revealed; server/modellab/inspect/routes.py inspect; server/modellab/tokenisers/routes.py; server/modellab/chat/routes.py generate"
   },
+  "courses.predict.stop": {
+   "kind": "action",
+   "label": "Stop",
+   "does": "Stops your model writing for this step. The server stops generating when the page stops reading. Nothing is shown and the step is not marked done.",
+   "undo": "Run it again asks your model to write the same tokens again from the start.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/exercises/Predict.tsx Revealed; server/modellab/chat/routes.py generate"
+  },
+  "courses.predict.again": {
+   "kind": "action",
+   "label": "Run it again",
+   "does": "Asks your own lab again for the real answer to the prediction you kept, from the start, and shows the two together. Saves the step as done in your course progress.",
+   "undo": "Nothing in the lab changes: what the step reads is only read.",
+   "connectsOut": false,
+   "source": "web/src/features/courses/exercises/Predict.tsx Revealed; server/modellab/chat/routes.py generate"
+  },
   "courses.doit.check": {
    "kind": "action",
    "label": "Check my lab",

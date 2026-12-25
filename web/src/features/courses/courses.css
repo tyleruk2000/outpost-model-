@@ -60,6 +60,20 @@
   gap: var(--space-3);
 }
 
+/* The model writing, with Stop beside it; wraps under it at 390 px (lab-8hv). */
+.course-exercise__running,
+.course-exercise__stopped {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.course-exercise__running > .state,
+.course-exercise__stopped > .state__hint {
+  flex: 1 1 14rem;
+}
+
 /* A course's lessons: a numbered row each, Done, Next, Started or Later in words. */
 .course-section {
   display: flex;
