@@ -145,9 +145,13 @@ A reply may pass a formatting check and still name the wrong place.
 
 Comparison evidence can be available while an arm is incomplete. Inspect each
 case's operational status, raw reply and reason. The measured CPU comparison
-completed; the measured MPS base arm reached the existing stderr bound and
-retained partial evidence. That is not a successful full MPS inference proof.
-The tuned arm's completion does not repair the missing part of the base arm.
+completed. On MPS, macOS writes a warning to the child's error output each time
+it cannot save a graph cache, and until 25 December 2026 the lab ended a child
+whose error output passed 64 KiB, so the measured MPS base arm lost its last
+case. The lab now keeps the first 64 KiB of that output and counts the rest in
+the child's receipt (`stderr_discarded_bytes`). Measured on the owner's Mac on
+25 December 2026: the base arm wrote 66,516 bytes, the tuned arm 57,764, and
+every case of both arms completed.
 
 Export to Ollama has a separate verification gate. This lesson's saved adapter
 and native comparison do not themselves establish a verified Ollama export. Under a
