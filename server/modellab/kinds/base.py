@@ -164,14 +164,6 @@ class EmbeddingAdapter(ModelAdapter, Protocol):
         ...
 
 
-def require_embedding(adapter: ModelAdapter) -> EmbeddingAdapter:
-    """Return an adapter with the optional text embedding capability."""
-    if not callable(getattr(adapter, "embed", None)):
-        raise LabError("ability_unavailable", "This model cannot embed text.",
-                       "Open a scratch encoder in Embeddings.")
-    return adapter  # type: ignore[return-value]
-
-
 class GeneratingAdapter(ModelAdapter, Protocol):
     """An adapter for a model that predicts the next token, so it can write text.
 
