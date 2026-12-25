@@ -1007,3 +1007,27 @@ review's two commits were not reviewed again.
 **GitHub, 25 December.** The push of 01257b6a passed the server, web and main end-to-end
 jobs and failed the saved-file limits spec at the same line as on 21 December, with the
 24 December retry fix (44033f9e) in place: that diagnosis was incomplete.
+
+**The saved-file limits spec, 25 December: cause not found (a2babfdd).** An agent could
+not reproduce the Linux failure (about 30 local runs, CPU throttling to 20 times, the
+server on Python 3.13; no Linux browser, Docker on the Mac would not start) and GitHub
+kept nothing from either failing run. The old check failed the same way for every outcome
+other than "protected", so the busy theory behind 44033f9e was never confirmed and is not
+ruled out. Timing shows the runner was not slow. Merged instead: Protect now says why
+nothing was protected in four states that were silent or stuck on "Checking…" (aac6c5d6);
+the spec prints the status words, focus and the lab's answers on failure, and the
+workflow uploads `e2e/test-results/` when a step fails, with `actions/upload-artifact`
+pinned to cf430e03 (v7.0.2, hash checked twice) (9f3803c1). The diff was read by the
+orchestrating session, not by a separate review agent. A passing run on GitHub says
+nothing about the cause.
+
+**Gates on the Mac, 25 December (3e8c02d3), suites run one after another.** Web 3,471
+passed, typecheck and build clean; end to end 208 passed, 10 skipped; saved-file limits
+spec 1 passed; examples 629 passed, 9 skipped; all locks unchanged. No load failure this
+time. Server: 8,320 passed, 45 skipped, 4 expected failures, 35 failed and 24 errors. 58
+of those 59 were the lab's disk safety refusals (about 9.6 GB free at the start; the suite
+needs more than 10) and passed when run again alone. One was real: the memory-check
+merge added `MODELLAB_TEST_MEASURE_MEMORY` without listing it in
+`scripts/environment_variables.py`; listed in 3e8c02d3, and it passes. So no single clean
+server run on this commit: 8,379 passed is the sum of the two. Four merged, clean
+worktrees of this session's agents were removed for space (branches kept).
