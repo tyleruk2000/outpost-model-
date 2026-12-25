@@ -103,10 +103,15 @@ class FittingInput(Exact):
     catalogue: Catalogue
 
 
-# Fitting records were first hashed with every character past ASCII escaped; their
-# stored digests keep that form.
-_canonical = canonical_ascii
-_digest = digest_ascii
+# Fitting records were first hashed with every character past ASCII escaped and with
+# NaN and infinity written out, not refused (a dataset imported from an export keeps the
+# export's source fields as read); their stored digests keep that form.
+def _canonical(value) -> bytes:
+    return canonical_ascii(value, allow_nan=True)
+
+
+def _digest(value) -> str:
+    return digest_ascii(value, allow_nan=True)
 
 
 def _unavailable() -> LabError:

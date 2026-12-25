@@ -80,6 +80,17 @@ def test_tokeniser_fitting_input_ascii_form_is_unchanged():
         "c26c87e9ffc3a3cff567ae199073f50a608f09bd6112860dd4ec1c590fccaaaa"
 
 
+def test_tokeniser_fitting_input_still_hashes_a_number_json_cannot_hold():
+    # A dataset imported from an export keeps the export's source fields as they were
+    # read (Python's JSON reader accepts NaN and Infinity), and a fit hashes those fields
+    # into its origin identity. The old form wrote them as NaN and Infinity rather than
+    # refusing them; a fit or a check of such a dataset must not start failing.
+    summary = {"type": "hub", "label": "Ünï", "revision": math.nan, "config": math.inf, "split": -math.inf}
+    assert fitting_input._canonical(summary) == \
+        b'{"config":Infinity,"label":"\\u00dcn\\u00ef","revision":NaN,"split":-Infinity,"type":"hub"}'
+    assert fitting_input._digest(summary) == "c5257acb68d13c85a4fcc4933b4a3a0c7639188da7d649ab5ac9e7423427c515"
+
+
 @pytest.mark.parametrize("canonical", [corpus.canonical, types.canonical_bytes, prompts.digest, native._receipt,
                                        ngram_store._json, remote_runs._dump],
                          ids=["embeddings-corpus", "knowledge-types", "knowledge-prompts", "native-receipt",
