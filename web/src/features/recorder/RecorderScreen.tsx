@@ -13,6 +13,7 @@ import { RecorderSetup } from "./RecorderSetup";
 import { turnPath, useRecorderStatus } from "./queries";
 import type { OperationKind, RecorderOperation, RecorderStatus, SubmitAction } from "./types";
 import "./recorder.css";
+import { focusIsLost } from "../../components/focusKeeper";
 
 const jobs: Record<OperationKind, string> = {
   model_assets: "Preparing Qwen3 and Ollama", prepare: "Preparing images", start: "Starting the instance", check: "Checking isolation", stop: "Stopping the instance",
@@ -22,7 +23,8 @@ const jobs: Record<OperationKind, string> = {
 /** What a running Prepare is doing (server/modellab/recorder/runtime.py prepare, _build). */
 const preparing = "Prepare builds the Outpost image from the local Outpost checkout, unless Docker already has one built from the pinned commit, "
   + "then the recorder helper with no network. "
-  + "Building Outpost can connect out to Docker Hub, the npm registry, GitHub and Hugging Face for anything Docker has not cached. "
+  + "Building Outpost can connect out to Docker Hub, the npm registry, GitHub and Hugging Face. Docker fetches what it has not cached, "
+  + "and its builder may still ask Docker Hub about the base image and build syntax it has; the lab has not measured when it does. "
   + "The lab does not read Docker’s build progress, so there is no progress bar. Prepare cannot be stopped from the lab: "
   + "each image build is given up to 20 minutes and fails after that. Closing this page leaves it running.";
 
@@ -54,9 +56,8 @@ export function RecorderScreen() {
   const operationStatus = useRef<HTMLDivElement>(null);
   const shownId = operation?.id;
   useEffect(() => {
-    const focused = document.activeElement;
     if (!receipt || shownId !== receipt.id) return;
-    if (!focused || focused === document.body || (focused instanceof HTMLButtonElement && focused.disabled)) {
+    if (focusIsLost()) {
       operationStatus.current?.focus();
     }
   }, [receipt, shownId]);

@@ -168,7 +168,7 @@
   "runs.delete.ask_run": {
    "kind": "action",
    "label": "Delete this run",
-   "does": "Asks the lab to list what deleting this run would remove: its folder in the lab's data folder, with its files and size measured now, and in words any of its saved steps in the archive folder or on a named location. Nothing is deleted until you press Delete the run.",
+   "does": "Asks the lab to list what deleting this run would remove: its folder in the lab's data folder, with its files and size measured now, and any of its saved steps in the archive folder or on a named location, with the size the lab recorded for them. Nothing is deleted until you press Delete the run.",
    "undo": "Press Keep it, or Escape, to close the question without deleting anything.",
    "connectsOut": false,
    "source": "web/src/features/runs/DeleteRun.tsx DeleteRun; server/modellab/deletion_run_kinds.py _run_listing, _run_elsewhere"
@@ -184,7 +184,7 @@
   "runs.delete.ask_snapshots": {
    "kind": "action",
    "label": "Delete the snapshots",
-   "does": "Asks the lab to list what deleting the snapshots would remove: the run's snapshots folder and the neuron indexes of steps that are not checkpoints, each measured now, and in words any snapshots on a named location. Nothing is deleted until you confirm.",
+   "does": "Asks the lab to list what deleting the snapshots would remove: the run's snapshots folder and the neuron indexes of steps that are not checkpoints, each measured now, and any snapshots on a named location, with the size the lab recorded for them. Nothing is deleted until you confirm.",
    "undo": "Press Keep it, or Escape, to close the question without deleting anything.",
    "connectsOut": false,
    "source": "web/src/features/runs/DeleteRun.tsx DeleteRun; server/modellab/deletion_run_kinds.py _snapshots_listing, _snapshots_elsewhere"

@@ -64,6 +64,47 @@ for (const width of [390, 1280]) {
   });
 }
 
+test("an archived run's question gives its archive copy's recorded size and holds Restore while open (lab-826)", async ({ page, request }) => {
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const archive = mkdtempSync(join(tmpdir(), "modellab-e2e-archive-"));
+  try {
+    const saved = await request.put("/api/settings", { data: { archive_dir: archive } });
+    expect(saved.ok(), await saved.text()).toBeTruthy();
+    const id = await finishedRun(request, "Archived before deletion");
+    const moved = await request.post(`/api/runs/${id}/archive`);
+    expect(moved.status(), await moved.text()).toBe(202);
+    await expect.poll(async () => (await (await request.get(`/api/runs/${id}`)).json()).archived, { timeout: 30_000 }).toBe(true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/storage");
+    const row = page.getByRole("main").getByRole("group").filter({ has: page.getByRole("link", { name: "GPT run" }) }).filter({ hasText: id });
+    const restore = row.getByRole("button", { name: "Restore", exact: true });
+    await expect(restore).toBeEnabled();
+    const opener = row.getByRole("button", { name: "Delete", exact: true });
+    await opener.focus();
+    await opener.press("Enter");
+    const question = row.getByRole("region", { name: `Delete GPT run ${id}?` });
+    await expect(question).toBeFocused();
+    await expect(question.getByText(/^Its 1 checkpoint and 2 snapshots in the archive folder, [0-9.,]+ (bytes|kB|MB) as recorded when it was archived$/)).toBeVisible();
+    await expect(question.getByText(/sizes as the lab recorded them, not measured now/)).toBeVisible();
+    await expect(restore).toBeDisabled();
+    await expect(row.getByText("Restore waits while the deletion question is open.")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.keyboard.press("Escape");
+    await expect(opener).toBeFocused();
+    await expect(restore).toBeEnabled();
+    await opener.press("Enter");
+    const confirm = row.getByRole("region", { name: `Delete GPT run ${id}?` }).getByRole("button", { name: "Confirm deletion", exact: true });
+    await confirm.focus();
+    await confirm.press("Enter");
+    await expect.poll(async () => (await request.get(`/api/runs/${id}`)).status()).toBe(404);
+  } finally {
+    await request.put("/api/settings", { data: { archive_dir: null } });
+    rmSync(archive, { recursive: true, force: true });
+  }
+});
+
 test("a run is deleted from Storage through the same preview, at phone width", async ({ page, request }) => {
   const id = await finishedRun(request, "Deletion from Storage");
   await page.setViewportSize({ width: 390, height: 844 });

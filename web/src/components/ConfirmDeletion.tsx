@@ -52,8 +52,9 @@ export interface DeletionPreview {
   used_by?: string[];
   /** Work running on it now, as a clause ("A search is reading it"); the delete is refused until it ends. */
   working?: string | null;
-  /** What the deletion also removes outside the lab's data folder, in words, not measured
-   * (a run's copy in the archive folder, its weights on a named location; server: `Kind.elsewhere`). */
+  /** What the deletion also removes outside the lab's data folder, in words, with the size
+   * the lab recorded where it has one, not measured now (a run's copy in the archive folder,
+   * its weights on a named location; server: `Kind.elsewhere`). */
   elsewhere?: string[];
   token?: string;
 }
@@ -249,7 +250,7 @@ export function ConfirmDeletion(props: ConfirmDeletionProps) {
             </TableScroll>
           ) : null}
           {outside.length > 0 ? <>
-            <p className="confirm-deletion__elsewhere-title" id={`${headingId}-elsewhere`}>Also deleted, outside the lab's data folder (not measured here):</p>
+            <p className="confirm-deletion__elsewhere-title" id={`${headingId}-elsewhere`}>Also deleted, outside the lab's data folder (sizes as the lab recorded them, not measured now):</p>
             <ul className="confirm-deletion__elsewhere" aria-labelledby={`${headingId}-elsewhere`}>
               {outside.map(words => <li key={words}>{words}</li>)}
             </ul>

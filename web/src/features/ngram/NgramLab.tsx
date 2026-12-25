@@ -15,6 +15,7 @@ import { modelPath, modelQuery, serviceError, type Limits, type ModelEntry } fro
 import "./ngram.css";
 import { formatCount } from "../../components/format";
 import { shortId } from "../../components/recordNames";
+import { focusIsLost } from "../../components/focusKeeper";
 
 /** A short duration, readable: milliseconds below one second (0.0036 s reads 3.6 ms). */
 export function seconds(value: number): string {
@@ -36,7 +37,7 @@ function SavedModel({ entry, limits, onDeleted }: { entry: ModelEntry; limits: L
   useEffect(() => {
     if (!focusAfterRetry.current || failure) return;
     focusAfterRetry.current = false;
-    if (document.activeElement === document.body || document.activeElement === null) download.current?.focus();
+    if (focusIsLost()) download.current?.focus();
   });
   // The shared preview and confirmation (server: the `ngram-model` kind in deletion_kinds.py).
   const deletion = serverDeletion("ngram-model", entry.id);

@@ -17,6 +17,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { guideHref } from "../guides/guideSlugs";
 import { overviewKey, qwenRunQuery, readJob, startQwenRun, stopJob,
   type Job, type Overview, type QwenArmId, type QwenRecord, type QwenRow, type QwenSummary, type Verdict } from "./api";
+import { focusIsLost } from "../../components/focusKeeper";
 
 const MAX_SEED = 999;
 const VERDICT: Record<Verdict, { mark: string; word: string }> = {
@@ -156,7 +157,7 @@ function LiveJob({ job, stages, onStop, stopping, claimFocus }: {
   useLayoutEffect(() => {
     const ended = wasRunning.current && !running;
     wasRunning.current = running;
-    const lost = !document.activeElement || document.activeElement === document.body;
+    const lost = focusIsLost();
     if (ended && (claimFocus || lost)) outcome.current?.focus();
   }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
   const elapsed = Date.now() - Date.parse(job.started_at);

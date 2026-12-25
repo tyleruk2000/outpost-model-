@@ -17,6 +17,7 @@ import { Explained } from "../../../components/ControlHelp";
 import { ErrorState, Loading } from "../../../components/StateViews";
 import { replayFrom, oneUpdate } from "../labData";
 import { shownToken } from "./Odds";
+import { focusIsLost } from "../../../components/focusKeeper";
 
 /** The parts drawn; the loss on the batch afterwards is left to the step's prediction to reveal. */
 export const PARTS = ["The batch", "Forward pass and loss", "Backward pass: gradients"] as const;
@@ -49,7 +50,7 @@ export function OneUpdateWidget({ run, onRan }: { run: RunInfo; onRan: () => voi
     hadResult.current = hasResult;
     // The launch button disappears with the result. Restore lost focus beside
     // Next part, but leave a control the learner moved to while waiting alone.
-    const lost = !document.activeElement || document.activeElement === document.body;
+    const lost = focusIsLost();
     if (asked && arrived && lost) partLabel.current?.focus();
   }, [asked, hasResult]);
   const from = replayFrom(run);

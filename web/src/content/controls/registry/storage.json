@@ -118,7 +118,7 @@
    "kind": "action",
    "label": "Archive",
    "does": "Moves a stopped run's checkpoints and snapshots (its saved weights) to the archive folder, checking the copy before the local one is removed. Its charts and settings stay here.",
-   "technical": "The move runs in the background. It asks no question for a private run: a scratch encoder's or MiniLM's saved steps contain a copy of its private text, and a GPT run's weights may repeat parts of its private training text, so the archive folder should not be a synced or shared drive. The row says so for each private run.",
+   "technical": "The move runs in the background, and waits while the run's deletion question is open. It asks no question for a private run: a scratch encoder's or MiniLM's saved steps contain a copy of its private text, and a GPT run's weights may repeat parts of its private training text, so the archive folder should not be a synced or shared drive. The row says so for each private run.",
    "undo": "Restore brings the saved steps back to the lab's data folder.",
    "connectsOut": "Only if the archive folder is on a mounted network share.",
    "source": "server/modellab/storage_routes.py archive_run, saved_steps_privacy; server/modellab/storage.py"
@@ -127,6 +127,7 @@
    "kind": "action",
    "label": "Restore",
    "does": "Moves an archived run's checkpoints and snapshots back into the lab's data folder in the background. The archive must be connected.",
+   "technical": "It waits while the run's deletion question is open.",
    "undo": "Archive moves them back out again.",
    "connectsOut": "Only if the archive folder is on a mounted network share.",
    "source": "server/modellab/storage_routes.py restore_run; server/modellab/storage.py"
@@ -243,7 +244,7 @@
   "storage.item.ask_delete": {
    "kind": "action",
    "label": "Delete",
-   "does": "Asks the lab to list what deleting this run would remove: its folder in the lab's data folder, with its files and size measured now, and in words any of its saved steps in the archive folder or on a named location. Nothing is deleted until you press Confirm deletion.",
+   "does": "Asks the lab to list what deleting this run would remove: its folder in the lab's data folder, with its files and size measured now, and any of its saved steps in the archive folder or on a named location, with the size the lab recorded for them. Nothing is deleted until you press Confirm deletion.",
    "undo": "Keep it, or Escape, closes the question and changes nothing.",
    "connectsOut": false,
    "source": "web/src/features/storage/StorageItemRow.tsx RunDeletion; server/modellab/deletion_run_kinds.py _run_listing, _run_elsewhere"

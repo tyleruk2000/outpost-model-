@@ -6,10 +6,13 @@ Registered with `modellab.deletion` like every other kind (imported at the end o
 - `run`: a run's folder, `runs/<12 hex>/` (training/runs.py), with every checkpoint,
   snapshot, metric and sample in it. An archived run's saved steps in the archive folder
   and a run's weights on a named location go too; they are outside the data folder, so
-  the preview names them in words (`elsewhere`) and the token binds those words.
+  the preview names them in words (`elsewhere`) and the token binds those words. The words
+  give the size the run's own record holds (the archive record, `placed_weights`), not a
+  size measured now: the removal checks every file against that record before it deletes
+  anything, so a copy that differs is refused, not deleted.
 - `run-snapshots`: a run's `snapshots/` folder and the neuron indexes of the steps that
   are gone once it is removed; its checkpoints stay. Snapshots kept on a named location
-  are named in words.
+  are named in words, with their recorded size.
 
 The removal is the worker's own (`TrainingWorker.delete`, `delete_snapshots`), which checks
 everything again under the worker's lock and keeps every refusal it had when these were
@@ -29,7 +32,9 @@ does not follow it or remove it.
 from __future__ import annotations
 
 import json
+import math
 import re
+from decimal import ROUND_HALF_UP, Decimal
 from types import SimpleNamespace
 
 from modellab.deletion import Item, Kind, register
@@ -69,6 +74,75 @@ def _location(run) -> str | None:
     if config.get("checkpoint_location_id", "local") == "local":
         return None
     return f"the named location “{config.get('checkpoint_location_name') or config.get('checkpoint_location_id')}”"
+
+
+def _rounded(value: float, places: int) -> str:
+    """`value` to `places` decimals, halves away from zero, grouped by thousands (as the
+    page's Intl.NumberFormat writes the exact value of the same number)."""
+    exact = Decimal(value).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+    return f"{exact:,.{places}f}"
+
+
+def _size(value: int) -> str:
+    """Bytes as the page writes them (web/src/components/format.ts `formatBytes`)."""
+    def scaled(divisor: float) -> float:
+        share = value / divisor
+        return math.floor(share + 0.5) if share >= 10 else math.floor(share * 10 + 0.5) / 10
+    if value >= 1e9:
+        return f"{_rounded(value / 1e9, 1)} GB"
+    if scaled(1e6) >= 10:
+        return f"{_rounded(value / 1e6, 0)} MB"
+    if value >= 1e6 or scaled(1e3) >= 1000:
+        return f"{_rounded(value / 1e6, 1)} MB"
+    if value >= 1e4 or scaled(1e3) >= 10:
+        return f"{_rounded(value / 1e3, 0)} kB"
+    if value >= 1e3:
+        return f"{_rounded(value / 1e3, 1)} kB"
+    return f"{value:,} {'byte' if value == 1 else 'bytes'}"
+
+
+def _counted(count: int, noun: str) -> str:
+    return f"{count:,} {noun if count == 1 else noun + 's'}"
+
+
+def _steps_words(checkpoints: int, snapshots: int) -> str:
+    """"1 checkpoint and 2 snapshots", leaving out a kind it has none of."""
+    parts = [_counted(count, noun) for count, noun in ((checkpoints, "checkpoint"), (snapshots, "snapshot")) if count]
+    return " and ".join(parts) or "saved steps"
+
+
+def _archived_words(folder) -> str | None:
+    """The archive copy, with the size its record holds (the deletion checks the copy
+    against that record before removing it, `storage.delete_archive`), or None."""
+    from modellab import storage
+
+    record = storage.archive_record(folder)
+    if record is None:
+        return None
+    steps = _steps_words(len(record.checkpoints), len(record.snapshots))
+    return f"Its {steps} in the archive folder, {_size(record.bytes)} as recorded when it was archived"
+
+
+def _placed_sizes(folder) -> dict[str, list[int]] | None:
+    """The recorded size of each saved step on a named location, by kind, read from the
+    run's own record (`placed_weights`; each file's removal checks it first), or None."""
+    from modellab.training import placed_weights
+
+    try:
+        record = placed_weights.load(folder)
+        return {kind: [int(version[2]) for version in record["files"][kind].values()]
+                for kind in ("checkpoints", "snapshots")} if record else None
+    except (LabError, OSError, ValueError, KeyError, TypeError, IndexError):
+        return None
+
+
+def _placed_words(folder, where: str) -> str:
+    sizes = _placed_sizes(folder)
+    if sizes is None:
+        return f"Its checkpoints and snapshots on {where}"
+    steps = _steps_words(len(sizes["checkpoints"]), len(sizes["snapshots"]))
+    total = sum(sizes["checkpoints"]) + sum(sizes["snapshots"])
+    return f"Its {steps} on {where}, {_size(total)} as recorded when they were saved"
 
 
 def _kind_words(run) -> str:
@@ -114,8 +188,8 @@ def _unread_elsewhere(state, run_id: str) -> list[str]:
     folder = state.data_dir / "runs" / run_id
     words = []
     try:
-        if storage.archive_record(folder) is not None:
-            words.append("Its checkpoints and snapshots in the archive folder")
+        if (archived := _archived_words(folder)) is not None:
+            words.append(archived)
     except (LabError, OSError, ValueError, KeyError, TypeError):
         words.append("Any checkpoints and snapshots it kept in the archive folder (its archive record could not be read)")
     try:
@@ -126,7 +200,7 @@ def _unread_elsewhere(state, run_id: str) -> list[str]:
         words.append("Any checkpoints and snapshots it kept on a named location (its record could not be read)")
     else:
         if (where := _location(SimpleNamespace(config=config))) is not None:
-            words.append(f"Its checkpoints and snapshots on {where}")
+            words.append(_placed_words(folder, where))
     return words
 
 
@@ -134,11 +208,12 @@ def _run_elsewhere(state, run_id: str) -> list[str]:
     run = _run(state, run_id, "run")
     if run is None:
         return _unread_elsewhere(state, run_id)
+    folder = state.data_dir / "runs" / run_id
     words = []
     if run.archived:
-        words.append("Its checkpoints and snapshots in the archive folder")
+        words.append(_archived_words(folder) or "Its checkpoints and snapshots in the archive folder")
     if (where := _location(run)) is not None:
-        words.append(f"Its checkpoints and snapshots on {where}")
+        words.append(_placed_words(folder, where))
     return words
 
 
@@ -194,7 +269,9 @@ def _snapshots_elsewhere(state, run_id: str) -> list[str]:
     if where is None or count == 0:
         return []
     # An archived run's are named so the preview can say why they cannot go (`_snapshots_working`).
-    return [f"{count:,} snapshot {'file' if count == 1 else 'files'} {'in' if run.archived else 'on'} {where}"]
+    words = f"{count:,} snapshot {'file' if count == 1 else 'files'} {'in' if run.archived else 'on'} {where}"
+    sizes = None if run.archived else _placed_sizes(state.data_dir / "runs" / run_id)
+    return [words if sizes is None else f"{words}, {_size(sum(sizes['snapshots']))} as recorded when {'it was' if count == 1 else 'they were'} saved"]
 
 
 def _snapshots_working(state, run_id: str) -> str | None:

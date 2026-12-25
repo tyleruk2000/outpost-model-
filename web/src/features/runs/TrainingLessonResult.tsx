@@ -16,6 +16,7 @@ import { timelinePath } from "./Timeline";
 import { TrainingLessonEvidence } from "./TrainingLessonEvidence";
 import type { LessonComparison } from "./trainingLessonModel";
 import "../train/trainingLesson.css";
+import { focusIsLost } from "../../components/focusKeeper";
 
 const planned = [0, 12, 24];
 
@@ -119,7 +120,7 @@ export function TrainingLessonResult({ run, metrics }: { run: RunInfo; metrics: 
 
   useLayoutEffect(() => {
     if (shown?.status === "ready" &&
-      (document.activeElement === compareButton.current || document.activeElement === document.body)) {
+      (document.activeElement === compareButton.current || focusIsLost())) {
       resultHeading.current?.focus();
     }
     if (returnFocus.current && !pending) {

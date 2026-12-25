@@ -222,3 +222,60 @@ def test_snapshots_that_cannot_be_listed_say_why(lab, monkeypatch):
     monkeypatch.setattr(lab.app.state.worker.store, "get", pending)
     response = lab.client.get(f"/api/deletions/run-snapshots/{run.id}")
     assert response.status_code == 409 and response.json()["error"]["code"] == "placed_weights_pending"
+
+
+# ---------------------------------------------------------------- sizes outside the data folder (lab-826)
+
+
+def test_an_archived_run_names_its_archive_copy_with_the_recorded_size(lab, tmp_path, ctx_factory):
+    """From the review of 225503e1: the archive copy was named in words without a size. The
+    archive record holds every file's size, and the deletion checks the copy against it first."""
+    from test_storage_runs import transfer
+
+    from modellab import storage
+    from modellab.deletion_run_kinds import _size
+
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    assert lab.client.put("/api/settings", json={"archive_dir": str(archive)}).status_code == 200
+    run = trained_run(lab, ctx_factory, steps=4, checkpoint_interval=4, snapshot_interval=2)
+    transfer(lab, run.id, "archive")
+    record = storage.archive_record(lab.data_dir / "runs" / run.id)
+    assert record.bytes == sum(path.stat().st_size for path in (archive / "runs" / run.id).rglob("*.pt"))
+    preview = lab.client.get(f"/api/deletions/run/{run.id}").json()
+    assert preview["elsewhere"] == [
+        f"Its 1 checkpoint and 1 snapshot in the archive folder, {_size(record.bytes)} as recorded when it was archived"]
+    assert delete_item(lab.client, "run", run.id).status_code == 200
+    assert not list((archive / "runs").rglob("*.pt"))
+
+
+def test_weights_on_a_named_location_are_named_with_their_recorded_size(lab, tmp_path, ctx_factory):
+    from test_locations import add
+
+    from modellab.deletion_run_kinds import _location, _size
+    from modellab.training.loop import train_gpt
+
+    disk = tmp_path / "weights"
+    lid = add(lab, disk)
+    ctx, _ = ctx_factory(steps=3, checkpoint_interval=2, snapshot_interval=1, checkpoint_location_id=lid)
+    train_gpt(ctx)
+    run = ctx.store.get(ctx.run.id)
+    assert (run.checkpoints, run.snapshots) == ([2, 3], [1])
+    where = _location(run)
+    sizes = {path.name: path.stat().st_size for path in disk.rglob("*.pt")}
+    assert sorted(sizes) == ["step_1.pt", "step_2.pt", "step_3.pt"]
+    preview = lab.client.get(f"/api/deletions/run/{run.id}").json()
+    assert preview["elsewhere"] == [
+        f"Its 2 checkpoints and 1 snapshot on {where}, {_size(sum(sizes.values()))} as recorded when they were saved"]
+    only = lab.client.get(f"/api/deletions/run-snapshots/{run.id}").json()
+    assert only["elsewhere"] == [f"1 snapshot file on {where}, {_size(sizes['step_1.pt'])} as recorded when it was saved"]
+
+
+@pytest.mark.parametrize("value,words", [
+    (0, "0 bytes"), (1, "1 byte"), (999, "999 bytes"), (1_000, "1.0 kB"), (999_600, "1.0 MB"), (1_460, "1.5 kB"), (12_345, "12 kB"),
+    (999_499, "999 kB"), (1_260_000, "1.3 MB"), (34_000_000, "34 MB"), (1_200_000_000, "1.2 GB"),
+])
+def test_sizes_read_as_the_page_writes_them(value, words):
+    from modellab.deletion_run_kinds import _size
+
+    assert _size(value) == words

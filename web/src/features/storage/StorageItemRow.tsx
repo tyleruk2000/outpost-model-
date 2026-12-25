@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router";
 import { api, ApiError } from "../../api/client";
 import type { RunInfo, StorageItem, StorageProgress } from "../../api/types";
@@ -99,9 +99,10 @@ function SharedDeletion({ item, kind, unavailable, onDeleted }: { item: StorageI
 /** A run's deletion: the shared preview and confirmation (server: kind `run` in
  * `deletion_run_kinds.py`) with Storage's own buttons, since a run's deletion also reaches
  * outside the data folder (the archive copy, a named location), which the preview names. */
-function RunDeletion({ item, unavailable, onDeleted }: { item: StorageItem; unavailable: boolean; onDeleted: () => void }) {
+function RunDeletion({ item, unavailable, onDeleted, onOpenChange }: { item: StorageItem; unavailable: boolean; onDeleted: () => void;
+  onOpenChange: (open: boolean) => void }) {
   const route = serverDeletion("run", item.id);
-  return <ConfirmDeletion level={4} title={`Delete ${item.name} ${item.id}?`} load={route.load} confirm={route.confirm}
+  return <ConfirmDeletion level={4} title={`Delete ${item.name} ${item.id}?`} load={route.load} confirm={route.confirm} onOpenChange={onOpenChange}
     describe={() => <p>The run's folder goes with its metrics, samples and saved steps.</p>}
     keeps={<p>The dataset and tokeniser it trained with are kept.</p>}
     opener={(open, busy) => <Explained action="storage.item.ask_delete">
@@ -117,6 +118,10 @@ function RunDeletion({ item, unavailable, onDeleted }: { item: StorageItem; unav
 function StoredItem({ item, type, run, connected, reading, onDeleted }: Props & { type: keyof typeof folders }) {
   const client = useQueryClient();
   const titleId = useId();
+  const askingId = useId();
+  // While the run's deletion question is open, Archive and Restore wait: a transfer started
+  // under it would only make the listing stale, and its confirmation refused.
+  const [asking, setAsking] = useState(false);
   const path = "/api/" + folders[type] + "/" + encodeURIComponent(item.id);
   const change = useMutation({
     mutationFn: (action: "archive" | "restore") => api.post<StorageProgress>(path + "/" + action),
@@ -151,19 +156,23 @@ function StoredItem({ item, type, run, connected, reading, onDeleted }: Props & 
     <div className="storage-actions">
       {isRun && run?.checkpoint_location_connected == null && (item.archived
         ? <Explained action="storage.item.restore">
-          {control => <button className="button button--small" type="button" {...control} disabled={unavailable || !connected} aria-disabled={busy || undefined}
+          {control => <button className="button button--small" type="button" {...control} disabled={unavailable || !connected || asking} aria-disabled={busy || undefined}
+            aria-describedby={asking ? `${control["aria-describedby"]} ${askingId}` : control["aria-describedby"]}
             onClick={() => { if (!busy) change.mutate("restore"); }}>Restore</button>}
         </Explained>
         : <Explained action="storage.item.archive">
-          {control => <button className="button button--small" type="button" {...control} disabled={unavailable || !connected} aria-disabled={busy || undefined}
+          {control => <button className="button button--small" type="button" {...control} disabled={unavailable || !connected || asking} aria-disabled={busy || undefined}
+            aria-describedby={asking ? `${control["aria-describedby"]} ${askingId}` : control["aria-describedby"]}
             onClick={() => { if (!busy) change.mutate("archive"); }}>Archive</button>}
         </Explained>)}
       {type === "tokeniser" || type === "dataset" || type === "upload" ? <SharedDeletion item={item} kind={type} unavailable={item.error ? "Its record could not be read; see the error below." : blocked ? "Wait for the work on it to finish." : null}
         onDeleted={() => { onDeleted(item.name); void client.invalidateQueries({ queryKey: [folders[type]] }); void client.invalidateQueries({ queryKey: storageKey }); }} />
-        : <RunDeletion item={item} unavailable={blocked}
+        : <RunDeletion item={item} unavailable={blocked} onOpenChange={setAsking}
           onDeleted={() => { onDeleted(item.name); void client.invalidateQueries({ queryKey: ["runs"] }); void client.invalidateQueries({ queryKey: storageKey }); }} />}
     </div>
     {item.error && <ErrorState error={new ApiError({ status: 0, ...item.error })} />}
+    {asking && isRun && run?.checkpoint_location_connected == null && <p className="section__note" id={askingId}>
+      {item.archived ? "Restore" : "Archive"} waits while the deletion question is open.</p>}
     {missingArchive && <p className="section__note">Connect the archive containing this run to restore or delete it.</p>}
     {active && <p className="section__note">Stop this run before archiving or deleting it.</p>}
     {isRun && !item.error && !item.archived && <ArchivePrivacy item={item} />}

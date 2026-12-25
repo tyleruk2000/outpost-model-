@@ -304,8 +304,10 @@ it("mounts the retained ID table only when opened and pages the exact rows of a 
 
 async function say(text: string) {
   const input = await screen.findByRole("textbox", { name: "Your message" });
-  // Pasted, not typed: typing redrew the whole conversation once per character, about a second
-  // of each test's five on a busy Mac, and the first test ran out of time under load.
+  // Pasted, not typed: Testing Library's events for each key cost about 2.7 ms a character on
+  // an idle Mac (65 ms for 24), about a second of each test's five when eight copies ran at
+  // once, and the first test ran out of time under load. Only the box is drawn again as a key
+  // is pressed, not the conversation (ChatTyping.test.tsx).
   await userEvent.click(input);
   await userEvent.paste(text);
   await userEvent.click(screen.getByRole("button", { name: "Send" }));

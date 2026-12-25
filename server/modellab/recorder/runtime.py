@@ -115,6 +115,22 @@ def _run(args, *, data=b"", timeout=30, env=None, include_stderr=False, stream=N
     return output.decode().strip()
 
 
+def _archive_problem(exc, source, revision):
+    """Git's refusal to archive the pinned commit, in plain words where it is a known one."""
+    text = str(exc).lower()
+    if "not a git repository" in text:
+        return ValueError(
+            f"The folder {source} is not a Git checkout, and Prepare builds Outpost from the commit the lab "
+            f"is pinned to ({revision}). Replace it with a Git clone of Outpost that has that commit and "
+            "choose Prepare again. Nothing was built or downloaded.")
+    if any(words in text for words in ("not a tree object", "not a valid object name", "unknown revision")):
+        return ValueError(
+            f"The Outpost checkout at {source} does not have the commit the lab is pinned to ({revision}). "
+            "Fetch it into that checkout and choose Prepare again; the lab does not fetch it. "
+            "Nothing was built or downloaded.")
+    return exc
+
+
 def _save(path, value, *, stage=None):
     if stage is None:
         fd, temp = tempfile.mkstemp(dir=path.parent)
@@ -273,10 +289,24 @@ class DockerRuntime:
                     "built on. Prepare does not download it: to fetch it from its registry, run "
                     f"docker pull {self.helper_base} and choose Prepare again. Nothing was built.",
                     "recorder_helper_base")
+            if base is not None and base.get("Architecture"):
+                # A base for another processor would make Docker look for the right one,
+                # whatever the helper build's --network=none says about its own steps.
+                engine = self._docker(endpoint, "version", "--format", "{{.Server.Arch}}").strip()
+                if engine and base["Architecture"] != engine:
+                    raise RuntimeFailure(
+                        f"Docker's copy of {self.helper_base} is built for {base['Architecture']} processors, "
+                        f"and this Docker engine runs {engine} images. Prepare does not download another: to "
+                        f"fetch one from its registry, run docker pull --platform linux/{engine} "
+                        f"{self.helper_base} and choose Prepare again. Nothing was built.",
+                        "recorder_helper_base")
             if "outpost" in assets:
                 archive = temp / "outpost.tar"
-                _run(["git", "-C", str(self.source), "archive", "--format=tar",
-                      "--output", str(archive), self.revision], timeout=120)
+                try:
+                    _run(["git", "-C", str(self.source), "archive", "--format=tar",
+                          "--output", str(archive), self.revision], timeout=120)
+                except RuntimeFailure as exc:
+                    raise _archive_problem(exc, self.source, self.revision) from None
                 with archive.open("rb") as file:
                     digest = hashlib.file_digest(file, "sha256").hexdigest()
                 labels = {"org.opencontainers.image.revision": self.revision,

@@ -3,7 +3,8 @@
  * deletion question (components/ConfirmDeletion; server: kinds `run` and `run-snapshots` in
  * `deletion_run_kinds.py`). Each first asks the server what would go: the folder inside the
  * data folder with its files and size measured now, and in words anything outside it (the
- * run's copy in the archive folder, its weights on a named location). Nothing changes until
+ * run's copy in the archive folder, its weights on a named location) with the size the lab
+ * recorded for it. Nothing changes until
  * the listed deletion is confirmed, and the server refuses if anything changed since.
  *
  * A run that is training or waiting in the queue cannot be deleted: the buttons say so and

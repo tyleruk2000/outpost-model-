@@ -72,7 +72,7 @@ describe("Deleting a run", () => {
     expect(notice).toHaveFocus();
   });
 
-  it("names the archive copy and a named location's files, which the lab does not measure", async () => {
+  it("names the archive copy and a named location's files, as the server words them, under their own heading", async () => {
     fakeFetch({ [`/api/deletions/run/${A}`]: { body: runPreview(["Its checkpoints and snapshots on the named location “Shared disk”"]) } });
     renderDelete(compareRun(A, { checkpoint_location_connected: true, config: { checkpoint_location_id: "abc", checkpoint_location_name: "Shared disk" } }));
     await userEvent.click(screen.getByRole("button", { name: "Delete this run" }));

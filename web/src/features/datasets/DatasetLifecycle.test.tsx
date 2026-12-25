@@ -70,10 +70,18 @@ it("shows background progress for this build and refetches the completed record 
   act(() => eventSources[0]?.emit({ type: "dataset.progress", dataset_id: dataset.id, stage: "pages", label: "Introduction", done: 2, total: 8 }));
   expect(await screen.findByText(/2 of 8 pages/)).toHaveTextContent("Introduction");
   const progress = screen.getByRole("region", { name: "Building the dataset" });
-  expect(progress).toHaveTextContent("The lab is reading the sources into training and validation text. The build carries on if you leave this page; when it is ready, this page offers Make a tokeniser from it.");
+  // Not "offers Make a tokeniser" outright: a ready dataset whose linked source cannot be reached offers none (datasetIsUsable).
+  expect(progress).toHaveTextContent("The lab is reading the sources into training and validation text. The build carries on if you leave this page; when it is ready and its source can still be reached, this page offers Make a tokeniser from it.");
   const bar = within(progress).getByRole("progressbar", { name: "Pages read" });
   expect(bar).toHaveAttribute("aria-valuenow", "2");
   expect(bar).toHaveAttribute("aria-valuemax", "8");
+  // A download is named for what it does, not "Bytes read" (seen in a browser on 21 December 2026).
+  act(() => eventSources[0]?.emit({ type: "dataset.progress", dataset_id: dataset.id, stage: "download", label: "corpus.parquet", done: 512, total: 2048 }));
+  expect(await within(progress).findByRole("progressbar", { name: "Bytes downloaded" })).toHaveAttribute("aria-valuenow", "512");
+  expect(progress).toHaveTextContent("corpus.parquet · 512 of 2,048 bytes downloaded");
+  act(() => eventSources[0]?.emit({ type: "dataset.progress", dataset_id: dataset.id, stage: "decode", label: "corpus.parquet", done: 3, total: 9 }));
+  expect(await within(progress).findByRole("progressbar", { name: "Rows decoded" })).toHaveAttribute("aria-valuenow", "3");
+  expect(progress).toHaveTextContent("corpus.parquet · 3 of 9 rows decoded");
   record = { ...dataset, status: "ready" };
   act(() => eventSources[0]?.emit({ type: "dataset.ready", dataset_id: dataset.id }));
   expect(await screen.findByRole("link", { name: "Make a tokeniser from it" })).toBeInTheDocument();

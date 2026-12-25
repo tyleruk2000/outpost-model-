@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { fakeFetch, type Route, type Routes } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
+import { installFocusKeeper } from "../../components/focusKeeper";
 import { RetentionPreview } from "./RetentionPreview";
 import { ENROL_COMMAND, type Preview, type SavedFile } from "./retention";
 
@@ -155,9 +156,13 @@ describe("Saved files and their limit", () => {
     ]));
   });
 
-  it("keeps the keyboard focus when the check passes and when its hold lapses", async () => {
+  it.each([false, true])("keeps the keyboard focus when the check passes and when its hold lapses (focus keeper %s)", async (keeper) => {
     // The button the person pressed is replaced by the result, then comes back when the
-    // hold lapses: the focus must follow it each time, not fall back to the page.
+    // hold lapses: the focus must follow it each time, not fall back to the page. With the
+    // app's focus keeper (main.tsx), focus waits beside the disabled button, which still
+    // counts as lost (found in review of lab-j04).
+    const stop = keeper ? installFocusKeeper(document) : () => {};
+    onTestFinished(stop);
     show({ [`POST ${base}/check`]: { body: { check: "c".repeat(32), step: 3, expires_in_seconds: 0.2 } } });
     const { user, panel } = await openPanel();
     await user.click(panel.getByRole("button", { name: "Check continued training" }));
