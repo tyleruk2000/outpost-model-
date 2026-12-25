@@ -358,7 +358,9 @@ encrypted. Every other screen can use the person's own image instead.
   slot is busy (refused, as above); running; stopped; failed (unreadable picture, too
   large once decoded, a phrase over 77 tokens, deadline passed, memory backstop passed,
   the process ended with an error), each with what to do; teardown not confirmed (the
-  slot stays held; "Restart the lab; if this stays, restart the computer", as Chat says);
+  slot stays held; "Restart the lab to free the slot. When it starts, the lab checks
+  whether the model process has ended." since locked batch 4 of 25 December 2026, which
+  replaced "Restart the lab; if this stays, restart the computer");
   result; the last result reopened after a reload (its picture read back from the job
   folder, below).
 
