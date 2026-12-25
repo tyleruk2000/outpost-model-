@@ -355,6 +355,72 @@ def test_prepare_names_the_missing_helper_base_image_and_does_not_fetch_it(tmp_p
     assert "Prepare does not download it" in message
 
 
+def test_prepare_refuses_a_helper_base_image_built_for_another_architecture(tmp_path, monkeypatch):
+    from modellab.recorder.runtime import RuntimeFailure
+
+    # From the lab-ocx review: a base image for another processor passed the pre-check, and
+    # building on it could make Docker fetch another copy despite the helper's --network=none.
+    rt = runtime(tmp_path, outpost_source=tmp_path)
+    monkeypatch.setattr(rt, "_endpoint", lambda: "unix:///fixture")
+    monkeypatch.setattr("modellab.recorder.runtime._run", lambda *a, **k: pytest.fail("nothing is archived or built"))
+    monkeypatch.setattr(rt, "_inspect", lambda endpoint, kind, name, optional=False:
+                        {"Id": "sha256:" + "4"*64, "Architecture": "amd64", "Os": "linux", "Config": {"Labels": {}}})
+    asked = []
+    def docker(endpoint, *args, **kw):
+        asked.append(args)
+        return "arm64\n"
+    monkeypatch.setattr(rt, "_docker", docker)
+    monkeypatch.setattr(rt, "_build", lambda *a: pytest.fail("nothing is built on the wrong base image"))
+    with pytest.raises(RuntimeFailure) as caught:
+        rt.prepare()
+    assert caught.value.code == "recorder_helper_base"
+    message = str(caught.value)
+    assert message.startswith("Docker's copy of ghcr.io/astral-sh/uv:python3.13-bookworm-slim is built for amd64 processors, "
+                              "and this Docker engine runs arm64 images.")
+    assert "docker pull --platform linux/arm64 ghcr.io/astral-sh/uv:python3.13-bookworm-slim" in message
+    assert "Nothing was built." in message
+    assert asked == [("version", "--format", "{{.Server.Arch}}")]
+    assert not (rt.state / "images.json").exists()
+
+
+def test_prepare_says_when_the_outpost_folder_is_not_a_git_checkout(tmp_path, monkeypatch):
+    # From the lab-ocx review: a folder that was not a Git repository showed git's own
+    # "fatal: not a git repository" line.
+    source = tmp_path / "outpost"
+    source.mkdir()
+    (source / "README.md").write_text("A copy, not a checkout.\n")
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path))
+    rt = runtime(tmp_path, outpost_source=source)
+    monkeypatch.setattr(rt, "_endpoint", lambda: "unix:///fixture")
+    monkeypatch.setattr(rt, "_inspect", lambda *a, **k: pytest.fail("Docker is not asked"))
+    monkeypatch.setattr(rt, "_build", lambda *a: pytest.fail("nothing is built"))
+    with pytest.raises(ValueError) as caught:
+        rt.prepare(["outpost"])
+    message = str(caught.value)
+    assert message == (f"The folder {source} is not a Git checkout, and Prepare builds Outpost from the commit the "
+                       f"lab is pinned to ({rt.revision}). Replace it with a Git clone of Outpost that has that "
+                       "commit and choose Prepare again. Nothing was built or downloaded.")
+    assert not (rt.state / "images.json").exists()
+
+
+def test_prepare_says_when_the_outpost_checkout_lacks_the_pinned_commit(tmp_path, monkeypatch):
+    import subprocess
+
+    source = tmp_path / "outpost"
+    source.mkdir()
+    subprocess.run(["git", "-C", str(source), "init", "-q"], check=True)
+    rt = runtime(tmp_path, outpost_source=source)
+    monkeypatch.setattr(rt, "_endpoint", lambda: "unix:///fixture")
+    monkeypatch.setattr(rt, "_inspect", lambda *a, **k: pytest.fail("Docker is not asked"))
+    with pytest.raises(ValueError) as caught:
+        rt.prepare(["outpost"])
+    message = str(caught.value)
+    assert message == (f"The Outpost checkout at {source} does not have the commit the lab is pinned to "
+                       f"({rt.revision}). Fetch it into that checkout and choose Prepare again; the lab does not "
+                       "fetch it. Nothing was built or downloaded.")
+    assert "fatal" not in message
+
+
 def test_start_names_a_missing_ollama_image_in_plain_words_and_starts_nothing(tmp_path, monkeypatch):
     # Seen in a browser on 20 December 2026: Start showed Docker's "No such image: ollama/ollama:latest".
     import json
