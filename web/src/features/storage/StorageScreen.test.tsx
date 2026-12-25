@@ -344,6 +344,29 @@ it("links a stored run to its timing section and names external weights in the d
   await waitFor(() => expect(sent).toEqual([{ token: "1.r" }]));
 });
 
+it.each([false, true])("holds Archive and Restore while a run's deletion question is open (archived %s)", async (archived) => {
+  // From the review of 225503e1: both stayed enabled, so a transfer could start under the question.
+  fakeEventSource();
+  const user = userEvent.setup();
+  const preview = { items: [{ kind: "run", id: "r", name: "GPT run r", path: "runs/r", files: 4, bytes: 100_000, used_by: [] }], files: 4, bytes: 100_000,
+    elsewhere: archived ? ["Its 1 checkpoint and 1 snapshot in the archive folder, 1.0 MB as recorded when it was archived"] : [],
+    used_by: [], working: null, token: "1.r" };
+  const requests = open({ "/api/storage": { body: { ...storage, items: [{ ...run, archived, archived_bytes: archived ? 1e6 : 0 }] } },
+    "/api/deletions/run/r": { body: preview } });
+  const row = within(await screen.findByRole("group", { name: run.name }));
+  const transfer = row.getByRole("button", { name: archived ? "Restore" : "Archive" });
+  await waitFor(() => expect(transfer).toBeEnabled());
+  await user.click(row.getByRole("button", { name: "Delete" }));
+  const question = await row.findByRole("region", { name: "Delete A run r?" });
+  expect(transfer).toBeDisabled();
+  expect(row.getByText(`${archived ? "Restore" : "Archive"} waits while the deletion question is open.`)).toBeVisible();
+  if (archived) expect(question).toHaveTextContent("1.0 MB as recorded when it was archived");
+  await user.click(within(question).getByRole("button", { name: "Keep it" }));
+  expect(transfer).toBeEnabled();
+  expect(row.queryByText(/waits while the deletion question is open/)).toBeNull();
+  expect(requests.mock.calls.filter(([, init]) => init?.method === "POST")).toEqual([]);
+});
+
 it("keeps the Archive line under each run short and moves the privacy detail into its help panel", () => {
   const entry = explanationFor("storage.item.archive");
   if (entry?.kind !== "action") throw new Error("storage.item.archive must be an action");
