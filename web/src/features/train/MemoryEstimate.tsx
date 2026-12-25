@@ -135,8 +135,8 @@ function TrainingPeakFigure({ peak }: { peak: TrainingPeak }) {
       </p>
       {peak.device === "cuda" && (
         <p>
-          On an NVIDIA card the run's arrays are in the card's own memory, which the lab does not report. This
-          estimate is compared with this computer's system memory, not the card's.
+          On an NVIDIA card the run's arrays are in the card's own memory. This estimate is
+          compared with this computer's system memory, not the card's.
         </p>
       )}
     </div>
@@ -186,7 +186,7 @@ export function MemoryEstimate({ memory, disk, kind, peak }: {
         <h4 id={trainingTitleId}>Training on {DEVICE_LABEL[training.device]}</h4>
         <MemoryStack segments={trainingSegments} scale={scale} />
         <p>Accounted subtotal <strong className="num">{formatBytes(trainingSubtotal)}</strong></p>
-        <p>These are the arrays that stay for the whole run: the weights, their gradients and AdamW's two running averages.</p>
+        <p>The subtotal counts the weights, their gradients and AdamW's two running averages: each is as large as the weights, whatever the batch.</p>
         {measurement && <p>The weight measurement holds {formatCount(measurement.before_copy_bytes)} bytes of starting values
           and uses {formatCount(measurement.scratch_bytes)} bytes of working arrays. Allocator overhead is separate.</p>}
         {training.batch_ids_bytes !== null && (

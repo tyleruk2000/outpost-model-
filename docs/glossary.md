@@ -1305,8 +1305,8 @@ gradients and AdamW's two running averages, the batch, the activations each laye
 for the backward pass and the logits, with a quarter added for what PyTorch's memory
 allocator holds, working space, and 1 GiB more for a run trained on MPS. The Train
 screen shows it under **Memory and saved files** beside the accounted subtotal (the
-arrays that stay for the whole run), and a machine checks a run sent from a control lab
-against it. Fitted and checked on one Mac's CPU and MPS with PyTorch 2.15, where it came
+weights, their gradients and AdamW's two running averages alone), and a machine refuses
+a run sent from a control lab when it is more than half the machine's memory. Fitted and checked on one Mac's CPU and MPS with PyTorch 2.15, where it came
 out above the peak physical footprint of every run measured; not measured on Linux, on
 NVIDIA cards or with other PyTorch versions. See
 [a fleet of machines](concepts/a-fleet-of-machines.md).

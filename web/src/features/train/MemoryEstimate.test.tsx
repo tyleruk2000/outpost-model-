@@ -121,7 +121,7 @@ describe("Train estimated peak while training", () => {
     renderWithApp(<Estimate {...props} estimate={{ ...estimate, training_peak: peak }} />);
     await user.click(screen.getByText("Memory and saved files", { selector: "summary" }));
     const training = within(stage());
-    expect(training.getByText(/arrays that stay for the whole run/)).toBeVisible();
+    expect(training.getByText(/each is as large as the weights, whatever the batch/)).toBeVisible();
     const figure = training.getByTestId("estimate-training-peak");
     expect(figure).toHaveTextContent("Estimated peak while training 14.4 GB");
     expect(figure).toHaveTextContent(/activations each layer keeps for the backward pass/);
