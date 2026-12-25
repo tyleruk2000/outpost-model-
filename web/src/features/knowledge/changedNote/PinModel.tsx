@@ -5,8 +5,8 @@ import { ControlHelp, Explained, useExplained } from "../../../components/Contro
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { knowledge } from "../api";
 import { ModelPicker } from "../ModelPicker";
-import { short } from "../Teaching";
 import type { Model } from "../types";
+import { shortId } from "../../../components/recordNames";
 
 export function PinModel({ onPinned }: { onPinned: (model: Model) => void }) {
   const [provider, setProvider] = useState("native");
@@ -31,7 +31,7 @@ export function PinModel({ onPinned }: { onPinned: (model: Model) => void }) {
         {result && !result.models.length && <Empty title="No eligible installed models" hint="Choose a saved lab GPT or connect again after installing a local model yourself." />}
         {result?.local_only_attested && !!result.models.length && <ControlHelp {...pin.help} />}
         {result?.local_only_attested && result.models.map(item => <button key={item.model} className="button" {...pin.control} data-action="knowledge.note.pin_ollama"
-          onClick={() => onPinned({kind:"ollama", model:item.model, digest:item.digest})}>{`Pin model ${item.model} · ${short(item.digest)}`}</button>)}
+          onClick={() => onPinned({kind:"ollama", model:item.model, digest:item.digest})}>{`Pin model ${item.model} · ${shortId(item.digest, "digest")}`}</button>)}
       </>}
   </section>;
 }

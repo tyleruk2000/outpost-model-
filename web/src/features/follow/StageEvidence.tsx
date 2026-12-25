@@ -19,6 +19,7 @@ import { LossFromPrediction } from "./LossFromPrediction";
 import { pieceDisplay, PredictionChange, PredictionInputs, PredictionReadout } from "./PredictionReadout";
 import { selectLessonInput, type Lesson } from "./session";
 import { partNumber } from "../../components/partNumbers";
+import { shortId } from "../../components/recordNames";
 
 function EmbeddingReadout({ lesson, row, canCapture }: { lesson: Lesson; row: TargetRow; canCapture: boolean }) {
   const [feature, setFeature] = useState(0);
@@ -168,7 +169,7 @@ export function StageEvidence({ lesson, datasetName, captureUnavailable }: { les
   if (stage === 0 || stage === 1) return <>
     <h3>The saved example we can verify</h3><pre>{row.decoded_text}</pre>
     <p>This decodes the displayed stored IDs, including the final target. It is a window in prepared training text, not necessarily a complete sentence.</p>
-    <dl><dt>Dataset</dt><dd>{targets.dataset ? <>{datasetName ?? "Name unavailable"} <code>{targets.dataset.id.slice(0, 6)}</code></>
+    <dl><dt>Dataset</dt><dd>{targets.dataset ? <>{datasetName ?? "Name unavailable"} <code>{shortId(targets.dataset.id, "dataset")}</code></>
       : "Original dataset identity unavailable"}</dd>
       <dt>Source position</dt><dd>{windowStart(row.stream_start).replace(/^./, first => first.toUpperCase())}.{(row.stream_start ?? 0) > 0 && " The training split is saved as one long stream of token IDs; this counts the tokens before the window."}</dd>
       <dt>What was checked</dt><dd>The saved vocabulary and recorded encoded stream.</dd></dl>

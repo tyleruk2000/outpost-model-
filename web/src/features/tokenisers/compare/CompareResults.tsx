@@ -48,8 +48,8 @@ function ComparedTokeniser({ side, arm, evidence, input, selected, onSelect, sou
   return <section className="tokeniser-compare__arm" aria-labelledby={heading}>
     <header>
       <h2 id={heading}>{side} · {typeLabel(arm.type)}</h2>
-      <p>{saved ? <>Fitted on {names.dataset(saved.dataset_id) ?? <>dataset <code>{saved.dataset_id.slice(0, 6)}</code></>} · </> : "Saved tokeniser "}
-        {formatCount(arm.vocab_size)} entries · <code>{arm.id.slice(0, 6)}</code></p>
+      <p>{saved ? <>Fitted on {names.dataset(saved.dataset_id) ?? <>dataset <code>{shortId(saved.dataset_id, "dataset")}</code></>} · </> : "Saved tokeniser "}
+        {formatCount(arm.vocab_size)} entries · <code>{shortId(arm.id, "tokeniser")}</code></p>
     </header>
     <dl className="tokeniser-compare__facts">
       <div><dt>Tokens</dt><dd>{formatCount(count)}</dd></div>
@@ -113,7 +113,7 @@ function SharedBytes({ focus, input, arms }: {
       <thead><tr><th scope="col">Saved tokeniser</th><th scope="col">Token ID</th><th scope="col">Input byte span</th>
         <th scope="col">Token reading</th></tr></thead>
       <tbody>{arms.flatMap(({ side, arm, pieces }) => pieces.map(piece => <tr key={`${side}-${piece.byte_start}`}>
-        <th scope="row">{side} · {typeLabel(arm.type)}{dataset(arm.id) ? ` · ${dataset(arm.id)}` : ""} · <code>{shortId(arm.id)}</code></th><td>{piece.id}</td>
+        <th scope="row">{side} · {typeLabel(arm.type)}{dataset(arm.id) ? ` · ${dataset(arm.id)}` : ""} · <code>{shortId(arm.id, "tokeniser")}</code></th><td>{piece.id}</td>
         <td>{piece.byte_start} to {piece.byte_end}</td><td>{piece.kind === "unknown" ? "Unknown token"
           : piece.kind === "partial_utf8" ? <>Partial UTF-8 · <code>{piece.bytes_hex ?? byteHex(input.subarray(piece.byte_start, piece.byte_end))}</code></>
             : <code>{exactText(piece.text)}</code>}</td>

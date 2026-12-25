@@ -9,6 +9,7 @@ import { recordName, Table } from "../Teaching";
 import type { Snapshot } from "../types";
 import { compareRecords, recipe, sampleNotes, type Edition } from "./evidence";
 import { ActionStatus, finished, pause, useLessonAction } from "./work";
+import { shortId } from "../../../components/recordNames";
 
 export type Publication = { snapshot: Snapshot; finishedAt: string | null };
 const labels: Record<Edition, string> = { original: "Original edition", revised: "Edited edition", removed: "Deletion edition" };
@@ -117,6 +118,6 @@ export function EditionPanel({ edition, previous, canPublish, onDraft, onPublish
       </Explained>}
     </>}
     <ActionStatus action={action} />
-    {previous && <p>Last published copy available in <Link to={knowledgePath("snapshots", previous.id)}>snapshot {previous.id.slice(0,8)}</Link>.</p>}
+    {previous && <p>Last published copy available in <Link to={knowledgePath("snapshots", previous.id)}>snapshot {shortId(previous.id, "knowledge")}</Link>.</p>}
   </section>;
 }

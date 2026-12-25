@@ -9,6 +9,7 @@ import { typeLabel } from "../tokenisers/queries";
 import type { ModelManifest } from "./modelState";
 import { lessons } from "./lessons";
 import { stageIds, type StageId } from "./paths";
+import { shortId } from "../../components/recordNames";
 
 function SavedEvidence({ stage, manifest, run }: { stage: StageId; manifest: ModelManifest; run: RunInfo }) {
   const { architecture: arch, tokeniser, settings } = manifest;
@@ -89,7 +90,7 @@ export function StageConnections({ stage, manifest, positions }: { stage: StageI
       <thead><tr><th scope="col">Input</th><th scope="col">Operation</th><th scope="col">Output</th><th scope="col">Next use</th></tr></thead>
       <tbody><tr><td>{input}</td><td>{lessons[stage].action}</td><td>{output}</td><td>{next}</td></tr></tbody>
     </table></TableScroll>
-    <small>Configured shapes for save {manifest.step}, <GlossaryTerm term="Revision">revision</GlossaryTerm> <code title={manifest.revision}>{manifest.revision.slice(0, 12)}</code>.
+    <small>Configured shapes for save {manifest.step}, <GlossaryTerm term="Revision">revision</GlossaryTerm> <code title={manifest.revision}>{shortId(manifest.revision, "revision")}</code>.
       {positions !== undefined ? ` The last calculated input retained ${positions} positions.` : " T is the number of positions in one input."}</small>
   </div>;
 }

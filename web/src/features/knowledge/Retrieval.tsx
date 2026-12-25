@@ -12,6 +12,7 @@ import { ModelPicker } from "./ModelPicker";
 import { RetrievalEvidence } from "./RetrievalEvidence";
 import { Developer, guide, retrievalTitle, short } from "./Teaching";
 import type { JobStatus, Level, PinnedEncoder, Retrieval as SearchMethod, SearchReceipt, Snapshot } from "./types";
+import { shortId } from "../../components/recordNames";
 
 export type SearchSetup = { question: string; retrieval: SearchMethod | null; topK: string; encoderPrivate: boolean };
 type Props = { initialEncoder?: { run_id: string; step: number } | undefined; snapshot?: Snapshot | undefined; evidenceSnapshot?: Snapshot | undefined; search?: SearchReceipt | undefined; setup: SearchSetup; level: Level;
@@ -99,7 +100,7 @@ export function Retrieval({ initialEncoder, snapshot, evidenceSnapshot, search, 
             onChange={() => onSetup({ ...setup, retrieval: null, encoderPrivate: false })}
             onPinned={(encoder: PinnedEncoder) => onSetup({ ...setup, retrieval: { kind: "scratch_encoder", run_id: encoder.run_id,
               step: encoder.step, expected_revision: encoder.revision }, encoderPrivate: encoder.private })} />
-          {setup.retrieval?.kind === "scratch_encoder" && <p role="status">Pinned search encoder · Saved step {setup.retrieval.step} · Revision <code>{short(setup.retrieval.expected_revision)}</code></p>}
+          {setup.retrieval?.kind === "scratch_encoder" && <p role="status">Pinned search encoder · Saved step {setup.retrieval.step} · Revision <code>{shortId(setup.retrieval.expected_revision, "revision")}</code></p>}
         </>}
         {method === "base_minilm" && <LocalMiniLM />}
         <p className="section__note">Top passages sets how many ranked results the lab chooses initially. You can change that selection after searching.</p>

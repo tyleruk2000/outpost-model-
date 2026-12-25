@@ -22,9 +22,37 @@ export interface RecordNames {
 /** Names nothing: every record falls back to its short id. */
 export const noNames: RecordNames = { dataset: () => null, tokeniser: () => undefined };
 
-/** The first six characters of an id, as the rest of the lab shows it. */
-export const shortId = (id: string) => id.slice(0, 6);
-const short = shortId;
+/**
+ * How many characters of an id each kind of record shows, one length per kind, so the
+ * same record reads the same on every screen. Each kind keeps the length most of its
+ * screens, links and searches already used. The text shown is always the start of the
+ * id, so it still finds the record in a list or a search.
+ */
+export const ID_LENGTHS = {
+  /** A run in the runs store: a GPT, embedding model or fine-tuning run (the header's "Run 3e7327"). */
+  run: 6,
+  dataset: 6,
+  tokeniser: 6,
+  /** An n-gram count model. */
+  countModel: 6,
+  /** A record of the knowledge base: a snapshot, passage, search, comparison or attempt. */
+  knowledge: 8,
+  /** A run of the agents lab: a workflow, browser, team or pattern run. */
+  agentRun: 8,
+  /** A Thinking on and off run. */
+  thinkingRun: 8,
+  /** A SHA-256 checksum or a model digest; Ollama's own list shows twelve characters too. */
+  digest: 12,
+  /** A saved model's revision or a git commit. */
+  revision: 12,
+  /** Another machine of the lab's fleet. */
+  machine: 12,
+} as const;
+
+export type IdKind = keyof typeof ID_LENGTHS;
+
+/** The start of an id, as long as its kind is shown everywhere: `shortId("3e7327cbc2c4", "run")` is "3e7327". */
+export const shortId = (id: string, kind: IdKind) => id.slice(0, ID_LENGTHS[kind]);
 
 /** Lookups from the dataset and tokeniser lists. Until they arrive, or if they fail, names fall back to ids. */
 export function useRecordNames(): RecordNames {
@@ -38,7 +66,7 @@ export function useRecordNames(): RecordNames {
 
 /** "Byte-pair · Review hen story", with " · 300 entries" when `size` is asked for. */
 export function tokeniserName(tokeniser: Pick<TokeniserInfo, "type" | "vocab_size" | "dataset_id">, names: RecordNames, { size = false } = {}): string {
-  const dataset = names.dataset(tokeniser.dataset_id) ?? `dataset ${short(tokeniser.dataset_id)}`;
+  const dataset = names.dataset(tokeniser.dataset_id) ?? `dataset ${shortId(tokeniser.dataset_id, "dataset")}`;
   return `${typeLabel(tokeniser.type)} · ${dataset}${size ? ` · ${tokeniser.vocab_size.toLocaleString("en-GB")} entries` : ""}`;
 }
 
@@ -50,10 +78,19 @@ export function runName(run: Pick<RunInfo, "config">, names: RecordNames): strin
   return [dataset, method].filter(Boolean).join(" · ") || null;
 }
 
+/**
+ * A run as a person reads it wherever it is named on its own, as its picker names it:
+ * "Review hen story · byte-pair tokeniser · 3e7327", or "Run 3e7327" when it has no name.
+ */
+export function runLabel(run: Pick<RunInfo, "id" | "config">, names: RecordNames): string {
+  return runOptionLabel(run, names);
+}
+
 /** A run picker's option: its name, then `details`, then the short id ("Run 3e7327" first when it has no name). */
 export function runOptionLabel(run: Pick<RunInfo, "id" | "config">, names: RecordNames, details: readonly string[] = []): string {
   const name = runName(run, names);
-  return (name ? [name, ...details, short(run.id)] : [`Run ${short(run.id)}`, ...details]).join(" · ");
+  const id = shortId(run.id, "run");
+  return (name ? [name, ...details, id] : [`Run ${id}`, ...details]).join(" · ");
 }
 
 /**
@@ -62,5 +99,5 @@ export function runOptionLabel(run: Pick<RunInfo, "id" | "config">, names: Recor
  */
 export function tokeniserOptionLabel(tokeniser: Pick<TokeniserInfo, "id" | "type" | "vocab_size">): string {
   const size = `${tokeniser.vocab_size.toLocaleString("en-GB")} ${tokeniser.vocab_size === 1 ? "token" : "tokens"}`;
-  return [typeLabel(tokeniser.type), size, short(tokeniser.id)].join(" · ");
+  return [typeLabel(tokeniser.type), size, shortId(tokeniser.id, "tokeniser")].join(" · ");
 }

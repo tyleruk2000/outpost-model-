@@ -13,6 +13,7 @@ import type { RunInfo, TrainedOn } from "../../api/types";
 import { formatCount, formatDate } from "../../components/format";
 import type { BarItem } from "../../components/BarList";
 import { includedLoading } from "../thinking/api";
+import { shortId } from "../../components/recordNames";
 
 export type EvidenceSource =
   | "run_losses" | "run_speed" | "run_checkpoints" | "run_data" | "experiment"
@@ -49,7 +50,6 @@ export const NOTHING_SAVED: Record<EvidenceSource, { hint: string; action: { lab
 };
 
 const RUNS = "/api/runs?read_only=true";
-const short = (id: string) => id.slice(0, 12);
 const decimal = (value: number, places = 3) => value.toFixed(places);
 const ms = (value: number | null) => value === null ? "not recorded" : `${formatCount(Math.round(value))} ms`;
 const count = (value: number | null) => value === null ? "not reported" : formatCount(value);
@@ -60,8 +60,8 @@ function median(values: number[]): number {
   return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
 }
 
-const runLink = (run: RunInfo) => ({ label: `Open run ${short(run.id)}`, href: `/runs/${run.id}` });
-const runTitle = (run: RunInfo) => `Run ${short(run.id)} (${run.kind}), ${run.status}`;
+const runLink = (run: RunInfo) => ({ label: `Open run ${shortId(run.id, "run")}`, href: `/runs/${run.id}` });
+const runTitle = (run: RunInfo) => `Run ${shortId(run.id, "run")} (${run.kind}), ${run.status}`;
 
 async function gptRuns(): Promise<RunInfo[]> {
   return (await api.get<RunInfo[]>(RUNS)).filter(run => run.kind === "gpt");
@@ -119,7 +119,7 @@ const readers: Record<EvidenceSource, () => Promise<Latest | null>> = {
       rows: [["Latest step", formatCount(last.step)], ["Tokens in that batch", formatCount(last.input_tokens)],
         ["That step’s time", `${decimal(last.step_duration_s * 1000, 1)} ms`], ["Tokens per second, that step", formatCount(Math.round(last.tokens_per_s))],
         [`Median over ${formatCount(steps.length)} steps`, `${formatCount(Math.round(median(steps.map(row => row.tokens_per_s))))} tokens per second`]],
-      source: `GET /api/runs/${short(run.id)}…/metrics, the run.step rows from server/modellab/training/loop.py`,
+      source: `GET /api/runs/${shortId(run.id, "run")}…/metrics, the run.step rows from server/modellab/training/loop.py`,
     };
   },
   async run_checkpoints() {
@@ -139,8 +139,8 @@ const readers: Record<EvidenceSource, () => Promise<Latest | null>> = {
     const trained = (run.config as { trained_on?: TrainedOn & { tokeniser_sha256?: string } }).trained_on!;
     return {
       title: runTitle(run), when: formatDate(run.created_at), link: runLink(run),
-      rows: [["Dataset", trained.dataset_name], ["Dataset fingerprint (first 12 characters)", short(trained.dataset_fingerprint)],
-        ["Tokeniser file SHA-256 (first 12 characters)", trained.tokeniser_sha256 ? short(trained.tokeniser_sha256) : "not recorded"]],
+      rows: [["Dataset", trained.dataset_name], ["Dataset fingerprint (first 12 characters)", shortId(trained.dataset_fingerprint, "digest")],
+        ["Tokeniser file SHA-256 (first 12 characters)", trained.tokeniser_sha256 ? shortId(trained.tokeniser_sha256, "digest") : "not recorded"]],
       source: "GET /api/runs, the run’s config.json trained_on, written by server/modellab/datasets/provenance.py",
     };
   },

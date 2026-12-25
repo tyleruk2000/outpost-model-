@@ -18,6 +18,7 @@ import { Evaluation } from "./Evaluation";
 import { PATTERN_TEXT } from "./patterns";
 import { DeleteRun, endWord, LiveProgress, ms, type RunSettings, SettingsFields } from "./shared";
 import { Trajectory } from "./Trajectory";
+import { shortId } from "../../components/recordNames";
 
 const PATTERN_ORDER: PatternId[] = ["fixed", "tool_loop", "react", "plan_execute"];
 
@@ -176,7 +177,7 @@ export function PatternsTab({ overview, connection, model }: { overview: Overvie
               <th scope="row">{overview.patterns[r.pattern as PatternId]?.title ?? r.pattern}</th><td>{r.repeat} of {r.of}</td>
               <td>{r.ended ? endWord[r.ended] : r.state}</td><td>{r.passed == null ? "—" : r.passed ? "Passed" : "Failed"}</td>
               <td className="data-table__num">{r.totals?.model_calls ?? "—"}</td><td className="data-table__num">{ms(r.totals?.wall_ms)}</td>
-              <td><button type="button" className="button button--small" data-no-explain="view" aria-label={`Show run ${r.id.slice(0, 8)}`}
+              <td><button type="button" className="button button--small" data-no-explain="view" aria-label={`Show run ${shortId(r.id, "agentRun")}`}
                 onClick={() => show(r.id)}>Show</button></td></tr>)}</tbody>
           </table>
         </TableScroll>}

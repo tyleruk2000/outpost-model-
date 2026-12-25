@@ -10,6 +10,7 @@ import { catalogueKey, catalogueQuery, evidenceQuery, knowledge, knowledgePath }
 import { SearchComparison } from "./SearchComparison";
 import { armTitle, modelTitle, retrievalTitle, short, stateTitle, Table, Text } from "./Teaching";
 import type { Collection, Comparison, Level, Summary } from "./types";
+import { shortId } from "../../components/recordNames";
 
 const labels: Record<Collection, string> = {
   snapshots: "Document snapshots", searches: "Search receipts", comparisons: "Answer attempts",
@@ -101,7 +102,7 @@ function Row({ item, collection, onCompare, pinned, helpId }: {
     <div>
       <Link id={itemName} to={knowledgePath(collection, item.id)}>{singular[collection]} <code>{short(item.id)}</code></Link>
       {unavailable ? <p className="section__note">Saved file unavailable or damaged.</p> : <p className="section__note">
-        {collection === "snapshots" && `Dataset ${short(item.dataset_id ?? "")} · ${item.record_count} records · ${item.chunk_count} chunks · `}
+        {collection === "snapshots" && `Dataset ${shortId(item.dataset_id ?? "", "dataset")} · ${item.record_count} records · ${item.chunk_count} chunks · `}
         {collection === "searches" && `${item.retrieval_kind ? retrievalTitle[item.retrieval_kind] : "Unknown search method"} · ${item.selected_count} selected of ${item.candidate_count} candidates · `}
         {collection === "comparisons" && `${item.state ? stateTitle[item.state] : "Unknown state"} · ${item.model_kind === "native" ? "Lab GPT" : "Ollama"} · ${item.created_at ? new Date(item.created_at).toLocaleString("en-GB") : "Date unavailable"} · `}
         {formatBytes(item.bytes)}{item.private && " · Private"}

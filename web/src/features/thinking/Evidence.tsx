@@ -3,6 +3,7 @@ import { useId } from "react";
 import { Empty } from "../../components/StateViews";
 import { formatDuration } from "../../components/format";
 import { includedLoading, verdictOf, type MarkName, type RunRecord, type Settings, type TemplateLine, type Verdict } from "./api";
+import { shortId } from "../../components/recordNames";
 
 const number = (value: number | null | undefined) => value == null ? "Not reported" : value.toLocaleString("en-GB");
 const ms = (value: number | null | undefined) => value == null ? "None arrived" : `${value.toLocaleString("en-GB", { maximumFractionDigits: 0 })} ms`;
@@ -147,7 +148,7 @@ export function ArmColumn({ think, record, settings }: { think: boolean; record:
     : "None. With thinking off the template starts the reply with an empty thinking section, and Ollama returned no thinking text.";
   return <section className="thinking-arm" aria-label={title}>
     <h3>{title}</h3>
-    <p className="section__note">{record.model.model} · saved {new Date(record.created_at).toLocaleString("en-GB")} · run <code>{record.id.slice(0, 8)}</code></p>
+    <p className="section__note">{record.model.model} · saved {new Date(record.created_at).toLocaleString("en-GB")} · run <code>{shortId(record.id, "thinkingRun")}</code></p>
     <StateNote record={record} settings={settings} />
     <LoadingNote record={record} />
     <Verdict record={record} />

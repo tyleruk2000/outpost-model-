@@ -102,7 +102,7 @@ describe("Map, Patterns tab", () => {
     expect(card.getAllByText("1.712")).toHaveLength(2);
     expect(card.getByRole("list", { name: "Latest evaluation’s losses" })).toBeVisible();
     expect(card.getByText("0.193")).toBeVisible();
-    expect(card.getByRole("link", { name: "Open run abcdef123456" })).toHaveAttribute("href", "/runs/abcdef1234567890");
+    expect(card.getByRole("link", { name: "Open run abcdef" })).toHaveAttribute("href", "/runs/abcdef1234567890");
     expect(card.getByText(/^Read from GET \/api\/runs/)).toBeVisible();
     expect(card.getByText(/^The validation loss is the higher\. .*\(overfitting\)\.$/)).toBeVisible();
   });

@@ -11,6 +11,7 @@ import { type TrainingInfo, qwenExamplesApi } from './qwenExamplesApi';
 import { waitForPoll } from './gpt2Api';
 import { QwenOwnComparison } from './QwenOwnComparison';
 import { ChatTuningExport } from '../tuning/ChatTuningExport';
+import { shortId } from "../../components/recordNames";
 
 const glossary = (slug: string, text: string) => <Link to={guideHref('docs/glossary.md', slug)}>{text}</Link>;
 const STATES: Record<string, string> = {
@@ -19,7 +20,7 @@ const STATES: Record<string, string> = {
   unconfirmed: 'A run record exists but no confirmed completed ending names it, so it is not shown as saved.',
   completed: 'Saved.',
 };
-const short = (sha: string) => `${sha.slice(0, 12)}…`;
+const short = (sha: string) => `${shortId(sha, "digest")}…`;
 
 /** Step 5 of the own-examples screen: a short adapter training on a completed preparation. */
 export function QwenOwnTraining({ preparationId, examples }: { preparationId: string; examples: ExamplesInfo }) {

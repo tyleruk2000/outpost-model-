@@ -96,6 +96,14 @@ s), sizes (`formatBytes`), probabilities, learning rates and dates. A screen nam
 digits rather than writing its own formatter, so a loss or a probability keeps the
 digits its lesson depends on.
 
+Records are named by `web/src/components/recordNames.ts`: `runName`, `runLabel` and the
+picker labels say what a run or tokeniser was made from, and `shortId(id, kind)` writes
+the start of an id at one length per kind (`ID_LENGTHS`): 6 characters for runs,
+datasets, tokenisers and count models, 8 for knowledge-base records and agents and
+Thinking runs, 12 for digests, revisions and machines. No screen slices an id itself,
+except the Hub lesson, which writes a Hugging Face revision at 8 characters
+(`hubLesson/format.ts` `shortRevision`).
+
 | Role | Token | Size |
 |---|---|---|
 | Page title (once per screen) | `--text-title` | 22px |

@@ -9,6 +9,7 @@ import type { MeasuredCheck, RunConfig, RunInfo, RunLossEval, RunLosses, Trained
 import type { ChartSeries } from "../../components/LineChart";
 import { shown } from "../fleet/MachineCard";
 import { shortId } from "./queries";
+import { shortId as shortIdOf } from "../../components/recordNames";
 
 // ---------------------------------------------------------------- settings
 
@@ -113,7 +114,7 @@ function recordOf(run: RunInfo): TrainedOn | null {
 
 /** A hash as the page shows it: its first twelve characters, enough to tell two apart. */
 function shortHash(hash: string | undefined): string {
-  return hash ? hash.slice(0, 12) : "not recorded";
+  return hash ? shortIdOf(hash, "digest") : "not recorded";
 }
 
 function describeCleaning(cleaning: TrainedOn["cleaning"] | undefined): string {

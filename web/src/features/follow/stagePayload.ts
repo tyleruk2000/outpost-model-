@@ -6,6 +6,7 @@ import { typeLabel } from "../tokenisers/queries";
 import type { Piece } from "../microscope/prompt/promptApi";
 import { pieceName } from "../learning/TrainingExample";
 import type { Lesson } from "./session";
+import { shortId } from "../../components/recordNames";
 
 /**
  * What goes into one stage and what comes out, for the selected example: every value is
@@ -56,7 +57,7 @@ export function stagePayload(lesson: Lesson, stage: number, datasetName?: string
   const record = capture?.record;
   const evaluation = prompt?.primary.evidence.kind === "prediction" ? prompt.primary.evidence : undefined;
   const prediction = record?.prediction ?? (evaluation ? { ...evaluation, target: targetId, target_probability: evaluation.probabilities[targetId]! } : undefined);
-  const dataset = targets.dataset ? `${datasetName ? `“${datasetName}”` : "Dataset"} (${targets.dataset.id.slice(0, 6)})` : "Dataset identity unavailable";
+  const dataset = targets.dataset ? `${datasetName ? `“${datasetName}”` : "Dataset"} (${shortId(targets.dataset.id, "dataset")})` : "Dataset identity unavailable";
   const start = row.stream_start;
   const token = `ID ${formatCount(inputId)} (${said(piece)})`;
   const expected = `ID ${formatCount(targetId)} (${said(answer)})`;
@@ -81,7 +82,7 @@ export function stagePayload(lesson: Lesson, stage: number, datasetName?: string
         : `Training split of ${formatCount(targets.stream_tokens)} tokens; ${windowStart(start)}`),
     };
     case 2: return {
-      input: shown(`Saved ${typeLabel(type).toLowerCase()} tokeniser (${targets.tokeniser.id.slice(0, 6)})`),
+      input: shown(`Saved ${typeLabel(type).toLowerCase()} tokeniser (${shortId(targets.tokeniser.id, "tokeniser")})`),
       operation: "Each recognised token has one fixed ID",
       output: shown(`${formatCount(build.vocab_size)} entries; this window uses ${formatCount(new Set(row.ids).size)} of them`),
     };

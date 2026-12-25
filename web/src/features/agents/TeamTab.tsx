@@ -17,6 +17,7 @@ import { formatCount } from "../../components/format";
 import { type Call, type Connection, type Overview, overviewKey, type RunRecord, startRuns, stopRuns, useRun } from "./api";
 import { ContextInspector } from "./ContextInspector";
 import { DeleteRun, endWord, LiveProgress, ms, type RunSettings, SettingsFields } from "./shared";
+import { shortId } from "../../components/recordNames";
 
 const roleOrder = (role: string) => role === "planner" ? 0 : role.startsWith("worker") ? 1 : role === "judge" ? 2 : 3;
 
@@ -246,7 +247,7 @@ export function TeamTab({ overview, connection, model }: { overview: Overview; c
             <tbody>{teamRuns.map(r => <tr key={r.id} aria-selected={r.id === runId}><td>{new Date(r.created_at).toLocaleString("en-GB")}</td>
               <td>{r.model}</td><td>{r.judge_model ?? "—"}</td><td>{r.passed ? "Passed" : "Failed"}</td>
               <td>{r.judge_compared ? `${r.judge_agreed} of ${r.judge_compared}` : "—"}</td><td>{r.single_passed ? "Passed" : "Failed"}</td>
-              <td><button type="button" className="button button--small" data-no-explain="view" aria-label={`Show team run ${r.id.slice(0, 8)}`}
+              <td><button type="button" className="button button--small" data-no-explain="view" aria-label={`Show team run ${shortId(r.id, "agentRun")}`}
                 onClick={() => show(r.id)}>Show</button></td></tr>)}</tbody>
           </table>
         </TableScroll>}

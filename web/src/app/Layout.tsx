@@ -26,6 +26,7 @@ import { JourneyStrip } from "../features/start/JourneyStrip";
 import { currentNavItem, navGroups, navItems, stepNumber } from "./nav";
 import { applyTheme, storedTheme, THEME_CHOICES, type ThemeChoice } from "./theme";
 import "./Layout.css";
+import { shortId } from "../components/recordNames";
 
 /**
  * Refetched once the stream is back after a drop: what live events keep fresh, and
@@ -148,7 +149,7 @@ function ActiveRun({ readOnly }: { readOnly: boolean }) {
         <span className="active-run__dot" aria-hidden="true" />
         {STATUS_LABELS[run.status] ?? run.status}
       </span>
-      <span className="active-run__id">Run {run.id.slice(0, 6)}</span>
+      <span className="active-run__id">Run {shortId(run.id, "run")}</span>
       <span className="active-run__step">
         step {formatCount(run.step)} / {formatCount(run.total_steps)}
       </span>

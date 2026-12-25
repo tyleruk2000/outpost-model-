@@ -6,6 +6,7 @@
 
 import { api } from "../../api/client";
 import type { ExperimentRecord, RunInfo, RunLosses } from "../../api/types";
+import { shortId as shortIdOf } from "../../components/recordNames";
 
 type Signal = { signal: AbortSignal };
 
@@ -88,7 +89,7 @@ export const RUN_STATUS_LABELS: Record<string, string> = {
 
 /** A run's short name: the first six characters of its id, as the header shows it. */
 export function shortId(id: string): string {
-  return id.slice(0, 6);
+  return shortIdOf(id, "run");
 }
 
 const losses = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 3, maximumFractionDigits: 3 });

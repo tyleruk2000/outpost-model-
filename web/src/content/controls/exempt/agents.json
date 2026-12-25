@@ -4,12 +4,12 @@
   "reason": "view",
   "why": "Opens the newest saved run of that row in the step-by-step view. Reads the saved run only; nothing is run or sent to Ollama."
  },
- "web/src/features/agents/PatternsTab.tsx :: PatternsTab :: button :: {`Show run ${r.id.slice(0, 8)}`}": {
+ "web/src/features/agents/PatternsTab.tsx :: PatternsTab :: button :: {`Show run ${shortId(r.id, \"agentRun\")}`}": {
   "count": 1,
   "reason": "view",
   "why": "Opens that saved run in the step-by-step view. Reads the saved run only; nothing is run or sent to Ollama."
  },
- "web/src/features/agents/TeamTab.tsx :: TeamTab :: button :: {`Show team run ${r.id.slice(0, 8)}`}": {
+ "web/src/features/agents/TeamTab.tsx :: TeamTab :: button :: {`Show team run ${shortId(r.id, \"agentRun\")}`}": {
   "count": 1,
   "reason": "view",
   "why": "Opens that saved team run. Reads the saved run only; nothing is run or sent to Ollama."
@@ -39,22 +39,22 @@
   "reason": "view",
   "why": "Opens what was in that call's context, read from its saved request. Reads the saved run only; nothing is run or sent to Ollama."
  },
- "web/src/features/agents/WorkflowsTab.tsx :: WorkflowsTab :: button :: {`Show the waiting run ${r.id.slice(0, 8)}`}": {
+ "web/src/features/agents/WorkflowsTab.tsx :: WorkflowsTab :: button :: {`Show the waiting run ${shortId(r.id, \"agentRun\")}`}": {
   "count": 1,
   "reason": "view",
   "why": "Opens the run that is waiting for approval, where the approval buttons are. Reads the saved run only; nothing is run, approved or sent to Ollama."
  },
- "web/src/features/agents/WorkflowsTab.tsx :: WorkflowsTab :: button :: {`Show workflow run ${r.id.slice(0, 8)}`}": {
+ "web/src/features/agents/WorkflowsTab.tsx :: WorkflowsTab :: button :: {`Show workflow run ${shortId(r.id, \"agentRun\")}`}": {
   "count": 1,
   "reason": "view",
   "why": "Opens that saved workflow run in the drawing. Reads the saved run only; nothing is run or sent to Ollama."
  },
- "web/src/features/agents/BrowserTab.tsx :: BrowserTab :: button :: {`Show browser run ${r.id.slice(0, 8)}`}": {
+ "web/src/features/agents/BrowserTab.tsx :: BrowserTab :: button :: {`Show browser run ${shortId(r.id, \"agentRun\")}`}": {
   "count": 1,
   "reason": "view",
   "why": "Opens that saved browser run. Reads the saved run only; nothing is run or sent to Ollama."
  },
- "web/src/features/agents/BrowserTab.tsx :: BrowserTab :: button :: {`Show the waiting browser run ${r.id.slice(0, 8)}`}": {
+ "web/src/features/agents/BrowserTab.tsx :: BrowserTab :: button :: {`Show the waiting browser run ${shortId(r.id, \"agentRun\")}`}": {
   "count": 1,
   "reason": "view",
   "why": "Opens the browser run waiting for an approval, where the decision buttons are. Reads the saved run only; nothing is run or sent to Ollama."

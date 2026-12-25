@@ -14,7 +14,7 @@ import { ApiError } from "../../api/client";
 const steps = (run: RunInfo) => [...new Set(run.steps_available ?? [...run.checkpoints, ...(run.snapshots ?? [])])].sort((a, b) => a - b);
 /** A run's own name if it has one, else the lab's shared run name ("Falcon notes · 3e7327", or "Run 3e7327"). */
 const title = (run: RunInfo, names: RecordNames) => typeof run.config.name === "string" && run.config.name.trim()
-  ? `${run.config.name} · ${shortId(run.id)}` : runOptionLabel(run, names);
+  ? `${run.config.name} · ${shortId(run.id, "run")}` : runOptionLabel(run, names);
 type Point = { run_id: string; step: number; confirm_private: boolean };
 type BaseProps = { disabled: boolean; onChange: () => void; initial?: { run_id: string; step: number } | undefined };
 type Props = BaseProps & (
@@ -57,7 +57,7 @@ export function ModelPicker(props: Props) {
   const chooseStep = (event: ChangeEvent<HTMLSelectElement>) => { setStep(event.target.value); change(); };
   const pinStep = () => pin.mutate({ run_id: runId, step: Number(step), confirm_private: consent });
   const runOptions = <><option value="">Choose a run</option>
-    {runId && !run && <option value={runId} disabled>Run {shortId(runId)} unavailable</option>}
+    {runId && !run && <option value={runId} disabled>Run {shortId(runId, "run")} unavailable</option>}
     {eligible.map(item => <option value={item.id} key={item.id}>{title(item, names)}</option>)}</>;
   const stepOptions = <><option value="">Choose a saved step</option>
     {run && steps(run).map(value => <option key={value} value={value}>{stepTitle(run, value)}</option>)}</>;

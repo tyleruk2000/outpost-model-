@@ -8,8 +8,9 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
 import { knowledge } from "./api";
 import { ChunkPicture } from "./ChunkPicture";
-import { codePoints, Developer, recordName, rowsInWords, short, splitTitle, Table, Text, wallDuration } from "./Teaching";
+import { codePoints, Developer, recordName, rowsInWords, splitTitle, Table, Text, wallDuration } from "./Teaching";
 import type { Chunk, JobStatus, Level, Snapshot, SourceRecord } from "./types";
+import { shortId } from "../../components/recordNames";
 
 const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -62,7 +63,7 @@ export function Preparation({ snapshot, preparationJob, waiting, level, busy, on
               setDatasetId(event.target.value); setConsent(false); preview.reset(); save.reset();
             }}>
               <option value="">Choose a ready dataset</option>
-              {datasetId && !dataset && <option value={datasetId} disabled>Saved dataset {short(datasetId)} unavailable</option>}
+              {datasetId && !dataset && <option value={datasetId} disabled>Saved dataset {shortId(datasetId, "dataset")} unavailable</option>}
               {datasets.map(item => <option key={item.id} value={item.id}>{item.name}{item.private ? " · Private" : ""}</option>)}
             </select></label>}
           </Explained>

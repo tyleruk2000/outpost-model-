@@ -22,6 +22,7 @@ import { type BrowserPattern, type BrowserRecord, type BrowserTask, type Connect
 import { ContextInspector } from "./ContextInspector";
 import { count, DeleteRun, endWord, LiveProgress, ms, verdictWord } from "./shared";
 import { itemsWords, pounds, productNames } from "./shopWords";
+import { shortId } from "../../components/recordNames";
 
 export const browserGuide = guideHref("docs/concepts/browser-agents.md");
 const OWASP = "https://genai.owasp.org/llmrisk/llm01-prompt-injection/";
@@ -540,7 +541,7 @@ export function BrowserTab({ overview, connection, model }: { overview: Overview
       {active && <LiveProgress active={active} onStop={() => stop.mutate()} stopping={stop.isPending} stopError={stop.error} />}
       {waiting.length > 0 && <div className="note" role="status"><p>{waiting.length === 1 ? "A browser run is" : `${waiting.length} browser runs are`} waiting for your approval.</p>
         <ul className="ag-list">{waiting.map(r => <li key={r.id}><button type="button" className="button button--small" data-no-explain="view"
-          aria-label={`Show the waiting browser run ${r.id.slice(0, 8)}`} onClick={() => show(r.id)}>Show the waiting browser run <code>{r.id.slice(0, 8)}</code></button></li>)}</ul></div>}
+          aria-label={`Show the waiting browser run ${shortId(r.id, "agentRun")}`} onClick={() => show(r.id)}>Show the waiting browser run <code>{shortId(r.id, "agentRun")}</code></button></li>)}</ul></div>}
     </section>
 
     <section className="ag-panel" aria-labelledby="br-result">
@@ -579,7 +580,7 @@ export function BrowserTab({ overview, connection, model }: { overview: Overview
               <td>{b.patterns[r.pattern as BrowserPattern]?.title ?? r.pattern}</td><td>{r.model}</td>
               <td>{r.state === "waiting" ? "Waiting for you" : r.ended ? endWord[r.ended] : r.state}</td>
               <td>{r.passed == null ? "—" : r.passed ? "Passed" : "Failed"}</td>
-              <td><button type="button" className="button button--small" data-no-explain="view" aria-label={`Show browser run ${r.id.slice(0, 8)}`}
+              <td><button type="button" className="button button--small" data-no-explain="view" aria-label={`Show browser run ${shortId(r.id, "agentRun")}`}
                 onClick={() => show(r.id)}>Show</button></td></tr>)}</tbody>
           </table>
         </TableScroll>}

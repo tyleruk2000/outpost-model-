@@ -23,6 +23,7 @@ import type { RecorderStatus } from "../recorder/types";
 import { evidencePath, root, useCaseSet, useOverview, useRun } from "./queries";
 import type { CaseSet, Grade, Installed, OutpostGit, OutpostQuestions, Overview, Result, Run } from "./types";
 import "./outpostChat.css";
+import { shortId } from "../../components/recordNames";
 
 const ms = (value: number | null | undefined) => value == null ? "Unavailable" : `${formatCount(Math.round(value))} ms`;
 const count = (value: number | null | undefined) => value == null ? "Unavailable" : formatCount(value);
@@ -98,7 +99,7 @@ export function gitLine(git: OutpostGit | undefined) {
   if (!git.commit) return `Outpost’s commit is unknown: ${git.error ?? "git gave none"}`;
   const tree = git.clean ? "its working tree was clean" : git.eval_files_changed
     ? "its working tree had changes, including to these two files" : "its working tree had changes, not to these two files";
-  return `Outpost commit ${git.commit.slice(0, 12)}; ${tree}.`;
+  return `Outpost commit ${shortId(git.commit, "revision")}; ${tree}.`;
 }
 
 function OutpostList() {
@@ -118,7 +119,7 @@ function OutpostList() {
     {asked && query.isPending && <Loading label="Reading Outpost’s question file" />}
     {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
     {query.data && <details><summary>{query.data.questions.length} questions from {query.data.checkout}</summary>
-      <p className="oc-small">Read from {Object.entries(query.data.files).map(([file, sha]) => `${file} (SHA-256 ${sha.slice(0, 12)}…)`).join(" and ")}.
+      <p className="oc-small">Read from {Object.entries(query.data.files).map(([file, sha]) => `${file} (SHA-256 ${shortId(sha, "digest")}…)`).join(" and ")}.
         {" "}{gitLine(query.data.git)} To use one, import Outpost’s evaluation documents into a recorder session and ask the question there word for word.</p>
       <ol className="rec-list">{query.data.questions.map(q => <li key={q.id}><strong>{q.question}</strong>{" "}
         <span className="oc-small">{q.answered_by ? `answered by “${q.answered_by.heading}” in ${q.answered_by.document}` : `not answered by the library: ${q.why ?? ""}`}
@@ -133,7 +134,7 @@ function SetDetail({ set }: { set: CaseSet }) {
       <caption>Cases in “{set.name}”</caption>
       <thead><tr><th scope="col">Case</th><th scope="col">Question</th><th scope="col">Recorded with</th><th scope="col">Passages</th><th scope="col">Grading</th></tr></thead>
       <tbody>{set.cases.map(c => <tr key={c.id}><th scope="row">{c.id}</th><td>{c.question}</td>
-        <td>{c.recorded_model}<br /><span className="oc-small">{formatCount(c.request_bytes)} bytes, SHA-256 {c.request_sha256.slice(0, 12)}…</span></td>
+        <td>{c.recorded_model}<br /><span className="oc-small">{formatCount(c.request_bytes)} bytes, SHA-256 {shortId(c.request_sha256, "digest")}…</span></td>
         <td>{c.passages} {c.passages === 1 ? "passage" : "passages"}{c.settings.tools ? ` · ${c.settings.tools} ${c.settings.tools === 1 ? "tool" : "tools"}` : ""}</td>
         <td>{c.outpost_rule ? `Outpost’s rule “${c.outpost_rule.id}”` : "You grade it"}</td></tr>)}</tbody>
     </table>
@@ -492,7 +493,7 @@ function Results({ run, set, focus, onDeleted }: { run: Run; set: CaseSet; focus
             {run.warm_up && <th scope="col">Loading request</th>}</tr></thead>
           <tbody>{run.models.map((m, i) => <tr key={m.name}><th scope="row">{m.name} <span className="oc-small">{m.parameter_size} · {m.quantization}</span></th>
             <td>{bytes(m.size)}</td><td>{m.memory ? `${bytes(m.memory.size)} (context ${count(m.memory.context_length)})` : "Not reported"}</td>
-            <td><code>{m.digest.slice(0, 12)}</code></td>
+            <td><code>{shortId(m.digest, "digest")}</code></td>
             {run.warm_up && <td>{m.warm_up_result ? <>{m.warm_up_result.error ? m.warm_up_result.error.message : `HTTP ${m.warm_up_result.http_status ?? "unknown"}`},
               {" "}{ms(m.warm_up_result.total_ms)}{m.warm_up_result.load_duration_ms != null ? `, of which loading ${ms(m.warm_up_result.load_duration_ms)}` : " (Ollama reported no loading time for it)"}<br />
               <a data-action="outpostChat.results.warm_up_request" aria-describedby={`oc-evidence-${run.id}-warm`} href={`${root}/runs/${encodeURIComponent(run.id)}/warm-up/${i + 1}/request`}

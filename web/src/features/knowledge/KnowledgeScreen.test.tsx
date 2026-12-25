@@ -252,7 +252,7 @@ it("opens with the encoder chosen in Embeddings ready to pin under Find passages
   const encoder = "b".repeat(12);
   mount({}, `/knowledge?encoder=${encoder}&encoder_step=2`);
   expect(await screen.findByText(/^Opened from Embeddings/)).toHaveTextContent(
-    "Opened from Embeddings with encoder run bbbbbbbb at saved step 2 chosen under Find passages. Prepare a document snapshot first, then pin the encoder there.");
+    "Opened from Embeddings with encoder run bbbbbb at saved step 2 chosen under Find passages. Prepare a document snapshot first, then pin the encoder there.");
   await user.click(button(/Find passages stage/));
   expect(screen.getByRole("combobox", { name: "Search method" })).toHaveValue("scratch_encoder");
   expect(await screen.findByRole("combobox", { name: "Search encoder run" })).toHaveValue(encoder);

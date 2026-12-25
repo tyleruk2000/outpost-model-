@@ -22,6 +22,7 @@ import { ContextInspector } from "./ContextInspector";
 import { count, DeleteRun, endWord, LiveProgress, ms, type RunSettings, SettingsFields } from "./shared";
 import { WorkflowDiagram, diagramFor, nodeState, STATE_WORD } from "./WorkflowDiagram";
 import { ANTHROPIC, ORCHESTRATOR_QUOTE, TEMPORAL, WORKFLOW_ORDER, WORKFLOW_TEXT } from "./workflowText";
+import { shortId } from "../../components/recordNames";
 
 export const workflowsGuide = guideHref("docs/concepts/agentic-workflows.md");
 
@@ -220,7 +221,7 @@ function DurablePanel({ record }: { record: RunRecord }) {
   const canResume = record.state === "interrupted" || record.state === "stopped" || leftRunning;
   return <section className="ag-block ag-stack" aria-labelledby="ag-durable">
     <h4 id="ag-durable">{copy ? "A copy resumed without the journal" : "Attempts, the journal and the write"}</h4>
-    {copy && info.copy_of && <p className="note">This run is a copy of run {info.copy_of.slice(0, 8)}, started again from the top with no journal and no key check.
+    {copy && info.copy_of && <p className="note">This run is a copy of run {shortId(info.copy_of, "agentRun")}, started again from the top with no journal and no key check.
       Every call was sent again, and its write went to this copy’s own <code>scratch-notes.txt</code>, which began with what the original’s notes held.</p>}
     {!info.attempts.length ? <Empty title="No attempt has finished yet" hint="The first attempt is still running." />
       : <div className="ag-attempts">{info.attempts.map(a => <div key={a.n} className="ag-attempt">
@@ -564,7 +565,7 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
       {active && <LiveProgress active={active} onStop={() => stop.mutate()} stopping={stop.isPending} stopError={stop.error} />}
       {waiting.length > 0 && <div className="note" role="status"><p>{waiting.length === 1 ? "A run is" : `${waiting.length} runs are`} waiting for your approval.</p>
         <ul className="ag-list">{waiting.map(r => <li key={r.id}><button type="button" className="button button--small" data-no-explain="view"
-          aria-label={`Show the waiting run ${r.id.slice(0, 8)}`} onClick={() => show(r.id)}>Show the waiting run <code>{r.id.slice(0, 8)}</code></button></li>)}</ul></div>}
+          aria-label={`Show the waiting run ${shortId(r.id, "agentRun")}`} onClick={() => show(r.id)}>Show the waiting run <code>{shortId(r.id, "agentRun")}</code></button></li>)}</ul></div>}
     </section>
 
     <section className="ag-panel" aria-labelledby="ag-wf-result">
@@ -598,7 +599,7 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
               <td>{overview.workflow_tasks.find(t => t.id === r.task_id)?.title ?? r.task_id}</td><td>{r.model}</td>
               <td>{r.state === "waiting" ? "Waiting for you" : r.left_running ? "Left running when the lab stopped: Resume on its page" : r.ended ? endWord[r.ended] : r.state}</td>
               <td>{r.passed == null ? "—" : r.passed ? "Passed" : "Failed"}</td><td className="data-table__num">{r.totals?.model_calls ?? "—"}</td>
-              <td><button type="button" className="button button--small" data-no-explain="view" aria-label={`Show workflow run ${r.id.slice(0, 8)}`}
+              <td><button type="button" className="button button--small" data-no-explain="view" aria-label={`Show workflow run ${shortId(r.id, "agentRun")}`}
                 onClick={() => show(r.id)}>Show</button></td></tr>)}</tbody>
           </table>
         </TableScroll>}

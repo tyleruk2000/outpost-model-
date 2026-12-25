@@ -9,6 +9,7 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { runQuery, RUN_STATUS_LABELS } from "../runs/queries";
 import { startRun } from "./queries";
 import { ordinal } from "./queue";
+import { shortId } from "../../components/recordNames";
 
 interface Selection { kind?: "embedding" | "minilm"; id: string; label: string; config: RunConfig }
 interface Attempt extends Selection { previous: Set<string> }
@@ -131,7 +132,7 @@ export function EncoderAdmissionNotice({ admission }: { admission: EncoderAdmiss
       <ul className="corpus-list">
         {state.runs.map((run, index) => <li key={run.id}>
           <Link ref={index === 0 ? element => { focus.current = element; } : undefined} to={runAddress(run)}>
-            {state.recovered ? "Open matching run" : "Open accepted run"} {run.id.slice(0, 6)}
+            {state.recovered ? "Open matching run" : "Open accepted run"} {shortId(run.id, "run")}
           </Link>
           {" · "}{run.status === "queued" && run.queue_position
             ? `${ordinal(run.queue_position)} in the queue` : RUN_STATUS_LABELS[run.status] ?? run.status}

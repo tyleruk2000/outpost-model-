@@ -14,7 +14,7 @@ describe("RetrievalNextStep", () => {
     // The model being chatted with can answer there too: its run is named.
     expect(next).toHaveTextContent("Answer model run");
     // The same eight characters the Answer model run list shows (knowledge/Teaching.tsx short).
-    expect(next).toHaveTextContent("listed with 2be5ecaa under Answer model run");
+    expect(next).toHaveTextContent("listed with 2be5ec under Answer model run");
   });
 
   it("does not offer the run where the Knowledge-base lab cannot use it", () => {
