@@ -6,8 +6,9 @@ This is a measurement of 751d0770 on the owner's Mac (Apple M2 Max, macOS 15.6.1
 installation, its own Python 3.13 example environments, rebuilt web pages and guarded
 children. The GPT-2 inputs were authored random models, so these results say nothing
 about their quality. The isolated labs used loopback ports 18490 and 18491. The owner's
-lab gets no new approval or activation from this run. A second agent has not yet
-reviewed this report.
+lab gets no new approval or activation from this run. A second agent reviewed this
+report on 25 December 2026 (`reacceptance-2026-12-25-independent-review.md`), which
+made the three corrections marked *Corrected in review* below.
 
 ## What changed
 
@@ -109,11 +110,15 @@ continued to 12 and ran the held-back comparison. It took 114.9 seconds, with a 
   the 3 December values.
 - **Every case of both arms completed, `larch-citation` included.** On 21 December
   the base arm lost that case.
-- The base arm's child wrote 66,516 bytes of error output. The supervisor kept the first
-  65,536 bytes and counted 980 (`stderr_discarded_bytes`). The child exited 0 with its
-  exit confirmed. Under the old code those 980 bytes would have ended it. The output is
-  224 macOS MetalPerformanceShadersGraph "Error creating directory" warnings.
-- The tuned arm wrote 57,764 bytes. The training children wrote 22,176 and 22,172 bytes,
+- The supervisor read 66,516 bytes of the base arm child's error output. It kept the
+  first 65,536 bytes and counted 980 (`stderr_discarded_bytes`). The child exited 0 with
+  its exit confirmed. Under the old code those 980 bytes would have ended it. The kept
+  bytes hold 225 macOS MetalPerformanceShadersGraph "Error creating directory"
+  warnings, the last cut off at the limit; the 980 counted bytes were not kept, so
+  what they said is not known. *Corrected in review: this said the child wrote 66,516
+  bytes and that the output is 224 warnings. The count is of bytes read, and the kept
+  part alone holds 225.*
+- The supervisor read 57,764 bytes from the tuned arm. The training children wrote 22,176 and 22,172 bytes,
   and the device probe wrote 292 bytes. All six children exited 0 with their exits
   confirmed.
 
@@ -140,8 +145,11 @@ There were 13 runs with the new bytes. `measurement.json` `remeasured` records t
   give the same limits (60 s and 3.5 GiB).
 - The EXIF orientation 6 JPEG was stored at 480 × 640 and reported at 640 × 480.
 - A Stop at 1.1 s ended its child at once (−15, exit confirmed), and the next run
-  finished with the example's maps. A second Stop was meant for the model call but did
-  not land. The page names that stage `running_model`, not `call`, so that run finished.
+  finished with the example's maps. Two Stops were meant for the model call, in runs m8
+  and s2, and neither was sent: the script waited for the page to show the stage `call`,
+  but the page names that stage `running_model`, so both runs finished. A Stop during
+  the model call was not measured again. *Corrected in review: this said one Stop did
+  not land.*
 - A 4,097 × 8 PNG gave 422 `hub_picture_too_large` and an 8 × 8 GIF gave 422
   `hub_picture_unreadable`, before any process started.
 - The child's versions and classes equal the record's. No `child.py` process was left
