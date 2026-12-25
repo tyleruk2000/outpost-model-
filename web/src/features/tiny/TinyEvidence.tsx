@@ -188,7 +188,7 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
     setFeature(column);
   }
   function pinReading() {
-    const source = `Run ${shortId(trace.run_id)}, saved step ${trace.step}`;
+    const source = `Run ${shortId(trace.run_id, "run")}, saved step ${trace.step}`;
     const value = (number: number | undefined) => number === undefined ? "unavailable" : rounded(number);
     const array = mode === "Learn" ? lesson.array : view === "activations" ? activation : undefined;
     const tensor = array && forward[array];
@@ -229,7 +229,7 @@ export function TinyEvidence({ trace, depth, onPositionChange }: { trace: Trace;
     {mode === "Learn" && chapter === 0 && hasExample && <LearningStory trace={trace} position={position}/>}
     {parameter && hasExample && <div className="tiny-actions"><button type="button" className="button" data-no-explain="view" onClick={pinReading}>{pin ? "Replace pinned reading" : "Pin this reading"}</button></div>}
     {pin && <aside className="tiny-example" aria-label="Pinned Tiny reading"><strong>Saved step {trace.step}, position {partNumber(pin.position)} · {pin.label}</strong>
-      <p>{pin.facts} Before revision <code>{trace.source_revision ? shortId(trace.source_revision) : "unavailable"}</code>. Saved revision <code>{shortId(trace.revision)}</code>. Numbers are rounded; the exact saved numbers are in Inspect.</p>
+      <p>{pin.facts} Before revision <code>{trace.source_revision ? shortId(trace.source_revision, "revision") : "unavailable"}</code>. Saved revision <code>{shortId(trace.revision, "revision")}</code>. Numbers are rounded; the exact saved numbers are in Inspect.</p>
       <button className="button" type="button" data-no-explain="view" onClick={()=>setPin(null)}>Remove pin</button></aside>}
     {mode === "Learn" && <section className="tiny-opened-lesson" aria-label="Current Tiny lesson"><TinyCourse trace={trace} position={position} selectPosition={setPosition}
       chapter={chapter} name={lesson.array} visit={visit} inspect={inspect} explore={()=>setMode("Explore")} selectNode={fromMap} column={feature}

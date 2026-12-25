@@ -1,7 +1,7 @@
 import { type ReactNode, useId, useMemo, useState } from "react";
 import type { DatasetInfo, DatasetFile, DatasetStats, Histogram as HistogramData } from "../../api/types";
 import { BarList } from "../../components/BarList";
-import { formatCount } from "../../components/format";
+import { formatCount, formatPercent } from "../../components/format";
 import { Histogram } from "../../components/Histogram";
 import { LineChart } from "../../components/LineChart";
 import { TableScroll } from "../../components/TableScroll";
@@ -12,7 +12,7 @@ import { heldBack } from "./queries";
 import { CountsToTokeniser } from "./StatsTokenisers";
 import "./stats.css";
 
-const percent = new Intl.NumberFormat("en-GB", { style: "percent", maximumFractionDigits: 2 });
+const percent = (share: number) => formatPercent(share, { digits: 2 });
 
 /** File sizes use the same equal-width buckets as the recorded line lengths. */
 function fileLengths(files: DatasetFile[]): HistogramData | null {
@@ -151,10 +151,10 @@ export function Stats({ dataset }: { dataset: DatasetInfo }) {
     <Rows title="Sources" description="Each row names a source recorded during preparation. The share is that source’s portion of the prepared character count. These rows help trace the text back to its origins." items={sources} headings={["Source", "Files", "Characters", "Share of text"]}
       empty="Individual source counts were not recorded for this dataset."
       cells={(source, i) => [source.label, count(source.files), count(source.chars),
-        shares.has(i) ? percent.format(shares.get(i)!) : "Not recorded"]} />
+        shares.has(i) ? percent(shares.get(i)!) : "Not recorded"]} />
     <Rows title="Formats" description="Each row counts prepared characters by source file format. The share uses the whole prepared text count, so a small file type can still contribute a large share." items={stats?.by_format ?? []} headings={["Format", "Characters", "Share of text"]}
       empty="Format shares were not recorded for this dataset."
-      cells={row => [row.format, count(row.chars), percent.format(row.share)]} />
+      cells={row => [row.format, count(row.chars), percent(row.share)]} />
     {stats ? <Frequencies stats={stats} /> : null}
     {stats ? <CountsToTokeniser dataset={dataset} stats={stats} /> : null}
     <section className="section">

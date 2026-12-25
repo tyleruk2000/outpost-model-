@@ -9,7 +9,7 @@ import { formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { NewTokeniserForm } from "./NewTokeniserForm";
-import { tokeniserName, useRecordNames } from "../../components/recordNames";
+import { tokeniserName, useRecordNames, shortId } from "../../components/recordNames";
 import { tokeniserReceivedFrom, tokenisersQuery } from "./queries";
 import { TokeniserStatus } from "./TokeniserStatus";
 import { TableScroll } from "../../components/TableScroll";
@@ -107,7 +107,7 @@ export function TokeniserList() {
               <tr key={tokeniser.id} className={tokeniser.id === madeId ? "data-table__row--new" : undefined}>
                 <th scope="row" className="tokeniser-list__name">
                   <Link to={tokeniser.id}>{tokeniserName(tokeniser, names)}</Link>
-                  {" "}<span className="data-table__meta data-table__mono">{tokeniser.id.slice(0, 6)}</span>
+                  {" "}<span className="data-table__meta data-table__mono">{shortId(tokeniser.id, "tokeniser")}</span>
                   {tokeniser.received_from && <span className="data-table__meta tokeniser-received">{tokeniserReceivedFrom(tokeniser.received_from)}</span>}
                 </th>
                 <td className="data-table__num">{formatCount(tokeniser.vocab_size)}</td>

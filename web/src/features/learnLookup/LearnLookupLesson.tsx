@@ -23,6 +23,7 @@ import { overviewKey, overviewQuery, readJob, runQuery, startRun, stopJob,
 import { QwenPanel } from "./QwenArms";
 import "./learnLookup.css";
 import { focusIsLost } from "../../components/focusKeeper";
+import { shortId } from "../../components/recordNames";
 
 export const learnLookupGuide = guideHref("docs/concepts/learn-or-look-up.md");
 // The largest seed the server accepts (server/modellab/learn_lookup/runs.py MAX_SEED).
@@ -47,7 +48,7 @@ export const ms = (value: number) => value >= 120_000 ? `${Math.floor(value / 60
   : value >= 10_000 ? `${formatCount(Math.round(value / 1000))} s`
   : value >= 1000 ? `${(Math.round(value / 100) / 10).toLocaleString("en-GB")} s`
   : value >= 10 ? `${formatCount(Math.round(value))} ms` : `${(Math.round(value * 10) / 10).toLocaleString("en-GB")} ms`;
-const short = (sha: string) => sha.slice(0, 12);
+const short = (sha: string) => shortId(sha, "digest");
 
 export function LearnLookupLesson() {
   const overview = useQuery(overviewQuery());

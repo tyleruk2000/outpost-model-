@@ -227,7 +227,7 @@ it("pins a prediction with each ID's token, a rounded chance and short revisions
   const pinned = screen.getByLabelText("Pinned Tiny reading");
   expect(pinned).toHaveTextContent('Input ID 0 ("a") → target ID 1 ("b")');
   expect(pinned).toHaveTextContent("Run 012345, saved step 1. Recorded target probability 0.8765 before the update.");
-  expect(pinned).toHaveTextContent("Before revision eeeeee. Saved revision ffffff.");
+  expect(pinned).toHaveTextContent("Before revision eeeeeeeeeeee. Saved revision ffffffffffff.");
   expect(pinned).not.toHaveTextContent("0123456789abcdef");
   expect(pinned).not.toHaveTextContent("876543211");
 });

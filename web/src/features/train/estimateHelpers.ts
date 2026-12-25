@@ -69,7 +69,7 @@ export function estimateTrainingSeconds(shape: TrainingShape, parameters: number
 }
 
 /** A duration in words, rounded as befits a rough guess. */
-export function formatDuration(seconds: number): string {
+export function roughDuration(seconds: number): string {
   if (seconds < 10) return "under 10 seconds";
   if (seconds < 60) return `about ${Math.round(seconds / 10) * 10} seconds`;
   const minutes = Math.round(seconds / 60);

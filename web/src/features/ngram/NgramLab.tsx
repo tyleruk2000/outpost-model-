@@ -163,8 +163,8 @@ export function NgramLab() {
         <section className="ngram-section" aria-labelledby="saved-heading"><h2 id="saved-heading">Saved count models</h2>
           <Explained id="ngram.saved.model">{control => <label>Saved model<select {...control} ref={picker} value={modelId ?? ""} onChange={e => select(e.target.value)}>
             <option value="">Choose a model</option>
-            {modelId && !selected && <option value={modelId}>Missing model · {shortId(modelId)}</option>}
-            {data.models.map(entry => <option key={entry.id} value={entry.id}>{"error" in entry ? "Unavailable" : entry.dataset_name + " · " + (entry.order === 2 ? "bigram" : "trigram")} · {shortId(entry.id)}</option>)}
+            {modelId && !selected && <option value={modelId}>Missing model · {shortId(modelId, "countModel")}</option>}
+            {data.models.map(entry => <option key={entry.id} value={entry.id}>{"error" in entry ? "Unavailable" : entry.dataset_name + " · " + (entry.order === 2 ? "bigram" : "trigram")} · {shortId(entry.id, "countModel")}</option>)}
           </select></label>}</Explained>
           <button className="button" data-no-explain="view" onClick={() => void catalogue.refetch()}>Reload saved models</button>
           <div role="status">{notice || (catalogue.isFetching ? "Reading saved headers…" : "")}</div>

@@ -2,8 +2,9 @@ import type { ReactNode } from "react";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Link } from "react-router";
 import { TableScroll } from "../../components/TableScroll";
-import { formatCount } from "../../components/format";
+import { formatCount, formatDuration } from "../../components/format";
 import type { AnswerArm, ArmName, Level, Model, PromptPreview, Retrieval, RowRange, SearchReceipt, Split, SourceRecord } from "./types";
+import { shortId } from "../../components/recordNames";
 
 export const stages = [
   { name: "Prepare documents", input: "Saved text", operation: "Cut into passages", output: "Saved snapshot",
@@ -42,15 +43,15 @@ export function recordName(record: Pick<SourceRecord, "document" | "rows">): str
   return record.rows ? `${record.document}, ${rowsInWords(record.rows)}` : record.document;
 }
 export function modelTitle(model: Model) {
-  return model.kind === "native" ? `GPT run ${short(model.run_id)}, step ${model.step}` : model.model;
+  return model.kind === "native" ? `GPT run ${shortId(model.run_id, "run")}, step ${model.step}` : model.model;
 }
-export const short = (id: string) => id.slice(0, 8);
+/** A knowledge-base record's short id; a run, dataset, digest or revision uses its own kind. */
+export const short = (id: string) => shortId(id, "knowledge");
 export const number = (value: number | null | undefined) => value == null ? "Unavailable" : value.toString();
 export const samplingTopKDefault = (provider: Model["kind"]) => provider === "native" ? "All candidates" : "Runtime default";
 export function wallDuration(ms: number | null | undefined) {
   if (ms == null || !Number.isFinite(ms) || ms < 0) return "Unavailable";
-  const seconds = ms >= 1000;
-  return `${(seconds ? ms / 1000 : ms).toLocaleString("en-GB", { maximumFractionDigits: 3 })} ${seconds ? "s" : "ms"}`;
+  return formatDuration(ms, "ms");
 }
 export const codePoints = (text: string, start: number, end?: number) => Array.from(text).slice(start, end).join("");
 export function inputReachedRuntime(arm?: AnswerArm): boolean {

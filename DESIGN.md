@@ -89,6 +89,24 @@ System sans for everything, with `font-variant-numeric: tabular-nums` wherever n
 line up. Monospace (`--font-mono`) only for code, paths, ids and token text, where
 whitespace and exact characters matter.
 
+Numbers are written in `en-GB` by `web/src/components/format.ts`: counts
+(`formatCount`), numbers and percentages with the digits each screen names
+(`formatNumber`, `formatPercent`), measured durations (`formatDuration`, from ns, ms or
+s), sizes (`formatBytes`), probabilities, learning rates and dates. A screen names its
+digits rather than writing its own formatter, so a loss or a probability keeps the
+digits its lesson depends on.
+
+Records are named by `web/src/components/recordNames.ts`: `runName`, `runLabel` and the
+picker labels say what a run or tokeniser was made from, and `shortId(id, kind)` writes
+the start of an id at one length per kind (`ID_LENGTHS`): 6 characters for runs,
+datasets, tokenisers and count models, 8 for knowledge-base records and agents and
+Thinking runs, 12 for digests, revisions and machines. Two kinds are not yet among
+them and are still sliced where they are shown: the Hub lesson writes a Hugging Face
+revision at 8 characters (`hubLesson/format.ts` `shortRevision`), and Embeddings writes
+a saved corpus version as its last 8 characters in the comparison picker
+(`Catalogue.tsx`) but as `pair_` and its first 12 after grades are imported
+(`GradingEditor.tsx`).
+
 | Role | Token | Size |
 |---|---|---|
 | Page title (once per screen) | `--text-title` | 22px |

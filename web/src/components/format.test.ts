@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes, formatLearningRate, formatReading, windowStart } from "./format";
+import { formatBytes, formatDuration, formatLearningRate, formatNumber, formatPercent, formatReading, windowStart } from "./format";
 
 describe("formatBytes", () => {
   it("writes gigabytes to one decimal", () => {
@@ -31,6 +31,58 @@ describe("formatBytes", () => {
     // 999,999 bytes is 1,000 kB to the nearest kilobyte: written as 1.0 MB instead.
     expect(formatBytes(999_999)).toBe("1.0 MB");
     expect(formatBytes(9_999_999)).toBe("10 MB");
+  });
+
+  it("writes a fixed unit with exactly the digits asked for, for a table compared digit by digit", () => {
+    expect(formatBytes(4_683_000_000, { unit: "GB", digits: 2 })).toBe("4.68 GB");
+    expect(formatBytes(350_000_000, { unit: "GB", digits: 2 })).toBe("0.35 GB");
+    expect(formatBytes(1e9, { unit: "GB", digits: 2 })).toBe("1.00 GB");
+    expect(formatBytes(90_868_000, { unit: "MB", digits: 2 })).toBe("90.87 MB");
+    expect(formatBytes(1_234_560_000, { unit: "MB", digits: 2 })).toBe("1,234.56 MB");
+  });
+});
+
+describe("formatNumber", () => {
+  it("writes the digits a screen names, with thousands separators", () => {
+    expect(formatNumber(1234.567)).toBe("1,235");
+    expect(formatNumber(1234.567, { digits: 2 })).toBe("1,234.57");
+    expect(formatNumber(0.5, { digits: 3, minDigits: 3 })).toBe("0.500");
+    expect(formatNumber(0.5, { minDigits: 2 })).toBe("0.50");
+    expect(formatNumber(0.012345, { significant: 3 })).toBe("0.0123");
+    expect(formatNumber(12.5, { digits: 2 })).toBe("12.5");
+  });
+
+  it("rounds the number as JavaScript holds it: 0.285 × 100 is just under 28.5", () => {
+    expect(formatNumber(0.285 * 100)).toBe("28");
+  });
+});
+
+describe("formatPercent", () => {
+  it("writes a share as a percentage with the digits a screen names", () => {
+    expect(formatPercent(0.12345, { digits: 2 })).toBe("12.35%");
+    expect(formatPercent(0.12345, { significant: 3 })).toBe("12.3%");
+    expect(formatPercent(0.000123, { significant: 3 })).toBe("0.0123%");
+    expect(formatPercent(0.5, { digits: 2 })).toBe("50%");
+    expect(formatPercent(1, { digits: 2 })).toBe("100%");
+    expect(formatPercent(0.285)).toBe("29%");
+  });
+});
+
+describe("formatDuration", () => {
+  it("writes milliseconds under a second and seconds from a second, to three decimal places", () => {
+    expect(formatDuration(250, "ms")).toBe("250 ms");
+    expect(formatDuration(12.3456, "ms")).toBe("12.346 ms");
+    expect(formatDuration(1234.5, "ms")).toBe("1.235 s");
+    expect(formatDuration(1000, "ms")).toBe("1 s");
+    expect(formatDuration(0.5, "s")).toBe("500 ms");
+    expect(formatDuration(2_500_000_000, "ns")).toBe("2.5 s");
+  });
+
+  it("keeps one unit when asked, as Ollama's nanosecond timings are shown", () => {
+    expect(formatDuration(5_000_000_000, "ns", { as: "ms", digits: 0 })).toBe("5,000 ms");
+    expect(formatDuration(1_234_567, "ns", { as: "ms", digits: 0 })).toBe("1 ms");
+    expect(formatDuration(1500, "ms", { as: "ms" })).toBe("1,500 ms");
+    expect(formatDuration(1500, "ms", { as: "s", digits: 1 })).toBe("1.5 s");
   });
 });
 

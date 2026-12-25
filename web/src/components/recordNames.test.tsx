@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { RunInfo, TokeniserInfo } from "../api/types";
 import { fakeFetch } from "../test/fakes";
 import { testQueryClient } from "../test/render";
-import { noNames, runName, runOptionLabel, tokeniserName, tokeniserOptionLabel, useRecordNames } from "./recordNames";
+import { ID_LENGTHS, noNames, runLabel, runName, runOptionLabel, shortId, tokeniserName, tokeniserOptionLabel, useRecordNames } from "./recordNames";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -37,6 +37,27 @@ it("names a run by its dataset and tokeniser method, falling back to its short i
   expect(runName(run("3e7327cbc2c4", {}), names)).toBeNull();
   expect(runOptionLabel(named, names, ["Finished"])).toBe("Recorded name · byte-pair tokeniser · Finished · 3e7327");
   expect(runOptionLabel(run("123456789abc", {}), noNames, ["Finished"])).toBe("Run 123456 · Finished");
+});
+
+it("shortens an id to one length for each kind of record, always from its start", () => {
+  const id = "3e7327cbc2c4d1e0f9a8b7c6d5e4f3a2";
+  expect(shortId(id, "run")).toBe("3e7327");
+  expect(shortId(id, "dataset")).toBe("3e7327");
+  expect(shortId(id, "tokeniser")).toBe("3e7327");
+  expect(shortId(id, "countModel")).toBe("3e7327");
+  expect(shortId(id, "knowledge")).toBe("3e7327cb");
+  expect(shortId(id, "agentRun")).toBe("3e7327cb");
+  expect(shortId(id, "thinkingRun")).toBe("3e7327cb");
+  expect(shortId(id, "digest")).toBe("3e7327cbc2c4");
+  expect(shortId(id, "revision")).toBe("3e7327cbc2c4");
+  expect(shortId(id, "machine")).toBe("3e7327cbc2c4");
+  for (const kind of Object.keys(ID_LENGTHS) as (keyof typeof ID_LENGTHS)[]) expect(id.startsWith(shortId(id, kind))).toBe(true);
+});
+
+it("names a run on its own as its picker does", () => {
+  const named = run("3e7327cbc2c4", { dataset_id: "d1", tokeniser_id: "t1" });
+  expect(runLabel(named, names)).toBe("Review hen story · byte-pair tokeniser · 3e7327");
+  expect(runLabel(run("123456789abc", {}), noNames)).toBe("Run 123456");
 });
 
 it("reads both lists once and answers names from them", async () => {

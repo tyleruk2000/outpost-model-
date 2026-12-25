@@ -16,6 +16,7 @@ import { KINDS } from "./kinds";
 import { useContextView } from "./queries";
 import type { ContextPart, ContextView as View, PartKind } from "./types";
 import "./outpostChat.css";
+import { shortId } from "../../components/recordNames";
 
 const n = (value: number | null | undefined) => value == null ? "Unavailable" : formatCount(value);
 /** A share of the window as a percentage with one decimal; a share under 0.1% says so rather than "0%". */
@@ -85,7 +86,7 @@ function WindowBar({ view }: { view: View }) {
   </figure>;
 }
 
-const short = (digest: string | null) => digest ? `${digest.slice(0, 12)}…` : "none";
+const short = (digest: string | null) => digest ? `${shortId(digest, "digest")}…` : "none";
 
 /** Whether the lab counted with the model file the recording names. Only then is the count a check of Ollama's. */
 function ModelIdentity({ view }: { view: View }) {
@@ -156,7 +157,7 @@ function Truncation({ view }: { view: View }) {
         to chosen documents) and the passage text its <code>answers.contextChars</code> setting allows (6,000 characters by default; the first passage
         is kept even when it alone is longer). It can also leave older messages of a long conversation out. Anything it left out never reached the
         recorder, so it cannot be shown here. The saved Outpost answer reports how many earlier messages it omitted. (Read from Outpost’s
-        <code> apps/server/src/modules/chat/run.ts</code> at commit {OUTPOST_LIMITS_READ_AT.slice(0, 12)}; a later Outpost may differ.)</li>
+        <code> apps/server/src/modules/chat/run.ts</code> at commit {shortId(OUTPOST_LIMITS_READ_AT, "revision")}; a later Outpost may differ.)</li>
       <li>{view.stop_reason === "length"
         ? <>Ollama stopped the reply at the reply limit (<code>done_reason: length</code>): the answer may be cut short.</>
         : <>Ollama’s reported stop reason: {view.stop_reason ?? "unavailable"}.</>}</li>
@@ -207,7 +208,7 @@ export function ContextPanel({ view }: { view: View }) {
       why={<>The window is shared: every token of instructions, tools and passages is room the question and the reply cannot use, and it is work the model does before its first word.</>}
       notice={used != null && window ? <>{segments(view).sort((a, b) => b.tokens - a.tokens)[0]?.label ?? "No part"} is the largest part here.
         The question itself is a small share of what the model reads.</> : undefined}
-      source={<>The recorded request ({formatCount(view.request_bytes)} bytes, SHA-256 {view.request_sha256.slice(0, 12)}…) and the model files in the local
+      source={<>The recorded request ({formatCount(view.request_bytes)} bytes, SHA-256 {shortId(view.request_sha256, "digest")}…) and the model files in the local
         Ollama folder. Ollama’s count is from its final streamed message for this exchange.</>}
       limits={<>The lab cannot see inside Ollama: the text it rebuilds is checked by its token total, not compared character by character. Attention,
         activations and whether Ollama reused cached work are not in this evidence. A passage being in the context does not show the model used it.</>} />

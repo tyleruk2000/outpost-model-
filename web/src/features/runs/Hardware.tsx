@@ -18,7 +18,7 @@ import { LineChart, type ChartMarker } from "../../components/LineChart";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
-import { formatDuration } from "../train/estimateHelpers";
+import { roughDuration } from "../train/estimateHelpers";
 import { summariseSoFar, trainingDeviceName, useRunHardware } from "./hardwareHelpers";
 import { isActive } from "./queries";
 
@@ -76,7 +76,7 @@ function lastOf<T>(rows: RunHardwareRow[], read: (row: RunHardwareRow) => T | nu
 /** How long the run took, as the hardware summary recorded it, pauses included. */
 export function sessionTime(summary: HardwareSummary): string {
   const seconds = summary.duration_s;
-  if (!summary.duration_incomplete) return formatDuration(seconds);
+  if (!summary.duration_incomplete) return roughDuration(seconds);
   if (seconds <= 0) return "Time unavailable";
   const subsecond = seconds < 1;
   const value = Math.floor(subsecond ? seconds * 1000 : seconds);

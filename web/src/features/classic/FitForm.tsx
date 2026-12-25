@@ -9,6 +9,7 @@ import { savedSteps } from "../explore/state";
 import { modelQuery, type Evidence, type Model } from "../ngram/api";
 import { useClassicJob, type FitResult, type Limits } from "./api";
 import { JobStatus } from "./JobStatus";
+import { shortId } from "../../components/recordNames";
 
 /** Why a GPT run cannot be scored beside this count model, or undefined when it can. */
 export function referenceProblem(run: RunInfo, model: Model): string | undefined {
@@ -58,7 +59,7 @@ export function FitForm({ limits, job }: { limits: Limits; job: ReturnType<typeo
     <fieldset disabled={job.busy} className="classic-fields">
       <legend>Inputs</legend>
       <Explained id="classic.fit.model">{control => <label>Saved count model<select {...control} value={model!.id} onChange={e => { setModelId(e.target.value); setRunId(""); }}>
-        {models.map(m => <option key={m.id} value={m.id}>{m.dataset_name} · {m.order === 2 ? "bigram" : "trigram"} · {m.tokeniser_type} tokeniser · {m.id.slice(0, 8)}</option>)}
+        {models.map(m => <option key={m.id} value={m.id}>{m.dataset_name} · {m.order === 2 ? "bigram" : "trigram"} · {m.tokeniser_type} tokeniser · {shortId(m.id, "countModel")}</option>)}
       </select></label>}</Explained>
       {runs.isError ? <ErrorState error={runs.error} retry={() => void runs.refetch()} /> : runs.isPending ? <Loading label="Loading GPT runs" /> : <>
         <Explained id="classic.fit.reference">{control => <label>GPT to compare<select {...control} value={run?.id ?? ""} onChange={e => { setRunId(e.target.value); setStep(undefined); }}>

@@ -32,7 +32,7 @@ test.describe("Map, Patterns tab", () => {
       // The suite shares one data folder, so a spec that ran before (courses.spec.ts, for one)
       // may have saved a GPT run. Either answer is checked against the real runs route.
       const nothing = card.getByRole("heading", { name: "Nothing saved yet" });
-      const latest = card.getByRole("link", { name: /^Open run [0-9a-f]{12}$/ });
+      const latest = card.getByRole("link", { name: /^Open run [0-9a-f]{6}$/ });
       await expect(nothing.or(latest)).toBeVisible();
       const runs = await (await page.request.get("/api/runs?read_only=true")).json() as { id: string; kind: string }[];
       const gpt = runs.filter(run => run.kind === "gpt").map(run => `/runs/${run.id}`);

@@ -12,6 +12,7 @@ import { StageExample } from "./StageExample";
 import { microscopeSearch, type StageId } from "./paths";
 import "../follow/follow.css";
 import { partNumber, positionRange } from "../../components/partNumbers";
+import { shortId } from "../../components/recordNames";
 
 export function SavedModelLesson({manifest:m,comparison,mode,stage,prompt}: {manifest:ModelManifest;comparison?:ModelManifest;
   mode:ReadingMode;stage:StageId;prompt?:PromptObservation}) {
@@ -50,7 +51,7 @@ export function SavedModelLesson({manifest:m,comparison,mode,stage,prompt}: {man
         source={`Saved step ${m.step}, revision ${m.revision}`} limits="The configuration gives shapes and connections. Reading a shape does not supply a measured value at a token position."/>
       <ArchitectureEvidence manifest={m} technical={false} inputIds={input?.ids}/></>}
     {mode==="Inspect" && <><h2>Which save this is</h2>
-      <p>Saved step {m.step} of run <code>{m.run_id.slice(0, 6)}</code>, with a vocabulary of {arch.vocab_size} IDs.
+      <p>Saved step {m.step} of run <code>{shortId(m.run_id, "run")}</code>, with a vocabulary of {arch.vocab_size} IDs.
         {comparison && ` Compared with saved step ${comparison.step}.`}</p>
       <details><summary>Exact saved identity</summary>
         <p>Run <code>{m.run_id}</code>, saved step {m.step}, {m.format} revision <code>{m.revision}</code>.

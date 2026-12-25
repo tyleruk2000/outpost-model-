@@ -20,6 +20,7 @@ import { StepSelect } from "./ScratchControls";
 import { fullStep, settledEncoder } from "./scratchState";
 import "./corpus.css";
 import "./scratch.css";
+import { shortId } from "../../components/recordNames";
 
 export function EncoderInspect() { return <ScratchScreen mode="inspect" />; }
 export function EncoderEvaluate() { return <ScratchScreen mode="evaluate" />; }
@@ -62,7 +63,7 @@ function ScratchScreen({ mode }: { mode: "inspect" | "evaluate" }) {
           {(requested && (!run || !isEncoderRun(run))) && <option value={requested} disabled>Requested run · {requested}</option>}
           {encoders.map(item => <option key={item.id} value={item.id}>
             {item.kind === "minilm" ? "MiniLM · " + (miniLMInput(item)?.corpus_label ?? "Saved model")
-              : inputEvidence(item)?.corpus_label ?? "Embedding model from scratch"} · {item.id.slice(0, 8)} · {item.status}
+              : inputEvidence(item)?.corpus_label ?? "Embedding model from scratch"} · {shortId(item.id, "run")} · {item.status}
           </option>)}
         </select>
       </label>}</Explained>}

@@ -15,6 +15,7 @@ import { connect, includedLoading, LISTED, overviewKey, overviewQuery, readJob, 
 import { guideHref } from "../guides/guideSlugs";
 import { ArmColumn, armTitle, TemplateLines, verdictTitle } from "./Evidence";
 import "./thinking.css";
+import { shortId } from "../../components/recordNames";
 
 export const thinkingGuide = guideHref("docs/concepts/thinking-models.md");
 
@@ -250,7 +251,7 @@ function TemplateView({ model, connected, overview, prompts }: { model: Installe
       : !model ? <Empty title="No model chosen" hint="Choose an installed model to see its template." />
         : !model.template_lines ? <Empty title="No template returned" hint="Ollama returned no template for this model, or one larger than the lab keeps (16 KiB)." />
           : <>
-            <p className="section__note">{model.model} · template sha256 <code>{model.template_sha256?.slice(0, 12)}</code> ·
+            <p className="section__note">{model.model} · template sha256 <code>{model.template_sha256 && shortId(model.template_sha256, "digest")}</code> ·
               {model.thinking ? " lists the thinking capability" : " does not list the thinking capability"}. Marked lines decide thinking.</p>
             <TemplateLines lines={model.template_lines} marks={overview.marks} />
             {!model.renders && <p className="note">The lab writes out the prompt only for the template it checked. This one is shown with its
@@ -304,7 +305,7 @@ function SavedRuns({ runs, total, questions, onShow, onQuestion, onOlder, loadin
             <td>{item.first_answer_ms == null ? "No answer piece" : ms(item.first_answer_ms)}</td>
             <td>{ms(item.wall_ms)}{includedLoading(item.load_duration, item.wall_ms) && " (included loading the model)"}</td>
             <td><button type="button" className="button button--small" data-no-explain="view"
-              aria-label={`Show run ${item.id.slice(0, 8)} in the comparison`}
+              aria-label={`Show run ${shortId(item.id, "thinkingRun")} in the comparison`}
               onClick={() => { onQuestion(item.question_id); onShow(item); }}>Show</button></td>
           </tr>)}</tbody>
         </table>

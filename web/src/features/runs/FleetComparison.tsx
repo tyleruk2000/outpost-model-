@@ -42,6 +42,7 @@ import {
 import { formatSetting, LossChart, SampleSet, Section, useRunLosses } from "./compareParts";
 import { formatLoss } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";
+import { shortId } from "../../components/recordNames";
 
 const speeds = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 const threeFigures = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 3 });
@@ -390,7 +391,7 @@ function EntryError({ error, entries }: { error: unknown; entries: CompareEntry[
     const name = machines.data?.find((machine) => machine.machine === entry.machine)?.name;
     return <Empty
       title="No copy of that run here"
-      hint={`This lab keeps no copy of run ${entry.run} from ${name ? `the machine ${name}` : `machine ${entry.machine.slice(0, 12)}`}: the copy was forgotten here, or the run was never sent from this lab. The run itself, if it still exists, stays on that machine.`}
+      hint={`This lab keeps no copy of run ${entry.run} from ${name ? `the machine ${name}` : `machine ${shortId(entry.machine, "machine")}`}: the copy was forgotten here, or the run was never sent from this lab. The run itself, if it still exists, stays on that machine.`}
       action={<Link className="button button--primary" to="/runs">Choose runs</Link>}
     />;
   }

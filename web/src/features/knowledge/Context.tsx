@@ -10,8 +10,9 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { knowledge } from "./api";
 import { ModelPicker } from "./ModelPicker";
 import { PromptEvidence } from "./PromptEvidence";
-import { Developer, modelTitle, passagesDidNotFit, samplingTopKDefault, short } from "./Teaching";
+import { Developer, modelTitle, passagesDidNotFit, samplingTopKDefault } from "./Teaching";
 import type { Generation, JobStatus, Level, Mode, Model, PromptPreview, PromptRequest, SearchReceipt, Snapshot, WindowPolicy } from "./types";
+import { shortId } from "../../components/recordNames";
 
 const defaults = { output: "", temperature: "0", topK: "", seed: "0", context: "4096" };
 type Props = { search?: SearchReceipt | undefined; snapshot?: Snapshot | undefined; current: boolean; level: Level;
@@ -117,7 +118,7 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
           setPrivateModel(point.private ?? false); setCapacity(point.architecture.block_size);
           useModel({ kind: "native", run_id: point.run_id, step: point.step, expected_revision: point.revision });
         }} />
-        {model?.kind === "native" && <p role="status">Pinned {modelTitle(model)} · Revision <code>{short(model.expected_revision)}</code>
+        {model?.kind === "native" && <p role="status">Pinned {modelTitle(model)} · Revision <code>{shortId(model.expected_revision, "revision")}</code>
           {capacity && ` · ${capacity} context tokens`}</p>}
         {model?.kind === "native" && capacity && <ContextWindowNote capacity={capacity} />}
       </> : <>
@@ -141,7 +142,7 @@ export function Context({ search, snapshot, current, level, chosen, inspected, o
                 const item = connection.models.find(entry => entry.model === event.target.value);
                 useModel(item ? { kind: "ollama", model: item.model, digest: item.digest } : null);
               }}><option value="">Choose an installed model</option>
-              {connection.models.map(item => <option key={item.model} value={item.model}>{item.model} · {short(item.digest)}</option>)}
+              {connection.models.map(item => <option key={item.model} value={item.model}>{item.model} · {shortId(item.digest, "digest")}</option>)}
             </select></label>}
           </Explained>}
           {selected && <p className="section__note">{selected.architecture ?? "Architecture unavailable"} · {selected.context_length == null ?

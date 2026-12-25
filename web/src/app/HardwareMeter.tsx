@@ -14,9 +14,8 @@ import { api } from "../api/client";
 import { useLiveEvents } from "../api/events";
 import { activeRun, readOnlyRunsQuery, runsQuery } from "../api/queries";
 import type { LabEvent, LiveHardware, RunInfo } from "../api/types";
-import { formatBytes } from "../components/format";
+import { formatBytes, formatNumber } from "../components/format";
 
-const percents = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
 /** Query keys start with the feature name: this one is the machine's hardware now. */
 export const liveHardwareKey = ["hardware", "live"] as const;
@@ -55,7 +54,7 @@ function Gauge({ label, value, fraction, title }: { label: string; value: string
 /** The meter's reading in one sentence, for screen readers and the tooltip. */
 export function describeReading(reading: LiveHardware): string {
   const parts: string[] = [];
-  if (reading.cpu_percent !== null) parts.push(`${percents.format(reading.cpu_percent)}% of the processor`);
+  if (reading.cpu_percent !== null) parts.push(`${formatNumber(reading.cpu_percent)}% of the processor`);
   if (reading.rss_bytes !== null) {
     const of = reading.system_total_bytes ? ` of ${formatBytes(reading.system_total_bytes)}` : "";
     parts.push(`${formatBytes(reading.rss_bytes)} of memory${of}`);
@@ -98,7 +97,7 @@ function Reading() {
     <>
       <span className="visually-hidden">{sentence}</span>
       {now.cpu_percent !== null ? (
-        <Gauge label="CPU" value={`${percents.format(now.cpu_percent)}%`} fraction={now.cpu_percent / 100} title="The lab's share of the whole processor" />
+        <Gauge label="CPU" value={`${formatNumber(now.cpu_percent)}%`} fraction={now.cpu_percent / 100} title="The lab's share of the whole processor" />
       ) : null}
       {now.rss_bytes !== null ? (
         <Gauge

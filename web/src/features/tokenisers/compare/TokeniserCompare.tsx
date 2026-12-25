@@ -8,7 +8,7 @@ import { formatCount } from "../../../components/format";
 import { Page } from "../../../components/Page";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { guideHref } from "../../guides/guideSlugs";
-import { tokeniserName, useRecordNames } from "../../../components/recordNames";
+import { tokeniserName, useRecordNames, shortId } from "../../../components/recordNames";
 import { tokenisersQuery } from "../queries";
 import { CompareResults } from "./CompareResults";
 import { compareTokenisers, MAX_CODE_POINTS, MAX_UTF8_BYTES, type Comparison } from "./compareApi";
@@ -91,7 +91,7 @@ function ComparisonForm({ options, first }: { options: TokeniserInfo[]; first: s
     {selected[arm] && !options.some(option => option.id === selected[arm]) &&
       <option value={selected[arm]} disabled>Selected tokeniser unavailable</option>}
     {options.map(option => <option key={option.id} value={option.id}>
-      {tokeniserName(option, names, { size: true })} · {option.id.slice(0, 6)}
+      {tokeniserName(option, names, { size: true })} · {shortId(option.id, "tokeniser")}
     </option>)}
   </>;
 

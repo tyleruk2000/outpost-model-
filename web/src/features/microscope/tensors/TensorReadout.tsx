@@ -6,6 +6,7 @@ import { formatCount } from "../../../components/format";
 import type { Piece } from "../prompt/promptApi";
 import { shortPiece } from "../vocabulary";
 import type { CellValue, Statistics, TensorWindow, WindowArm } from "./tensorApi";
+import { shortId } from "../../../components/recordNames";
 
 export function displayCell(value: CellValue | undefined): string {
   if (value === "nan") return "NaN";
@@ -84,7 +85,7 @@ function WindowHeatmap({ title, result, values, domain, revision, selected, choo
   const colLabels = result.axes.length ? Array.from({ length: columns }, (_, c) => String(column + c)) : undefined;
   return <section className="tensor-card tensor-map" aria-labelledby={id}>
     <h3 id={id}>{title}</h3>
-    {revision && <p className="tensor-map__revision">Revision <code title={revision}>{revision.slice(0, 12)}</code></p>}
+    {revision && <p className="tensor-map__revision">Revision <code title={revision}>{shortId(revision, "revision")}</code></p>}
     <Heatmap label={title} values={matrix} rowLabels={rowLabels} colLabels={colLabels} compact
       scale="diverging" onlyZeroNeutral domain={domain} strongest={0} maxCell={28} selected={selected} drawLabels={rows <= 16 && columns <= 16}
       onHover={setPreview} onSelect={cell => { setPreview(null); choose(cell); }} isNone={(r, c) => typeof values[r * columns + c] !== "number"}

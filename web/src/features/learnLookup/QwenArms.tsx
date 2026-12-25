@@ -18,6 +18,7 @@ import { guideHref } from "../guides/guideSlugs";
 import { overviewKey, qwenRunQuery, readJob, startQwenRun, stopJob,
   type Job, type Overview, type QwenArmId, type QwenRecord, type QwenRow, type QwenSummary, type Verdict } from "./api";
 import { focusIsLost } from "../../components/focusKeeper";
+import { shortId } from "../../components/recordNames";
 
 const MAX_SEED = 999;
 const VERDICT: Record<Verdict, { mark: string; word: string }> = {
@@ -30,7 +31,7 @@ const STAGES: Record<string, string> = {
   learning_again: "Training a fresh adapter on snapshot 2’s notes", asking_after: "Asking against snapshot 2",
   closing: "Removing the adapter and checking the base’s fingerprint", saving: "Saving the record",
 };
-const short = (sha: string) => sha.slice(0, 12);
+const short = (sha: string) => shortId(sha, "digest");
 const ms = (value: number) => value >= 120_000 ? `${Math.floor(value / 60_000)} min ${Math.round((value % 60_000) / 1000)} s`
   : value >= 1000 ? `${(Math.round(value / 100) / 10).toLocaleString("en-GB")} s` : `${formatCount(Math.round(value))} ms`;
 
@@ -136,7 +137,7 @@ function Steps({ overview }: { overview: Overview }) {
       <li>{q.assets === "ready" ? "Done: the bundle is verified in this lab." : <>Bring the bundle in on the <Link to="/train/chat-tuning">chat model
         lesson</Link>: start Model lab with <code>MODELLAB_QWEN3_SOURCE</code> set to the folder holding it and press <em>Use a verified local
         copy</em>, or use that page’s owner-approved <em>Download the training model</em>.
-        {q.assets === "invalid" ? " The copy in this lab did not verify, so bring it in again." : ""} <GlossaryTerm term="Revision">Revision</GlossaryTerm> <code>{short(q.revision)}</code>.</>}</li>
+        {q.assets === "invalid" ? " The copy in this lab did not verify, so bring it in again." : ""} <GlossaryTerm term="Revision">Revision</GlossaryTerm> <code>{shortId(q.revision, "revision")}</code>.</>}</li>
       <li>{q.training_tools === "ready" ? "Done: the chat model lesson’s tools are ready." : <>Make the chat model lesson’s tools ready: its
         setup on the <Link to="/train/chat-tuning">chat model lesson</Link> says which part of the optional examples environment is missing.</>}</li>
       <li>Come back here and press <em>Run the Qwen arms</em>. Nothing is downloaded by this page.</li>

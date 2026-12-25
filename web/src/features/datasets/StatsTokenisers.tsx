@@ -13,12 +13,11 @@ import { formatCount } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TokenStrip } from "../../components/TokenStrip";
+import { shortId } from "../../components/recordNames";
 import { encodeQuery, tokenisersQuery, vocabQuery } from "../tokenisers/queries";
 
 /** How many of the commonest words are cut into pieces: enough to compare, few enough to read. */
 const WORDS_SHOWN = 10;
-
-const shortId = (id: string) => id.slice(0, 6);
 
 /** Enough of a character vocabulary to see what it holds; prose rarely needs more. */
 const CHARACTERS_SHOWN = 200;
@@ -42,7 +41,7 @@ function CharacterVocabulary({ stats, tokeniser }: { stats: DatasetStats; tokeni
     <p className="counts-to-tokeniser__sum">
       <span><span className="num">{formatCount(counted)}</span> distinct characters</span>
       <span aria-hidden="true">→</span>
-      <span><span className="num">{formatCount(tokeniser.vocab_size)}</span> ids in character tokeniser <Link to={`/tokenisers/${encodeURIComponent(tokeniser.id)}`}>{shortId(tokeniser.id)}</Link></span>
+      <span><span className="num">{formatCount(tokeniser.vocab_size)}</span> ids in character tokeniser <Link to={`/tokenisers/${encodeURIComponent(tokeniser.id)}`}>{shortId(tokeniser.id, "tokeniser")}</Link></span>
     </p>
     <p className="section__note">
       A character tokeniser gives each distinct character of the training text one id, and keeps one more
@@ -68,11 +67,11 @@ function WordPieces({ stats, tokeniser }: { stats: DatasetStats; tokeniser: Toke
   const failed = encodings.find(query => query.isError);
   const done = encodings.every(query => query.data);
   const single = encodings.filter(query => query.data?.tokens.length === 1).length;
-  const label = `The commonest words cut by byte-pair tokeniser ${shortId(tokeniser.id)}`;
+  const label = `The commonest words cut by byte-pair tokeniser ${shortId(tokeniser.id, "tokeniser")}`;
   return <div className="counts-to-tokeniser__part">
     <h4>Words</h4>
     <p className="section__note">
-      Byte-pair tokeniser <Link to={`/tokenisers/${encodeURIComponent(tokeniser.id)}`}>{shortId(tokeniser.id)}</Link>{" "}
+      Byte-pair tokeniser <Link to={`/tokenisers/${encodeURIComponent(tokeniser.id)}`}>{shortId(tokeniser.id, "tokeniser")}</Link>{" "}
       has {formatCount(tokeniser.vocab_size)} ids. It was trained on this dataset: again and again, it joined the pair of
       neighbouring tokens seen most often in the training text it read. Below, each of the {formatCount(words.length)} commonest
       words above is cut by it as it appears after a space, in lower case, so its first token starts with a space.

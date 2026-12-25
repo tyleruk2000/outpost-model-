@@ -10,6 +10,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { duration, figure, percent, sigmoid, treePath, visible, type FitResult, type Held, type HeldRow } from "./api";
 import { question, TreeDrawing, TreeOutline } from "./TreeDiagram";
 import { formatCount } from "../../components/format";
+import { shortId } from "../../components/recordNames";
 
 const yesNo = (target: number) => target ? "yes" : "no";
 const loss = (yes: number, target: number) => -Math.log(target ? yes : 1 - yes);
@@ -43,7 +44,7 @@ function TableSection({ data }: { data: FitResult }) {
       <div><dt>Held-back rows</dt><dd>{t.held_rows}</dd></div>
       <div><dt>Vocabulary entries that start a word</dt><dd>{data.word_start_ids} of {data.vocab_size}</dd></div>
     </dl>
-    <p>Source: {data.dataset_name ?? data.dataset_id}, {data.tokeniser_type} tokeniser, the IDs of count model <Link to={`/ngram/${data.model_id}`}>{data.model_id.slice(0, 8)}</Link>, rechecked against their fingerprints just now. {t.train_capped ? `The training split has ${formatCount(t.train_tokens)} tokens; the table uses its first ${formatCount(t.max_train_rows)} positions so a fit stays quick on one CPU thread.` : `Every position of the ${formatCount(t.train_tokens)}-token training split is a row.`} The held-back rows are positions 1 to {t.held_rows} of the validation split: the same positions Score N-gram uses.</p>
+    <p>Source: {data.dataset_name ?? data.dataset_id}, {data.tokeniser_type} tokeniser, the IDs of count model <Link to={`/ngram/${data.model_id}`}>{shortId(data.model_id, "countModel")}</Link>, rechecked against their fingerprints just now. {t.train_capped ? `The training split has ${formatCount(t.train_tokens)} tokens; the table uses its first ${formatCount(t.max_train_rows)} positions so a fit stays quick on one CPU thread.` : `Every position of the ${formatCount(t.train_tokens)}-token training split is a row.`} The held-back rows are positions 1 to {t.held_rows} of the validation split: the same positions Score N-gram uses.</p>
     <TableScroll label="The first 20 training rows"><table className="data-table classic-preview">
       <caption>The first {t.preview.length} training rows, with the text they came from (␣ is a space, ↵ a new line)</caption>
       <thead><tr><th scope="col">Position</th><th scope="col">Token before that</th><th scope="col">Previous token</th>

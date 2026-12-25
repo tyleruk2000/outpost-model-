@@ -7,6 +7,7 @@
 import { useId } from "react";
 import { Link } from "react-router";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
+import { shortId } from "../../components/recordNames";
 
 /** The flow the Knowledge-base lab follows, as plain steps (an outline, not data). */
 const FLOW = ["Your question", "Search your documents", "Passages and question", "The model's answer"];
@@ -36,7 +37,7 @@ export function RetrievalNextStep({ runId, kind }: { runId: string; kind: string
         {kind === "gpt" ? (
           <span>
             {" "}
-            To ask the model you are chatting with, choose the run listed with <code>{runId.slice(0, 8)}</code> under Answer model run.
+            To ask the model you are chatting with, choose the run listed with <code>{shortId(runId, "run")}</code> under Answer model run.
           </span>
         ) : null}
       </p>

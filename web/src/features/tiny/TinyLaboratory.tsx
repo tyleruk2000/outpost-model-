@@ -101,7 +101,7 @@ function NewModel({opened}: {opened: (id: string) => void}) {
         </select></label>}</Explained>}
         {datasetId && <Explained id="tiny.new.matching_tokeniser">{control => <label>Matching tokeniser <select {...control} value={tokeniserId} disabled={action.pending} onChange={e => setTokeniser(e.target.value)}>
           <option value="">Choose a ready tokeniser</option>
-          {match.map(t => <option value={t.id} key={t.id}>{typeLabel(t.type)} · {t.vocab_size} entries · {shortId(t.id)}</option>)}
+          {match.map(t => <option value={t.id} key={t.id}>{typeLabel(t.type)} · {t.vocab_size} entries · {shortId(t.id, "tokeniser")}</option>)}
         </select></label>}</Explained>}
         <Explained id="tiny.new.horizon">{control => <label>Planned updates <input {...control} type="number" value={horizon} min={1} max={128} step={1} required onChange={e => setHorizon(e.target.value)} disabled={action.pending}/></label>}</Explained>
       </div>
@@ -340,7 +340,7 @@ function lessonRunName(run: Run): string {
     run.dataset,
     run.tokeniser_type ? `${typeLabel(run.tokeniser_type).toLowerCase()} tokeniser` : null,
     run.step < 0 ? `nothing saved yet of ${run.horizon} updates` : `saved to update ${run.step} of ${run.horizon}`,
-    shortId(run.id),
+    shortId(run.id, "run"),
   ].filter(Boolean).join(" · ");
 }
 
@@ -399,7 +399,7 @@ export default function TinyLaboratory() {
     <div className="tiny-fields"><Explained id="tiny.lab.depth">{control => <label>Explanation depth <select {...control} value={depth} onChange={e => setDepth(e.target.value as Depth)}>
       <option>Beginner</option><option>Technical</option><option>Developer</option></select></label>}</Explained>
       <Explained id="tiny.lab.run">{control => <label>Lesson run <select {...control} value={id} onChange={e => open(e.target.value)}><option value="">New tiny model</option>
-        {id && !list.data?.runs.some(r => r.id === id) && <option value={id}>Run {shortId(id)}</option>}
+        {id && !list.data?.runs.some(r => r.id === id) && <option value={id}>Run {shortId(id, "run")}</option>}
         {list.data?.runs.map(r => <option key={r.id} value={r.id}>{lessonRunName(r)}</option>)}</select></label>}</Explained></div>
     {list.isPending && <Loading label="Loading saved tiny models"/>}
     {list.error && <ErrorState error={list.error} retry={() => void list.refetch()}/>}

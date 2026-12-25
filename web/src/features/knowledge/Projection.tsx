@@ -1,4 +1,5 @@
 import { Explained } from "../../components/ControlHelp";
+import { formatPercent } from "../../components/format";
 import { VisualReading } from "../../components/VisualReading";
 import { useRef, useState } from "react";
 import { number, short, Table } from "./Teaching";
@@ -28,7 +29,7 @@ function rotate({ x, y, z = 0 }: Point, azimuth: number, elevation: number): Poi
 }
 
 const spatialPoint = (values: number[]): Point => ({ x: values[0]!, y: values[1]!, z: values[2]! });
-const pct = (value: number | null) => value == null ? "unavailable" : value.toLocaleString("en-GB", { style: "percent", maximumFractionDigits: 2 });
+const pct = (value: number | null) => value == null ? "unavailable" : formatPercent(value, { digits: 2 });
 
 export function Projection({ projection, space, candidates, inspected, chosen, level, onInspect }: Props) {
   const [page, setPage] = useState(0);

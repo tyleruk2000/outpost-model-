@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Explained } from "../../components/ControlHelp";
+import { formatBytes } from "../../components/format";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { api } from "../../api/client";
@@ -174,8 +175,8 @@ function DevelopmentRanks({ corpus, revision, collection, index, recorded }: {
         <td className="data-table__num">{measured.resources.p95_ms.toFixed(1)} ms</td>
         <td className="data-table__num">{measured.resources.cold_original_ms.map(value => value.toFixed(1)).join(", ")} ms</td>
         <td className="data-table__num">{measured.resources.warm_observations}</td><td className="data-table__num">{(measured.resources.build_ms / 1000).toFixed(2)} s</td>
-        <td className="data-table__num">{(measured.resources.model_bytes / 1e6).toFixed(2)} MB</td>
-        <td className="data-table__num">{(measured.resources.index_bytes / 1e6).toFixed(2)} MB</td>
+        <td className="data-table__num">{formatBytes(measured.resources.model_bytes, { unit: "MB", digits: 2 })}</td>
+        <td className="data-table__num">{formatBytes(measured.resources.index_bytes, { unit: "MB", digits: 2 })}</td>
       </tr>)}</tbody>
     </table></TableScroll></details>}
     {!!collection.comparisons.length && <TableScroll label="Paired changes in known-gain nDCG at 5"><table>

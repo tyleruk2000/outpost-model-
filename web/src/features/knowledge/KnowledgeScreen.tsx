@@ -18,6 +18,7 @@ import { guide, modelTitle, RetrievalTitle, stages, Teaching, type Stage } from 
 import type { Collection, Comparison, JobStatus, Level, Model, SearchReceipt } from "./types";
 import { useWork, WorkPage, WorkStatus } from "./Work";
 import "./knowledge.css";
+import { shortId } from "../../components/recordNames";
 
 export function KnowledgeScreen() {
   return <Page title="Knowledge-base lab" lede="Answer a question using your documents. Retrieval-augmented generation (RAG) finds relevant passages and includes them in the model’s input. See what changes when the same model gets those passages."
@@ -206,7 +207,7 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
       <div><dt>Search</dt><dd>{setup.retrieval ? <RetrievalTitle kind={setup.retrieval.kind} /> : "Choose or pin a method"}</dd></div>
       <div><dt>Answer model</dt><dd>{model ? modelTitle(model) : "Choose a model"}</dd></div>
     </dl>
-    {handoff && <p className="note">Opened from Embeddings with encoder run {handoff.run_id.slice(0, 8)} at saved step {handoff.step} chosen under Find passages.
+    {handoff && <p className="note">Opened from Embeddings with encoder run {shortId(handoff.run_id, "run")} at saved step {handoff.step} chosen under Find passages.
       {" "}{snapshot.data ? "Pin the encoder there." : "Prepare a document snapshot first, then pin the encoder there."}</p>}
     {deleted && <DeletedLine words={deleted} />}
     <Teaching stage={stage} level={level} onLevel={selectLevel} />

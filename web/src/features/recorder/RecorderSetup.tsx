@@ -6,6 +6,7 @@ import { GuideDiagram } from "../guides/GuideDiagram";
 import { DataText, Facts, stateLabel } from "./Display";
 import { root } from "./queries";
 import type { Isolation, RecorderStatus, SubmitAction } from "./types";
+import { shortId } from "../../components/recordNames";
 import "../guides/guides.css";
 
 const diagram = `flowchart TD
@@ -79,7 +80,7 @@ export function RecorderSetup({ status, busy, submit }: { status: RecorderStatus
           ? <progress aria-label="Current model file" max={reading.total} value={reading.completed} />
           : <progress aria-label="Model preparation in progress" />}
         {reading?.digest && reading.completed !== null && reading.total !== null && <p>
-          Current model file <code>{reading.digest.slice(7, 19)}</code> · {reading.completed.toLocaleString("en-GB")} of {reading.total.toLocaleString("en-GB")} bytes. The bar measures this file only.
+          Current model file <code>{shortId(reading.digest.slice(7), "digest")}</code> · {reading.completed.toLocaleString("en-GB")} of {reading.total.toLocaleString("en-GB")} bytes. The bar measures this file only.
         </p>}
       </div>}
       {download?.state === "cancelled" && <p>The download was cancelled. Retry can reuse the files already received.</p>}

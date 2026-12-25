@@ -7,6 +7,7 @@ import { guideHref } from '../guides/guideSlugs';
 import type { ExamplesInfo } from './qwenTypes';
 import { type ComparisonCase, type ComparisonInfo, type ComparisonRow, qwenExamplesApi } from './qwenExamplesApi';
 import { waitForPoll } from './gpt2Api';
+import { shortId } from "../../components/recordNames";
 
 const glossary = (slug: string, text: string) => <Link to={guideHref('docs/glossary.md', slug)}>{text}</Link>;
 const STATES: Record<string, string> = {
@@ -16,7 +17,7 @@ const STATES: Record<string, string> = {
   completed: 'Saved.',
 };
 const FINISH: Record<string, string> = { end_of_turn: 'ended its turn', end_of_text: 'ended the text', max_new_tokens: 'reached 64 new tokens' };
-const short = (sha: string) => `${sha.slice(0, 12)}…`;
+const short = (sha: string) => `${shortId(sha, "digest")}…`;
 
 /**
  * Step 6 of the own-examples screen: the base alone and the base with this run's last save

@@ -50,6 +50,64 @@ export function formatReading(value: number): string {
   return readings.format(value);
 }
 
+/**
+ * How many digits a number keeps: at most `digits` decimal places (and at least
+ * `minDigits`), or, with `significant`, that many significant figures. Each screen names
+ * its own, so the digits a lesson depends on stay as they were measured.
+ */
+export interface Digits {
+  digits?: number;
+  minDigits?: number;
+  significant?: number;
+}
+
+const numberFormats = new Map<string, Intl.NumberFormat>();
+
+function numberFormat(style: "decimal" | "percent", { digits, minDigits, significant }: Digits): Intl.NumberFormat {
+  const key = `${style}|${digits}|${minDigits}|${significant}`;
+  let format = numberFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat("en-GB", significant === undefined
+      ? { style, maximumFractionDigits: digits ?? minDigits ?? 0, minimumFractionDigits: minDigits ?? 0 }
+      : { style, maximumSignificantDigits: significant });
+    numberFormats.set(key, format);
+  }
+  return format;
+}
+
+/**
+ * A number with thousands separators and the digits asked for: `formatNumber(1234.567,
+ * { digits: 2 })` is "1,234.57", `{ digits: 3, minDigits: 3 }` writes 0.5 as "0.500",
+ * `{ significant: 3 }` writes 0.012345 as "0.0123". With no digits named, a whole number.
+ */
+export function formatNumber(value: number, digits: Digits = {}): string {
+  return numberFormat("decimal", digits).format(value);
+}
+
+/**
+ * A share (0.125 is an eighth) as a percentage, with the digits asked for:
+ * `formatPercent(0.12345, { digits: 2 })` is "12.35%", `{ significant: 3 }` "12.3%".
+ * With no digits named, a whole percentage.
+ */
+export function formatPercent(share: number, digits: Digits = {}): string {
+  return numberFormat("percent", digits).format(share);
+}
+
+/**
+ * A measured duration, recorded in `unit`, written in milliseconds under a second and in
+ * seconds from a second, to at most `digits` decimal places (3 unless named):
+ * `formatDuration(250, "ms")` is "250 ms", `formatDuration(1234.5, "ms")` "1.235 s". With
+ * `as`, always in that unit: `formatDuration(5_000_000_000, "ns", { as: "ms", digits: 0 })`
+ * is "5,000 ms", as Ollama's nanosecond timings are shown beside its own field names.
+ */
+export function formatDuration(value: number, unit: "ns" | "ms" | "s", { digits = 3, as }: { digits?: number; as?: "ms" | "s" } = {}): string {
+  const ms = unit === "ms" ? value : unit === "s" ? value * 1000 : value / 1e6;
+  const seconds = as ? as === "s" : ms >= 1000;
+  // Each value is divided once from the unit it was recorded in, so no digit is lost on the way.
+  const shown = seconds ? (unit === "s" ? value : unit === "ms" ? value / 1000 : value / 1e9) : ms;
+  return `${formatNumber(shown, { digits })} ${seconds ? "s" : "ms"}`;
+}
+
 /** A ratio to two decimal places: 3.25. */
 export function formatRatio(value: number): string {
   return ratios.format(value);
@@ -93,8 +151,13 @@ const wholeSizes = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
  *
  * The unit is chosen by the value as it will be written, so 999,999 bytes, which
  * rounds to 1,000 kB, is written "1.0 MB".
+ *
+ * With `unit`, always in that unit with exactly `digits` decimal places, for a table
+ * whose rows are compared digit by digit: `formatBytes(4_683_000_000, { unit: "GB",
+ * digits: 2 })` is "4.68 GB".
  */
-export function formatBytes(bytes: number): string {
+export function formatBytes(bytes: number, { unit, digits = 1 }: { unit?: "GB" | "MB"; digits?: number } = {}): string {
+  if (unit) return `${formatNumber(bytes / (unit === "GB" ? 1e9 : 1e6), { digits, minDigits: digits })} ${unit}`;
   const scaled = (divisor: number) => (bytes / divisor >= 10 ? Math.round(bytes / divisor) : Math.round((bytes / divisor) * 10) / 10);
   if (bytes >= 1e9) return `${sizes.format(bytes / 1e9)} GB`;
   if (scaled(1e6) >= 10) return `${wholeSizes.format(bytes / 1e6)} MB`;

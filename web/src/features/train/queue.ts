@@ -5,6 +5,7 @@
  */
 
 import type { RunInfo } from "../../api/types";
+import { shortId as shortIdOf } from "../../components/recordNames";
 
 export interface QueuePlace {
   /** The run training now (or paused part-way), if any. */
@@ -31,5 +32,5 @@ export function ordinal(place: number): string {
 
 /** A run's id as the screens shorten it: its first six characters. */
 export function shortId(run: RunInfo): string {
-  return run.id.slice(0, 6);
+  return shortIdOf(run.id, "run");
 }

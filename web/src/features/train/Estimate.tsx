@@ -10,7 +10,7 @@ import { ApiError } from "../../api/client";
 import type { Device, KindEstimate } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { guideHref } from "../guides/guideSlugs";
-import { estimateTrainingSeconds, formatDuration, type TrainingShape } from "./estimateHelpers";
+import { estimateTrainingSeconds, roughDuration, type TrainingShape } from "./estimateHelpers";
 import { DiskEstimateLine, MemoryEstimate } from "./MemoryEstimate";
 
 export interface EstimateProps {
@@ -73,7 +73,7 @@ export function Estimate({ shape, vocabSize, estimate, error, device, autoNote =
         </p>
         {device ? (
           <p className="estimate__line">
-            Training takes <strong>{formatDuration(estimateTrainingSeconds(shape, estimate.parameters, device))}</strong> on the {device}, as a rough
+            Training takes <strong>{roughDuration(estimateTrainingSeconds(shape, estimate.parameters, device))}</strong> on the {device}, as a rough
             guess from the model's size. The run shows its real speed in tokens per second.
           </p>
         ) : null}
