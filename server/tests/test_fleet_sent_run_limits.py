@@ -1,13 +1,14 @@
 """How large a run a machine takes from a control lab, and how many sent runs it keeps
 (`fleet/run_limits.py`; lab-cuo, the fleet security review's findings on sent runs).
 
-A run larger than the limits, or whose estimated arrays pass a quarter of the memory the
-machine reports, is refused with `fleet_run_too_large` before it is queued; every sent
+A run larger than the limits, or whose estimated peak memory while training passes half
+the memory the machine reports, is refused with `fleet_run_too_large` before it is queued; every sent
 run the machine still holds takes a place, stopped or not, and only the machine's person
 deleting it frees one. The labs and signed requests are those of
 `test_fleet_peer_runs.py`.
 """
 
+import math
 import threading
 
 import pytest
@@ -16,6 +17,7 @@ from fleet_signing import CONTROLLER
 from shared_deletion import delete_item
 from test_fleet_peer_runs import OTHER, SETTLED, SHORT, _code, _rid, fleet_env, machine  # noqa: F401
 from conftest import TINY_RUN_CONFIG
+from prerequisites import needs_memory_measurement
 from test_runs_api import wait_for_status
 from modellab.errors import LabError
 from modellab.fleet import received, run_limits
@@ -44,12 +46,12 @@ def test_a_run_past_a_size_limit_is_refused_before_it_queues(machine, over, word
     assert again.json() == response.json()
 
 
-def test_a_run_whose_estimate_passes_a_quarter_of_the_memory_is_refused(machine, monkeypatch):
-    monkeypatch.setattr(run_limits, "reported_memory_bytes", lambda: 4 * 1024**2)  # 4 MiB: a quarter is 1 MiB
+def test_a_run_whose_estimate_passes_half_the_memory_is_refused(machine, monkeypatch):
+    monkeypatch.setattr(run_limits, "reported_memory_bytes", lambda: 4 * 1024**2)  # 4 MiB: half is 2 MiB
     response = machine.post_run(_rid(2), {**SHORT, "n_layer": 2, "n_embd": 64, "n_head": 2})
     _refused_before_queueing(machine, response, "fleet_run_too_large")
     message = response.json()["error"]["message"]
-    assert "a quarter of its memory" in message and "leaves out activations" in message
+    assert "half its memory" in message and "peak memory while training" in message
     # The same run fits a machine with more memory.
     monkeypatch.setattr(run_limits, "reported_memory_bytes", lambda: 8 * 1024**3)
     assert machine.post_run(_rid(3), {**SHORT, "n_layer": 2, "n_embd": 64, "n_head": 2}).status_code == 200
@@ -214,20 +216,132 @@ def test_the_parameter_limit_takes_its_value_and_refuses_one_more(monkeypatch):
     assert f"{count:,} parameters" in _refused(settings, 100)
 
 
-def test_the_memory_limit_is_a_quarter_of_the_machine_and_counts_the_batch():
+def _peak(settings, vocab):
     from modellab.kinds import registry
-    from modellab.kinds.memory import gpt_memory
+    from modellab.kinds.memory import gpt_training_peak
     from modellab.training.loop import model_config
 
-    settings = {**_PLAIN, "n_layer": 2, "n_embd": 64, "n_head": 2}
-    parameters = registry.get("gpt").parameter_count(settings, 100)
-    training = gpt_memory(model_config(settings, 100), parameters, settings["batch_size"], "cpu")["training"]
-    assert training["batch_ids_bytes"] > 0
-    estimate = training["core_tensor_bytes"] + training["batch_ids_bytes"]
-    _passes(settings, 100, memory=4 * estimate)
-    assert "a quarter of its memory" in _refused(settings, 100, memory=4 * estimate - 1)
-    # The batch of token ids is part of the estimate: the arrays alone would fit here.
-    _refused(settings, 100, memory=4 * training["core_tensor_bytes"])
+    settings = {**_PLAIN, **settings}
+    parameters = registry.get("gpt").parameter_count(settings, vocab)
+    return gpt_training_peak(model_config(settings, vocab), parameters, settings["batch_size"])
+
+
+def test_the_memory_limit_is_half_the_machine_and_takes_the_estimate_exactly():
+    settings = {"n_layer": 2, "n_embd": 64, "n_head": 2}
+    total = _peak(settings, 100)["total"]
+    _passes(settings, 100, memory=2 * total)
+    assert "half its memory" in _refused(settings, 100, memory=2 * total - 1)
+    # An odd memory figure: half of it, rounded down, is what the run may take.
+    _passes(settings, 100, memory=2 * total + 1)
+
+
+# The run measured on 24 December 2026 within every other limit: estimated at 0.47 GB by
+# the arrays alone, it peaked at 10.4 GB resident on a Mac's CPU (11.1 GB on its MPS).
+MEASURED = {"n_layer": 12, "n_embd": 448, "n_head": 8, "block_size": 512, "batch_size": 32}
+
+
+def test_the_measured_run_is_refused_by_a_16_gb_machine_and_taken_by_a_32_gib_one():
+    words = _refused(MEASURED, 256, memory=16 * 10**9)
+    # Not mostly the attention scores, as was thought: 16 (batch, context, width) arrays a
+    # layer (5.9 GB) outweigh its one kept (batch, heads, context, context) array (3.8 GB).
+    assert "the vectors each layer keeps for every token for the backward pass (5.9 GB" in words
+    assert "half its memory: 8.0 GB of the 16.0 GB it reports" in words
+    _passes(MEASURED, 256, memory=32 * 2**30)  # the owner's Mac: 34.4 GB
+    assert 11.1e9 <= _peak(MEASURED, 256)["total"] <= 16 * 2**30
+
+
+def _by_hand(settings, vocab):
+    """The estimate written out again from its definition in `kinds/memory.py`, so a
+    change to any one term's count or the safety factor fails a test."""
+    from modellab.kinds import registry
+
+    s = {**_PLAIN, **settings}
+    P = registry.get("gpt").parameter_count(s, vocab)
+    B, T, C, H, L, V = s["batch_size"], s["block_size"], s["n_embd"], s["n_head"], s["n_layer"], vocab
+    d = 1 if s["dropout"] > 0 else 0
+    counted = (16 * P + 2 * 8 * B * T + 4 * B * H * T * T * (L * (1 + 2 * d) + 2 + d)
+               + 4 * B * T * C * (16 * L + 8 + d * (2 * L + 1)) + 4 * 4 * B * T * V)
+    return math.ceil(counted * 5 / 4) + 48 * 4 * B * T * C + 256 * 2**20
+
+
+@pytest.mark.parametrize("settings, vocab", [
+    (MEASURED, 256),
+    ({**MEASURED, "dropout": 0.2}, 256),
+    ({"n_layer": 2, "n_embd": 128, "n_head": 4, "block_size": 256, "batch_size": 64}, 16_384),
+    ({"n_layer": 1, "n_embd": 8, "n_head": 1, "block_size": 8, "batch_size": 1}, 256),
+    ({"n_layer": 3, "n_embd": 96, "n_head": 3, "block_size": 40, "batch_size": 7, "dropout": 0.5,
+      "tie_weights": False}, 300),
+])
+def test_the_estimate_counts_every_term(settings, vocab):
+    peak = _peak(settings, vocab)
+    assert peak["total"] == _by_hand(settings, vocab)
+    assert peak["total"] == peak["counted_with_margin"] + peak["working_space"]
+    assert peak["counted"] == sum(peak[term] for term in ("arrays", "batch_ids", "attention", "streams", "logits"))
+
+
+@pytest.mark.parametrize("change, term", [
+    ({"n_head": 4}, "attention"),  # more heads: more scores, same width
+    ({"dropout": 0.1}, "attention"),
+    ({"dropout": 0.1}, "streams"),
+    ({"n_layer": 3}, "streams"),
+    ({"n_embd": 96, "n_head": 2}, "streams"),
+    ({"block_size": 48}, "batch_ids"),
+    ({"tie_weights": False}, "arrays"),
+])
+def test_each_setting_moves_its_own_term(change, term):
+    base = {"n_layer": 2, "n_embd": 64, "n_head": 2, "block_size": 32, "batch_size": 4}
+    before, after = _peak(base, 200), _peak({**base, **change}, 200)
+    assert after[term] > before[term] and after["total"] > before["total"]
+
+
+def test_a_larger_vocabulary_moves_the_logits():
+    base = {"n_layer": 2, "n_embd": 64, "n_head": 2, "block_size": 32, "batch_size": 4}
+    assert _peak(base, 400)["logits"] == 2 * _peak(base, 200)["logits"]
+
+
+@pytest.mark.parametrize("settings, vocab, words, hint", [
+    ({"n_layer": 4, "n_embd": 256, "n_head": 16, "block_size": 512, "batch_size": 32}, 256,
+     "the attention scores each layer keeps for the backward pass", "fewer attention heads"),
+    ({"n_layer": 12, "n_embd": 1024, "n_head": 1, "block_size": 16, "batch_size": 512}, 256,
+     "the vectors each layer keeps for every token for the backward pass", "a smaller width"),
+    ({"n_layer": 2, "n_embd": 128, "n_head": 4, "block_size": 256, "batch_size": 64}, 16_384,
+     "the scores for every vocabulary token at every position", "a smaller vocabulary"),
+    ({"n_layer": 1, "n_embd": 1024, "n_head": 1, "block_size": 8, "batch_size": 1}, 4_000,
+     "the weights, their gradients and the optimiser's two running averages", "fewer layers"),
+])
+def test_the_refusal_names_the_largest_part(settings, vocab, words, hint, monkeypatch):
+    monkeypatch.setattr(run_limits, "MAX_PARAMETERS", 10**9)
+    with pytest.raises(LabError) as refused:
+        run_limits.check_size({**_PLAIN, **settings}, vocab, 2**20)
+    assert words in refused.value.message and hint in refused.value.hint
+    assert "by the lab's estimate of its peak memory while training" in refused.value.message
+
+
+def test_the_estimate_is_at_or_above_every_measured_peak():
+    """The figures measured on 25 December 2026 (`tests/training_peak_memory.py`, a Mac
+    with PyTorch 2.15): the most of the process's resident growth and physical footprint
+    on the CPU and the MPS driver's memory and the footprint on MPS, in bytes."""
+    measured = [
+        ({"n_layer": 2, "n_embd": 64, "n_head": 2, "block_size": 64, "batch_size": 32}, 256, 175_000_000),
+        ({"n_layer": 6, "n_embd": 288, "n_head": 6, "block_size": 256, "batch_size": 32}, 256, 2_404_000_000),
+        (MEASURED, 256, 11_141_000_000),
+        ({**MEASURED, "dropout": 0.2}, 256, 16_688_000_000),
+        ({"n_layer": 1, "n_embd": 1024, "n_head": 16, "block_size": 16, "batch_size": 512}, 256, 2_331_000_000),
+        ({"n_layer": 2, "n_embd": 128, "n_head": 4, "block_size": 256, "batch_size": 64}, 16_384, 5_537_000_000),
+        ({"n_layer": 1, "n_embd": 8, "n_head": 1, "block_size": 8, "batch_size": 1}, 256, 112_000_000),
+    ]
+    for settings, vocab, peak in measured:
+        assert _peak(settings, vocab)["total"] >= peak, settings
+
+
+@pytest.mark.parametrize("name", ["n_layer", "n_embd", "n_head", "batch_size"])
+@pytest.mark.parametrize("value", [10**30, 2**63])
+def test_huge_model_numbers_end_as_bad_config_before_any_estimate(name, value):
+    with pytest.raises(LabError) as refused:
+        run_limits.check_size({**_PLAIN, "block_size": 8, name: value}, 100, _PLENTY)
+    assert refused.value.code in ("bad_config", "fleet_run_too_large")
+    if name != "batch_size":  # a huge batch passes the tokens-a-step limit first
+        assert refused.value.code == "bad_config"
 
 
 @pytest.mark.parametrize("value", [10**30, 2**63, 2**64 + 1])
@@ -271,3 +385,20 @@ def test_the_per_lab_and_total_counts_refuse_exactly_at_their_limits():
     with pytest.raises(LabError) as refused:
         run_limits.check_room({other: run_limits.MAX_SENT_RUNS}, lab)
     assert "all of them together" in refused.value.message
+
+
+@needs_memory_measurement
+def test_a_fresh_measurement_stays_at_or_under_the_estimate():
+    """Train the Medium preset's shape for a few steps through the lab's own training
+    code, in a fresh process (`training_peak_memory.py`), and compare every peak it
+    measures with the estimate: on the CPU, and on MPS where there is one."""
+    import torch
+
+    from training_peak_memory import measure
+
+    settings = {"n_layer": 6, "n_embd": 288, "n_head": 6, "block_size": 256, "batch_size": 32}
+    estimate = _peak(settings, 256)["total"]
+    for device in ["cpu"] + (["mps"] if torch.backends.mps.is_available() else []):
+        found = measure({**_PLAIN, **settings}, 256, device)
+        peaks = [found[name] for name in ("training_rss", "training_footprint", "mps_driver_peak") if name in found]
+        assert max(peaks) <= estimate, (device, found, estimate)
