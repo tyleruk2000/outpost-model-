@@ -121,6 +121,20 @@ def test_pasted_text_and_its_title_have_advertised_limits(lab):
         sources.TextSource(type="text", title="a" * (title["characters"] + 1), text="a")
 
 
+def test_every_copy_of_the_upload_limit_is_the_one_figure(monkeypatch):
+    """The archive reader's limit and the pasted-text message follow `UPLOAD_FILE_BYTES`,
+    and the teaching text writes that figure (lab-46x review)."""
+    from pathlib import Path
+    from modellab.datasets import formats, sources
+    from modellab.datasets.limits import UPLOAD_FILE_BYTES
+    assert formats.MAX_INPUT == UPLOAD_FILE_BYTES
+    monkeypatch.setattr(sources, "MAX_BYTES", 1_000_000)
+    with pytest.raises(ValidationError, match="limit of 1 MB"):
+        sources.TextSource(type="text", title="a", text="a" * 1_000_001)
+    controls = Path(__file__).parents[2] / "web/src/content/controls/datasets.ts"
+    assert f"up to {UPLOAD_FILE_BYTES / 1_000_000:g} MB each" in controls.read_text(encoding="utf-8")
+
+
 def test_zim_titles_and_counts_are_defined_once_and_advertised(lab):
     from modellab.datasets import limits as dataset_limits
     from modellab.datasets import outpost, sources

@@ -28,7 +28,16 @@ MAX_RESPONSE_BYTES = 4096
 MAX_PARAMETERS = 2 * 1024**2
 MAX_POSITIONS = 2048
 MAX_INTERMEDIATE_VALUES = 4 * 1024**2
+# The proof's own work: reading and checking the save here, then one update in the child.
+# The child's start (Python and PyTorch importing) is not counted in it: that took 3 to 6
+# seconds on the owner's Mac under a load average of 30 to 56 on 25 December 2026, and
+# longer on a slow or cold machine, where it would have refused a proof with nothing wrong
+# (lab-l23). It has a limit of its own, STARTUP_SECONDS, so a child that never starts is
+# still stopped.
 TIMEOUT_SECONDS = 20
+STARTUP_SECONDS = 120
+# What the child writes once it has started, before it reads its input.
+READY = b"R"
 PROOF_SECONDS = 60
 _WORKER = "modellab.training.retention_continue_worker"
 _Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
@@ -177,12 +186,15 @@ def _make_batch(inputs, reader, scheduled):
 
 
 def _exchange(packet: bytes, archive: bytes, check_stop: Callable[[], None], timeout: float, *,
-              worker: str = _WORKER, max_output: int = MAX_RESPONSE_BYTES) -> bytes:
-    """Run the proof worker with the debugger's framing and error codes, as before the copies were shared."""
+              worker: str = _WORKER, max_output: int = MAX_RESPONSE_BYTES, startup: float | None = None,
+              on_ready: Callable[[], None] | None = None) -> bytes:
+    """Run the proof worker with the debugger's framing and error codes, as before the copies were shared.
+    `timeout` counts from when the worker has started (`READY`); its start has `startup` seconds."""
     return child_exchange.exchange(
         child_exchange.module_program(worker), (LENGTHS.pack(len(packet), len(archive)), packet, archive),
         check_stop=check_stop, timeout=timeout, max_input=LENGTHS.size + MAX_PACKET_BYTES + MAX_ARCHIVE_BYTES,
         max_output=max_output, errors=exchange_failure, env=child_exchange.lab_environment(),
+        ready=READY, startup=STARTUP_SECONDS if startup is None else startup, on_ready=on_ready,
     )
 
 
@@ -230,8 +242,24 @@ def _observe(data_dir, source, host, confirm_private, check_stop):
         if len(raw) > MAX_PACKET_BYTES or len(archive) > MAX_ARCHIVE_BYTES:
             raise unavailable()
         check_time()
+        # The child's start is not the proof's work: until it is ready only a stop is checked,
+        # and the deadline then moves on by the time it took (lab-l23).
+        asked, child_ready = monotonic(), False
+
+        def child_started():
+            nonlocal deadline, child_ready
+            deadline += monotonic() - asked
+            child_ready = True
+
+        def check_child():
+            if child_ready:
+                check_time()
+            else:
+                check_stop()
+
         response = Result.model_validate_json(_exchange(
-            raw, archive, check_time, deadline - monotonic(), worker=_WORKER, max_output=MAX_RESPONSE_BYTES,
+            raw, archive, check_child, deadline - asked, worker=_WORKER, max_output=MAX_RESPONSE_BYTES,
+            on_ready=child_started,
         ))
         if (response.archive_sha256 != packet.archive_sha256 or response.revision != manifest.revision
                 or response.status != ("next_update" if scheduled else "final_state")

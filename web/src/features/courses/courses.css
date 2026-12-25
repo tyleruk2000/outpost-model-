@@ -60,6 +60,20 @@
   gap: var(--space-3);
 }
 
+/* The model writing, with Stop beside it; wraps under it at 390 px (lab-8hv). Once stopped,
+   the empty state's own column puts Run it again under its sentence: a wrapping row there
+   would take its basis as a height in that column and leave a gap. */
+.course-exercise__running {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--space-3);
+}
+
+.course-exercise__running > .state {
+  flex: 1 1 14rem;
+}
+
 /* A course's lessons: a numbered row each, Done, Next, Started or Later in words. */
 .course-section {
   display: flex;

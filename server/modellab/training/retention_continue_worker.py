@@ -13,7 +13,7 @@ from modellab.model.gpt import GPT
 from modellab.training.gpt_rng import checked_cpu_rng_state, training_rng_device
 from modellab.training.loop import check_finite, compute_gradients, prepare_gpt_state, update_weights
 from modellab.training.retention_continue import (
-    MAX_ARCHIVE_BYTES, MAX_PACKET_BYTES, ProofPacket, Result, config_digest, require_shape, unavailable,
+    MAX_ARCHIVE_BYTES, MAX_PACKET_BYTES, READY, ProofPacket, Result, config_digest, require_shape, unavailable,
 )
 from modellab.training.schedule import lr_at
 
@@ -126,7 +126,10 @@ def _run(packet, archive) -> Result:
 
 
 def main():
-    """Read a bounded packet and archive from stdin and return a fixed proof shape."""
+    """Say it has started, then read a bounded packet and archive from stdin and return a fixed proof shape."""
+    # Everything it needs is imported by now: the host's deadline for the work starts here.
+    sys.stdout.buffer.write(READY)
+    sys.stdout.buffer.flush()
     try:
         stream = sys.stdin.buffer
         header = stream.read(LENGTHS.size)

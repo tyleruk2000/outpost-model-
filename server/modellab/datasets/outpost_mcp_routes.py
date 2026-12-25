@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from modellab.datasets import outpost_mcp as mcp, outpost_mcp_receipts as receipts
+from modellab.datasets.limits import readable_title
 from modellab.errors import LabError
 
 router = APIRouter(prefix="/api/datasets/outpost-mcp")
@@ -25,7 +26,9 @@ class Search(Address):
     @classmethod
     def single_line(cls, value):
         value = value.strip(" ")
-        if not value or not value.isprintable() or len(value.encode("utf-16-le")) > 400:
+        # As `str.isprintable`, except that a zero-width joiner or non-joiner may stand
+        # between two visible characters, as Persian and other scripts write words (lab-46x).
+        if not value or not readable_title(value) or len(value.encode("utf-16-le")) > 400:
             raise ValueError("Enter up to 200 printable characters on one line.")
         return value
 

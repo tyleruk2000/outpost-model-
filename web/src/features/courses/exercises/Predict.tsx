@@ -24,6 +24,9 @@ import { Feedback, Hint, type ExerciseContext } from "./shared";
 
 const needOf = (reveal: Reveal) => reveal.kind === "token-count" || reveal.kind === "context-chars" ? "tokeniser" as const
   : reveal.kind === "rarest-term" || reveal.kind === "word-query" || reveal.kind === "tree" || reveal.kind === "cosine-self" || reveal.kind === "cosine-sum" || reveal.kind === "rag-input" ? null : "run" as const;
+/** Moves the keyboard to a button that takes the place of the one just pressed (Run it and
+ *  compare goes when the writing starts, Stop when it is stopped), so focus is not lost to the page. */
+const focusOnce = (node: HTMLButtonElement | null) => { node?.focus(); };
 const typed = (reveal: Reveal) => reveal.kind === "next-token" || reveal.kind === "rarest-term" ? "text" as const : "number" as const;
 
 export function Predict({ reveal, options, lab, makeHref, context }: {
@@ -72,8 +75,13 @@ function Revealed({ reveal, lab, committed, options, context }: {
 }) {
   const recorded = useRef(false);
   const client = useQueryClient();
+  const queryKey = ["courses", "reveal", reveal, lab.run?.id, lab.run?.step, lab.tokeniser?.id] as const;
+  // Only a reveal that has the model write for a while can be stopped: cancelling aborts
+  // its request, and the server stops writing when the page stops reading (lab-8hv).
+  const stoppable = reveal.kind === "budget";
+  const [stopped, setStopped] = useState(false);
   const result = useQuery({
-    queryKey: ["courses", "reveal", reveal, lab.run?.id, lab.run?.step, lab.tokeniser?.id] as const,
+    queryKey,
     queryFn: async ({ signal }) => {
       switch (reveal.kind) {
         case "next-token": return { kind: reveal.kind, inspect: await queryOdds(lab, reveal.prompt, 1, signal) };
@@ -109,7 +117,18 @@ function Revealed({ reveal, lab, committed, options, context }: {
   useEffect(() => {
     if (result.isSuccess && !recorded.current) { recorded.current = true; record("done"); }
   }, [result.isSuccess, record]);
-  if (result.isPending) return <Loading label="Running it in your lab" />;
+  if (stopped && result.isPending) return <div className="state state--empty course-exercise__stopped">
+    <p className="state__hint">You stopped it before your model finished writing. The step is not marked done.</p>
+    <Explained action="courses.predict.again">
+      {control => <button {...control} ref={focusOnce} type="button" className="button" onClick={() => { setStopped(false); void result.refetch(); }}>Run it again</button>}
+    </Explained>
+  </div>;
+  if (result.isPending) return stoppable ? <div className="course-exercise__running">
+    <Loading label="Running it in your lab" />
+    <Explained action="courses.predict.stop">
+      {control => <button {...control} ref={focusOnce} type="button" className="button" onClick={() => { setStopped(true); void client.cancelQueries({ queryKey, exact: true }); }}>Stop</button>}
+    </Explained>
+  </div> : <Loading label="Running it in your lab" />;
   if (result.isError) return <ErrorState error={result.error} retry={() => void result.refetch()} />;
   const data = result.data;
   let title = "Here is what happened";

@@ -24,10 +24,10 @@ class Stopped(Exception):
 
 
 def run(script, parts=(b"request",), *, timeout=5.0, max_input=1024**2, max_output=1024**2,
-        check_stop=lambda: None, env=None):
+        check_stop=lambda: None, env=None, **startup):
     return exchange([sys.executable, "-I", "-c", script], parts, check_stop=check_stop, timeout=timeout,
                     max_input=max_input, max_output=max_output, errors=Refused,
-                    env=dict(THREAD_LIMITS) if env is None else env)
+                    env=dict(THREAD_LIMITS) if env is None else env, **startup)
 
 
 def refused(kind, script, **options):
@@ -118,6 +118,54 @@ def test_stop_before_start_starts_nothing(monkeypatch):
 
     with pytest.raises(Stopped):
         run(ECHO, check_stop=stop)
+
+
+# ---------------------------------------------------------------- start-up kept out of the deadline (lab-l23)
+
+READY_THEN_ECHO = ("import sys, time; time.sleep({wait}); sys.stdout.buffer.write(b'R'); sys.stdout.buffer.flush(); "
+                   "time.sleep({work}); sys.stdout.buffer.write(sys.stdin.buffer.read())")
+
+
+def test_a_child_slow_to_start_is_not_held_to_the_work_deadline():
+    """Its start-up has a limit of its own; the deadline counts from when it says it is ready."""
+    started = []
+    reply = run(READY_THEN_ECHO.format(wait=1.0, work=0), timeout=0.5, ready=b"R", startup=10.0,
+                on_ready=lambda: started.append(time.monotonic()))
+    assert reply == b"request" and len(started) == 1
+
+
+def test_a_child_that_never_says_it_is_ready_meets_the_start_up_limit(tmp_path):
+    marker = tmp_path / "pid"
+    start = time.monotonic()
+    refused(TIMEOUT, hang(marker, descendant=True), timeout=30.0, ready=b"R", startup=1.0)
+    assert time.monotonic() - start < 3
+    assert gone(int(marker.read_text())) and gone(int((tmp_path / "pid.grand").read_text()))
+
+
+def test_a_ready_child_still_meets_the_work_deadline():
+    start = time.monotonic()
+    refused(TIMEOUT, READY_THEN_ECHO.format(wait=0, work=30), timeout=0.5, ready=b"R", startup=10.0)
+    assert time.monotonic() - start < 3
+
+
+@pytest.mark.parametrize("script", [
+    "import sys; sys.stdout.buffer.write(b'X'); sys.stdout.buffer.flush(); sys.stdout.buffer.write(sys.stdin.buffer.read())",
+    "import sys; sys.exit(0)",
+], ids=["another-byte", "exits-first"])
+def test_a_child_that_does_not_say_ready_is_refused(script):
+    refused(EXIT, script, ready=b"R", startup=5.0)
+
+
+def test_the_stop_check_runs_while_a_child_starts():
+    calls = []
+
+    def stop():
+        calls.append(1)
+        if len(calls) > 3:
+            raise Stopped()
+
+    with pytest.raises(Stopped):
+        run(READY_THEN_ECHO.format(wait=30, work=0), ready=b"R", startup=60.0, check_stop=stop)
 
 
 def test_a_child_that_hangs_meets_the_deadline_and_its_group_is_killed(tmp_path):
@@ -261,6 +309,24 @@ def test_no_descriptor_is_left_open_on_any_path(tmp_path):
             run("import sys; sys.stdout.buffer.write(b'x' * 100)", max_output=10)
         with pytest.raises(Refused):
             run(hang(tmp_path / "pid"), timeout=0.3)
+        # The start-up paths (lab-l23): ready then a reply, never ready, the wrong byte,
+        # ready then a hang, and a stop while the child starts.
+        assert run(READY_THEN_ECHO.format(wait=0, work=0), ready=b"R", startup=5.0) == b"request"
+        with pytest.raises(Refused):
+            run(hang(tmp_path / "pid"), ready=b"R", startup=0.3)
+        with pytest.raises(Refused):
+            run("import sys; sys.stdout.buffer.write(b'X'); sys.stdout.buffer.flush()", ready=b"R", startup=5.0)
+        with pytest.raises(Refused):
+            run(READY_THEN_ECHO.format(wait=0, work=30), timeout=0.3, ready=b"R", startup=5.0)
+        calls = []
+
+        def stop_once_started():
+            calls.append(1)
+            if len(calls) > 3:
+                raise Stopped()
+
+        with pytest.raises(Stopped):
+            run(READY_THEN_ECHO.format(wait=30, work=0), ready=b"R", startup=60.0, check_stop=stop_once_started)
     assert open_descriptors() == before
 
 
