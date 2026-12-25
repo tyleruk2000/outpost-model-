@@ -273,6 +273,22 @@ def test_search_rejects_invalid_arguments_before_contact(lab, body):
     assert lab.client.post(PREFIX + "search", json={"address": "127.0.0.1", "query": "x" * 5000}).status_code == 413
 
 
+@pytest.mark.parametrize("query,allowed", [
+    ("\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645", True),  # Persian with a zero-width non-joiner
+    ("\u0915\u094d\u200d\u0937", True),  # Devanagari with a zero-width joiner
+    ("\u200crain", False), ("rain\u200d", False), ("rain\u200c\u200cfall", False), ("rain \u200c fall", False),
+    ("rain\u200bfall", False), ("rain\u202efall", False), ("first\tsecond", False),
+])
+def test_search_query_allows_a_joiner_only_between_visible_characters(query, allowed):
+    from pydantic import ValidationError
+    from modellab.datasets.outpost_mcp_routes import Search
+    if allowed:
+        assert Search.model_validate({"address": "127.0.0.1", "query": query}).query == query
+    else:
+        with pytest.raises(ValidationError):
+            Search.model_validate({"address": "127.0.0.1", "query": query})
+
+
 def test_admission_burst_concurrency_and_window(monkeypatch):
     from modellab.datasets import outpost_mcp as mcp
     from modellab.errors import LabError
