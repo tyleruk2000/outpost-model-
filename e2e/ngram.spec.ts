@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
 
 test.use({ actionTimeout: 12_000 });
 
@@ -10,9 +11,7 @@ async function press(button: Locator) {
 }
 
 async function fitsScreen(page: Page) {
-  expect(await page.evaluate(() => Math.max(
-    document.documentElement.scrollWidth, document.body.scrollWidth,
-  ))).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
 }
 
 test("fit, inspect and compare a count model on the same held-back IDs", async ({ page, context, baseURL }, info) => {

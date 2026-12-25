@@ -4,6 +4,7 @@ import { mkdir, readFile, readdir } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { deleteThroughPreview } from "./shared-deletion";
+import { noPageOverflow } from "./helpers/layout";
 
 // The placement record stores nanosecond timestamps. Prepare the three
 // interrupted states with Python integers so the fixture preserves them exactly.
@@ -97,9 +98,9 @@ test("opening the lesson preserves pending weights and shows a 256-byte token at
     return { text: label.textContent, fits: label.scrollWidth <= label.clientWidth + 1 && label.scrollHeight <= label.clientHeight + 1 };
   }));
   expect(sizes.every(label => label.fits && / · ID \d+ · count \d+/.test(label.text ?? ""))).toBe(true);
-  expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth))).toBe(390);
+  await noPageOverflow(page, 390);
   await tokens.locator(".token").focus();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await noPageOverflow(page, 390);
   await page.close();
   const removals = [() => deleteThroughPreview(request, "ngram-model", model_id), () => deleteThroughPreview(request, "run", run.id),
     () => deleteThroughPreview(request, "tokeniser", tokeniser.id), () => deleteThroughPreview(request, "dataset", dataset.id),

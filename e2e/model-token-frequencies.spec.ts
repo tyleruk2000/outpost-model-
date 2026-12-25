@@ -5,6 +5,8 @@ import { expect, test, type APIRequestContext, type BrowserContext, type Page } 
 import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
 import type { FrequencyResult } from "../web/src/features/microscope/tokenFrequencies/tokenFrequencyApi";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
+import { createDataset, fitTokeniser, startRun, waitForRun } from "./helpers/records";
 
 const endpoint = "/api/model-token-frequencies/";
 const title = "Token frequencies";
@@ -15,26 +17,18 @@ async function authoredRun(request: APIRequestContext, privateData = false) {
     "ab ab ab ".repeat(330) + "A brass gauge marks seven narrow bends. ".repeat(12),
     "ab ab ".repeat(190) + "🌙é ".repeat(7),
   ];
-  const uploaded = await request.post("/api/datasets", { data: {
+  const dataset = await createDataset(request, {
     name: privateData ? "Private authored tide log" : "Authored tide log",
     private: privateData, sources: text.map((sample, index) => ({ type: "text", title: `Tide note ${index}`, text: sample })),
-  } });
-  expect(uploaded.ok(), await uploaded.text()).toBeTruthy();
-  const dataset: DatasetInfo = await uploaded.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
-  const fitted = await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "bpe", vocab_size: 270 } });
-  expect(fitted.ok(), await fitted.text()).toBeTruthy();
-  const tokeniser: TokeniserInfo = await fitted.json();
-  await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status).toBe("ready");
-  const started = await request.post("/api/runs", { data: { kind: "gpt", config: {
+  });
+  const tokeniser = await fitTokeniser(request, { dataset_id: dataset.id, type: "bpe", vocab_size: 270 });
+  const run = await startRun(request, "gpt", {
     dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 1, n_head: 2, n_embd: 16, block_size: 32,
     batch_size: 6, dropout: 0, steps: 3, checkpoint_interval: 3, snapshot_interval: 2, eval_interval: 3,
     learning_rate: 0.003, weight_decay: 0.1, grad_clip: 1, sampling: "random", sample_prompt: "ab",
     warmup_steps: 0, seed: 71, save_initial: true,
-  } } });
-  expect(started.ok(), await started.text()).toBeTruthy();
-  const run: RunInfo = await started.json();
-  await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status).toBe("finished");
+  });
+  await waitForRun(request, run.id);
   return { run, dataset, tokeniser };
 }
 
@@ -147,7 +141,7 @@ test("shows complete native training and validation counts in the two browser th
       for (const theme of ["Light", "Dark"]) {
         await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).press("Enter");
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
-        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await noPageOverflow(page, width);
         const screenshot = info.outputPath(`token-frequencies-${width}-${theme.toLowerCase()}.png`);
         await panel.locator(".token-frequency-results").screenshot({
           path: screenshot, animations: "disabled", style: ".shell__header { visibility: hidden; }",

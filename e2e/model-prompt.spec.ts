@@ -5,6 +5,8 @@ import { expect, test, type Locator, type Page, type TestInfo } from "@playwrigh
 import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
 import type { PromptGeneration, PromptObservation } from "../web/src/features/microscope/prompt/promptApi";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
+import { createDataset, fitTokeniser, startRun, waitForRun } from "./helpers/records";
 
 interface Native {
   ids: number[];
@@ -61,7 +63,7 @@ async function layouts(page: Page, evidence: Locator, info: TestInfo, name: stri
       return new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     }, theme);
     await expect(evidence).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${name} ${width} ${theme}`).toBe(width);
+    await noPageOverflow(page, width, `${name} ${width} ${theme}`);
     const tightLabels = await evidence.locator(".heatmap__legend--steps").evaluateAll(legends => legends.flatMap(legend => {
       const labels = [...legend.querySelectorAll(".heatmap__step-label")];
       return labels.slice(1).filter((label, index) => {
@@ -104,24 +106,16 @@ test("follows actual prompt predictions, attention and activations, then explici
 
   const corpus = Array.from({ length: 28 }, (_, index) =>
     `Estuary reading ${index}. Green reeds bend in the wind. A brass gauge marks high water.`).join("\n");
-  const saved = await request.post("/api/datasets", { data: { name: "Authored private prompt notes", private: true,
-    sources: [{ type: "text", title: "Estuary exercise", text: corpus }] } });
-  expect(saved.ok(), await saved.text()).toBeTruthy();
-  const dataset: DatasetInfo = await saved.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
-  const fitted = await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "char" } });
-  expect(fitted.ok(), await fitted.text()).toBeTruthy();
-  const tokeniser: TokeniserInfo = await fitted.json();
-  await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status).toBe("ready");
-  const started = await request.post("/api/runs", { data: { kind: "gpt", config: {
+  const dataset = await createDataset(request, { name: "Authored private prompt notes", private: true,
+    sources: [{ type: "text", title: "Estuary exercise", text: corpus }] });
+  const tokeniser = await fitTokeniser(request, { dataset_id: dataset.id, type: "char" });
+  const run = await startRun(request, "gpt", {
     dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 2, n_head: 2, n_embd: 32, block_size: 16,
     batch_size: 2, dropout: 0.25, steps: 3, checkpoint_interval: 3, snapshot_interval: 2, eval_interval: 3,
     learning_rate: 0.003, weight_decay: 0.1, grad_clip: 0.07, sampling: "random", sample_prompt: "Estuary",
     warmup_steps: 2, seed: 71, save_initial: true,
-  } } });
-  expect(started.ok(), await started.text()).toBeTruthy();
-  const run: RunInfo = await started.json();
-  await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status).toBe("finished");
+  });
+  await waitForRun(request, run.id);
   const text = "Estuary reading";
   const native = nativeValues(run.id, text);
 
@@ -250,7 +244,7 @@ test("follows actual prompt predictions, attention and activations, then explici
   expect(generated.steps.map(step => step.first)).toEqual([0, 0, 1]);
   await expect(panel.getByText("Choice 3 read 16 tokens from positions 1–16.", { exact: false })).toBeVisible();
   await expect(panel.getByText("Tokens actually generated", { exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await noPageOverflow(page, 390);
   const continued = await generate("Continue from these tokens");
   expect(continued.input.ids).toEqual(generated.accumulated_ids.slice(-16));
   expect(continued.input.first).toBe(2);

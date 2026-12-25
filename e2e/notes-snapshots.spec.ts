@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { exportZip } from "./notes-fixture";
+import { noPageOverflow } from "./helpers/layout";
 
 test("a notes export becomes numbered snapshots, the change is shown, and a dataset keeps its snapshot", async ({ page, baseURL }) => {
   const errors: string[] = [];
@@ -27,7 +28,7 @@ test("a notes export becomes numbered snapshots, the change is shown, and a data
   await expect(second.getByRole("cell", { name: "Falcon has 5 servers.", exact: true })).toBeVisible();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
   }
   await second.getByRole("button", { name: "Add selected pages from this snapshot", exact: true }).press("Enter");
   await expect(page.getByText(/^Station notes, snapshot 2 \/ Station 0123456789abcdef0123456789abcdef\.md$/)).toBeVisible();
@@ -41,7 +42,7 @@ test("a notes export becomes numbered snapshots, the change is shown, and a data
   await expect(rows.getByRole("row").filter({ hasText: "Notes from snapshot 2" }).first()).toContainText("# Station");
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
   }
   expect(errors).toEqual([]);
 });
