@@ -696,3 +696,18 @@ def test_publishing_one_kind_leaves_the_other_kinds_work_alone(tmp_path, served)
     finally:
         hub.close()
         downloads.close()
+
+
+def test_a_stop_while_checking_the_files_is_a_stop_not_a_change(published):
+    # InterruptedError (what a run's Stop raises from check_stop) is an OSError: it must not
+    # read as "the model files changed", whose hint says to download them again.
+    data, _, _ = published
+
+    def stop():
+        raise InterruptedError("stopped")
+
+    with pytest.raises(InterruptedError):
+        assets.verify_model_folder(data, stop)
+    with pytest.raises(InterruptedError):
+        assets.verify_picture(data, stop)
+    assert assets.verify_model_folder(data)

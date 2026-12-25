@@ -230,7 +230,7 @@ def _verify(data_dir: Path, kind: FileKind, check_stop: Callable[[], None], abse
                     if not _matches_receipt(folder, kind):
                         raise changed()
                     return folder.path
-    except LabError:
+    except (LabError, InterruptedError):  # InterruptedError is an OSError: a Stop, not a change
         raise
     except FileNotFoundError:
         raise absent from None
