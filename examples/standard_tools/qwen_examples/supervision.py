@@ -295,6 +295,10 @@ class NativeSupervisor:
         self.stderr_bytes = 0
         self.stderr_closed = False
         self.close_acknowledged = False
+        # Set just before the close frame is written. From then on the child may reply
+        # and exit before the command thread has recorded the reply, so its exit is
+        # judged by that thread, which holds the reply (lab-44b), not by the watchdog.
+        self.close_sent = False
         self.probe = None
         self.reaped = False
         self.watchdog_joined = False
@@ -479,6 +483,9 @@ class NativeSupervisor:
                 self.sequence += 1
                 frame = encode_request(name, payload, self.sequence)
                 _require(len(frame) <= MAX_REQUEST)
+                if name == 'close':
+                    with self._state:
+                        self.close_sent = True
                 stdin = self.process.stdin.fileno()
                 view = memoryview(frame)
                 while view:
@@ -508,19 +515,24 @@ class NativeSupervisor:
                     raise RuntimeError('native_failure')
             self.clock.check()
             for fd, _ in poller.poll(125):
-                block = os.read(fd, 65536)
-                if fd == stdout:
-                    if not block:
-                        raise RuntimeError('native_incomplete_reply')
-                    self.buffer += block
-                    _require(len(self.buffer) <= MAX_FRAME + 1)
-                elif not block:
-                    poller.unregister(stderr)
-                    self.stderr_closed = True
-                else:
-                    # The child writes nothing to stderr by design; never kept.
-                    self.stderr_bytes += len(block)
-                    _require(self.stderr_bytes <= MAX_STDERR)
+                self._take(poller, fd, stdout, stderr)
+            if b'\n' in self.buffer:
+                break
+            # This thread watches for the exit itself, as the GPT-2 and chat
+            # supervisors do: a descendant can hold the pipe open, so no end of
+            # file need ever come. Once the child has exited, everything it
+            # wrote is already in the pipe: read what is there without waiting,
+            # and judge. A reply is never lost to the order of the two events.
+            with self._lifecycle:
+                exited = self._exited()
+            if exited:
+                ready = True
+                while ready and b'\n' not in self.buffer:
+                    ready = poller.poll(0)
+                    for fd, _ in ready:
+                        self._take(poller, fd, stdout, stderr)
+                if b'\n' not in self.buffer:
+                    raise RuntimeError('native_exit_before_reply')
         line, self.buffer = self.buffer.split(b'\n', 1)
         _require(not self.buffer)
         reply = decode_reply(line + b'\n')
@@ -528,6 +540,22 @@ class NativeSupervisor:
         if 'error' in reply['payload']:
             raise RuntimeError('worker_reported_failure')
         return reply['payload']
+
+    def _take(self, poller, fd, stdout, stderr):
+        """One read from a ready pipe, within the reply and stderr bounds."""
+        block = os.read(fd, 65536)
+        if fd == stdout:
+            if not block:
+                raise RuntimeError('native_incomplete_reply')
+            self.buffer += block
+            _require(len(self.buffer) <= MAX_FRAME + 1)
+        elif not block:
+            poller.unregister(stderr)
+            self.stderr_closed = True
+        else:
+            # The child writes nothing to stderr by design; never kept.
+            self.stderr_bytes += len(block)
+            _require(self.stderr_bytes <= MAX_STDERR)
 
     # Watchdog ---------------------------------------------------------------
 
@@ -571,8 +599,11 @@ class NativeSupervisor:
             if len(self.descendants) > MAX_DESCENDANTS:
                 raise RuntimeError('too_many_descendants')
             if exited:
+                # After the close frame the exit is the command thread's to judge: it
+                # may already hold the reply (lab-44b), and it sees the exit itself
+                # within one read wait, reply or not, whoever holds the pipe.
                 with self._state:
-                    if not self.close_acknowledged:
+                    if not (self.close_acknowledged or self.close_sent):
                         raise RuntimeError('native_exit_before_close')
                 return
             try:

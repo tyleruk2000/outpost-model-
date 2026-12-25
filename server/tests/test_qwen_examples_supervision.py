@@ -15,6 +15,7 @@ from pathlib import Path
 import subprocess
 import sys
 import textwrap
+import threading
 import time
 from types import SimpleNamespace
 from uuid import uuid4
@@ -343,44 +344,197 @@ def test_child_that_exits_before_replying_is_reaped_and_recorded(service, tmp_pa
     assert_jobs_settled(service.data_dir)
 
 
-def _slow_to_read_the_close_reply(monkeypatch, seconds):
-    """Hold the parent's command thread after it has read the close reply and before it
-    records it, as a loaded computer can (lab-44b): the child has replied and exits
-    meanwhile, and the watchdog samples that exit."""
+WATCHDOG = 'qwen-examples-watchdog'
+
+
+def _exited_uncollected(pid):
+    return os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None
+
+
+def _wait_for_exit(pid, seconds=30.0):
+    """Block until the child exits, without collecting it (a kqueue exit note, not a sleep)."""
+    import select
+    queue = select.kqueue()
+    try:
+        event = select.kevent(pid, select.KQ_FILTER_PROC, select.KQ_EV_ADD | select.KQ_EV_ONESHOT,
+                              select.KQ_NOTE_EXIT)
+        try:
+            found = queue.control([event], 1, seconds)
+        except ProcessLookupError:
+            found = None  # Already exited before the note was registered.
+        assert found or _exited_uncollected(pid), 'the child did not exit'
+    finally:
+        queue.close()
+
+
+def _hold_the_close_reply_until_the_watchdog_judges_the_exit(monkeypatch):
+    """lab-44b, forced: the parent's command thread has read the close reply and is held
+    before it records it, as a loaded computer can hold it, until the watchdog has taken a
+    sample that saw the child's exit and has finished judging that sample (returned, or
+    raised and recorded the failure). The child has replied and exited meanwhile.
+
+    Ordered by events, not by sleeping: the command thread waits for ``judged``, which the
+    watchdog sets once its judgement of an exit is complete."""
+    held = SimpleNamespace(judged=threading.Event(), pending=False, failure_seen=None)
     original = process._supervisor
 
-    def delayed(execution):
+    def loaded(execution):
         cls = original(execution)
         found = cls._read_reply.__globals__
         decode = found['decode_reply']
+        check, fail = cls._check_health, cls._fail
 
         def slow(line):
             reply = decode(line)
             if reply['command'] == 'close':
-                time.sleep(seconds)
+                assert held.judged.wait(30), 'no watchdog sample judged the exit'
             return reply
+
+        def health(self):
+            saw = (threading.current_thread().name == WATCHDOG and self.process is not None
+                   and not self.reaped and _exited_uncollected(self.process.pid))
+            try:
+                result = check(self)
+            except BaseException:
+                # The watchdog records the failure next (_fail); judged is set there.
+                held.pending = saw
+                raise
+            if saw:
+                held.judged.set()
+            return result
+
+        def failed(self, error):
+            fail(self, error)
+            if held.pending and threading.current_thread().name == WATCHDOG:
+                held.failure_seen = self.failure
+                held.judged.set()
         found['decode_reply'] = slow
+        cls._check_health, cls._fail = health, failed
         return cls
-    monkeypatch.setattr(process, '_supervisor', delayed)
+    monkeypatch.setattr(process, '_supervisor', loaded)
+    return held
 
 
 @needs_macos_sandbox
-@pytest.mark.xfail(strict=True, raises=(ValueError, RuntimeError), reason=(
-    'lab-44b, waiting for the owner: the fix is a change to this supervisor, whose bytes are part of '
-    'the own-Qwen source and guard revisions, so every existing own-Qwen practice lab would need remaking'))
 def test_a_child_that_exits_after_its_close_reply_is_not_judged_to_have_exited_early(service, tmp_path, monkeypatch):
     """lab-44b: under load the watchdog saw the child's normal exit after its close reply
     before the parent had recorded the reply, called it an exit before close, and the run
-    failed with a receipt that contradicted the parent's own record."""
-    service.expected_unsettled = True
-    # Over four watchdog samples (125 ms each): the child has long exited when it is read.
-    _slow_to_read_the_close_reply(monkeypatch, 0.6)
+    failed with a receipt that contradicted the parent's own record. An exit after the
+    close frame is now judged by the command thread, which has the reply."""
+    held = _hold_the_close_reply_until_the_watchdog_judges_the_exit(monkeypatch)
     with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'boundary')) as job:
         native = process.open_preparation(job.child, job.execution, job.files)
         native.run()
+        assert held.judged.is_set() and held.failure_seen is None
         assert native.backend.failure is None
         settle(job, native)
         assert job.child.successful and job.child.terminal['return_code'] == 0
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_the_watchdog_still_judges_an_exit_before_any_close_was_sent(service, tmp_path, monkeypatch):
+    """The other side of the lab-44b fix: an exit while no close is in flight (here, during
+    the prepare command) is still the watchdog's to judge, at once."""
+    held = _hold_the_close_reply_until_the_watchdog_judges_the_exit(monkeypatch)
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'exit-early')) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        backend = native.backend
+        # Only the watchdog may judge here: the command thread waits for its verdict.
+        real_read = backend._read_reply
+        def after_the_watchdog(name):
+            if name == 'prepare':
+                _wait_for_exit(backend.process.pid)
+                assert held.judged.wait(30)
+            return real_read(name)
+        backend._read_reply = after_the_watchdog
+        with pytest.raises(ValueError, match='worker_failed'):
+            native.run()
+        assert held.failure_seen == 'RuntimeError'
+        settle(job, native)
+        assert job.child.terminal['return_code'] == 3 and not job.child.successful
+    assert_jobs_settled(service.data_dir)
+
+
+def _poll_returning_nothing_until_the_close_exit(monkeypatch):
+    """Force the other order: the command thread's first wait for the close reply returns
+    nothing until the child has replied and exited, so when it next looks the child has
+    gone and the reply is still unread in the pipe. ``calls`` records each poll's timeout."""
+    held = SimpleNamespace(calls=[], forced=False, forced_at=None)
+    original = process._supervisor
+
+    def loaded(execution):
+        cls = original(execution)
+        found = cls._read_reply.__globals__
+        real_select, read = found['select'], cls._read_reply
+
+        class Poller:
+            def __init__(self, pid):
+                self.real, self.pid = real_select.poll(), pid
+            def register(self, *args):
+                return self.real.register(*args)
+            def unregister(self, *args):
+                return self.real.unregister(*args)
+            def poll(self, timeout=None):
+                held.calls.append(timeout)
+                if self.pid is not None and not held.forced:
+                    held.forced, held.forced_at = True, len(held.calls)
+                    _wait_for_exit(self.pid)
+                    return []
+                return self.real.poll(timeout)
+
+        def reading(self, name):
+            pid = self.process.pid if name == 'close' else None
+            found['select'] = SimpleNamespace(poll=lambda: Poller(pid), POLLIN=real_select.POLLIN)
+            try:
+                return read(self, name)
+            finally:
+                found['select'] = real_select
+        cls._read_reply = reading
+        return cls
+    monkeypatch.setattr(process, '_supervisor', loaded)
+    return held
+
+
+@needs_macos_sandbox
+def test_a_close_reply_still_unread_when_the_child_has_exited_is_read(service, tmp_path, monkeypatch):
+    """The command thread sees the child's exit before it has read the reply: everything the
+    child wrote before it exited is already in the pipe, so it is read, not lost. The
+    watchdog is switched off so the command thread is the only judge."""
+    held = _poll_returning_nothing_until_the_close_exit(monkeypatch)
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'omit')) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        native.backend._check_health = lambda: None
+        native.run()
+        assert held.forced
+        # After the forced empty wait the thread looked once more without waiting: it read
+        # what was in the pipe and did not wait another 125 ms.
+        after = held.calls[held.forced_at:]
+        assert after and set(after) == {0}
+        assert native.commands_completed
+        settle(job, native)
+        assert job.child.successful and job.child.terminal['return_code'] == 0
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_the_command_thread_judges_an_exit_at_close_without_the_watchdog(service, tmp_path, monkeypatch):
+    """lab-44b review: with the exit after a close left to the command thread, a worker that
+    ended without replying while a descendant held the reply pipe was judged only at the
+    whole attempt's deadline (no end of file ever comes). The command thread now sees the
+    exit itself: with the watchdog switched off it still fails at once, long before the
+    40 s deadline."""
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'exit-at-close-holding-pipe'),
+                  seconds_left=40) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        native.backend._check_health = lambda: None
+        started = time.monotonic()
+        with pytest.raises(ValueError, match='worker_failed'):
+            native.run()
+        assert time.monotonic() - started < 15
+        assert native.backend.failure == 'RuntimeError'
+        settle(job, native)
+        assert not job.child.successful
     assert_jobs_settled(service.data_dir)
 
 
@@ -424,22 +578,34 @@ def test_a_bad_close_reply_then_an_exit_still_fails(service, tmp_path, monkeypat
 
 
 @needs_macos_sandbox
-@pytest.mark.parametrize('variant,code', [('exit-7-after-reply', 7), ('killed-after-reply', -9),
-                                          ('hang-after-reply', -9)])
-@pytest.mark.xfail(strict=True, raises=(ValueError, RuntimeError), reason=(
-    'Found in the lab-44b review, not yet fixed: the parent records the commands as completed from the '
-    'close reply alone, the receipt also needs a zero exit, and the two disagree '
-    '(invalid_qwen_custody_files), so custody is never confirmed'))
+@pytest.mark.parametrize('variant,code,order', [
+    ('exit-7-after-reply', 7, 'unforced'), ('exit-7-after-reply', 7, 'exit seen first'),
+    ('killed-after-reply', -9, 'unforced'), ('killed-after-reply', -9, 'exit seen first'),
+    # A hanging child never exits by itself, so only teardown's kill ends it.
+    ('hang-after-reply', -9, 'unforced')])
 def test_a_child_that_replies_to_close_and_then_ends_badly_is_not_successful(service, tmp_path, monkeypatch,
-                                                                              variant, code):
-    service.expected_unsettled = True
-    # The parent is slow to record the reply, so the exit falls after the close was sent.
-    _slow_to_read_the_close_reply(monkeypatch, 0.6)
+                                                                              variant, code, order):
+    """Found in the lab-44b review: the parent recorded the commands as completed from the
+    close reply alone, the receipt also needs a zero exit, the two disagreed
+    (invalid_qwen_custody_files) and custody was never confirmed. The supervisor's receipt
+    is now the record: the parent withdraws a completion the receipt does not confirm, and
+    the role settles as not successful. Both orders: the parent records the reply before
+    the exit is seen, or the watchdog sees the exit first (forced by events)."""
+    held = None
+    if order == 'exit seen first':
+        held = _hold_the_close_reply_until_the_watchdog_judges_the_exit(monkeypatch)
     with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, variant)) as job:
         native = process.open_preparation(job.child, job.execution, job.files)
         native.run()
+        assert native.commands_completed and native.backend.failure is None
+        if held is not None:
+            assert held.judged.is_set() and held.failure_seen is None
         settle(job, native)
         assert job.child.terminal['return_code'] == code and not job.child.successful
+        assert not native.commands_completed and native.output_sha256 is None
+        receipt = json.loads((Path(native.files.path) / 'supervisor.json').read_bytes())
+        assert receipt['return_code'] == code and receipt['commands_completed'] is False
+        assert receipt['output_sha256'] is None
     assert_jobs_settled(service.data_dir)
 
 
