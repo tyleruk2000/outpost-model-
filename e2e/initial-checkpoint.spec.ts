@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { DatasetInfo, InspectResult, RunInfo, RunMetrics, TokeniserInfo } from "../web/src/api/types";
+import type { InspectResult, RunInfo, RunMetrics } from "../web/src/api/types";
 import { noPageOverflow } from "./helpers/layout";
 import { createDataset, fitTokeniser } from "./helpers/records";
 

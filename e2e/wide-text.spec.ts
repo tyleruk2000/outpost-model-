@@ -10,7 +10,7 @@
 
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { evidence, guard } from "./agents-fixture";
-import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
+import type { RunInfo } from "../web/src/api/types";
 import { countModel } from "./classic-fixture";
 import { exportZip } from "./notes-fixture";
 import { models, seedCaptures } from "./outpost-chat-fixture";

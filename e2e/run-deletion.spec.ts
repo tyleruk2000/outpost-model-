@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator } from "@playwright/test";
-import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
+import type { TokeniserInfo } from "../web/src/api/types";
 import { noPageOverflow } from "./helpers/layout";
 import { createDataset, startRun } from "./helpers/records";
 

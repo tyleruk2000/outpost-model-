@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type APIRequestContext, type Page, type Request, type Route } from "@playwright/test";
-import type { ChatRequest, DatasetInfo, DoneEvent, GenStep, PromptEvent, RunInfo } from "../web/src/api/types";
+import type { ChatRequest, DoneEvent, GenStep, PromptEvent } from "../web/src/api/types";
 import type { PromptObservation } from "../web/src/features/microscope/prompt/promptApi";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { noPageOverflow } from "./helpers/layout";

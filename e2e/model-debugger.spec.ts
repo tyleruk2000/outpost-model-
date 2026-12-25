@@ -1,5 +1,4 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
 import type { CapturedStep } from "../web/src/features/microscope/debugger/debuggerApi";
 import { noPageOverflow } from "./helpers/layout";
 import { createDataset, fitTokeniser, startRun, waitForRun } from "./helpers/records";

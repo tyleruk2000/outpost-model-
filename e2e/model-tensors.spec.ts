@@ -2,7 +2,6 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
 import type { TensorWindow } from "../web/src/features/microscope/tensors/tensorApi";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { noPageOverflow } from "./helpers/layout";

@@ -3,7 +3,6 @@ import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type APIRequestContext, type Locator, type TestInfo } from "@playwright/test";
-import type { DatasetInfo, TokeniserInfo } from "../web/src/api/types";
 import type { Comparison } from "../web/src/features/tokenisers/compare/compareApi";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { noPageOverflow } from "./helpers/layout";

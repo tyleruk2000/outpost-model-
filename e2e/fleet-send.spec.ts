@@ -1,5 +1,5 @@
 import { expect, type APIRequestContext, type Page, test } from "@playwright/test";
-import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
+import type { TokeniserInfo } from "../web/src/api/types";
 import { forgetMachinesAt, startMachineLab } from "./fleet-processes.mjs";
 import { noPageOverflow } from "./helpers/layout";
 import { createDataset, startRun } from "./helpers/records";

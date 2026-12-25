@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import type { DatasetInfo, RunInfo, RunMetrics, TokeniserInfo } from "../web/src/api/types";
+import type { RunInfo, RunMetrics } from "../web/src/api/types";
 import { noPageOverflow } from "./helpers/layout";
 import { createDataset, fitTokeniser } from "./helpers/records";
 

@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
+import type { RunInfo } from "../web/src/api/types";
 import type { PromptObservation, MatchedScore } from "../web/src/features/microscope/prompt/promptApi";
 import type { TensorWindow } from "../web/src/features/microscope/tensors/tensorApi";
 import { assertDisposableDataDir } from "./disposable-data.mjs";

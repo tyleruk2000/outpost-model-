@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import type { DatasetInfo, RunInfo, RunMetrics, TokeniserInfo } from "../web/src/api/types";
+import type { RunInfo, RunMetrics, TokeniserInfo } from "../web/src/api/types";
 import { formatValue } from "../web/src/components/chart";
 import type { Comparison } from "../web/src/features/tokenisers/compare/compareApi";
 import { assertDisposableDataDir } from "./disposable-data.mjs";

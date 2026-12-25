@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, renameSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
+import type { RunInfo } from "../web/src/api/types";
 import type { ModelManifest } from "../web/src/features/microscope/modelState";
 import type { PromptObservation, PromptRequest } from "../web/src/features/microscope/prompt/promptApi";
 import { assertDisposableDataDir } from "./disposable-data.mjs";

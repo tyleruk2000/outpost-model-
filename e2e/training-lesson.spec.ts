@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type BrowserContext, type Locator, type TestInfo } from "@playwright/test";
 import type { AttributionResult, DatasetInfo, InspectResult, RunInfo, RunMetrics, TokeniserInfo } from "../web/src/api/types";
 import type { LessonComparison } from "../web/src/features/runs/trainingLessonModel";
 import { noPageOverflow } from "./helpers/layout";
