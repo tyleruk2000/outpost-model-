@@ -711,7 +711,7 @@ def test_a_run_too_large_for_the_machine_is_refused_in_the_preview(pair, monkeyp
     monkeypatch.setattr(run_limits, "MAX_STEPS", 20_000)
     monkeypatch.setattr(run_limits, "reported_memory_bytes", lambda: 64 * 1024)
     shown = preview(pair, run_id).json()
-    assert shown["refusal"]["code"] == "fleet_run_too_large" and "quarter of its memory" in shown["refusal"]["message"]
+    assert shown["refusal"]["code"] == "fleet_run_too_large" and "half its memory" in shown["refusal"]["message"]
 
 
 def test_the_machine_refuses_a_run_too_large_that_a_control_lab_did_not_check(pair, monkeypatch):

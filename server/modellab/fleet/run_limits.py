@@ -8,11 +8,13 @@ queue limit counts only runs that are waiting.
 
 **Size.** A sent run is refused (`fleet_run_too_large`, 422) before it is queued, and
 before the machine loads its text to train on, when its settings pass any of the limits
-below (checked before the machine looks for its data at all), or
-when the lab's own memory estimate of its arrays (`kinds.memory.gpt_memory`, the figure
-the Train screen shows: weights, gradients, the two AdamW moments and a batch of token
-ids, with activations and workspace left out) is more than `MEMORY_SHARE` of the memory
-the machine reports in `hello` (`reported_memory_bytes`). A run made in the machine's own
+below (checked before the machine looks for its data at all), or when the lab's estimate
+of its peak memory while training (`kinds.memory.gpt_training_peak`: the weights,
+gradients and optimiser state, the batch, and the activations each layer keeps for the
+backward pass, with a margin and working space, fitted to measured peaks, and 1 GiB more
+for a run the machine would train on MPS, from the devices it reports) is more than
+half the memory the machine reports in `hello` (`reported_memory_bytes`, `MEMORY_SHARE`).
+The refusal names the estimate's largest part and the settings that shrink it. A run made in the machine's own
 browser is never held to these: its person chose it. The control lab checks the same
 limits against the machine's `hello` before any data leaves (`send.preview`), so the
 sender reads the refusal on the send screen; the machine checks again, since only its own
@@ -28,6 +30,7 @@ lock (`counting`), so requests at once cannot pass the limit together.
 
 import sys
 import threading
+from collections.abc import Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -47,19 +50,22 @@ MAX_BATCH_TOKENS = 16_384
 """The most tokens one step of a sent run may train on (batch size times context): eight
 times the Tiny run of the fleet guide (32 × 64 = 2,048) and twice the Medium preset with
 the Train screen's batch of 32 (32 × 256 = 8,192). The activations kept for one step grow
-with it, and the lab's estimate leaves them out."""
+with it; the memory estimate counts them."""
 MAX_STEPS = 20_000
 """The most steps a sent run may take: forty times the Train screen's 500. Steps hold the
 machine's only training place for their time; its person can stop a run sooner."""
-MEMORY_SHARE = 4
-"""A sent run's estimated arrays may take at most a quarter of the machine's memory. The
-estimate leaves out activations and workspace, and the machine's lab and its person's own
-programs need the rest. The activations can be far larger than the arrays: measured on
-24 December 2026 (macOS, CPU, PyTorch's peak resident memory), a run within every other
-limit (12 layers of width 448, 8 heads, context 512, batch 32, vocabulary 256) has an
-estimate of 0.47 GB and peaked at 10.4 GB, mostly each layer's (batch, heads, context,
-context) attention scores kept for the backward pass. So this check does not keep a sent
-run within a small machine's memory; see the fleet guide."""
+MEMORY_SHARE = 2
+"""A sent run's estimated peak memory while training may take at most half the machine's
+memory; the other half is for the operating system, the lab's own server (about 0.6 GB
+at its peak in the fleet guide's measured runs) and its person's own programs. Until 25
+December 2026 the limit was a quarter of an estimate that left out activations: a run
+within every other limit (12 layers of width 448, 8 heads, context 512, batch 32,
+vocabulary 256) was estimated at 0.47 GB and peaked at 10.4 GB resident on a Mac's CPU.
+Its estimate is now 14.4 GB, at or above the 10.5 GB resident and 11.1 GB on MPS
+measured for it again, so a 16 GB machine refuses it and a 32 GiB one takes it. With the
+activations counted and a margin added, a quarter would also refuse runs the
+measurements show fit with room to spare. The machine's figure is its whole memory, not
+what is free when the run arrives, so a machine already busy can still run short."""
 MAX_SENT_RUNS_PER_LAB = 30
 """Sent runs a machine keeps from one control lab. Three times the queue of 10, so a
 control lab can fill the queue, let it train, and fill it again twice before the
@@ -82,9 +88,11 @@ def _too_large(message: str, hint: str) -> LabError:
     return LabError("fleet_run_too_large", message, hint, status=422)
 
 
-def check_size(settings: dict, vocab_size: int | None, memory_bytes: int) -> None:
+def check_size(settings: dict, vocab_size: int | None, memory_bytes: int,
+               devices: Sequence[str] | None = None) -> None:
     """Raise `fleet_run_too_large` when a run with GPT `settings` is larger than a machine
-    with `memory_bytes` of memory takes from a control lab; with `vocab_size` None only
+    with `memory_bytes` of memory and `devices` (best first, as `hello` reports them; by
+    default this machine's own) takes from a control lab; with `vocab_size` None only
     the settings are checked (the parameters and memory need the vocabulary). Settings of
     the wrong type are left to the GPT kind's own checks (`bad_config`)."""
     def whole(name):
@@ -106,7 +114,7 @@ def check_size(settings: dict, vocab_size: int | None, memory_bytes: int) -> Non
     if vocab_size is None:
         return
     from modellab.kinds import registry
-    from modellab.kinds.memory import gpt_memory
+    from modellab.kinds.memory import gpt_training_peak
     from modellab.training.loop import model_config
 
     kind = registry.get("gpt")
@@ -118,16 +126,53 @@ def check_size(settings: dict, vocab_size: int | None, memory_bytes: int) -> Non
         raise _too_large(f"The model has {parameters:,} parameters; a machine takes runs from a control lab of at most "
                          f"{MAX_PARAMETERS:,}.", "Send a run with fewer layers, a smaller width or a smaller "
                          "vocabulary.")
-    device = settings.get("device") if type(settings.get("device")) is str else "auto"
-    training = gpt_memory(model_config(settings, vocab_size), parameters, settings["batch_size"], device)["training"]
-    estimate = training["core_tensor_bytes"] + training["batch_ids_bytes"]
+    extra = 0
+    if settings.get("measure_weight_updates") is True:  # a copy of the weights and a small scratch array
+        from modellab.training.weight_updates import SCRATCH_BYTES
+        extra = 4 * parameters + SCRATCH_BYTES
+    if devices is None:
+        from modellab.config import available_devices
+        devices = available_devices()
+    on_mps = _trains_on(settings, parameters, devices) == "mps"
+    peak = gpt_training_peak(model_config(settings, vocab_size), parameters, settings["batch_size"],
+                             extra_bytes=extra, mps=on_mps)
     allowed = memory_bytes // MEMORY_SHARE
-    if estimate > allowed:
-        raise _too_large(f"The run's weights, gradients, optimiser state and batch come to about "
-                         f"{gigabytes(estimate)} by the lab's estimate, which leaves out activations. A machine takes "
-                         f"runs from a control lab whose estimate is at most a quarter of its memory: "
-                         f"{gigabytes(allowed)} of the {gigabytes(memory_bytes)} it reports.",
-                         "Send a smaller run, or train this one on a machine with more memory.")
+    if peak["total"] > allowed:
+        largest = max(_PARTS, key=lambda part: peak[part])
+        words, hint = _PARTS[largest]
+        raise _too_large(f"The run would take about {gigabytes(peak['total'])} by the lab's estimate of its peak "
+                         f"memory while training, most of it {words} ({gigabytes(peak[largest])} before the "
+                         f"estimate's margin). A machine takes runs from a control lab whose estimate is at most "
+                         f"half its memory: {gigabytes(allowed)} of the {gigabytes(memory_bytes)} it reports.",
+                         f"Send a run with {hint}, or train this one on a machine with more memory.")
+
+
+def _trains_on(settings: dict, parameters: int, devices: Sequence[str]) -> str:
+    """The device the machine's training worker would train the run on
+    (`training.worker.resolve_device`), from the machine's `devices`, best first."""
+    from modellab.training.worker import AUTO_CPU_BELOW
+
+    device = settings.get("device", "auto")
+    if device not in (None, "auto"):
+        return device
+    if parameters < AUTO_CPU_BELOW or not devices:
+        return "cpu"
+    return devices[0]
+
+
+_PARTS = {
+    "attention": ("the attention scores each layer keeps for the backward pass",
+                  "fewer attention heads, a shorter context length, a smaller batch or fewer layers"),
+    "streams": ("the vectors each layer keeps for every token for the backward pass",
+                "a smaller width, fewer layers, a smaller batch or a shorter context length"),
+    "logits": ("the scores for every vocabulary token at every position",
+               "a smaller vocabulary, a smaller batch or a shorter context length"),
+    "arrays": ("the weights, their gradients and the optimiser's two running averages",
+               "fewer layers, a smaller width or a smaller vocabulary"),
+}
+"""The parts of the estimate a refusal can name as its largest, in the sender's words,
+with the settings that shrink each (`kinds.memory.gpt_training_peak`). The batch of
+token ids is never the largest: it is at most a 48th of the streams."""
 
 
 # ---------------------------------------------------------------- the count
