@@ -56,9 +56,16 @@ WORKING_SPACE_BYTES = 256 * 2**20
 """What a training process grows by whatever the model: 108 MB of resident memory, and
 88 MB of physical footprint, for a model of 3,000 parameters on the CPU (PyTorch's
 thread pools, kernels and libraries), and 112 MB of footprint on MPS."""
+MPS_BLOCK_BYTES = 2**30
+"""Added for a run trained on MPS. PyTorch's MPS allocator (PyTorch 2.15,
+`ATen/mps/MPSAllocator.h`) places every array of 10 MiB to 512 MiB in a 1 GiB block of
+memory it reserves whole and keeps, so up to 1 GiB can be reserved and empty. Measured on
+25 December 2026: one layer of width 128, batch 32, context 128 and a vocabulary of
+8,192 grew the footprint by 1.25 GB on MPS, above the 1.16 GB estimated without this."""
 
 
-def gpt_training_peak(architecture: GPTConfig, parameters: int, batch_size: int, *, extra_bytes: int = 0) -> dict:
+def gpt_training_peak(architecture: GPTConfig, parameters: int, batch_size: int, *, extra_bytes: int = 0,
+                      mps: bool = False) -> dict:
     """An upper-leaning estimate of the most memory one training step of a proposed GPT
     takes, for the fleet's check of a run sent to a machine (`fleet/run_limits.py`).
 
@@ -83,12 +90,17 @@ def gpt_training_peak(architecture: GPTConfig, parameters: int, batch_size: int,
     A part switched off by a break-it switch is counted as if it were on. `extra_bytes`
     (the weight update measurement's arrays) is counted with them. The counted total is
     multiplied by `PEAK_MARGIN`, and the working space (`WORKING_SPACE_STREAMS` stream
-    arrays and `WORKING_SPACE_BYTES`) added. Fitted on 25 December 2026 to the measured
+    arrays and `WORKING_SPACE_BYTES`) added, and `MPS_BLOCK_BYTES` when `mps` (the run
+    trains on MPS). Fitted on 25 December 2026 to the measured
     peaks of 15 runs on a Mac's CPU and MPS (`tests/training_peak_memory.py`): the counted
     arrays alone were 4 to 22% above PyTorch's own count of its live CPU arrays in every
     run, and the total 8% to 2.4 times the largest of each run's measurements (resident
     memory and physical footprint on the CPU, the MPS driver's memory and footprint on MPS),
-    the most for the smallest runs. Not measured: Linux, CUDA, other PyTorch versions.
+    the most for the smallest runs. A review's 44 further runs that day (six steps each)
+    found the footprint on MPS up to 9% above the estimate without `MPS_BLOCK_BYTES`
+    (small runs, and runs of few layers with a large vocabulary); with it the estimate was
+    at least 1.23 times every peak measured on MPS, and at least 1.22 times every CPU peak.
+    Not measured: Linux, CUDA, other PyTorch versions.
     """
     B, T = batch_size, architecture.block_size
     C, H, L, V = architecture.n_embd, architecture.n_head, architecture.n_layer, architecture.vocab_size
@@ -105,8 +117,9 @@ def gpt_training_peak(architecture: GPTConfig, parameters: int, batch_size: int,
     numerator, denominator = PEAK_MARGIN
     with_margin = -(-counted * numerator // denominator)  # rounded up, in whole numbers
     working = WORKING_SPACE_STREAMS * stream + WORKING_SPACE_BYTES
+    blocks = MPS_BLOCK_BYTES if mps else 0
     return {**parts, "extra": extra_bytes, "counted": counted, "counted_with_margin": with_margin,
-            "working_space": working, "total": with_margin + working}
+            "working_space": working, "mps_blocks": blocks, "total": with_margin + working + blocks}
 
 
 def scratch_memory(parameters: int) -> dict:

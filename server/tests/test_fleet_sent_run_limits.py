@@ -23,6 +23,15 @@ from modellab.errors import LabError
 from modellab.fleet import received, run_limits
 
 
+@pytest.fixture(autouse=True)
+def _builtin_kinds():
+    """`check_size` reads the GPT kind from the registry, which the lab's app fills;
+    tests that call it without an app need it too, whatever ran before them."""
+    from modellab.kinds import registry
+
+    registry.register_builtin()
+
+
 def _refused_before_queueing(machine, response, code: str):
     assert response.status_code in (409, 422), response.text
     assert _code(response) == code
@@ -216,14 +225,14 @@ def test_the_parameter_limit_takes_its_value_and_refuses_one_more(monkeypatch):
     assert f"{count:,} parameters" in _refused(settings, 100)
 
 
-def _peak(settings, vocab):
+def _peak(settings, vocab, *, mps=False):
     from modellab.kinds import registry
     from modellab.kinds.memory import gpt_training_peak
     from modellab.training.loop import model_config
 
     settings = {**_PLAIN, **settings}
     parameters = registry.get("gpt").parameter_count(settings, vocab)
-    return gpt_training_peak(model_config(settings, vocab), parameters, settings["batch_size"])
+    return gpt_training_peak(model_config(settings, vocab), parameters, settings["batch_size"], mps=mps)
 
 
 def test_the_memory_limit_is_half_the_machine_and_takes_the_estimate_exactly():
@@ -334,6 +343,108 @@ def test_the_estimate_is_at_or_above_every_measured_peak():
         assert _peak(settings, vocab)["total"] >= peak, settings
 
 
+# Measured again on 25 December 2026 by the review, in a fresh process each, through the
+# lab's own training code for six steps: the physical footprint's growth on MPS, which
+# was more than the estimate before it allowed for the MPS allocator's 1 GiB blocks
+# (a run of one layer of width 128, batch 32, context 128, vocabulary 8,192 grew by
+# 1.25 GB against an estimate of 1.16 GB).
+MEASURED_ON_MPS = [
+    ({"n_layer": 1, "n_embd": 128, "n_head": 4, "block_size": 128, "batch_size": 32}, 8192, 1_250_000_000),
+    ({"n_layer": 1, "n_embd": 256, "n_head": 4, "block_size": 128, "batch_size": 32}, 8192, 1_300_000_000),
+    ({"n_layer": 1, "n_embd": 256, "n_head": 4, "block_size": 128, "batch_size": 32}, 30_000, 3_380_000_000),
+    ({"n_layer": 1, "n_embd": 256, "n_head": 4, "block_size": 128, "batch_size": 32}, 50_257, 4_960_000_000),
+    ({"n_layer": 1, "n_embd": 128, "n_head": 4, "block_size": 128, "batch_size": 68}, 8192, 2_330_000_000),
+    ({"n_layer": 2, "n_embd": 256, "n_head": 4, "block_size": 128, "batch_size": 32}, 50_257, 4_760_000_000),
+    ({"n_layer": 6, "n_embd": 64, "n_head": 8, "block_size": 512, "batch_size": 32}, 256, 3_410_000_000),
+]
+
+
+@pytest.mark.parametrize("settings, vocab, peak", MEASURED_ON_MPS)
+def test_the_estimate_on_mps_is_at_least_a_tenth_above_every_peak_measured_there(settings, vocab, peak):
+    assert _peak(settings, vocab, mps=True)["total"] >= 1.1 * peak
+
+
+def test_mps_adds_the_allocator_s_block_and_nothing_else():
+    settings, vocab = MEASURED_ON_MPS[0][:2]
+    on_cpu, on_mps = _peak(settings, vocab), _peak(settings, vocab, mps=True)
+    assert on_mps["total"] - on_cpu["total"] == on_mps["mps_blocks"] == 2**30 and on_cpu["mps_blocks"] == 0
+
+
+@pytest.mark.parametrize("device, parameters_over_a_million, devices, on_mps", [
+    ("mps", False, ("mps", "cpu"), True),
+    ("auto", True, ("mps", "cpu"), True),
+    ("auto", False, ("mps", "cpu"), False),  # the worker trains a model under a million parameters on the CPU
+    ("cpu", True, ("mps", "cpu"), False),
+    ("auto", True, ("cuda", "cpu"), False),
+    ("auto", True, ("cpu",), False),
+])
+def test_the_check_allows_for_mps_where_the_machine_would_train_the_run_there(
+        device, parameters_over_a_million, devices, on_mps):
+    """The device as the training worker picks it (`worker.resolve_device`), from the
+    devices the machine reports: the preview has them from its `hello`."""
+    settings = {"n_layer": 4 if parameters_over_a_million else 1, "n_embd": 256 if parameters_over_a_million else 64,
+                "n_head": 4, "block_size": 64, "batch_size": 8, "device": device}
+    total = _peak(settings, 256, mps=on_mps)["total"]
+    run_limits.check_size({**_PLAIN, **settings}, 256, 2 * total, devices=devices)
+    if on_mps:  # the same run on the CPU would be allowed by less memory
+        assert total - _peak(settings, 256)["total"] == 2**30
+    with pytest.raises(LabError):
+        run_limits.check_size({**_PLAIN, **settings}, 256, 2 * total - 1, devices=devices)
+
+
+def test_the_machine_checks_against_its_own_devices(monkeypatch):
+    from modellab import config
+
+    settings = {**_PLAIN, "n_layer": 4, "n_embd": 256, "n_head": 4, "block_size": 64, "batch_size": 8, "device": "auto"}
+    total = _peak(settings, 256, mps=True)["total"]
+    monkeypatch.setattr(config, "available_devices", lambda: ["mps", "cpu"])
+    with pytest.raises(LabError):
+        run_limits.check_size(settings, 256, 2 * total - 1)
+    monkeypatch.setattr(config, "available_devices", lambda: ["cpu"])
+    run_limits.check_size(settings, 256, 2 * total - 1)
+
+
+def test_the_preview_checks_against_the_devices_the_machine_reported():
+    """The control lab's preview (`send._size_refusal`) reaches the machine's number: the
+    same settings, its tokeniser's vocabulary, and the memory and devices of its `hello`."""
+    from types import SimpleNamespace
+
+    from modellab.fleet import send
+
+    settings = {**_PLAIN, "n_layer": 4, "n_embd": 256, "n_head": 4, "block_size": 64, "batch_size": 8, "device": "auto"}
+    on_mps = _peak(settings, 256, mps=True)["total"]
+    local = {"settings": settings, "tokeniser": {"vocab_size": 256}}
+    mac = SimpleNamespace(memory_bytes=2 * on_mps - 1, devices=("mps", "cpu"))
+    assert send._size_refusal(local, mac)["code"] == "fleet_run_too_large"
+    assert send._size_refusal(local, SimpleNamespace(memory_bytes=2 * on_mps, devices=("mps", "cpu"))) is None
+    assert send._size_refusal(local, SimpleNamespace(memory_bytes=2 * on_mps - 1, devices=("cpu",))) is None
+
+
+def test_a_larger_run_never_gets_a_smaller_estimate():
+    """Every setting, made larger alone, keeps or raises the estimate (seeded, so the
+    same forty runs each time), on the CPU and on MPS."""
+    import random
+
+    pick = random.Random(25_12_2026)
+    grow = {"n_layer": lambda s: s["n_layer"] + 1, "n_head": lambda s: s["n_head"] * 2,
+            "n_embd": lambda s: s["n_embd"] * 2, "block_size": lambda s: s["block_size"] + 1,
+            "batch_size": lambda s: s["batch_size"] + 1, "dropout": lambda s: min(0.9, s["dropout"] + 0.1)}
+    for _ in range(40):
+        heads = pick.choice([1, 2, 4, 8])
+        settings = {"n_layer": pick.randint(1, 12), "n_head": heads, "n_embd": heads * pick.choice([4, 8, 16, 32]),
+                    "block_size": pick.randint(1, 512), "batch_size": pick.randint(1, 64),
+                    "dropout": pick.choice([0.0, 0.0, 0.1]), "tie_weights": pick.choice([True, False])}
+        vocab = pick.randint(2, 9000)
+        for mps in (False, True):
+            before = _peak(settings, vocab, mps=mps)["total"]
+            assert _peak(settings, vocab + 1, mps=mps)["total"] >= before
+            if settings["tie_weights"]:
+                assert _peak({**settings, "tie_weights": False}, vocab, mps=mps)["total"] >= before
+            for name, larger in grow.items():
+                assert _peak({**settings, name: larger(settings)}, vocab, mps=mps)["total"] >= before, (settings, name)
+        assert type(_peak(settings, vocab, mps=True)["total"]) is int
+
+
 @pytest.mark.parametrize("name", ["n_layer", "n_embd", "n_head", "batch_size"])
 @pytest.mark.parametrize("value", [10**30, 2**63])
 def test_huge_model_numbers_end_as_bad_config_before_any_estimate(name, value):
@@ -397,8 +508,8 @@ def test_a_fresh_measurement_stays_at_or_under_the_estimate():
     from training_peak_memory import measure
 
     settings = {"n_layer": 6, "n_embd": 288, "n_head": 6, "block_size": 256, "batch_size": 32}
-    estimate = _peak(settings, 256)["total"]
     for device in ["cpu"] + (["mps"] if torch.backends.mps.is_available() else []):
+        estimate = _peak(settings, 256, mps=device == "mps")["total"]
         found = measure({**_PLAIN, **settings}, 256, device)
         peaks = [found[name] for name in ("training_rss", "training_footprint", "mps_driver_peak") if name in found]
         assert max(peaks) <= estimate, (device, found, estimate)

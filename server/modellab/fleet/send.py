@@ -546,7 +546,7 @@ def _size_refusal(local: dict, hello: schemas.Hello) -> dict | None:
     from modellab.fleet import run_limits
 
     try:
-        run_limits.check_size(local["settings"], local["tokeniser"]["vocab_size"], hello.memory_bytes)
+        run_limits.check_size(local["settings"], local["tokeniser"]["vocab_size"], hello.memory_bytes, hello.devices)
     except LabError as error:
         return {"code": error.code, "message": error.message, "hint": error.hint}
     return None

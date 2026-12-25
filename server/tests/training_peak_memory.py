@@ -1,7 +1,7 @@
 """Measure the peak memory of a few real GPT training steps, in a fresh process.
 
 The fleet's memory check for sent runs (`fleet/run_limits.py`) uses
-`kinds.memory.gpt_training_peak_bytes`; its terms were fitted to measurements made with
+`kinds.memory.gpt_training_peak`; its terms were fitted to measurements made with
 this file, and the opt-in test in `test_fleet_sent_run_limits.py` re-measures with it.
 
     uv run python tests/training_peak_memory.py '{"n_layer": 2, ...}' [cpu|mps]

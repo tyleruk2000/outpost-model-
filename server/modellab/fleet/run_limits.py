@@ -11,7 +11,8 @@ before the machine loads its text to train on, when its settings pass any of the
 below (checked before the machine looks for its data at all), or when the lab's estimate
 of its peak memory while training (`kinds.memory.gpt_training_peak`: the weights,
 gradients and optimiser state, the batch, and the activations each layer keeps for the
-backward pass, with a margin and working space, fitted to measured peaks) is more than
+backward pass, with a margin and working space, fitted to measured peaks, and 1 GiB more
+for a run the machine would train on MPS, from the devices it reports) is more than
 half the memory the machine reports in `hello` (`reported_memory_bytes`, `MEMORY_SHARE`).
 The refusal names the estimate's largest part and the settings that shrink it. A run made in the machine's own
 browser is never held to these: its person chose it. The control lab checks the same
@@ -29,6 +30,7 @@ lock (`counting`), so requests at once cannot pass the limit together.
 
 import sys
 import threading
+from collections.abc import Sequence
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -86,9 +88,11 @@ def _too_large(message: str, hint: str) -> LabError:
     return LabError("fleet_run_too_large", message, hint, status=422)
 
 
-def check_size(settings: dict, vocab_size: int | None, memory_bytes: int) -> None:
+def check_size(settings: dict, vocab_size: int | None, memory_bytes: int,
+               devices: Sequence[str] | None = None) -> None:
     """Raise `fleet_run_too_large` when a run with GPT `settings` is larger than a machine
-    with `memory_bytes` of memory takes from a control lab; with `vocab_size` None only
+    with `memory_bytes` of memory and `devices` (best first, as `hello` reports them; by
+    default this machine's own) takes from a control lab; with `vocab_size` None only
     the settings are checked (the parameters and memory need the vocabulary). Settings of
     the wrong type are left to the GPT kind's own checks (`bad_config`)."""
     def whole(name):
@@ -126,7 +130,12 @@ def check_size(settings: dict, vocab_size: int | None, memory_bytes: int) -> Non
     if settings.get("measure_weight_updates") is True:  # a copy of the weights and a small scratch array
         from modellab.training.weight_updates import SCRATCH_BYTES
         extra = 4 * parameters + SCRATCH_BYTES
-    peak = gpt_training_peak(model_config(settings, vocab_size), parameters, settings["batch_size"], extra_bytes=extra)
+    if devices is None:
+        from modellab.config import available_devices
+        devices = available_devices()
+    on_mps = _trains_on(settings, parameters, devices) == "mps"
+    peak = gpt_training_peak(model_config(settings, vocab_size), parameters, settings["batch_size"],
+                             extra_bytes=extra, mps=on_mps)
     allowed = memory_bytes // MEMORY_SHARE
     if peak["total"] > allowed:
         largest = max(_PARTS, key=lambda part: peak[part])
@@ -136,6 +145,19 @@ def check_size(settings: dict, vocab_size: int | None, memory_bytes: int) -> Non
                          f"estimate's margin). A machine takes runs from a control lab whose estimate is at most "
                          f"half its memory: {gigabytes(allowed)} of the {gigabytes(memory_bytes)} it reports.",
                          f"Send a run with {hint}, or train this one on a machine with more memory.")
+
+
+def _trains_on(settings: dict, parameters: int, devices: Sequence[str]) -> str:
+    """The device the machine's training worker would train the run on
+    (`training.worker.resolve_device`), from the machine's `devices`, best first."""
+    from modellab.training.worker import AUTO_CPU_BELOW
+
+    device = settings.get("device", "auto")
+    if device not in (None, "auto"):
+        return device
+    if parameters < AUTO_CPU_BELOW or not devices:
+        return "cpu"
+    return devices[0]
 
 
 _PARTS = {
