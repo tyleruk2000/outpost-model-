@@ -206,6 +206,45 @@ def test_watchdog_detects_pressure_after_command_returns(tmp_path,monkeypatch,li
     finally:w.abort()
 
 
+def test_error_output_past_64_kib_is_counted_not_fatal(tmp_path):
+    """lab-dvy: on MPS the evaluator child writes macOS graph-cache warnings to standard
+    error, and the held-back comparison's base arm passed 64 KiB and was ended before its
+    last case. The supervisor keeps the first 64 KiB, counts the rest and lets the child
+    finish."""
+    import json,subprocess,sys,time,psutil
+    w=idle_worker(tmp_path)
+    w.process.kill();w.process.wait()
+    # Each command: 100,000 bytes of warnings, a pause so the supervisor has read them all,
+    # then the reply.
+    script=('import sys,time,json\nfor line in sys.stdin:\n x=json.loads(line); x["payload"]={}\n'
+            ' for i in range(100): sys.stderr.write(str(i%10)*999+"\\n")\n sys.stderr.flush(); time.sleep(.3)\n'
+            ' print(json.dumps(x),flush=True)\n if x["command"]=="close":break\n')
+    w.process=subprocess.Popen([sys.executable,'-c',script],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True,bufsize=0)
+    w.creation_time=psutil.Process(w.process.pid).create_time()
+    try:
+        assert w.command('probe',{})=={}
+        assert w.command('update',{})=={}  # 200,000 bytes written: the child is still ours and alive
+        assert w.process.poll() is None
+        assert w.close()=={}
+        assert w.process.returncode==0 and w.stop_reason is None
+        written=b''.join((str(i%10)*999+'\n').encode() for i in range(100))*3
+        kept=(tmp_path/'stderr.log').read_bytes()
+        assert kept==written[:65536]
+        receipt=json.loads((tmp_path/'supervisor.json').read_text())
+        assert receipt['stderr_discarded_bytes']==len(written)-65536
+        assert receipt['child_exit_confirmed'] is True and receipt['return_code']==0
+    finally:w.abort()
+
+
+def test_error_output_under_64_kib_is_kept_whole(tmp_path):
+    import json
+    w=idle_worker(tmp_path)
+    try:
+        assert w.close()=={}
+        assert json.loads((tmp_path/'supervisor.json').read_text())['stderr_discarded_bytes']==0
+    finally:w.abort()
+
+
 def test_close_reply_followed_by_bad_exit_is_stored_failure(tmp_path):
     import json
     w=idle_worker(tmp_path,exit_code=7)
