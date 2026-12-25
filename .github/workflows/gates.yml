@@ -116,3 +116,14 @@ jobs:
         env:
           MODELLAB_E2E_RETENTION: "1"
         run: pnpm --dir e2e exec playwright test checkpoint-retention-preview.spec.ts --trace off
+      # What a failing spec's page showed (error-context.md holds its accessibility snapshot)
+      # is otherwise lost with the runner. Each step above starts with an empty test-results,
+      # so this holds the step that failed.
+      - name: Keep the failing specs' results
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-test-results
+          path: e2e/test-results/
+          retention-days: 14
+          if-no-files-found: ignore

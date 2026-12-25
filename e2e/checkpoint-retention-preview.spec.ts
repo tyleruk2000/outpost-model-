@@ -50,6 +50,8 @@ test("protects verified saves from two tabs, previews actual sizes, then removes
   const runPath = `/api/runs/${run}`;
   const tabTokens: string[] = [];
   const receipts: { step: number; format: string; expected_revision: string }[] = [];
+  // What the lab answered each protection request, named if Protect does not end protected.
+  const answers: string[] = [];
   const watch = (tab: typeof page) => {
     tab.on("pageerror", error => errors.push(error.message));
     tab.on("request", outgoing => {
@@ -57,6 +59,25 @@ test("protects verified saves from two tabs, previews actual sizes, then removes
       if (path.endsWith("/acquire")) tabTokens.push(outgoing.postDataJSON().tab);
       if (path.endsWith("/protection-receipt")) receipts.push(outgoing.postDataJSON());
     });
+    tab.on("response", async reply => {
+      const path = new URL(reply.url()).pathname;
+      if (!path.endsWith("/protection-receipt") && !path.includes("/saved-source-protection/")) return;
+      answers.push(`${reply.status()} ${path.split("/").at(-1)}${reply.ok() ? "" : ` ${(await reply.text().catch(() => "")).slice(0, 200)}`}`);
+    });
+    tab.on("requestfailed", outgoing => {
+      if (outgoing.url().includes("protection")) answers.push(`failed ${new URL(outgoing.url()).pathname} ${outgoing.failure()?.errorText}`);
+    });
+  };
+  // The protection status says what Protect did; a failure names it and the lab's answers.
+  const protectedAs = async (tab: typeof page, words: string) => {
+    const status = tab.getByRole("region", { name: "Saved step protection" }).getByRole("status");
+    try {
+      await expect(status).toHaveText(words);
+    } catch (error) {
+      const shown = await status.allTextContents().catch(() => []);
+      throw new Error(`${(error as Error).message}\nProtection status shown: ${JSON.stringify(shown)}; ` +
+        `focus ${await tab.evaluate(() => document.hasFocus())}; lab answered: ${JSON.stringify(answers)}`);
+    }
   };
 
   watch(page);
@@ -70,7 +91,7 @@ test("protects verified saves from two tabs, previews actual sizes, then removes
   await panel.getByRole("button", { name: "Analyse saved embeddings", exact: true }).press("Enter");
   await expect(panel.getByText("Active frame: Before training — saved step 0")).toBeVisible();
   await page.getByRole("button", { name: "Protect these saved steps", exact: true }).press("Enter");
-  await expect(page.getByText("3 saved steps protected while this tab is active.")).toBeVisible();
+  await protectedAs(page, "3 saved steps protected while this tab is active.");
   expect(receipts.map(({ step, format }) => [step, format])).toEqual([[0, "checkpoint"], [3, "checkpoint"], [2, "snapshot"]]);
   expect(receipts.every(source => /^[a-f0-9]{64}$/.test(source.expected_revision))).toBe(true);
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
@@ -81,7 +102,7 @@ test("protects verified saves from two tabs, previews actual sizes, then removes
   await second.goto(`/microscope?run=${run}&step=1`);
   await second.bringToFront();
   await second.getByRole("button", { name: "Protect these saved steps", exact: true }).press("Enter");
-  await expect(second.getByText("1 saved step protected while this tab is active.")).toBeVisible();
+  await protectedAs(second, "1 saved step protected while this tab is active.");
   expect(new Set(tabTokens).size).toBe(2);
   expect(receipts.at(-1)).toMatchObject({ step: 1, format: "snapshot" });
   const limit = { version: 1, mode: "limit_bytes", limit_bytes: 1, keep_initial: true, keep_final: true };
