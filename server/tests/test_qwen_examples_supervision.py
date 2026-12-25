@@ -370,6 +370,9 @@ def _wait_for_exit(pid, seconds=30.0):
         assert found or _exited_uncollected(pid), 'the child did not exit'
     finally:
         queue.close()
+    # The exit note can come a moment before the exit is waitable; this blocking wait
+    # (still without collecting) returns once it is, so the supervisor sees it too.
+    os.waitid(os.P_PID, pid, os.WEXITED | os.WNOWAIT)
 
 
 def _hold_the_close_reply_until_the_watchdog_judges_the_exit(monkeypatch):
