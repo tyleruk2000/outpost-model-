@@ -682,6 +682,25 @@ def test_the_watchdog_still_judges_a_child_during_the_exit_grace(service, tmp_pa
 
 
 @needs_macos_sandbox
+def test_the_watchdog_still_samples_the_childs_memory_during_the_exit_grace(service, tmp_path, monkeypatch):
+    """The child's memory is sampled under the lifecycle lock, so this sample can only be
+    taken if teardown lets go of the lock between its looks during the grace. Here the
+    child's limit is lowered after the close reply: the sample ends it at once."""
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'hang-after-reply')) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        native.run()
+        backend = native.backend
+        grace = backend.finish.__globals__['EXIT_GRACE_SECONDS']
+        backend.policy = {**backend.policy, 'child_rss_bytes': 1}
+        started = time.monotonic()
+        settle(job, native)
+        assert time.monotonic() - started < grace / 2
+        assert backend.failure == 'RuntimeError'
+        assert job.child.terminal['return_code'] == -9 and not job.child.successful
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
 def test_a_receipt_that_cannot_be_read_after_teardown_leaves_no_work_descriptor_open(service, tmp_path,
                                                                                      monkeypatch):
     """The parent reads the supervisor's receipt after confirmed teardown (lab-44b). If that
