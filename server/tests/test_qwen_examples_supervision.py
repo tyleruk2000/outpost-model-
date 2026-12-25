@@ -618,6 +618,44 @@ def test_a_child_that_replies_to_close_and_then_ends_badly_is_not_successful(ser
 
 
 @needs_macos_sandbox
+def test_a_receipt_that_cannot_be_read_after_teardown_leaves_no_work_descriptor_open(service, tmp_path,
+                                                                                     monkeypatch):
+    """The parent reads the supervisor's receipt after confirmed teardown (lab-44b). If that
+    read fails the failure is sticky and the role stays retained, but the work files and the
+    execution's pins are already closed: nothing of theirs is left open behind it."""
+    service.expected_unsettled = True
+    seen = {}
+    # The retained role stops the job's own teardown; only what was seen inside counts.
+    with pytest.raises(RuntimeError):
+        with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'omit')) as job:
+            native = process.open_preparation(job.child, job.execution, job.files)
+            native.run()
+            def unreadable():
+                raise ValueError('invalid_qwen_supervisor_state')
+            native.backend.receipt = unreadable
+            try:
+                while True:
+                    try:
+                        native.finish_after_launch()
+                        break
+                    except CleanupUnconfirmed:
+                        if native.cleanup_failed:
+                            raise
+                        time.sleep(0.05)
+            except ValueError as error:
+                seen['error'] = str(error)
+            seen.update(sticky=native.cleanup_failed, closed=native.closed,
+                        settled=native.backend.process_settled(),
+                        files=native.files.closed, pins=native.execution.pins.closed)
+            try:
+                job.composite.finish('failed')
+            except CleanupUnconfirmed:
+                seen['composite'] = 'unconfirmed'
+    assert seen == dict(error='invalid_qwen_supervisor_state', sticky=True, closed=False, settled=True,
+                        files=True, pins=True, composite='unconfirmed')
+
+
+@needs_macos_sandbox
 def test_the_deadline_still_ends_a_child_that_hangs_at_close(service, tmp_path, monkeypatch):
     with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'hang-at-close'),
                   seconds_left=3) as job:

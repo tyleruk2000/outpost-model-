@@ -106,6 +106,9 @@ class NativeOwner:
             self.cleanup_failed=True;raise
         if confirmed is not True:raise CleanupUnconfirmed(self.child.parent)
         try:
+            # The work resources close first, so a receipt that cannot be read leaves
+            # no descriptor of theirs open behind the sticky failure.
+            self.files.close();self.execution.close()
             # The supervisor's receipt is the record of the attempt. The close reply
             # alone set commands_completed; the receipt also needs a zero exit and no
             # supervisor failure. A completion the receipt does not confirm (a child
@@ -116,7 +119,7 @@ class NativeOwner:
             receipt=backend.receipt()
             if self.commands_completed and receipt['commands_completed'] is False:
                 self.commands_completed=False;self.output_sha256=None
-            self.files.close();self.execution.close();self.closed=True
+            self.closed=True
         except BaseException:
             self.cleanup_failed=True;raise
 
