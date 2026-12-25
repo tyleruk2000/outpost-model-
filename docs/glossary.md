@@ -1302,6 +1302,14 @@ paused run go on from there. Neither saves or reloads anything. See
 `e` to the mean loss: a perplexity of 5 means the model was, on average, as unsure as
 if choosing evenly among 5 tokens. See [loss and gradients](concepts/loss-and-gradients.md).
 
+### Physical footprint
+
+The memory macOS charges to one process: what it has written to and holds, including
+what macOS has compressed and the process's graphics memory (on MPS it read a little
+above what the MPS driver held). It can read lower than the bytes the process's arrays take, since
+compressed memory takes less room; it read lower than PyTorch's count for most CPU runs
+measured for the fleet's memory limit. See [a fleet of machines](concepts/a-fleet-of-machines.md).
+
 ### Pipeline parallelism
 
 Placing different groups of model layers on different devices and passing intermediate results between them. Several small batches can move through different stages at the same time. This is described in the guide, not implemented by the lab's worker. See [GPU infrastructure](concepts/gpu-infrastructure.md).

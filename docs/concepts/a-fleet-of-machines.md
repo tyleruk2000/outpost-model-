@@ -382,13 +382,42 @@ made in the machine's own browser is held to none of them: its person chose it.
 | Tokens one step trains on (batch size times context length) | 16,384 | Eight times the example run here (32 × 64) and twice the Medium preset with the Train screen's batch of 32 (32 × 256). What a step keeps for its backward pass grows with it. |
 | Steps | 20,000 | Forty times the Train screen's 500. A run holds the machine's only training place for as long as its steps take. |
 | Parameters | 30,000,000 | Five times the Medium preset (about 6 million): about 480 MB for the weights, their gradients and the optimiser's two running averages, at 4 bytes each. |
-| The lab's memory estimate | A quarter of the memory the machine reports | The estimate is the one the Train screen shows under **Memory and saved files**: the weights, gradients and optimiser state, and one batch of token ids. It leaves out activations and workspace, which can be far more, and the machine's lab and its person's own programs need the rest. Measured on 24 December 2026 on a Mac's CPU, a run within every other limit (12 layers of width 448 with 8 heads, context 512, batch 32, a vocabulary of 256) has an estimate of 0.47 GB and took 10.4 GB at its peak, mostly the attention scores each layer keeps for the backward pass. So this limit does not keep a sent run within a small machine's memory. |
+| The lab's estimate of the run's peak memory while training | Half the memory the machine reports | The estimate counts the weights, their gradients and the optimiser's two running averages; the batch of token ids; and what each layer keeps for the backward pass: its attention scores (batch × heads × context × context numbers), 16 arrays of batch × context × width numbers, and, for the logits and the loss, four of batch × context × vocabulary. It adds a quarter and working space, so that it came out at or above every measured peak (below). The other half of the memory is for the operating system, the machine's lab and its person's own programs. |
 | Runs a machine holds from one control lab | 30 | Three times the queue of 10. |
 | Runs a machine holds from all control labs | 100 | Its person sees each one on Runs; the bound on what a key holder can leave there. |
 | Tokenisers a machine keeps from one control lab | 16 | One send carries at most one tokeniser, and none when the machine has it already. |
 | Tokenisers a machine keeps from all control labs | 48 | At most 8 MiB each: 384 MiB of tokenisers in all. |
 | Datasets a machine keeps from one control lab | 16 | As for tokenisers; uploads still to arrive count too. |
 | Datasets a machine keeps from all control labs | 48 | Each is also refused unless the disk keeps 1 GiB plus twice its size free; the count bounds how many builds and Datasets rows a key holder can leave. |
+
+The memory estimate is not the figure the Train screen shows under **Memory and saved
+files**, which counts the weights, gradients, optimiser state and batch, and says that
+activations and working space add to it. Until 25 December 2026 a machine checked that
+figure against a quarter of its memory, which did not protect a small machine: a run
+within every other limit (12 layers of width 448 with 8 heads, context 512, batch 32, a
+vocabulary of 256) had an estimate of 0.47 GB and took 10.4 GB at its peak on a Mac's CPU.
+
+The present estimate was fitted on 25 December 2026 to 15 runs, from 1 layer of width 8
+to that one, each trained for three steps through the lab's own training code in a fresh
+process on a Mac (PyTorch 2.15), on its CPU and on its graphics processor (MPS). Each was
+measured four ways: the process's peak resident memory, its peak physical footprint, the
+memory the MPS driver held, and PyTorch's own count of the CPU arrays it had made and not
+yet freed. Counting what each layer keeps came to 4 to 22% more than PyTorch's count in
+every run; with its margin and working space the estimate was 8% to 2.4 times the largest
+of the measurements, the most for the smallest runs, where the fixed working space of
+256 MiB is most of it. For the run above it is 14.4 GB. Training it grew the process's
+resident memory by 9.6 and 10.5 GB in two measurements on the CPU, and the MPS driver held
+11.0 GB, so a machine with 16 GB refuses it and one with 32 GiB takes it. Most of that
+run's memory is not its attention scores (3.8 GB counted) but the 16 width-sized arrays
+of each layer (5.9 GB). Dropout adds more: with a dropout of 0.2 PyTorch counted 16.7 GB
+for the same run, and resident memory grew by 16.2 GB (and by only 11.6 GB in an earlier
+measurement, when macOS was compressing memory: resident memory then reads low).
+When a run is too large, the refusal says which part of the estimate is largest and
+which settings shrink it.
+
+Not measured: Linux (a Raspberry Pi among them), an NVIDIA card, or another PyTorch
+version. The machine's figure is its whole memory, not what is free when a run arrives,
+so a machine already busy with other programs can still run short.
 
 The size limits are checked twice. When you choose **See what would be sent**, the
 control lab checks the run against them, with the memory the machine reported in its

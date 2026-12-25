@@ -281,7 +281,7 @@ read with `TokeniserInfo(**record)`, by the source-locked training worker too
 (`server/tests/test_tokeniser_record_shape.py`). A machine keeps at most 16 received
 tokenisers and 16 received datasets from one control lab and 48 of each in all (`peer_receive.py`), takes a run from a
 control lab only within the size limits of `run_limits.py` (context, tokens a step,
-steps, parameters, and the memory estimate against a quarter of the memory it reports),
+steps, parameters, and its estimated peak memory while training, `kinds/memory.gpt_training_peak`, activations counted, against half the memory it reports),
 and keeps at most 30 sent runs from one control lab and 100 in all, stopped ones
 included; only its person deleting one frees a place. The control lab is any lab: its browser API under `/api/fleet/`
 (`controller_routes.py`) adds and checks machines (`machines.py`), previews and advances
