@@ -87,6 +87,12 @@ PROTECTED = ('/Users', '/Volumes', '/private/var/root', '/private/var/folders', 
 SENTINEL = 'outside-sentinel'
 SENTINEL_BYTES = b'own-Qwen preparation boundary sentinel\n'
 REAP_SECONDS = 2.0
+# How long teardown waits for a child that has acknowledged close to exit by itself
+# before killing it. The real child's exit after its close reply was measured at 0.3 to
+# 1.3 s (load average up to 52 on 12 cores) and up to 3.7 s under the full gates; 2 s
+# killed good preparations. The watchdog keeps judging the child (deadline, memory)
+# throughout, and a child still alive when it ends is killed as before.
+EXIT_GRACE_SECONDS = 10.0
 JOIN_SECONDS = 3.0
 MAX_DESCENDANTS = 256
 MAX_STDERR = 65536
@@ -759,6 +765,7 @@ class NativeSupervisor:
         if self.launch_state != 'launched':
             raise RuntimeError('native_launch_unknown')
         try:
+            self._grace_after_close()
             with self._lifecycle:
                 if not self.reaped:
                     with self._state:
@@ -826,6 +833,24 @@ class NativeSupervisor:
         except BaseException:
             self.cleanup_failed = True
             raise
+
+    def _grace_after_close(self):
+        """Give a child that acknowledged close, with no failure recorded, up to
+        EXIT_GRACE_SECONDS to exit by itself. The lifecycle lock is taken only for
+        each look, so the watchdog can still judge and kill the child meanwhile.
+        Only waits: whatever the outcome, the teardown that follows decides."""
+        deadline = time.monotonic() + EXIT_GRACE_SECONDS
+        while True:
+            with self._state:
+                if not (self.close_acknowledged and self.failure is None):
+                    return
+            with self._lifecycle:
+                if self.reaped or self._exited():
+                    return
+                self._record_seen()
+            if time.monotonic() >= deadline:
+                return
+            time.sleep(0.02)
 
     def _finish_without_popen(self):
         """The durable marker was written but Popen was never called.

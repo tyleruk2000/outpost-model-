@@ -139,6 +139,11 @@ def close(self):
         os._exit(0)
     if variant == 'hang-at-close':
         time.sleep(60)
+    if variant == 'slow-exit-after-reply':
+        # Ends normally, but later than the old 2 s teardown wait allowed: a loaded
+        # computer was measured taking up to 3.7 s.
+        import atexit
+        atexit.register(time.sleep, 3.0)
     if variant in ('exit-7-after-reply', 'killed-after-reply', 'hang-after-reply'):
         import atexit, signal
         atexit.register({{'exit-7-after-reply': lambda: os._exit(7),
@@ -614,6 +619,65 @@ def test_a_child_that_replies_to_close_and_then_ends_badly_is_not_successful(ser
         receipt = json.loads((Path(native.files.path) / 'supervisor.json').read_bytes())
         assert receipt['return_code'] == code and receipt['commands_completed'] is False
         assert receipt['output_sha256'] is None
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_a_child_slow_to_exit_after_its_close_reply_is_given_time_to_end_normally(service, tmp_path,
+                                                                                  monkeypatch):
+    """A child that has replied to close may take a while to exit (its interpreter shutting
+    down); under load the real one took up to 3.7 s. Teardown waits for it, within a bound,
+    instead of killing it after 2 s and failing a good preparation."""
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'slow-exit-after-reply')) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        native.run()
+        grace = native.backend.finish.__globals__['EXIT_GRACE_SECONDS']
+        assert grace > 3.0
+        started = time.monotonic()
+        settle(job, native)
+        assert time.monotonic() - started < grace
+        assert job.child.terminal['return_code'] == 0 and job.child.successful
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_a_child_that_never_exits_after_its_close_reply_is_killed_after_the_grace(service, tmp_path,
+                                                                                  monkeypatch):
+    """The grace is bounded: a child that replies to close and never exits is killed once it
+    ends, its exit confirmed, and the role is not successful."""
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'hang-after-reply')) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        native.run()
+        grace = native.backend.finish.__globals__['EXIT_GRACE_SECONDS']
+        reap = native.backend.finish.__globals__['REAP_SECONDS']
+        started = time.monotonic()
+        with pytest.raises(CleanupUnconfirmed):
+            native.finish_after_launch()
+        first = time.monotonic() - started
+        assert grace <= first < grace + reap + 1.0
+        settle(job, native)
+        assert native.backend.reaped and job.child.terminal['return_code'] == -9
+        assert not job.child.successful
+    assert_jobs_settled(service.data_dir)
+
+
+@needs_macos_sandbox
+def test_the_watchdog_still_judges_a_child_during_the_exit_grace(service, tmp_path, monkeypatch):
+    """While teardown gives an acknowledged child time to exit, the watchdog keeps judging
+    it (deadline, memory): teardown does not hold the lifecycle lock through the grace.
+    Here the parent's memory runs short after the close reply: the watchdog kills the child
+    at its next sample, long before the grace would have ended."""
+    import psutil
+    with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'hang-after-reply')) as job:
+        native = process.open_preparation(job.child, job.execution, job.files)
+        native.run()
+        grace = native.backend.finish.__globals__['EXIT_GRACE_SECONDS']
+        monkeypatch.setattr(psutil, 'virtual_memory', lambda: SimpleNamespace(available=0))
+        started = time.monotonic()
+        settle(job, native)
+        assert time.monotonic() - started < grace / 2
+        assert native.backend.failure == 'RuntimeError'
+        assert job.child.terminal['return_code'] == -9 and not job.child.successful
     assert_jobs_settled(service.data_dir)
 
 
