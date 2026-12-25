@@ -74,8 +74,15 @@
 
 .state__footer {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: start;
   gap: var(--space-4);
+}
+
+/* The retry button and its line take the room left beside the code, and wrap under it
+   rather than squeeze it when the line is shown (lab-46x review). */
+.state__footer > .explained {
+  flex: 1 1 16rem;
 }
 
 .state__footer:empty {
@@ -83,6 +90,9 @@
 }
 
 .state__code {
+  flex: none;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
   font-size: var(--text-xs);
   color: var(--ink-2);
 }
