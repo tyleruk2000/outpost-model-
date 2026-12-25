@@ -85,6 +85,21 @@ it("does not move focus when a control without focus is disabled", async () => {
   expect(document.activeElement).toBe(elsewhere);
 });
 
+it("does not pull focus back to a control the person left for the page before it was disabled", async () => {
+  // Seen in Chrome in review: a click on the header's empty space puts focus on the body;
+  // the control focused before it, disabled later, must not take focus back.
+  render(<Pending />);
+  const preview = screen.getByRole("button", { name: "Preview" });
+  preview.focus();
+  preview.blur();
+  expect(document.activeElement).toBe(document.body);
+  act(() => preview.click());
+  await settle();
+  expect(preview).toBeDisabled();
+  expect(document.activeElement).toBe(document.body);
+  expect(document.querySelector("[data-focus-held]")).toBeNull();
+});
+
 it("keeps an element's own tabindex when it holds focus", async () => {
   render(<Pending />);
   const preview = screen.getByRole("button", { name: "Preview" });

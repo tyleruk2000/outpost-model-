@@ -47,9 +47,13 @@ export function installFocusKeeper(doc: Document = document): () => void {
     if (event.target instanceof view.Element && !(event.target as Element).hasAttribute(HELD)) last = event.target as Element;
   };
 
-  // Focus leaving the held place (to another element or to nothing) ends the hold.
+  // Focus leaving the held place (to another element or to nothing) ends the hold. An
+  // enabled control left for nothing (a click on empty space) is forgotten, so being
+  // disabled later does not pull focus back to it. A control being disabled is kept:
+  // Chrome reports that as focus leaving it. So is focus kept while the window is away.
   const onFocusOut = (event: FocusEvent) => {
-    if (held && event.target === held.holder) release();
+    if (held && event.target === held.holder) { release(); return; }
+    if (event.target === last && event.relatedTarget === null && doc.hasFocus() && !(last as Element).matches(":disabled")) last = null;
   };
 
   /** Focus the nearest element above `from` that can take focus. */
