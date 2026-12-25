@@ -212,6 +212,21 @@ def trained_lab(tmp_path_factory):
         yield app
 
 
+def wait_until(predicate, timeout: float, interval: float = 0.02, message: str | None = None):
+    """Call ``predicate`` until it returns something truthy, and return that.
+
+    Fails with ``message`` (or the time waited) once ``timeout`` seconds have passed;
+    the predicate is always asked at least once, and once more at the deadline."""
+    deadline = time.monotonic() + timeout
+    while True:
+        result = predicate()
+        if result:
+            return result
+        if time.monotonic() >= deadline:
+            raise AssertionError(message or f"Timed out after {timeout} seconds")
+        time.sleep(interval)
+
+
 def train_to_completion(lab, config) -> str:
     from test_runs_api import start, wait_for_status
 
@@ -224,13 +239,12 @@ def train_to_completion(lab, config) -> str:
 def wait_for_tokeniser(lab, tokeniser_id):
     """Return a real fit's ready catalogue entry, or fail with its recorded error."""
     from modellab.tokenisers.store import get_tokeniser
-    from test_runs_api import wait_for
 
     def settled():
         info = get_tokeniser(lab.data_dir, tokeniser_id)
         return info if info.status != "training" else None
 
-    info = wait_for(settled, timeout=60)
+    info = wait_until(settled, timeout=60)
     assert info.status == "ready", info.error
     return info
 

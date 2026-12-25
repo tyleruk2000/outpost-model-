@@ -5,43 +5,30 @@ import json
 import shutil
 import subprocess
 import threading
-import time
 
 import httpx
 import pytest
 
+from conftest import wait_until
 from modellab.outpost_chat.replay import read_stream, replay_body
+from fakes.ollama import FakeOllama, tag
 from outpost_chat_fakes import FIXTURES, ollama_store, request, reply_bytes, seed_capture
 
 MODELS = {"qwen3:0.6b": "The return desk opens at 16:30 on Fridays [1].",
           "qwen3:1.7b": "The sources do not answer this. They cover membership."}
 
 
-class FakeOllama:
-    def __init__(self, installed=tuple(MODELS), running=True):
-        self.installed, self.running, self.chats = list(installed), running, []
-        self.chat_reply = None  # bytes to answer every chat with, in place of the authored reply
+DETAILS = {"parameter_size": "0.6B", "quantization_level": "Q4_K_M"}
 
-    def __call__(self, request):
-        if not self.running:
-            raise httpx.ConnectError("refused", request=request)
-        if request.url.path == "/api/tags":
-            return httpx.Response(200, json={"models": [{"name": m, "model": m, "digest": "d" * 64, "size": 1000,
-                                                          "details": {"parameter_size": "0.6B", "quantization_level": "Q4_K_M"}}
-                                                         for m in self.installed]})
-        if request.url.path == "/api/version":
-            return httpx.Response(200, json={"version": "0.40.16"})
-        if request.url.path == "/api/ps":
-            return httpx.Response(200, json={"models": [{"name": m, "size": 2000, "size_vram": 1500, "context_length": 8192}
-                                                        for m in self.installed]})
-        if request.url.path == "/api/chat":
-            body = json.loads(request.content)
-            self.chats.append(body)
-            if self.chat_reply is not None:
-                return httpx.Response(200, content=self.chat_reply, headers={"Content-Type": "application/x-ndjson"})
-            return httpx.Response(200, content=reply_bytes(MODELS[body["model"]], {"prompt_eval_count": 555, "eval_count": 9}),
-                                  headers={"Content-Type": "application/x-ndjson"})
-        return httpx.Response(404)
+
+def authored(body):
+    return reply_bytes(MODELS[body["model"]], {"prompt_eval_count": 555, "eval_count": 9})
+
+
+def outpost_ollama(installed=tuple(MODELS)) -> FakeOllama:
+    """The local Ollama with the two models; each chat gets its model's authored reply."""
+    return FakeOllama(installed, script=authored, entry=lambda name: tag(name, details=DETAILS),
+                      ps=lambda names: [{"name": m, "size": 2000, "size_vram": 1500, "context_length": 8192} for m in names])
 
 
 @pytest.fixture
@@ -50,7 +37,7 @@ def chat(lab, monkeypatch, tmp_path):
     monkeypatch.setenv("MODELLAB_OLLAMA_LOCAL_ONLY", "1")
     seed_capture(lab.data_dir)
     service = lab.app.state.outpost_chat
-    service.transport = httpx.MockTransport(fake := FakeOllama())
+    service.transport = httpx.MockTransport(fake := outpost_ollama())
     service.recorder.runtime.model_root = ollama_store(tmp_path / "models", tag="qwen3:0.6b")
     return lab, fake
 
@@ -59,13 +46,14 @@ def wait(lab, run_id):
     """The comparison once it has finished: saved as finished, and the service no longer
     running it. The service saves the record first, then marks itself finished; a test
     that sets the service's state itself must not start in between."""
-    for _ in range(200):
+    def finished():
         record = lab.client.get(f"/api/outpost-chat/runs/{run_id}").json()
         progress = record["progress"]
         if record["state"] != "running" and not (progress and progress["state"] in ("running", "stopping")):
             return record
-        time.sleep(0.02)
-    raise AssertionError("comparison did not finish")
+        return None
+
+    return wait_until(finished, timeout=10, message="comparison did not finish")
 
 
 def test_overview_reads_only_and_starts_empty(chat):
@@ -230,7 +218,7 @@ def test_a_missing_model_or_a_stopped_ollama_is_said_plainly(chat):
 
 def test_installed_models_leave_out_cloud_aliases(chat):
     lab, fake = chat
-    fake.installed.append("gpt-oss:120b-cloud")
+    fake.models.append("gpt-oss:120b-cloud")
     names = [m["name"] for m in lab.client.get("/api/outpost-chat/models", headers={"x-modellab-page": "1"}).json()["models"]]
     assert names == ["qwen3:0.6b", "qwen3:1.7b"]
 
@@ -343,7 +331,7 @@ def test_each_reply_says_whether_the_bytes_sent_match_the_recorded_bytes_apart_f
 @pytest.mark.parametrize("line", [b"[]\n", b"42\n", b'{"message": "text"}\n'])
 def test_a_reply_line_that_is_json_but_not_an_object_is_a_clean_error(chat, line):
     lab, fake = chat
-    fake.chat_reply = line
+    fake.script = lambda body: line
     set_id = make_set(lab)
     record = wait(lab, lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]}).json()["id"])
     assert record["state"] == "complete"
@@ -353,7 +341,7 @@ def test_a_reply_line_that_is_json_but_not_an_object_is_a_clean_error(chat, line
 
 def test_a_warm_up_reply_that_is_not_an_object_is_a_clean_error(chat):
     lab, fake = chat
-    fake.chat_reply = b"[1]"
+    fake.script = lambda body: b"[1]"
     set_id = make_set(lab)
     record = wait(lab, lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs",
                                        json={"models": ["qwen3:0.6b"], "warm_up": True}).json()["id"])

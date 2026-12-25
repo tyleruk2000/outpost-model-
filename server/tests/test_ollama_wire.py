@@ -16,6 +16,7 @@ import pytest
 from modellab.agents.ollama_tools import AgentOllama
 from modellab.errors import LabError
 from modellab.outpost_chat.replay import OutpostChat, replay_body
+from fakes.ollama import FakeOllama, tag
 from outpost_chat_fakes import reply_bytes, request
 
 AGENT = f"python-httpx/{httpx.__version__}"
@@ -30,30 +31,14 @@ def posted(body: bytes, host="127.0.0.1:11434"):
     return common(host) + [(b"Content-Type", b"application/json"), (b"Content-Length", str(len(body)).encode())]
 
 
-class Wire:
-    """Keeps every request as sent and answers with the authored replies."""
+REPLY = reply_bytes("The answer [1].", {"prompt_eval_count": 5, "eval_count": 3})
 
-    def __init__(self, chat=None):
-        self.sent = []
-        self.chat = chat or reply_bytes("The answer [1].", {"prompt_eval_count": 5, "eval_count": 3})
 
-    def __call__(self, req: httpx.Request):
-        self.sent.append((req.method, str(req.url), list(req.headers.raw), req.read()))
-        path = req.url.path
-        if path == "/api/version":
-            return httpx.Response(200, json={"version": "0.40.16"})
-        if path == "/api/tags":
-            return httpx.Response(200, json={"models": [{"name": "qwen3:0.6b", "model": "qwen3:0.6b", "digest": "d" * 64,
-                                                         "size": 1, "details": {}}]})
-        if path == "/api/show":
-            return httpx.Response(200, json={"capabilities": ["completion", "tools"]})
-        if path == "/api/ps":
-            return httpx.Response(200, json={"models": []})
-        if path == "/api/chat":
-            if json.loads(req.content).get("stream") is False:
-                return httpx.Response(200, json={"load_duration": 1000})
-            return httpx.Response(200, content=self.chat, headers={"Content-Type": "application/x-ndjson"})
-        return httpx.Response(404)
+def daemon() -> FakeOllama:
+    """Keeps every request as sent. A chat with ``stream: false`` (a warm-up, or an agents
+    call) gets one JSON object; any other chat the authored streamed reply."""
+    return FakeOllama(entry=lambda name: tag(name, size=1), show={"capabilities": ["completion", "tools"]},
+                      script=lambda body: {"load_duration": 1000} if body.get("stream") is False else REPLY)
 
 
 @pytest.fixture
@@ -74,7 +59,7 @@ def replay(tmp_path, wire):
 @pytest.mark.parametrize("name", ["grounded_request", "tool_round_request", "unanswerable_request"])
 def test_a_replay_sends_the_recorded_bytes_with_only_the_model_changed(tmp_path, local, name):
     saved = compact(name)
-    wire = Wire()
+    wire = daemon()
     service = replay(tmp_path, wire)
     case = {"id": "c1", "request_base64": base64.b64encode(saved).decode("ascii"), "outpost_rule": None}
     result = service._one({"id": uuid4().hex, "results": []}, case, "qwen3:1.7b")
@@ -87,7 +72,7 @@ def test_a_replay_sends_the_recorded_bytes_with_only_the_model_changed(tmp_path,
 
 def test_a_replay_to_the_recorded_model_sends_the_recorded_bytes_exactly(tmp_path, local):
     saved = compact("grounded_request")
-    wire = Wire()
+    wire = daemon()
     case = {"id": "c1", "request_base64": base64.b64encode(saved).decode("ascii"), "outpost_rule": None}
     replay(tmp_path, wire)._one({"id": uuid4().hex, "results": []}, case, "qwen3:0.6b")
     assert wire.sent == [("POST", "http://127.0.0.1:11434/api/chat", posted(saved), saved)]
@@ -96,7 +81,7 @@ def test_a_replay_to_the_recorded_model_sends_the_recorded_bytes_exactly(tmp_pat
 def test_a_replay_of_a_lone_surrogate_escape_sends_the_escape_as_recorded(tmp_path, local):
     # lab-5rj.7: half of a UTF-16 pair, as JavaScript's JSON.stringify writes it.
     saved = b'{"model":"qwen3:0.6b","messages":[{"role":"user","content":"a\\ud800b"}],"stream":true}'
-    wire = Wire()
+    wire = daemon()
     case = {"id": "c1", "request_base64": base64.b64encode(saved).decode("ascii"), "outpost_rule": None}
     result = replay(tmp_path, wire)._one({"id": uuid4().hex, "results": []}, case, "qwen3:0.6b")
     assert wire.sent == [("POST", "http://127.0.0.1:11434/api/chat", posted(saved), saved)]
@@ -106,7 +91,7 @@ def test_a_replay_of_a_lone_surrogate_escape_sends_the_escape_as_recorded(tmp_pa
 def test_replay_discovery_memory_and_warm_up_requests(tmp_path, local, monkeypatch):
     monkeypatch.setenv("MODELLAB_OLLAMA_URL", "http://127.0.0.1:18611")
     host = "127.0.0.1:18611"
-    wire = Wire()
+    wire = daemon()
     service = replay(tmp_path, wire)
     listed = service.installed()
     assert listed["address"] == "http://127.0.0.1:18611" and [m["name"] for m in listed["models"]] == ["qwen3:0.6b"]
@@ -126,7 +111,7 @@ def test_replay_discovery_memory_and_warm_up_requests(tmp_path, local, monkeypat
 
 
 def test_the_agents_client_sends_its_json_once_and_lists_models(local):
-    wire = Wire(chat=None)
+    wire = daemon()
     client = AgentOllama(transport=httpx.MockTransport(wire))
     listed = client.models()
     assert [m["name"] for m in listed["models"]] == ["qwen3:0.6b"] and listed["models"][0]["tools"] is True
@@ -212,7 +197,7 @@ NOT_RUNNING_HINT = "Start Ollama on this computer (for example, open the Ollama 
 def test_every_screen_refuses_generation_without_the_local_only_statement_in_the_same_words(tmp_path, monkeypatch):
     from modellab.knowledge.ollama import OllamaProvider
     monkeypatch.delenv("MODELLAB_OLLAMA_LOCAL_ONLY", raising=False)
-    wire = Wire()
+    wire = daemon()
     attempts = [
         lambda: OllamaProvider(transport=httpx.MockTransport(wire)).generate("qwen3:0.6b", "d" * 64, [], {}),
         lambda: replay(tmp_path, wire).start("anything", ["qwen3:0.6b"]),

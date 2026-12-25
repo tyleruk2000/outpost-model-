@@ -13,6 +13,7 @@ import pytest
 
 from modellab.agents import runner, tools
 from modellab.agents.tasks import check, numbers_in
+import fakes.ollama as fakes
 from outpost_chat_fakes import ollama_store
 from prerequisites import needs_local_ollama_qwen3
 
@@ -30,32 +31,14 @@ def reply(content="", calls=(), prompt=100, out=10):
             "prompt_eval_duration": 1_000_000, "eval_duration": 2_000_000}
 
 
-class FakeOllama:
-    """Answers /api/chat from ``script(body)``; counts every request so tests can prove none was made."""
+class FakeOllama(fakes.FakeOllama):
+    """Two installed models that can call tools; answers /api/chat from ``script(body)`` and
+    keeps every request, so tests can prove none was made."""
 
     def __init__(self, script=None):
-        self.script = script
-        self.requests = []
-        self.chats = []
-
-    def __call__(self, request):
-        self.requests.append(request.url.path)
-        if request.url.path == "/api/version":
-            return httpx.Response(200, json={"version": "0.40.16"})
-        if request.url.path == "/api/tags":
-            return httpx.Response(200, json={"models": [
-                {"name": m, "model": m, "digest": DIGEST, "size": 1, "details": {"parameter_size": "0.6B"}}
-                for m in ("qwen3:0.6b", "qwen3:1.7b")]})
-        if request.url.path == "/api/show":
-            return httpx.Response(200, json={"capabilities": ["completion", "tools", "thinking"]})
-        if request.url.path == "/api/chat":
-            body = json.loads(request.content)
-            self.chats.append(body)
-            answer = self.script(body)
-            if isinstance(answer, httpx.Response):
-                return answer
-            return httpx.Response(200, json=answer)
-        return httpx.Response(404)
+        super().__init__(("qwen3:0.6b", "qwen3:1.7b"), script=script,
+                         entry=lambda name: fakes.tag(name, digest=DIGEST, size=1, details={"parameter_size": "0.6B"}),
+                         show={"capabilities": ["completion", "tools", "thinking"]})
 
 
 @pytest.fixture
