@@ -1,5 +1,6 @@
 import { type APIRequestContext, type APIResponse, expect, test } from "@playwright/test";
 import { noPageOverflow } from "./helpers/layout";
+import { waitForRun } from "./helpers/records";
 
 // A page's first picture is in its first screen, before any scroll.
 
@@ -21,7 +22,7 @@ async function smallRun(request: APIRequestContext): Promise<{ id: string }> {
     batch_size: 2, dropout: 0, steps: 6, checkpoint_interval: 3, eval_interval: 3, eval_iters: 1, learning_rate: 0.003,
     warmup_steps: 0, weight_decay: 0.1, grad_clip: 1, sampling: "random", sample_prompt: "The", seed: 91,
   } } }));
-  await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status).toBe("finished");
+  await waitForRun(request, run.id);
   return run;
 }
 
