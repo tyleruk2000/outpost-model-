@@ -21,7 +21,8 @@
 # Paused in the copy: every download left queued, running or verifying, so the try-out
 # lab makes no request to the network that the person did not ask for.
 # On a Mac the copy is made of clones when it is on the same volume as SOURCE; otherwise
-# the free space there is checked before copying, because the copy takes the full size.
+# the free space there is checked before copying, because the copy takes the full size,
+# and a tenth of that size (at least 1 MB) must be left to spare.
 #
 # Written for the bash 3.2 that macOS ships: no arrays, no `[[ ]]`.
 set -eu
@@ -90,18 +91,32 @@ fi
 # changes, so it takes almost no space and removing a file in it frees nothing of the original's.
 # Clones work only within one volume. Anywhere else (another volume, or not a Mac) the copy
 # takes the source's full size, so the free space there is measured first.
-same_volume="$("$python" -I -c 'import os, sys; print("yes" if os.stat(sys.argv[1]).st_dev == os.stat(sys.argv[2]).st_dev else "no")' "$source_dir" "$copy")"
-if [ "$(uname -s)" = Darwin ] && [ "$same_volume" = yes ]; then
+# Each measurement is checked here, not left to `set -e`: a command that fails must not
+# stop the script without saying why, or leave the empty copy folder behind (lab-6se).
+not_measured() {
+  rmdir "$copy"
+  fail "The space the copy needs, or the free space there, could not be measured, so nothing was copied."
+}
+same_volume="$("$python" -I -c 'import os, sys; print("yes" if os.stat(sys.argv[1]).st_dev == os.stat(sys.argv[2]).st_dev else "no")' "$source_dir" "$copy")" || not_measured
+system="$(uname -s)" || not_measured
+if [ "$system" = Darwin ] && [ "$same_volume" = yes ]; then
   copy_flags="-cRp"
 else
-  needed="$(du -sk "$source_dir" | cut -f1)"
-  free="$("$python" -I -c 'import os, sys; s = os.statvfs(sys.argv[1]); print(s.f_bavail * s.f_frsize // 1024)' "$copy")"
-  for measured in "$needed" "$free"; do
-    case "$measured" in "" | *[!0123456789]*) rmdir "$copy"; fail "The space the copy needs, or the free space there, could not be measured." ;; esac
-  done
-  if [ "$needed" -ge "$free" ]; then
+  # du exits non-zero when it could not read part of the folder; what it printed then is
+  # too little, so it is not used.
+  measured="$(du -sk "$source_dir")" || not_measured
+  needed="${measured%%[!0123456789]*}"
+  free="$("$python" -I -c 'import os, sys; s = os.statvfs(sys.argv[1]); print(s.f_bavail * s.f_frsize // 1024)' "$copy")" || not_measured
+  case "$needed" in "" | *[!0123456789]*) not_measured ;; esac
+  case "$free" in "" | *[!0123456789]*) not_measured ;; esac
+  # Something to spare after the copy, for the try-out lab's own new saves and for anything
+  # else on that disk, and because du counts blocks as this disk lays them out, which another
+  # disk may not: a tenth of the copy's size, and at least 1 MB.
+  spare=$((needed / 10))
+  [ "$spare" -ge 1024 ] || spare=1024
+  if [ "$((needed + spare))" -gt "$free" ]; then
     rmdir "$copy"
-    fail "The copy needs about ${needed} KB and only ${free} KB is free there."
+    fail "The copy needs about ${needed} KB, with ${spare} KB to spare, and only ${free} KB is free there."
   fi
   copy_flags="-Rp"
 fi

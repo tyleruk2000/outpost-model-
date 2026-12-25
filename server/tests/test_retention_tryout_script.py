@@ -64,8 +64,10 @@ def source(tmp_path):
     return data
 
 
-def tryout(*arguments, port=None, cwd=REPO):
+def tryout(*arguments, port=None, cwd=REPO, path=None):
     environment = {**os.environ, "PORT": str(free_port() if port is None else port)}
+    if path is not None:
+        environment["PATH"] = f"{path}{os.pathsep}{environment['PATH']}"
     return subprocess.run(["bash", str(SCRIPT), "--no-start", *map(str, arguments)], cwd=cwd, env=environment,
                           capture_output=True, text=True, timeout=120)
 
@@ -254,6 +256,53 @@ def test_a_copy_onto_another_volume_with_room_is_made(source, small_volume):
         assert done.returncode == 0, done.stderr
         assert (copy / "runs" / RUN / "checkpoints" / "step_0.pt").read_bytes() == (
             source / "runs" / RUN / "checkpoints" / "step_0.pt").read_bytes()
+    finally:
+        shutil.rmtree(copy, ignore_errors=True)
+
+
+# ---------------------------------------------------------------- a measurement that fails (lab-6se)
+
+
+def shims(folder: Path, **commands: str) -> Path:
+    """Commands that stand in for the real ones on PATH, each a short shell script. `uname`
+    answering Linux makes the script measure the space on any machine, as it does off a Mac."""
+    folder.mkdir()
+    for name, body in {"uname": "echo Linux", **commands}.items():
+        (folder / name).write_text(f"#!/bin/sh\n{body}\n")
+        (folder / name).chmod(0o755)
+    return folder
+
+
+@pytest.mark.parametrize("du", [
+    "echo 'du: cannot read' >&2; exit 1",  # nothing measured
+    "echo '12\t'\"$2\"; echo 'du: a folder could not be read' >&2; exit 1",  # a part measured, too little
+], ids=["nothing", "a-part"])
+def test_a_failed_measurement_says_so_and_leaves_no_copy_folder(source, tmp_path, du):
+    copy = tmp_path / "tryout-copy"
+    done = tryout(source, copy, path=shims(tmp_path / "bin", du=du))
+    assert done.returncode != 0
+    assert "could not be measured" in done.stderr, done.stderr
+    assert not copy.exists()
+
+
+def test_the_space_check_keeps_a_margin(source, tmp_path):
+    """A copy that would leave less than a tenth of its size (at least 1 MB) free is refused."""
+    copy = tmp_path / "tryout-copy"
+    stats = os.statvfs(tmp_path)
+    free_kb = stats.f_bavail * stats.f_frsize // 1024
+    # Short of the free space by a twentieth: it would fit, but leave less than a tenth to spare.
+    done = tryout(source, copy, path=shims(tmp_path / "bin", du=f"printf '%s\\t%s\\n' {free_kb - free_kb // 20} \"$2\""))
+    assert done.returncode != 0 and "needs about" in done.stderr, done.stderr
+    assert "to spare" in done.stderr
+    assert not copy.exists()
+
+
+def test_a_copy_measured_with_room_is_made(source, tmp_path):
+    copy = tmp_path / "tryout-copy"
+    try:
+        done = tryout(source, copy, path=shims(tmp_path / "bin"))
+        assert done.returncode == 0, done.stderr
+        assert (copy / "datasets" / "notes.txt").read_text() == "Three red boats."
     finally:
         shutil.rmtree(copy, ignore_errors=True)
 
