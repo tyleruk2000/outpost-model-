@@ -86,7 +86,7 @@ export function Estimate({ shape, vocabSize, estimate, error, device, autoNote =
         {estimate.memory ? <details className="estimate__more">
           <summary>Memory and saved files</summary>
           <p className="estimate__note">How much working memory training and using this model take, and the size of the files a run saves.</p>
-          <MemoryEstimate memory={estimate.memory} disk={estimate.disk} kind="gpt" />
+          <MemoryEstimate memory={estimate.memory} disk={estimate.disk} kind="gpt" peak={estimate.training_peak} />
         </details> : (
           <>
             <p className="estimate__note">A memory breakdown is unavailable for these settings.</p>

@@ -110,3 +110,18 @@
   color: var(--ink-1);
   font-size: var(--text-xl);
 }
+
+/* The estimated peak while training, beside the accounted subtotal. */
+.memory-estimate__peak {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-sm);
+}
+
+.memory-estimate__peak strong,
+.memory-estimate__peak-over {
+  color: var(--ink-1);
+}

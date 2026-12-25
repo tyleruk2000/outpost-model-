@@ -600,6 +600,32 @@ export interface MemoryEstimate {
   };
 }
 
+/**
+ * The estimate of a GPT run's peak memory while training (`kinds/memory.py`
+ * `gpt_training_peak`), on the device this lab would train it on, exactly as a machine
+ * checks a sent run (`fleet/run_limits.py` `training_peak`). Bytes throughout.
+ */
+export interface TrainingPeak {
+  device: Device;
+  /** Weights, gradients and AdamW's two moments. */
+  arrays: number;
+  batch_ids: number;
+  attention: number;
+  streams: number;
+  logits: number;
+  /** The weight update measurement's arrays, when it is on. */
+  extra: number;
+  counted: number;
+  /** `counted` with a quarter added for what PyTorch's allocators hold. */
+  counted_with_margin: number;
+  working_space: number;
+  /** 1 GiB when the run trains on MPS, else 0. */
+  mps_blocks: number;
+  total: number;
+  /** This machine's whole memory, as `hello` reports it. */
+  machine_memory_bytes: number;
+}
+
 /** `POST /api/kinds/{id}/estimate`: `kinds/routes.py` `estimate`. Null where the kind cannot say, or no tokeniser is known yet. */
 export interface KindEstimate {
   parameters: number | null;
@@ -607,6 +633,8 @@ export interface KindEstimate {
   device: Device;
   disk: DiskEstimate | null;
   memory?: MemoryEstimate | null;
+  /** A GPT's estimated peak memory while training; null with `memory`, and for other kinds. */
+  training_peak?: TrainingPeak | null;
   /** What the steps come to against the training text; null without a dataset and tokeniser (`kinds/routes.py`). */
   data?: SamplingPlan | null;
   vocab_size?: number | null;
