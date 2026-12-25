@@ -940,3 +940,48 @@ the events before `dataset.ready` was published, which happens after the record 
 written; it now waits for the closing event (8a61c1ab). Both were reproduced on the Mac
 (Python 3.13, and an injected delay). Tests only; no product code and no stored record
 changed. Not reviewed by a second agent.
+
+**Small tickets, 24 December (merged 885692b2; built by one agent, reviewed by a second).**
+lab-ryv: fleet name lookups run one thread each, shared per name, at most 32 at once; a
+name past that is refused as `fleet_busy_here`, not as a timeout. lab-43k: the guides'
+glossary linker links key, kind, sample and id only in the guides listed in
+`SENSE_GUIDES` (111 wrong-sense links gone over 129 guides, 4 right ones gained).
+lab-w70: Storage names and measures the chat worker's copies of saves under
+`chat-tuning-jobs` and says only Delete lab data removes them; removing them needs a
+locked file. lab-6vp: a Hub run request sweeps again when an unconfirmed folder is left
+and nobody holds the lock. lab-2d8: `scripts/server-tests-py313.sh`, optional, offline
+unless `--install`. lab-44b: `wide-text.spec.ts:627` and `model-targets.spec.ts` waited
+for the wrong thing (both reproduced); the saved-file limits failure on GitHub was a
+product fault: `SavedSourceProtection` did not retry `model_state_busy` (44033f9e). The
+builder's change to the own-Qwen supervisor was taken out by the review
+(`qwen_examples/supervision.py` is byte for byte as before): the close race is real, but
+the fix delayed judging a worker that ends at close while a descendant holds the reply
+pipe. Two strict expected failures pin the race and an older fault (a child that ends
+badly after a good close reply leaves custody unconfirmed). Both wait for the owner:
+either fix moves the own-Qwen guard revision, so practice labs must be made again. The
+reviewer's own fixes (7ab1c1b9, 6dc52324, 94650a9f, 44033f9e, 051432ce, 18a359e7) were
+not reviewed again.
+
+**Fleet limits, lab-cuo, 24 December (built by one agent, reviewed by a second).** A
+machine marks received tokenisers in `received.json` (never in the record;
+`test_tokeniser_record_shape.py` pins it) and keeps at most 16 from one control lab and
+48 in all; the same count now holds for received datasets (404fc6dc, added by the
+review). A sent run is refused past context 512, 16,384 tokens a step, 20,000 steps,
+30 million parameters or a memory estimate over a quarter of the machine's memory, in the
+sender's preview and again on the machine; a machine holds at most 30 sent runs from one
+lab and 100 in all, stopped ones included, and only deleting frees a place. The values
+are multiples of the presets, not measured, and wait for the owner. Open, medium: the
+memory estimate leaves out activations, so the memory limit does not protect a small
+machine (a run estimated at 0.47 GB peaked at 10.4 GB measured); the guide says so. The
+reviewer's commits (a8216bbb, 786c2479, 5f9e7c78, 404fc6dc) were not reviewed again. In
+the reviewer's whole-suite run `test_fleet_receive.py::test_mismatched_text_is_refused_and_removed`
+failed once and passed alone three times.
+
+**Gates on the Mac, 24 December, with both merges (6c53cfaf).** Server 8,335 passed,
+44 skipped and 4 expected failures. Web 3,468 tests, typecheck and build clean. Every
+lock unchanged. End to end 207 passed, 10 skipped and one failed
+(`support-reading.spec.ts:128`, a scroll position); examples 628 passed, 9 skipped and one
+failed (`test_gpt2_product_real_child.py`, "owned child exit unconfirmed"). The gates ran
+together at a load average above 40; both failures passed alone straight after (the spec
+4 of 4), and neither merge touched their code. Recorded as load failures (lab-44b). The
+fleet receive test that failed once in the review passed.
