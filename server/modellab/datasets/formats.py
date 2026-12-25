@@ -18,8 +18,9 @@ from xml.parsers import expat
 from zipfile import ZIP_DEFLATED, ZIP_STORED, BadZipFile, ZipFile
 
 from modellab.datasets.extract import Unreadable, decode_text
+from modellab.text_limits import PASTED_TEXT
 
-MAX_INPUT = 50_000_000  # the upload limit, also enforced for direct calls
+MAX_INPUT = PASTED_TEXT.bytes  # the upload limit (`limits.UPLOAD_FILE_BYTES`), also enforced for direct calls
 MAX_ENTRIES = 2048
 MAX_DIRECTORY = 1024**2
 MAX_MEMBER = 16 * 1024**2

@@ -125,7 +125,7 @@ class TextSource(_Source):
     def _at_most_the_limit(cls, text: str) -> str:
         # Counted as stored (UTF-8): a character can take up to four bytes.
         if len(text.encode("utf-8")) > MAX_BYTES:
-            raise ValueError("the pasted text is larger than the limit of 50 MB")
+            raise ValueError(f"the pasted text is larger than the limit of {MAX_BYTES / 1_000_000:g} MB")
         return text
 
 
