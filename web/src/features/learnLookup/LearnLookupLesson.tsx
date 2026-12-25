@@ -22,6 +22,7 @@ import { overviewKey, overviewQuery, readJob, runQuery, startRun, stopJob,
   type ArmId, type Job, type Kind, type Overview, type Question, type Row, type RunRecord, type Summary, type Verdict } from "./api";
 import { QwenPanel } from "./QwenArms";
 import "./learnLookup.css";
+import { focusIsLost } from "../../components/focusKeeper";
 
 export const learnLookupGuide = guideHref("docs/concepts/learn-or-look-up.md");
 // The largest seed the server accepts (server/modellab/learn_lookup/runs.py MAX_SEED).
@@ -290,7 +291,7 @@ function LiveJob({ job, overview, lastMs, onStop, stopping, claimFocus }: {
   useLayoutEffect(() => {
     const ended = wasRunning.current && !running;
     wasRunning.current = running;
-    const lost = !document.activeElement || document.activeElement === document.body;
+    const lost = focusIsLost();
     if (ended && lost) outcome.current?.focus();
   }, [running]); // eslint-disable-line react-hooks/exhaustive-deps
   const index = overview.stages.indexOf(job.stage);

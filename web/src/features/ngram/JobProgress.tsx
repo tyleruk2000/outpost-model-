@@ -4,6 +4,7 @@ import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import { serviceError, type Job } from "./api";
 import { formatCount } from "../../components/format";
+import { focusIsLost } from "../../components/focusKeeper";
 
 /** Read/cancel the same admitted job, even if a status request fails or is slow. */
 export function useJob<Result>() {
@@ -83,7 +84,7 @@ export function JobProgress<R>({ job, action, retry }: { job: ReturnType<typeof 
   const notice = useRef<HTMLDivElement>(null);
   const cancelHeldFocus = useRef(false);
   useLayoutEffect(() => {
-    if (!job.busy && cancelHeldFocus.current && document.activeElement === document.body) notice.current?.focus();
+    if (!job.busy && cancelHeldFocus.current && focusIsLost()) notice.current?.focus();
     if (!job.busy) cancelHeldFocus.current = false;
   }, [job.busy]);
   return <>

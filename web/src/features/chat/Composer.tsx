@@ -5,6 +5,7 @@
 
 import { Explained } from "../../components/ControlHelp";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { focusIsLost } from "../../components/focusKeeper";
 
 export interface ComposerProps {
   blocked: boolean;
@@ -23,7 +24,7 @@ export function Composer({ blocked, held = null, streaming, onSend, onStop }: Co
   // When a reply ends, focus goes back to the box if nothing else holds it (the Stop
   // button that had it is gone, and the box was disabled).
   useEffect(() => {
-    if (!streaming && (document.activeElement === document.body || document.activeElement === null)) input.current?.focus();
+    if (!streaming && focusIsLost()) input.current?.focus();
   }, [streaming]);
 
   const submit = (event: FormEvent) => {
