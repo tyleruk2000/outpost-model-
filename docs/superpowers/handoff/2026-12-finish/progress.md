@@ -1037,3 +1037,45 @@ on GitHub, the saved-file limits spec included; that says nothing about the caus
 earlier failures. The owner's lab on 8321 was restarted on `0.1.0+2e9293c4e64e` (idle
 before; 7 runs afterwards). Disk on the Mac is the constraint for the next locked batch:
 7.1 GB free.
+
+**Disk on the Mac, 25 December, with the owner's approval.** Cleared: the Go build cache
+(about 55 GB), `modellab-*` folders in the system temporary folder dated before 25
+December, Docker's build cache and its 13 unused images (volumes kept). Five orphaned
+end-to-end test servers from 30 November to 21 December were stopped. Free space went
+from 7 GB to 98 GB.
+
+**Locked batch 3, 25 December (lab-cb9, lab-dvy; built by one agent, reviewed by a
+second; merged b94dabd1).** The owner's decision of 22 December. (A) `chat_process.py`
+keeps the first 64 KiB of a child's error output, counts the rest in
+`stderr_discarded_bytes` and no longer ends the child (5dea7cd9). (B)
+`hub_lesson/jobs.py` joins `gpt2_product`, bytes unchanged (266375a1). (C) Five
+"piece" wordings became "token": four messages and one docstring in `gpt2_contracts.py`
+and `chat_lesson_contract.py` (d305014f; its title miscounts). Identities:
+`gpt2_product` 8d1176b4… to
+`ed341edfadbf5670b58dc5fded3eb45071fee5ef261001b251a0143928ff3705`;
+`chat_tuning_device` ead872fb… to f513df10…; `chat_tuning_evaluator` 81c4500e… to
+2639a68d…; `hub_models` 4f9a6dfd… to fb488140…; the other four did not move. Measured
+at 751d0770: the GPT-2 acceptance passed every stage; `chat_export` re-confirmed with
+the same GGUF hashes as 22 December; in the MPS held-back comparison the lab read 66,516
+bytes from the base arm's child, kept 65,536, counted 980, and every case of both arms
+completed with saves and losses equal to the 21 December reference bit for bit; the Hub
+lesson gave the recorded maps on six of six example runs. Report
+`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25.md` (SHA-256
+99d8e0e4…) and review `reacceptance-2026-12-25-independent-review.md` (51cda4a5…). The
+review recomputed the GPT-2 and export figures from the kept records, reran the MPS
+comparison and the Hub runs, tried six mutations of (A) (all caught), added boundary
+tests (1faffb18) and corrected the report and guides (f3ef3522, dde33b4c); those review
+commits were not reviewed again. Not measured again: the Hub Reproduce commands and
+sandbox refusal log; CPU for (A); two Hub Stops meant for the model call were never sent
+because the script waited for a stage name the page does not show. CLIPSeg (604,641,231
+bytes, pinned revision, anonymous) and its example picture were downloaded for the Hub
+measurement on the orchestrating session's decision, told to the owner afterwards.
+Incident: the builder's first Hub script opened one TCP connection to the owner's lab on
+8321 at 15:27:51 UTC and closed it without sending data (nothing listens on 8399); it
+was replaced with `lsof`. The review found no other contact with those ports, `data/` or
+the lab's folder. Consequences: chat comparisons saved before this no longer read, the
+device check must be run again, and GPT-2 activation must name ed341edf…. Evidence
+(about 12 GB) is in worktree `agent-ab2bf756033a32531` under `.evidence/`. For the
+owner: `gpt2_comparison.py:130` still says "Original token pieces differ" (locked);
+whether `chat_process.py` should join `gpt2_product` (the review advises not); the
+unreachable `native stderr bound` entry in locked `chat_evaluation.py:292`.

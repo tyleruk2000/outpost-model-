@@ -515,13 +515,13 @@ review (records in the ledger):
   on a phone the run page's loss chart starts at about 778 px of 844; at 1440 x 900 the
   selected step's links, Open model diagram among them, come before the loss chart, at
   about 570 px (`e2e/first-screen.spec.ts`).
-- **Local GPT-2 fine-tuning remains off.** The 22 December 2026 run at a7f710da
+- **Local GPT-2 fine-tuning remains off.** The 25 December 2026 run at 751d0770
   exercised GPT-2 product source
-  `8d1176b40f31cd4924d9db96164564dc509ebc9d49ae511e61b94e704f9ffb45`.
-  The acceptance report (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-22.md`)
-  has SHA-256 `17d02255d3a2bfe372d4475ffb4dc00b136a3ed1c43dc94ff79a48fd49c31c7c`.
-  The independent review (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-22-independent-review.md`)
-  has SHA-256 `d8c457990b4fa1bbd322fbf681b1329f609b65535b49e6cd2b6bfa1a663875dd`.
+  `ed341edfadbf5670b58dc5fded3eb45071fee5ef261001b251a0143928ff3705`.
+  The acceptance report (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25.md`)
+  has SHA-256 `99d8e0e41abea6ab9ff2409ebd8da7f737969d78f72622f8b2f44eb0d51176a2`.
+  The independent review (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-independent-review.md`)
+  has SHA-256 `51cda4a5cdf7a05e0559e4ffba999f30edcfb39667dae7f8d96f71601b7664ae`.
   The full-size control replayed all 40 updates. A dataset combining a Hub
   split and ten notes trained for three updates. A single split counted as
   one complete document and was refused. A staged Hub job without a confirmed
@@ -552,8 +552,12 @@ review (records in the ledger):
   saves and comparisons made before this change no longer read or continue. Open: the
   child keeps a second copy of every save under `data/chat-tuning-jobs/` (115.5 MB after
   one stopped and continued run on CPU) that Storage does not list and only resetting
-  the lab's data clears; and on MPS the held-back comparison's base arm still loses its
-  last case at the 64 KiB limit on the child's error output, as it has since 3 December.
+  the lab's data clears. Since 25 December 2026 the chat tuning supervisor keeps the
+  first 64 KiB of a child's error output and counts the rest
+  (`stderr_discarded_bytes`); in the measured MPS comparison the lab read 66,516 bytes
+  from the base arm's child and every case of both arms completed. That change moved
+  `chat_tuning_evaluator` to `2639a68d…` and `chat_tuning_device` to `f513df10…`:
+  comparisons saved before it no longer read, and the device check must be run again.
 - **Sandbox file writes.** The embeddings rerun's sandbox blocks the network but not
   file writes outside the job's folder (`lab-539`). A profile that allows writes only
   inside the job's folder and to `/dev/null` is built (`confined_profile` in
