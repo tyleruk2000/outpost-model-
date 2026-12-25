@@ -660,9 +660,10 @@ and one that is a hard link loses only its own name. The GPT-2 and Qwen model
 copies, own-example preparations and own example sets are now (`deletion_model_kinds.py`,
 above). An own example set (`qwen-example-set`: `qwen-examples/examples_<32 hex>/`) is
 refused while an own-examples preparation, training run or comparison names its
-`examples_revision` (an unreadable record counts), and while any examples read holds its
-scan lease; reads open the files under `qwen_data._LOCK`, which the deletion holds, so a
-read that starts during a removal waits and then finds the set gone.
+`examples_revision` (an unreadable record counts), and while a read of that set is open
+(`qwen_data.reading`; a read of another set does not count); reads open the files under
+`qwen_data._LOCK`, which the deletion holds, so a read that starts during a removal waits
+and then finds the set gone.
 
 Runs, their snapshots and recorder captures moved onto the helper on 18 December 2026
 (`deletion_run_kinds.py`; `recorder-session` in `deletion_kinds.py`), and their direct

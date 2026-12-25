@@ -107,20 +107,21 @@ def _runs_where(data_dir: Path, *keys: str, value: str) -> list[str]:
 # ---------------------------------------------------------------- in use, and the custody lock
 
 
-def _slot_taken(worker) -> bool:
+def _slot_taken(worker, *, scans: bool = True) -> bool:
     """Whether a run, a queued run or a model job other than this lab's deletion holds or
-    waits for the training worker's slot."""
+    waits for the training worker's slot; with `scans`, also whether any scan lease (a read
+    of own Qwen examples) is held."""
     with worker._changed:
         own = worker._auxiliary is not None and str(worker._auxiliary.operation_id).startswith(_OWN)
         return (worker._run_id is not None or worker._starting is not None or bool(worker.store.queue())
-                or (worker._auxiliary is not None and not own) or bool(worker._auxiliary_scans)
+                or (worker._auxiliary is not None and not own) or (scans and bool(worker._auxiliary_scans))
                 or bool(worker._pending_custody))
 
 
-def _model_work(state, item_id: str) -> str | None:
+def _model_work(state, item_id: str, *, scans: bool = True) -> str | None:
     """What could be reading a model copy or the work made from it now, or None."""
     worker = getattr(state, "worker", None)
-    if worker is not None and _slot_taken(worker):
+    if worker is not None and _slot_taken(worker, scans=scans):
         return "A training run or another model job is using the lab's model slot"
     gpt2_jobs = getattr(state, "gpt2_jobs", None)
     if gpt2_jobs is not None and gpt2_jobs.active():
@@ -474,11 +475,12 @@ register(Kind("qwen-evaluation", "own-examples comparison", _qwen_evaluation_lis
 # can be ruled out.
 #
 # In use: reading the examples (a template, a preparation, training or a comparison, and the
-# Qwen page's own reads) registers a scan lease on the training worker for as long as it
-# reads, which `_model_work` reports; the custody lock adds `qwen_data._LOCK`, under which
-# every read opens the files and every import and permission change writes them. So a read
-# that started first makes the deletion refuse, and one that starts during the removal waits
-# for the lock and then finds the set gone (test_deletion_qwen_examples.py).
+# Qwen page's own reads) counts the set as read (`qwen_data.reading`) from when it opens the
+# files until it ends; the custody lock adds `qwen_data._LOCK`, under which every read opens
+# the files and every import, listing and permission change works. So a read of this set
+# that started first makes the deletion refuse, one that starts during the removal waits for
+# the lock and then finds the set gone, and a read of another set does not refuse it
+# (test_deletion_qwen_examples.py; before lab-cr4 any scan lease refused every set).
 
 _EXAMPLES = re.compile(r"examples_[0-9a-f]{32}")
 
@@ -530,7 +532,16 @@ def _example_set_catalogue(state) -> list[dict]:
     return _catalogue(state, _example_set_listing, ids)
 
 
-register(Kind("qwen-example-set", "own example set", _example_set_listing, working=_model_work, lock=_example_set_lock,
+def _example_set_work(state, examples_id: str) -> str | None:
+    from modellab.fine_tuning import qwen_data
+
+    if qwen_data.reading(examples_id):
+        return "This set's examples are being read"
+    # Other scan leases read other sets, list them or change a permission under the lock.
+    return _model_work(state, examples_id, scans=False)
+
+
+register(Kind("qwen-example-set", "own example set", _example_set_listing, working=_example_set_work, lock=_example_set_lock,
               catalogue=_example_set_catalogue, staging=(("qwen-examples",),)))
 
 

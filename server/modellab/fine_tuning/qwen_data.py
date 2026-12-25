@@ -71,6 +71,23 @@ from modellab.downloads.safefs import Folder
 
 _LOCK=threading.RLock()
 MAX_IMPORTS=1024
+# How many reads hold each set open now, by examples_id. A read is counted from when it
+# opens the files under _LOCK until it ends, so a deletion of one set, which checks this
+# under _LOCK, is refused only by a read of that set (lab-cr4).
+_READING={}
+_READING_LOCK=threading.Lock()
+
+
+def reading(examples_id)->bool:
+    """Whether a read holds this set open now."""
+    with _READING_LOCK:return _READING.get(examples_id,0)>0
+
+
+def _count_read(examples_id,step):
+    with _READING_LOCK:
+        left=_READING.get(examples_id,0)+step
+        if left>0:_READING[examples_id]=left
+        else:_READING.pop(examples_id,None)
 
 
 class _Scope:
@@ -324,16 +341,22 @@ class ExamplesService:
     @contextmanager
     def read(self,examples_id,expected_revision,*,confirm_private,operation_id,check_stop=lambda:None):
         # The scan lease is registered first, then the files are opened under _LOCK, the
-        # lock a deletion of one set holds while it checks for scan leases and removes
+        # lock a deletion of one set holds while it checks `reading` and removes
         # (deletion_model_kinds.py qwen-example-set). A read that started first makes the
         # deletion refuse; one that starts during a removal waits, then finds the set gone.
         # The lock is not held while the caller reads: a job keeps its reader open on
         # another thread, and its lease keeps any deletion refused until it ends.
         with self.operation(operation_id,check_stop) as scope:
             with _LOCK:
-                access=_access(scope,examples_id,expected_revision,confirm_private)
-                owned=read_examples(self.data_dir,examples_id,expected_revision,access)
-            with owned:yield owned
+                _count_read(examples_id,1)
+                try:
+                    access=_access(scope,examples_id,expected_revision,confirm_private)
+                    owned=read_examples(self.data_dir,examples_id,expected_revision,access)
+                except BaseException:
+                    _count_read(examples_id,-1);raise
+            try:
+                with owned:yield owned
+            finally:_count_read(examples_id,-1)
     def list_examples(self):
         result=[]
         # Under _LOCK, so the listing never reads a set a deletion is removing; a hidden name

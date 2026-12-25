@@ -3,10 +3,11 @@ modellab/deletion_model_kinds.py). Real imports through the lab's ExamplesServic
 preparation, training and comparison records only: no model file, child process or network.
 
 The concurrency this relies on (qwen_data.py): a read of the examples registers its scan
-lease on the training worker, then opens the files under `qwen_data._LOCK`; the deletion
-holds that lock (inside the heavy model slot) while it checks for scan leases and removes.
-So a read that started first makes the deletion refuse, and a read that starts during the
-removal waits for it and then finds the set gone."""
+lease on the training worker, then opens the files under `qwen_data._LOCK` and counts the
+set as read (`qwen_data.reading`) until it ends; the deletion holds that lock (inside the
+heavy model slot) while it checks that count and removes. So a read of the set that started
+first makes the deletion refuse, a read of another set does not, and a read that starts
+during the removal waits for it and then finds the set gone."""
 import json
 import threading
 import time
@@ -99,11 +100,41 @@ def test_a_removal_during_a_read_is_refused_and_the_read_finishes(lab):
     service = lab.app.state.qwen_examples
     with service.read(info.examples_id, info.revision, confirm_private=False, operation_id=str(uuid.uuid4())) as owned:
         shown = lab.client.get(f"{KIND}/{info.examples_id}").json()
-        assert shown["blocked"] is True and shown["working"] == "A training run or another model job is using the lab's model slot"
+        assert shown["blocked"] is True and shown["working"] == "This set's examples are being read"
         refused = confirm(lab, info.examples_id, preview)
         assert refused.status_code == 409 and refused.json()["error"]["code"] == "deletion_busy"
         assert len(owned.document.rows) == 3  # the open read still checks out
     assert confirm(lab, info.examples_id, lab.client.get(f"{KIND}/{info.examples_id}").json()).status_code == 200
+
+
+def test_a_read_of_another_set_does_not_refuse_the_removal(lab):
+    """Only a read of this set holds it; a read of another set, or one that has ended, does not (lab-cr4)."""
+    info, other = imported(lab), imported(lab, "Other examples")
+    service = lab.app.state.qwen_examples
+    with service.read(info.examples_id, info.revision, confirm_private=False, operation_id=str(uuid.uuid4())):
+        pass
+    with service.read(other.examples_id, other.revision, confirm_private=False, operation_id=str(uuid.uuid4())) as owned:
+        shown = lab.client.get(f"{KIND}/{info.examples_id}").json()
+        assert shown["blocked"] is False and shown["working"] is None
+        assert confirm(lab, info.examples_id, shown).status_code == 200
+        assert len(owned.document.rows) == 3
+        busy = lab.client.get(f"{KIND}/{other.examples_id}").json()
+        assert busy["blocked"] is True and busy["working"] == "This set's examples are being read"
+    assert not (lab.data_dir / "qwen-examples" / info.examples_id).exists()
+    assert lab.client.get(f"{KIND}/{other.examples_id}").json()["working"] is None
+
+
+def test_a_read_that_fails_leaves_the_set_free(lab):
+    info = imported(lab)
+    service = lab.app.state.qwen_examples
+    try:
+        with service.read(info.examples_id, "0" * 64, confirm_private=False, operation_id=str(uuid.uuid4())):
+            raise AssertionError("a stale revision must not be read")
+    except AssertionError:
+        raise
+    except Exception:  # noqa: BLE001 - whatever the service refuses a stale revision with
+        pass
+    assert lab.client.get(f"{KIND}/{info.examples_id}").json()["working"] is None
 
 
 def test_a_read_that_starts_during_a_removal_waits_and_then_finds_the_set_gone(lab, monkeypatch):
