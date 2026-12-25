@@ -1085,3 +1085,9 @@ another.** All clean in one run: server 8,387 passed, 45 skipped, 4 expected fai
 web 3,471 passed, typecheck and build clean; end to end 208 passed, 10 skipped;
 saved-file limits spec 1 passed; examples 629 passed, 9 skipped; all eight locks
 unchanged. The descriptor-count test that failed once in the review passed.
+
+**GitHub and the owner's lab, 25 December, with locked batch 3.** The push of 970383b8
+passed all three jobs. The owner's lab on 8321 was restarted on `0.1.0+970383b80dab`
+(idle before). lab-cb9, lab-dvy and lab-cuo closed; the owner asked on 25 December for
+what is left to be finished, so the fleet limit values stay as built, `chat_process.py`
+stays out of `gpt2_product`, and no check against free memory at training start is added.
