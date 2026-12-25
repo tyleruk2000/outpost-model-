@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
+import { waitForRun } from "./helpers/records";
 
 test("follows real notes through search, exact native input and saved RAG answers", async ({ page, request, baseURL }, info) => {
   test.setTimeout(120_000);
@@ -26,7 +28,7 @@ test("follows real notes through search, exact native input and saved RAG answer
         window.scrollTo(0, 0);
         document.querySelector("main")?.scrollTo(0, 0);
       });
-      expect(await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       await expect(page.locator("vite-error-overlay")).toHaveCount(0);
       await page.screenshot({ path: info.outputPath(`knowledge-${stage}-${width}-${theme.toLowerCase()}.png`), fullPage: true });
     }
@@ -49,7 +51,7 @@ test("follows real notes through search, exact native input and saved RAG answer
     n_layer: 1, n_head: 2, n_embd: 16, block_size: 256, batch_size: 2, steps: 3, dropout: 0, sample_prompt: "Falcon", sampling: "random",
     learning_rate: 0.003, warmup_steps: 0, weight_decay: 0.1, grad_clip: 1, seed: 91,
     eval_interval: 3, eval_iters: 1, checkpoint_interval: 3, snapshot_interval: 2, save_initial: true } });
-  await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status).toBe("finished");
+  await waitForRun(request, run.id);
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("/knowledge");

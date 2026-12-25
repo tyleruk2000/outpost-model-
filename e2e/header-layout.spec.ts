@@ -1,4 +1,5 @@
 import { type APIRequestContext, type APIResponse, expect, type Page, test } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
 
 // The header while a run trains: at 1024, 1280 and 1440 px its parts stay inside its one row
 // and none overlaps another (the run's readout once wrapped to four lines and ran under the
@@ -30,7 +31,7 @@ async function longRun(request: APIRequestContext): Promise<string> {
 type Box = { name: string; left: number; right: number; top: number; bottom: number };
 
 /** The header's box and the boxes of the parts a person reads, as drawn (hidden parts left out). */
-async function headerParts(page: Page): Promise<{ header: Box; parts: Box[]; pageWidth: number }> {
+async function headerParts(page: Page): Promise<{ header: Box; parts: Box[] }> {
   return page.evaluate(() => {
     const box = (element: Element, name: string) => {
       const rect = element.getBoundingClientRect();
@@ -42,7 +43,7 @@ async function headerParts(page: Page): Promise<{ header: Box; parts: Box[]; pag
     const parts = selectors.flatMap(selector => [...header.querySelectorAll(selector)]
       .filter(element => element.getClientRects().length > 0 && getComputedStyle(element).visibility !== "hidden")
       .map((element, index) => box(element, `${selector} ${index}`)));
-    return { header: box(header, "header"), parts, pageWidth: document.documentElement.scrollWidth };
+    return { header: box(header, "header"), parts };
   });
 }
 
@@ -64,8 +65,8 @@ test("the header keeps every part in its row, none overlapping, while a run trai
         await expect(header.getByRole("link", { name: new RegExp(`Run ${runId.slice(0, 6)}`) })).toContainText("Running");
         await expect(header.getByRole("group", { name: "Hardware now" })).toContainText("CPU");
         await expect(header.getByRole("group", { name: "Hardware now" })).toContainText("RAM");
-        const { header: frame, parts, pageWidth } = await headerParts(page);
-        expect(pageWidth, `${width} px ${theme}`).toBe(width);
+        await noPageOverflow(page, width, `${width} px ${theme}`);
+        const { header: frame, parts } = await headerParts(page);
         for (const part of parts) {
           expect(part.left, `${part.name} at ${width} px`).toBeGreaterThanOrEqual(frame.left);
           expect(part.right, `${part.name} at ${width} px`).toBeLessThanOrEqual(frame.right);
@@ -113,8 +114,8 @@ test("the header keeps every part in its row, none overlapping, while a run trai
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto("/runs");
       await expect(page.getByRole("banner").getByRole("link", { name: new RegExp(`Run ${runId.slice(0, 6)}`) })).toBeVisible();
+      await noPageOverflow(page, 390);
       const phone = await headerParts(page);
-      expect(phone.pageWidth).toBeLessThanOrEqual(390);
       for (const [index, part] of phone.parts.entries()) {
         expect(part.right, part.name).toBeLessThanOrEqual(390);
         for (const other of phone.parts.slice(index + 1)) expect(overlaps(part, other), `${part.name} and ${other.name} at 390 px`).toBe(false);

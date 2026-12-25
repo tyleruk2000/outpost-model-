@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 // Generation's limit of 1.2 trillion estimated multiply-adds is sized so the lab's own presets
 // fit with a vocabulary of up to 8,192 tokens: a Medium-shaped run writes in Explore's step-through with its whole context full.
@@ -59,7 +60,7 @@ test("a Medium-shaped run writes with a full context, a larger model is refused,
   await page.getByRole("button", { name: "Send", exact: true }).press("Enter");
   await expect(page.getByText(/Ended at the new line in the last token|Stopped at the limit of 100 tokens before writing a new line/).first()).toBeVisible({ timeout: 90_000 });
   await expect(page.getByRole("alert")).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
   await page.screenshot({ path: info.outputPath("chat-past-context-390.png") });
   // Explore's step-through writes through generation. A Medium-shaped run with its whole
   // 256-token context full writes a token, then 20 more.
@@ -97,7 +98,7 @@ test("a Medium-shaped run writes with a full context, a larger model is refused,
   const again = refusal.getByRole("button", { name: "Try again", exact: true });
   await again.focus();
   await expect(again).toBeFocused();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
   await refusal.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath("race-refused-390.png") });
   expect(issues).toEqual([]);

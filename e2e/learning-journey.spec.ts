@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, type Request, type Response, type Route, type TestInfo, test as base } from "@playwright/test";
 import type { ChatApiCompletion, ChatEvent, ChatRequest, DoneEvent, ExperimentRecord, GenStep, InspectResult, NeuronCalculation, OneStepResult, PromptEvent, RunInfo, RunLosses, SurpriseResult, TraceResult } from "../web/src/api/types";
+import { noPageOverflow } from "./helpers/layout";
 
 /** Explore shows one panel at a time: show another from its panel index, folded into a button on a phone. */
 async function showExplorePanel(page: Page, name: string) {
@@ -69,7 +70,7 @@ async function capture(info: TestInfo, target: Locator, name: string) {
 }
 
 async function phoneWidth(page: Page) {
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
 }
 
 function keyboardActivate(locator: Locator) {
@@ -388,8 +389,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
           else expect(await card.getByTestId("experiment-reply-text").textContent()).toBe(stream.done.text);
         }
         await expect(page).toHaveURL(new RegExp(chatPath.replace("?", "\\?") + "$"));
-        const viewportDoesNotOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-        await expect.poll(viewportDoesNotOverflow).toBe(true);
+        await noPageOverflow(page, width);
         await capture(info, lesson.getByTestId("temperature-results"), width === 1280 ? "chat-temperature" : "chat-temperature-phone");
 
         const zeroCard = lesson.getByRole("region", { name: "Temperature 0", exact: true });
@@ -409,7 +409,7 @@ test("learns from uploaded text, compares two real runs and uses their saved wei
         const result: TraceResult = await calculated.json();
         expect(result.tokens.map(token => token.id)).toEqual(retained);
         await expect(path.getByRole("heading", { name: "Reconstructed from the saved weights" })).toBeVisible();
-        await expect.poll(viewportDoesNotOverflow).toBe(true);
+        await noPageOverflow(page, width);
 
         if (width === 1280) {
           await keyboardActivate(page.getByText("Reply settings (optional)", { exact: true }));

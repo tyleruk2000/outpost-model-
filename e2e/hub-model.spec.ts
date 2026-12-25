@@ -1,4 +1,5 @@
 import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
 
 /*
  * Use a model from the Hub (`/hub-model`), the whole lesson in a real browser, on the
@@ -42,8 +43,7 @@ async function guard(context: BrowserContext, page: Page, baseURL: string | unde
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
 }
 
-const noPageScroll = (page: Page, width: number) =>
-  expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+const noPageScroll = (page: Page, width: number) => noPageOverflow(page, width);
 
 for (const theme of ["light", "dark"] as const) {
   test(`opens every step of the Hub lesson with nothing leaving the lab, at 390 and 1440 px, ${theme} theme`, async ({ context, page, baseURL }) => {

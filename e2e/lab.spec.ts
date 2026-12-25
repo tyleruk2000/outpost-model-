@@ -5,6 +5,8 @@
 
 import { expect, type Locator, type Page, test as base } from "@playwright/test";
 import { deleteThroughPreview } from "./shared-deletion";
+import { noPageOverflow } from "./helpers/layout";
+import { createDataset, waitForRun } from "./helpers/records";
 
 /** Explore shows one panel at a time: show another from its panel index, folded into a button on a phone. */
 async function showExplorePanel(page: Page, name: string) {
@@ -234,7 +236,7 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
     await recorded.getByRole("heading", { name: "Recorded reply", exact: true }).focus();
     await recorded.screenshot({ path: testInfo.outputPath("chat-recorded-explore-1440-dark.png") });
     await header(page).getByRole("button", { name: "Light", exact: true }).click();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1440);
+    await noPageOverflow(page, 1440);
     await recorded.screenshot({ path: testInfo.outputPath("chat-recorded-explore-1440-light.png") });
     expect(new URL(page.url()).searchParams.has("text")).toBe(false);
     expect(new URL(page.url()).searchParams.has("ids")).toBe(false);
@@ -258,10 +260,10 @@ test("a first model, from the sample text to a chat", async ({ page }, testInfo)
     await page.setViewportSize({ width: 390, height: 844 });
     await header(page).getByRole("button", { name: "Light", exact: true }).click();
     const imported = page.getByRole("region", { name: "Imported reply record" });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await noPageOverflow(page, 390);
     await imported.screenshot({ path: testInfo.outputPath("chat-imported-390-light.png") });
     await header(page).getByRole("button", { name: "Dark", exact: true }).click();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await noPageOverflow(page, 390);
     await imported.screenshot({ path: testInfo.outputPath("chat-imported-390-dark.png") });
   });
 });
@@ -365,14 +367,14 @@ async function reachByTab(page: Page, target: Locator, reverse = false) {
 }
 
 async function checkPhoneWidth(page: Page) {
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
 }
 
 for (const theme of ["light", "dark"] as const) {
   test(`explores the measured text and cleaning steps by keyboard at phone width in ${theme} theme`, async ({ page, request }) => {
     const name = `Field notes — ${theme}`;
     const passage = "A wren was singing beside the river.\n\n";
-    const made = await request.post("/api/datasets", { data: {
+    const dataset = await createDataset(request, {
       name,
       private: true,
       sources: [
@@ -380,10 +382,7 @@ for (const theme of ["light", "dark"] as const) {
         { type: "text", title: "Hill notes", text: "Fern fronds covered the ground.\n".repeat(6) },
       ],
       cleaning: [{ name: "exact_duplicates" }],
-    } });
-    expect(made.ok()).toBeTruthy();
-    const dataset = await made.json();
-    await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
+    });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.addInitScript((choice) => localStorage.setItem("modellab.theme", choice), theme);
     await page.goto(`/datasets/${dataset.id}`);
@@ -538,7 +537,7 @@ test("reads measured training phases on two storage locations at desktop and pho
     expect(pair.ok()).toBeTruthy();
     const experiment = await pair.json();
     const runId = experiment.runs[1].id;
-    await expect.poll(async () => (await (await request.get(`/api/runs/${runId}`)).json()).status).toBe("finished");
+    await waitForRun(request, runId);
     for (const theme of ["light", "dark"] as const) {
       const phone = theme === "dark";
       await page.setViewportSize(phone ? { width: 390, height: 844 } : { width: 1280, height: 800 });

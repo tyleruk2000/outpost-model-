@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { DatasetInfo, InspectResult, RunInfo, RunMetrics, TokeniserInfo } from "../web/src/api/types";
+import { noPageOverflow } from "./helpers/layout";
+import { createDataset, fitTokeniser } from "./helpers/records";
 
 test("keeps a real starting checkpoint for an ordinary private GPT run", async ({ context, page, request, baseURL }, info) => {
   const lab = new URL(baseURL!);
@@ -14,16 +16,10 @@ test("keeps a real starting checkpoint for an ordinary private GPT run", async (
 
   const text = Array.from({ length: 24 }, (_, index) =>
     `River note ${index}. The stones beside the water are warm. The reeds bend when the water rises.`).join("\n");
-  const saved = await request.post("/api/datasets", { data: {
+  const dataset = await createDataset(request, {
     name: "Private river notebook", private: true, sources: [{ type: "text", title: "River notes", text }],
-  } });
-  expect(saved.ok(), await saved.text()).toBeTruthy();
-  const dataset: DatasetInfo = await saved.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
-  const fitted = await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "char" } });
-  expect(fitted.ok(), await fitted.text()).toBeTruthy();
-  const tokeniser: TokeniserInfo = await fitted.json();
-  await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status).toBe("ready");
+  });
+  const tokeniser = await fitTokeniser(request, { dataset_id: dataset.id, type: "char" });
 
   const config = new URLSearchParams({ dataset_id: dataset.id, tokeniser_id: tokeniser.id,
     device: "cpu", n_layer: "1", n_head: "2", n_embd: "32", block_size: "16", batch_size: "2", dropout: "0.35",
@@ -37,7 +33,7 @@ test("keeps a real starting checkpoint for an ordinary private GPT run", async (
   await startingWeights.press("Space");
   await expect(startingWeights).toBeChecked();
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
   const admitted = page.waitForResponse(response => new URL(response.url()).pathname === "/api/runs" && response.request().method() === "POST");
   await page.getByRole("button", { name: "Start training", exact: true }).press("Enter");
   const response = await admitted;
@@ -46,7 +42,7 @@ test("keeps a real starting checkpoint for an ordinary private GPT run", async (
   expect(run.config).toMatchObject({ save_initial: true, device: "cpu", trained_on: { dataset_private: true } });
   await expect(page).toHaveURL(new RegExp(`/runs/${run.id}$`));
   await expect(page.getByRole("region", { name: "Run status" }).getByText("Finished", { exact: true })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
   expect((await (await request.get(`/api/runs/${run.id}`)).json()).checkpoints).toEqual([0, 2, 3]);
   const metrics: RunMetrics = await (await request.get(`/api/runs/${run.id}/metrics`)).json();
   expect(metrics.steps.map(row => row.step)).toEqual([1, 2, 3]);

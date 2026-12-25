@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
 
 const path = "/api/knowledge/practice";
 
@@ -60,7 +61,7 @@ test("opens recorded real ranks and replies with an illustrated evidence path", 
     expect(await scroll.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(width === 390);
     for (const theme of ["Light", "Dark"]) {
       await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true }).press("Enter");
-      await expect.poll(() => page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       await scroll.evaluate(el => { el.scrollLeft = 0; });
       await diagram.screenshot({ path: info.outputPath(`passage-paths-${width}-${theme}.png`) });
       if (width === 390) {

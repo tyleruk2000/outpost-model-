@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { qwenRecord, record, savedComparison, savedQwenRun } from "./learn-lookup-fixture";
+import { noPageOverflow } from "./helpers/layout";
 
 test("opening Learn or look up trains nothing and shows the notes and questions", async ({ page }) => {
   const posts: string[] = [];
@@ -70,5 +71,5 @@ test("a saved Qwen run fits 390 pixels and its exact inputs open by keyboard", a
   await one.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("The exact input text").first()).toHaveText(first.answer.rendered_input + first.answer.output);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
 });

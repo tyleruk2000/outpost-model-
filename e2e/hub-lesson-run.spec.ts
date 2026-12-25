@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, type Route, test } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
 
 /*
  * Use a model from the Hub, step 3 (`/hub-model/run`), in a real browser.
@@ -122,8 +123,7 @@ async function guard(page: Page, baseURL: string | undefined, errors: string[]) 
   page.on("console", (message) => { if (message.type() === "error" && !message.text().includes("409")) errors.push(message.text()); });
 }
 
-const noPageScroll = (page: Page, width: number) =>
-  expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+const noPageScroll = (page: Page, width: number) => noPageOverflow(page, width);
 
 test("says what keeps step 3 from running in this lab, and reads only the status", async ({ page, baseURL }) => {
   const errors: string[] = [];

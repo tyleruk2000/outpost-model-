@@ -3,6 +3,8 @@ import type { DatasetInfo, RunInfo, RunMetrics, TokeniserInfo } from "../web/src
 import { formatValue } from "../web/src/components/chart";
 import type { Comparison } from "../web/src/features/tokenisers/compare/compareApi";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
+import { createDataset, waitForRun } from "./helpers/records";
 
 const phrase = "Café   🙂  Café  unlistedvalves";
 const passage = Array.from({ length: 42 }, (_, index) =>
@@ -10,11 +12,8 @@ const passage = Array.from({ length: 42 }, (_, index) =>
 const imageOptions = { animations: "disabled", style: ".shell__header { position: static !important; visibility: hidden !important; } .token__tip { visibility: hidden !important; }" } as const;
 
 async function prepare(request: APIRequestContext) {
-  const saved = await request.post("/api/datasets", { data: { name: "Authored canal notes", private: true,
-    sources: [{ type: "text", title: "Canal notes", text: passage }] } });
-  expect(saved.ok(), await saved.text()).toBeTruthy();
-  const dataset: DatasetInfo = await saved.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
+  const dataset = await createDataset(request, { name: "Authored canal notes", private: true,
+    sources: [{ type: "text", title: "Canal notes", text: passage }] });
   async function fit(type: "char" | "bpe" | "word") {
     const response = await request.post("/api/tokenisers", { data: {
       type, dataset_id: dataset.id, ...(type === "bpe" ? { vocab_size: 268 } : {}),
@@ -38,18 +37,6 @@ async function compare(page: Page, a: TokeniserInfo, b: TokeniserInfo) {
   const receipt = await response;
   expect(receipt.ok(), await receipt.text()).toBeTruthy();
   return await receipt.json() as Comparison;
-}
-
-async function noPageOverflow(page: Page) {
-  const width = await page.evaluate(() => document.documentElement.scrollWidth);
-  if (width > 390) {
-    const overflowing = await page.evaluate(() => Array.from(document.querySelectorAll("main *")).flatMap(element => {
-      const box = element.getBoundingClientRect();
-      return box.right > 391 && !element.closest("[aria-hidden=true]")
-        ? [`${element.tagName}.${String(element.className)}: ${Math.round(box.left)}–${Math.round(box.right)} (${element.clientWidth}/${element.scrollWidth})`] : [];
-    }).slice(0, 15));
-    expect(width, overflowing.join("\n")).toBeLessThanOrEqual(390);
-  }
 }
 
 test("reads the same authored text from token cuts through an exact run evaluation", async ({ page, request, baseURL }, info) => {
@@ -97,7 +84,7 @@ test("reads the same authored text from token cuts through an exact run evaluati
   await page.setViewportSize({ width: 390, height: 844 });
   for (const theme of ["Dark", "Light"]) {
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).press("Enter");
-    await noPageOverflow(page);
+    await noPageOverflow(page, 390);
     await expect(paired).toBeVisible();
   }
 
@@ -119,7 +106,7 @@ test("reads the same authored text from token cuts through an exact run evaluati
   await page.setViewportSize({ width: 390, height: 844 });
   for (const theme of ["Dark", "Light"]) {
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).press("Enter");
-    await noPageOverflow(page);
+    await noPageOverflow(page, 390);
     await expect(action.getByRole("button", { name: "Start training", exact: true })).toBeEnabled();
   }
   await page.setViewportSize({ width: 1440, height: 1024 });
@@ -130,7 +117,7 @@ test("reads the same authored text from token cuts through an exact run evaluati
   const run = await started.json() as RunInfo;
   expect(run.config).toMatchObject({ dataset_id: dataset.id, tokeniser_id: character.id, block_size: 16, n_embd: 32, batch_size: 2 });
   await expect(page).toHaveURL(new RegExp(`/runs/${run.id}$`));
-  await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status).toBe("finished");
+  await waitForRun(request, run.id);
   const metrics = await (await request.get(`/api/runs/${run.id}/metrics`)).json() as RunMetrics;
   const measured = metrics.evals.find(row => row.step === 2)!;
   const qkv = measured.layers.find(layer => layer.name === "blocks.0.attn.qkv.weight")!;
@@ -171,7 +158,7 @@ test("reads the same authored text from token cuts through an exact run evaluati
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).press("Enter");
     await expect(layer.getByRole("table", { name: /evaluation step 4/ })).toBeVisible();
-    await noPageOverflow(page);
+    await noPageOverflow(page, 390);
   }
   expect(posts.filter(path => path === "/api/runs")).toHaveLength(1);
   expect(posts.some(path => /snippets|model-state|model-prompt/.test(path))).toBe(false);

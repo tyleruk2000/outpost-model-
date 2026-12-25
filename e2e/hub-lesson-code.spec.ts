@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
 
 /*
  * Use a model from the Hub, step 2 (`/hub-model/code`): the card map and the example a line
@@ -71,7 +72,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowRight");
     await expect.poll(() => code.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await noPageOverflow(page, 390);
     await page.screenshot({ path: info.outputPath(`hub-code-390-${theme}.png`), fullPage: true });
 
     // The switch to SAM 3's example: marked not run, with its reasons, and no shapes.
@@ -91,12 +92,12 @@ for (const theme of ["light", "dark"] as const) {
     await expect(panel).toHaveAccessibleName("Explanation of lines 74 to 77");
     await expect(panel).toContainText("Not run in the lab: shapes are not shown because the lab has not run it.");
     await expect(panel).not.toContainText(/from your run/i);
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await noPageOverflow(page, 390);
     await page.screenshot({ path: info.outputPath(`hub-code-390-${theme}-sam3.png`), fullPage: true });
 
     // At 1440 px the explanation sits beside the code.
     await page.setViewportSize({ width: 1440, height: 1000 });
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
+    await noPageOverflow(page, 1440);
     const wideCode = (await samCode.boundingBox())!;
     const widePanel = (await panel.boundingBox())!;
     expect(widePanel.x).toBeGreaterThanOrEqual(wideCode.x + wideCode.width);

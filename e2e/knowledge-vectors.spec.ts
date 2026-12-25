@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type APIResponse, type Locator } from "@playwright/test";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 type Point = { x: number; y: number };
 type ProjectedChunk = Point & { chunk_id: string };
@@ -206,7 +207,7 @@ test("reopens real dense search coordinates and navigates the linked passage evi
     for (const theme of ["Light", "Dark"]) {
       await themeButtons.getByRole("button", { name: theme, exact: true }).press("Enter");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
-      expect(await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       // Keep labels and exact coordinates readable; narrow screens scroll the table.
       for (const cell of [mapped(2), queryCells.nth(0), queryCells.nth(1)]) {
         expect(await cell.evaluate(element => {
@@ -309,7 +310,7 @@ test("compares real BM25, scratch and MiniLM ranks and rotates the MiniLM map by
     for (const name of ["Light", "Dark"]) {
       await theme.getByRole("button", { name, exact: true }).press("Enter");
       await expect(page.locator("html")).toHaveAttribute("data-theme", name.toLowerCase());
-      expect(await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       const label = `knowledge-minilm-3d-${width}-${name.toLowerCase()}`;
       const path = info.outputPath(`${label}.png`);
       await plot.locator("..").screenshot({ path, animations: "disabled", style: ".shell__header { visibility: hidden !important; }" });
