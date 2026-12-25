@@ -19,7 +19,7 @@
   "server/modellab/fine_tuning/gpt2_assets.py": "1bda0566917f1042a72025b7fd48864743c7dc6e3d4df4851ca486b7dec5784e",
   "server/modellab/fine_tuning/gpt2_attempt_storage.py": "195904c0f1143d2da823c849e0eef1b2e806678fb555543050a377d7c12d5566",
   "server/modellab/fine_tuning/gpt2_checkpoint.py": "b21835f24ccb87bb005403e0797cdb3d907cb47a4e25bab65d5a3ee557a7f298",
-  "server/modellab/fine_tuning/gpt2_comparison.py": "3d6f7ee0a57803d48e05906d814126461c9b9662b0ea08f9c4323d4d86f50e42",
+  "server/modellab/fine_tuning/gpt2_comparison.py": "9468007ebf309e5420dfb1b04991e34244fbfcdc6c7542964c0665d7b0e78604",
   "server/modellab/fine_tuning/gpt2_comparison_authority.py": "9b1652427fc109e179c69be3e9eddee5e72433ff9b5290b3fc7d6dbc8525165f",
   "server/modellab/fine_tuning/gpt2_constructor.py": "efd4a57a7041a780df0695afc90351b17a688ab38bb1305b593c93fcd3862063",
   "server/modellab/fine_tuning/gpt2_contracts.py": "ba22fc473599a35a15c5c2d6b6283e32ad3982b6b16b55f60b31e40011fb2232",

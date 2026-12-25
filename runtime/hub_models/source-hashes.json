@@ -5,6 +5,6 @@
   "examples/hub_models/reproduce.json": "b964a5c9341c026b57e0582d86f5d88a1b24ae5bb319e1df483075d954a1d896",
   "examples/hub_models/uv.lock": "0d56810c18a9ad9024b987908314dc5b5414957faf49bc15854995e40f31394c",
   "server/modellab/hub_lesson/manifest.json": "556034dd5214fff2fe71e8b6a26f61d98c5e20db1526c96b5354d1057b79f537",
-  "server/modellab/hub_lesson/process.py": "5f947280619a83e76a1a55fad67509731c186a46c268994218c0b5fd30e7d336",
+  "server/modellab/hub_lesson/process.py": "a8aa51937d0474c9cb18238e347c7a1f5158e793bc800e78d3299d85ebfada1c",
   "server/modellab/tuning/chat_process.py": "5ae903d65046aa0c265b12e6833dcb66e11fce17229c5899f97ec7171d4fd958"
 }
