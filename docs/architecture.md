@@ -983,17 +983,37 @@ The rules for adding an entry are in `web/src/content/controls/README.md`; the
 
 ## Code in the tree that the app does not use yet
 
-- **Checkpoint retention** (`training/retention_*.py`, `retention_host.py`). Only the
-  preview is reachable from the app, on the Storage page. The other routes, and
-  finishing an interrupted snapshot removal at start-up, act only on a data folder
-  that was enrolled by hand. Nothing starts a removal by itself: the owner's decisions
-  of 6 December 2026 are a button, a preview and a confirmation every time.
+- **Checkpoint retention** (`training/retention_*.py`, `retention_host.py`). The
+  preview works on every data folder, on the Storage page. Its other buttons (check,
+  propose, apply, settle and finish the save records) appear only on a data folder that
+  was enrolled by hand, and finishing an interrupted snapshot removal at start-up
+  (`retention_retire.settle_at_startup`, called from `app.py`) acts only there. Nothing
+  starts a removal by itself: the owner's decisions of 6 December 2026 are a button, a
+  preview and a confirmation every time.
 - **Your own Qwen chat examples** (`fine_tuning/qwen_*.py`). Checking and saving are
   routes on every lab. Preparation, training, the held-back comparison and the export
   of a run's save have routes too, but run only in a practice lab made by
   `python -m modellab.fine_tuning.qwen_activation create` and started with
   `MODELLAB_QWEN_PREPARATION=1` (`qwen_activation.open_service`, read once at start-up,
   off by default); elsewhere their status lists the reasons.
+
+Functions that only tests call (lab-hhq.17, measured on 25 December 2026 by searching
+`server`, `web/src`, `scripts`, `examples`, `e2e` and `docs`, including paths the web
+builds at run time). Each stays on purpose; a "test hook" lets a test reach one part of
+the product's own path directly, and "recovery, no command exposes it" is a routine kept
+for a person to run by hand, which no route, button or command reaches.
+
+| Function | Kind | What the product uses instead |
+| --- | --- | --- |
+| `training/retention_publication.py` `reconcile_local` | Recovery, no command exposes it | It settles one interrupted save record with the lab stopped. A running lab uses `reconcile_held` ("Finish the save records" on the Storage page). |
+| `training/retention_retire.py` `retire_snapshot` | Test hook | `retention_apply.apply` reaches the same `_retire` under the admission it already holds. |
+| `knowledge/projection.py` `project_vectors` | Test hook | `project_spaces`, which it wraps. |
+| `training/embedding.py` `load_embedding_encoder` | Test hook | The lab opens a saved encoder through `Lab.load_embedding`. |
+| `datasets/extract.py` `find_files` | Test hook | `discover_files`, which it wraps. |
+| `datasets/fetch.py` `fetched_text` | Test hook | Dataset builds pass `fetched_kind` and `fetched_encoding` to their own readers (`datasets/builds.py`, `datasets/site.py`). |
+| `datasets/records.py` `iter_rows` | Test hook | Readers open the Parquet files with checks of their own (`records.iter_split_text`, `datasets/export_read.py`). |
+| `tuning/chat_lesson_contract.py` `training_messages`, `load_rubric`, `rubric_digest`, `contract_schemas`; `tuning/chat_results.py` `read_comparison` | Test hook, source-locked | Left as they are: the files are in `runtime/chat_tuning_evaluator/source-hashes.json`. |
+| `qwenContractFixtures` in the generated `features/fineTuning/qwenTypes.ts` | Test fixtures | Written by `fine_tuning/qwen_contracts.py`, which is in `runtime/gpt2_product/source-hashes.json`; web tests read them. |
 
 ## Local GPT-2 descendants
 
