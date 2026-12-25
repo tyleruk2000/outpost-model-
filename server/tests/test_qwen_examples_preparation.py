@@ -61,7 +61,6 @@ def test_budgets_exact_and_no_boolean_sizes():
     p.check_storage_budget(8*2**20,8*2**20)
     for a,b in ((8*2**20+1,0),(8*2**20,8*2**20+1),(-1,0),(True,0)):
         with pytest.raises(ValueError):p.check_storage_budget(a,b)
-    assert p.additional_disk_bytes()==16*2**20
 
 def test_whole_store_bounded(monkeypatch):
     rows=inputs(); outcomes=prepared(rows)

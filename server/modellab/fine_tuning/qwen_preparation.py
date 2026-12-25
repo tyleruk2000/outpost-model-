@@ -146,11 +146,6 @@ def check_storage_budget(prepared_bytes, input_bytes):
     _require(prepared_bytes + input_bytes <= MAX_COMBINED_BYTES, 'combined_byte_limit')
 
 
-def additional_disk_bytes():
-    """Reserve on every affected volume, in addition to existing admission budgets."""
-    return MAX_COMBINED_BYTES
-
-
 def build_preparation(rows, outcomes, identity, *, input_bytes=0):
     """Build a private internal store record, not a public catalogue/response.
 
