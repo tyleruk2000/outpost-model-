@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { api, ApiError } from "../../api/client";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
+import { focusIsLost } from "../../components/focusKeeper";
 import { describedBy } from "../../components/GenerationSettings";
 import { TableScroll } from "../../components/TableScroll";
 import { guideHref } from "../guides/guideSlugs";
@@ -166,7 +167,7 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
     void request<Checked>("check", { confirm_private: confirmPrivate }, result => {
       // The pressed button is about to go: its result takes the focus, unless the person moved it elsewhere.
       const away = document.activeElement;
-      if (away == null || away === document.body || away === checkButton.current || away === checkAgainButton.current) {
+      if (focusIsLost() || away === checkButton.current || away === checkAgainButton.current) {
         followCheck.current = "note";
       }
       setPrivateRefused(false);
