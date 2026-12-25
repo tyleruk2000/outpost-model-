@@ -1755,9 +1755,10 @@
       "Finished runs took 5.4 to 13.0 s (the deadline's clock; the slowest, m1-example-3, was the first run after the lab started) and sampled peaks were 839,745,536 to 1,723,219,968 bytes (m8-big-png-4), inside the deadline and backstop the record's rules give; counted with the earlier runs they give the same limits.",
       "Every finished run's receipt confirmed the child's exit with return code 0, and no child.py process was left after any run.",
       "The EXIF orientation 6 JPEG (stored 480 x 640, made from the example) was reported 640 x 480 by the child.",
-      "Stop at 1.1 s, while the page showed running_model, ended the run at once with state stopped; the receipt confirmed the exit with return code -15 (SIGTERM), and the next run finished with the example's maps. A second Stop meant for the model call did not land: the page names that stage running_model, not call, so that run finished and is listed as s2-big-png-4.",
+      "Stop at 1.1 s, while the page showed running_model, ended the run at once with state stopped; the receipt confirmed the exit with return code -15 (SIGTERM), and the next run finished with the example's maps. Two Stops meant for the model call were never sent, in m8 and in s2: the script waited for the page to show the stage call, but the page names that stage running_model, so both runs finished and are listed as m8-big-png-4 and s2-big-png-4 (their evidence files are named m8-stop-in-call and s2-stop-in-call). A Stop during the model call was not measured again on 25 December.",
       "Refusals: a 4,097 x 8 PNG gave 422 hub_picture_too_large and an 8 x 8 GIF 422 hub_picture_unreadable, before any process started.",
       "The versions the child reported equal the record's versions, and the classes are the record's."
-    ]
+    ],
+    "review": "Reviewed by a second agent on 25 December 2026 (docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-independent-review.md): it checked the kept files against the pins and the 13 runs against their raw records, and ran the runs and stops again on port 18492 with clones of the same files, with the same maps for each picture, the same refusals and the same Stop result."
   }
 }

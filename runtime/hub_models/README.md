@@ -38,5 +38,5 @@ the first 64 KiB of a chat child's error output and counts the rest; the Hub sup
 does not use that part), so the identity moved from `4f9a6dfd…` to the one in
 `source_lock`. The record's `remeasured` holds the 13 runs made then on the same Mac with
 the new bytes, after a fresh download of the pinned files; they gave the example's maps
-byte for byte and leave the limits as they were. That measurement has not yet been
-reviewed by a second agent.
+byte for byte and leave the limits as they were. A second agent reviewed that
+measurement on 25 December 2026 and ran the runs again (`remeasured.review`).
