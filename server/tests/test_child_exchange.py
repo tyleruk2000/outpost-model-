@@ -309,6 +309,24 @@ def test_no_descriptor_is_left_open_on_any_path(tmp_path):
             run("import sys; sys.stdout.buffer.write(b'x' * 100)", max_output=10)
         with pytest.raises(Refused):
             run(hang(tmp_path / "pid"), timeout=0.3)
+        # The start-up paths (lab-l23): ready then a reply, never ready, the wrong byte,
+        # ready then a hang, and a stop while the child starts.
+        assert run(READY_THEN_ECHO.format(wait=0, work=0), ready=b"R", startup=5.0) == b"request"
+        with pytest.raises(Refused):
+            run(hang(tmp_path / "pid"), ready=b"R", startup=0.3)
+        with pytest.raises(Refused):
+            run("import sys; sys.stdout.buffer.write(b'X'); sys.stdout.buffer.flush()", ready=b"R", startup=5.0)
+        with pytest.raises(Refused):
+            run(READY_THEN_ECHO.format(wait=0, work=30), timeout=0.3, ready=b"R", startup=5.0)
+        calls = []
+
+        def stop_once_started():
+            calls.append(1)
+            if len(calls) > 3:
+                raise Stopped()
+
+        with pytest.raises(Stopped):
+            run(READY_THEN_ECHO.format(wait=30, work=0), ready=b"R", startup=60.0, check_stop=stop_once_started)
     assert open_descriptors() == before
 
 
