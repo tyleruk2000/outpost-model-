@@ -2723,6 +2723,7 @@
       "Refusals: a 4,097 x 8 PNG gave 422 hub_picture_too_large and an 8 x 8 GIF 422 hub_picture_unreadable, before any process started, in both runs sessions.",
       "The versions and classes every finished child reported equal the record's.",
       "The first runs session (runs-1) watched the child with psutil, which has no memory_maps on macOS, so it never saw the weights and its m8 finished without a Stop; it is listed as runs-1/m8-stop-in-call with state finished. Its other runs are kept as measured."
-    ]
+    ],
+    "review": "Reviewed by a second agent on 25 December 2026 (docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-batch-4-independent-review.md): it checked the 24 runs against their raw records and the sandbox refusals against the log, and ran the runs, the stops and the Reproduce commands again on port 18590 from clones checked against the pins, at a one-minute load of 77 to 118 from other work. Every picture gave the same maps as here (the example with three phrases 6 of 6), both refusals and the Reproduce comparison were the same, and both Stops sent after the weights were mapped ended their child (-15, exit confirmed). Its Stop at 1.0 s landed while the files were still being checked and was reported as hub_model_files_changed, a fault in assets.py (not in any lock) that it fixed. Its timings under that load say nothing about which stage a Stop landed in."
   }
 }

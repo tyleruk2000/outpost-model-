@@ -51,4 +51,5 @@ bytes, from APFS clones of the files batch 3 downloaded, each checked against it
 as they were. Two Stops were sent while the child ran the model and both ended it; the
 Reproduce commands, run with every network operation denied, printed the lab's table and
 gave its scores value for value; and the sandbox's refusals were read from macOS's log
-for each child. Not yet reviewed by a second agent.
+for each child. A second agent reviewed that measurement on 25 December 2026 and ran the
+runs, the stops and the Reproduce commands again (`remeasured_batch_4.review`).

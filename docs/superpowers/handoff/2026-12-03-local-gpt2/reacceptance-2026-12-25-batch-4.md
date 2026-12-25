@@ -6,8 +6,9 @@ test used the worktree `agent-aa39af9d33e728157` with its own installation, its 
 Python 3.13 example environments, rebuilt web pages and guarded children. The GPT-2
 inputs were authored random models, so these results say nothing about their quality.
 The isolated labs used loopback ports 18530 (GPT-2) and 18531 (Hub lesson). The owner's
-lab gets no new approval or activation from this run. Nothing was downloaded. This
-report has not been reviewed by a second agent.
+lab gets no new approval or activation from this run. Nothing was downloaded. A second
+agent reviewed this report on 25 December 2026
+(`reacceptance-2026-12-25-batch-4-independent-review.md`) and corrected one statement.
 
 ## What changed
 
@@ -24,9 +25,11 @@ report has not been reviewed by a second agent.
   Run and Clear refuse, so only a restart of the lab frees the slot. At start the lab
   checks the lock: if nothing holds it, the job folder goes; if the child still holds
   it, the page says "An earlier run may still be ending", whose own hint names restarting
-  the computer. The old hint, "Restart the lab; if this stays, restart the computer",
-  pointed at a message that cannot stay after a restart. It now says "Restart the lab to
-  free the slot. When it starts, the lab checks whether the model process has ended."
+  the computer. The old hint was "Restart the lab; if this stays, restart the computer".
+  It now says "Restart the lab to free the slot. When it starts, the lab checks whether
+  the model process has ended." (Corrected by the review: I had written that the old
+  message cannot stay after a restart. It can, when the child's exit was confirmed but
+  the slot's release was not; see the review.)
   The server and web tests that quoted the old hint were changed with it.
 - Relock in b40ad4d8. The Hub record is 52bcb461.
 
