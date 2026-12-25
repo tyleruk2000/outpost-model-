@@ -121,8 +121,8 @@ function TrainingPeakFigure({ peak }: { peak: TrainingPeak }) {
         holds, and working space{peak.mps_blocks > 0
           ? <>, and <span className="num">{formatCount(peak.mps_blocks / 2 ** 30)}</span> GiB that PyTorch's MPS allocator can reserve without filling it</>
           : null}.
-        It is the same estimate a machine checks a run sent from a control lab against.
       </p>
+      <p>It is the same estimate a machine checks a run sent from a control lab against.</p>
       {over && (
         <p className="memory-estimate__peak-over">
           That is more than the {formatBytes(peak.machine_memory_bytes)} of memory this computer has. The lab does not stop you starting it.
