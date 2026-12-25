@@ -1091,3 +1091,70 @@ passed all three jobs. The owner's lab on 8321 was restarted on `0.1.0+970383b80
 (idle before). lab-cb9, lab-dvy and lab-cuo closed; the owner asked on 25 December for
 what is left to be finished, so the fleet limit values stay as built, `chat_process.py`
 stays out of `gpt2_product`, and no check against free memory at training start is added.
+
+**The wave of 25 December, evening (the owner: "finish all that is left").** Each item
+was built by one agent and reviewed by a second before its merge; the reviewers' own fix
+commits were not reviewed again.
+- *Train screen* (merged a4935256): the estimated peak while training beside the
+  accounted subtotal, from `run_limits.training_peak`, the sent-run check's own function
+  and device rule; information only. The review compared old and new `check_size` on
+  6,000 random settings (no difference) and corrected two sentences (a4d7dc0a). The
+  owner chose to leave it inside "Memory and saved files".
+- *Server small tickets* (ff6160b2; lab-46x, lab-8hv, lab-cr4, lab-6se, lab-l23 closed):
+  Outpost search accepts a joiner between visible characters; the course's reply-budget
+  step can be stopped (measured: the server's CPU time rose at most 0.02 s in 8 s after
+  the abort) and its 500 is pinned to the server's limit by a test; the case-set list
+  reads each comparison once; an own example set's deletion is refused only while that
+  set is read, checked and removed under one lock; `retention-tryout.sh` checks its
+  measurements and keeps a tenth of the copy's size spare; the continued-training
+  proof's 20 s counts from the child's ready byte, with 120 s for start-up (a check whose
+  child never starts now holds its slot for up to about 140 s). Review fixes 2d3ccbf5,
+  2208a439, 3f34221b. Follow-up filed: the model debugger's 20 s includes start-up.
+- *Web small tickets* (a27c57a7; lab-d5e, lab-j04, lab-826 closed, lab-6h8 open for the
+  states needing an image, network or model files): one focus keeper
+  (`components/focusKeeper.ts`) holds focus beside a button that disables itself and
+  gives it back; Chat does not redraw per character (measured in Chrome: 0 mutations of
+  the transcript over 51 keys), so lab-d5e's premise was false; Storage holds Archive
+  and Restore while a deletion question is open (in the page only; the server refuses a
+  stale confirmation) and shows recorded sizes; Recorder Prepare refuses a base image
+  for another processor. The review fixed two keeper faults (496cd599, 70baaf50). The
+  keeper is now installed in the web test setup (632ecc1b, unreviewed). Not checked:
+  a real screen reader.
+- *Own-Qwen supervisor* (762d9fb6): the close race is judged by the command thread
+  (`close_sent` before the close frame, an exit check after each empty wait, one
+  no-wait read after exit); the parent withdraws a completion the receipt does not
+  confirm; an acknowledged child gets a bounded 10 s exit grace with the watchdog still
+  active (measured exit 0.30 to 1.24 s over 45 children; the builder saw up to 3.7 s).
+  The four strict expected failures are ordinary tests. 11 mutations, 10 caught, one
+  harmless; 50 of 50 repeats. Own-Qwen revisions moved (source 12a8c9b3…, guard
+  fcacc7cd…): the owner must remake practice labs. Filed: the three locked supervisors
+  can fail a good close as "incomplete reply at exit" (false failure only, rare).
+- *Locked batch 4* (45cd3946): `gpt2_comparison.py:130` now says "The two saved states
+  give different text for the same token ID"; `hub_lesson/process.py:156` says "Restart
+  the lab to free the slot. When it starts, the lab checks whether the model process has
+  ended." `gpt2_product` ed341edf… to
+  `c1575a7db6735a10539c0a3927f53e6e1209c58bb4fa041703a11fffd1c75dfb`; `hub_models`
+  fb488140… to 685b81c2…; six locks unmoved. Measured at b40ad4d8. The GPT-2 acceptance
+  passed on its third attempt: the first failed because the builder's own Hub session
+  held the native lock; the second ran out of its 15 minutes at update 37 under load
+  from another session working in the Outpost checkout (updates took up to 37.5 s
+  against 17.4 to 21.0 s); the third passed every stage after the gate also required the
+  five-minute load below 8. Chat export re-confirmed with the same GGUF hashes. Hub
+  lesson: 11 of 11 example maps, two Stops during the model call (inferred from stage
+  times), the Reproduce commands with no network, the sandbox log. Report
+  `reacceptance-2026-12-25-batch-4.md` (b1256e63…) and review
+  `reacceptance-2026-12-25-batch-4-independent-review.md` (04a79ca4…). The review fixed
+  a Stop during the Hub file check being read as changed files (352fd86e, unlocked,
+  unreviewed) and filed: after a restart a run whose exit was confirmed but whose slot
+  release was refused still says "may still be running".
+- *Design drafts for the owner, not approved, nothing built, not reviewed* in
+  `docs/superpowers/specs/2026-12-25-*-design.md`: other models and comparison, the
+  knowledge-base lab, the agents lab, the industry track, a narrow model for Outpost.
+  Two stale lines they found were corrected (e40d24a3, unreviewed).
+
+**Gates on the Mac, 25 December, with the wave merged, suites one after another, the
+machine loaded by another session (load average 36 to 48).** Server 8,457 passed, 45
+skipped, 1 failed: the environment-variables reference was one count out after a new
+spec; regenerated, and its tests pass. Web 3,489 passed, typecheck and build clean; end
+to end 211 passed, 10 skipped; saved-file limits spec 1 passed; examples 629 passed, 9
+skipped; all eight locks unchanged. No load failure.
