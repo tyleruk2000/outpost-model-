@@ -137,6 +137,28 @@ def test_a_read_that_fails_leaves_the_set_free(lab):
     assert lab.client.get(f"{KIND}/{info.examples_id}").json()["working"] is None
 
 
+def test_a_read_counts_its_set_before_it_lets_go_of_the_lock(lab, monkeypatch):
+    """The count is the deletion's only sign of a read, so it must be set before the read's
+    files are opened and while `_LOCK` is still held: otherwise a deletion could take the lock
+    between the opening and the counting and remove the set under the open read (lab-cr4 review)."""
+    info = imported(lab)
+    service = lab.app.state.qwen_examples
+    real_read = qwen_data.read_examples
+    seen = []
+
+    def opening(*args, **options):
+        seen.append(("before", qwen_data.reading(info.examples_id), qwen_data._LOCK._is_owned()))
+        owned = real_read(*args, **options)
+        seen.append(("after", qwen_data.reading(info.examples_id), qwen_data._LOCK._is_owned()))
+        return owned
+
+    monkeypatch.setattr(qwen_data, "read_examples", opening)
+    with service.read(info.examples_id, info.revision, confirm_private=False, operation_id=str(uuid.uuid4())):
+        assert qwen_data.reading(info.examples_id)
+    assert seen == [("before", True, True), ("after", True, True)]
+    assert not qwen_data.reading(info.examples_id)
+
+
 def test_a_read_that_starts_during_a_removal_waits_and_then_finds_the_set_gone(lab, monkeypatch):
     info = imported(lab)
     service = lab.app.state.qwen_examples

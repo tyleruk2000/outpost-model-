@@ -345,7 +345,7 @@ class ExamplesService:
         # (deletion_model_kinds.py qwen-example-set). A read that started first makes the
         # deletion refuse; one that starts during a removal waits, then finds the set gone.
         # The lock is not held while the caller reads: a job keeps its reader open on
-        # another thread, and its lease keeps any deletion refused until it ends.
+        # another thread, and its count keeps this set's deletion refused until it ends.
         with self.operation(operation_id,check_stop) as scope:
             with _LOCK:
                 _count_read(examples_id,1)
