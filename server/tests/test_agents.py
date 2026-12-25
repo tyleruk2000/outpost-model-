@@ -183,6 +183,25 @@ def test_tool_loop_saves_every_call_exactly_and_passes_the_check(agents):
     assert json.loads(response)["message"]["content"].startswith("There are 84")
 
 
+def test_a_lone_surrogate_escape_in_a_reply_is_kept_in_the_bytes_and_read_as_a_replacement_character(agents):
+    # Half of a UTF-16 pair ("\ud800") is valid JSON but no character: Python reads it into a
+    # string that cannot be written as UTF-8, which used to fail the save and leave the run
+    # saved as running. The reply's bytes keep the escape; the lab's reading of it does not.
+    lab, fake = agents
+
+    def lone(content, calls=()):
+        text = json.dumps(reply(content, calls)).replace("XX", "\\ud800")
+        return httpx.Response(200, content=text.encode(), headers={"Content-Type": "application/json"})
+    answers = iter([lone("XX", [("lookup_note", {"key": "greenhouse-a"})]), lone("There are 84 plants XX.")])
+    fake.script = lambda body: next(answers)
+    active, [record] = start(lab)
+    assert active["error"] is None and record["state"] == "complete" and record["ended"] == "answer"
+    assert record["answer"] == "There are 84 plants �." and len(record["calls"]) == 2
+    assert fake.chats[1]["messages"][2]["content"] == "�"
+    response = lab.client.get(f"/api/agents/runs/{record['id']}/calls/1/response").content
+    assert b'"content": "\\ud800"' in response
+
+
 def test_reading_a_saved_run_never_calls_the_model_or_a_tool_again(agents, monkeypatch):
     lab, fake = agents
     fake.script = plants_script

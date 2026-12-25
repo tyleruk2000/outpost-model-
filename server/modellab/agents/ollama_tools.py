@@ -18,6 +18,7 @@ as sent; the reply's bytes are kept exactly as received, before any parsing.
 """
 
 import json
+import re
 from time import perf_counter
 
 import httpx
@@ -27,6 +28,20 @@ from modellab.knowledge.ollama_transport import AGENTS, not_running
 from modellab.knowledge.ollama_transport import local_only_required as local_only
 
 MAX_MODELS = 32
+_LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def _whole_characters(value):
+    """The parsed reply with each lone surrogate escape (half of a UTF-16 pair, which JSON
+    allows but no UTF-8 text can hold) read as U+FFFD, the replacement character, so the
+    run can be saved and its next request written. The reply's bytes are kept as received."""
+    if isinstance(value, str):
+        return _LONE_SURROGATE.sub("�", value)
+    if isinstance(value, list):
+        return [_whole_characters(item) for item in value]
+    if isinstance(value, dict):
+        return {_whole_characters(key): _whole_characters(item) for key, item in value.items()}
+    return value
 
 
 class AgentOllama:
@@ -95,7 +110,7 @@ class AgentOllama:
             raise not_running(address) from None
         wall_ms = round((perf_counter() - started) * 1000, 1)
         try:
-            parsed = json.loads(raw)
+            parsed = _whole_characters(json.loads(raw))
         except ValueError:
             parsed = None
         error = parsed.get("error") if isinstance(parsed, dict) and parsed.get("error") else None
