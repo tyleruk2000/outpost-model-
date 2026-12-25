@@ -148,7 +148,12 @@ def close(self):
     if variant == 'grandchild':
         if os.fork() == 0:
             os.setsid()
-            time.sleep(1.5)
+            # Lives, holding the inherited lock, until the test releases it (at most 30 s).
+            release = os.path.join(os.environ['TMPDIR'], 'release')
+            for _ in range(3000):
+                if os.path.exists(release):
+                    break
+                time.sleep(0.01)
             os._exit(0)
     if variant == 'boundary':
         import json, signal, subprocess
@@ -640,15 +645,18 @@ def test_whole_attempt_deadline_kills_the_owned_group(service, tmp_path, monkeyp
 def test_descendant_holding_the_inherited_lock_delays_settlement(service, tmp_path, monkeypatch):
     with admitted(service, tmp_path, monkeypatch, entrypoint=harmless(tmp_path, 'grandchild')) as job:
         native = process.open_preparation(job.child, job.execution, job.files)
-        # Whether or not the watchdog happened to see this short-lived
-        # descendant, it is not killed here: the inherited lock it holds (or,
-        # once seen, its being alive) must delay settlement until it exits.
+        # Whether or not the watchdog happened to see this descendant, it is not
+        # killed here: the inherited lock it holds (or, once seen, its being alive)
+        # must delay settlement until it exits. It lives until the test releases
+        # it, not for a fixed time a loaded computer could outrun.
         native.backend._kill_descendants = lambda: None
         native.run()
         with pytest.raises(CleanupUnconfirmed):
             native.finish_after_launch()
         assert not native.cleanup_failed and not native.settled()
         assert not native.backend.process_settled()
+        release = Path(job.files.path) / 'cache' / 'release'
+        release.write_bytes(b'')
         settle(job, native)
         assert job.child.successful
     assert_jobs_settled(service.data_dir)
