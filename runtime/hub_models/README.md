@@ -40,3 +40,15 @@ does not use that part), so the identity moved from `4f9a6dfd…` to the one in
 the new bytes, after a fresh download of the pinned files; they gave the example's maps
 byte for byte and leave the limits as they were. A second agent reviewed that
 measurement on 25 December 2026 and ran the runs again (`remeasured.review`).
+
+On 25 December 2026 locked batch 4 changed one hint in `process.py` (an unconfirmed end
+of the model process now says to restart the lab to free the slot, and that the lab then
+checks whether the process has ended, instead of telling the person to restart the
+computer), so the identity moved from `fb488140…` to the one in `source_lock`. The
+record's `remeasured_batch_4` holds the 24 runs made then on the same Mac with the new
+bytes, from APFS clones of the files batch 3 downloaded, each checked against its pin
+(nothing was downloaded). They gave the example's maps byte for byte and leave the limits
+as they were. Two Stops were sent while the child ran the model and both ended it; the
+Reproduce commands, run with every network operation denied, printed the lab's table and
+gave its scores value for value; and the sandbox's refusals were read from macOS's log
+for each child. Not yet reviewed by a second agent.
