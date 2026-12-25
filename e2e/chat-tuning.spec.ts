@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { ComparisonResponse, RunEvidence, StepEvidence } from '../web/src/features/tuning/chatTuningApi';
+import { noPageOverflow } from "./helpers/layout";
 
 test('fixed local chat training publishes exact readable saved evidence', async ({ page, request, baseURL }, info) => {
   test.skip(process.env.MODELLAB_QWEN_E2E !== '1', 'Requires explicitly configured, verified local Qwen training assets and tools');
@@ -69,7 +70,7 @@ test('fixed local chat training publishes exact readable saved evidence', async 
     await page.getByRole('navigation', { name: 'Lesson depth' }).getByRole('link', { name: mode, exact: true }).press('Enter');
     await expect(page.getByRole('combobox', { name: 'Saved step', exact: true })).toHaveValue('1');
     await expect(page.getByRole('heading', { name: 'Saved step 1', exact: true })).toBeVisible();
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     await page.screenshot({ path: info.outputPath(`saved-${width}-${theme}-${mode}.png`), fullPage: true });
   }
   expect(writes).toEqual([]); expect(outward).toEqual([]); expect(errors).toEqual([]);

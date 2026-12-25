@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { countModel } from "./classic-fixture";
+import { noPageOverflow } from "./helpers/layout";
 
 test.use({ actionTimeout: 12_000 });
 
@@ -37,7 +38,7 @@ test("fit three classic models on a count model's IDs and walk the tree by keybo
   await expect(second).toBeInViewport();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth))).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
   expect(model).toMatch(/^[0-9a-f]{32}$/);
 
   await page.goto("/classic/timings");

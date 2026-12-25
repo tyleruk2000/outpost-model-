@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { noPageOverflow } from './helpers/layout';
 
 test('chat lesson opens passively through the real API at both widths and themes', async ({ page, baseURL }, info) => {
   const outward: string[] = [];
@@ -29,7 +30,7 @@ test('chat lesson opens passively through the real API at both widths and themes
     await stage.focus();
     await stage.press('Enter');
     await expect(stage).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     await page.screenshot({ path: info.outputPath(`chat-setup-${width}-${theme}.png`), fullPage: true });
   }
   const setup = page.waitForResponse(response => response.url().endsWith('/api/chat-tuning/setup'));

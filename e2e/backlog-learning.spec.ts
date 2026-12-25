@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { deleteThroughPreview } from "./shared-deletion";
+import { noPageOverflow } from "./helpers/layout";
 
 test("starts with the sample, replaces a missing upload and opens local learning references", async ({ context, page, request, baseURL }, info) => {
   test.setTimeout(90_000);
@@ -38,7 +39,7 @@ test("starts with the sample, replaces a missing upload and opens local learning
       await page.evaluate(() => window.scrollTo(0, 0));
       await check();
       await expect(page.locator("vite-error-overlay")).toHaveCount(0);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       await page.screenshot({ path: info.outputPath(`${label}-${width}-${theme.toLowerCase()}.png`), fullPage: true });
     }
   };

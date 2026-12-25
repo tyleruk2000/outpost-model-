@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
 
 test.use({actionTimeout:15_000});
 
@@ -41,7 +42,7 @@ test("edits a real note and compares old, refreshed and deletion snapshots with 
   const capture = async (stage:string,width:number,theme:string) => {
     await page.setViewportSize({width,height:1000});
     await page.getByRole("group",{name:"Theme"}).getByRole("button",{name:theme,exact:true}).click();
-    expect(await page.evaluate(() => Math.max(document.body.scrollWidth,document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     await page.screenshot({path:info.outputPath(`changed-note-${stage}-${width}-${theme.toLowerCase()}.png`),fullPage:true, style:".shell__header { position: static !important; }"});
   };
   const trial = async (label:string,fact:string|null) => {

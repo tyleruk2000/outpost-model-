@@ -10,6 +10,7 @@ import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { ASSISTANT, courseRecords, LEARNS } from "./courses-fixture";
 import { overflow, widenText } from "./widen-text";
+import { noPageOverflow } from "./helpers/layout";
 
 const COURSE = "how-a-language-model-writes";
 
@@ -33,7 +34,7 @@ async function variants(page: Page, name: string, outputPath: (name: string) => 
   for (const width of [390, 1440]) for (const theme of ["Light", "Dark"]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true }).press("Enter");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${name} at ${width} px, ${theme}`).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width, `${name} at ${width} px, ${theme}`);
     await page.screenshot({ path: outputPath(`${name}-${width}-${theme.toLowerCase()}.png`), fullPage: true });
   }
   await page.setViewportSize({ width: 390, height: 844 });
