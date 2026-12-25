@@ -985,3 +985,25 @@ failed (`test_gpt2_product_real_child.py`, "owned child exit unconfirmed"). The 
 together at a load average above 40; both failures passed alone straight after (the spec
 4 of 4), and neither merge touched their code. Recorded as load failures (lab-44b). The
 fleet receive test that failed once in the review passed.
+
+**A sent run's memory check, 25 December (built by one agent, reviewed by a second).**
+`kinds/memory.gpt_training_peak` estimates peak memory while training, activations
+included, and a machine refuses a sent run whose estimate is over half its memory (was a
+quarter of an estimate that left activations out). Fitted to 15 runs measured on the Mac
+through the lab's own training code, then checked by the review on 44 further runs: with
+the review's fix the estimate is at least 1.23 times every MPS figure and 1.28 times
+every CPU physical footprint. The review found the builder's estimate below the measured
+MPS peak for small and one-layer runs (0.92 to 0.96): PyTorch's MPS allocator reserves
+1 GiB blocks; a 1 GiB allowance is added when the run would train on MPS, by the same
+device rule on both sides (40cc856c). It also corrected the guide: resident memory on
+macOS grows with steps past the estimate, so physical footprint is the figure compared
+(46b7944d). A real sent-style run through the app peaked within 0.1 GB of the training
+step alone. Not measured: Linux, NVIDIA cards, other PyTorch versions; on CUDA the check
+uses system memory, not the card's. `gpt_memory` and the Train screen are unchanged: the
+Train screen shows 0.47 GB for a run that peaks near 10 GB, with a sentence that
+activations add to it; whether it should show the new estimate waits for the owner. The
+review's two commits were not reviewed again.
+
+**GitHub, 25 December.** The push of 01257b6a passed the server, web and main end-to-end
+jobs and failed the saved-file limits spec at the same line as on 21 December, with the
+24 December retry fix (44033f9e) in place: that diagnosis was incomplete.
