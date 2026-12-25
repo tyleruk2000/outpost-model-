@@ -120,7 +120,8 @@ Local GPT-2 fine-tuning stays off until the owner activates it. On 25 December
 2026 the lab passed the local checks for source identity
 `c1575a7db6735a10539c0a3927f53e6e1209c58bb4fa041703a11fffd1c75dfb`.
 The acceptance report (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-batch-4.md`)
-explains what was measured on the authored models; no second agent has reviewed it yet.
+and its independent review (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-batch-4-independent-review.md`)
+explain what was measured on the authored models.
 The earlier reports of 25 December, of 22 December and before cover older code. Model execution remains
 unavailable without an approval matching the installed execution code, runtime,
 policy and guard in the reviewed environment. A GPT-2 copy admitted by the older code
@@ -334,8 +335,8 @@ lab's account and is not writable by group or others.
 
 This is for the owner, once an acceptance run and its independent review have
 passed for one source identity. For `c1575a7d…` use
-`reacceptance-2026-12-25-batch-4.md` in `docs/superpowers/handoff/2026-12-03-local-gpt2/`,
-once its independent review has passed. The reports from 6, 7 and 22 December and
+`reacceptance-2026-12-25-batch-4.md` and `reacceptance-2026-12-25-batch-4-independent-review.md`
+in `docs/superpowers/handoff/2026-12-03-local-gpt2/`. The reports from 6, 7 and 22 December and
 `reacceptance-2026-12-25.md` name earlier source identities and cannot be used for
 this receipt.
 

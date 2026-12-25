@@ -1314,8 +1314,8 @@ See the [reference guide](docs/resources.md#visual-learning-library).
    new text. **Fine-tune a chat model** trains a LoRA adapter on Qwen3-0.6B with fixed
    authored examples and needs the model files. The GPT-2 acceptance run for `c1575a7d…` passed on
    25 December 2026. See `reacceptance-2026-12-25-batch-4.md` in
-   `docs/superpowers/handoff/2026-12-03-local-gpt2/` for the checks and their limits;
-   it has not yet been reviewed by a second agent.
+   `docs/superpowers/handoff/2026-12-03-local-gpt2/` for the checks and their limits,
+   and its independent review in `reacceptance-2026-12-25-batch-4-independent-review.md`.
    Local GPT-2 fine-tuning stays off until the owner activates it.
    GPT-2 copies made by the older code can no longer be opened and
    can be deleted from the fine-tune page or Storage. **Own chat examples for Qwen**

@@ -519,8 +519,10 @@ review (records in the ledger):
   (locked batch 4) exercised GPT-2 product source
   `c1575a7db6735a10539c0a3927f53e6e1209c58bb4fa041703a11fffd1c75dfb`.
   The acceptance report (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-batch-4.md`)
-  has SHA-256 `14077a85f4375a8841785febbcd1ad4e6f96f915e227b4158132ca27341192b7`.
-  No second agent has reviewed it yet. The earlier run of 25 December at 751d0770
+  has SHA-256 `b1256e638e3fd9830e093c6a07917a677cb31fb6aa0ce05fb234368013272365`.
+  The independent review (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-batch-4-independent-review.md`)
+  has SHA-256 `04a79ca468754aa56560354ae65904e35917d1f119f97dd64964b6a925891ee8`.
+  The earlier run of 25 December at 751d0770
   (`reacceptance-2026-12-25.md` and its independent review) covers `ed341edf…`.
   The full-size control replayed all 40 updates. A dataset combining a Hub
   split and ten notes trained for three updates. A single split counted as
