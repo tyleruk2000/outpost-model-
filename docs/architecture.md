@@ -747,6 +747,15 @@ it starts nothing and does not import the app.
 - **Files as records.** Text, JSON and saved weights can be inspected and
   backed up as files. Include the local catalogue with external placements
   when taking a backup. Use Storage and Settings to remove lab-managed data.
+- **One canonical JSON form for digests.** A digest one module writes and another checks
+  matches only if both encode the value alike, so `modellab/canonical.py` holds the form:
+  `canonical_bytes` and `digest` (keys sorted, no spaces, UTF-8) for anything new, and
+  `canonical_ascii` and `digest_ascii`, the same with every character past ASCII escaped,
+  for the records first hashed that way (a tokeniser's fitting input, a native tuning
+  receipt, the N-gram artefact and the fleet's remote-run copies), whose stored digests
+  must not change. `file_sha256` hashes a file. Code under a source lock keeps its own
+  copy until it is accepted again; a few older records hash JSON with the default spacing
+  (a dataset's fingerprint, retention records) and keep it for the same reason.
 - **One run at a time, and a queue.** Training uses all of a laptop's CPU or GPU; two
   runs would each go at half speed and make timings meaningless. A run started (or
   carried on) while another trains waits as `queued`, and the next queued run starts

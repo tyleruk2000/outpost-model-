@@ -12,6 +12,7 @@ from unicodedata import unidata_version
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from modellab.canonical import canonical_ascii, digest_ascii
 from modellab.datasets import builds, export_read, extract, linked, records
 from modellab.datasets import store as datasets
 from modellab.errors import LabError
@@ -102,12 +103,10 @@ class FittingInput(Exact):
     catalogue: Catalogue
 
 
-def _canonical(value) -> bytes:
-    return json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(",", ":")).encode("ascii")
-
-
-def _digest(value) -> str:
-    return hashlib.sha256(_canonical(value)).hexdigest()
+# Fitting records were first hashed with every character past ASCII escaped; their
+# stored digests keep that form.
+_canonical = canonical_ascii
+_digest = digest_ascii
 
 
 def _unavailable() -> LabError:

@@ -2,7 +2,6 @@
 
 import errno
 import hashlib
-import json
 import os
 from contextlib import ExitStack
 from dataclasses import asdict, dataclass, fields
@@ -15,6 +14,7 @@ import torch
 from pydantic import BaseModel, ConfigDict, Field
 
 from modellab import storage
+from modellab.canonical import digest_ascii
 from modellab.datasets import store as datasets
 from modellab.datasets.encoded import EncodeStopped
 from modellab.datasets.input_evidence import CHUNK_IDS, mismatch
@@ -68,8 +68,7 @@ class StartRequest(PreviewRequest):
 
 
 def _receipt(value: dict) -> str:
-    canonical = json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
-    return hashlib.sha256(canonical).hexdigest()
+    return digest_ascii(value)
 
 
 def _privacy_error():

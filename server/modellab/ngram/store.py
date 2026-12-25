@@ -16,6 +16,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from modellab.canonical import canonical_ascii
 from modellab.datasets.input_evidence import is_v1_evidence
 from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
@@ -159,7 +160,7 @@ def _open_header(header, expected_id):
 
 
 def _json(value):
-    return json.dumps(value, separators=(",", ":"), sort_keys=True, allow_nan=False).encode("utf-8")
+    return canonical_ascii(value)
 
 
 def _write(file, baseline, should_stop):

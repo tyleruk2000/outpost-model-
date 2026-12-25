@@ -47,6 +47,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from modellab.canonical import canonical_ascii
 from modellab.downloads.records import DISK_RESERVE_BYTES
 from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
@@ -156,7 +157,7 @@ def fleet_folder(data_dir: Path, *parts: str, create: bool) -> Iterator[Folder |
 
 
 def _dump(value: dict) -> bytes:
-    return json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("ascii")
+    return canonical_ascii(value)
 
 
 def write_json(folder: Folder, name: str, value: dict) -> None:

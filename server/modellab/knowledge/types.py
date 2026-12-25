@@ -1,11 +1,12 @@
 """Strict versioned source and work evidence."""
 
 import hashlib
-import json
 from typing import Annotated, ClassVar, Literal, Self
 from uuid import uuid4
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_serializer, model_validator
+
+from modellab import canonical
 
 from . import limits
 from .lexical import LexicalCorpus
@@ -34,9 +35,10 @@ class Frozen(BaseModel):
 
 
 def canonical_bytes(value: Frozen | dict | list) -> bytes:
+    """A saved record (or plain JSON value) in the lab's canonical form."""
     if isinstance(value, BaseModel):
         value = value.model_dump(mode="json")
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return canonical.canonical_bytes(value)
 
 
 def content_digest(value: Frozen | dict | list) -> str:

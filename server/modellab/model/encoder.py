@@ -4,8 +4,6 @@ Shapes follow the GPT teaching code: B rows, T positions, C coordinates, H heads
 D coordinates per head. Both questions and passages use this exact calculation.
 """
 
-import hashlib
-import json
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -15,6 +13,7 @@ from torch import Tensor, nn
 from torch.nn import functional as F
 
 from modellab.errors import LabError
+from modellab import canonical
 from modellab.tokenisers.char import CharTokeniser
 from modellab.training.loop import GLOBAL_RNG_LOCK
 
@@ -43,8 +42,7 @@ def _finite(*tensors: Tensor) -> None:
 
 
 def _table_hash(record: dict) -> str:
-    raw = json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    return hashlib.sha256(raw).hexdigest()
+    return canonical.digest(record)
 
 
 @dataclass(frozen=True)

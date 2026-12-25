@@ -20,7 +20,6 @@ already exists (it never overwrites), re-hashes the file first, and runs
 """
 from __future__ import annotations
 
-import hashlib
 import importlib.util
 import json
 import os
@@ -32,6 +31,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from modellab.canonical import file_sha256 as _sha256
 from modellab.config import REPO_ROOT
 from modellab.errors import LabError
 from modellab.knowledge.ollama_transport import endpoint
@@ -85,11 +85,6 @@ def _json(path):
         return json.loads(path.read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return None
-
-
-def _sha256(path):
-    with open(path, 'rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
 def _merge(base):

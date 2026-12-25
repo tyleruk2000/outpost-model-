@@ -1,7 +1,6 @@
 """Frozen records, source extraction and the retrieval lesson's split checks."""
 
 import hashlib
-import json
 import re
 import unicodedata
 from collections import Counter, defaultdict
@@ -11,6 +10,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
 
+from modellab.canonical import canonical_bytes as canonical
 from modellab.text_limits import within_bytes
 from modellab.errors import LabError
 
@@ -51,11 +51,6 @@ def utf8(data: bytes) -> str:
 
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
-
-
-def canonical(value) -> bytes:
-    return json.dumps(value, ensure_ascii=False, allow_nan=False, sort_keys=True,
-                      separators=(",", ":")).encode("utf-8")
 
 
 def digest(record_type, **fields) -> str:

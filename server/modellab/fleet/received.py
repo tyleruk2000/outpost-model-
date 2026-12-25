@@ -36,7 +36,6 @@ Names a control lab sends are cut and cleaned with `clean_text` before they are 
 The machine's person sees "Sent by <control lab name>" on the run (`senders`, `sender`).
 """
 
-import hashlib
 import json
 import logging
 import re
@@ -47,6 +46,7 @@ from contextlib import ExitStack, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
+from modellab import canonical
 from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
 from modellab.fleet import protocol
@@ -295,9 +295,7 @@ def _request_lock(data_dir: Path, controller: str, request_id: str):
 
 def body_digest(settings: dict, data: dict) -> str:
     """What makes two requests with one id the same run: the settings and the data."""
-    text = json.dumps({"settings": settings, "data": data}, sort_keys=True, separators=(",", ":"),
-                      ensure_ascii=False, allow_nan=False)
-    return hashlib.sha256(text.encode()).hexdigest()
+    return canonical.digest({"settings": settings, "data": data})
 
 
 def _refusal(record: dict) -> LabError:
