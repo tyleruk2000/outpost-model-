@@ -9,6 +9,8 @@ const lease = "l".repeat(32);
 const verify = `POST /api/runs/${source.runId}/model-state/protection-receipt`;
 const base = "POST /api/saved-source-protection";
 const label = "1 saved step protected while this tab is active.";
+const inactiveWords = "Nothing is protected: this tab is not active. Select it and try again.";
+const stoppedWords = "Nothing is protected: this tab stopped being active before the check finished. Try again.";
 
 beforeEach(() => { vi.spyOn(document, "hasFocus").mockReturnValue(true); });
 
@@ -74,13 +76,58 @@ it("fences another acquire until the cancelled grant can be released", async () 
   expect(screen.queryByText(label)).toBeNull();
 });
 
-it("stays inactive when mounted without real document focus", async () => {
+it("asks nothing of the lab without real document focus, and says nothing was protected", async () => {
   vi.mocked(document.hasFocus).mockReturnValue(false);
   const fetch = fakeFetch({});
   render(<SavedSourceProtection sources={[source]} />);
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Protect these saved steps" })); });
   expect(fetch).not.toHaveBeenCalled();
   expect(screen.queryByText(label)).toBeNull();
+  expect(screen.getByRole("status")).toHaveTextContent(inactiveWords);
+});
+
+it("says the check stopped when the tab loses focus before it finishes", async () => {
+  let finish!: (reply: Response) => void;
+  const deferred = new Promise<Response>(resolve => { finish = resolve; });
+  const fetch = fakeFetch({ [verify]: () => deferred, [`${base}/release`]: { body: { released: true } } });
+  render(<SavedSourceProtection sources={[source]} />);
+  fireEvent.click(screen.getByRole("button", { name: "Protect these saved steps" }));
+  await waitFor(() => expect(fetch).toHaveBeenCalled());
+  act(() => {
+    vi.mocked(document.hasFocus).mockReturnValue(false);
+    window.dispatchEvent(new Event("blur"));
+  });
+  expect(screen.getByRole("status")).toHaveTextContent(stoppedWords);
+  act(() => {
+    vi.mocked(document.hasFocus).mockReturnValue(true);
+    window.dispatchEvent(new Event("focus"));
+  });
+  await act(async () => finish(jsonResponse(200, { receipt: "r".repeat(32), expires_in_ms: 30000 })));
+  expect(screen.getByRole("status")).toHaveTextContent(stoppedWords);
+  expect(screen.getByRole("button", { name: "Protect these saved steps" })).toBeVisible();
+  expect(fetch.mock.calls.some(([path]) => String(path).endsWith("/acquire"))).toBe(false);
+});
+
+it("does not keep saying it is checking after the tab stops being active without a blur event", async () => {
+  let finish!: (reply: Response) => void;
+  const deferred = new Promise<Response>(resolve => { finish = resolve; });
+  const fetch = fakeFetch({ [verify]: () => deferred, [`${base}/release`]: { body: { released: true } } });
+  render(<SavedSourceProtection sources={[source]} />);
+  fireEvent.click(screen.getByRole("button", { name: "Protect these saved steps" }));
+  await waitFor(() => expect(fetch).toHaveBeenCalled());
+  vi.mocked(document.hasFocus).mockReturnValue(false);
+  await act(async () => finish(jsonResponse(200, { receipt: "r".repeat(32), expires_in_ms: 30000 })));
+  expect(screen.queryByText(/Checking saved step protection/)).toBeNull();
+  expect(screen.getByRole("status")).toHaveTextContent(stoppedWords);
+  expect(screen.getByRole("button", { name: "Protect these saved steps" })).toBeVisible();
+});
+
+it("says the selection is unavailable when it may no longer be read before the check starts", async () => {
+  const fetch = fakeFetch({});
+  render(<SavedSourceProtection sources={[source]} authorise={() => false} />);
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Protect these saved steps" })); });
+  expect(fetch).not.toHaveBeenCalled();
+  expect(screen.getByRole("status")).toHaveTextContent(/Protection is unavailable/);
 });
 
 it("paces rechecks after quick repeated focus changes and stays paused until the server rechecks", async () => {
