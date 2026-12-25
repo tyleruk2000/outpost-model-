@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import Literal, get_args
 
 from modellab import locations, retention_host, retention_runtime, storage
-from modellab.downloads.safefs import BY_DESCRIPTOR, Folder
+from modellab.downloads.safefs import BY_DESCRIPTOR, Folder, write_json_atomic
 from modellab.training import placed_weights, retention_browser, retention_sources
 from modellab.training.checkpoint_retention import SaveIdentity
 from modellab.training.continue_confirmation import continue_confirmation
@@ -158,13 +158,6 @@ def require_full_checkpoint(run: RunInfo, step: int) -> None:
         "Choose one of the run's saved checkpoints.",
         status=404,
     )
-
-
-def _write_json(path: Path, value: dict) -> None:
-    """Write through a temporary file and rename it into place, so a reader never sees half a file."""
-    temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_text(json.dumps(value, indent=2), encoding="utf-8")
-    os.replace(temporary, path)
 
 
 def _read_json(path: Path) -> dict:
@@ -404,8 +397,8 @@ class RunStore:
         # The status file is written before config.json, because config.json is what
         # makes the run exist: a run that is found always has a status.
         now = _creation_time()
-        _write_json(directory / "status.json", {"status": "queued", "step": 0, "error": None, "queued_at": now})
-        _write_json(
+        write_json_atomic(directory / "status.json", {"status": "queued", "step": 0, "error": None, "queued_at": now})
+        write_json_atomic(
             directory / "config.json",
             {
                 "id": run_id,
@@ -740,7 +733,7 @@ class RunStore:
         joined = {"queued_at": _creation_time()} if status == "queued" else {}
         with _status_lock:
             current = _read_json(path)
-            _write_json(path, {**current, "status": status, "error": error, **joined})
+            write_json_atomic(path, {**current, "status": status, "error": error, **joined})
 
     def append_metric(self, run_id: str, row: dict) -> None:
         """Add one reported row to metrics.jsonl, and note its step as the run's latest
@@ -752,7 +745,7 @@ class RunStore:
         if "step" in row:
             with _status_lock:
                 current = _read_json(directory / "status.json")
-                _write_json(directory / "status.json", {**current, "step": row["step"], **_losses_of(row)})
+                write_json_atomic(directory / "status.json", {**current, "step": row["step"], **_losses_of(row)})
 
     def hardware_session(self, run_id: str) -> tuple[str | None, str | None]:
         """The sampler session and resolved device recorded together at launch, when available."""
@@ -765,7 +758,7 @@ class RunStore:
         leaving the rest as it is."""
         path = self._run_dir(run_id) / "status.json"
         with _status_lock:
-            _write_json(path, {**_read_json(path), **fields})
+            write_json_atomic(path, {**_read_json(path), **fields})
 
     def append_hardware(self, run_id: str, row: dict) -> None:
         """Append one machine sample or phase interval to their shared log."""
@@ -880,7 +873,7 @@ class RunStore:
             # retained sample so a live reader does not add its session a second time.
             if isinstance(current.get("hardware_summary"), dict):
                 current["hardware_summary"]["session"] = counted_session
-            _write_json(directory / "status.json", {**current, "step": step, **losses})
+            write_json_atomic(directory / "status.json", {**current, "step": step, **losses})
         for later in self.get(run_id, measure=False).snapshots:
             if later > step:
                 self._discard_snapshot(run_id, later)

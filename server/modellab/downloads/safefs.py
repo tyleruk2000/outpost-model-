@@ -45,6 +45,7 @@ import contextlib
 import ctypes
 import errno
 import hashlib
+import json
 import os
 import select
 import shutil
@@ -470,3 +471,25 @@ class Folder:
             completed.check(destination.lstat(target.name), renamed=True)
             destination.fsync(strict=True)
             self.fsync(strict=True)
+
+
+# ---------------------------------------------------------------- whole files by path
+
+
+def write_atomic(path: Path, data: bytes, *, durable: bool = True, strict: bool = False) -> None:
+    """Replace the file at `path` with `data`, whole, as `Folder.write` does in the folder
+    that holds it: a reader sees the old file or the new, never half of one, and nothing
+    is written through a link. `durable` (the default) also has the file and the rename
+    reach the disk (fsync of the file, then of its folder), so a power cut cannot lose a
+    record the lab already reported as saved. The folder must exist.
+
+    The temporary name is fixed (`.<name>.tmp`), so two writers of one file at once must
+    be kept apart by their caller; start-up clean-ups look for that name."""
+    path = Path(path)
+    with Folder.at(path.parent) as folder:
+        folder.write(path.name, data, durable=durable, strict=strict)
+
+
+def write_json_atomic(path: Path, value, *, durable: bool = True, strict: bool = False) -> None:
+    """`value` as indented JSON (`indent=2`, non-ASCII escaped), written by `write_atomic`."""
+    write_atomic(path, json.dumps(value, indent=2).encode("utf-8"), durable=durable, strict=strict)

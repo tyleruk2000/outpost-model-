@@ -26,6 +26,7 @@ from typing import Literal, Protocol, TypedDict
 
 from modellab import retention_host
 from modellab.datasets.store import DatasetInfo, using_dataset
+from modellab.downloads.safefs import write_atomic, write_json_atomic
 from modellab.errors import LabError
 from modellab.tokenisers import bpe_process, fitting_input, word
 from modellab.tokenisers.base import Tokeniser, TokeniserType
@@ -92,17 +93,6 @@ def _tokenisers_dir(data_dir: Path) -> Path:
     return Path(data_dir) / "tokenisers"
 
 
-def _write_json(path: Path, value: dict) -> None:
-    """Write through a temporary file and rename it into place, so a reader never sees half a file."""
-    _write_bytes(path, json.dumps(value, indent=2).encode("utf-8"))
-
-
-def _write_bytes(path: Path, value: bytes) -> None:
-    temporary = path.with_name(f".{path.name}.tmp")
-    temporary.write_bytes(value)
-    os.replace(temporary, path)
-
-
 def _stored_info(info: TokeniserInfo) -> dict:
     data = asdict(info)
     if info.fitting_input is None:
@@ -123,14 +113,14 @@ def _save_trained(data_dir: Path, bus: Publisher, info: TokeniserInfo, tokeniser
     rules = directory / "tokeniser.json"
     raw = json.dumps(tokeniser.to_json(), indent=2).encode("utf-8")
     manifest = fitting_input.FittingInput(**fitting, tokeniser_sha256=hashlib.sha256(raw).hexdigest())
-    _write_bytes(rules, raw)
+    write_atomic(rules, raw)
     info = replace(info, vocab_size=tokeniser.vocab_size, status="ready", fitting_input=manifest.model_dump())
     # The ready marker commits its receipt and exact rule digest together.
     with _children_lock:
         if active is not None and not active():
             rules.unlink(missing_ok=True)
             raise InterruptedError
-        _write_json(directory / "info.json", _stored_info(info))
+        write_json_atomic(directory / "info.json", _stored_info(info))
     bus.publish({"type": "tokeniser.ready", "tokeniser_id": info.id})
     return info
 
@@ -150,7 +140,7 @@ def _new_info(type: str, dataset_id: str, vocab_size: int) -> TokeniserInfo:
 def _mark_failed(data_dir: Path, info: TokeniserInfo, error: ErrorInfo) -> TokeniserInfo:
     """Record that a tokeniser cannot be used, and why."""
     info = replace(info, status="failed", error=error, fitting_input=None)
-    _write_json(_tokenisers_dir(data_dir) / info.id / "info.json", _stored_info(info))
+    write_json_atomic(_tokenisers_dir(data_dir) / info.id / "info.json", _stored_info(info))
     return info
 
 
@@ -317,7 +307,7 @@ def _train_on_dataset(data_dir: Path, bus: Publisher, dataset: DatasetInfo, kind
     info = _new_info(kind, dataset_id, vocab_size if kind == "bpe" else 0)
     directory = _tokenisers_dir(data_dir) / info.id
     directory.mkdir(parents=True, exist_ok=True)
-    _write_json(directory / "info.json", _stored_info(info))
+    write_json_atomic(directory / "info.json", _stored_info(info))
     try:
         if captured is None:
             stop = threading.Event()
@@ -687,9 +677,9 @@ def receive_tokeniser(data_dir: Path, raw: bytes, *, dataset_id: str, mark: dict
         staging = tokenisers / f"{_RECEIVING_PREFIX}{info.id}"
         staging.mkdir(mode=0o700)
         try:
-            _write_bytes(staging / "tokeniser.json", raw)
-            _write_bytes(staging / received_mark.MARK_FILE, marked)  # before info.json: never listed unmarked
-            _write_json(staging / "info.json", _stored_info(info))
+            write_atomic(staging / "tokeniser.json", raw)
+            write_atomic(staging / received_mark.MARK_FILE, marked)  # before info.json: never listed unmarked
+            write_json_atomic(staging / "info.json", _stored_info(info))
             os.rename(staging, tokenisers / info.id)
         except BaseException:
             _remove_staging(staging)

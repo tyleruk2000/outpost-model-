@@ -161,7 +161,7 @@ def test_missing_latest_committed_file_never_falls_back(env):
 
 
 def test_normal_runstore_formatted_config_is_accepted(env):
-    # RunStore._write_json uses indented JSON, not publication canonical JSON.
+    # RunStore writes indented JSON (safefs.write_json_atomic), not publication canonical JSON.
     (env.directory/'config.json').write_text(json.dumps(env.config,indent=2))
     m=api();saved=m.publish_checkpoint(env.store,env.run,**staged(env))
     assert m.committed_steps(env.store,env.run)==(saved,)
