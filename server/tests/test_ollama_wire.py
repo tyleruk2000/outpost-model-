@@ -88,6 +88,16 @@ def test_a_replay_of_a_lone_surrogate_escape_sends_the_escape_as_recorded(tmp_pa
     assert result["state"] == "complete" and result["request_matches_recorded"] is True
 
 
+def test_a_warm_up_keeps_a_lone_surrogate_escape_in_the_fields_it_sends(tmp_path, local):
+    # lab-5rj.7, on the loading request: its fields other than messages and tools are sent.
+    saved = b'{"model":"qwen3:0.6b","messages":[],"options":{"stop":["\\ud800"]},"stream":true}'
+    wire = daemon()
+    case = {"id": "c1", "request_base64": base64.b64encode(saved).decode("ascii")}
+    warmed = replay(tmp_path, wire)._warm_up({"id": uuid4().hex}, case, 1, "qwen3:0.6b")
+    loading = b'{"model":"qwen3:0.6b","options":{"stop":["\\ud800"]},"stream":false,"messages":[]}'
+    assert warmed["error"] is None and wire.sent[0][3] == loading
+
+
 def test_replay_discovery_memory_and_warm_up_requests(tmp_path, local, monkeypatch):
     monkeypatch.setenv("MODELLAB_OLLAMA_URL", "http://127.0.0.1:18611")
     host = "127.0.0.1:18611"

@@ -351,7 +351,9 @@ class OutpostChat:
         saved = json.loads(base64.b64decode(case["request_base64"]))
         body = {key: value for key, value in saved.items() if key not in ("messages", "tools", "format")}
         body.update(model=model, messages=[], stream=False)
-        raw = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        text = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+        # A lone surrogate escape is written back as recorded, as `replay_body` does (lab-5rj.7).
+        raw = _LONE_SURROGATE.sub(lambda match: f"\\u{ord(match[0]):04x}", text).encode("utf-8")
         store.save_evidence(self.data_dir, record["id"], f"warmup-{n}.request", raw)
         result = {"http_status": None, "total_ms": None, "load_duration_ms": None, "error": None}
         sent = perf_counter()
