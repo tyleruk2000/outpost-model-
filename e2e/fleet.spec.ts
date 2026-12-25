@@ -411,7 +411,11 @@ test("sending to the fake machine: data too large, a full queue, hostile rows, a
       await expect(page.locator("main")).toContainText("Identity changed. A different machine now answers at this address", { timeout: 20_000 });
     });
     await fake.clear();
+    // Wait for the lab's answer to this press, not for words the last press left on the
+    // page: only then has all that this press could send reached the machine.
+    const answered = page.waitForResponse(response => response.url().endsWith(`/api/fleet/runs/${machine}/${remote}/progress`));
     await press(page, "Fetch the latest now");
+    expect((await (await answered).json()).error.code).toBe("fleet_identity_changed");
     await expect(page.locator("main")).toContainText("Identity changed.");
     expect(await fake.requests()).toEqual([]);
 
