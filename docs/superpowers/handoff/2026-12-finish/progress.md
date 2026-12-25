@@ -1031,3 +1031,9 @@ merge added `MODELLAB_TEST_MEASURE_MEMORY` without listing it in
 `scripts/environment_variables.py`; listed in 3e8c02d3, and it passes. So no single clean
 server run on this commit: 8,379 passed is the sum of the two. Four merged, clean
 worktrees of this session's agents were removed for space (branches kept).
+
+**GitHub and the owner's lab, 25 December.** The push of 2e9293c4 passed all three jobs
+on GitHub, the saved-file limits spec included; that says nothing about the cause of the
+earlier failures. The owner's lab on 8321 was restarted on `0.1.0+2e9293c4e64e` (idle
+before; 7 runs afterwards). Disk on the Mac is the constraint for the next locked batch:
+7.1 GB free.
