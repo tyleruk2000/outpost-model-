@@ -125,3 +125,14 @@ needs_qwen_training = pytest.mark.skipif(
     reason="needs MODELLAB_TEST_QWEN_TRAIN=1 and a verified local Qwen3-0.6B bundle: it trains the "
     "real model on the CPU for several minutes (the bundle is only read)",
 )
+
+# Re-measuring a training run's peak memory trains a real GPT for a few steps in a fresh
+# process (`training_peak_memory.py`), which takes about 2.5 GB and a few seconds; on a
+# Mac with MPS it measures the MPS run too.
+MEASURE_MEMORY_VARIABLE = "MODELLAB_TEST_MEASURE_MEMORY"
+
+needs_memory_measurement = pytest.mark.skipif(
+    os.environ.get(MEASURE_MEMORY_VARIABLE) != "1",
+    reason="needs MODELLAB_TEST_MEASURE_MEMORY=1: it trains a real GPT for a few steps in a fresh "
+    "process to measure its peak memory (about 2.5 GB)",
+)
