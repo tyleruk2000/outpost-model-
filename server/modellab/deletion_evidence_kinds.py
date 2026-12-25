@@ -71,12 +71,13 @@ def _comparison_item(state, run_id: str, record: dict | None = None) -> Item:
                 (store.ROOT, "runs", run_id))
 
 
-def _comparisons_of(state, set_id: str) -> list[tuple[str, dict]]:
-    """(id, record) of every readable comparison made from the set, by id. A comparison whose
-    record cannot be read names no set, so it is not listed here (it is deleted on its own)."""
+def _comparisons_by_set(state) -> dict[str, list[tuple[str, dict]]]:
+    """(id, record) of every readable comparison, by id, under the id of the set it was made
+    from; each record is read once. A comparison whose record cannot be read names no set, so
+    it is not listed here (it is deleted on its own)."""
     from modellab.outpost_chat import store
 
-    found = []
+    found: dict[str, list[tuple[str, dict]]] = {}
     for name in sorted(store.names(state.data_dir, "runs")):
         if not store.ID.fullmatch(name):
             continue
@@ -84,9 +85,14 @@ def _comparisons_of(state, set_id: str) -> list[tuple[str, dict]]:
             record = store.load_run(state.data_dir, name)
         except LabError:
             continue
-        if isinstance(record, dict) and record.get("set_id") == set_id:
-            found.append((name, record))
+        if isinstance(record, dict) and isinstance(record.get("set_id"), str):
+            found.setdefault(record["set_id"], []).append((name, record))
     return found
+
+
+def _comparisons_of(state, set_id: str) -> list[tuple[str, dict]]:
+    """(id, record) of every readable comparison made from the set, by id."""
+    return _comparisons_by_set(state).get(set_id, [])
 
 
 def _set_place(state, set_id: str) -> tuple[str, ...]:
@@ -101,7 +107,9 @@ def _set_place(state, set_id: str) -> tuple[str, ...]:
     return place
 
 
-def _set_listing(state, set_id: str) -> list[Item]:
+def _set_listing(state, set_id: str, by_set: dict[str, list[tuple[str, dict]]] | None = None) -> list[Item]:
+    """The set's comparisons, then the set. `by_set`: every comparison already read
+    (`_comparisons_by_set`), so a list of every set reads each comparison once (lab-cr4)."""
     from modellab.outpost_chat import store
 
     place = _set_place(state, set_id)
@@ -114,7 +122,8 @@ def _set_listing(state, set_id: str) -> list[Item]:
         name = None
     except (KeyError, TypeError, ValueError):
         name = None
-    comparisons = [_comparison_item(state, run_id, record) for run_id, record in _comparisons_of(state, set_id)]
+    made = _comparisons_of(state, set_id) if by_set is None else by_set.get(set_id, [])
+    comparisons = [_comparison_item(state, run_id, record) for run_id, record in made]
     return [*comparisons, Item("case set", set_id, name or f"Case set {set_id[:8]} (its record could not be read)", place)]
 
 
@@ -151,16 +160,17 @@ def _set_catalogue(state) -> list[dict]:
     from modellab.outpost_chat import store
 
     rows = []
+    by_set = _comparisons_by_set(state)
     for name in sorted(store.names(state.data_dir, "sets")):
         set_id = name.removesuffix(".json")
         if name == set_id or not store.ID.fullmatch(set_id):
             continue
         try:
-            item = measure(state.data_dir, _set_listing(state, set_id)[-1])
+            item = measure(state.data_dir, _set_listing(state, set_id, by_set)[-1])
         except LabError:
             continue
         if item is not None:
-            count = len(_comparisons_of(state, set_id))
+            count = len(by_set.get(set_id, []))
             row = {"id": set_id, "name": item.name, "bytes": item.bytes, "used_by": []}
             if count:
                 row["note"] = f"Deleting it also deletes its {_count(count, 'comparison', 'comparisons')}."

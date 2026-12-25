@@ -304,6 +304,20 @@ def test_storage_lists_each_case_set_and_comparison_once(chat):  # noqa: F811
     assert sets[0]["bytes"] + runs[0]["bytes"] == row["bytes"]
 
 
+def test_the_case_set_list_reads_each_comparison_once(chat, monkeypatch):  # noqa: F811
+    """Not once for every case set, nor twice for each (lab-cr4)."""
+    lab, _ = chat
+    first, second = make_set(lab), make_set(lab)
+    runs = [compared(lab, first), compared(lab, second), compared(lab, second)]
+    reads = []
+    real = store.load_run
+    monkeypatch.setattr(store, "load_run", lambda data_dir, run_id: reads.append(run_id) or real(data_dir, run_id))
+    rows = {row["id"]: row for row in lab.client.get(SETS).json()}
+    assert sorted(reads) == sorted(runs)
+    assert rows[first]["note"] == "Deleting it also deletes its 1 comparison."
+    assert rows[second]["note"] == "Deleting it also deletes its 2 comparisons."
+
+
 def test_unknown_or_invalid_ids_are_not_found(chat):  # noqa: F811
     lab, _ = chat
     for url in (f"{SETS}/{'0' * 32}", f"{SETS}/a.json", f"{SETS}/ABC", f"{RUNS}/{'0' * 32}", f"{RUNS}/x"):
