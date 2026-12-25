@@ -1,11 +1,23 @@
-"""Bounded JSON and NDJSON reads from the one operator-configured loopback endpoint."""
+"""The lab's one way to the operator-configured loopback Ollama.
+
+Every Ollama call the lab makes goes through here: the knowledge-base lab and the
+thinking lesson (``OllamaProvider`` in ``ollama.py``, asynchronous, reading bounded JSON
+and NDJSON), Outpost chat's replay and the agents lab (synchronous, sending exact body
+bytes with ``stream_chat`` and keeping the reply's bytes exactly as they arrive). Each
+caller has the same guards: a numeric loopback address only (``endpoint``), no proxy
+settings from the environment, no redirects, an identity encoding, and generation only
+when the operator has said Ollama runs with cloud features off (``local_only_required``).
+"""
 
 import asyncio
-from contextlib import aclosing
+from contextlib import aclosing, contextmanager
+from dataclasses import dataclass
 import ipaddress
 import json
+import os
 import re
 import time
+from typing import Callable
 from urllib.parse import urlsplit
 
 import httpx
@@ -13,15 +25,53 @@ import httpx
 from modellab.errors import LabError
 
 
+DEFAULT_URL = "http://127.0.0.1:11434"
+
+# ---- every wait and byte budget for the local Ollama, with its reason ----
+#
+# Opening a loopback connection: it opens at once, or the daemon is not running.
 CONNECT_SECONDS = 5
+# The knowledge-base lab and the thinking lesson stream each reply and show it piece by
+# piece, so a gap of a minute with no bytes means the daemon stopped answering.
 IDLE_SECONDS = 60
+# Their whole call, from the version check to the last piece, ends within the knowledge
+# lab's experiment limit (``knowledge/limits.py`` EXPERIMENT_SECONDS is the same 180 s).
 OVERALL_SECONDS = 180
+# Their replies: JSON metadata (tags, show, version) and the streamed answer with its
+# thinking, each bounded; one streamed line holds one small piece.
 MAX_METADATA_BYTES = 2 * 1024 * 1024
 MAX_STREAM_BYTES = 2 * 1024 * 1024
 MAX_LINE_BYTES = 256 * 1024
 MAX_ERROR_BYTES = 4096
+
+
+@dataclass(frozen=True)
+class Limits:
+    """The wait for the next bytes and the reply budget of one synchronous caller."""
+    read_seconds: float
+    max_reply_bytes: int
+    too_large: Callable[[], LabError]
+
+
+# Outpost chat's replay sends a recorded request (up to 4 MiB, Outpost's passages
+# included) to a model that may first have to load, then streams the reply. It waits up
+# to two minutes for the next bytes and has no overall limit: the person's Stop ends a
+# comparison, checked as each piece arrives. Every byte of the reply is kept as evidence,
+# thinking included, up to 8 MiB.
+REPLAY = Limits(120, 8 * 1024 * 1024, lambda: LabError(
+    "outpost_chat_large", "Ollama's reply is larger than the lab keeps.", status=502))
+# The agents lab sends each call with ``stream: false``, so no byte arrives until the
+# model has finished: the wait for the first byte covers the whole generation, three
+# minutes. The reply is one JSON object of at most 2 MiB, like the streamed budget above.
+AGENTS = Limits(180, 2 * 1024 * 1024, lambda: LabError(
+    "ollama_reply_large", "Ollama returned more data than the lab keeps.", "Try a smaller output limit.", 502))
+
 PATHS = {"/api/version": "GET", "/api/tags": "GET", "/api/show": "POST", "/api/chat": "POST"}
 CONTEXT_OVERFLOW = re.compile(r"request \([0-9]+ tokens\) exceeds the available context size \([0-9]+ tokens\), try increasing it")
+TAG_PART = r"[A-Za-z0-9][A-Za-z0-9._-]*"
+NAMESPACE = r"[A-Za-z0-9][A-Za-z0-9_-]*"
+MODEL_TAG = re.compile(rf"(?:registry\.ollama\.ai/)?(?:{NAMESPACE}/)?{TAG_PART}:{TAG_PART}")
+REMOTE_FIELDS = {"remote", "cloud", "remotehost", "remotemodel", "remotemodelname", "isremote", "iscloud"}
 
 
 def endpoint(address: str) -> str:
@@ -220,3 +270,94 @@ async def chat_frames(client, payload):
                     pending.clear()
     if pending.strip():
         yield _chat_frame(pending)
+
+
+
+# ---- which installed models are local ----
+
+def local_tag(tag) -> bool:
+    """A full local model tag such as ``qwen3:0.6b``; a name with a cloud or remote part is not."""
+    if not isinstance(tag, str) or len(tag) > 256 or not MODEL_TAG.fullmatch(tag):
+        return False
+    return not (set(re.split(r"[/.:_-]", tag.casefold())) & {"cloud", "remote"})
+
+
+def remote_fields(value) -> bool:
+    """Whether any field, at any depth, marks the model as remote or cloud.
+
+    A local tag may be a cloud alias. Check metadata from both the list and show calls."""
+    pending = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, list):
+            pending.extend(item)
+        elif isinstance(item, dict):
+            for key, field in item.items():
+                normalised = key.replace("_", "").replace("-", "").casefold()
+                if normalised in REMOTE_FIELDS and field is not None and field is not False and field != "":
+                    return True
+                pending.append(field)
+    return False
+
+
+def installed_models(entries) -> list[dict]:
+    """The entries of an ``/api/tags`` list that are local models: cloud aliases left out."""
+    return [entry for entry in entries if isinstance(entry, dict) and local_tag(entry.get("name"))
+            and not remote_fields(entry)]
+
+
+# ---- the operator's statement and the daemon's address ----
+
+def configured_endpoint() -> str:
+    """The canonical address from ``MODELLAB_OLLAMA_URL``, read now."""
+    return endpoint(os.environ.get("MODELLAB_OLLAMA_URL", DEFAULT_URL))
+
+
+def local_only_attested() -> bool:
+    """Whether the operator set ``MODELLAB_OLLAMA_LOCAL_ONLY=1`` (a statement, not a check)."""
+    return os.environ.get("MODELLAB_OLLAMA_LOCAL_ONLY") == "1"
+
+
+def local_only_refusal() -> LabError:
+    # An Ollama with cloud features on could send a request off the machine.
+    return LabError("ollama_local_only", "Ollama generation requires local-only configuration.",
+                    "Disable cloud features in your Ollama and set MODELLAB_OLLAMA_LOCAL_ONLY=1 before starting the lab.",
+                    403)
+
+
+def local_only_required() -> None:
+    """Refuse generation unless the operator attested, now, that Ollama is local-only."""
+    if not local_only_attested():
+        raise local_only_refusal()
+
+
+def not_running(address: str) -> LabError:
+    return LabError("ollama_connection", f"Ollama is not answering at {address}.",
+                    "Start Ollama on this computer (for example, open the Ollama app), then try again.", 502)
+
+
+# ---- the synchronous half: exact bytes out, exact bytes back ----
+
+def client(limits: Limits, transport=None) -> httpx.Client:
+    """A client for the configured address with the lab's guards and the caller's wait."""
+    return httpx.Client(base_url=configured_endpoint(), transport=transport, trust_env=False, follow_redirects=False,
+                        timeout=httpx.Timeout(limits.read_seconds, connect=CONNECT_SECONDS),
+                        headers={"Accept-Encoding": "identity"})
+
+
+@contextmanager
+def stream_chat(session: httpx.Client, body: bytes, limits: Limits, received: bytearray):
+    """POST ``body`` to ``/api/chat`` byte for byte; give the status and the reply's chunks.
+
+    Each chunk is added to ``received`` before it is given, so the bytes kept are exactly
+    the bytes read, and a reply over the caller's budget raises its ``too_large`` error
+    with every byte read so far kept. A status other than 200 is given like any other, so
+    the caller keeps Ollama's refusal as a reply."""
+    with session.stream("POST", "/api/chat", content=body, headers={"Content-Type": "application/json"}) as response:
+        def chunks():
+            for chunk in response.iter_bytes():
+                received.extend(chunk)
+                if len(received) > limits.max_reply_bytes:
+                    raise limits.too_large()
+                yield chunk
+        yield response.status_code, chunks()

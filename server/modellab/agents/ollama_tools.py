@@ -1,7 +1,8 @@
 """The agents lab's own path to the local Ollama: chat requests that carry tools.
 
 The knowledge-base lab's client refuses any reply holding ``tool_calls``, on purpose.
-This one expects them. It keeps the same guards:
+This one expects them. It goes through the lab's one Ollama transport
+(``knowledge/ollama_transport.py``), so it keeps the same guards:
 
 - only a numeric loopback address (``endpoint`` refuses anything else), no proxy
   settings from the environment, and no following of redirects;
@@ -10,37 +11,22 @@ This one expects them. It keeps the same guards:
 - nothing is sent unless the person pressed a button: this module is only called
   from a run they started.
 
+Its wait and reply budget are the transport's ``AGENTS`` limits, with the reasons.
+
 Each chat is sent as one JSON body (``stream: false``) and its bytes are kept exactly
 as sent; the reply's bytes are kept exactly as received, before any parsing.
 """
 
 import json
-import os
 from time import perf_counter
 
 import httpx
 
-from modellab.errors import LabError
-from modellab.knowledge.ollama import DEFAULT_URL, _local_tag, _remote_fields
-from modellab.knowledge.ollama_transport import endpoint
+from modellab.knowledge import ollama_transport as ollama
+from modellab.knowledge.ollama_transport import AGENTS, not_running
+from modellab.knowledge.ollama_transport import local_only_required as local_only
 
-CONNECT_SECONDS = 5
-READ_SECONDS = 180
-MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 MAX_MODELS = 32
-
-
-def not_running(address: str) -> LabError:
-    return LabError("ollama_connection", f"Ollama is not answering at {address}.",
-                    "Start Ollama on this computer (for example, open the Ollama app), then try again.", 502)
-
-
-def local_only() -> None:
-    """Refuse generation unless the operator attested that Ollama is local-only."""
-    if os.environ.get("MODELLAB_OLLAMA_LOCAL_ONLY") != "1":
-        raise LabError("ollama_local_only", "Ollama generation requires local-only configuration.",
-                       "Disable cloud features in your Ollama and set MODELLAB_OLLAMA_LOCAL_ONLY=1 before starting the lab.",
-                       403)
 
 
 class AgentOllama:
@@ -51,12 +37,10 @@ class AgentOllama:
 
     @property
     def address(self) -> str:
-        return endpoint(os.environ.get("MODELLAB_OLLAMA_URL", DEFAULT_URL))
+        return ollama.configured_endpoint()
 
     def _client(self) -> httpx.Client:
-        return httpx.Client(base_url=self.address, transport=self.transport, trust_env=False, follow_redirects=False,
-                            timeout=httpx.Timeout(READ_SECONDS, connect=CONNECT_SECONDS),
-                            headers={"Accept-Encoding": "identity"})
+        return ollama.client(AGENTS, self.transport)
 
     def models(self) -> dict:
         """The installed local models with their capabilities (asked only when the person presses Connect)."""
@@ -66,13 +50,11 @@ class AgentOllama:
                 version = client.get("/api/version").json().get("version")
                 tags = client.get("/api/tags").json().get("models") or []
                 found = []
-                for item in tags[:MAX_MODELS]:
-                    name = item.get("name") if isinstance(item, dict) else None
-                    # A cloud alias looks like a local tag; leave it out, as the other labs do.
-                    if not _local_tag(name) or _remote_fields(item):
-                        continue
+                # A cloud alias looks like a local tag; leave it out, as the other labs do.
+                for item in ollama.installed_models(tags[:MAX_MODELS]):
+                    name = item["name"]
                     shown = client.post("/api/show", json={"model": name}).json()
-                    if _remote_fields(shown):
+                    if ollama.remote_fields(shown):
                         continue
                     capabilities = [c for c in shown.get("capabilities") or [] if isinstance(c, str)]
                     details = item.get("details") or {}
@@ -83,7 +65,7 @@ class AgentOllama:
         except (httpx.HTTPError, ValueError, AttributeError):
             raise not_running(address) from None
         return {"address": address, "version": version if isinstance(version, str) else None,
-                "local_only_attested": os.environ.get("MODELLAB_OLLAMA_LOCAL_ONLY") == "1",
+                "local_only_attested": ollama.local_only_attested(),
                 "models": sorted(found, key=lambda m: m["name"])}
 
     def digest(self, model: str) -> str | None:
@@ -103,16 +85,12 @@ class AgentOllama:
         request = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         address = self.address
         started = perf_counter()
+        raw = bytearray()
         try:
-            with self._client() as client, client.stream(
-                    "POST", "/api/chat", content=request, headers={"Content-Type": "application/json"}) as response:
-                raw = bytearray()
-                for chunk in response.iter_bytes():
-                    raw.extend(chunk)
-                    if len(raw) > MAX_RESPONSE_BYTES:
-                        raise LabError("ollama_reply_large", "Ollama returned more data than the lab keeps.",
-                                       "Try a smaller output limit.", 502)
-                status = response.status_code
+            # The transport adds each chunk to raw as it arrives and refuses a reply over the budget.
+            with self._client() as client, ollama.stream_chat(client, request, AGENTS, raw) as (status, chunks):
+                for _ in chunks:
+                    pass
         except httpx.HTTPError:
             raise not_running(address) from None
         wall_ms = round((perf_counter() - started) * 1000, 1)

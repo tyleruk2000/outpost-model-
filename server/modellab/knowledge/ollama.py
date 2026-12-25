@@ -8,10 +8,9 @@ import re
 
 from modellab.errors import LabError
 from modellab.generation_limits import OLLAMA_CONTEXT, OLLAMA_LIMITS
-from modellab.knowledge.ollama_transport import chat_frames, endpoint, large_reply, metadata, reply_error, run
+from modellab.knowledge.ollama_transport import (DEFAULT_URL, chat_frames, endpoint, large_reply, local_only_attested,
+                                                 local_only_refusal, local_tag, metadata, remote_fields, reply_error, run)
 
-
-DEFAULT_URL = "http://127.0.0.1:11434"
 MAX_PROMPT_BYTES = 64 * 1024
 MAX_OUTPUT_BYTES = 1024 * 1024
 MAX_DISCOVERY_MODELS = 32
@@ -24,11 +23,7 @@ METRICS = ("prompt_eval_count", "eval_count", "total_duration", "load_duration",
 # Prompt tokens Ollama read from its cache rather than computing again, part of
 # prompt_eval_count. Seen in Ollama 0.40.16's chat reply; kept only for callers that ask.
 CACHED_METRIC = "prompt_eval_cached_count"
-TAG_PART = r"[A-Za-z0-9][A-Za-z0-9._-]*"
-NAMESPACE = r"[A-Za-z0-9][A-Za-z0-9_-]*"
-MODEL_TAG = re.compile(rf"(?:registry\.ollama\.ai/)?(?:{NAMESPACE}/)?{TAG_PART}:{TAG_PART}")
 MODEL_DIGEST = re.compile(r"(?:sha256:)?[a-f0-9]{64}")
-REMOTE_FIELDS = {"remote", "cloud", "remotehost", "remotemodel", "remotemodelname", "isremote", "iscloud"}
 # Each setting's Ollama option and limits (`generation_limits.py OLLAMA_LIMITS`).
 SAMPLING_OPTIONS = {
     "max_new_tokens": ("num_predict", OLLAMA_LIMITS.max_new_tokens.minimum, OLLAMA_LIMITS.max_new_tokens.maximum),
@@ -49,35 +44,13 @@ def _changed_model() -> LabError:
                     "Connect again and choose the installed model before comparing answers.", 409)
 
 
-def _local_tag(tag) -> bool:
-    if not isinstance(tag, str) or len(tag) > 256 or not MODEL_TAG.fullmatch(tag):
-        return False
-    return not (set(re.split(r"[/.:_-]", tag.casefold())) & {"cloud", "remote"})
-
-
 def _digest(digest) -> bool:
     return isinstance(digest, str) and MODEL_DIGEST.fullmatch(digest) is not None
 
 
-def _remote_fields(value) -> bool:
-    # A local tag may be a cloud alias. Check metadata from both the list and show calls.
-    pending = [value]
-    while pending:
-        item = pending.pop()
-        if isinstance(item, list):
-            pending.extend(item)
-        elif isinstance(item, dict):
-            for key, field in item.items():
-                normalised = key.replace("_", "").replace("-", "").casefold()
-                if normalised in REMOTE_FIELDS and field is not None and field is not False and field != "":
-                    return True
-                pending.append(field)
-    return False
-
-
 def _tag(entry):
     name = entry.get("name", entry.get("model"))
-    if _local_tag(name) and entry.get("model", name) == name:
+    if local_tag(name) and entry.get("model", name) == name:
         return name
     return None
 
@@ -110,14 +83,14 @@ async def _verify_tag(client, model, digest):
     entries = [entry for entry in await _tags(client) if _tag(entry) == model]
     if len(entries) != 1 or entries[0].get("digest") != digest:
         raise _changed_model()
-    if _remote_fields(entries[0]):
+    if remote_fields(entries[0]):
         raise _invalid_model()
 
 
 async def _model_metadata(client, model, digest):
     shown = await metadata(client, "/api/show", {"model": model})
     capabilities = shown.get("capabilities")
-    if (_remote_fields(shown) or shown.get("model", model) != model
+    if (remote_fields(shown) or shown.get("model", model) != model
             or not isinstance(capabilities, list) or len(capabilities) > 32
             or "completion" not in capabilities or not all(_bounded_text(value, 48) for value in capabilities)
             or any(value.casefold() in {"remote", "cloud"} for value in capabilities)):
@@ -215,7 +188,7 @@ def chat_payload(model, messages, settings, identity, *, think=None) -> dict:
 
     `think` None keeps the knowledge-base lab's choice; True or False is sent as Ollama's
     `think` field, and True is refused for a model without the thinking capability."""
-    if not _local_tag(model):
+    if not local_tag(model):
         raise _invalid_model()
     return _chat_payload(model, _prompt(messages), _options(settings), identity, think)
 
@@ -242,7 +215,7 @@ async def _generate(client, model, payload, check_stop, on_piece, report_cached=
                 check_stop()
             if terminal is not None or type(frame.get("done")) is not bool:
                 raise reply_error()
-            if frame.get("model") != model or _remote_fields(frame):
+            if frame.get("model") != model or remote_fields(frame):
                 raise _changed_model()
             message = frame.get("message")
             if not isinstance(message, dict) or message.get("role") != "assistant":
@@ -275,7 +248,7 @@ class OllamaProvider:
 
     def __init__(self, *, transport=None):
         self._address = os.environ.get("MODELLAB_OLLAMA_URL", DEFAULT_URL)
-        self._local_only_attested = os.environ.get("MODELLAB_OLLAMA_LOCAL_ONLY") == "1"
+        self._local_only_attested = local_only_attested()
         self._transport = transport
 
     def discover(self, *, check_stop=None) -> dict:
@@ -287,7 +260,7 @@ class OllamaProvider:
             entries = await _tags(client)
             names = Counter(_tag(entry) for entry in entries)
             candidates = [(name, entry["digest"]) for entry in entries if (name := _tag(entry)) is not None
-                          and names[name] == 1 and _digest(entry.get("digest")) and not _remote_fields(entry)]
+                          and names[name] == 1 and _digest(entry.get("digest")) and not remote_fields(entry)]
             models = []
             for model, digest in sorted(candidates)[:MAX_DISCOVERY_MODELS]:
                 try:
@@ -302,7 +275,7 @@ class OllamaProvider:
 
     def describe(self, model, digest, *, check_stop=None) -> dict:
         """Read metadata for an exact eligible model tag and its observed digest."""
-        if not _local_tag(model) or not _digest(digest):
+        if not local_tag(model) or not _digest(digest):
             raise _invalid_model()
         target = endpoint(self._address)
 
@@ -324,9 +297,8 @@ class OllamaProvider:
         immediately before the chat request is sent, so a caller can time the reply alone.
         `report_cached` adds Ollama's `prompt_eval_cached_count` (None when not reported)."""
         if not self._local_only_attested:
-            raise LabError("ollama_local_only", "Ollama generation requires local-only configuration.",
-                           "Disable cloud features in your daemon and set MODELLAB_OLLAMA_LOCAL_ONLY=1 before starting the lab.", 403)
-        if not _local_tag(model) or not _digest(digest):
+            raise local_only_refusal()
+        if not local_tag(model) or not _digest(digest):
             raise _invalid_model()
         target = endpoint(self._address)
         prompt, options = _prompt(messages), _options(settings)

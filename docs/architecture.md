@@ -312,6 +312,23 @@ The optional Ollama adapter sends validated messages to the operator's
 loopback daemon. It records payloads and reported values, while internal
 tokenisation and actual window fit remain unverified.
 
+Every Ollama call the lab makes goes through one transport,
+`server/modellab/knowledge/ollama_transport.py`: the knowledge-base lab and the
+thinking lesson (`OllamaProvider` in `ollama.py`, which reads bounded JSON and NDJSON
+and checks the model's tag and digest before and after generating), Outpost chat's
+replay and the agents lab (`stream_chat`, which sends a body's exact bytes to
+`/api/chat` and keeps the reply's bytes as they arrive). It holds the guards they
+share: a numeric loopback address only (`endpoint`), no proxy settings from the
+environment, no redirects, an identity encoding, the cloud-alias filter for installed
+models (`local_tag`, `remote_fields`, `installed_models`) and the refusal without
+`MODELLAB_OLLAMA_LOCAL_ONLY=1` (`local_only_required`). Its one constants block names
+each wait and byte budget with its reason: the knowledge-base calls wait at most 60 s
+for the next bytes and 180 s in all, with 2 MiB per reply; the replay (`REPLAY`) waits
+120 s for the next bytes with no overall limit (Stop ends it) and keeps up to 8 MiB;
+the agents lab (`AGENTS`) sends with `stream: false` and so waits up to 180 s for the
+first byte, with 2 MiB. The knowledge provider reads the local-only statement when the
+lab starts; the replay and the agents lab read it on each request.
+
 The API prefix is `/api/knowledge`.
 
 | Method and suffix | Input and result |
@@ -437,7 +454,7 @@ The screen reads `GET /api/recorder` for status and history and `GET /api/record
 
 ### Agents lab
 
-`server/modellab/agents/` runs a local Ollama model in a loop with three read-only tools over authored data in `fixtures/` (`tools.py`: `calculate` without `eval`, `lookup_note`, `read_file`), each request checked by the host before it runs. It has its own Ollama path (`ollama_tools.py`), because the knowledge-base client refuses replies with `tool_calls`: the same numeric-loopback address check, no proxy settings, no redirects, and generation only with `MODELLAB_OLLAMA_LOCAL_ONLY=1`. `POST /api/agents/runs` starts one batch at a time in a thread named `agents-run` (workers are `agents-worker-*`; the data reset waits for both): a pattern (`runner.py`: fixed workflow, tool-use loop, ReAct, plan then execute) or the team (`team.py`: planner, parallel workers, gather in code, judge, single agent) on a fixed task (`tasks.json`, checked by `tasks.py`), repeated with seed 1, 2, 3 and so on. Every request and reply is saved byte for byte in `agents/runs/<id>/calls/`, with its SHA-256 in the record. `GET /api/agents/runs/{id}/calls/{n}/context` reads a saved request with the Outpost chat context code (`outpost_chat/context.py` `describe`); `.../{request|response}` returns the saved bytes. Reading a run never calls the model or a tool. `DELETE /api/agents/active` stops a batch between calls. [Concept guide](concepts/agents.md)
+`server/modellab/agents/` runs a local Ollama model in a loop with three read-only tools over authored data in `fixtures/` (`tools.py`: `calculate` without `eval`, `lookup_note`, `read_file`), each request checked by the host before it runs. It has its own Ollama client (`ollama_tools.py`), because the knowledge-base client refuses replies with `tool_calls`, but it goes through the lab's one Ollama transport (`knowledge/ollama_transport.py`, described with the knowledge-base lab), so it has the same guards. `POST /api/agents/runs` starts one batch at a time in a thread named `agents-run` (workers are `agents-worker-*`; the data reset waits for both): a pattern (`runner.py`: fixed workflow, tool-use loop, ReAct, plan then execute) or the team (`team.py`: planner, parallel workers, gather in code, judge, single agent) on a fixed task (`tasks.json`, checked by `tasks.py`), repeated with seed 1, 2, 3 and so on. Every request and reply is saved byte for byte in `agents/runs/<id>/calls/`, with its SHA-256 in the record. `GET /api/agents/runs/{id}/calls/{n}/context` reads a saved request with the Outpost chat context code (`outpost_chat/context.py` `describe`); `.../{request|response}` returns the saved bytes. Reading a run never calls the model or a tool. `DELETE /api/agents/active` stops a batch between calls. [Concept guide](concepts/agents.md)
 
 Workflows (`workflows.py`, data in `workflows.json`) are a third kind of batch on the same `Run`: one call with the facts, prompt chaining with gates in code, routing, parallel sections and votes (threads named `agents-worker-*`), evaluator-optimiser, and an approval point. Each run's record gains `workflow.stages`, the steps the screen draws. An approval run saves its pending action with state `waiting` and ends its thread; `POST /api/agents/runs/{id}/approval` writes one line to `agents/runs/<id>/notes.txt` (or nothing, on rejection) and refuses a second decision; `GET .../note` reads the file back. [Concept guide](concepts/agentic-workflows.md)
 

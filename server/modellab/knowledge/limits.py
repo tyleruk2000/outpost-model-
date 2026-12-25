@@ -1,5 +1,6 @@
 """Interactive knowledge-base limits, also published in the catalogue."""
 
+from modellab.knowledge.ollama_transport import CONNECT_SECONDS, IDLE_SECONDS
 from modellab.text_limits import KNOWLEDGE_QUESTION
 
 MAX_SOURCE_BYTES = 512 * 1024
@@ -18,8 +19,8 @@ MAX_TOP_K = 10
 MAX_QUESTION_CHARS = KNOWLEDGE_QUESTION.characters
 MAX_QUESTION_BYTES = KNOWLEDGE_QUESTION.bytes
 EXPERIMENT_SECONDS = 180
-CONNECT_SECONDS = 5
-IDLE_READ_SECONDS = 60
+# Ollama's waits are defined once, in the transport (``ollama_transport.py``), and published here.
+IDLE_READ_SECONDS = IDLE_SECONDS
 MAX_RETAINED_JOBS = 64
 
 LIMITS = {

@@ -204,6 +204,36 @@ def test_an_agents_refusal_from_ollama_is_kept_as_a_reply(local):
     assert called["error"].startswith("request (1788 tokens)")
 
 
+LOCAL_ONLY = ("ollama_local_only", "Ollama generation requires local-only configuration.",
+              "Disable cloud features in your Ollama and set MODELLAB_OLLAMA_LOCAL_ONLY=1 before starting the lab.", 403)
+NOT_RUNNING_HINT = "Start Ollama on this computer (for example, open the Ollama app), then try again."
+
+
+def test_every_screen_refuses_generation_without_the_local_only_statement_in_the_same_words(tmp_path, monkeypatch):
+    from modellab.knowledge.ollama import OllamaProvider
+    monkeypatch.delenv("MODELLAB_OLLAMA_LOCAL_ONLY", raising=False)
+    wire = Wire()
+    attempts = [
+        lambda: OllamaProvider(transport=httpx.MockTransport(wire)).generate("qwen3:0.6b", "d" * 64, [], {}),
+        lambda: replay(tmp_path, wire).start("anything", ["qwen3:0.6b"]),
+        lambda: AgentOllama(transport=httpx.MockTransport(wire)).chat({"model": "qwen3:0.6b"}),
+    ]
+    for attempt in attempts:
+        with pytest.raises(LabError) as refused:
+            attempt()
+        error = refused.value
+        assert (error.code, error.message, error.hint, error.status) == LOCAL_ONLY
+    assert wire.sent == []
+
+
+def test_outpost_chat_and_the_agents_lab_say_ollama_is_not_running_in_the_same_words(tmp_path, local):
+    for call in (replay(tmp_path, refuse).installed,
+                 AgentOllama(transport=httpx.MockTransport(refuse)).models):
+        with pytest.raises(LabError) as refused:
+            call()
+        assert refused.value.hint == NOT_RUNNING_HINT
+
+
 def test_an_agents_call_to_an_ollama_that_is_not_running_is_refused(local):
     client = AgentOllama(transport=httpx.MockTransport(refuse))
     for call in (client.models, lambda: client.chat({"model": "qwen3:0.6b"})):
