@@ -71,6 +71,12 @@ on a temporary data folder; models in tests are tiny so the suite stays fast on 
 `server/tests/test_docs.py` checks these docs: links and screenshots resolve, the
 glossary covers the app's terms, the concept guides name real excerpts, and the
 teaching code has its docstrings and no black boxes.
+`server/tests/test_evidence_size.py` fails when a file in `docs/superpowers` is over
+1 MB, apart from the three recorded there that reports and tests already name. Store
+new multi-megabyte raw evidence compressed (`.json.gz`), or keep it outside Git and give
+its SHA-256 in the report; never rewrite or move evidence a report, lock or test names.
+The repository's `.ignore` makes ripgrep skip the largest raw JSON evidence; use
+`rg --no-ignore` or `git grep` to search it too.
 
 Before proposing a change, run all three, plus `cd web && pnpm build`.
 

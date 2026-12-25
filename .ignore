@@ -1,0 +1,25 @@
+# Raw hand-over evidence that default searches skip (lab-hhq.23): the JSON and JSONL
+# files over 100 kB in docs/superpowers on 25 December 2026, measurement dumps and audit
+# records that a search for code or wording would otherwise wade through. Their reports,
+# the locks and every other file are still searched. ripgrep and the tools built on it
+# read this file; to search these too, use `rg --no-ignore` or `git grep`.
+# server/tests/test_evidence_size.py checks that every line names an existing file.
+
+/docs/superpowers/handoff/2026-12-03-local-gpt2/product-acceptance-round4/independent-numerical-audit.json
+/docs/superpowers/handoff/2026-12-03-local-gpt2/product-acceptance-round5/partial-numerical-audit.json
+/docs/superpowers/handoff/2026-12-03-local-gpt2/product-acceptance-round6/partial-numerical-audit.json
+/docs/superpowers/handoff/2026-12-03-local-gpt2/product-acceptance-round7/partial-numerical-audit.json
+/docs/superpowers/handoff/2026-12-03-local-gpt2/product-acceptance-round8/constructor-audit.json
+/docs/superpowers/handoff/2026-12-03-local-gpt2/product-acceptance-round8/numerical-audit.json
+/docs/superpowers/handoff/2026-12-03-local-gpt2/product-acceptance-round8/receipt-index.json
+/docs/superpowers/handoff/2026-12-03-local-gpt2/product-acceptance-round8/result.json
+/docs/superpowers/handoff/2026-12-03-local-gpt2/product-fault-acceptance/original-standard-40/000012.json
+/docs/superpowers/handoff/2026-12-03-local-gpt2/product-fault-acceptance/original-standard-40/000023.json
+/docs/superpowers/handoff/2026-12-03-local-gpt2/product-fault-acceptance/original-standard-40/process-resources-123b5dd030f34202bfda249c18c5af3a.jsonl
+/docs/superpowers/handoff/2026-12-03-local-gpt2/product-fault-acceptance/resource-constructor-audit.json
+/docs/superpowers/handoff/2026-12-03-local-gpt2/product-fault-acceptance/successor/000009.json
+/docs/superpowers/handoff/2026-12-03-local-gpt2/product-fault-acceptance/successor/000015.json
+/docs/superpowers/handoff/2026-12-03-local-gpt2/product-fault-acceptance/successor/000020.json
+/docs/superpowers/handoff/2026-12-03-local-gpt2/product-fault-acceptance/successor/000023.json
+/docs/superpowers/handoff/2026-12-03-local-gpt2/product-fault-acceptance/successor/gpt2-successor-constructor-audit.json
+/docs/superpowers/handoff/2026-12-03-local-gpt2/product-fault-acceptance/successor/gpt2-successor-final-audit.json
