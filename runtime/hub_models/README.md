@@ -32,3 +32,11 @@ measurement and this lock on 21 December 2026 and measured again with the same r
 the record's `independent_review` says what was checked, and why the review added the
 two members above (no member's bytes changed, so its runs used the code the identity
 names).
+
+On 25 December 2026 locked batch 3 changed `chat_process.py` (its supervisor now keeps
+the first 64 KiB of a chat child's error output and counts the rest; the Hub supervisor
+does not use that part), so the identity moved from `4f9a6dfd…` to the one in
+`source_lock`. The record's `remeasured` holds the 13 runs made then on the same Mac with
+the new bytes, after a fresh download of the pinned files; they gave the example's maps
+byte for byte and leave the limits as they were. That measurement has not yet been
+reviewed by a second agent.

@@ -1086,7 +1086,7 @@
     "job_write_bytes": 67108864,
     "job_write_rule": "unchanged: 64 MiB, now also each file's limit in the kernel (RLIMIT_FSIZE)"
   },
-  "source_lock": "4f9a6dfd7708b230d3ff5f0d037b653ed3d42d6d9b6378937137f0151d9c9fb3",
+  "source_lock": "fb4881404fb60e2ce0a258c222b8b7f32c77b344083964136c1018fc81c9823c",
   "independent_review": {
     "reviewed_on": "2026-12-21",
     "by": "a second agent, independent of the one that measured, on the same Mac (Darwin, 12 CPUs, 34,359,738,368 bytes by GET /api/system), with its own lab on a spare port and its own disposable data folder holding a copy of the same verified files",
@@ -1287,5 +1287,477 @@
       "Every number in runs, slowest_finished_run, highest_peak, download and the fixture was traced to the measurer's saved replies and Downloads records; no user name or home path is in this record, the fixture or the lock."
     ]
   },
-  "review": "Reviewed by a second agent on 21 December 2026: measured again independently with the same results (independent_review)."
+  "review": "Reviewed by a second agent on 21 December 2026: measured again independently with the same results (independent_review).",
+  "remeasured": {
+    "measured_on": "2026-12-25",
+    "by": "the builder of locked batch 3, with its own lab on loopback port 18491 and a disposable data folder in its evidence",
+    "source_lock_before": "4f9a6dfd7708b230d3ff5f0d037b653ed3d42d6d9b6378937137f0151d9c9fb3",
+    "source_lock_measured": "fb4881404fb60e2ce0a258c222b8b7f32c77b344083964136c1018fc81c9823c",
+    "lock_change": "One member changed: server/modellab/tuning/chat_process.py (lab-dvy, approved by the owner on 22 December 2026): NativeWorker keeps the first 64 KiB of its child's error output and counts the rest instead of ending the child. The Hub supervisor imports other functions of that file (the sandbox's base rules, the child's environment and the reaping) and sends its child's error output to /dev/null, so no run here was expected to differ. The runs below were made with exactly the bytes the new identity names.",
+    "download": {
+      "model_bytes": 604641231,
+      "picture_bytes": 173131,
+      "model_seconds": 10.1,
+      "picture_seconds": 2.0,
+      "checked": "Every file matched the size and SHA-256 manifest.json pins."
+    },
+    "machine": {
+      "operating_system": "Darwin",
+      "cpu_count": 12,
+      "memory_bytes": 34359738368
+    },
+    "runs": [
+      {
+        "name": "m1-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 12.963510333094746,
+        "stages": {
+          "check_model_files": 0.3087,
+          "start_process": 0.0064,
+          "load_processor": 0.1029,
+          "load_model": 0.063,
+          "prepare": 0.0135,
+          "call": 0.4657,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1202257920,
+        "rss_samples": 93,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_after": "2.7 4.56 6.58",
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "m2-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 5.688119041034952,
+        "stages": {
+          "check_model_files": 0.2737,
+          "start_process": 0.0067,
+          "load_processor": 0.1013,
+          "load_model": 0.0622,
+          "prepare": 0.012,
+          "call": 0.4613,
+          "post": 0.0001
+        },
+        "peak_sampled_rss_bytes": 1001553920,
+        "rss_samples": 43,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_after": "2.8 4.55 6.57",
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "m3-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 5.847614708123729,
+        "stages": {
+          "check_model_files": 0.2798,
+          "start_process": 0.0065,
+          "load_processor": 0.1033,
+          "load_model": 0.0628,
+          "prepare": 0.0122,
+          "call": 0.4607,
+          "post": 0.0001
+        },
+        "peak_sampled_rss_bytes": 970686464,
+        "rss_samples": 44,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_after": "2.75 4.48 6.52",
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "m4-example-1",
+        "picture": "example",
+        "phrases": [
+          "a cat"
+        ],
+        "state": "finished",
+        "seconds": 5.391634917119518,
+        "stages": {
+          "check_model_files": 0.2852,
+          "start_process": 0.0069,
+          "load_processor": 0.1022,
+          "load_model": 0.0624,
+          "prepare": 0.0042,
+          "call": 0.1952,
+          "post": 0.0001
+        },
+        "peak_sampled_rss_bytes": 839745536,
+        "rss_samples": 41,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_after": "2.69 4.44 6.49",
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "4ebe7566612dbdcfbec3776672f83f54106ee77979e1b8fb3a47fdc367f99385"
+      },
+      {
+        "name": "m5-example-4",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket",
+          "a sofa"
+        ],
+        "state": "finished",
+        "seconds": 5.858449833933264,
+        "stages": {
+          "check_model_files": 0.279,
+          "start_process": 0.0072,
+          "load_processor": 0.1043,
+          "load_model": 0.0625,
+          "prepare": 0.0159,
+          "call": 0.5914,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1075773440,
+        "rss_samples": 44,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_after": "2.88 4.45 6.48",
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "4dfa79a2f90f92c96451f109473b301fd6597deae42d3b1561ab2501e16d50e9"
+      },
+      {
+        "name": "m6-exif6",
+        "picture": "exif6",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 5.844846458174288,
+        "stages": {
+          "check_model_files": 0.2761,
+          "start_process": 0.0075,
+          "load_processor": 0.1022,
+          "load_model": 0.063,
+          "prepare": 0.0124,
+          "call": 0.4607,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 946651136,
+        "rss_samples": 44,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_after": "2.81 4.41 6.46",
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "c4972b4eff1f971f76c8c70dc3c49c8d0f466ffb7ca163d76d494c7ab400a75c"
+      },
+      {
+        "name": "m7-big-png-4",
+        "picture": "big-png",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket",
+          "a sofa"
+        ],
+        "state": "finished",
+        "seconds": 6.348444415954873,
+        "stages": {
+          "check_model_files": 0.2784,
+          "start_process": 0.007,
+          "load_processor": 0.1054,
+          "load_model": 0.0634,
+          "prepare": 0.293,
+          "call": 0.597,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1708081152,
+        "rss_samples": 48,
+        "image": [
+          4096,
+          4096
+        ],
+        "load_averages_after": "2.84 4.36 6.42",
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "3e370fa1634260fa43e22a12cb684f932bcbd1a5516233899f22474531dccec3"
+      },
+      {
+        "name": "m8-big-png-4",
+        "picture": "big-png",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket",
+          "a sofa"
+        ],
+        "state": "finished",
+        "seconds": 6.3574805001262575,
+        "stages": {
+          "check_model_files": 0.2773,
+          "start_process": 0.0071,
+          "load_processor": 0.1034,
+          "load_model": 0.0643,
+          "prepare": 0.2919,
+          "call": 0.594,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1723219968,
+        "rss_samples": 48,
+        "image": [
+          4096,
+          4096
+        ],
+        "load_averages_after": "2.77 4.32 6.39",
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "3e370fa1634260fa43e22a12cb684f932bcbd1a5516233899f22474531dccec3"
+      },
+      {
+        "name": "m9-after-stop",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 5.7100634588859975,
+        "stages": {
+          "check_model_files": 0.277,
+          "start_process": 0.0074,
+          "load_processor": 0.1025,
+          "load_model": 0.0638,
+          "prepare": 0.0117,
+          "call": 0.4612,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 963002368,
+        "rss_samples": 43,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_after": "2.87 4.32 6.38",
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "m10-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 5.694762374972925,
+        "stages": {
+          "check_model_files": 0.2798,
+          "start_process": 0.0073,
+          "load_processor": 0.1039,
+          "load_model": 0.0642,
+          "prepare": 0.0123,
+          "call": 0.4583,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 945111040,
+        "rss_samples": 43,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_after": "2.88 4.29 6.36",
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "s1-stop-early",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "stopped",
+        "seconds": 0.8337724581360817,
+        "stages": {
+          "check_model_files": 0.2742,
+          "start_process": 0.0064
+        },
+        "peak_sampled_rss_bytes": 171671552,
+        "rss_samples": 6,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_after": "2.53 3.91 6.05",
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": -15
+        },
+        "child_processes_after": 0,
+        "stop": {
+          "after_seconds": 1.11,
+          "stage_seen": "running_model",
+          "state": "stopped",
+          "receipt_return_code": -15,
+          "child_processes_after": 0
+        }
+      },
+      {
+        "name": "s2-big-png-4",
+        "picture": "big-png",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket",
+          "a sofa"
+        ],
+        "state": "finished",
+        "seconds": 6.329772166907787,
+        "stages": {
+          "check_model_files": 0.2749,
+          "start_process": 0.0066,
+          "load_processor": 0.1033,
+          "load_model": 0.0649,
+          "prepare": 0.296,
+          "call": 0.5876,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1407778816,
+        "rss_samples": 47,
+        "image": [
+          4096,
+          4096
+        ],
+        "load_averages_after": "2.41 3.86 6.02",
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "3e370fa1634260fa43e22a12cb684f932bcbd1a5516233899f22474531dccec3"
+      },
+      {
+        "name": "s3-after-stops",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 5.825518375029787,
+        "stages": {
+          "check_model_files": 0.2751,
+          "start_process": 0.0063,
+          "load_processor": 0.1029,
+          "load_model": 0.0617,
+          "prepare": 0.0123,
+          "call": 0.4496,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 979124224,
+        "rss_samples": 44,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_after": "2.46 3.85 6.0",
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      }
+    ],
+    "refusals": {
+      "too_wide": {
+        "status": 422,
+        "code": "hub_picture_too_large"
+      },
+      "gif": {
+        "status": 422,
+        "code": "hub_picture_unreadable"
+      }
+    },
+    "found": [
+      "All 6 runs of the example picture with its three phrases gave maps.f32 with SHA-256 eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff, the web fixture's bytes.",
+      "Finished runs took 5.4 to 13.0 s (the deadline's clock; the slowest, m1-example-3, was the first run after the lab started) and sampled peaks were 839,745,536 to 1,723,219,968 bytes (m8-big-png-4), inside the deadline and backstop the record's rules give; counted with the earlier runs they give the same limits.",
+      "Every finished run's receipt confirmed the child's exit with return code 0, and no child.py process was left after any run.",
+      "The EXIF orientation 6 JPEG (stored 480 x 640, made from the example) was reported 640 x 480 by the child.",
+      "Stop at 1.1 s, while the page showed running_model, ended the run at once with state stopped; the receipt confirmed the exit with return code -15 (SIGTERM), and the next run finished with the example's maps. A second Stop meant for the model call did not land: the page names that stage running_model, not call, so that run finished and is listed as s2-big-png-4.",
+      "Refusals: a 4,097 x 8 PNG gave 422 hub_picture_too_large and an 8 x 8 GIF 422 hub_picture_unreadable, before any process started.",
+      "The versions the child reported equal the record's versions, and the classes are the record's."
+    ]
+  }
 }
