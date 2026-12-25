@@ -24,7 +24,7 @@ import { useLiveEvents } from "../../api/events";
 import type { ArchInfo, NeuronEffect, NeuronExample, NeuronResult, NeuronsStatus, RunInfo } from "../../api/types";
 import { formatValue } from "../../components/chart";
 import { ContextHelp } from "../../components/ContextHelp";
-import { formatCount } from "../../components/format";
+import { formatCount, formatNumber } from "../../components/format";
 import { ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
 import { HeatLegend, stepOf } from "../../components/Heatmap";
 import { ErrorState, Loading } from "../../components/StateViews";
@@ -44,7 +44,6 @@ const BEFORE_PEAK = 24;
 const AFTER_PEAK = 8;
 
 const decimals = new Intl.NumberFormat("en-GB", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
-const percents = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
 
 export function formatActivation(value: number): string {
   return value < 0 ? `−${decimals.format(-value)}` : decimals.format(value);
@@ -53,7 +52,7 @@ export function formatActivation(value: number): string {
 /** A firing rate as a percentage: "12.5%", "0.03%", or "under 0.01%" for a neuron that fired, but hardly. */
 export function formatRate(rate: number): string {
   if (rate > 0 && rate < 0.0001) return "under 0.01%";
-  return `${percents.format(rate * 100)}%`;
+  return `${formatNumber(rate * 100, { digits: 2 })}%`;
 }
 
 export const TIDY_MEANING =

@@ -3,11 +3,12 @@ import { normalisedCell, residualCell, projectionCalculation } from "./TinyOpera
 import { tokenText } from "./TinyVisualsNetwork";
 import { pieceName } from "../learning/TrainingExample";
 import { rounded, roundedPair } from "./format";
+import { formatPercent } from "../../components/format";
 import type { Trace } from "./types";
 import { partNumber } from "../../components/partNumbers";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 
-export const percentage = (value: number) => new Intl.NumberFormat("en-GB", { style: "percent", maximumFractionDigits: 2 }).format(value);
+export const percentage = (value: number) => formatPercent(value, { digits: 2 });
 
 /** A piece in words for the story's large text, where ␠ draws as two tiny letters: the same names as Training example. */
 function pieceWords(vocabulary: string[], id: number) {

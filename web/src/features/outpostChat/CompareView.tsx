@@ -16,7 +16,7 @@ import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { VisualReading } from "../../components/VisualReading";
-import { formatCount } from "../../components/format";
+import { formatBytes, formatCount } from "../../components/format";
 import { useDetail } from "../recorder/queries";
 import { includedLoading } from "../thinking/api";
 import type { RecorderStatus } from "../recorder/types";
@@ -26,7 +26,7 @@ import "./outpostChat.css";
 
 const ms = (value: number | null | undefined) => value == null ? "Unavailable" : `${formatCount(Math.round(value))} ms`;
 const count = (value: number | null | undefined) => value == null ? "Unavailable" : formatCount(value);
-const bytes = (value: number | null | undefined) => value == null ? "Unavailable" : `${(value / 1e9).toFixed(2)} GB`;
+const bytes = (value: number | null | undefined) => value == null ? "Unavailable" : formatBytes(value, { unit: "GB", digits: 2 });
 
 const VERDICTS: Record<string, string> = {
   correct: "Right, citing the passage", "correct-uncited": "Right, passage not cited", missed: "Said it could not, though the passage was given",

@@ -89,6 +89,13 @@ System sans for everything, with `font-variant-numeric: tabular-nums` wherever n
 line up. Monospace (`--font-mono`) only for code, paths, ids and token text, where
 whitespace and exact characters matter.
 
+Numbers are written in `en-GB` by `web/src/components/format.ts`: counts
+(`formatCount`), numbers and percentages with the digits each screen names
+(`formatNumber`, `formatPercent`), measured durations (`formatDuration`, from ns, ms or
+s), sizes (`formatBytes`), probabilities, learning rates and dates. A screen names its
+digits rather than writing its own formatter, so a loss or a probability keeps the
+digits its lesson depends on.
+
 | Role | Token | Size |
 |---|---|---|
 | Page title (once per screen) | `--text-title` | 22px |

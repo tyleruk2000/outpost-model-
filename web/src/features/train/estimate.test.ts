@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateTrainingSeconds, formatDuration } from "./estimateHelpers";
+import { estimateTrainingSeconds, roughDuration } from "./estimateHelpers";
 
 const tiny = { n_layer: 2, n_head: 2, n_embd: 64, block_size: 64 };
 const medium = { n_layer: 6, n_head: 6, n_embd: 288, block_size: 256 };
@@ -32,7 +32,7 @@ describe("estimateTrainingSeconds", () => {
   });
 });
 
-describe("formatDuration", () => {
+describe("roughDuration", () => {
   it.each([
     [4, "under 10 seconds"],
     [42, "about 40 seconds"],
@@ -40,6 +40,6 @@ describe("formatDuration", () => {
     [190, "about 3 minutes"],
     [3 * 3600 + 600, "about 3 hours"],
   ])("writes %i seconds as %s", (seconds, text) => {
-    expect(formatDuration(seconds)).toBe(text);
+    expect(roughDuration(seconds)).toBe(text);
   });
 });

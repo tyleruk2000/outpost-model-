@@ -5,6 +5,7 @@
 
 import type { Candidate } from "../../api/types";
 import { exactText, spokenText } from "../../components/TokenStrip";
+import { formatNumber } from "../../components/format";
 
 /** Below this, `adjust` treats the temperature as 0: greedy (`sampling.py` `GREEDY_BELOW`). */
 export const GREEDY_BELOW = 1e-4;
@@ -13,7 +14,7 @@ export const GREEDY_BELOW = 1e-4;
 export function formatPercent(prob: number): string {
   if (prob === 0) return "0%";
   if (prob < 0.005) return "<1%";
-  return `${Math.round(prob * 100)}%`;
+  return `${formatNumber(prob * 100)}%`;
 }
 
 const temperatures = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });

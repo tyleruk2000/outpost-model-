@@ -1,11 +1,12 @@
 /** One saved run drawn as evidence: verdict, thinking, answer, counts, times and charts. */
 import { useId } from "react";
 import { Empty } from "../../components/StateViews";
+import { formatDuration } from "../../components/format";
 import { includedLoading, verdictOf, type MarkName, type RunRecord, type Settings, type TemplateLine, type Verdict } from "./api";
 
 const number = (value: number | null | undefined) => value == null ? "Not reported" : value.toLocaleString("en-GB");
 const ms = (value: number | null | undefined) => value == null ? "None arrived" : `${value.toLocaleString("en-GB", { maximumFractionDigits: 0 })} ms`;
-const ns = (value: number | null | undefined) => value == null ? "Not reported" : `${(value / 1e6).toLocaleString("en-GB", { maximumFractionDigits: 0 })} ms`;
+const ns = (value: number | null | undefined) => value == null ? "Not reported" : formatDuration(value, "ns", { as: "ms", digits: 0 });
 export const armTitle = (think: boolean) => think ? "With thinking" : "Without thinking";
 export const verdictTitle: Record<Verdict, string> = {
   right: "Right", wrong: "Wrong", unchecked: "Could not check", cut_off: "Cut off at the output limit",

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Explained } from "../../components/ControlHelp";
+import { formatPercent } from "../../components/format";
 import { HeatLegend, Heatmap, type HeatCell } from "../../components/Heatmap";
 import { Histogram } from "../../components/Histogram";
 import { count, type Depth, type Parameter, type Tensor, type Trace } from "./types";
@@ -10,7 +11,7 @@ import { AttentionRelationships, FeedForwardRelationships, type FeedForwardArray
 import { partNumber } from "../../components/partNumbers";
 
 const pageSize = 32;
-const percent = new Intl.NumberFormat("en-GB", { style: "percent", maximumSignificantDigits: 3 }).format;
+const percent = (share: number) => formatPercent(share, { significant: 3 });
 const exact = (value: number | boolean | undefined) => value === undefined ? "—" : Object.is(value, -0) ? "-0" : String(value);
 
 function coordinate(index: number, shape: number[]) {

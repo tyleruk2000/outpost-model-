@@ -3,6 +3,7 @@ import example from "../../../../examples/coding-laboratory/tiny_model.py?raw";
 import recorded from "../../../../examples/coding-laboratory/tiny_model.output.json";
 import { BarList } from "../../components/BarList";
 import { Explained } from "../../components/ControlHelp";
+import { formatPercent } from "../../components/format";
 import { LearningFlow } from "../../components/LearningFlow";
 import { TableScroll } from "../../components/TableScroll";
 import { VisualReading } from "../../components/VisualReading";
@@ -30,7 +31,7 @@ function printedChances(stdout: string): number[] | undefined {
   return list?.length === exerciseAlphabet.length && list.every(Number.isFinite) ? list : undefined;
 }
 
-const percent = new Intl.NumberFormat("en-GB", { style: "percent", maximumSignificantDigits: 3 }).format;
+const percent = (share: number) => formatPercent(share, { significant: 3 });
 
 /**
  * What the bundled program printed when `scripts/record_coding_example.py` last ran it on

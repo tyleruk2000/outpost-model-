@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Link } from "react-router";
 import { TableScroll } from "../../components/TableScroll";
-import { formatCount } from "../../components/format";
+import { formatCount, formatDuration } from "../../components/format";
 import type { AnswerArm, ArmName, Level, Model, PromptPreview, Retrieval, RowRange, SearchReceipt, Split, SourceRecord } from "./types";
 
 export const stages = [
@@ -49,8 +49,7 @@ export const number = (value: number | null | undefined) => value == null ? "Una
 export const samplingTopKDefault = (provider: Model["kind"]) => provider === "native" ? "All candidates" : "Runtime default";
 export function wallDuration(ms: number | null | undefined) {
   if (ms == null || !Number.isFinite(ms) || ms < 0) return "Unavailable";
-  const seconds = ms >= 1000;
-  return `${(seconds ? ms / 1000 : ms).toLocaleString("en-GB", { maximumFractionDigits: 3 })} ${seconds ? "s" : "ms"}`;
+  return formatDuration(ms, "ms");
 }
 export const codePoints = (text: string, start: number, end?: number) => Array.from(text).slice(start, end).join("");
 export function inputReachedRuntime(arm?: AnswerArm): boolean {
