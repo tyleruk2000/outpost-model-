@@ -127,7 +127,7 @@ class ComparisonJobs:
             pieces={}
             for arm in arms:
                 for token in arm['receipt']['top_tokens']:
-                    if token['id'] in pieces and pieces[token['id']]!=token['piece']:raise ValueError('Original token pieces differ')
+                    if token['id'] in pieces and pieces[token['id']]!=token['piece']:raise ValueError('The two saved states give different text for the same token ID')
                     pieces[token['id']]=token['piece']
             union=sorted(pieces)
             def tokens(arm):return [c.NextToken(id=i,piece=pieces[i],probability=arm['values'][i]) for i in union]

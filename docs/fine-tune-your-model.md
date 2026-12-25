@@ -118,10 +118,11 @@ local GPT-2 command-line example.
 
 Local GPT-2 fine-tuning stays off until the owner activates it. On 25 December
 2026 the lab passed the local checks for source identity
-`ed341edfadbf5670b58dc5fded3eb45071fee5ef261001b251a0143928ff3705`.
-The acceptance report (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25.md`)
-and independent review (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-independent-review.md`)
-explain what was measured on the authored models. The reports of 22 December and earlier cover older code. Model execution remains
+`c1575a7db6735a10539c0a3927f53e6e1209c58bb4fa041703a11fffd1c75dfb`.
+The acceptance report (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-batch-4.md`)
+and its independent review (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-batch-4-independent-review.md`)
+explain what was measured on the authored models.
+The earlier reports of 25 December, of 22 December and before cover older code. Model execution remains
 unavailable without an approval matching the installed execution code, runtime,
 policy and guard in the reviewed environment. A GPT-2 copy admitted by the older code
 is shown as made by other GPT-2 code and can no longer be opened; **Delete this older
@@ -333,10 +334,11 @@ lab's account and is not writable by group or others.
 ### Turn local GPT-2 training on
 
 This is for the owner, once an acceptance run and its independent review have
-passed for one source identity. For `ed341edf…` use
-`reacceptance-2026-12-25.md` and `reacceptance-2026-12-25-independent-review.md`
-in `docs/superpowers/handoff/2026-12-03-local-gpt2/`. The reports from 6, 7 and
-22 December name earlier source identities and cannot be used for this receipt.
+passed for one source identity. For `c1575a7d…` use
+`reacceptance-2026-12-25-batch-4.md` and `reacceptance-2026-12-25-batch-4-independent-review.md`
+in `docs/superpowers/handoff/2026-12-03-local-gpt2/`. The reports from 6, 7 and 22 December and
+`reacceptance-2026-12-25.md` name earlier source identities and cannot be used for
+this receipt.
 
 1. Unpack the accepted commit into a folder that survives a restart and has no
    symbolic link anywhere in its path (not `/tmp` or `/private/tmp`):

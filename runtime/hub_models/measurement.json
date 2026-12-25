@@ -1086,7 +1086,7 @@
     "job_write_bytes": 67108864,
     "job_write_rule": "unchanged: 64 MiB, now also each file's limit in the kernel (RLIMIT_FSIZE)"
   },
-  "source_lock": "fb4881404fb60e2ce0a258c222b8b7f32c77b344083964136c1018fc81c9823c",
+  "source_lock": "685b81c245682012298afb57c3cc914809e865c87e75d60e8aa6919113c97a41",
   "independent_review": {
     "reviewed_on": "2026-12-21",
     "by": "a second agent, independent of the one that measured, on the same Mac (Darwin, 12 CPUs, 34,359,738,368 bytes by GET /api/system), with its own lab on a spare port and its own disposable data folder holding a copy of the same verified files",
@@ -1760,5 +1760,970 @@
       "The versions the child reported equal the record's versions, and the classes are the record's."
     ],
     "review": "Reviewed by a second agent on 25 December 2026 (docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-independent-review.md): it checked the kept files against the pins and the 13 runs against their raw records, and ran the runs and stops again on port 18492 with clones of the same files, with the same maps for each picture, the same refusals and the same Stop result."
+  },
+  "remeasured_batch_4": {
+    "measured_on": "2026-12-25",
+    "by": "the builder of locked batch 4, with its own lab on loopback port 18531 and a disposable data folder in its evidence",
+    "source_lock_before": "fb4881404fb60e2ce0a258c222b8b7f32c77b344083964136c1018fc81c9823c",
+    "source_lock_measured": "685b81c245682012298afb57c3cc914809e865c87e75d60e8aa6919113c97a41",
+    "lock_change": "One member changed: server/modellab/hub_lesson/process.py (approved by the owner on 25 December 2026): the hint for hub_run_teardown_unconfirmed now says \"Restart the lab to free the slot. When it starts, the lab checks whether the model process has ended.\" instead of telling the person to restart the computer. Only that sentence changed, so no run here was expected to differ. The runs below were made with exactly the bytes the new identity names.",
+    "files": {
+      "model_bytes": 604641231,
+      "picture_bytes": 173131,
+      "how": "Not downloaded: APFS clones (cp -c -p) of the files batch 3 downloaded on 25 December, each checked against manifest.json's size and SHA-256 before use, with receipts the lab's own _receipt_payload wrote for the clones' inodes; files_state read ready and verify_model_folder and verify_picture passed.",
+      "all_match": true
+    },
+    "machine": {
+      "operating_system": "Darwin",
+      "cpu_count": 12,
+      "memory_bytes": 34359738368
+    },
+    "runs": [
+      {
+        "name": "runs-1/m1-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 17.163603416876867,
+        "stages": {
+          "check_model_files": 0.356,
+          "start_process": 0.0076,
+          "load_processor": 0.1193,
+          "load_model": 0.0963,
+          "prepare": 0.0177,
+          "call": 0.5805,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1017184256,
+        "rss_samples": 126,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          10.82,
+          34.56,
+          59.85
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "runs-1/m2-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 6.954407540848479,
+        "stages": {
+          "check_model_files": 0.2919,
+          "start_process": 0.0079,
+          "load_processor": 0.1821,
+          "load_model": 0.1126,
+          "prepare": 0.0191,
+          "call": 0.6934,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1251999744,
+        "rss_samples": 52,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          9.32,
+          33.06,
+          58.87
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "runs-1/m3-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 6.7081294159870595,
+        "stages": {
+          "check_model_files": 0.3141,
+          "start_process": 0.0087,
+          "load_processor": 0.1217,
+          "load_model": 0.0792,
+          "prepare": 0.0142,
+          "call": 0.5793,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1226244096,
+        "rss_samples": 51,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          8.66,
+          32.14,
+          58.24
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "runs-1/m4-example-1",
+        "picture": "example",
+        "phrases": [
+          "a cat"
+        ],
+        "state": "finished",
+        "seconds": 7.342181124957278,
+        "stages": {
+          "check_model_files": 0.3013,
+          "start_process": 0.013,
+          "load_processor": 0.1966,
+          "load_model": 0.0805,
+          "prepare": 0.0054,
+          "call": 0.3133,
+          "post": 0.0001
+        },
+        "peak_sampled_rss_bytes": 877969408,
+        "rss_samples": 54,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          8.45,
+          31.7,
+          57.93
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "4ebe7566612dbdcfbec3776672f83f54106ee77979e1b8fb3a47fdc367f99385"
+      },
+      {
+        "name": "runs-1/m5-example-4",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket",
+          "a sofa"
+        ],
+        "state": "finished",
+        "seconds": 7.234920874936506,
+        "stages": {
+          "check_model_files": 0.3024,
+          "start_process": 0.008,
+          "load_processor": 0.1232,
+          "load_model": 0.0845,
+          "prepare": 0.0165,
+          "call": 0.8213,
+          "post": 0.0004
+        },
+        "peak_sampled_rss_bytes": 1109458944,
+        "rss_samples": 53,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          9.57,
+          31.17,
+          57.44
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "4dfa79a2f90f92c96451f109473b301fd6597deae42d3b1561ab2501e16d50e9"
+      },
+      {
+        "name": "runs-1/m6-exif6",
+        "picture": "exif6",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 6.923306458862498,
+        "stages": {
+          "check_model_files": 0.3343,
+          "start_process": 0.0082,
+          "load_processor": 0.1231,
+          "load_model": 0.0759,
+          "prepare": 0.0136,
+          "call": 0.6014,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1039335424,
+        "rss_samples": 52,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          9.37,
+          30.77,
+          57.14
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "c4972b4eff1f971f76c8c70dc3c49c8d0f466ffb7ca163d76d494c7ab400a75c"
+      },
+      {
+        "name": "runs-1/m7-big-png-4",
+        "picture": "big-png",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket",
+          "a sofa"
+        ],
+        "state": "finished",
+        "seconds": 8.181387749966234,
+        "stages": {
+          "check_model_files": 0.3567,
+          "start_process": 0.0095,
+          "load_processor": 0.313,
+          "load_model": 0.1027,
+          "prepare": 0.5059,
+          "call": 0.8193,
+          "post": 0.0007
+        },
+        "peak_sampled_rss_bytes": 1766047744,
+        "rss_samples": 61,
+        "image": [
+          4096,
+          4096
+        ],
+        "load_averages_before": [
+          11.02,
+          30.4,
+          56.7
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "3e370fa1634260fa43e22a12cb684f932bcbd1a5516233899f22474531dccec3"
+      },
+      {
+        "name": "runs-1/m8-stop-in-call",
+        "picture": "big-png",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket",
+          "a sofa"
+        ],
+        "state": "finished",
+        "seconds": 8.535409125033766,
+        "stages": {
+          "check_model_files": 0.3268,
+          "start_process": 0.0082,
+          "load_processor": 0.1251,
+          "load_model": 0.1026,
+          "prepare": 0.3512,
+          "call": 0.8183,
+          "post": 0.0004
+        },
+        "peak_sampled_rss_bytes": 1754890240,
+        "rss_samples": 63,
+        "image": [
+          4096,
+          4096
+        ],
+        "load_averages_before": [
+          11.66,
+          29.9,
+          56.21
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "3e370fa1634260fa43e22a12cb684f932bcbd1a5516233899f22474531dccec3"
+      },
+      {
+        "name": "runs-1/m9-after-stop",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 7.060332749970257,
+        "stages": {
+          "check_model_files": 0.2999,
+          "start_process": 0.0085,
+          "load_processor": 0.1195,
+          "load_model": 0.0905,
+          "prepare": 0.0134,
+          "call": 0.635,
+          "post": 0.0007
+        },
+        "peak_sampled_rss_bytes": 1160478720,
+        "rss_samples": 53,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          11.05,
+          29.47,
+          55.91
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "runs-1/m10-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 6.7953296669293195,
+        "stages": {
+          "check_model_files": 0.294,
+          "start_process": 0.0078,
+          "load_processor": 0.1117,
+          "load_model": 0.0746,
+          "prepare": 0.0124,
+          "call": 0.5355,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1040203776,
+        "rss_samples": 51,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          9.89,
+          28.61,
+          55.29
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "stops/s1-stop-early",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "stopped",
+        "seconds": 0.7240441250614822,
+        "stages": {
+          "check_model_files": 0.3071,
+          "start_process": 0.0084
+        },
+        "peak_sampled_rss_bytes": 181534720,
+        "rss_samples": 5,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          7.87,
+          24.1,
+          51.48
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": -15
+        },
+        "child_processes_after": 0,
+        "stop": {
+          "sent_at_seconds": 1.006,
+          "stage_seen": "running_model",
+          "state": "stopped",
+          "weights_seen_at_seconds": null,
+          "delay_after_weights": null,
+          "delay_after_start": 1.0
+        }
+      },
+      {
+        "name": "stops/s2-stop-in-call",
+        "picture": "big-png",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket",
+          "a sofa"
+        ],
+        "state": "stopped",
+        "seconds": 5.962779541965574,
+        "stages": {
+          "check_model_files": 0.2936,
+          "start_process": 0.0076
+        },
+        "peak_sampled_rss_bytes": 1449918464,
+        "rss_samples": 43,
+        "image": [
+          4096,
+          4096
+        ],
+        "load_averages_before": [
+          7.87,
+          24.1,
+          51.48
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": -15
+        },
+        "child_processes_after": 0,
+        "stop": {
+          "sent_at_seconds": 6.101,
+          "stage_seen": "running_model",
+          "state": "stopped",
+          "weights_seen_at_seconds": 5.38,
+          "delay_after_weights": 0.7,
+          "delay_after_start": null
+        }
+      },
+      {
+        "name": "stops/s3-big-png-4",
+        "picture": "big-png",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket",
+          "a sofa"
+        ],
+        "state": "finished",
+        "seconds": 6.472391125047579,
+        "stages": {
+          "check_model_files": 0.2913,
+          "start_process": 0.0075,
+          "load_processor": 0.1645,
+          "load_model": 0.0968,
+          "prepare": 0.3995,
+          "call": 0.7551,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1687486464,
+        "rss_samples": 49,
+        "image": [
+          4096,
+          4096
+        ],
+        "load_averages_before": [
+          8.22,
+          23.64,
+          51.0
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "3e370fa1634260fa43e22a12cb684f932bcbd1a5516233899f22474531dccec3"
+      },
+      {
+        "name": "stops/s4-after-stops",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 5.710767624899745,
+        "stages": {
+          "check_model_files": 0.3162,
+          "start_process": 0.0078,
+          "load_processor": 0.1279,
+          "load_model": 0.0791,
+          "prepare": 0.0131,
+          "call": 0.6121,
+          "post": 0.0004
+        },
+        "peak_sampled_rss_bytes": 1025294336,
+        "rss_samples": 42,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          8.85,
+          23.51,
+          50.79
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "runs-2/m1-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 6.044383083935827,
+        "stages": {
+          "check_model_files": 0.3021,
+          "start_process": 0.0085,
+          "load_processor": 0.1193,
+          "load_model": 0.0758,
+          "prepare": 0.0138,
+          "call": 0.6194,
+          "post": 0.0011
+        },
+        "peak_sampled_rss_bytes": 1073545216,
+        "rss_samples": 45,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          7.82,
+          21.39,
+          48.76
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "runs-2/m2-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 6.062889749882743,
+        "stages": {
+          "check_model_files": 0.3432,
+          "start_process": 0.01,
+          "load_processor": 0.1144,
+          "load_model": 0.0771,
+          "prepare": 0.0132,
+          "call": 0.5443,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1094287360,
+        "rss_samples": 45,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          8.47,
+          21.3,
+          48.57
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "runs-2/m3-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 6.032832209020853,
+        "stages": {
+          "check_model_files": 0.2958,
+          "start_process": 0.0076,
+          "load_processor": 0.1179,
+          "load_model": 0.0768,
+          "prepare": 0.0119,
+          "call": 0.6472,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1200586752,
+        "rss_samples": 45,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          8.65,
+          20.93,
+          48.12
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "runs-2/m4-example-1",
+        "picture": "example",
+        "phrases": [
+          "a cat"
+        ],
+        "state": "finished",
+        "seconds": 6.324026749935001,
+        "stages": {
+          "check_model_files": 0.3078,
+          "start_process": 0.008,
+          "load_processor": 0.1417,
+          "load_model": 0.1159,
+          "prepare": 0.0118,
+          "call": 0.3999,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1045184512,
+        "rss_samples": 47,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          8.52,
+          20.7,
+          47.88
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "4ebe7566612dbdcfbec3776672f83f54106ee77979e1b8fb3a47fdc367f99385"
+      },
+      {
+        "name": "runs-2/m5-example-4",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket",
+          "a sofa"
+        ],
+        "state": "finished",
+        "seconds": 5.927283375058323,
+        "stages": {
+          "check_model_files": 0.3016,
+          "start_process": 0.008,
+          "load_processor": 0.1258,
+          "load_model": 0.0958,
+          "prepare": 0.0183,
+          "call": 0.7131,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1090551808,
+        "rss_samples": 44,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          8.15,
+          20.21,
+          47.39
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "4dfa79a2f90f92c96451f109473b301fd6597deae42d3b1561ab2501e16d50e9"
+      },
+      {
+        "name": "runs-2/m6-exif6",
+        "picture": "exif6",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 5.992999583017081,
+        "stages": {
+          "check_model_files": 0.2954,
+          "start_process": 0.0077,
+          "load_processor": 0.1173,
+          "load_model": 0.0763,
+          "prepare": 0.0125,
+          "call": 0.5976,
+          "post": 0.0005
+        },
+        "peak_sampled_rss_bytes": 1258291200,
+        "rss_samples": 45,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          7.9,
+          19.96,
+          47.14
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "c4972b4eff1f971f76c8c70dc3c49c8d0f466ffb7ca163d76d494c7ab400a75c"
+      },
+      {
+        "name": "runs-2/m7-big-png-4",
+        "picture": "big-png",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket",
+          "a sofa"
+        ],
+        "state": "finished",
+        "seconds": 6.5395829998888075,
+        "stages": {
+          "check_model_files": 0.3014,
+          "start_process": 0.0082,
+          "load_processor": 0.1264,
+          "load_model": 0.0929,
+          "prepare": 0.362,
+          "call": 0.8135,
+          "post": 0.0006
+        },
+        "peak_sampled_rss_bytes": 1821147136,
+        "rss_samples": 49,
+        "image": [
+          4096,
+          4096
+        ],
+        "load_averages_before": [
+          7.67,
+          19.71,
+          46.89
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "3e370fa1634260fa43e22a12cb684f932bcbd1a5516233899f22474531dccec3"
+      },
+      {
+        "name": "runs-2/m8-stop-in-call",
+        "picture": "big-png",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket",
+          "a sofa"
+        ],
+        "state": "stopped",
+        "seconds": 6.107571875210851,
+        "stages": {
+          "check_model_files": 0.3001,
+          "start_process": 0.0088
+        },
+        "peak_sampled_rss_bytes": 1287077888,
+        "rss_samples": 44,
+        "image": [
+          4096,
+          4096
+        ],
+        "load_averages_before": [
+          7.75,
+          19.34,
+          46.44
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": -15
+        },
+        "child_processes_after": 0,
+        "stop": {
+          "sent_at_seconds": 6.231,
+          "stage_seen": "running_model",
+          "state": "stopped",
+          "weights_seen_at_seconds": 5.658,
+          "delay_after_weights": 0.55,
+          "delay_after_start": null
+        }
+      },
+      {
+        "name": "runs-2/m9-after-stop",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 5.992738666944206,
+        "stages": {
+          "check_model_files": 0.4115,
+          "start_process": 0.0093,
+          "load_processor": 0.1222,
+          "load_model": 0.0803,
+          "prepare": 0.0134,
+          "call": 0.6246,
+          "post": 0.0002
+        },
+        "peak_sampled_rss_bytes": 1049772032,
+        "rss_samples": 44,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          8.33,
+          19.27,
+          46.26
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      },
+      {
+        "name": "runs-2/m10-example-3",
+        "picture": "example",
+        "phrases": [
+          "a cat",
+          "a remote",
+          "a blanket"
+        ],
+        "state": "finished",
+        "seconds": 5.898898666957393,
+        "stages": {
+          "check_model_files": 0.306,
+          "start_process": 0.011,
+          "load_processor": 0.1363,
+          "load_model": 0.0788,
+          "prepare": 0.0158,
+          "call": 0.6467,
+          "post": 0.0004
+        },
+        "peak_sampled_rss_bytes": 1036091392,
+        "rss_samples": 44,
+        "image": [
+          640,
+          480
+        ],
+        "load_averages_before": [
+          8.07,
+          19.03,
+          46.02
+        ],
+        "receipt": {
+          "child_exit_confirmed": true,
+          "return_code": 0
+        },
+        "child_processes_after": 0,
+        "maps_sha256": "eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff"
+      }
+    ],
+    "refusals": {
+      "runs-1/too_wide": {
+        "status": 422,
+        "code": "hub_picture_too_large"
+      },
+      "runs-1/gif": {
+        "status": 422,
+        "code": "hub_picture_unreadable"
+      },
+      "runs-2/too_wide": {
+        "status": 422,
+        "code": "hub_picture_too_large"
+      },
+      "runs-2/gif": {
+        "status": 422,
+        "code": "hub_picture_unreadable"
+      }
+    },
+    "sandbox_refusals": {
+      "source": "macOS's log stream of Sandbox deny lines during each session, kept for the process ids of that session's child.py processes",
+      "counts": {
+        "file-write-data /dev/dtracehelper": 46,
+        "file-read-data /private/tmp": 23,
+        "network-bind local:*:0": 23
+      },
+      "reading": "Every run that was not stopped finished despite these refusals: nothing the run needs was refused."
+    },
+    "reproduce": {
+      "commands": "reproduce.json's three commands with {model} and {image} filled with the checked clones, run from the repository root in one shell under sandbox-exec with every network operation denied",
+      "exit_code": 0,
+      "table_equal_to_the_labs": true,
+      "scores_equal_to_the_labs": true,
+      "lab_run": "runs-2/m2-example-3",
+      "reading": "The printed table is text-equal to the one statistics() and table() make from the lab's run, and segment() outside the lab, with OMP_NUM_THREADS=4 as the lab sets it, gave the lab's 371,712 scores value for value. uv sync reported its 30 packages checked and fetched nothing."
+    },
+    "found": [
+      "All 11 finished runs of the example picture with its three phrases gave maps.f32 with SHA-256 eca47a0faeed04df20955bdb2032e01552ed180949fb4f9aeecf0c0372bff7ff, the web fixture's bytes.",
+      "Finished runs took 5.7 to 17.2 s (runs-1/m1-example-3, the first run after its lab started, at a one-minute load of 10.82) and sampled peaks were 877,969,408 to 1,821,147,136 bytes (runs-2/m7-big-png-4, a 4,096 x 4,096 PNG with four phrases); counted with the earlier runs they give the same limits.",
+      "Every finished run's receipt confirmed the child's exit with return code 0, and no child.py process was left after any run.",
+      "The EXIF orientation 6 JPEG (stored 480 x 640) was reported 640 x 480 by the child.",
+      "Stop at 1.0 s, while the page showed running_model, ended stops/s1-stop-early with state stopped and return code -15 (SIGTERM), exit confirmed.",
+      "Stop during the model call, the fault batch 3's review found fixed: the page shows running_model for the child's whole life, so the script watched the child with lsof and sent Stop a set delay after it first had model.safetensors mapped. In runs-2/m8-stop-in-call Stop went 0.573 s after that, and in stops/s2-stop-in-call 0.721 s after. Both ended with state stopped, return code -15 and the exit confirmed, and the next run finished (the example's maps after m8). That the Stops fell in the call stage is inferred, not observed: in the finished runs of the same picture and phrases in the same sessions load_model took 0.093 and 0.097 s, prepare 0.362 and 0.400 s and call 0.814 and 0.755 s, so the call ran from about 0.45 to 1.2 s after the file was mapped; the child names its stages only when it replies.",
+      "Refusals: a 4,097 x 8 PNG gave 422 hub_picture_too_large and an 8 x 8 GIF 422 hub_picture_unreadable, before any process started, in both runs sessions.",
+      "The versions and classes every finished child reported equal the record's.",
+      "The first runs session (runs-1) watched the child with psutil, which has no memory_maps on macOS, so it never saw the weights and its m8 finished without a Stop; it is listed as runs-1/m8-stop-in-call with state finished. Its other runs are kept as measured."
+    ],
+    "review": "Reviewed by a second agent on 25 December 2026 (docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-batch-4-independent-review.md): it checked the 24 runs against their raw records and the sandbox refusals against the log, and ran the runs, the stops and the Reproduce commands again on port 18590 from clones checked against the pins, at a one-minute load of 77 to 118 from other work. Every picture gave the same maps as here (the example with three phrases 6 of 6), both refusals and the Reproduce comparison were the same, and both Stops sent after the weights were mapped ended their child (-15, exit confirmed). Its Stop at 1.0 s landed while the files were still being checked and was reported as hub_model_files_changed, a fault in assets.py (not in any lock) that it fixed. Its timings under that load say nothing about which stage a Stop landed in."
   }
 }

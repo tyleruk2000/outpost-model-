@@ -153,7 +153,7 @@ ERRORS: dict[str, tuple[str, str | None]] = {
     "hub_run_failed": ("The run could not be completed.", "Run again; if this happens again, restart the lab."),
     "hub_run_teardown_unconfirmed": (
         "The lab could not confirm that the model process ended, so it keeps the model slot held.",
-        "Restart the lab; if this stays, restart the computer."),
+        "Restart the lab to free the slot. When it starts, the lab checks whether the model process has ended."),
 }
 
 

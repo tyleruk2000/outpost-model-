@@ -515,13 +515,15 @@ review (records in the ledger):
   on a phone the run page's loss chart starts at about 778 px of 844; at 1440 x 900 the
   selected step's links, Open model diagram among them, come before the loss chart, at
   about 570 px (`e2e/first-screen.spec.ts`).
-- **Local GPT-2 fine-tuning remains off.** The 25 December 2026 run at 751d0770
-  exercised GPT-2 product source
-  `ed341edfadbf5670b58dc5fded3eb45071fee5ef261001b251a0143928ff3705`.
-  The acceptance report (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25.md`)
-  has SHA-256 `99d8e0e41abea6ab9ff2409ebd8da7f737969d78f72622f8b2f44eb0d51176a2`.
-  The independent review (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-independent-review.md`)
-  has SHA-256 `51cda4a5cdf7a05e0559e4ffba999f30edcfb39667dae7f8d96f71601b7664ae`.
+- **Local GPT-2 fine-tuning remains off.** The 25 December 2026 run at b40ad4d8
+  (locked batch 4) exercised GPT-2 product source
+  `c1575a7db6735a10539c0a3927f53e6e1209c58bb4fa041703a11fffd1c75dfb`.
+  The acceptance report (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-batch-4.md`)
+  has SHA-256 `b1256e638e3fd9830e093c6a07917a677cb31fb6aa0ce05fb234368013272365`.
+  The independent review (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-batch-4-independent-review.md`)
+  has SHA-256 `04a79ca468754aa56560354ae65904e35917d1f119f97dd64964b6a925891ee8`.
+  The earlier run of 25 December at 751d0770
+  (`reacceptance-2026-12-25.md` and its independent review) covers `ed341edf…`.
   The full-size control replayed all 40 updates. A dataset combining a Hub
   split and ten notes trained for three updates. A single split counted as
   one complete document and was refused. A staged Hub job without a confirmed

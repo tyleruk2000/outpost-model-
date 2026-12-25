@@ -117,7 +117,7 @@ def comparison_runtime(structural_runtime,monkeypatch,request):
             assert name=='compare'
             if fault[0]=='second_failure' and self.step:raise RuntimeError('Second observation refused')
             values=[.1]*8+[.025]*8
-            if self.step:values.reverse()
+            if self.step and fault[0]!='token_text':values.reverse()
             raw=struct.pack('<16f',*values);(self.job/'output/probabilities.f32').write_bytes(raw)
             ids=[1,2]
             expected=self.operation['observation']['prompt_ids']
@@ -134,6 +134,7 @@ def comparison_runtime(structural_runtime,monkeypatch,request):
             if fault[0]=='prompt' and self.step:result['prompt_ids']=[2,1]
             if fault[0]=='tokeniser' and self.step:result['tokeniser_revision']='0'*64
             if fault[0]=='vector':result['probability_vector']['sha256']='0'*64
+            if fault[0]=='token_text' and self.step:result['top_tokens']=[{'id':i,'piece':'other' if i==0 else str(i)} for i in range(8)]
             return result
         def close(self):
             super().close();closed.append(self)
@@ -191,6 +192,16 @@ def test_sequential_comparison_keeps_worse_loss_and_exact_union(comparison_runti
     assert len(owners)==len(closed)==2 and all(w.process.poll()==0 for w,_ in owners)
     assert operations[0]['observation']['prompt_ids'] is None and operations[1]['observation']['prompt_ids']==[1,2]
     assert closed[0].session_budget is closed[1].session_budget
+
+
+def test_same_token_id_with_different_text_in_the_two_saved_states_is_refused(comparison_runtime):
+    # Both arms name their top tokens by ID and text; the union keeps one text per ID, so
+    # an ID whose text differs between the step 0 save and the chosen save is refused.
+    provider,request,lease,owners,closed,operations,fault=comparison_runtime
+    fault[0]='token_text'
+    with pytest.raises(ValueError) as refused:
+        provider.execute(request,lease=lease,check_stop=lambda:None,publish=lambda result,check:(check(),result)[1])
+    assert str(refused.value)=='The two saved states give different text for the same token ID'
 
 
 @pytest.mark.parametrize('failure',['second_failure','heldout','prompt','tokeniser','vector'])

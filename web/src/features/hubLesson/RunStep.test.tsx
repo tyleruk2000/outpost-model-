@@ -443,10 +443,10 @@ describe("a run that ended without a result", () => {
   it("says when the end of the model process was not confirmed, and offers no Clear", async () => {
     const run = result({ state: "teardown_unconfirmed", reply: null, maps: null, error: {
       code: "hub_run_teardown_unconfirmed", message: "The lab could not confirm that the model process ended, so it keeps the model slot held.",
-      hint: "Restart the lab; if this stays, restart the computer." } });
+      hint: "Restart the lab to free the slot. When it starts, the lab checks whether the model process has ended." } });
     mount({ latest_run: summary(run) }, { "/api/hub-lesson/runs/latest": { body: run } });
     expect(await screen.findByRole("heading", { name: "The model process may still be running" })).toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("Restart the lab; if this stays, restart the computer.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Restart the lab to free the slot. When it starts, the lab checks whether the model process has ended.");
     expect(screen.queryByRole("button", { name: "Clear this run" })).toBeNull();
   });
 

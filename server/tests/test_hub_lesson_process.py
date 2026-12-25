@@ -147,7 +147,11 @@ def test_teardown_unconfirmed_keeps_slot_and_flock(data, tmp_path, monkeypatch, 
         final = wait_until(lambda: (s := runs.summary())["state"] != "running" and s)
         assert final["state"] == "teardown_unconfirmed"
         assert final["error"]["code"] == "hub_run_teardown_unconfirmed"
-        assert "restart the computer" in final["error"]["hint"]
+        # Only a restart frees the slot here (Run and Clear refuse); the restarted lab's sweep
+        # then checks the flock, and a child still holding it reads as still ending, whose
+        # own hint names restarting the computer.
+        assert final["error"]["hint"] == ("Restart the lab to free the slot. When it starts, the lab "
+                                          "checks whether the model process has ended.")
         wait_until(lambda: "release refused" in worker.events)
         assert "confirm_teardown" not in worker.events
         assert runs.busy()

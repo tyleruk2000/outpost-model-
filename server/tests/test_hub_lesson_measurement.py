@@ -90,7 +90,7 @@ def test_the_lock_change_of_25_december_was_measured_again():
     again = MEASUREMENT["remeasured"]
     assert again["measured_on"] == "2026-12-25"
     assert again["source_lock_before"] == "4f9a6dfd7708b230d3ff5f0d037b653ed3d42d6d9b6378937137f0151d9c9fb3"
-    assert again["source_lock_measured"] == MEASUREMENT["source_lock"]
+    assert again["source_lock_measured"] == "fb4881404fb60e2ce0a258c222b8b7f32c77b344083964136c1018fc81c9823c"
     assert again["download"]["model_bytes"] == catalogue.manifest().models[catalogue.CLIPSEG].total_bytes
     runs = again["runs"]
     deadline, backstop = _rules(MEASUREMENT["runs"])
@@ -104,6 +104,34 @@ def test_the_lock_change_of_25_december_was_measured_again():
             assert list(run["stages"]) == list(process.STAGES), run["name"]
             assert run["receipt"]["child_exit_confirmed"] is True and run["receipt"]["return_code"] == 0, run["name"]
     assert any(run["state"] == "stopped" for run in runs)
+
+
+def test_locked_batch_4_was_measured_again_with_a_stop_during_the_model_run():
+    """Locked batch 4 changed one hint in process.py, so the identity moved again; the runs in
+    `remeasured_batch_4` were made with the bytes the current identity names, from clones of
+    the pinned files (no download), and include Stops sent while the child ran the model."""
+    again = MEASUREMENT["remeasured_batch_4"]
+    assert again["measured_on"] == "2026-12-25"
+    assert again["source_lock_before"] == "fb4881404fb60e2ce0a258c222b8b7f32c77b344083964136c1018fc81c9823c"
+    assert again["source_lock_measured"] == MEASUREMENT["source_lock"]
+    clipseg = catalogue.manifest().models[catalogue.CLIPSEG]
+    assert again["files"]["model_bytes"] == clipseg.total_bytes and again["files"]["all_match"] is True
+    runs = again["runs"]
+    assert _rules(MEASUREMENT["runs"] + runs) == _rules(MEASUREMENT["runs"])
+    fixture = json.loads((FIXTURES / "recorded-example-run.json").read_bytes())
+    example = [run for run in runs if run["picture"] == "example" and run["state"] == "finished"
+               and run["phrases"] == ["a cat", "a remote", "a blanket"]]
+    assert len(example) >= 3 and all(run["maps_sha256"] == fixture["maps_sha256"] for run in example)
+    for run in runs:
+        if run["state"] == "finished":
+            assert list(run["stages"]) == list(process.STAGES), run["name"]
+            assert run["receipt"]["child_exit_confirmed"] is True and run["receipt"]["return_code"] == 0, run["name"]
+    in_model = [run for run in runs if run["state"] == "stopped" and (run.get("stop") or {}).get("delay_after_weights")]
+    assert len(in_model) == 2
+    for run in in_model:
+        assert run["stop"]["stage_seen"] == "running_model" and run["receipt"] == {"child_exit_confirmed": True, "return_code": -15}
+    assert again["reproduce"]["exit_code"] == 0 and again["reproduce"]["table_equal_to_the_labs"] is True
+    assert again["reproduce"]["scores_equal_to_the_labs"] is True
 
 
 def test_the_measurement_is_honest_about_its_review_and_its_scope():
