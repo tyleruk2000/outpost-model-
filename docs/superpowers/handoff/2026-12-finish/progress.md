@@ -1237,3 +1237,24 @@ the first build there with the fleet identity fix.
   copy and through a link. The review fixed the web controls registry, which still
   quoted two renamed server names (the builder had run no web test), and one module the
   path change missed. No message, status, path or stored format changed.
+- *lab-hhq.22* (82281512; reviewed): the three catalogue modules are
+  `modellab.catalogue.admission|runtime|owner` and the fifteen retention modules are
+  `training/retention/`; `retention_host`, `retention_runtime` and `retention_admission`
+  stay as `sys.modules` aliases (three locked files import the first two; the Storage
+  page's enrolment command names the third and is unchanged). The review showed one
+  lock object under both names in both import orders, records made by the old code
+  reading the same in the new, and a second check, apply and continuation working. Seen
+  change: 15 "In the code" paths in the Storage and Microscope controls. The frozen
+  private-imports list went from 155 to 144.
+- *lab-hhq.24, server half* (cf447b5b; reviewed): the app's routers are registered from
+  one ordered table after the access routes; routes, middleware, handlers and OpenAPI
+  compared identical in 24 configurations. Left with reasons: `training/worker.py` and
+  `tuning/chat_lesson_contract.py` (locked), `datasets/builds.py` (66 test patches on
+  names read on both sides of any seam), files that are mostly one class, and the long
+  walk-through functions. Worktree runs skip about 100 tests against the Mac's 45
+  because 53 need `examples/standard_tools/.venv`, which worktrees lack.
+
+**Gates on the Mac, 26 December, at cf447b5b.** Server 8,593 passed, 45 skipped (6.5
+minutes); web 3,512 passed, typecheck and build clean; end to end 211 passed, 10
+skipped; saved-file limits spec 1 passed; examples 629 passed, 9 skipped; all eight
+locks unchanged. No failure.
