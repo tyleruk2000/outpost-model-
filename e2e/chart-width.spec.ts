@@ -97,7 +97,8 @@ for (const [name, start, other] of [["desktop", DESKTOP, PHONE], ["phone", PHONE
     await page.goto(`/runs/${run.id}#hardware`);
     const processor = page.locator(".run-chart").filter({ has: page.getByRole("heading", { name: "Processor", exact: true }) });
     const chart = processor.locator("figure.chart");
-    await expect(chart.getByText("No points yet.")).toBeVisible();
+    // The run has finished, so its empty processor chart says why it has no figure.
+    await expect(chart.getByText(/^No processor use was recorded for this run\./)).toBeVisible();
     await noPageOverflow(page, start.width);
 
     release();
