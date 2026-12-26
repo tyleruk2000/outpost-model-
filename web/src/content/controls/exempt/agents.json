@@ -78,5 +78,15 @@
   "count": 1,
   "reason": "view",
   "why": "Opens what was in call 1's context, read from its saved request. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/ActorState.tsx :: ActorState :: button :: {`Show the content of ${f.path ?? f.name}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Shows that file of the agent's folder, read from disk (GET /api/agents/actors/<name>/files/<file>). Reads the file only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/ActorState.tsx :: FileContent :: button :: Hide the file": {
+  "count": 1,
+  "reason": "view",
+  "why": "Hides the file's content and gives focus back to its Show button. Changes only what is shown."
  }
 }
