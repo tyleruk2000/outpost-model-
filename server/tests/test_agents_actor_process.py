@@ -141,7 +141,7 @@ def host(data, loopback):
     made_host.shutdown()
 
 
-def finish(host):
+def finish(host, name=NAME):
     """Wait for the running wake's thread (the event it ends with), then check nothing is held."""
     with host.lab._lock:
         held = host._held
@@ -149,7 +149,7 @@ def finish(host):
         held["thread"].join(WAIT)
         assert not held["thread"].is_alive(), "the wake did not end"
     assert host.held() is None
-    return actor_state.read(host.data_dir, NAME, "wakes.json")[-1]
+    return actor_state.read(host.data_dir, name, "wakes.json")[-1]
 
 
 def by_request(replies, *, block_at=None, entered=None, release=None):
@@ -790,3 +790,199 @@ def test_the_web_fixture_is_made_by_the_server_against_the_fake(routed):
         assert set(saved[key]["totals"]) == set(made_now[key]["totals"]), key
     assert set(saved["overview"]) == set(made_now["overview"])
     assert set(saved["carried_on"]["wakes"][-1]) == set(made_now["carried_on"]["wakes"][-1])
+
+
+# ---- review of phase 2: kills from outside, two processes, the lab's own stop, links ----
+
+
+def _outcome_files(data, name):
+    """What a wake leaves that the lesson compares: the board (keys without the actor's name),
+    the conversation's words, the memory's texts, the timers' notes and the turns' states."""
+    board = [line.replace(name, "<actor>") for line in actor_state.read(data, name, "board.txt")]
+    conversation = [(m["role"], m["content"]) for m in actor_state.read(data, name, "conversation.json")]
+    memory = sorted((k, v["text"]) for k, v in actor_state.read(data, name, "memory.json").items())
+    timers = sorted(t["note"] for t in actor_state.read(data, name, "timers.json"))
+    turns = [(t["message"], t["state"]) for t in actor_state.read(data, name, "turns.json")]
+    return board, conversation, memory, timers, turns
+
+
+@pytest.mark.parametrize("script, block_at", [(WAKE_2, 1), (WAKE_2, 2), (WAKE_2, 3), (WAKE_2, 4), (WAKE_1, 2)])
+def test_a_wake_killed_from_outside_during_any_call_carries_on_to_what_an_uninterrupted_wake_leaves(
+        data, host, loopback, script, block_at):
+    # SIGKILL sent by pid from outside the lab while Ollama answers call `block_at`: the wake is
+    # recorded as crashed with the signal named, nothing of its group survives, the host holds
+    # nothing, and the next wake ends where an uninterrupted wake ends, with the one call that
+    # was never journalled sent a second time and no effect applied twice.
+    fake, _url = loopback
+    text = QUESTION if script is WAKE_2 else EXAMPLE["message"]
+    made(data)
+    actor_state.create(data, "ref-keeper", MODEL, T0.isoformat())
+    fake.script = by_request(script)
+    host.send("ref-keeper", text, wake=True)
+    finish(host, "ref-keeper")
+    uninterrupted = len(fake.chats)
+    entered, release = threading.Event(), threading.Event()
+    fake.script = by_request(script, block_at=block_at, entered=entered, release=release)
+    host.send(NAME, text, wake=True)
+    try:
+        assert entered.wait(WAIT)
+        pid = host.held()["pid"]
+        os.kill(pid, signal.SIGKILL)
+        wake = finish(host)
+    finally:
+        release.set()
+    assert (wake["outcome"], wake["signal"], wake["signal_name"], wake["crash_at"]) == ("crashed", 9, "SIGKILL", None)
+    assert group_gone(pid) and host._held is None and host.lab._active["state"] == "complete"
+    view = host.state(NAME)
+    assert view["state"] == "crashed" and view["pending"] == ["000001"]
+    assert store.load_record(data, view["open_turn"]["run_id"])["state"] == "interrupted"
+    fake.script = by_request(script)
+    host.wake(NAME)
+    wake = finish(host)
+    [turn] = wake["report"]["turns"]
+    assert (wake["outcome"], turn["state"], turn["attempt"]) == ("slept", "handled", 2)
+    assert (turn["replayed"], turn["sent"]) == (block_at - 1, len(script) - block_at + 1)
+    assert len(fake.chats) == 2 * uninterrupted + 1  # the reference, this turn, and the one unjournalled call
+    assert _outcome_files(data, NAME) == _outcome_files(data, "ref-keeper")
+
+
+def test_two_processes_for_one_actor_never_run_together(data, loopback):
+    # Two wake processes started at once for one actor: one takes the lock and runs; the other
+    # finds it held, reports locked and touches nothing. Only one chat is sent.
+    fake, url = loopback
+    made(data)
+    actor_state.post(data, NAME, {"kind": "message", "text": "Hello.", "at": T0.isoformat()})
+    entered, release = threading.Event(), threading.Event()
+    fake.script = by_request([reply("Hello to you.")], block_at=1, entered=entered, release=release)
+    results, barrier = [], threading.Barrier(2)
+
+    def start():
+        barrier.wait()
+        results.append(run_worker(data, url))
+
+    workers = [threading.Thread(target=start) for _ in range(2)]
+    for worker in workers:
+        worker.start()
+    try:
+        deadline = time.monotonic() + WAIT
+        while not results:  # the one that found the lock held ends first; the other waits on its call
+            assert time.monotonic() < deadline, "neither process ended"
+            time.sleep(0.02)
+        assert results[0]["outcome"] == "locked" and entered.is_set()
+    finally:
+        release.set()
+        for worker in workers:
+            worker.join(WAIT)
+    assert sorted(r["outcome"] for r in results) == ["locked", "slept"]
+    assert len(fake.chats) == 1 and [t["state"] for t in actor_state.read(data, NAME, "turns.json")] == ["handled"]
+
+
+def test_the_lab_stopping_ends_a_wake_records_it_and_the_next_lab_carries_on(data, host, loopback):
+    # stop_services calls shutdown: the wake's process group is ended and the wake recorded as
+    # ended with the lab, with its end known; a lab started again carries the turn on.
+    fake, _url = loopback
+    made(data)
+    entered, release = threading.Event(), threading.Event()
+    fake.script = by_request(WAKE_2, block_at=2, entered=entered, release=release)
+    host.send(NAME, QUESTION, wake=True)
+    try:
+        assert entered.wait(WAIT)
+        pid = host.held()["pid"]
+        host.shutdown()
+    finally:
+        release.set()
+    assert host.held() is None and group_gone(pid)
+    wake = actor_state.read(data, NAME, "wakes.json")[-1]
+    assert wake["outcome"] == "ended_with_lab" and wake["ended_at"] and wake["signal_name"] in ("SIGTERM", "SIGKILL")
+    assert "lab" in wake["error"]["message"]
+    restarted = ActorHost(data, AgentsLab(data))
+    restarted.settle_left_awake()
+    view = restarted.state(NAME)
+    assert view["state"] == "crashed" and view["totals"]["end_unknown"] == 0
+    assert store.load_record(data, view["open_turn"]["run_id"])["state"] == "interrupted"
+    fake.script = by_request(WAKE_2)
+    restarted.wake(NAME)
+    assert finish(restarted)["outcome"] == "slept"
+    assert len(actor_state.read(data, NAME, "board.txt")) == 1
+
+
+def test_the_agents_lab_stop_ends_a_wake_and_an_actor_stop_never_touches_another_run(data, host, loopback):
+    fake, _url = loopback
+    made(data)
+    entered, release = threading.Event(), threading.Event()
+    fake.script = by_request(WAKE_2, block_at=1, entered=entered, release=release)
+    host.send(NAME, QUESTION, wake=True)
+    try:
+        assert entered.wait(WAIT)
+        assert host.lab.active()["kind"] == "actor"
+        host.lab.stop()  # the agents lab's own Stop
+        wake = finish(host)
+    finally:
+        release.set()
+    assert wake["outcome"] == "stopped" and host.lab._active["state"] == "stopped"
+    host.lab._active = {"state": "running", "kind": "pattern", "group": "g"}  # an ordinary run going
+    host.lab._stop.clear()
+    with pytest.raises(LabError) as caught:
+        host.stop(NAME)
+    assert caught.value.code == "actor_asleep"
+    assert host.lab._active["state"] == "running" and not host.lab._stop.is_set()
+
+
+@pytest.mark.parametrize("where", ["board.txt", "memory.json", "mailbox/000001.json"])
+def test_a_link_in_place_of_a_state_file_is_shown_damaged_never_followed(routed, tmp_path, where):
+    lab, fake = routed
+    lab.client.post(URL, json={"name": NAME, "model": "qwen3:1.7b", "digest": "d" * 64})
+    folder = lab.app.state.agents.data_dir / "agents" / "actors" / NAME
+    outside = tmp_path / "outside.txt"
+    outside.write_text("not the agent's")
+    (folder / where).unlink(missing_ok=True)
+    os.symlink(outside, folder / where)
+    view = lab.client.get(f"{URL}/{NAME}")
+    assert view.status_code == 200 and view.json()["state"] == "damaged" and view.json()["damaged"] == [where]
+    assert lab.client.get(URL).json()["actors"][0]["state"] == "damaged"
+    file_id = where.replace("/", "-").removesuffix(".json") if where.startswith("mailbox") else where
+    shown = lab.client.get(f"{URL}/{NAME}/files/{file_id}")
+    assert shown.status_code in (404, 409) and "not the agent's" not in shown.text
+    assert lab.client.post(f"{URL}/{NAME}/wake", json={}).json()["error"]["code"] in ("actor_state_damaged",
+                                                                                      "actor_nothing_waiting")
+    preview = lab.client.get(f"/api/deletions/agent-actor/{NAME}").json()
+    assert preview["blocked"] is False
+    assert lab.client.post(f"/api/deletions/agent-actor/{NAME}", json={"token": preview["token"]}).status_code == 200
+    assert outside.read_text() == "not the agent's" and fake.requests == []
+
+
+def test_a_folder_that_cannot_be_locked_is_refused_in_words_before_anything_is_sent(data, host, loopback, monkeypatch):
+    # A data folder on a network or some external drives may not support flock: the lab cannot
+    # then make sure one process writes an agent at a time, so it refuses to wake it.
+    import errno
+    import fcntl
+
+    fake, _url = loopback
+    made(data)
+    host.send(NAME, "Hello.", wake=False)
+    (data / "agents" / "actors" / NAME / ".lock").write_bytes(b"")
+
+    def unsupported(*_args):
+        raise OSError(errno.ENOTSUP, "Operation not supported")
+
+    monkeypatch.setattr(fcntl, "flock", unsupported)
+    with pytest.raises(LabError) as caught:
+        host.wake(NAME)
+    assert caught.value.code == "actor_lock_unsupported" and "lock" in caught.value.message
+    assert fake.chats == [] and host.held() is None
+    with pytest.raises(LabError) as caught:
+        actor_state.take_lock(data, NAME)
+    assert caught.value.code == "actor_lock_unsupported"
+
+
+def test_a_worker_that_cannot_lock_the_folder_reports_it_and_touches_nothing(data, loopback, tmp_path):
+    fake, url = loopback
+    made(data)
+    actor_state.post(data, NAME, {"kind": "message", "text": "Hello.", "at": T0.isoformat()})
+    outside = tmp_path / "elsewhere.lock"
+    outside.write_bytes(b"")
+    os.symlink(outside, data / "agents" / "actors" / NAME / ".lock")
+    before = actor_state.sizes(data, NAME)
+    report = run_worker(data, url)
+    assert report["outcome"] == "failed" and report["error"]["code"] == "actor_lock_unsupported"
+    assert fake.requests == [] and actor_state.sizes(data, NAME) == before and outside.read_bytes() == b""

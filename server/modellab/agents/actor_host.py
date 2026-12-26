@@ -35,6 +35,7 @@ from time import perf_counter
 from uuid import uuid4
 
 from modellab import child_exchange
+from modellab.downloads.safefs import UnsafeFile
 from modellab.errors import LabError
 from modellab.knowledge import ollama_transport
 
@@ -153,7 +154,12 @@ class ActorHost:
 
     @staticmethod
     def _file_row(folder, file: str, shown: str, damaged: list[str], bound: int) -> dict:
-        size = folder.size(file)
+        try:
+            size = folder.size(file)
+        except UnsafeFile:  # a link or not a plain file: shown damaged, never followed
+            if shown not in damaged:
+                damaged.append(shown)
+            size = None
         digest = None
         if size is not None and size <= bound:
             raw = folder.read(file)
@@ -252,10 +258,12 @@ class ActorHost:
     def _totals(self, actor, turns: list[dict], wakes: list[dict], now: datetime) -> dict:
         """Totals over the files: awake from each wake's start and end (the server's clock; the
         running wake up to now), asleep the rest since creation; a wake that ended with the lab
-        has no known end, so it is counted apart (``end_unknown``) and not in either. Processor
+        has no known end unless the lab ended it as it stopped, so it is counted apart
+        (``end_unknown``) and not in either. Processor
         time from the wakes that reported; calls and tokens from the turn runs' records."""
         now_text = _iso(now)
-        known = [w for w in wakes if w.get("outcome") != "ended_with_lab" and w.get("started_at")]
+        # A wake the lab ended as it stopped has its end; one a stopped lab left open has none.
+        known = [w for w in wakes if w.get("started_at") and (w.get("outcome") != "ended_with_lab" or w.get("ended_at"))]
         awake = sum(_seconds(w["started_at"], w.get("ended_at") or now_text) for w in known)
         since = _seconds(actor["created_at"], now_text) if actor else 0.0
         cpu = [((w.get("report") or {}).get("measures") or {}).get("end_cpu_s") for w in wakes]
@@ -280,7 +288,14 @@ class ActorHost:
 
     def file(self, name: str, file: str) -> bytes:
         """One file's bytes as they are on disk (``file`` in ``FILES``, ``mailbox-NNNNNN`` or
-        ``journal``, the open turn's journal). Read only."""
+        ``journal``, the open turn's journal). Read only; a link is never followed."""
+        try:
+            return self._file(name, file)
+        except UnsafeFile:
+            raise LabError("actor_file", "This file is a link or not a plain file, so the lab does not read it.",
+                           status=409) from None
+
+    def _file(self, name: str, file: str) -> bytes:
         actor_state.check_name(name)
         if name not in actor_state.names(self.data_dir):
             raise actor_state.missing()
@@ -539,10 +554,17 @@ class ActorHost:
             elif report.get("error"):
                 error = report["error"]
         except _Stopped:
-            outcome = "stopped"
+            with self.lab._lock:
+                by_lab = bool(self._held and self._held.get("lab_stopping"))
+            outcome = "ended_with_lab" if by_lab else "stopped"
+            if by_lab:
+                error = {"code": "actor_ended_with_lab",
+                         "message": "The lab was stopped while this wake ran, so it ended the wake's process."}
         except _Failure as failure:
             status = seen.get("status")
-            if failure.kind == child_exchange.EXIT and status == -signal.SIGKILL and crash_at is not None:
+            # Ended by a signal the lab did not send: SIGKILL from a chosen crash point (the wake
+            # records which point was chosen) or from anything outside the lab.
+            if failure.kind == child_exchange.EXIT and isinstance(status, int) and status < 0:
                 outcome = "crashed"
             elif failure.kind == child_exchange.EXIT and status == actor_worker.ORPHANED:
                 outcome = "orphaned"
@@ -587,9 +609,11 @@ class ActorHost:
                                   [{**w, **ended} if w.get("id") == wake["id"] else w for w in wakes])
         except Exception:
             _log.exception("Could not record the end of a wake of %s", name)
-        if outcome in ("crashed", "stopped", "failed", "orphaned"):
+        if outcome in ("crashed", "stopped", "failed", "orphaned", "ended_with_lab"):
+            how = "ended when the lab stopped" if outcome == "ended_with_lab" else \
+                f"ended by {ended['signal_name']}" if ended["signal_name"] else f"ended ({outcome})"
             try:
-                self._settle_turn(name, f"ended by {ended['signal_name']}" if ended["signal_name"] else f"ended ({outcome})")
+                self._settle_turn(name, how)
             except Exception:
                 _log.exception("Could not settle the unfinished turn of %s", name)
         with self.lab._lock:
@@ -652,6 +676,7 @@ class ActorHost:
             held = self._held
             if held is None:
                 return
+            held["lab_stopping"] = True
             held["stop"].set()
             thread = held["thread"]
         thread.join(10)

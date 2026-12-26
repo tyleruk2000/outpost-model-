@@ -12,7 +12,8 @@ settings only. It:
    process that started it (the lab was killed), it ends at once with ``ORPHANED``,
    before it writes anything more (a whole-file write in progress lands or does not);
 4. takes the actor's lock (``actor_state.take_lock``) without waiting; if another process
-   holds it, it reports ``outcome: "locked"`` and touches nothing;
+   holds it, it reports ``outcome: "locked"`` and touches nothing; if the folder cannot be
+   locked at all, it reports ``outcome: "failed"`` with the reason and touches nothing;
 5. runs ``actor_turn.handle_wake`` and writes its report as one JSON object, then exits:
    that exit is the agent going to sleep. Nothing of the agent is kept anywhere but in
    its files.
@@ -76,6 +77,7 @@ def main() -> int:
 
     from modellab.agents import actor_state, actor_turn
     from modellab.agents.ollama_tools import AgentOllama
+    from modellab.errors import LabError
 
     out = sys.stdout.buffer
     out.write(READY)
@@ -84,15 +86,20 @@ def main() -> int:
     request = _request(sys.stdin.buffer)
     watch_parent(request["parent"])
     data_dir, name = Path(request["data_dir"]), request["actor"]
-    lock = actor_state.take_lock(data_dir, name)
-    if lock is None:
-        holder = actor_state.lock_holder(data_dir, name) or {}
-        report = {"version": 1, "turns": [], "measures": None, "outcome": "locked",
-                  "error": {"code": "actor_locked", "message": f"Another process ({holder.get('pid', 'not known')}) still holds this agent.",
-                            "hint": "Wait for it to finish."}}
+    try:
+        lock = actor_state.take_lock(data_dir, name)
+    except LabError as refused:  # the folder cannot be locked: nothing is read or written
+        report = {"version": 1, "turns": [], "measures": None, "outcome": "failed",
+                  "error": {"code": refused.code, "message": refused.message, "hint": refused.hint}}
     else:
-        actor_state.note_holder(lock, {"pid": os.getpid(), "parent": request["parent"]})
-        report = actor_turn.handle_wake(data_dir, name, AgentOllama(), crash_at=request["crash_at"])
+        if lock is None:
+            holder = actor_state.lock_holder(data_dir, name) or {}
+            report = {"version": 1, "turns": [], "measures": None, "outcome": "locked",
+                      "error": {"code": "actor_locked", "message": f"Another process ({holder.get('pid', 'not known')}) still holds this agent.",
+                                "hint": "Wait for it to finish."}}
+        else:
+            actor_state.note_holder(lock, {"pid": os.getpid(), "parent": request["parent"]})
+            report = actor_turn.handle_wake(data_dir, name, AgentOllama(), crash_at=request["crash_at"])
     report.update(ready_cpu_s=round(ready_cpu, 4), pid=os.getpid())
     out.write(json.dumps(report, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
     out.flush()

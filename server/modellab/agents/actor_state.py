@@ -28,6 +28,7 @@ import os
 import re
 from datetime import datetime, timedelta
 
+from modellab.downloads.safefs import UnsafeFile
 from modellab.errors import LabError
 
 from . import store
@@ -212,9 +213,12 @@ def read(data_dir, name: str, file: str):
     """One file, parsed and checked: JSON, or ``board.txt``'s lines. A missing file is its empty value."""
     _check_file(file)
     with actor_folder(data_dir, name) as source:
-        if (source.size(file) or 0) > MAX_BYTES[file]:
-            raise StateDamaged(file)
-        raw = source.read(file)
+        try:
+            if (source.size(file) or 0) > MAX_BYTES[file]:
+                raise StateDamaged(file)
+            raw = source.read(file)
+        except UnsafeFile:  # a link or not a plain file: never followed
+            raise StateDamaged(file) from None
     if raw is None:
         if file == "actor.json":
             raise StateDamaged(file)
@@ -295,11 +299,11 @@ def _mailbox(data_dir, name: str) -> list[dict]:
         for file in source.names():
             if not (file.endswith(".json") and MAILBOX_ID.fullmatch(file[:-5])):
                 continue
-            if (source.size(file) or 0) > MAX_BYTES[MAILBOX]:
-                raise StateDamaged(f"{MAILBOX}/{file}")
             try:
+                if (source.size(file) or 0) > MAX_BYTES[MAILBOX]:
+                    raise StateDamaged(f"{MAILBOX}/{file}")
                 message = json.loads(source.read(file) or b"")
-            except ValueError:
+            except (ValueError, UnsafeFile):
                 raise StateDamaged(f"{MAILBOX}/{file}") from None
             if not isinstance(message, dict) or message.get("id") != file[:-5] or not isinstance(message.get("text"), str):
                 raise StateDamaged(f"{MAILBOX}/{file}")
@@ -388,7 +392,7 @@ def sizes(data_dir, name: str) -> dict[str, int]:
         for file in source.names():
             if file.startswith(".") or file == MAILBOX:
                 continue
-            found = source.size(file)
+            found = _size(source, file)
             if found is not None:
                 out[file] = found
     try:
@@ -399,11 +403,19 @@ def sizes(data_dir, name: str) -> dict[str, int]:
         with source:
             for file in source.names():
                 if not file.startswith("."):
-                    found = source.size(file)
+                    found = _size(source, file)
                     if found is not None:
                         out[f"{MAILBOX}/{file}"] = found
     out["total"] = sum(out.values())
     return out
+
+
+def _size(source, file: str) -> int | None:
+    """A plain file's bytes; None for a link or anything else, which the lab never follows."""
+    try:
+        return source.size(file)
+    except UnsafeFile:
+        return None
 
 
 # ---- the lock: one process writes the wake's files at a time ----
@@ -419,18 +431,37 @@ def sizes(data_dir, name: str) -> dict[str, int]:
 LOCK = ".lock"
 
 
+def lock_refused(error: OSError) -> LabError:
+    """The lock could not be tried at all, so the lab cannot be sure one process writes the
+    agent at a time: it refuses (fails closed) rather than carry on without the lock."""
+    if isinstance(error, UnsafeFile):
+        return LabError("actor_lock_unsupported", "This agent's .lock is a link or not a plain file, so the lab cannot lock the agent.",
+                        "Delete the agent, or remove that file yourself.", 409)
+    return LabError("actor_lock_unsupported",
+                    "The lab could not lock this agent's folder, so it cannot make sure only one process writes it at a time. Nothing was changed.",
+                    "Keep the lab's data folder on this computer's own disk: a network drive, and some external ones, may not support file locks.",
+                    409)
+
+
 def take_lock(data_dir, name: str):
     """Take the actor's lock without waiting: the open lock file (closing it releases the
-    lock), or None while another process holds it."""
+    lock), or None while another process holds it. A folder where the lock cannot be tried
+    is refused with ``lock_refused``."""
     import fcntl
 
     with actor_folder(data_dir, name) as folder:
-        handle = folder.open(LOCK, "ab")
+        try:
+            handle = folder.open(LOCK, "ab")
+        except OSError as error:
+            raise lock_refused(error) from None
     try:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         handle.close()
         return None
+    except OSError as error:
+        handle.close()
+        raise lock_refused(error) from None
     except BaseException:
         handle.close()
         raise
@@ -453,7 +484,10 @@ def lock_holder(data_dir, name: str) -> dict | None:
     with actor_folder(data_dir, name) as folder:
         if folder.lstat(LOCK) is None:
             return None
-        handle = folder.open(LOCK, "r+b")
+        try:
+            handle = folder.open(LOCK, "r+b")
+        except OSError as error:
+            raise lock_refused(error) from None
     with handle:
         try:
             fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -463,5 +497,7 @@ def lock_holder(data_dir, name: str) -> dict | None:
             except ValueError:
                 found = {}
             return found if isinstance(found, dict) else {}
+        except OSError as error:
+            raise lock_refused(error) from None
         fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
         return None
