@@ -72,6 +72,9 @@ DEFAULTS = {"v": 1, "cache": {"on": True, "ttl_seconds": 600}, "limit": {"capaci
 # The first attempt's ends after which the fallback is tried (the design's table).
 FALL_BACK_ON = {"timed_out", "not_answering", "server_error", "injected"}
 CALLER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
+# A routed model's name goes back in the reply's x-gateway-model header, so it is printable
+# ASCII with no space (as Ollama's names are): no character a header cannot carry.
+MODEL_NAME = re.compile(r"[\x21-\x7e]+\Z")
 # The caller names the lab's own page and its experiments use: a program sending to the
 # front door may not take one, so it cannot spend their permits.
 RESERVED_CALLERS = ("page", "experiment", "burst")
@@ -89,7 +92,7 @@ def _settings_error(what: str) -> LabError:
 
 def _model(value, what: str) -> dict:
     if not isinstance(value, dict) or set(value) != {"name", "digest"} or not isinstance(value["name"], str) \
-            or not 1 <= len(value["name"]) <= requests.MAX_MODEL_CHARACTERS \
+            or not 1 <= len(value["name"]) <= requests.MAX_MODEL_CHARACTERS or not MODEL_NAME.fullmatch(value["name"]) \
             or not (value["digest"] is None or (isinstance(value["digest"], str) and len(value["digest"]) <= 128)):
         raise _settings_error(f"{what} must name a model and its digest")
     return {"name": value["name"], "digest": value["digest"]}
@@ -204,7 +207,7 @@ class Gateway:
         self._handling = 0
         self._paused = False
         self._failures: dict[str, str] = {}
-        self.buckets = Buckets(clock)
+        self.buckets = Buckets(clock, reserved=RESERVED_CALLERS)
         self._open()
 
     def _open(self) -> None:
@@ -246,7 +249,7 @@ class Gateway:
                 raise RuntimeError("the gateway is still handling requests")
             self._failures = {}
             if forget_buckets:
-                self.buckets = Buckets(self.clock)
+                self.buckets = Buckets(self.clock, reserved=RESERVED_CALLERS)
             self._open()
 
     def _failed(self, part: str, message: str) -> None:

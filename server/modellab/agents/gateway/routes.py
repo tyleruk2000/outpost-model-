@@ -21,6 +21,10 @@ refuse his page while a computer on the network could still start an agents run.
   program cannot spend the page's or an experiment's permits;
 - an experiment: `experiment`, or `burst` for the burst.
 
+The body must be sent as `content-type: application/json` (415 otherwise), as the Agents
+lab's routes read theirs: a form on another site can post text/plain without the browser
+asking first, so a browser too old to mark such a request could otherwise reach the door.
+
 A program can send the page's header too; then it is treated as the page, which is no
 more than a program on the network could already do with the lab's own API. Each line
 records `from`: "this computer" (a loopback address) or "network" (any other), as the
@@ -58,6 +62,9 @@ def _experiments(request: Request) -> experiments.Experiments:
 
 
 def _not_during_experiment(request: Request, what: str) -> None:
+    if _gateway(request).is_paused():
+        raise LabError("gateway_paused", f"The gateway's records are being deleted, so {what} now.",
+                       "Try again in a few seconds.", 409)
     if _experiments(request).running() is not None:
         raise LabError("gateway_experiment_busy", f"A gateway experiment is running, so {what} now.",
                        "Wait for it to finish or stop it, then try again.", 409)
@@ -89,7 +96,13 @@ async def chat(request: Request):
     caller = "page" if page else request.headers.get(CALLER_HEADER, "anonymous")
     refused, cache_mode = None, None
     header = request.headers.get(CACHE_HEADER)
-    if header is not None:
+    media = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    if media != "application/json":
+        # As every other model-calling route reads its body as JSON only: a form on another
+        # site can post text/plain without asking the browser first, JSON cannot.
+        refused = LabError("gateway_content_type", "The gateway takes a JSON body only.",
+                           "Send the header content-type: application/json.", 415)
+    elif header is not None:
         if header.strip().lower() == "skip":
             cache_mode = "skip"
         else:

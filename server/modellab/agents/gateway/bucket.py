@@ -11,7 +11,9 @@ Buckets are kept in memory only: a lab restart starts every caller's bucket full
 At most ``MAX_CALLERS`` buckets are kept, so a script cannot grow memory by inventing
 caller names. A new name when that many are kept first forgets the buckets that are full
 again (a full bucket is the same as a new one, so nothing is lost); if none is full the
-new caller is refused.
+new caller is refused. The ``reserved`` names (the lab's own page and its experiments,
+which no program may send as) are kept outside that bound, so a program inventing names
+cannot leave the page or an experiment without a bucket; there are only ever three of them.
 """
 
 import math
@@ -33,8 +35,8 @@ class Taken:
 
 
 class Buckets:
-    def __init__(self, clock, max_callers: int = MAX_CALLERS):
-        self.clock, self.max_callers = clock, max_callers
+    def __init__(self, clock, max_callers: int = MAX_CALLERS, reserved: tuple[str, ...] = ()):
+        self.clock, self.max_callers, self.reserved = clock, max_callers, frozenset(reserved)
         self._lock = threading.Lock()
         self._kept: dict[str, list[float]] = {}  # caller -> [level, at]
 
@@ -47,13 +49,14 @@ class Buckets:
         with self._lock:
             now = self.clock()
             state = self._kept.get(caller)
-            if state is None:
-                if len(self._kept) >= self.max_callers:
-                    for name in [n for n, s in self._kept.items()
-                                 if self._level(s, now, capacity, refill_seconds) >= capacity - EPSILON]:
+            if state is None and caller not in self.reserved:
+                if self._others() >= self.max_callers:
+                    for name in [n for n, s in self._kept.items() if n not in self.reserved
+                                 and self._level(s, now, capacity, refill_seconds) >= capacity - EPSILON]:
                         del self._kept[name]
-                if len(self._kept) >= self.max_callers:
+                if self._others() >= self.max_callers:
                     return Taken(False, 0.0, 0.0, None, "callers")
+            if state is None:
                 state = self._kept[caller] = [float(capacity), now]
             before = self._level(state, now, capacity, refill_seconds)
             if before >= 1 - EPSILON:
@@ -62,6 +65,9 @@ class Buckets:
                 return Taken(True, before, after, None)
             state[0], state[1] = before, now
             return Taken(False, before, before, max(1, math.ceil((1 - before) * refill_seconds - EPSILON)), "empty")
+
+    def _others(self) -> int:
+        return sum(1 for name in self._kept if name not in self.reserved)
 
     def forget(self, caller: str) -> None:
         """Start ``caller``'s bucket full again (the burst experiment does, so each burst

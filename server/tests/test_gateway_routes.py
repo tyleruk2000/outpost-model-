@@ -234,6 +234,63 @@ def test_who_the_caller_is_for_the_page_a_program_and_another_computer(gw):
     assert bad.status_code == 422 and error(bad)["code"] == "gateway_caller"
 
 
+def test_sixteen_drained_program_callers_leave_the_page_and_the_burst_their_buckets(gw):
+    # A program that invents a name per request fills every kept bucket; the page's and the
+    # experiments' own buckets are outside that bound, so neither is refused for "callers".
+    lab, _ = gw
+    routed(lab, limit={"capacity": 1, "refill_seconds": 60})
+    for n in range(16):
+        assert send(lab, caller=f"rotating-{n}", cache="skip").status_code == 200
+    assert error(send(lab, caller="rotating-16"))["code"] == "gateway_callers"
+    assert send(lab, page=True).status_code == 200
+    burst = start(lab, kind="burst", size=4)
+    assert (burst["summary"]["admitted"], burst["summary"]["limited"]) == (1, 3)
+    assert {r["error"] for r in burst["summary"]["rows"]} == {None, "gateway_limited"}
+
+
+def test_the_front_door_takes_json_only_so_a_form_on_another_site_cannot_post_to_it(gw):
+    # A cross-site form can send text/plain without asking the browser first; a browser too
+    # old to mark the request (no Origin, no Sec-Fetch-Site) would let it through the host
+    # checks. JSON needs a preflight, which carries the other site's Origin and is refused,
+    # as for every other model-calling route (their bodies are read as JSON only).
+    lab, fake = gw
+    routed(lab)
+    form = '{"model":"qwen3:1.7b","messages":[{"role":"user","content":"x' + "=" + '"}]}'
+    for content_type in ("text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x", None):
+        headers = {"x-gateway-caller": "c"} | ({"content-type": content_type} if content_type else {})
+        refused = lab.client.post("/api/gateway/chat", content=form.encode(), headers=headers)
+        assert refused.status_code == 415 and error(refused)["code"] == "gateway_content_type", content_type
+        assert refused.headers["x-gateway-attempts"] == "0"
+    assert fake.seen == []
+    line = lab.client.get(f"/api/gateway/requests/{refused.headers['x-gateway-request']}").json()["request"]
+    assert (line["outcome"], line["bucket"]) == ("refused_request", None)
+    ok = lab.client.post("/api/gateway/chat", content=json.dumps(body()).encode(),
+                         headers={"x-gateway-caller": "c", "content-type": "Application/JSON; charset=utf-8"})
+    assert ok.status_code == 200
+
+
+@pytest.mark.parametrize("name", ["qwen3\n:1.7b", "qwen3\r\nx-evil: 1", "模型", "qwen3 1.7b", ""])
+def test_a_model_name_that_cannot_go_in_a_reply_header_is_refused_in_the_settings(gw, name):
+    lab, _ = gw
+    value = settings()
+    value["route"]["first"]["name"] = name
+    refused = lab.client.put("/api/gateway/settings", json=value)
+    assert refused.status_code == 422 and error(refused)["code"] == "gateway_settings"
+
+
+def test_the_cache_and_settings_cannot_change_while_the_records_are_being_deleted(gw):
+    lab, _ = gw
+    routed(lab)
+    send(lab, caller="c")
+    key = lab.client.get("/api/gateway/cache").json()["entries"][0]["key"]
+    with lab.app.state.gateway.paused():
+        for response in (lab.client.delete("/api/gateway/cache"), lab.client.delete(f"/api/gateway/cache/{key}"),
+                         lab.client.put("/api/gateway/settings", json=settings(fallback=False))):
+            assert response.status_code == 409 and error(response)["code"] == "gateway_paused"
+    assert [e["key"] for e in lab.client.get("/api/gateway/cache").json()["entries"]] == [key]
+    assert lab.client.get("/api/gateway").json()["settings"] == settings()
+
+
 def test_the_cache_header_skip_and_any_other_value(gw):
     lab, fake = gw
     routed(lab)
@@ -473,7 +530,10 @@ def test_the_time_limit_experiment_and_its_probe(gw):
     summary = record["summary"]
     assert [s["role"] for s in record["steps"]] == ["long", "probe"]
     assert [b["options"]["num_predict"] for b in fake.seen] == [512, 1] and all(b["model"] == FIRST["name"] for b in fake.seen)
-    assert summary["timed_out"] and summary["ended"] == "timed_out" and summary["limit_s"] == 3
+    # The attempt gets what is left of the 3 s overall limit after the check, rounded to the
+    # millisecond: 3.0 on a quiet machine, 2.999 or less once the check took over half a
+    # millisecond (seen in a loaded run of the targeted suites, 26 December).
+    assert summary["timed_out"] and summary["ended"] == "timed_out" and 2.5 < summary["limit_s"] <= 3
     assert summary["rows"][0]["status"] == 504 and len(summary["rows"][0]["attempts"]) == 1  # no fallback
     assert summary["probe_total_duration"] == 1_790_000_000
 
@@ -712,16 +772,16 @@ def _routed_app(data, **kwargs):
 def test_with_a_token_required_another_computer_needs_it_as_for_an_agents_run(network):
     app, fake = _routed_app(network)
     with TestClient(app, base_url="http://lab.test", client=("192.0.2.15", 32001)) as remote:
-        door = remote.post("/api/gateway/chat", content=json.dumps(body()), headers={"x-gateway-caller": "c"})
+        door = remote.post("/api/gateway/chat", content=json.dumps(body()), headers={"content-type": "application/json", "x-gateway-caller": "c"})
         run = remote.post("/api/agents/runs", json={})
         assert door.status_code == run.status_code == 401 and error(door)["code"] == "access_required"
         token = (network / "access-token").read_text().strip()
         signed = remote.post("/api/gateway/chat", content=json.dumps(body()),
-                             headers={"x-gateway-caller": "c", "Authorization": f"Bearer {token}"})
+                             headers={"content-type": "application/json", "x-gateway-caller": "c", "Authorization": f"Bearer {token}"})
         assert signed.status_code == 200
     with TestClient(app, base_url="http://lab.test", client=("127.0.0.1", 32001)) as local:
         assert local.post("/api/gateway/chat", content=json.dumps(body(think=True)),
-                          headers={"x-gateway-caller": "c"}).status_code == 200
+                          headers={"content-type": "application/json", "x-gateway-caller": "c"}).status_code == 200
     assert len(fake.seen) == 2
 
 
@@ -729,14 +789,14 @@ def test_with_no_token_another_computer_reaches_it_as_it_reaches_an_agents_run(n
     monkeypatch.setenv("MODELLAB_REQUIRE_ACCESS_TOKEN", "0")
     app, fake = _routed_app(network)
     with TestClient(app, base_url="http://lab.test", client=("192.0.2.15", 32001)) as remote:
-        door = remote.post("/api/gateway/chat", content=json.dumps(body()), headers={"x-gateway-caller": "c"})
+        door = remote.post("/api/gateway/chat", content=json.dumps(body()), headers={"content-type": "application/json", "x-gateway-caller": "c"})
         assert door.status_code == 200
         line = remote.get(f"/api/gateway/requests/{door.headers['x-gateway-request']}").json()["request"]
         assert line["from"] == "network"
         assert remote.post("/api/agents/runs", json={}).status_code == 422  # reached, then refused for its body
         # A page on another site cannot send to it, by Origin or by the browser's own marking.
         for headers in ({"Origin": "http://evil.test"}, {"Sec-Fetch-Site": "cross-site"}, {"Host": "evil.test"}):
-            refused = remote.post("/api/gateway/chat", content=json.dumps(body()), headers={"x-gateway-caller": "c", **headers})
+            refused = remote.post("/api/gateway/chat", content=json.dumps(body()), headers={"content-type": "application/json", "x-gateway-caller": "c", **headers})
             assert refused.status_code in (400, 403), headers
     assert len(fake.seen) == 1
 
@@ -750,6 +810,6 @@ def test_stopping_the_lab_writes_the_caches_hit_counts(tmp_path, monkeypatch):
     app, _ = _routed_app(data, allowed_hosts=("testserver",))
     with TestClient(app) as client:
         for _ in range(2):
-            client.post("/api/gateway/chat", content=json.dumps(body()), headers={"x-gateway-caller": "c"})
+            client.post("/api/gateway/chat", content=json.dumps(body()), headers={"content-type": "application/json", "x-gateway-caller": "c"})
     index = json.loads((data / "agents/gateway/cache/index.json").read_text())
     assert index["entries"][0]["hits"] == 1

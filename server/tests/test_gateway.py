@@ -257,6 +257,15 @@ def test_callers_have_their_own_buckets_and_a_seventeenth_is_refused_while_none_
     assert set(buckets.levels(3, 10)) == {"c16"}
 
 
+def test_reserved_callers_are_kept_outside_the_bound_and_never_count_towards_it():
+    buckets = Buckets(Clock(0.0), reserved=("page", "burst"))
+    for n in range(16):
+        assert buckets.take(f"c{n}", 3, 10).allowed
+    assert buckets.take("page", 3, 10).allowed and buckets.take("burst", 3, 10).allowed
+    assert buckets.take("c16", 3, 10).reason == "callers"
+    assert len(buckets.levels(3, 10)) == 18
+
+
 def test_a_lower_capacity_caps_a_fuller_bucket():
     clock = Clock(0.0)
     buckets = Buckets(clock)

@@ -237,7 +237,8 @@ def test_the_front_door_ends_a_silent_daemon_at_its_attempt_limit_with_the_gatew
     daemon("silent")
     _route(lab, attempt_seconds=2, overall_seconds=5)
     started = time.monotonic()
-    answer = lab.client.post("/api/gateway/chat", content=body(1), headers={"x-gateway-caller": "my-script"})
+    answer = lab.client.post("/api/gateway/chat", content=body(1),
+                             headers={"content-type": "application/json", "x-gateway-caller": "my-script"})
     elapsed = time.monotonic() - started
     assert answer.status_code == 504 and answer.json()["error"]["code"] == "gateway_timed_out"
     assert 2 - 0.05 <= elapsed <= 2 + SLACK, elapsed
