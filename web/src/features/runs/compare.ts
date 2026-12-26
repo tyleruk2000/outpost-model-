@@ -9,7 +9,7 @@ import type { MeasuredCheck, RunConfig, RunInfo, RunLossEval, RunLosses, Trained
 import type { ChartSeries } from "../../components/LineChart";
 import { shown } from "../fleet";
 import { shortId } from "../../api/runQueries";
-import { shortId as shortIdOf } from "../../components/recordNames";
+import { type RecordNames, runLabel, runName, shortId as shortIdOf } from "../../components/recordNames";
 
 // ---------------------------------------------------------------- settings
 
@@ -95,9 +95,16 @@ export function nearestEval(evals: RunLossEval[], step: number): RunLossEval | u
   return best;
 }
 
-/** How a run is named on a comparison: its short id, with its part in an experiment. */
-export function runLabel(run: RunInfo): string {
-  return run.experiment ? `${shortId(run.id)} (${run.experiment.role})` : shortId(run.id);
+/**
+ * How the runs are named side by side, with `recordNames.runLabel`. Runs compared together
+ * often share a dataset and tokeniser; then every column and legend entry would repeat the
+ * same words before the short id that tells them apart, so each is named by its id (and its
+ * part in an experiment) alone and the name they share is given once (`shared`).
+ */
+export function compareLabels(runs: RunInfo[], names: RecordNames): { shared: string | null; labels: string[] } {
+  const first = runs.length > 1 && runs[0] ? runName(runs[0], names) : null;
+  const shared = first !== null && runs.every((run) => runName(run, names) === first) ? first : null;
+  return { shared, labels: runs.map((run) => runLabel(run, names, { idOnly: shared !== null })) };
 }
 
 // ---------------------------------------------------------------- what the runs trained on
