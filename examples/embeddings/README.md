@@ -230,6 +230,23 @@ export MODELLAB_THREADS=1
   --authored-selection "$authored_selection"
 ```
 
+The staged app's `stage-receipt.json` is pinned twice, as `_STAGE_SHA` in
+`stage_development.py` and as `OUTPOST_STAGE_SHA` in
+`runtime/embeddings/hybrid-eval.mjs`, which checks the receipt and every file
+it lists before each hybrid run. It lists the path, size and SHA-256 of each
+file, and the target of each link, in the pinned Outpost sources and in every
+installed package the server's dependencies reach in the checkout's
+`node_modules/.pnpm`. It pins what is installed, not the lockfile: two
+installs from the same `pnpm-lock.yaml` match only if their installed files
+match. It leaves out pnpm's `node_modules/.bin` shell scripts, which name the
+folder the packages were installed in and which the rerun never runs; the
+staging command does not copy them. It records no file times or permissions.
+On 26 December 2026 staging from the owner's install, and from a fresh
+offline install of the same lockfile in another folder (`pnpm install
+--offline --frozen-lockfile --ignore-scripts`), gave the same receipt,
+`29c31c1e…`. A stage made before that day still holds those scripts in its
+receipt and is refused; stage it again.
+
 Write `comparison.json` in your measurement folder. Its fields are explicit
 local paths. Replace each angle-bracket value with the corresponding
 absolute path. The stage commands above produce the first two paths.

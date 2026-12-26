@@ -626,7 +626,12 @@ review (records in the ledger):
   so. `MODELLAB_TEST_REAL_CONFINED_RERUN=1` with `MODELLAB_DEVELOPMENT_EVAL_CONFIG` runs
   that check again. The 2 December pins of the comparison (the Outpost stage receipt, the
   passing q8 worker report, the tuned model's ID and lineage) were moved to that Mac's
-  files of 21 December the same day. The recorded example bundled with the lab
+  files of 21 December the same day. Later that day the stage receipt stopped listing
+  pnpm's `node_modules/.bin` shell scripts (`lab-hy8`): they name the folder the
+  packages were installed in, which is why reinstalling them on 21 December broke the
+  pin, and the rerun never runs them. The receipt pins the installed files, not the
+  lockfile; it is now `29c31c1e…`, the same from two installs in different folders, and
+  a stage made before it must be made again. The recorded example bundled with the lab
   (`development-example.json`) is still the 2 December measurement: it names the earlier
   q8 candidate (`minilm-onnx-4f387c37…`) and scratch run (`b40d42a02317`), and its ranks
   and metrics are the same as the 26 December rerun's. The container image's missing
