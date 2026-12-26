@@ -478,74 +478,84 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     # Read the code excerpts now, so a broken region fails here, not on a request.
     excerpts.all_excerpts()
 
-    # Every router is registered here.
-    app.include_router(system_router)
-    if app.state.fleet is not None:
-        peer_mount.include_peer_routes(app)
-    app.include_router(ngram_routes.router)
-    app.include_router(classic_routes.router)
-    app.include_router(model_tree_routes.router)
-    app.include_router(hub_lesson_routes.router)
-    app.include_router(embeddings_routes.router)
-    app.include_router(development_routes.router)
-    app.include_router(minilm_routes.router)
-    app.include_router(onnx_routes.router)
-    app.include_router(scratch_routes.router)
-    app.include_router(knowledge_routes.router)
-    app.include_router(thinking_routes.router)
-    app.include_router(learn_lookup_routes.router)
-    app.include_router(courses_routes.router)
-    app.include_router(courses_agents.router)
-    app.include_router(tiny_router)
-    app.include_router(events.router)
-    app.include_router(datasets_routes.router)
-    app.include_router(export_routes.router)
-    app.include_router(tokenisers_routes.router)
-    app.include_router(kinds_routes.router)
-    app.include_router(runs_routes.router)
-    app.include_router(gpt2_routes.router)
-    app.include_router(gpt2_run_routes.router)
-    from modellab.fine_tuning import (qwen_evaluation_routes, qwen_export_routes, qwen_prepare_routes, qwen_routes,
-                                      qwen_train_routes)
-    app.include_router(qwen_routes.router)
-    app.include_router(qwen_prepare_routes.router)
-    app.include_router(qwen_train_routes.router)
-    app.include_router(qwen_export_routes.router)
-    app.include_router(qwen_evaluation_routes.router)
-    app.include_router(native_fine_tuning_router)
-    app.include_router(chat_assets_routes.router)
-    app.include_router(chat_run_routes.router)
-    app.include_router(chat_export_routes.router)
-    app.include_router(inspect_routes.router)
-    app.include_router(model_state_routes.router)
-    app.include_router(model_target_routes.router)
-    app.include_router(model_tensor_routes.router)
-    app.include_router(model_debugger_routes.router)
-    app.include_router(model_projections_routes.router)
-    app.include_router(model_prompt_routes.router)
-    app.include_router(model_token_frequency_routes.router)
-    app.include_router(chat_routes.router)
-    app.include_router(source_routes.router)
-    app.include_router(snippets_routes.router)
-    app.include_router(limits_routes.router)
-    app.include_router(settings.router)
-    app.include_router(reset_data.router)
-    app.include_router(deletion.router)
-    app.include_router(fleet_controller_routes.router)
-    app.include_router(fleet_compare.router)
-    app.include_router(storage_routes.router)
-    app.include_router(retention_preview_routes.router)
-    app.include_router(locations.router)
-    app.include_router(downloads_hub_routes.router)  # before the routes with a download id
-    app.include_router(downloads_routes.router)
-    app.include_router(tasks.router)
-    app.include_router(recorder_routes.router)
-    app.include_router(outpost_chat_routes.router)
-    app.include_router(agents_routes.router)
-    app.include_router(coding_runner_router)
-    # The OpenAI-compatible API, before the web app, so no /v1 path is ever given its page.
-    app.include_router(openai_routes.router)
-    # Last, so every API route above is matched first.
-    add_web_app(app, Path(web_dist))
+    _include_routers(app, Path(web_dist))
 
     return app
+
+
+def _include_routers(app: FastAPI, web_dist: Path) -> None:
+    """Register every router, in the order a request is matched against them: the lab's
+    own system route, a machine's fleet routes, each feature's, and the web app last."""
+    from modellab.fine_tuning import (qwen_evaluation_routes, qwen_export_routes, qwen_prepare_routes, qwen_routes,
+                                      qwen_train_routes)
+
+    app.include_router(system_router)
+    if app.state.fleet is not None:
+        from modellab.fleet import peer_mount
+        peer_mount.include_peer_routes(app)
+    for router in (
+        ngram_routes.router,
+        classic_routes.router,
+        model_tree_routes.router,
+        hub_lesson_routes.router,
+        embeddings_routes.router,
+        development_routes.router,
+        minilm_routes.router,
+        onnx_routes.router,
+        scratch_routes.router,
+        knowledge_routes.router,
+        thinking_routes.router,
+        learn_lookup_routes.router,
+        courses_routes.router,
+        courses_agents.router,
+        tiny_router,
+        events.router,
+        datasets_routes.router,
+        export_routes.router,
+        tokenisers_routes.router,
+        kinds_routes.router,
+        runs_routes.router,
+        gpt2_routes.router,
+        gpt2_run_routes.router,
+        qwen_routes.router,
+        qwen_prepare_routes.router,
+        qwen_train_routes.router,
+        qwen_export_routes.router,
+        qwen_evaluation_routes.router,
+        native_fine_tuning_router,
+        chat_assets_routes.router,
+        chat_run_routes.router,
+        chat_export_routes.router,
+        inspect_routes.router,
+        model_state_routes.router,
+        model_target_routes.router,
+        model_tensor_routes.router,
+        model_debugger_routes.router,
+        model_projections_routes.router,
+        model_prompt_routes.router,
+        model_token_frequency_routes.router,
+        chat_routes.router,
+        source_routes.router,
+        snippets_routes.router,
+        limits_routes.router,
+        settings.router,
+        reset_data.router,
+        deletion.router,
+        fleet_controller_routes.router,
+        fleet_compare.router,
+        storage_routes.router,
+        retention_preview_routes.router,
+        locations.router,
+        downloads_hub_routes.router,  # before the routes with a download id
+        downloads_routes.router,
+        tasks.router,
+        recorder_routes.router,
+        outpost_chat_routes.router,
+        agents_routes.router,
+        coding_runner_router,
+        # The OpenAI-compatible API, before the web app, so no /v1 path is ever given its page.
+        openai_routes.router,
+    ):
+        app.include_router(router)
+    # Last, so every API route above is matched first.
+    add_web_app(app, web_dist)
