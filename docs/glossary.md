@@ -712,10 +712,6 @@ The lab's name for a [checkpoint](#checkpoint) when it is set beside a snapshot:
 saved file that holds everything needed to carry training on. See
 [Saved-file limits](saved-file-limits.md).
 
-### GB-second (GB-s)
-
-A unit for memory held over time: one gigabyte for one second. Cloudflare's Durable Objects pricing page bills duration in it, counting the 128 MB an object is allocated rather than the memory it uses, and its own examples work it out as seconds × 128 MB / 1 GB (so 0.128 GB a second). The Agents lab works out the same figure from its wakes' seconds awake; it is not a bill. See [Agents that sleep](concepts/agents-that-sleep.md).
-
 ### Gated dataset (gated)
 
 A dataset on the Hugging Face Hub whose owners ask each person to accept their terms
@@ -731,6 +727,10 @@ request by hand. SAM 3 (`facebook/sam3`) is gated by hand and needs a newer vers
 transformers than the lab has, so the lesson Use a model from the Hub explains its code
 without running it and runs CLIPSeg, which is not gated. The lab handles no Hub access
 token.
+
+### GB-second (GB-s)
+
+A unit for memory held over time: one gigabyte for one second. Cloudflare's Durable Objects pricing page bills duration in it, counting the 128 MB an object is allocated rather than the memory it uses, and its own examples work it out as seconds × 128 MB / 1 GB (so 0.128 GB a second). The Agents lab works out the same figure from its wakes' seconds awake; it is not a bill. See [Agents that sleep](concepts/agents-that-sleep.md).
 
 ### GELU
 
@@ -878,10 +878,6 @@ A setting chosen before a training run. Width sets part of the model's size. Lea
 
 Said of work that waits on reading or writing storage, or a network, more than on calculation. A training run is I/O-bound when preparing its batches takes longer than computing with them; a faster processor then barely helps. The lab measures the time spent preparing batches when phase timing is on. See [storage and training time](storage-and-timing.md).
 
-### Isolate (V8 isolate)
-
-A separate instance of a JavaScript engine's runtime, with its own memory, inside one operating-system process. Cloudflare's Workers limits and Durable Objects pricing pages describe Workers and Durable Objects running in isolates. The Agents lab's wakes are Python processes, which start differently; the lab did not measure an isolate.
-
 ### Image (container image)
 
 The packaged application files used to start a container, including its dependencies. An image is separate from the lab's datasets and trained model weights stored in its data volume. See [Docker](docker.md).
@@ -930,6 +926,10 @@ does not: it gives one grid of scores for each phrase.
 ### Instruction tuning
 
 Further training on examples that pair a request with a desired response, so a model practises following that kind of instruction. Plain next-token training on documents is a different data setup. The standalone LoRA example trains on local text and does not itself provide an instruction dataset. See [standard tools](standard-tools.md).
+
+### Isolate (V8 isolate)
+
+A separate instance of a JavaScript engine's runtime, with its own memory, inside one operating-system process. Cloudflare's Workers limits and Durable Objects pricing pages describe Workers and Durable Objects running in isolates. The Agents lab's wakes are Python processes, which start differently; the lab did not measure an isolate.
 
 ### JSON lines (JSONL)
 
