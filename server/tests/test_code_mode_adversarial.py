@@ -353,7 +353,9 @@ def test_a_character_format_out_of_range_is_a_program_error_naming_the_spec():
 
 # The cheapest ways found to hold memory per item counted: copies of a 1,000-key dict,
 # its .items() pairs and enumerate's pairs, kept in lists. Measured with tracemalloc;
-# macOS enforces no memory limit on the child, so the count is what bounds it there.
+# macOS enforces no memory limit on the child, so the count is what bounds it there. In a
+# real child on the Mac (26 December 2026, after def was added) the hungriest of these, also
+# held in the scopes of 20 calls under way, peaked at 83 MiB resident (ru_maxrss).
 
 
 @pytest.mark.parametrize("source", [
