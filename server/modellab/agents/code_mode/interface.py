@@ -9,6 +9,7 @@ here, so it is never offered.
 
 import json
 import keyword
+import unicodedata
 from collections.abc import Mapping, Sequence
 
 from modellab.agents.code_mode.interpreter import BUILTINS
@@ -72,17 +73,34 @@ def _shape(schema: object, depth: int = 0) -> str:
     return _type(schema)
 
 
-def _docstring(text: str) -> str:
-    # The text stays as it is except where it would end the docstring early.
-    return text.replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
+def _docstring(text: str, indent: str) -> str:
+    """The text as part of a docstring: it cannot end the docstring early or start a line of its own.
+
+    A server's text is the model's to read, so it stays as it is except that backslashes and
+    triple quotes are escaped, every kind of line break becomes a new line indented as the
+    docstring is (so nothing it says can look like another `def`), and any other control
+    character is written as an escape.
+    """
+    text = text.replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
+    lines = ["".join(c if c == "\t" or not unicodedata.category(c).startswith("C") or c.isprintable()
+                     else f"\\x{ord(c):02x}" if ord(c) < 256 else f"\\u{ord(c):04x}" for c in line)
+             for line in text.splitlines()]
+    return ("\n" + indent).join(lines)
 
 
 def binding_result(tool: Mapping, structured: object) -> object:
-    """What the program's call returns: a list tool's one array, otherwise the structured content itself."""
+    """What the program's call returns: a list tool's one array, otherwise the structured content itself.
+
+    A list tool (an output schema with one array property) is written `-> list` in the
+    interface, so its result must be exactly that one array; anything else raises
+    ValueError, which the host sends to the program as the tool's error.
+    """
     wrapped = _list_property(tool)
-    if wrapped is not None and isinstance(structured, Mapping) and set(structured) == {wrapped}:
+    if wrapped is None:
+        return structured
+    if isinstance(structured, Mapping) and set(structured) == {wrapped} and type(structured[wrapped]) is list:
         return structured[wrapped]
-    return structured
+    raise ValueError(f"the result is not the one list {wrapped!r} that the tool's output schema promises")
 
 
 def typed_interface(tools: Sequence[Mapping]) -> str:
@@ -102,14 +120,15 @@ def typed_interface(tools: Sequence[Mapping]) -> str:
             returns, shape = "list", _shape(_properties(output)[wrapped])
         else:
             returns, shape = ("dict", _shape(output)) if isinstance(output, Mapping) else ("dict", None)
-        lines = [f"def {name}({signature}) -> {returns}:", '    """' + _docstring(str(tool.get("description", "")))]
+        description = _docstring(str(tool.get("description", "")), "    ")
+        lines = [f"def {name}({signature}) -> {returns}:", '    """' + description]
         if names[name]:
             lines += ["", "    Arguments:"]
             for p in names[name]:
                 described = properties[p].get("description") if isinstance(properties[p], Mapping) else None
-                lines.append(f"        {p}: " + _docstring(str(described or _type(properties[p]))))
+                lines.append(f"        {p}: " + _docstring(str(described or _type(properties[p])), " " * 12))
         if shape:
-            lines += ["", "    Returns:", f"        {_docstring(shape)}"]
+            lines += ["", "    Returns:", f"        {_docstring(shape, ' ' * 8)}"]
         lines += ['    """', "    ..."]
         blocks.append("\n".join(lines))
     return "\n\n\n".join(blocks) + "\n"
