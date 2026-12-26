@@ -5,7 +5,7 @@
  * with the fields a test needs changed.
  */
 import status from "./fixtures/status.json";
-import type { HubLessonStatus } from "../../api/hubLessonTypes";
+import type { HubLessonStatus } from "../../api/types/hubLesson";
 
 export function lessonStatus(overrides: Partial<HubLessonStatus> = {}): HubLessonStatus {
   return { ...(status as unknown as HubLessonStatus), ...overrides };

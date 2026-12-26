@@ -157,7 +157,7 @@ class CausalSelfAttention(nn.Module):
 by name, so two regions can overlap. Every name needs a title in `TITLES` in
 `server/modellab/source/excerpts.py`, and every name in `TITLES` must have a region; the
 server checks both when it starts. The web app's `ExcerptName` type
-(`web/src/api/types.ts`) lists the same names. A line inside a region may end with a step
+(`web/src/api/types/sources.ts`) lists the same names. A line inside a region may end with a step
 marker, `# (B, T, C) [step: add_emb]`, naming the Walkthrough step that line performs
 (several ids are separated by commas); the excerpt served to the app leaves the marker
 out, and a test checks that every step of the trace has exactly one marked line. When

@@ -13,7 +13,7 @@ import { deadlineNote, runExpectations } from "./measured";
 import { HubLesson } from "./HubLesson";
 import { GRID, statisticsAt } from "./maskMaths";
 import { lessonStatus } from "./statusFixture";
-import type { HubLessonStatus, RunResult, RunSummary } from "../../api/hubLessonTypes";
+import type { HubLessonStatus, RunResult, RunSummary } from "../../api/types/hubLesson";
 
 const SYSTEM = { operating_system: "Darwin", container: false };
 

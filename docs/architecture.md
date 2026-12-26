@@ -1043,7 +1043,9 @@ The rules for adding an entry are in `web/src/content/controls/README.md`; the
 
 `web/src` has four shared layers and the features that use them:
 
-- `api/`: the client, the live events, the API's types (`types.ts`) and the queries more than one screen needs:
+- `api/`: the client, the live events, the API's types (`types/`, one file per area,
+  such as `types/runs.ts`, all re-exported by `types/index.ts`, so code imports them
+  from `api/types`) and the queries more than one screen needs:
   `queries.ts`, `runQueries.ts`, `datasetQueries.ts`, `tokeniserQueries.ts`,
   `trainQueries.ts` and `locationQueries.ts`, and the access session store
   (`accessSession.ts`).

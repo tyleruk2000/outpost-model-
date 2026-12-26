@@ -18,7 +18,7 @@ import { CardMap } from "./CardMap";
 import { modelSize } from "./format";
 import { CodeText, LineExplainer, type MeasuredTensor, Prose } from "./LineExplainer";
 import { classesNote } from "./measured";
-import { SAM3, type HubLessonStatus } from "../../api/hubLessonTypes";
+import { SAM3, type HubLessonStatus } from "../../api/types/hubLesson";
 
 /** The transformers version every lab environment pins (examples/hub_models/pyproject.toml). */
 const LAB_TRANSFORMERS = "4.57.6";

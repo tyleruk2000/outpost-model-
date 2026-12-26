@@ -8,7 +8,7 @@
  */
 import { useId } from "react";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
-import type { CardHeading } from "../../api/hubLessonTypes";
+import type { CardHeading } from "../../api/types/hubLesson";
 import { recordedDate } from "./format";
 
 /** The one block this page explains. */

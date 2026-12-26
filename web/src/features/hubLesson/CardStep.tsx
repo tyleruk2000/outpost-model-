@@ -16,7 +16,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { modelSize, recordedDate, shortRevision } from "./format";
 import { weightsNote } from "./measured";
 import { useCheckHub, useLessonTransfer, useModelCard, useStartDownload } from "./queries";
-import { CLIPSEG, SAM3, type FilesState, type HubCheck, type HubLessonStatus, type ModelFacts } from "../../api/hubLessonTypes";
+import { CLIPSEG, SAM3, type FilesState, type HubCheck, type HubLessonStatus, type ModelFacts } from "../../api/types/hubLesson";
 
 function gatedText(gated: ModelFacts["gated"]): string {
   if (gated === "manual") return "Yes: its owners approve each person’s request by hand";
