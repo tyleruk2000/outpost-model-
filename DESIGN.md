@@ -213,9 +213,8 @@ selected row), never a second set of padding and dividers. Four tables are not d
 tables and keep their own look: the Microscope's causal access matrix
 (`.targets-table`), Explore's switch-off grid of buttons (`.switch-grid`), Markdown
 tables in a guide (`.guide-markdown table`) and the Tiny laboratory's calculation grids
-(`.tiny-lab table`). A few tables have no class yet and show the browser's own table
-(Embeddings' development evaluation, the checkpoint lesson's contribution table, the
-n-gram counts and the Timeline's chances); they are still to move to `.data-table`. The
+(`.tiny-lab table`). Every other table is a `.data-table`, and none shows the browser's
+own table (`web/src/app/tables.test.ts`). The
 shared column headings stay on one line, so a data table in fixed columns that are
 narrow on a phone lets them wrap (`white-space: normal`, as the tokeniser lesson's byte
 table does). A chosen, open or current row (`aria-selected`, `aria-current` or
