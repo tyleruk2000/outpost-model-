@@ -250,6 +250,31 @@ describe("Tokenisers list", () => {
     expect(alert).toHaveTextContent("Choose a size in that range.");
   });
 
+  it("says plainly when the only dataset's source cannot be reached, without promising it later", async () => {
+    const offline = { ...dataset, status: "ready" as const, source_availability: { connected: false } };
+    fakeFetch({ ...excerpts, "/api/tokenisers": { body: [] }, "/api/datasets": { body: [offline] } });
+    renderAt(`/tokenisers?dataset=${dataset.id}`);
+    const form = await screen.findByRole("region", { name: "New tokeniser" });
+    expect(await within(form).findByText("Sample cannot be used to make a tokeniser now: its source cannot be reached.")).toBeVisible();
+    expect(within(form).getByText("No dataset can be used to make a tokeniser now.")).toBeVisible();
+    expect(form).not.toHaveTextContent(/ready to tokenise yet|not ready/);
+    expect(within(form).getByRole("link", { name: "Sample (Source unavailable)" })).toHaveAttribute("href", `/datasets/${dataset.id}`);
+    expect(form).toHaveTextContent("Reconnect the original source drive or folder to use its dataset again.");
+    expect(within(form).queryByRole("combobox", { name: "Dataset" })).toBeNull();
+    expect(within(form).getByRole("button", { name: "Make tokeniser" })).toBeDisabled();
+  });
+
+  it("names the asked-for dataset that cannot be used when the form chooses another", async () => {
+    const offline = { ...dataset, status: "ready" as const, source_availability: { connected: false } };
+    const other = { ...dataset, id: "eeeeeeeeeeee", name: "Notes" };
+    fakeFetch({ ...excerpts, "/api/tokenisers": { body: [] }, "/api/datasets": { body: [offline, other] } });
+    renderAt(`/tokenisers?dataset=${dataset.id}`);
+    const form = await screen.findByRole("region", { name: "New tokeniser" });
+    expect(await within(form).findByText("Sample cannot be used to make a tokeniser now: its source cannot be reached. Notes is chosen instead.")).toBeVisible();
+    expect(within(form).getByRole("combobox", { name: "Dataset" })).toHaveValue(other.id);
+    expect(form).toHaveTextContent("1 more dataset cannot be used now.");
+  });
+
   it("fits a whole-word vocabulary and lists it as ready", async () => {
     let posted: unknown;
     let list: TokeniserInfo[] = [];

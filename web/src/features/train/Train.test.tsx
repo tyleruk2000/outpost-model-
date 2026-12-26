@@ -972,13 +972,14 @@ describe("Train", () => {
     expect(button).toHaveAccessibleDescription(`${controls["train.screen.twenty_snapshots"].does} Correct the training steps to work out about 20 across the run.`);
   });
 
-  it("offers only ready datasets, and says when others are not ready", async () => {
+  it("offers only ready datasets, and says when others cannot be used", async () => {
     const building: DatasetInfo = { ...dataset, id: "ffffffffffff", name: "Books", status: "building" };
     fakeFetch(routes({ "/api/datasets": { body: [building, { ...dataset, status: "ready" }, otherDataset] } }));
     renderTrain();
     const picker = await screen.findByRole("combobox", { name: "Dataset" });
     expect(within(picker).getAllByRole("option").map((option) => (option as HTMLOptionElement).value)).toEqual([dataset.id, otherDataset.id]);
-    expect(screen.getByText(/1 more dataset is not ready/)).toBeInTheDocument();
+    // "Not ready" would contradict a ready dataset whose source cannot be reached.
+    expect(screen.getByText(/1 more dataset cannot be used now/)).toBeInTheDocument();
   });
 
   it.each(["/train", "/train/experiments"])("keeps disconnected sources out of new work on %s", async path => {

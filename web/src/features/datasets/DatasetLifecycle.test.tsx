@@ -169,12 +169,15 @@ it("only offers ready datasets to a tokeniser and explains what happened to the 
   expect(screen.getByRole("link", { name: /Draft.*Failed/ })).toBeVisible();
   expect(screen.getByRole("link", { name: /Shelf.*Source unavailable/ })).toBeVisible();
   expect(screen.getByText(/Reconnect/)).toBeVisible();
+  // The dataset asked for is named, not silently swapped for another.
+  expect(screen.getByRole("status")).toHaveTextContent("Books cannot be used to make a tokeniser now: it is still building. Guides is chosen instead.");
 });
 
 it("prevents creating a tokeniser until a dataset is ready", async () => {
   fakeFetch({ "/api/datasets": { body: [dataset] } });
   renderWithApp(<NewTokeniserForm onCancel={() => {}} onCreated={() => {}} />);
-  expect(await screen.findByText(/No dataset is ready/)).toBeVisible();
+  expect(await screen.findByText("No dataset can be used to make a tokeniser now.")).toBeVisible();
+  expect(screen.getByRole("link", { name: /\(Building\)/ })).toBeVisible();
   expect(screen.getByRole("button", { name: "Make tokeniser" })).toBeDisabled();
 });
 
@@ -266,6 +269,9 @@ it("retains a disconnected dataset’s saved details and explains how to use it 
   expect(screen.getByText(/Reconnect Bookshelf/)).toBeVisible();
   expect(screen.queryByRole("link", { name: "Make a tokeniser from it" })).toBeNull();
   expect(screen.queryByText("Ready")).toBeNull();
+  // Its state's dot is not the ready colour: the label and the colour say the same thing.
+  expect(screen.getByText("Source unavailable", { exact: true })).toHaveClass("status--unavailable");
+  expect(screen.getByText("Source unavailable", { exact: true })).not.toHaveClass("status--ready");
 });
 
 it("offers a fresh upload form when a background build lost its temporary source", async () => {

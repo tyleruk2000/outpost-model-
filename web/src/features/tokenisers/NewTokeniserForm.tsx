@@ -11,7 +11,7 @@ import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TokenStrip } from "../../components/TokenStrip";
 import { ReadyDatasetOption, UnavailableDatasets } from "../../components/DatasetPickerOptions";
-import { datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
+import { datasetIsReady, datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
 import { BPE_VOCAB, WORD_VOCAB, createTokeniser, tokenisersQuery, typeLabel } from "../../api/tokeniserQueries";
 import { exampleNewText, exampleTokens } from "./methodExample";
 import { OtherTokenisers } from "./OtherTokenisers";
@@ -56,6 +56,10 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
   const unavailable = (datasets.data ?? []).filter((item) => !datasetIsUsable(item));
   // The chosen dataset if it exists, else the newest.
   const dataset = list.find((item) => item.id === chosenDataset) ?? list[0];
+  // The dataset the person came from, when it cannot be used: say so rather than silently choosing another.
+  const asked = datasetId ? unavailable.find((item) => item.id === datasetId) : undefined;
+  const askedReason = !asked ? "" : datasetIsReady(asked) ? "its source cannot be reached"
+    : asked.status === "building" ? "it is still building" : "its build failed";
 
   const edited = () => {
     if (create.isError) create.reset();
@@ -74,7 +78,7 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
   else if (list.length === 0)
     datasetField = (
       <p className="note">
-        {unavailable.length ? "No dataset is ready to tokenise yet." : <>A tokeniser learns from a dataset, and there is none yet. <Link to="/datasets">Make a dataset first</Link>.</>}
+        {unavailable.length ? "No dataset can be used to make a tokeniser now." : <>A tokeniser learns from a dataset, and there is none yet. <Link to="/datasets">Make a dataset first</Link>.</>}
       </p>
     );
   else
@@ -126,6 +130,9 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
         <h2 className="form-panel__title" id={titleId} ref={heading} tabIndex={-1}>
           New tokeniser
         </h2>
+        {asked && <p className="note" role="status">
+          {asked.name} cannot be used to make a tokeniser now: {askedReason}.{dataset && <> {dataset.name} is chosen instead.</>}
+        </p>}
         {datasetField}
         <UnavailableDatasets items={unavailable} hasReady={list.length > 0} />
         <fieldset className="field">
