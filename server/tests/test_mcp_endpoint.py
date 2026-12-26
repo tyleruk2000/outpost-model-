@@ -785,3 +785,10 @@ def test_the_state_says_whether_the_lab_runs_in_a_container(lab, monkeypatch):
     assert lab.client.get("/api/mcp-server").json()["container"] is False
     monkeypatch.setenv("MODELLAB_CONTAINER", "1")
     assert lab.client.get("/api/mcp-server").json()["container"] is True
+
+
+def test_a_reason_recorded_by_another_part_of_the_lab_is_cut_and_cleaned(lab):
+    # The Agents tab records the server's own error messages, which quote (cleaned) what was sent.
+    calls.record(lab.app, origin="agents tab", outcome="error", reason="Unknown tool: " + "x" * 5000 + "‮\x00")
+    reason = log_of(lab.client)[0]["reason"]
+    assert len(reason) <= calls.FIELD_CHARS["reason"] and reason.isprintable()

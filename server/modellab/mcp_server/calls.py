@@ -8,7 +8,8 @@ JSON-RPC method, the tool, the arguments as compact JSON, the outcome ("answered
 "refused", "error", "switched on", "switched off"), the reason in the lab's own words,
 the HTTP status, the reply's size in bytes and the milliseconds it took. The method,
 tool and arguments are what the caller sent: they are cut to `FIELD_CHARS` and stripped
-of characters that are not printable, and the page shows them as text. The request's
+of characters that are not printable, and the page shows them as text. So is the reason,
+which the Agents lab may take from the server's error messages. The request's
 id, its headers and anything a tool answered are never kept.
 
 `GET /api/mcp-server` gives the switch's state, the facts the Settings card needs to
@@ -26,7 +27,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Request, Response
 
 KEPT = 100
-FIELD_CHARS = {"method": 40, "tool": 64, "arguments": 200}
+FIELD_CHARS = {"method": 40, "tool": 64, "arguments": 200, "reason": 300}
 ORIGINS = ("this computer", "network", "agents tab")
 OUTCOMES = ("answered", "refused", "error", "switched on", "switched off")
 
@@ -67,7 +68,7 @@ class CallLog:
             "tool": _text(tool, FIELD_CHARS["tool"]),
             "arguments": _arguments(arguments),
             "outcome": outcome,
-            "reason": reason,
+            "reason": _text(reason, FIELD_CHARS["reason"]),
             "status": status,
             "bytes": int(size),
             "ms": int(ms),
