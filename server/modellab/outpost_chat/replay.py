@@ -34,6 +34,11 @@ MAX_REQUEST_BYTES = 4 * 1024 * 1024
 # for each case, ``WARM_UP`` for the warm-up).
 UNSAVED = {"code": "outpost_chat_unsaved", "message": "The lab could not save this comparison, so it stopped. Replies saved before that are kept.",
            "hint": "Check the free space and permissions of the lab's data folder, then start the comparison again."}
+# A comparison whose first save failed, so it never started (lab-3z9).
+UNSTARTED = {**UNSAVED, "message": "The lab could not save this comparison, so it did not start."}
+# A comparison saved, whose thread could not be made (lab-3z9).
+NOT_STARTED = {"code": "outpost_chat_not_started", "message": "The lab could not start this comparison.",
+               "hint": "Try again. If it happens again, restart the lab."}
 
 # A comparison saved as running that no run in this lab is behind: the lab process that ran
 # it stopped (closed, killed or crashed) before it finished (lab-xyv).
@@ -385,12 +390,46 @@ class OutpostChat:
             with self._lock:
                 if self._active and self._active["state"] in ("running", "stopping"):
                     raise LabError("outpost_chat_busy", "A comparison is already running.", "Wait for it or stop it.", 409)
+                before = self._active
                 self._active = {"id": record["id"], "set_id": set_id, "state": "running", "done": 0,
                                 "total": len(models) * len(case_set["cases"])}
                 self._stop.clear()
-            store.save_run(self.data_dir, record)
-        threading.Thread(target=self._run, args=(record, case_set), name="outpost-chat-replay", daemon=True).start()
+            # From here every way out either hands the comparison to its thread (whose
+            # ``finally`` says how it ended) or says here how it ended, so it never stays
+            # running with nothing behind it (lab-3z9).
+            try:
+                store.save_run(self.data_dir, record)
+            except Exception:  # noqa: BLE001 - any failure to write is stated, not raised as it is
+                self._unstarted(record, before)
+                raise LabError(status=500, **UNSTARTED) from None
+            try:
+                threading.Thread(target=self._run, args=(record, case_set), name="outpost-chat-replay", daemon=True).start()
+            except Exception:  # noqa: BLE001 - such as "can't start new thread"
+                logger.warning("Could not start the Outpost chat comparison %s", record["id"], exc_info=True)
+                record.update(state="failed", error=NOT_STARTED)
+                self._settle(record)
+                with self._lock:
+                    self._active.update(state=record["state"], error=record["error"])
+                    self._ended[record["id"]] = {"state": record["state"], "error": record["error"]}
+                raise LabError(status=503, **NOT_STARTED) from None
         return self.active()
+
+    def _unstarted(self, record, before):
+        """The comparison's first save failed: it never started. Remove what that save may
+        have left, so nothing half made is listed; if even that fails, try to save it as
+        failed. Then the lab is as it was before, and a record left saying running reads as
+        failed here (``shown``). Called under ``_custody``, not ``_lock``: it writes."""
+        try:
+            store.discard_run(self.data_dir, record["id"])
+        except Exception:  # noqa: BLE001 - then say on disk, if the disk allows, that it failed
+            logger.warning("Could not remove the unstarted Outpost chat comparison %s", record["id"], exc_info=True)
+            try:
+                store.save_run(self.data_dir, {**record, "state": "failed", "error": UNSTARTED})
+            except Exception:  # noqa: BLE001 - the service's own state still says it failed
+                pass
+        with self._lock:
+            self._active = before
+            self._ended[record["id"]] = {"state": "failed", "error": UNSTARTED}
 
     def stop(self):
         with self._lock:
