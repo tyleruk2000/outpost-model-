@@ -1,0 +1,378 @@
+/**
+ * The MCP and code mode tab (lab-lsz.7 phase 6), against mcpFixture.json: runs made by the
+ * lab's own server routes against the tests' SCRIPTED fake Ollama
+ * (server/tests/test_agents_mcp_fixture.py). The fake's token counts (100 read and 10
+ * written per call) are not a real model's; nothing here reads a claim from them. A few
+ * tests change one field of a fixture record to draw a state the fake cannot reach (said
+ * where they do).
+ */
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router";
+import { expect, it } from "vitest";
+import { LOCAL_ONLY_BLOCKED } from "../../components/OllamaLocalOnly";
+import { expectEveryControlExplained } from "../../test/explained";
+import { fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import { AgentsLab } from "./AgentsLab";
+import type { Overview } from "./api";
+import fixture from "./mcpFixture.json";
+import type { McpOverview, McpRecord } from "./mcpApi";
+import evidence from "./testEvidence.json";
+
+const base = "/api/agents";
+const runs = fixture.runs as unknown as Record<string, McpRecord>;
+const mcpOverview = fixture.mcp_overview as unknown as McpOverview;
+const overview = { ...(evidence.overview as unknown as Overview), runs: fixture.summaries, runs_total: fixture.summaries.length, active: null } as unknown as Overview;
+const empty = { ...overview, runs: [], runs_total: 0 } as Overview;
+const connection = (attested = true) => ({ address: "http://127.0.0.1:11434", version: "0.40.16", local_only_attested: attested,
+  models: [{ name: "qwen3:0.6b", digest: "d".repeat(64), size: 1, parameter_size: "0.6B", quantization: "Q4_K_M", capabilities: ["completion", "tools"], tools: true }] });
+
+/** The tab's routes from the fixture, with the saved runs, their MCP bytes and two contexts. */
+function routes(extra: FakeRoutes = {}, over: Partial<Overview> = {}): FakeRoutes {
+  const out: FakeRoutes = {
+    [base]: { body: { ...overview, ...over } }, [`${base}/mcp`]: { body: mcpOverview }, [`${base}/mcp/compare`]: { body: fixture.compare },
+    [`POST ${base}/mcp/list`]: { body: fixture.list },
+  };
+  for (const [name, record] of Object.entries(runs)) {
+    out[`${base}/runs/${record.id}`] = { body: record };
+    for (const [n, sides] of Object.entries((fixture.mcp as Record<string, Record<string, { request: string; response: string }>>)[name]!)) {
+      out[`${base}/runs/${record.id}/mcp/${n}/request`] = { text: sides.request };
+      out[`${base}/runs/${record.id}/mcp/${n}/response`] = { text: sides.response };
+    }
+  }
+  out[`${base}/runs/${runs.code_refused!.id}/calls/3/context`] = { body: fixture.contexts.code_refused_3 };
+  return { ...out, ...extra };
+}
+
+const draw = (path = "/agents/mcp") => renderWithApp(<Routes><Route path="/agents/*" element={<AgentsLab />} /></Routes>, { path });
+const open = (record: McpRecord) => draw(`/agents/mcp?run=${record.id}`);
+/** A fixture record with some fields changed by the test, to draw a state the scripted fake cannot reach. */
+const changed = (record: McpRecord, patch: (r: McpRecord) => void): McpRecord => { const copy = structuredClone(record); patch(copy); return copy; };
+const resultSection = () => screen.getByRole("heading", { name: "6. The run, step by step" }).closest("section")!;
+
+it("shows a loading state while the tab's tasks are read, then an error with a retry", async () => {
+  fakeFetch({ [base]: { body: empty }, [`${base}/mcp`]: () => new Promise(() => {}) });
+  const first = draw();
+  expect(await screen.findByText("Reading the MCP tasks…")).toBeVisible();
+  first.unmount();
+  let calls = 0;
+  fakeFetch({ [base]: { body: empty }, [`${base}/mcp/compare`]: { body: fixture.compare_empty },
+    [`${base}/mcp`]: () => (++calls === 1 ? { status: 500, body: { error: { code: "boom", message: "The MCP tasks could not be read.", hint: null } } } : { body: mcpOverview }) });
+  draw();
+  expect(await screen.findByText("The MCP tasks could not be read.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("heading", { name: "2. What MCP and code mode are for" })).toBeVisible();
+});
+
+it("opens with GET requests only, nothing sent to Ollama, every empty state and every control explained", async () => {
+  const calls = fakeFetch(routes({ [`${base}/mcp/compare`]: { body: fixture.compare_empty } }, { runs: [], runs_total: 0 }));
+  draw();
+  expect(await screen.findByRole("heading", { name: "2. What MCP and code mode are for" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "MCP and code mode" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByText("No tools listed yet")).toBeVisible();
+  expect(screen.getByText("No MCP run chosen")).toBeVisible();
+  await waitFor(() => expect(screen.getAllByText("No MCP runs yet")).toHaveLength(2));
+  expect(screen.getByRole("button", { name: "Run this MCP task" })).toBeDisabled();
+  expect(screen.getByText("Connect to the local Ollama first (above).")).toBeVisible();
+  // The drawing has a text alternative and a table twin, labelled as a drawing.
+  expect(screen.getByRole("img", { name: /^Top row, tool calls:/ })).toBeInTheDocument();
+  expect(screen.getByRole("table", { name: "The same drawing as a table" })).toBeVisible();
+  expect(screen.getByText(/a drawing of what the lab’s code does, not measured data/)).toBeVisible();
+  await waitFor(() => expect(calls.mock.calls.map(([url]) => String(url))).toContain(`${base}/mcp/compare`));
+  expect(calls.mock.calls.filter(([, init]) => (init?.method ?? "GET") !== "GET")).toEqual([]);
+  expect(calls.mock.calls.map(([url]) => String(url)).filter(url => url.includes("connect") || url.includes("/runs"))).toEqual([]);
+  expectEveryControlExplained();
+});
+
+it("keeps this lab's records disabled with the reason and a link to Settings while the switch is off", async () => {
+  fakeFetch(routes());
+  draw();
+  const lab = await screen.findByRole("button", { name: "This lab’s records" });
+  expect(lab).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Practice records" })).toHaveAttribute("aria-pressed", "true");
+  const server = screen.getByRole("heading", { name: "3. Choose the server" }).closest("section")!;
+  expect(within(server).getByText(/This lab’s records can be used only while it is on\./)).toBeVisible();
+  expect(within(server).getByRole("link", { name: "MCP server for other programs" })).toHaveAttribute("href", "/settings");
+  expect(within(server).getByText(/These are\s+not your runs\./)).toBeVisible();
+});
+
+it("offers this lab's records while the switch is on and says what they expose and that nothing leaves this computer", async () => {
+  const sent: unknown[] = [];
+  fakeFetch(routes({ [`${base}/mcp`]: { body: fixture.mcp_overview_lab_on },
+    [`POST ${base}/mcp/list`]: init => { sent.push(JSON.parse(String(init?.body))); return { body: { ...fixture.list, source: "lab" } }; } }));
+  draw();
+  const lab = await screen.findByRole("button", { name: "This lab’s records" });
+  expect(lab).toBeEnabled();
+  await userEvent.click(lab);
+  expect(lab).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText(/Nothing leaves this computer/)).toBeVisible();
+  expect(screen.getByText(/never their text, file paths, source addresses or generated samples/)).toBeVisible();
+  expect(sent).toEqual([]);  // choosing sends nothing
+  await userEvent.click(screen.getByRole("button", { name: "List the tools" }));
+  await waitFor(() => expect(sent).toEqual([{ source: "lab" }]));
+});
+
+it("lists the tools: the exact bytes both ways, four tools, and what each becomes for each method", async () => {
+  const calls = fakeFetch(routes());
+  draw();
+  await userEvent.click(await screen.findByRole("button", { name: "List the tools" }));
+  expect(await screen.findByLabelText("Request of tools/list, exact bytes")).toHaveTextContent(fixture.list.request);
+  expect(screen.getByLabelText("Reply of tools/list, exact bytes").textContent).toBe(fixture.list.response);
+  expect(screen.getByText(new RegExp(`^Request: ${fixture.list.request_bytes}\\b`))).toBeVisible();
+  const tools = screen.getByRole("table", { name: /^The tools as the server listed them/ });
+  expect(within(tools).getAllByRole("row").slice(1).map(row => within(row).getAllByRole("rowheader")[0]!.textContent))
+    .toEqual(["list_runs", "get_run", "list_datasets", "get_dataset"]);
+  expect(screen.getByText(/MUST consider tool annotations to be untrusted unless they come from trusted servers/)).toBeVisible();
+  // Where each field goes: inputSchema becomes parameters; title, annotations and outputSchema are not sent by the tool loop.
+  const fields = screen.getByRole("table", { name: "Where each field of a listed tool goes" });
+  expect(within(within(fields).getByRole("rowheader", { name: "inputSchema" }).closest("tr")!).getByText("function.parameters, unchanged")).toBeVisible();
+  for (const dropped of ["title", "outputSchema", "annotations"]) {
+    expect(within(within(fields).getByRole("rowheader", { name: dropped }).closest("tr")!).getByText("Not sent")).toBeVisible();
+  }
+  // The chosen tool three ways, by keyboard.
+  const getRun = screen.getByRole("button", { name: "get_run" });
+  getRun.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(getRun).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByLabelText("The code-mode signature of get_run").textContent).toMatch(/^def get_run\(run_id: str\) -> dict:/);
+  expect(JSON.parse(screen.getByLabelText("The Ollama tools entry of get_run").textContent!)).toEqual(fixture.list.ollama_tools[1]);
+  expect(screen.getByLabelText("The whole typed interface").textContent).toBe(fixture.list.interface);
+  expect(calls.mock.calls.filter(([, init]) => init?.method === "POST").map(([url]) => String(url))).toEqual([`${base}/mcp/list`]);
+});
+
+it("says so when the server lists no tools, and shows a refused listing as an error", async () => {
+  fakeFetch(routes({ [`POST ${base}/mcp/list`]: { body: { ...fixture.list, tools: [], ollama_tools: [], interface: null } } }));
+  const view = draw();
+  await userEvent.click(await screen.findByRole("button", { name: "List the tools" }));
+  expect(await screen.findByText("The server listed no tools")).toBeVisible();
+  view.unmount();
+  fakeFetch(routes({ [`POST ${base}/mcp/list`]: { status: 403, body: { error: { code: "agents_mcp_off",
+    message: "This lab's records are served only while the lab's MCP server is switched on.", hint: "Switch it on in Settings, or choose the practice records." } } } }));
+  draw();
+  await userEvent.click(await screen.findByRole("button", { name: "List the tools" }));
+  expect(await screen.findByText("This lab's records are served only while the lab's MCP server is switched on.")).toBeVisible();
+});
+
+it("starts a batch of both methods with the chosen settings, and says beforehand what it will send", async () => {
+  const sent: unknown[] = [];
+  fakeFetch(routes({ [`POST ${base}/connect`]: { body: connection() },
+    [`POST ${base}/runs`]: init => { sent.push(JSON.parse(String(init?.body))); return { status: 202, body: { group: "g", kind: "mcp", task_id: "best-run",
+      pattern: "both", model: "qwen3:0.6b", state: "running", done: 0, total: 2, run_ids: [], error: null, current: null } }; } }));
+  draw();
+  await userEvent.click(await screen.findByRole("button", { name: "Connect to local Ollama" }));
+  fireEvent.change(await screen.findByRole("combobox", { name: "Model" }), { target: { value: `qwen3:0.6b@${"d".repeat(64)}` } });
+  fireEvent.change(screen.getByRole("combobox", { name: "MCP task" }), { target: { value: "best-run" } });
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Repeats" }), { target: { value: "1" } });
+  expect(screen.getByRole("button", { name: "Both" })).toHaveAttribute("aria-pressed", "true");
+  const sends = screen.getByText(/^Pressing Run checks the model/);
+  expect(sends).toHaveTextContent("makes 2 runs");
+  expect(sends).toHaveTextContent("up to 6 model calls to qwen3:0.6b");
+  expect(screen.getByRole("button", { name: "Run this MCP task" })).toHaveAccessibleDescription(/Pressing Run checks the model/);
+  await userEvent.click(screen.getByRole("button", { name: "Run this MCP task" }));
+  await waitFor(() => expect(sent).toEqual([{ kind: "mcp", task_id: "best-run", pattern: "both", model: "qwen3:0.6b", digest: "d".repeat(64),
+    repeats: 1, num_ctx: 4096, budget: 6, overflow: "refuse", source: "practice" }]));
+});
+
+it("refuses to run until local-only Ollama is attested, with the same words as the other tabs", async () => {
+  fakeFetch(routes({ [`POST ${base}/connect`]: { body: connection(false) } }));
+  draw();
+  await userEvent.click(await screen.findByRole("button", { name: "Connect to local Ollama" }));
+  fireEvent.change(await screen.findByRole("combobox", { name: "Model" }), { target: { value: `qwen3:0.6b@${"d".repeat(64)}` } });
+  expect(screen.getByText(LOCAL_ONLY_BLOCKED)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Run this MCP task" })).toBeDisabled();
+});
+
+it("says Ollama is not running when Connect fails", async () => {
+  fakeFetch(routes({ [`POST ${base}/connect`]: { status: 502, body: { error: { code: "ollama_connection",
+    message: "Ollama is not answering at http://127.0.0.1:11434.", hint: "Start Ollama on this computer, then try again." } } } }));
+  draw();
+  await userEvent.click(await screen.findByRole("button", { name: "Connect to local Ollama" }));
+  expect(await screen.findByText("Ollama is not answering at http://127.0.0.1:11434.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Run this MCP task" })).toBeDisabled();
+});
+
+it("says the lab is busy when an agent that sleeps is awake, and does not show it as this tab's run", async () => {
+  const actor = { group: "w", kind: "actor", task_id: "actor", pattern: "actor_turn", model: "qwen3:1.7b", state: "running", done: 0, total: 1,
+    run_ids: ["x"], error: null, current: "x", actor: "greenhouse-keeper", live: { calls: 1, steps: [] } };
+  fakeFetch(routes({}, { active: actor as unknown as Overview["active"] }));
+  draw();
+  expect(await screen.findByText(/The Agents lab is busy: the agent that sleeps “greenhouse-keeper” is awake\./)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Run this MCP task" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Stop the runs" })).toBeNull();
+  expect(screen.queryByText(/run 1 of 1/)).toBeNull();
+});
+
+it("shows this tab's batch going with Stop, announces its start once, and keeps focus on Stop across polls", async () => {
+  const active = { group: "g", kind: "mcp", task_id: "best-run", pattern: "code_mode", model: "qwen3:0.6b", state: "running", done: 0, total: 3,
+    run_ids: ["r1"], error: null, current: "r1", live: { calls: 1, steps: [{ kind: "model_call", call: 1, role: "agent" },
+      { kind: "program", call: 1, round: 1, state: "running" }] } };
+  const stops: string[] = [];
+  fakeFetch(routes({ [`DELETE ${base}/active`]: () => { stops.push("stop"); return { body: { active: { ...active, state: "stopping" } } }; } },
+    { active: active as unknown as Overview["active"] }));
+  draw();
+  const stop = await screen.findByRole("button", { name: "Stop the runs" });
+  expect(screen.getByText(/run 1 of 3/)).toBeVisible();
+  expect(screen.getByText("Program: running in the lab’s interpreter")).toBeVisible();
+  const status = screen.getAllByRole("status").find(el => el.textContent === "MCP runs started.");
+  expect(status).toBeDefined();
+  stop.focus();
+  await new Promise(resolve => setTimeout(resolve, 800)); // one poll of the overview
+  expect(screen.getByRole("button", { name: "Stop the runs" })).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await waitFor(() => expect(stops).toEqual(["stop"]));
+});
+
+it("shows a saved code-mode run: the program with line numbers, its five calls in order, what it printed and what went back", async () => {
+  const record = runs.code_best!;
+  fakeFetch(routes());
+  open(record);
+  const program = await screen.findByRole("region", { name: "The program of round 1, 8 lines" });
+  expect(within(program).getAllByRole("listitem")).toHaveLength(8);
+  expect(within(program).getAllByRole("listitem")[0]).toHaveTextContent(/^1ds = \[d for d in list_datasets\(\)/);
+  expect(screen.getByText("Ran to the end")).toHaveClass("ag-verdict--ok");
+  expect(screen.getByLabelText("What program 1 printed").textContent).toBe("('run-a', 2.31)\n");
+  expect(screen.getByLabelText("Sent to the model after program 1").textContent).toBe("Program output:\n('run-a', 2.31)\n");
+  const calls = screen.getAllByText("The program calls a tool");
+  expect(calls).toHaveLength(5);
+  expect(calls.map(tag => tag.parentElement!.querySelector("code")!.textContent)).toEqual(['list_datasets({})', 'list_runs({})',
+    'get_run({"run_id":"ds-garden"})'.replace("ds-garden", "run-c"), 'get_run({"run_id":"run-b"})', 'get_run({"run_id":"run-a"})']);
+  expect(screen.getByText(/Before sending, the host checked that list_datasets is a tool this server listed in this run/)).toBeVisible();
+  // The tools/list exchange's exact bytes, read from the run's folder when opened.
+  fireEvent.click(screen.getByText(/^MCP exchange 1:/));
+  expect(await screen.findByLabelText("Reply of MCP exchange 1, exact bytes")).toHaveTextContent('"name":"model-lab-practice"');
+  expect(screen.getByRole("link", { name: "request" })).toHaveAttribute("href", `${base}/runs/${record.id}/mcp/1/request`);
+  // Counted by the lab; tokens are Ollama's counts (here the scripted fake's).
+  expect(screen.getByText(/2 model calls and 5 MCP tool calls \(counted by the lab\)/)).toBeVisible();
+});
+
+it("shows a refused program where it happened, in the interpreter's own words, then the program that ran", async () => {
+  const record = runs.code_refused!;
+  fakeFetch(routes());
+  open(record);
+  const refused = (record.steps.find(s => s.kind === "program") as { message: string }).message;
+  expect(await screen.findByLabelText("How program 1 ended")).toHaveTextContent(refused);
+  expect(refused).toMatch(/^line 1: `import` is outside the lab's interpreter\./);
+  expect(screen.getByText("← line 1: the interpreter stopped here")).toBeVisible();
+  expect(screen.getByText("Refused before it ran")).toHaveClass("ag-verdict--danger");
+  expect(screen.getByText("None: a refused program does not run, so it calls nothing.")).toBeVisible();
+  expect(screen.getByLabelText("Sent to the model after program 1").textContent).toBe(`The program was refused: ${refused}`);
+  expect(screen.getByRole("region", { name: "The program of round 2, 8 lines" })).toBeVisible();
+});
+
+it("opens the context of a code-mode call with the typed interface in its system message", async () => {
+  fakeFetch(routes());
+  open(runs.code_refused!);
+  await userEvent.click(await screen.findByRole("button", { name: "Inspect the context of call 3" }));
+  expect(await screen.findByRole("heading", { name: "What was in the context of call 3" })).toBeVisible();
+  expect(screen.getByText(/In code mode the system message holds the rules, the interpreter’s subset and the typed/)).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Instructions, the interpreter's subset and the typed interface" })).toBeVisible();
+});
+
+it("shows each way a program can end as it happened: no program, a limit, a tool's failure, Stop", async () => {
+  fakeFetch(routes());
+  let view = open(runs.code_no_program!);
+  expect(await screen.findByText("No program in the reply")).toBeVisible();
+  expect(screen.getByText(/the run ended: the lab’s interpreter ran nothing/)).toBeVisible();
+  expect(screen.getAllByText(/Answered without a program/).length).toBeGreaterThan(0);
+  view.unmount();
+  view = open(runs.code_limit!);
+  expect(await screen.findByText("Stopped at a limit (steps)")).toBeVisible();
+  expect(screen.getByLabelText("How program 1 ended")).toHaveTextContent(/20,000 steps/);
+  view.unmount();
+  view = open(runs.code_error!);
+  expect(await screen.findByText("Failed while running")).toBeVisible();
+  expect(screen.getByLabelText("How program 1 ended").textContent).toBe(
+    "line 1: the tool get_run failed: No run has that id, or it could not be read. Use list_runs to see the ids.");
+  expect(screen.getByText("Ran, the MCP server reported an error")).toHaveClass("ag-verdict--warn");
+  expect(screen.getByText("The program got the tool’s failure, in the words above, and the model never saw this result.")).toBeVisible();
+  view.unmount();
+  open(runs.code_stopped!);
+  expect(await screen.findByText("Stopped: Stop was pressed")).toBeVisible();
+  expect(screen.getByText("Nothing: Stop was pressed, so no further message was sent.")).toBeVisible();
+  expect(resultSection().querySelector(".state--loading")).toBeNull();
+});
+
+it("draws a crash, a call left running after Stop, and a program step left running in a failed run without a spinner", async () => {
+  // Changed by the test: the scripted fake cannot crash the child or leave a call running.
+  const crashed = changed(runs.code_limit!, r => { const p = r.steps.find(s => s.kind === "program") as { state: string; message: string; limit: string | null };
+    p.state = "crashed"; p.limit = null; p.message = "the program's process ended without a reply"; });
+  const unfinished = changed(runs.code_stopped!, r => { (r.steps.find(s => s.kind === "program") as { unfinished_calls: number }).unfinished_calls = 1; });
+  const failed = changed(runs.code_best!, r => {
+    r.state = "failed"; r.ended = null; r.check = null; r.error = { code: "internal", message: "The lab's code failed during this run.", hint: null };
+    (r.steps.find(s => s.kind === "program") as { state: string }).state = "running"; });
+  fakeFetch(routes({ [`${base}/runs/${crashed.id}`]: { body: crashed }, [`${base}/runs/${unfinished.id}`]: { body: unfinished },
+    [`${base}/runs/${failed.id}`]: { body: failed } }));
+  let view = open(crashed);
+  expect(await screen.findByText("The program’s process failed")).toHaveClass("ag-verdict--danger");
+  view.unmount();
+  view = open(unfinished);
+  expect(await screen.findByText(/One tool call was still\s+running when the lab stopped waiting for it \(up to 30 seconds\)/)).toBeVisible();
+  view.unmount();
+  open(failed);
+  expect(await screen.findByText("Did not finish: the run failed while it ran")).toBeVisible();
+  expect(screen.getAllByText(/The lab's code failed during this run\./).length).toBeGreaterThan(0);
+  expect(screen.queryByText("Running")).toBeNull();
+  expect(resultSection().querySelector(".state--loading")).toBeNull();
+});
+
+it("shows the tool loop's host refusals, the server's error words and a refusal by the switched-off server", async () => {
+  fakeFetch(routes());
+  let view = open(runs.loop_refusals!);
+  expect(await screen.findByText("Refused: wrong arguments")).toHaveClass("ag-verdict--danger");
+  expect(screen.getByText(/Refused by the host before anything was sent: the arguments do not fit the input schema/)).toBeVisible();
+  expect(screen.getByText("No run has that id, or it could not be read. Use list_runs to see the ids.", { selector: "q" })).toBeVisible();
+  view.unmount();
+  view = open(runs.lab_refused!);
+  expect(await screen.findByText("Refused by the MCP server")).toHaveClass("ag-verdict--danger");
+  expect(screen.getByText(/This run holds what this lab’s MCP server sent of your records/)).toBeVisible();
+  expect(screen.getAllByText("Not checked").length).toBeGreaterThan(0);
+  view.unmount();
+  // Changed by the test: a run whose server listed no tools.
+  const none = changed(runs.lab_refused!, r => { r.ended = "mcp_unavailable"; r.ended_detail = "The MCP server listed no tools. Its reply did not hold a list of tools the host can read.";
+    r.steps = []; r.calls = []; });
+  fakeFetch(routes({ [`${base}/runs/${none.id}`]: { body: none } }));
+  open(none);
+  expect(await screen.findAllByText(/The MCP server listed no tools/)).not.toHaveLength(0);
+});
+
+it("says when a result was capped, in both shapes the record holds", async () => {
+  // Changed by the test: the fixture's results are short.
+  const capped = changed(runs.loop_best!, r => {
+    const tools = r.steps.filter(s => s.kind === "tool") as { capped?: unknown; verdict: string }[];
+    tools[0]!.capped = { text_chars: 20000, sent_chars: 16000, limit: 16000 };
+    tools[1]!.capped = { reply_bytes: 70000, limit: 65536 }; tools[1]!.verdict = "bad_reply"; });
+  fakeFetch(routes({ [`${base}/runs/${capped.id}`]: { body: capped } }));
+  open(capped);
+  expect(await screen.findByText("The text was 20,000 characters; the host sent only the first 16,000, with a note saying the rest was not sent.")).toBeVisible();
+  expect(screen.getByText("The reply was 70,000 bytes, more than the 65,536 the host reads, so nothing of it was sent on.")).toBeVisible();
+});
+
+it("describes the sandbox only as the lab's code makes it, with its limits and the extraction rule as the server states it", async () => {
+  fakeFetch(routes());
+  draw();
+  const sandbox = (await screen.findByRole("heading", { name: "8. Where a program runs: the lab’s interpreter" })).closest("section")!;
+  expect(within(sandbox).getByText(/The program runs in the lab’s own interpreter for a small part of Python, in a separate process with step, size, time and tool-call limits\./)).toBeVisible();
+  expect(within(sandbox).getByText(/nothing at the operating-system level stops it reading files/)).toBeVisible();
+  expect(within(sandbox).getByText(/It is not Python itself, not an isolate and not a container/)).toBeVisible();
+  expect(within(sandbox).getByText(/macOS enforces no memory limit/)).toBeVisible();
+  fireEvent.click(within(sandbox).getByText("Which part of a reply is the program (the extraction rule)"));
+  expect(within(sandbox).getByText(mcpOverview.code_mode.extraction)).toBeVisible();
+  const limits = within(sandbox).getByRole("table", { name: /^The interpreter’s limits/ });
+  expect(within(within(limits).getByRole("rowheader", { name: "Steps (one per part of the tree walked)" }).closest("tr")!).getByText("20,000")).toBeVisible();
+  expect(within(within(limits).getByRole("rowheader", { name: "Tool calls" }).closest("tr")!).getByText("20")).toBeVisible();
+});
+
+it("lists the saved MCP runs and opens one by keyboard", async () => {
+  fakeFetch(routes());
+  draw();
+  const table = await screen.findByRole("table", { name: "Newest first" });
+  expect(within(table).getAllByRole("row")).toHaveLength(fixture.summaries.length + 1);
+  const first = fixture.summaries[0]!;
+  const button = within(table).getByRole("button", { name: `Show MCP run ${first.id.slice(0, 8)}` });
+  button.focus();
+  await userEvent.keyboard("{Enter}");
+  // Focus moves to the opened run's own heading once the run is read.
+  const record = Object.values(runs).find(r => r.id === first.id)!;
+  await waitFor(() => expect(screen.getByRole("heading", { level: 3, name: new RegExp(`seed ${record.settings.seed}$`) })).toHaveFocus());
+});

@@ -1,0 +1,106 @@
+/**
+ * The comparison of the two methods, from mcpFixture.json's `compare`: the route's own answer
+ * over runs made against the tests' SCRIPTED fake Ollama (server/tests/test_agents_mcp_fixture.py).
+ * The fake reports 100 tokens read and 10 written per call; those are not a real model's.
+ * The figures checked here are worked out by hand from the runs in the fixture.
+ */
+import { fireEvent, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, it, vi } from "vitest";
+import { fakeFetch } from "../../test/fakes";
+import { renderWithApp } from "../../test/render";
+import fixture from "./mcpFixture.json";
+import type { Compare, CompareRow, McpOverview } from "./mcpApi";
+import { comparable, figureText, McpCompare } from "./McpCompare";
+
+const overview = fixture.mcp_overview as unknown as McpOverview;
+const compare = fixture.compare as unknown as Compare;
+const draw = (onShow = vi.fn()) => renderWithApp(<McpCompare overview={overview} onShow={onShow} />);
+const cell = (table: HTMLElement, method: string, column: string) => {
+  const headers = within(table).getAllByRole("columnheader").map(h => h.textContent ?? "");
+  const index = headers.findIndex(h => h.startsWith(column));
+  expect(index, `no column ${column}`).toBeGreaterThan(0);
+  const row = within(table).getByRole("rowheader", { name: method }).closest("tr")!;
+  return row.querySelectorAll("th, td")[index]!.textContent;
+};
+
+it("writes a figure as its median, with the range only when the runs differ", () => {
+  expect(figureText({ median: 2.5, min: 2, max: 3, total: 5 })).toBe("2.5 (2 to 3)");
+  expect(figureText({ median: 3, min: 3, max: 3, total: 3 })).toBe("3");
+  expect(figureText({ median: 1234.56, min: 1000, max: 1469.12, total: 2469.12 }, " ms")).toBe("1,234.6 ms (1,000 to 1,469.1)");
+  expect(figureText({ median: null, min: null, max: null, total: 0 } as never)).toBe("None");
+});
+
+it("keeps rows that cannot be compared apart: another server is another table", () => {
+  const groups = comparable(compare.rows);
+  expect(groups.map(g => g.map(r => `${r.task_id} ${r.method} ${r.source}`))).toEqual([
+    ["one-dataset tool_loop lab"],
+    ["one-dataset tool_loop practice", "one-dataset code_mode practice"],
+    ["best-run tool_loop practice", "best-run code_mode practice"],
+    ["loss-drop tool_loop practice", "loss-drop code_mode practice"],
+  ]);
+  const other = { ...compare.rows[1]!, settings: { ...compare.rows[1]!.settings, num_ctx: 8192 } } as CompareRow;
+  expect(comparable([compare.rows[1]!, other])).toHaveLength(2);
+});
+
+it("shows best-run by both methods with figures checked by hand, labelled with whose count each is", async () => {
+  fakeFetch({ "/api/agents/mcp/compare": { body: compare } });
+  draw();
+  const table = await screen.findByRole("table", { name: /^Several dependent calls, then a comparison · qwen3:0\.6b/ });
+  // Tool calls: one run (loop_best), 3 model calls and 5 MCP calls: one number each, no spread.
+  expect(cell(table, "Tool calls", "Model calls")).toBe("3");
+  expect(cell(table, "Tool calls", "MCP calls")).toBe("5");
+  expect(cell(table, "Tool calls", "Passed")).toBe("1 of 1; every repeat passed");
+  // Code mode: code_best (2 model calls) and code_refused (3), so median 2.5 from 2 to 3; 5 MCP calls each;
+  // prompt tokens 200 and 300 (the fake's 100 a call), median 250; code_stopped left out as stopped.
+  expect(cell(table, "Code mode", "Runs (seeds)")).toBe("2 (1, 1)");
+  expect(cell(table, "Code mode", "Left out")).toBe("1 stopped");
+  expect(cell(table, "Code mode", "Model calls")).toBe("2.5 (2 to 3)");
+  expect(cell(table, "Code mode", "MCP calls")).toBe("5");
+  expect(cell(table, "Code mode", "Prompt tokens")).toBe("250 (200 to 300)");
+  expect(cell(table, "Code mode", "Programs tried")).toBe("1.5 (1 to 2)");
+  expect(cell(table, "Code mode", "How programs ended")).toBe("1 refused, 0 at a limit, 0 failed, 0 crashed, 0 with no program");
+  expect(cell(table, "Tool calls", "Programs tried")).toBe("—");
+  // Fewest calls is worked out from the task: 3 against 2.
+  expect(cell(table, "Tool calls", "Fewest model calls")).toBe("3");
+  expect(cell(table, "Code mode", "Fewest model calls")).toBe("2");
+  const headers = within(table).getAllByRole("columnheader").map(h => h.textContent);
+  expect(headers).toContain("Model callscounted by the lab");
+  expect(headers).toContain("Prompt tokensreported by Ollama");
+  expect(headers).toContain("Output tokensreported by Ollama");
+  expect(headers).toContain("Wall timemeasured on this computer");
+  expect(headers).toContain("Fewest model calls the task allowsworked out");
+  expect(screen.getByRole("note")).toHaveTextContent(compare.caveat);
+});
+
+it("says when a repeat failed its check, and opens a row's run by keyboard", async () => {
+  const onShow = vi.fn();
+  fakeFetch({ "/api/agents/mcp/compare": { body: compare } });
+  draw(onShow);
+  const table = await screen.findByRole("table", { name: /^One call answers it · qwen3:0\.6b .*practice records/ });
+  // code_no_program failed, code_limit failed, both_code passed: 1 of 3.
+  expect(cell(table, "Code mode", "Passed")).toBe("1 of 3; not every repeat passed");
+  const show = within(table).getByRole("button", { name: "Show a run of Code mode on One call answers it" });
+  show.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(onShow).toHaveBeenCalledWith(compare.rows.find(r => r.task_id === "one-dataset" && r.method === "code_mode")!.run_ids[0]);
+  fireEvent.click(screen.getByText("How each figure is got"));
+  expect(screen.getByText("From the task's design, not from any run.")).toBeVisible();
+});
+
+it("has loading, empty and error states with a retry", async () => {
+  fakeFetch({ "/api/agents/mcp/compare": () => new Promise(() => {}) });
+  const view = draw();
+  expect(await screen.findByText("Reading the saved runs…")).toBeVisible();
+  view.unmount();
+  fakeFetch({ "/api/agents/mcp/compare": { body: fixture.compare_empty } });
+  const empty = draw();
+  expect(await screen.findByText("No MCP runs yet")).toBeVisible();
+  empty.unmount();
+  let calls = 0;
+  fakeFetch({ "/api/agents/mcp/compare": () => (++calls === 1 ? { status: 500, body: { error: { code: "x", message: "The saved runs could not be read.", hint: null } } } : { body: compare }) });
+  draw();
+  expect(await screen.findByText("The saved runs could not be read.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findAllByRole("table")).toHaveLength(4);
+});

@@ -1,0 +1,45 @@
+/* MCP and code mode tab (McpTab.tsx and its parts). Tokens only (web/src/app/tokens.css); no coloured side stripes. */
+@import "../../app/breakpoints.css";
+
+/* The drawing keeps a readable size and scrolls inside its own box (.br-scroll), never the page. */
+.mcp-diagram { display: block; max-inline-size: none; }
+
+/* An exchange: headers, then the request and the reply side by side when there is room. */
+.mcp-exchange { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.mcp-exchange__sides, .mcp-three {
+  display: grid; gap: var(--space-4); min-inline-size: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); align-items: start;
+}
+.mcp-three { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+.mcp-bytes { overflow-wrap: anywhere; word-break: break-all; }
+
+.mcp-table--tools { min-inline-size: 56rem; }
+.mcp-table--tools td { vertical-align: top; }
+.mcp-chip {
+  display: inline-block; margin: 0 var(--space-1) var(--space-1) 0; padding: 0 var(--space-1);
+  border: var(--line-width) solid var(--line-1); border-radius: var(--radius-sm); font-size: var(--text-sm);
+}
+/* A field the method does not send: said in words, and set on a sunken well. */
+.mcp-dropped { background: var(--surface-sunken); color: var(--ink-2); }
+
+/* A program with its line numbers; the line where the interpreter stopped is marked in words too. */
+.mcp-program {
+  max-block-size: 20rem; overflow: auto; border-radius: var(--radius-sm); background: var(--code-surface);
+  min-inline-size: 0;
+}
+.mcp-program__lines { list-style: none; margin: 0; padding: var(--space-3) 0; font-family: var(--font-mono); font-size: var(--text-sm); }
+.mcp-program__line { display: grid; grid-template-columns: 3ch minmax(0, 1fr); column-gap: var(--space-3); padding: 0 var(--space-3); }
+.mcp-program__line--at { background: var(--status-danger-wash); }
+.mcp-program__number { color: var(--ink-3); text-align: end; font-variant-numeric: tabular-nums; user-select: none; }
+.mcp-program__code { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-1); background: none; padding: 0; }
+.mcp-program__mark { grid-column: 2; color: var(--status-danger-ink); font-family: var(--font-sans); font-weight: var(--weight-medium); }
+
+.mcp-round { border-style: dashed; }
+.mcp-sends { color: var(--ink-1); }
+.mcp-compare { min-inline-size: 64rem; }
+.mcp-compare td, .mcp-compare th { vertical-align: top; }
+.mcp-compare caption .ag-note { font-weight: var(--weight-regular); }
+
+@media (--phone) {
+  .mcp-program { max-block-size: 16rem; }
+}
