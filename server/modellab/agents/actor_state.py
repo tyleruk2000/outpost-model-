@@ -364,6 +364,17 @@ def deliver(data_dir, name: str, now: datetime) -> list[str]:
     return ids
 
 
+def delivered_timers(data_dir, name: str) -> dict[str, str]:
+    """Every timer put in the mailbox, by id, with the time it was due. The mailbox keeps
+    them all (its files are never removed), so a timer dropped from ``timers.json`` after
+    its delivery is still known here."""
+    out = {d["timer"]: "" for d in read(data_dir, name, "deliveries.json")}
+    for message in _mailbox(data_dir, name):
+        if message.get("kind") == "timer" and isinstance(message.get("timer"), str):
+            out[message["timer"]] = str(message.get("due_at") or "")
+    return out
+
+
 def due_at(set_at: datetime, minutes: str) -> datetime:
     return set_at + timedelta(minutes=int(minutes))
 

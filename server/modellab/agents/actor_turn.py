@@ -148,6 +148,9 @@ class WakeState:
     cpu: Callable[[], float]
     started: float
     first_request: tuple[float, float] | None = None
+    # Whether the first request built in this wake was sent to Ollama or replayed from a
+    # journal: on a resumed wake, "time to wake" ends at a replayed request.
+    first_kind: str | None = None
     board_posts: int = 0
     stop: threading.Event = field(default_factory=threading.Event)
 
@@ -177,10 +180,19 @@ def apply_effect(data_dir, actor: str, name: str, arguments: dict, key: str, pre
             return _outcome("ran", result=f"Remembered {arguments['key']}.", written=written)
         if name == "set_timer":
             timers = actor_state.read(data_dir, actor, "timers.json")
+            delivered = actor_state.delivered_timers(data_dir, actor)
             found = next((t for t in timers if t["id"] == key), None)
-            if found is None:
-                if len(timers) >= actor_state.MAX_TIMERS:
-                    return _outcome("refused", error=f"There are already {actor_state.MAX_TIMERS} timers.", written=False)
+            if found is None and key in delivered:
+                # Set, delivered and dropped from timers.json since: the mailbox keeps its key.
+                found = {"minutes": arguments["minutes"], "due_at": delivered[key]}
+                written = False
+            elif found is None:
+                # Only waiting timers count towards the limit; delivered ones, oldest first,
+                # make room (the mailbox and deliveries.json keep what happened to them).
+                if sum(t["id"] not in delivered for t in timers) >= actor_state.MAX_TIMERS:
+                    return _outcome("refused", error=f"There are already {actor_state.MAX_TIMERS} timers waiting.", written=False)
+                while len(timers) >= actor_state.MAX_TIMERS:
+                    timers.remove(next(t for t in timers if t["id"] in delivered))
                 set_at = state.now()
                 found = {"id": key, "minutes": arguments["minutes"], "note": arguments["note"],
                          "set_at": set_at.isoformat(timespec="milliseconds"),
@@ -295,9 +307,10 @@ def _loop(run: Run, journal: TurnJournal, *, actor: str, number: int, message: d
         step = f"c{k_call}"
         options = run.body(messages, TOOLS)["options"]
         inputs = _sha({"step": step, "model": run.record["model"], "messages": messages, "tools": TOOLS, "options": options})
+        found = journal.find(step)
         if state.first_request is None:
             state.first_request = (state.clock(), state.cpu())
-        found = journal.find(step)
+            state.first_kind = "replayed" if found is not None else "sent"
         if found is not None:
             if found["inputs_sha256"] != inputs:
                 raise Ended("journal_changed", f"The journal holds {step} for different inputs, so it was not replayed. "
@@ -381,12 +394,18 @@ def run_turn(data_dir, name: str, message: dict, client, *, crash_at: str | None
     record["actor"]["attempts"].append(attempt)
     record.update(state="running", ended=None, ended_detail=None)
     run = Run(data_dir, client, record, state.stop)
+    # The budget is the turn's: at most BUDGET calls, replayed or sent (``_loop`` counts
+    # them). Run.call counts every call in the record, and the record keeps calls that an
+    # earlier attempt sent but never journalled (it died first), so this attempt's own
+    # limit starts from the calls already there. MAX_CALLS still bounds the record.
+    run.settings = {**record["settings"], "budget": len(record["calls"]) + BUDGET}
     run.save()
     try:
         answer = _loop(run, journal, actor=name, number=number, message=message, state=state, crash_at=crash_at,
                        first_attempt=entry["attempt"] == 1, attempt=attempt)
         record.update(state="complete", ended="answer", ended_detail=END_REASONS["answer"], answer=answer)
     except Ended as end:
+        # Stopped by the person: the turn did not finish, so it stays open for the next wake.
         answer = None
         record.update(state="stopped" if end.reason == "stopped" else "complete", ended=end.reason, ended_detail=end.detail)
     except LabError as error:
@@ -415,7 +434,11 @@ def run_turn(data_dir, name: str, message: dict, client, *, crash_at: str | None
                                      {"role": "user", "content": user_text(message), "turn": number, "message": message["id"]},
                                      {"role": "assistant", "content": answer, "turn": number, "message": message["id"]}])
             actor_state.write(data_dir, name, "conversation.json", conversation)
-    entry = {**entry, "state": "handled" if answer is not None else "failed", "ended": record["ended"], "ended_at": _at(state)}
+    stopped = answer is None and record["ended"] == "stopped"
+    # A failed message is not tried again by itself (the person sends it again); its reason
+    # stays with its turn, so the page can say why.
+    entry = {**entry, "state": "handled" if answer is not None else "open" if stopped else "failed", "ended": record["ended"],
+             "detail": None if answer is not None else (record["ended_detail"] or "")[:300], "ended_at": _at(state)}
     _save_turn(data_dir, name, entry)
     return {"message": message["id"], "run_id": entry["run_id"], "turn": number, "attempt": entry["attempt"],
             "state": entry["state"], "sent": attempt["sent"], "replayed": attempt["replayed"], "ended": record["ended"]}
@@ -437,7 +460,7 @@ def _maxrss_bytes() -> int:
 
 # [excerpt: actor_wake]
 def handle_wake(data_dir, name: str, client, *, crash_at: str | None, clock=perf_counter, cpu=time.process_time,
-                now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> dict:
+                now: Callable[[], datetime] = lambda: datetime.now(UTC), stop: threading.Event | None = None) -> dict:
     """One wake: check every file, then handle waiting messages one at a time, oldest
     first, at most MAX_MESSAGES, and report what was done and measured.
 
@@ -448,9 +471,11 @@ def handle_wake(data_dir, name: str, client, *, crash_at: str | None, clock=perf
     ``first_request_ms`` is the time from the wake's start to the first request body
     being built (files read, prompt assembled). The processor times are ``cpu()`` read
     then and at the end: in the wake's own process, its total since the process started.
-    A wake that stops on an error reports ``outcome: "failed"`` and the error; a crash
-    point ends the process, so nothing is reported."""
-    state = WakeState(now=now, clock=clock, cpu=cpu, started=clock())
+    A wake that stops on an error reports ``outcome: "failed"`` and the error; one
+    stopped by ``stop`` reports ``"stopped"`` with its turn still open; a crash point
+    ends the process, so nothing is reported. ``first_request`` says whether the first
+    request was sent or replayed from a journal (None when no request was built)."""
+    state = WakeState(now=now, clock=clock, cpu=cpu, started=clock(), **({"stop": stop} if stop is not None else {}))
     turns: list[dict] = []
     error, start_bytes = None, None
     try:
@@ -467,7 +492,9 @@ def handle_wake(data_dir, name: str, client, *, crash_at: str | None, clock=perf
                 break
             tried.add(message["id"])
             turns.append(run_turn(data_dir, name, message, client, crash_at=crash_at, state=state))
-        outcome = "slept"
+            if turns[-1]["state"] == "open":  # stopped: the turn waits for the next wake
+                break
+        outcome = "stopped" if turns and turns[-1]["state"] == "open" else "slept"
     except LabError as failure:
         outcome, error = "failed", {"code": failure.code, "message": failure.message, "hint": failure.hint}
     end_cpu = cpu()
@@ -475,7 +502,7 @@ def handle_wake(data_dir, name: str, client, *, crash_at: str | None, clock=perf
     measures = {"first_request_ms": round((first[0] - state.started) * 1000, 1) if first else None,
                 "first_request_cpu_s": round(first[1], 4) if first else None,
                 "end_cpu_s": round(end_cpu, 4), "wall_ms": round((clock() - state.started) * 1000, 1),
-                "maxrss_bytes": _maxrss_bytes(), "state_bytes_start": start_bytes}
+                "first_request": state.first_kind, "maxrss_bytes": _maxrss_bytes(), "state_bytes_start": start_bytes}
     return {"version": 1, "turns": turns, "measures": measures, "outcome": outcome, "error": error}
 # [/excerpt: actor_wake]
 
