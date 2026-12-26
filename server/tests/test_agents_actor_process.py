@@ -322,6 +322,29 @@ def test_timers_survive_a_new_host_and_fire_nothing(data, host, loopback):
     assert timer["status"] == "delivered" and timer["late_s"] > 0
 
 
+@pytest.mark.parametrize(("settled", "unknown", "asleep"), [(None, 30.0, 67.0), (40, 20.0, 77.0)])
+def test_a_wake_with_no_recorded_end_is_counted_neither_awake_nor_asleep(data, settled, unknown, asleep):
+    # Wake 2 was left open by a lab that stopped: from its start to when its end is next
+    # bounded (the lab's start settling it, else the next wake's start) is not known.
+    made(data)
+    at = lambda s: (T0 + timedelta(seconds=s)).isoformat()  # noqa: E731
+    open_wake = {"n": 2, "id": "b" * 32, "trigger": "message", "crash_at": None, "model": MODEL, "started_at": at(20),
+                 "ended_at": None, "pid": None, "outcome": None if settled is None else "ended_with_lab",
+                 **({} if settled is None else {"settled_at": at(settled)})}
+    actor_state.write(data, NAME, "wakes.json", [
+        {"n": 1, "id": "a" * 32, "trigger": "message", "crash_at": None, "model": MODEL, "started_at": at(10),
+         "ended_at": at(12), "pid": 1, "outcome": "slept"},
+        open_wake,
+        {"n": 3, "id": "c" * 32, "trigger": "wake", "crash_at": None, "model": MODEL, "started_at": at(50),
+         "ended_at": at(51), "pid": 3, "outcome": "slept"}])
+    totals = ActorHost(data, AgentsLab(data), now=lambda: T0 + timedelta(seconds=100)).state(NAME)["totals"]
+    assert (totals["end_unknown"], totals["awake_s"], totals["unknown_s"], totals["asleep_s"]) == (1, 3.0, unknown, asleep)
+    # The last wake open: not known up to now.
+    actor_state.write(data, NAME, "wakes.json", [{k: v for k, v in open_wake.items() if k != "settled_at"} | {"outcome": None}])
+    totals = ActorHost(data, AgentsLab(data), now=lambda: T0 + timedelta(seconds=100)).state(NAME)["totals"]
+    assert (totals["awake_s"], totals["unknown_s"], totals["asleep_s"]) == (0.0, 80.0, 20.0)
+
+
 def test_a_wake_left_by_a_stopped_lab_and_an_orphan_lock(data, host, loopback):
     # Review focus 3.
     fake, _url = loopback

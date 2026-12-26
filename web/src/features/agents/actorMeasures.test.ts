@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { ActorView, TurnRecordPart } from "./actorApi";
-import { callTable, DURABLE_OBJECT_GB, gbSeconds, sleepIntervals, wakeRows, wakeTotals } from "./actorMeasures";
+import { callTable, sleepIntervals, wakeRows, wakeTotals } from "./actorMeasures";
 import type { RunRecord } from "./api";
 import fixture from "./actorFixture.json";
 
@@ -53,21 +53,39 @@ describe("the agent's wakes, worked out", () => {
     expect(totals.cpu_share).toBeCloseTo(0.5125 / 0.7665, 6);
   });
 
-  it("works out a Durable Object's duration as 0.125 GB times the seconds awake", () => {
-    expect(DURABLE_OBJECT_GB).toBe(0.125);
-    expect(gbSeconds(1.044)).toBeCloseTo(0.1305, 6);
-    expect(Number(gbSeconds(carried.totals.awake_s).toFixed(3))).toBeCloseTo(Number((0.125 * 1.044).toFixed(3)), 3);
+  it("draws intervals whose sums are the server's totals, in every state of the fixture", () => {
+    for (const key of ["after_wake_1", "timer_due", "crashed", "carried_on", "awake", "stopped"] as const) {
+      const view = fixture[key] as unknown as ActorView;
+      const intervals = sleepIntervals(view);
+      const sum = (kind: string) => intervals.filter(i => i.kind === kind).reduce((t, i) => t + i.seconds, 0);
+      expect(sum("awake"), key).toBeCloseTo(view.totals.awake_s, 3);
+      expect(sum("asleep"), key).toBeCloseTo(view.totals.asleep_s, 3);
+      expect(sum("unknown"), key).toBe(0);
+    }
   });
 
-  it("leaves a wake with no recorded end out of both awake and asleep", () => {
-    const view = { ...crashed, wakes: crashed.wakes.map(w => w.n === 2 ? { ...w, ended_at: null, outcome: "ended_with_lab" as const } : w) };
+  it("counts an awake agent's running wake up to the read's now", () => {
+    const awake = fixture.awake as unknown as ActorView;
+    // Made 10:42:41.281, wake 1 began 10:42:41.299, read at 10:42:41.613: 0.018 s asleep, 0.314 s awake so far.
+    expect(wakeRows(awake)[0]!.awake_s).toBe(0.314);
+    expect(sleepIntervals(awake).map(i => [i.kind, Math.round(i.seconds * 1000) / 1000])).toEqual([["asleep", 0.018], ["awake", 0.314]]);
+  });
+
+  it("leaves a wake with no recorded end out of both awake and asleep, as the server's totals do", () => {
+    // Wake 2 left open by a lab that stopped. The server's totals for it, worked out by hand: awake is wake 1 only
+    // (0.467 s); not known is wake 2's start (10:42:40.605) to the read's now (10:42:40.891), 0.286 s; asleep is the
+    // rest of the 121.275 s since 10:40:39.616, 120.522 s.
+    const view = { ...crashed, wakes: crashed.wakes.map(w => w.n === 2 ? { ...w, ended_at: null, outcome: "ended_with_lab" as const } : w),
+      totals: { ...crashed.totals, end_unknown: 1, awake_s: 0.467, unknown_s: 0.286, asleep_s: 120.522 } };
     const totals = wakeTotals(view);
-    expect(totals.end_unknown).toBe(1);
-    expect(totals.awake_s).toBeCloseTo(0.467, 3);
-    const unknown = sleepIntervals(view).filter(i => i.kind === "unknown");
-    // From wake 2's start (10:42:40.605) to the state's now (10:42:40.891).
-    expect(unknown).toHaveLength(1);
-    expect(unknown[0]!.seconds).toBeCloseTo(0.286, 3);
+    expect([totals.end_unknown, totals.awake_s, totals.unknown_s, totals.asleep_s]).toEqual([1, 0.467, 0.286, 120.522]);
+    const intervals = sleepIntervals(view);
+    const sum = (kind: string) => intervals.filter(i => i.kind === kind).reduce((t, i) => t + i.seconds, 0);
+    expect(sum("unknown")).toBeCloseTo(0.286, 3);
+    expect(sum("asleep")).toBeCloseTo(120.522, 3);
+    // Once the lab's start has settled it, its time ends there.
+    const settled = { ...view, wakes: view.wakes.map(w => w.n === 2 ? { ...w, settled_at: "2026-12-26T10:42:40.705+00:00" } : w) };
+    expect(sleepIntervals(settled).filter(i => i.kind === "unknown")[0]!.seconds).toBeCloseTo(0.1, 3);
   });
 });
 

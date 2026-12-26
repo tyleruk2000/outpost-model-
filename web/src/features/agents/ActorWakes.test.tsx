@@ -68,7 +68,7 @@ describe("the measurements of each wake", () => {
 });
 
 describe("the totals", () => {
-  it("adds awake and asleep from the gaps between wakes, and works out the GB-s line", () => {
+  it("shows the server's totals of awake and asleep, and no figure taken from a provider", () => {
     renderWithApp(<ActorWakes view={view("carried_on")} />);
     const totals = screen.getByRole("heading", { name: "Totals over the agent’s life" }).nextElementSibling as HTMLElement;
     const value = (name: RegExp) => within(totals).getByText(name).nextElementSibling?.textContent;
@@ -80,9 +80,8 @@ describe("the totals", () => {
     expect(value(/^Model calls sent/)).toBe("6");
     expect(value(/^Replayed from a journal/)).toBe("3");
     expect(value(/^Tokens read, written/)).toBe("600, 60");
-    // 0.125 GB × 1.044 s = 0.1305 GB-s.
-    expect(screen.getByText(/0\.125 GB × 1\.044 s = 0\.13[01] GB-s/, { exact: false })).toBeVisible();
-    expect(screen.getByText(/It is not a bill and has no price/)).toBeVisible();
+    // Phase 4 checks the providers' pages word for word; until then no figure from them is on the page.
+    expect(document.body.textContent).not.toMatch(/GB-s|128 MB|0\.125 GB|Durable Object would/);
   });
 
   it("draws awake against asleep and gives the same intervals as a table", () => {
@@ -96,8 +95,13 @@ describe("the totals", () => {
 
   it("says a wake with no recorded end is left out of both", () => {
     const crashed = view("crashed");
-    renderWithApp(<ActorWakes view={{ ...crashed, wakes: crashed.wakes.map(w => w.n === 2 ? { ...w, ended_at: null, outcome: "ended_with_lab" as const } : w) }} />);
+    renderWithApp(<ActorWakes view={{ ...crashed, wakes: crashed.wakes.map(w => w.n === 2 ? { ...w, ended_at: null, outcome: "ended_with_lab" as const } : w),
+      totals: { ...crashed.totals, end_unknown: 1, awake_s: 0.467, unknown_s: 0.286, asleep_s: 120.522 } }} />);
     expect(screen.getByText(/One wake has no recorded end/)).toBeVisible();
+    const totals = screen.getByRole("heading", { name: "Totals over the agent’s life" }).nextElementSibling as HTMLElement;
+    const value = (name: RegExp) => within(totals).getByText(name).nextElementSibling?.textContent;
+    expect(value(/^Asleep/)).toBe("120.522 s");
+    expect(value(/^Not known: a wake with no recorded end/)).toBe("0.286 s");
     expect(screen.getByText("Ended when the lab stopped: when its process ended is not known")).toBeVisible();
   });
 });

@@ -259,12 +259,21 @@ class ActorHost:
         """Totals over the files: awake from each wake's start and end (the server's clock; the
         running wake up to now), asleep the rest since creation; a wake that ended with the lab
         has no known end unless the lab ended it as it stopped, so it is counted apart
-        (``end_unknown``) and not in either. Processor
+        (``end_unknown``, its time in ``unknown_s``) and not in either. Processor
         time from the wakes that reported; calls and tokens from the turn runs' records."""
         now_text = _iso(now)
         # A wake the lab ended as it stopped has its end; one a stopped lab left open has none.
-        known = [w for w in wakes if w.get("started_at") and (w.get("outcome") != "ended_with_lab" or w.get("ended_at"))]
+        is_known = lambda w: w.get("outcome") != "ended_with_lab" or bool(w.get("ended_at"))  # noqa: E731
+        started = sorted((w for w in wakes if w.get("started_at")), key=lambda w: datetime.fromisoformat(w["started_at"]))
+        known = [w for w in started if is_known(w)]
         awake = sum(_seconds(w["started_at"], w.get("ended_at") or now_text) for w in known)
+        # A wake with no recorded end: from its start until its process had surely gone (the
+        # lab's start found the lock free and settled it), else the next wake's start, else now.
+        unknown = 0.0
+        for i, w in enumerate(started):
+            if not is_known(w):
+                end = w.get("settled_at") or (started[i + 1]["started_at"] if i + 1 < len(started) else now_text)
+                unknown += max(_seconds(w["started_at"], end), 0.0)
         since = _seconds(actor["created_at"], now_text) if actor else 0.0
         cpu = [((w.get("report") or {}).get("measures") or {}).get("end_cpu_s") for w in wakes]
         sent = replayed = prompt = output = 0
@@ -281,7 +290,7 @@ class ActorHost:
                 prompt += usage.get("prompt_eval_count") or 0
                 output += usage.get("eval_count") or 0
         return {"wakes": len(wakes), "end_unknown": len(wakes) - len(known),
-                "awake_s": round(awake, 3), "asleep_s": round(max(since - awake, 0.0), 3),
+                "awake_s": round(awake, 3), "unknown_s": round(unknown, 3), "asleep_s": round(max(since - awake - unknown, 0.0), 3),
                 "cpu_s": round(sum(c for c in cpu if isinstance(c, (int, float))), 4),
                 "cpu_wakes": sum(1 for c in cpu if isinstance(c, (int, float))),
                 "calls_sent": sent, "calls_replayed": replayed, "prompt_tokens": prompt, "output_tokens": output}

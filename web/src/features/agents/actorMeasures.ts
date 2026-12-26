@@ -1,14 +1,12 @@
 /**
  * What the page works out from an agent's wakes and a turn's record: each wake's awake
- * time and processor share, the asleep gaps between wakes, the totals, the duration a
- * Durable Object would be counted for, and which model calls each attempt of a turn sent
- * and which it replayed from the journal. Pure functions of what the server returned.
+ * time and processor share, the asleep gaps between wakes (drawn and tabled; their sums
+ * are the server's `totals`, worked out by the same rule in actor_host.py `_totals`), and
+ * which model calls each attempt of a turn sent and which it replayed from the journal.
+ * Pure functions of what the server returned.
  */
 import type { ActorView, TurnRecordPart, Wake } from "./actorApi";
 import type { RunRecord } from "./api";
-
-/** The 128 MB Cloudflare's Durable Objects pricing page gives as an object's memory, in GB (read 26 December 2026 through a summarising fetch; to be checked word for word). */
-export const DURABLE_OBJECT_GB = 0.125;
 
 const seconds = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 1000;
 const round3 = (value: number) => Math.round(value * 1000) / 1000;
@@ -45,8 +43,9 @@ export interface Interval { kind: "asleep" | "awake" | "unknown"; from: string; 
 
 /**
  * From the agent's creation to the state's `now`: each wake (awake, or unknown when the
- * lab stopped while it ran and its end was not recorded, up to the next wake's start) and
- * the gaps between them (asleep).
+ * lab stopped while it ran and its end was not recorded: up to when the lab's start found
+ * its lock free and settled it, else the next wake's start, else now) and the gaps
+ * between them (asleep). The same rule as the server's totals.
  */
 export function sleepIntervals(view: ActorView): Interval[] {
   if (!view.actor) return [];
@@ -55,7 +54,7 @@ export function sleepIntervals(view: ActorView): Interval[] {
   const wakes = [...view.wakes].filter(w => w.started_at).sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at));
   wakes.forEach((wake, i) => {
     if (Date.parse(wake.started_at) > Date.parse(at)) out.push({ kind: "asleep", from: at, to: wake.started_at, seconds: seconds(at, wake.started_at) });
-    const end = known(wake) ? wake.ended_at ?? view.now : wakes[i + 1]?.started_at ?? view.now;
+    const end = known(wake) ? wake.ended_at ?? view.now : wake.settled_at ?? wakes[i + 1]?.started_at ?? view.now;
     out.push({ kind: known(wake) ? "awake" : "unknown", from: wake.started_at, to: end, seconds: Math.max(0, seconds(wake.started_at, end)), wake: wake.n });
     if (Date.parse(end) > Date.parse(at)) at = end;
   });
@@ -68,21 +67,17 @@ export interface WakeTotals {
   cpu_s: number; cpu_wakes: number; reported_wall_s: number; cpu_share: number | null;
 }
 
+/** The server's totals of awake, asleep and not known, with the processor share of the wakes that reported. */
 export function wakeTotals(view: ActorView): WakeTotals {
-  const intervals = sleepIntervals(view);
-  const sum = (kind: Interval["kind"]) => intervals.filter(i => i.kind === kind).reduce((t, i) => t + i.seconds, 0);
+  const t = view.totals;
   const reported = wakeRows(view).filter(r => r.cpu_s != null && r.wall_ms != null);
   const cpu = reported.reduce((t, r) => t + r.cpu_s!, 0);
   const wall = reported.reduce((t, r) => t + r.wall_ms! / 1000, 0);
   return {
-    wakes: view.wakes.length, end_unknown: view.wakes.filter(w => !known(w)).length,
-    awake_s: sum("awake"), asleep_s: sum("asleep"), unknown_s: sum("unknown"),
-    cpu_s: cpu, cpu_wakes: reported.length, reported_wall_s: wall, cpu_share: wall > 0 ? cpu / wall : null,
+    wakes: t.wakes, end_unknown: t.end_unknown, awake_s: t.awake_s, asleep_s: t.asleep_s, unknown_s: t.unknown_s,
+    cpu_s: t.cpu_s, cpu_wakes: t.cpu_wakes, reported_wall_s: wall, cpu_share: wall > 0 ? cpu / wall : null,
   };
 }
-
-/** Memory held over time as a Durable Object would be counted for it: 0.125 GB times the seconds awake. Not a bill. */
-export const gbSeconds = (awakeSeconds: number) => DURABLE_OBJECT_GB * awakeSeconds;
 
 export interface CallCell { how: "sent" | "replayed"; call: number | null }
 export interface CallTable { attempts: number[]; rows: { step: string; cells: (CallCell | null)[] }[]; sent: number; replayed: number }

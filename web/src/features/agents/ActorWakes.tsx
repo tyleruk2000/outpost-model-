@@ -1,16 +1,16 @@
 /**
  * What each wake measured and the totals over the agent's life: time to start a process
  * and to build the first request, time awake against time asleep, processor time against
- * wall time, peak memory, calls sent against replayed, Ollama's counts, and the duration a
- * Durable Object would be counted for. Every figure says how it was got: measured,
- * reported by Ollama, worked out, or not known.
+ * wall time, peak memory, calls sent against replayed, and Ollama's counts. Every figure
+ * says how it was got: measured, reported by Ollama, worked out, or not known. Awake,
+ * asleep and not known are the server's totals (actor_host.py `_totals`).
  */
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { formatBytes, formatCount, formatDate, formatDuration, formatNumber, formatPercent } from "../../components/format";
 import type { ActorView } from "./actorApi";
-import { DURABLE_OBJECT_GB, gbSeconds, sleepIntervals, wakeRows, wakeTotals } from "./actorMeasures";
+import { sleepIntervals, wakeRows, wakeTotals } from "./actorMeasures";
 import { endedWords, TRIGGER_WORDS } from "./actorWords";
 
 export const KILLED = "not known: the process was killed before it could report";
@@ -47,8 +47,8 @@ function AwakeAsleep({ view }: { view: ActorView }) {
     </ul>
     {awakeShare < 0.006 && <p className="ag-note">The awake part is drawn at least as wide as a sliver so it can be seen; to scale it would be narrower.</p>}
     {totals.end_unknown > 0 && <p className="ag-note">{totals.end_unknown === 1 ? "One wake has" : `${totals.end_unknown} wakes have`} no recorded end: the lab
-      stopped while {totals.end_unknown === 1 ? "it" : "they"} ran, so when the process ended is not known. That time, from the wake’s start to the next
-      wake (or now), is left out of both awake and asleep.</p>}
+      stopped while {totals.end_unknown === 1 ? "it" : "they"} ran, so when the process ended is not known. That time, from the wake’s start until the lab next
+      started and found its process gone (or the next wake, or now), is left out of both awake and asleep.</p>}
     <details className="ag-block">
       <summary>The same intervals as a table</summary>
       <TableScroll label="Awake and asleep, interval by interval">
@@ -127,6 +127,7 @@ export function ActorWakes({ view }: { view: ActorView }) {
       <div><dt>Wakes</dt><dd>{formatCount(t.wakes)}</dd></div>
       <div><dt>Awake (<Label kind="worked" />)</dt><dd>{secs(totals.awake_s)}</dd></div>
       <div><dt>Asleep (<Label kind="worked" />)</dt><dd>{secs(totals.asleep_s)}</dd></div>
+      {totals.unknown_s > 0 && <div><dt>Not known: a wake with no recorded end (<Label kind="worked" />)</dt><dd>{secs(totals.unknown_s)}</dd></div>}
       <div><dt>Processor time, {totals.cpu_wakes} of {t.wakes} wakes (<Label kind="measured" />)</dt><dd>{secs(totals.cpu_s)}</dd></div>
       <div><dt>Processor ÷ wall time, those wakes (<Label kind="worked" />)</dt><dd>{totals.cpu_share != null ? formatPercent(totals.cpu_share, { significant: 2 }) : "not known"}</dd></div>
       <div><dt>Model calls sent (counted)</dt><dd>{formatCount(t.calls_sent)}</dd></div>
@@ -134,14 +135,8 @@ export function ActorWakes({ view }: { view: ActorView }) {
       <div><dt>Tokens read, written (<Label kind="ollama" />)</dt><dd>{formatCount(t.prompt_tokens)}, {formatCount(t.output_tokens)}</dd></div>
       <div><dt>State now (<Label kind="measured" />)</dt><dd>{formatBytes(view.sizes.total ?? 0)}</dd></div>
     </dl>
-    <p className="ag-note">Calls and <GlossaryTerm term="Token">tokens</GlossaryTerm> are counted from every turn’s saved record, so they include what a killed wake sent before it died; a killed wake’s
+    <p className="ag-note">Calls and <GlossaryTerm term="Token">tokens</GlossaryTerm> are counted from every turn’s saved record, so they include the calls a killed wake had saved before it was killed; a killed wake’s
       processor time is not known and is left out of the processor total.</p>
     <AwakeAsleep view={view} />
-    <p className="ag-actor-gbs"><strong>Duration as a Durable Object would count it (<Label kind="worked" />):</strong>{" "}
-      {formatNumber(DURABLE_OBJECT_GB, { digits: 3 })} GB × {secs(totals.awake_s)} = {formatNumber(gbSeconds(totals.awake_s), { digits: 3, minDigits: 3 })}{" "}
-      <GlossaryTerm term="GB-second">GB-s</GlossaryTerm>, beside {secs(totals.cpu_s)} of processor time.</p>
-    <p className="ag-note">Worked out from the 128 MB that Cloudflare’s Durable Objects pricing page gives as an object’s memory (read on 26 December
-      2026 through a summary, not yet checked word for word), times the seconds awake measured here. It is not a bill and has no price. The lab’s wake is
-      a Python process on this computer, which starts differently from a Cloudflare isolate; the lab did not measure one.</p>
   </div>;
 }

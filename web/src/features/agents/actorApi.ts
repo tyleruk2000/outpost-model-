@@ -59,7 +59,7 @@ export interface Wake {
   error?: { code: string; message: string; hint?: string | null } | null; settled_at?: string;
 }
 export interface ActorTotals {
-  wakes: number; end_unknown: number; awake_s: number; asleep_s: number; cpu_s: number; cpu_wakes: number;
+  wakes: number; end_unknown: number; awake_s: number; unknown_s: number; asleep_s: number; cpu_s: number; cpu_wakes: number;
   calls_sent: number; calls_replayed: number; prompt_tokens: number; output_tokens: number;
 }
 export interface ActorView {
