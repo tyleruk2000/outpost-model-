@@ -1055,11 +1055,12 @@ The rules for adding an entry are in `web/src/content/controls/README.md`; the
   such as `types/runs.ts`, all re-exported by `types/index.ts`, so code imports them
   from `api/types`) and the queries more than one screen needs:
   `queries.ts`, `runQueries.ts`, `datasetQueries.ts`, `tokeniserQueries.ts`,
-  `trainQueries.ts` and `locationQueries.ts`, and the access session store
-  (`accessSession.ts`).
+  `trainQueries.ts` and `locationQueries.ts`, the access session store
+  (`accessSession.ts`) and how long each kind of record's short id is (`idLengths.ts`).
+  It is the lowest layer: its code imports nothing from another layer.
 - `components/`: the shared pieces of a page, such as the charts, `ControlHelp`,
   `ArchiveNotice`, the dataset picker's options, `recordNames.ts`, `format.ts`,
-  `useWidth`, `useNarrowScreen` and `useDebounced`.
+  `useWidth`, `useNarrowScreen` and `useDebounced`. They may use `api`.
 - `content/`: teaching text and what reads it: the control explanations, the courses,
   the guide links (`guideSlugs.ts`), the glossary linker (`guideGlossary.ts`) and the
   resources catalogue (`resources.ts`).
@@ -1083,8 +1084,9 @@ itself, as an import of a type is erased from the build. The other imports acros
 name the file. `web/src/importBoundaries.test.ts` lists the existing cases,
 each with its reason, and fails on a case that is not listed and on a listed case that
 has gone. A case names the importing file and the imported file, so the list can only
-shrink. `api/runQueries.ts` and
-`components/recordNames.ts` import each other, as they did before the queries moved.
+shrink. It also fails when `api` imports another layer: `components` uses `api`, never the
+reverse (the short id lengths moved to `api/idLengths.ts`, so `api/runQueries.ts` and
+`components/recordNames.ts` no longer import each other).
 `node web/src/test/importGraph.ts` prints the counts.
 
 ## Code in the tree that the app does not use yet

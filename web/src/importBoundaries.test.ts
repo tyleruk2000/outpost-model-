@@ -3,6 +3,8 @@
  * use the shared layers (`api`, `components`, `content`, `app`); a shared layer never
  * uses a feature; and one feature uses another only through that feature's `index.ts` or
  * a narrow entry beside it, `index.<topic>.ts`, which loads only the modules it names.
+ * Among the shared layers, `components` uses `api` and `api` uses no other layer: its code
+ * imports only `api` (and its tests the helpers in `test/`).
  *
  * Read from the source text by `test/importGraph.ts`. The cases below were left on
  * purpose, each with its reason (lab-hhq.15). A case names the importing file and the
@@ -208,6 +210,8 @@ const LEFT: Record<string, readonly string[]> = {
 /** A case the rules refuse, as `<importing file> -> <imported file>`; null when allowed. */
 function refused(edge: Edge): string | null {
   const from = areaOf(edge.from), to = areaOf(edge.to);
+  // The lowest layer: the client, the events, the types and the shared queries (lab-ne4).
+  if (from === "api" && to !== "api" && to !== "test") return `${edge.from} -> ${edge.to}`;
   if (!isFeature(to) || from === to) return null;
   // The route table names each screen's module, so each screen stays its own chunk.
   if (edge.from === "app/routes.tsx") return null;
@@ -254,6 +258,10 @@ describe("import boundaries", () => {
     expect(refused(edge("features/chat/Example.tsx", "features/runs/parts/index.ts"))).toBe("features/chat/Example.tsx -> features/runs/parts/index.ts");
     expect(refused(edge("features/chat/Example.tsx", "features/chat/ChatView.tsx"))).toBeNull();
     expect(refused(edge("features/chat/Example.tsx", "components/Page.tsx"))).toBeNull();
+    expect(refused(edge("components/Example.tsx", "api/client.ts"))).toBeNull();
+    expect(refused(edge("api/example.ts", "components/recordNames.ts"))).toBe("api/example.ts -> components/recordNames.ts");
+    expect(refused(edge("api/example.ts", "content/guideSlugs.ts"))).toBe("api/example.ts -> content/guideSlugs.ts");
+    expect(refused(edge("api/example.test.ts", "test/fakes.ts"))).toBeNull();
     expect(refused(edge("app/routes.tsx", "features/runs/RunsScreen.tsx", "dynamic"))).toBeNull();
     expect(refused(edge("features/chat/Example.test.tsx", "features/guides/GuideDiagram.tsx", "mock"))).toBeNull();
   });

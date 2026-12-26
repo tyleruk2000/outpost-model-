@@ -6,7 +6,7 @@
 
 import { api } from "./client";
 import type { ExperimentRecord, RunInfo, RunLosses } from "./types";
-import { shortId as shortIdOf } from "../components/recordNames";
+import { shortId as shortIdOf } from "./idLengths";
 
 type Signal = { signal: AbortSignal };
 
