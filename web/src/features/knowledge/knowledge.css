@@ -173,7 +173,7 @@
 /* The shared .data-table with a .teaching-table caption (app/controls.css), smaller type. */
 .kb-table { font-size: var(--text-sm); }
 .kb-table :is(th, td) small { display: block; color: var(--ink-2); margin-block-start: var(--space-2); }
-.kb-table tr[data-selected="true"] { background: var(--accent-wash); }
+.kb-table tr[data-selected="true"], .kb-table tr[data-selected="true"]:hover { background: var(--accent-wash); }
 .kb-table code { overflow-wrap: anywhere; }
 .kb-table button { white-space: normal; }
 .kb-input-origins { min-inline-size: 0; }

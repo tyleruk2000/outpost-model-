@@ -34,7 +34,13 @@ test("a saved run, step by step, and the context of one call by keyboard", async
   await guard(page, baseURL!, true);
   await page.goto(`/agents?task=seed-cost&run=${evidence.record.id}`);
   await expect(page.getByText("Passed the check")).toBeVisible();
-  const inspect = page.getByRole("button", { name: "Inspect the context of call 2", exact: true });
+  // The open run's row keeps its selected look under the pointer (tables have a hover row).
+  const open = page.locator('.ag-table tr[aria-selected="true"]').first();
+  const selected = await open.evaluate(row => getComputedStyle(row).backgroundColor);
+  await open.hover();
+  await expect(open).toHaveCSS("background-color", selected);
+  await page.mouse.move(0, 0);
+  const inspect =page.getByRole("button", { name: "Inspect the context of call 2", exact: true });
   await inspect.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "6. What was in the context of a call" })).toBeFocused();

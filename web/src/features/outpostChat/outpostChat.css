@@ -25,7 +25,7 @@
 .oc-table { font-variant-numeric: tabular-nums; }
 /* The parts table keeps readable columns and scrolls sideways inside its own box on a phone. */
 .oc-table--parts { min-inline-size: 40rem; }
-.oc-table tr[aria-selected="true"] { background: var(--surface-selected); }
+.oc-table tr[aria-selected="true"], .oc-table tr[aria-selected="true"]:hover { background: var(--surface-selected); }
 /* A part's name chooses it: the shared button, left-aligned so long labels wrap. */
 .oc-part { justify-content: start; text-align: start; overflow-wrap: anywhere; }
 .oc-text { white-space: pre-wrap; overflow-wrap: anywhere; max-block-size: 20rem; overflow: auto; margin: 0;

@@ -252,7 +252,8 @@
   white-space: nowrap;
 }
 
-.embeddings-scroll tr[data-selected="true"] {
+.embeddings-scroll tr[data-selected="true"],
+.embeddings-scroll tr[data-selected="true"]:hover {
   background: var(--accent-wash);
 }
 
