@@ -326,6 +326,9 @@ export function McpTab({ overview, connection, model }: { overview: Overview; co
           to {formatCount(o.code_mode.process.memory_bytes / 1024 / 1024)} MiB. Where the operating system allows it (macOS and Linux), it ends the process after
           about {formatCount(o.code_mode.process.cpu_seconds)} seconds of CPU time. Each program’s record says which of the two were set.</li>
         <li>A tool call still running when Stop is pressed cannot be stopped: it finishes in the background and its result is thrown away.</li>
+        <li>A program whose top level holds only function definitions is not run, because nothing in it could run: the model is told that its
+          functions were defined but never called, as it is told of a refusal. A program that calls one of them, or does anything else at its
+          top level, runs as usual even if it prints nothing.</li>
         <li>A lone surrogate (half of a character pair) from the program becomes “?”.</li>
       </ul>
       <details className="ag-block"><summary>The subset, as the model is told it</summary>

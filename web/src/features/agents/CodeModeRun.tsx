@@ -55,7 +55,7 @@ export function CodeModeRun({ record, step, tools, reply, finished }: {
     </div>}
     {unfinished && <p className="note">{record.error ? [record.error.message, record.error.hint].filter(Boolean).join(" ") : "The run ended with a failure in the lab’s own code while this program ran."}
       {" "}Its record was left as it was when the failure happened.</p>}
-    {step.source != null && step.state !== "refused" && <div className="ag-stack">
+    {step.source != null && step.state !== "refused" && step.state !== "not_called" && <div className="ag-stack">
       <p className="ag-sub"><strong>What it printed</strong></p>
       {unfinished && !step.printed ? <p className="ag-note">Not recorded: the run failed before the program ended.</p>
         : step.printed ? <pre className="ag-pre ag-pre--short" tabIndex={0} aria-label={`What program ${step.round} printed`}>{step.printed}</pre>
@@ -64,7 +64,8 @@ export function CodeModeRun({ record, step, tools, reply, finished }: {
     {step.source != null && <div className="ag-stack">
       <p className="ag-sub"><strong>The tool calls it made, in order</strong> ({tools.length})</p>
       {tools.length ? <ol className="ag-steps">{tools.map((tool, i) => <McpToolRow key={i} record={record} step={tool} />)}</ol>
-        : <p className="ag-note">{step.state === "refused" ? "None: a refused program does not run, so it calls nothing." : "None."}</p>}
+        : <p className="ag-note">{step.state === "refused" ? "None: a refused program does not run, so it calls nothing."
+          : step.state === "not_called" ? "None: the program only defined functions and called none of them, so it was not run." : "None."}</p>}
       {!!step.unfinished_calls && <p className="note">{step.unfinished_calls === 1 ? "One tool call was" : `${step.unfinished_calls} tool calls were`} still
         running when the lab stopped waiting for it (up to 30 seconds). A running tool call cannot be stopped: it finishes in the background and its
         result is thrown away.</p>}
@@ -76,7 +77,7 @@ export function CodeModeRun({ record, step, tools, reply, finished }: {
           : unfinished ? "Nothing: the run failed before the program ended." : "Nothing yet."}</p>}
       {step.capped && <p className="ag-note">{cappedWords(step.capped)}</p>}
     </div>}
-    {step.enforced && step.state !== "no_program" && step.state !== "refused" && <p className="ag-note">Operating-system limits the program’s process set:
+    {step.enforced && step.state !== "no_program" && step.state !== "refused" && step.state !== "not_called" && <p className="ag-note">Operating-system limits the program’s process set:
       CPU time {step.enforced.cpu ? "yes" : "no"}, memory {step.enforced.memory ? "yes" : "no (the lab sets one only on Linux; macOS enforces none)"}.</p>}
   </li>;
 }

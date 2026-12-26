@@ -197,6 +197,40 @@ def test_a_refused_program_is_sent_back_and_the_model_may_write_another(agents):
     assert [e["method"] for e in run["mcp"]["exchanges"]] == ["tools/list", "tools/call"]
 
 
+def test_a_program_that_only_defines_functions_is_sent_back_as_not_called_and_counted_apart(agents):
+    """lab-559: qwen3:1.7b wrote `def main():` and never called it; the model is now told, as of a refusal."""
+    lab, fake = agents
+    uncalled = "def main():\n" + "\n".join("    " + line for line in ONE_DATASET.splitlines())
+    fake.script = says(fenced(uncalled), fenced(ONE_DATASET), "30900 characters.")
+    _, [run] = start(lab, pattern="code_mode")
+    assert run["check"]["passed"], run["check"]
+    first, done = programs(run)
+    assert (first["round"], first["state"], first["calls"], first["refusal"], first["line"], first["printed"]) == (
+        1, "not_called", [], None, None, "")
+    assert first["message"] == (
+        "the program defines `main()` but never calls it, so nothing ran and nothing was printed. Call `main()` "
+        "at the top level, or write its statements at the top level, outside any function.")
+    sent = f"The program's functions were never called: {first['message']}"
+    assert first["sent"] == sent and fake.chats[1]["messages"][-1]["content"] == sent
+    assert (done["round"], done["state"], done["printed"]) == (2, "done", "30900\n")
+    totals = run["totals"]
+    assert (totals["programs"], totals["not_called"], totals["refusals"], totals["program_states"]) == (
+        2, 1, 0, ["not_called", "done"])
+    [row] = lab.client.get("/api/agents/mcp/compare").json()["rows"]
+    assert (row["code_mode"]["not_called"], row["code_mode"]["refusals"]) == (1, 0)
+
+
+def test_the_rules_name_the_programs_own_functions_among_what_it_can_call():
+    assert ("The program can call only the functions below, the built-ins listed and the functions it defines; "
+            "it must print what the answer needs.") in pattern.RULES
+
+
+def test_the_extraction_rule_names_every_way_a_tried_program_can_end_before_the_final_answer():
+    """The tab shows this rule; a program of functions alone (lab-559) also counts as tried."""
+    assert ("Once a program has been tried, whether it ran, was refused, was not run because it only defined "
+            "functions and called none, or failed, a reply with no program is the final answer.") in pattern.EXTRACTION
+
+
 def test_a_reply_without_a_program_ends_the_run_as_it_happened(agents):
     lab, fake = agents
     fake.script = says("The Recipe cards dataset holds 30900 training characters.")
@@ -292,6 +326,16 @@ def test_the_call_budget_ends_a_run_of_bad_programs(agents):
     assert run["totals"]["refusals"] == 3 and run["code_mode"]["rounds"] == 3
 
 
+def test_the_call_budget_ends_a_run_of_programs_whose_functions_are_never_called(agents):
+    """lab-559: a program of functions alone is told and counted like a refusal, so it cannot loop for ever."""
+    lab, fake = agents
+    fake.script = lambda body: reply(fenced("def main():\n    print(1)"))
+    _, [run] = start(lab, pattern="code_mode", budget=3)
+    assert run["ended"] == "call_budget" and len(run["calls"]) == 3
+    assert [(p["round"], p["state"]) for p in programs(run)] == [(1, "not_called"), (2, "not_called"), (3, "not_called")]
+    assert (run["totals"]["not_called"], run["totals"]["refusals"], run["code_mode"]["rounds"]) == (3, 0, 3)
+
+
 def test_stop_ends_the_program_waiting_on_a_tool_and_the_child_is_gone(agents, monkeypatch, launched):
     lab, fake = agents
     real = protocol.handle
@@ -371,7 +415,7 @@ def test_the_comparison_adds_up_as_worked_out_by_hand():
         _record("one-dataset", "code_mode", 1, passed=False, calls=[(800, 40)], mcp=0, wall=300.0,
                 programs_=[("no_program", 0)]),
         _record("one-dataset", "code_mode", 2, passed=True, calls=[(800, 60), (None, None)], mcp=1, wall=500.0,
-                programs_=[("limit", 20001)]),
+                programs_=[("not_called", 0), ("limit", 20001)]),
     ]
     out = mcp_runs.compare(records)
     rows = {(r["task_id"], r["method"]): r for r in out["rows"]}
@@ -395,11 +439,13 @@ def test_the_comparison_adds_up_as_worked_out_by_hand():
     assert code["code_mode"]["programs"] == {"median": 1.5, "min": 1, "max": 2, "total": 3}
     assert code["code_mode"]["program_steps"] == {"median": 405, "min": 400, "max": 410, "total": 810}
     assert (code["code_mode"]["refusals"], code["code_mode"]["limits"], code["code_mode"]["no_program"]) == (1, 0, 0)
+    assert code["code_mode"]["not_called"] == 0
     small = rows["one-dataset", "code_mode"]
     assert (small["passed"], small["runs"], small["unreported_calls"]) == (1, 2, 2)
     assert small["prompt_tokens"] == {"median": 800, "min": 800, "max": 800, "total": 1600}
-    assert small["code_mode"]["programs"] == {"median": 0.5, "min": 0, "max": 1, "total": 1}
-    assert (small["code_mode"]["no_program"], small["code_mode"]["limits"]) == (1, 1)
+    assert small["code_mode"]["programs"] == {"median": 1, "min": 0, "max": 2, "total": 2}
+    assert (small["code_mode"]["no_program"], small["code_mode"]["limits"], small["code_mode"]["not_called"]) == (1, 1, 1)
+    assert small["code_mode"]["refusals"] == 0
     assert out["fewest_calls"]["best-run"]["tool_loop"] == 3 and out["fewest_calls"]["best-run"]["code_mode"] == 2
     # Whose count each figure is: the lab counted the calls; Ollama reported the tokens.
     labels = {name: label["label"] for name, label in out["labels"].items()}

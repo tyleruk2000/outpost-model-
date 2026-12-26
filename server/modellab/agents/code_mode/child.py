@@ -9,7 +9,7 @@ lines on its pipes, one frame per line:
   child -> parent  {"started": {"cpu": bool, "memory": bool}}   (the limits it could set)
   child -> parent  {"call": {"name", "arguments"}}
   parent -> child  {"result": value} or {"error": text}
-  child -> parent  {"end": "done" | "refused" | "limit" | "error", "printed", "steps", "calls", ...}
+  child -> parent  {"end": "done" | "refused" | "not_called" | "limit" | "error", "printed", "steps", "calls", ...}
 
 Nothing else is ever written to its output; its errors go nowhere.
 """
@@ -107,6 +107,9 @@ def main() -> int:
         frame = {"end": "refused", "refusal": {"line": ending.line, "column": ending.column,
                                                "construct": ending.construct, "message": ending.message}}
         _send({**frame, "printed": ending.printed, "steps": ending.steps, "calls": ending.calls})
+    except interpreter.NotCalled as ending:
+        _send({"end": "not_called", "message": ending.message, "printed": ending.printed, "steps": ending.steps,
+               "calls": ending.calls})
     except interpreter.LimitReached as ending:
         frame = {"end": "limit", "limit": ending.limit, "message": ending.message, "line": ending.line}
         _send({**frame, "printed": ending.printed, "steps": ending.steps, "calls": ending.calls})

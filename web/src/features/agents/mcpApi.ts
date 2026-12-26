@@ -13,7 +13,7 @@ import type { Check, RunRecord, Step, Verdict } from "./api";
 
 export type McpSource = "practice" | "lab";
 export type McpMethod = "tool_loop" | "code_mode";
-export type ProgramState = "running" | "done" | "refused" | "limit" | "error" | "crashed" | "stopped" | "no_program";
+export type ProgramState = "running" | "done" | "refused" | "not_called" | "limit" | "error" | "crashed" | "stopped" | "no_program";
 
 export interface McpTask {
   id: string; title: string; question: string; needs: string; why: string; rule: string;
@@ -77,7 +77,7 @@ export type McpStep = Step | McpToolStep | ProgramStep;
 
 export interface McpTotals {
   model_calls: number; tool_requests?: number; refused?: number; prompt_tokens: number; output_tokens: number; wall_ms: number;
-  mcp_calls?: number; programs?: number; program_steps?: number; refusals?: number; limits?: number;
+  mcp_calls?: number; programs?: number; program_steps?: number; refusals?: number; not_called?: number; limits?: number;
   program_errors?: number; crashes?: number; no_program?: boolean;
 }
 
@@ -99,7 +99,7 @@ export interface CompareRow {
   seeds: number[]; batches: number; run_ids: string[];
   left_out: { running: number; stopped: number; failed: number }; left_out_total: number;
   model_calls: Figure; mcp_calls: Figure; prompt_tokens: Figure; output_tokens: Figure; unreported_calls: number; wall_ms: Figure;
-  code_mode: { programs: Figure; program_steps: Figure; refusals: number; limits: number; program_errors: number;
+  code_mode: { programs: Figure; program_steps: Figure; refusals: number; not_called: number; limits: number; program_errors: number;
     crashes: number; no_program: number } | null;
 }
 

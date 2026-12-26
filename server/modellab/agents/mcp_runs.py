@@ -230,6 +230,9 @@ LABELS = {
     "program_steps": {"label": "counted by the lab",
                       "how": "Counted by the lab's interpreter: parse-tree nodes walked, added over a run's programs."},
     "refusals": {"label": "counted by the lab", "how": "Programs refused before they ran."},
+    "not_called": {"label": "counted by the lab",
+                   "how": "Programs that only defined functions and called none of them, so nothing ran; the model "
+                          "was told, as it is told of a refusal."},
     "limits": {"label": "counted by the lab", "how": "Programs ended by one of the interpreter's limits."},
     "fewest_calls": {"label": "worked out", "how": "From the task's design, not from any run."},
 }
@@ -310,7 +313,8 @@ def compare(records: list[dict]) -> dict:
             row["code_mode"] = {
                 "programs": _figures([p["programs"] for p in programs]),
                 "program_steps": _figures([p["program_steps"] for p in programs]),
-                "refusals": sum(p["refusals"] for p in programs), "limits": sum(p["limits"] for p in programs),
+                "refusals": sum(p["refusals"] for p in programs), "not_called": sum(p["not_called"] for p in programs),
+                "limits": sum(p["limits"] for p in programs),
                 "program_errors": sum(p["program_errors"] for p in programs),
                 "crashes": sum(p["crashes"] for p in programs),
                 "no_program": sum(1 for p in programs if p["no_program"]),

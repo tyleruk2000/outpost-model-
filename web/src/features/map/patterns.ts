@@ -747,7 +747,7 @@ export const patterns: Pattern[] = [
     status: "runs",
     where: [{ label: "Agents lab → MCP and code mode", href: "/agents/mcp" }],
     needs: "Ollama with an installed model, for a run. Saved runs need nothing.",
-    measures: "Model calls, MCP calls, prompt and output tokens, wall time and passes, against the tool loop on three tasks, with each program’s state (ran, refused, limit or error).",
+    measures: "Model calls, MCP calls, prompt and output tokens, wall time and passes, against the tool loop on three tasks, with each program’s state (ran, refused, functions never called, limit or error).",
     code: ["server/modellab/agents/code_mode/interpreter.py", "server/modellab/agents/code_mode/pattern.py", "docs/concepts/agents-and-mcp.md"],
     manual: { label: "Agents and MCP: code mode and the lab’s interpreter", href: guideHref("docs/concepts/agents-and-mcp.md", "code-mode-and-the-labs-interpreter") },
     scale: "The lab’s own interpreter for a Python subset in a child process; a platform such as Cloudflare’s runs programs in V8 isolates.",

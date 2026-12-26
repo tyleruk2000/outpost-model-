@@ -86,7 +86,7 @@ function Table({ group, data, overview, onShow }: { group: CompareRow[]; data: C
         {code && (row.code_mode ? <>
           <td className="data-table__num">{figureText(row.code_mode.programs)}</td>
           <td className="data-table__num">{figureText(row.code_mode.program_steps)}</td>
-          <td>{row.code_mode.refusals} refused, {row.code_mode.limits} at a limit, {row.code_mode.program_errors} failed, {row.code_mode.crashes} crashed,
+          <td>{row.code_mode.refusals} refused, {row.code_mode.not_called} with functions never called, {row.code_mode.limits} at a limit, {row.code_mode.program_errors} failed, {row.code_mode.crashes} crashed,
             {" "}{row.code_mode.no_program} with no program</td></> : <><td>—</td><td>—</td><td>—</td></>)}
         <td>{row.run_ids.length ? <button type="button" className="button button--small" data-no-explain="view"
           aria-label={`Show a run of ${overview.methods[row.method]?.title ?? row.method} on ${task?.title ?? row.task_id}`}
@@ -119,6 +119,6 @@ export function McpCompare({ overview, onShow }: { overview: McpOverview; onShow
 
 const COLUMN: Record<string, string> = {
   runs: "Runs", passed: "Passed", model_calls: "Model calls", mcp_calls: "MCP calls", prompt_tokens: "Prompt tokens", output_tokens: "Output tokens",
-  wall_ms: "Wall time", programs: "Programs tried", program_steps: "Interpreter steps", refusals: "Refused programs", limits: "Programs at a limit",
+  wall_ms: "Wall time", programs: "Programs tried", program_steps: "Interpreter steps", refusals: "Refused programs", not_called: "Programs whose functions were never called", limits: "Programs at a limit",
   fewest_calls: "Fewest model calls the task allows",
 };

@@ -388,7 +388,7 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Real-world name: Code mode.
 - Where: Agents lab → MCP and code mode (`/agents/mcp`).
 - Needs: Ollama with an installed model, for a run. Saved runs need nothing.
-- Measures: Model calls, MCP calls, prompt and output tokens, wall time and passes, against the tool loop on three tasks, with each program’s state (ran, refused, limit or error).
+- Measures: Model calls, MCP calls, prompt and output tokens, wall time and passes, against the tool loop on three tasks, with each program’s state (ran, refused, functions never called, limit or error).
 - In the lab: The lab’s own interpreter for a Python subset in a child process; a platform such as Cloudflare’s runs programs in V8 isolates.
 
 ### Guardrails

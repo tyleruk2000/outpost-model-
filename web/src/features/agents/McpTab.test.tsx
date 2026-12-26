@@ -279,6 +279,23 @@ it("shows a refused program where it happened, in the interpreter's own words, t
   expect(screen.getByRole("region", { name: "The program of round 2, 8 lines" })).toBeVisible();
 });
 
+it("shows a program of functions alone as not run, apart from a refusal, with what the model was told", async () => {
+  const record = runs.code_not_called!;
+  fakeFetch(routes());
+  open(record);
+  const message = (record.steps.find(s => s.kind === "program") as { message: string }).message;
+  expect(message).toMatch(/^the program defines `main\(\)` but never calls it, so nothing ran and nothing was printed\./);
+  expect(await screen.findByLabelText("How program 1 ended")).toHaveTextContent(message);
+  expect(screen.getByText("Not run: its functions were never called")).toHaveClass("ag-verdict--danger");
+  expect(screen.queryByText("Refused before it ran")).toBeNull();
+  // Not run, so no line is marked as where the interpreter stopped, and nothing is said about what it printed.
+  expect(screen.queryByText(/the interpreter stopped here/)).toBeNull();
+  expect(screen.queryByLabelText("What program 1 printed")).toBeNull();
+  expect(screen.getByText("None: the program only defined functions and called none of them, so it was not run.")).toBeVisible();
+  expect(screen.getByLabelText("Sent to the model after program 1").textContent).toBe(`The program's functions were never called: ${message}`);
+  expect(screen.getByLabelText("What program 2 printed")).toHaveTextContent("0.4");
+});
+
 it("opens the context of a code-mode call with the typed interface in its system message", async () => {
   fakeFetch(routes());
   open(runs.code_refused!);
@@ -394,6 +411,8 @@ it("describes the sandbox only as the lab's code makes it, with its limits and t
   expect(within(sandbox).getByText(/nothing at the operating-system level stops it reading files/)).toBeVisible();
   expect(within(sandbox).getByText(/It is not Python itself, not an isolate and not a container/)).toBeVisible();
   expect(within(sandbox).getByText(/macOS enforces no memory limit/)).toHaveTextContent(/held\s+to 256 MiB.*about 7 seconds of CPU time/);
+  // interpreter.NotCalled: a program of functions alone is not run, and the model is told.
+  expect(within(sandbox).getByText(/top level holds only function definitions is not run/)).toHaveTextContent(/runs as usual even if it prints nothing/);
   // Cloudflare's words, checked character for character on its page on 26 December 2026 (mcpSources.ts).
   expect(within(sandbox).getByText(/“Convert the MCP tools into a TypeScript API, and then ask an LLM to write code that calls that API”/))
     .toHaveTextContent(/26 September 2025; read 26 December 2026/);

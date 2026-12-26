@@ -2,10 +2,11 @@
 
 The server never interprets model text itself: `run_program` starts `child.py` in its own
 process group with the lab's minimal environment, sends it the program, answers each
-tool call it asks for through the caller's `call`, and ends with one of six states:
+tool call it asks for through the caller's `call`, and ends with one of seven states:
 
   done      the program finished
   refused   it used something outside the subset (found before it ran)
+  not_called  it only defines functions and calls none of them, so nothing ran (found before it ran)
   limit     it reached a limit (`limit` names which: the interpreter's, or `cpu` or `wall`)
   error     it went wrong while running, or a tool call failed
   stopped   the caller's `stop` was set
@@ -194,7 +195,7 @@ def _answer_line(answer: object) -> dict:
 def _ending(frame: dict, limits: Limits, calls: int) -> dict:
     """The child's last frame, checked field by field; anything else means it crashed."""
     common = {"end", "printed", "steps", "calls"}
-    extra = {"done": set(), "refused": {"refusal"}, "limit": {"limit", "message", "line"},
+    extra = {"done": set(), "refused": {"refusal"}, "not_called": {"message"}, "limit": {"limit", "message", "line"},
              "error": {"message", "line"}}.get(frame.get("end"))
     if extra is None or set(frame) != common | extra:
         raise _Crashed("the program's process sent a malformed ending")
@@ -209,6 +210,11 @@ def _ending(frame: dict, limits: Limits, calls: int) -> dict:
                 or type(refusal["construct"]) is not str or type(refusal["message"]) is not str
                 or len(refusal["construct"]) > 200 or len(refusal["message"]) > 20000 or calls):
             raise _Crashed("the program's process sent a malformed refusal")
+    elif frame["end"] == "not_called":
+        # Found before anything ran: nothing printed, no step and no call.
+        if (type(frame["message"]) is not str or len(frame["message"]) > 20000 or frame["printed"]
+                or frame["steps"] or calls):
+            raise _Crashed("the program's process sent a malformed ending")
     elif frame["end"] in ("limit", "error"):
         if (type(frame["message"]) is not str or len(frame["message"]) > 20000 or type(frame["line"]) is not int
                 or (frame["end"] == "limit" and frame["limit"] not in LIMITS)):
@@ -303,6 +309,8 @@ def run_program(source: str, tools: Mapping[str, Sequence[str]], call: Call, sto
         elif ending["end"] == "refused":
             record.update(state="refused", refusal=ending["refusal"], message=ending["refusal"]["message"],
                           line=ending["refusal"]["line"])
+        elif ending["end"] == "not_called":
+            record.update(state="not_called", message=ending["message"])
         else:
             record.update(state=ending["end"], limit=ending.get("limit"), message=ending["message"],
                           line=ending["line"])

@@ -106,6 +106,15 @@ def test_a_refused_program_makes_no_call():
     assert result["message"].startswith("line 1: `import` is outside the lab's interpreter")
 
 
+def test_a_program_that_only_defines_functions_ends_not_called_with_no_call_and_no_refusal():
+    log = []
+    result = run('def main():\n    print(get_run("run-b"))', call=answers(log))
+    assert result["state"] == "not_called" and log == [] and result["calls"] == []
+    assert result["refusal"] is None and result["limit"] is None and result["line"] is None
+    assert (result["printed"], result["steps"]) == ("", 0)
+    assert result["message"].startswith("the program defines `main()` but never calls it, so nothing ran")
+
+
 def test_a_program_error_and_a_tool_error_end_as_error_with_what_was_printed():
     result = run('print("before")\nget_run("run-z")')
     assert result["state"] == "error" and result["printed"] == "before\n"
@@ -295,6 +304,10 @@ def test_a_line_just_over_the_limit_has_crashed(monkeypatch):
     '{"end": "done", "printed": "", "steps": 1, "calls": 3}',
     '{"end": "limit", "printed": "", "steps": 1, "calls": 0, "limit": "everything", "message": "m", "line": 0}',
     '{"end": "exploded", "printed": "", "steps": 1, "calls": 0}',
+    '{"end": "not_called", "printed": "x", "steps": 0, "calls": 0, "message": "m"}',
+    '{"end": "not_called", "printed": "", "steps": 3, "calls": 0, "message": "m"}',
+    '{"end": "not_called", "printed": "", "steps": 0, "calls": 0, "message": 1}',
+    '{"end": "not_called", "printed": "", "steps": 0, "calls": 0, "message": "m", "line": 1}',
     '{"end": "done", "printed": "", "steps": NaN, "calls": 0}',
     '{"started": {"cpu": true, "memory": false}}',
     "[" * 50000 + "]" * 5000,
