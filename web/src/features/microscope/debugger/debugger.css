@@ -106,12 +106,6 @@
   background: var(--surface-sunken);
 }
 
-.debugger-stage-list [aria-current="step"] {
-  border-color: var(--accent);
-  color: var(--accent-ink);
-  background: var(--accent-wash);
-}
-
 .debugger-controls {
   display: flex;
   flex-wrap: wrap;
@@ -177,10 +171,6 @@
 .debugger-number-table th {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
-}
-
-.debugger-stage tr[aria-current="true"] {
-  background: var(--accent-wash);
 }
 
 .debugger-probabilities {

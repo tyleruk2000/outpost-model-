@@ -117,7 +117,7 @@ export function PanelIndex({ panels, current, hrefFor, onGo, children }: PanelIn
                         <Link
                           to={hrefFor(section)}
                           replace
-                          className={isHere ? "panel-index__link panel-index__link--here" : "panel-index__link"}
+                          className={isHere ? "panel-index__link panel-index__link--here selectable" : "panel-index__link selectable"}
                           data-panel={section}
                           aria-current={isHere ? "page" : undefined}
                           aria-label={PANEL_TITLES[section]}

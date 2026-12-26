@@ -188,10 +188,6 @@
   color: var(--accent-ink);
 }
 
-.patterns__table tr:has(.patterns__row-button[aria-pressed="true"]) {
-  background: var(--surface-selected);
-}
-
 .patterns__problem {
   display: block;
   color: var(--ink-2);

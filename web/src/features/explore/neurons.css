@@ -43,10 +43,6 @@
   min-inline-size: 0;
 }
 
-.neurons__row--open td {
-  background: var(--surface-selected);
-}
-
 .neurons__pick {
   font-family: var(--font-mono);
   white-space: nowrap;

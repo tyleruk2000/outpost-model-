@@ -39,7 +39,7 @@ const shortNames: Record<NodeId, string> = {
 function NodeCard({ node, tree, under, selected, onSelect }: { node: TreeNode; tree: Tree; under: NodeId | undefined; selected: boolean; onSelect: (id: NodeId) => void }) {
   // A merge has two parents; it is drawn under one, and the card names the other.
   const other = node.parents.filter(id => id !== under).map(id => tree.nodes.find(n => n.id === id)?.label).filter(Boolean);
-  return <button type="button" className="tree-node" data-kind={node.kind} aria-pressed={selected} data-no-explain="selection"
+  return <button type="button" className="tree-node selectable" data-kind={node.kind} aria-pressed={selected} data-no-explain="selection"
     onClick={() => onSelect(node.id)}>
     <span className="tree-node__kind">{kindNames[node.kind]}</span>
     <span className="tree-node__label">{node.label}</span>

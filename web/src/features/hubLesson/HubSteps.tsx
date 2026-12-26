@@ -83,7 +83,7 @@ export function StepIndex({ current }: { current: StepId | null }) {
                 <Link
                   to={stepPath(info.id)}
                   state={{ focusStep: true } satisfies FocusState}
-                  className={isHere ? "hub-steps__link hub-steps__link--here" : "hub-steps__link"}
+                  className={isHere ? "hub-steps__link hub-steps__link--here selectable" : "hub-steps__link selectable"}
                   data-step={info.id}
                   aria-current={isHere ? "page" : undefined}
                   aria-label={info.title}

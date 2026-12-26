@@ -53,7 +53,6 @@
   text-align: start;
   cursor: pointer;
 }
-.ll-cell[aria-pressed="true"] { border-color: var(--section-accent); background: var(--surface-selected); font-weight: var(--weight-bold); }
 .ll-cell__mark { grid-row: span 2; font-size: var(--text-lg); }
 .ll-cell__word { font-size: var(--text-xs); color: var(--ink-2); }
 .ll-cell__text { font-family: var(--font-mono); font-size: var(--text-sm); overflow-wrap: anywhere; }

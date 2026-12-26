@@ -92,7 +92,7 @@ function Inspector({ detail, live }: { detail: Detail; live: boolean }) {
           {["partial", "interrupted", "cancelled", "recording", "failed"].includes(turn.state) && <p>This turn is {turn.state}. Some model or final-answer evidence may be incomplete.</p>}
           {binding?.error && <p role="alert">{binding.error}</p>}{turn.result_error && <p role="alert">{turn.result_error}</p>}
           <p>Follow the submitted question through the captured passages, instructions and model exchanges. The Outpost answer is saved separately from the model response.</p>
-          <nav className="rec-stages" aria-label="Evidence stages">{stages.map(([value, label], i) => <button key={value} data-no-explain="view" aria-current={stage === value ? "step" : undefined}
+          <nav className="rec-stages" aria-label="Evidence stages">{stages.map(([value, label], i) => <button key={value} className="selectable" data-no-explain="view" aria-current={stage === value ? "step" : undefined}
             onClick={() => change({ stage: value, exchange: null })}>{i + 1}. {label}</button>)}</nav>
         </> : <p>The selected turn is unavailable in this capture.</p>}
     </section>

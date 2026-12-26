@@ -228,12 +228,6 @@
   overflow-wrap: anywhere;
 }
 
-.targets-controls [aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-wash);
-  font-weight: var(--weight-bold);
-}
-
 .targets-panel pre {
   padding: var(--space-3);
   color: var(--ink-1);

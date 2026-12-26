@@ -280,20 +280,15 @@ button.pipeline__stage:hover {
 .panel-index__line {
   color: var(--ink-2);
   font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
 }
 
 .panel-index__link:hover {
   background: var(--surface-hover);
 }
 
-/* The panel shown: the button's on state (DESIGN.md, Buttons). */
-.panel-index__link--here,
-.panel-index__link--here:hover {
-  border-color: var(--accent);
-  background: var(--surface-selected);
-  color: var(--accent-ink);
-}
-
+/* The panel shown takes the button's on state (.selectable, app/base.css); only its
+   title is bold. */
 .panel-index__link--here .panel-index__title {
   font-weight: var(--weight-bold);
 }

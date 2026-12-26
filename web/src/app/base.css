@@ -142,15 +142,33 @@ textarea {
   font-size: var(--text-sm);
 }
 
-/* A choice that is on: one look for every toggle button and segmented choice. */
-.button:is([aria-pressed="true"], [aria-current="page"], [aria-current="true"], [aria-selected="true"]) {
+/*
+ * A choice that is on: one look for every toggle button and segmented choice, and for
+ * any other control, index link or list item that is chosen (.selectable). The step
+ * shown in a row of steps (aria-current="step") is on too.
+ */
+:is(.button, .selectable):is([aria-pressed="true"], [aria-current="page"], [aria-current="true"], [aria-current="step"], [aria-selected="true"]) {
   border-color: var(--accent);
   background: var(--surface-selected);
   color: var(--accent-ink);
   font-weight: var(--weight-bold);
 }
 
-.button--primary:is([aria-pressed="true"], [aria-current="page"], [aria-current="true"]) {
+/*
+ * A chosen card or block of text (.selectable-card): the selected surface and the accent
+ * edge, with its text left as it is, so a paragraph does not turn bold.
+ */
+.selectable-card:is([aria-pressed="true"], [aria-current="page"], [aria-current="true"], [aria-current="step"], [aria-selected="true"]) {
+  border-color: var(--accent);
+  background: var(--surface-selected);
+}
+
+/* What is chosen keeps its look under the pointer. (A .button's hover is left as it was.) */
+:is(.selectable, .selectable-card):is([aria-pressed="true"], [aria-current="page"], [aria-current="true"], [aria-current="step"], [aria-selected="true"]):hover {
+  background: var(--surface-selected);
+}
+
+.button--primary:is([aria-pressed="true"], [aria-current="page"], [aria-current="true"], [aria-current="step"]) {
   background: var(--section-accent);
   border-color: var(--section-accent);
   color: var(--on-accent);

@@ -74,7 +74,7 @@ function Compare({ snapshotId, encoder, question, onRan }: { snapshotId: string;
       </Explained>
       <p className="course-exercise__prompt">Before the lab answers: do you expect the two searches to put the same passage first?</p>
       <div className="course-options" role="group" aria-label="Your prediction: choose one" onKeyDown={moveBetween}>
-        {PREDICTIONS.map((text, index) => <button key={text} type="button" className="course-option" data-option="" data-no-explain="selection"
+        {PREDICTIONS.map((text, index) => <button key={text} type="button" className="course-option selectable" data-option="" data-no-explain="selection"
           aria-pressed={picked === index} disabled={scores.data !== undefined} onClick={() => setPicked(index)}>
           <span className="course-option__box" aria-hidden="true">{picked === index ? "◉" : "○"}</span><span>{text}</span>
         </button>)}

@@ -29,7 +29,6 @@
 .rec-timeline li span { display: block; color: var(--ink-2); font-size: var(--text-sm); margin-block-start: var(--space-2); }
 .rec-stages button { border: var(--line-width) solid var(--line-control); background: var(--surface-page); padding: var(--space-3);
   color: var(--ink-1); border-radius: var(--radius-md); cursor: pointer; }
-.rec-stages button[aria-current], .rec-timeline button[aria-pressed="true"] { border-color: var(--accent); background: var(--surface-selected); }
 .rec-chart { max-width: var(--measure); margin: 0; } .rec-chart figcaption { font-weight: var(--weight-bold); }
 .rec-chart svg { display: block; width: 100%; height: var(--space-2); background: var(--surface-sunken); fill: var(--accent); }
 @media (max-width: 45rem) { .rec-pair { grid-template-columns: minmax(0, 1fr); } .rec-section { padding: var(--space-4); } }

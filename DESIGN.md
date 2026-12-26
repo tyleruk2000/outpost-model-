@@ -161,9 +161,15 @@ feature and is imported from that feature's `index.ts`.
 - **Secondary** `.button`: an outline on the panel. **Primary** `.button--primary`:
   filled with the section accent, one per form or task. `.button--small` for dense rows.
 - One height, `--control-height` (32px; 44px on a phone).
-- **On** (`aria-pressed`, `aria-current`, `aria-selected` true): selected surface,
-  accent edge, accent ink, bold. This is the only selected look; segmented choices and
-  view switches are buttons in a row with this state.
+- **On** (`aria-pressed`, `aria-current` page, true or step, `aria-selected` true):
+  selected surface, accent edge, accent ink, bold. This is the only selected look;
+  segmented choices and view switches are buttons in a row with this state. A chosen
+  control, index link or list item that is not a `.button` adds `.selectable` for the
+  same look (kept under the pointer); a chosen card or block of text adds
+  `.selectable-card` for the surface and edge alone, so its text does not turn bold. A
+  data table's chosen row is in Tables. `web/src/app/selectedStates.test.ts` lists the
+  feature rules that keep a look of their own (the menu, tabs, marks in a drawing, the
+  Tiny laboratory).
 - Disabled: sunken surface, `--ink-3`.
 
 ### Cards / Containers
@@ -204,8 +210,9 @@ tables in a guide (`.guide-markdown table`) and the Tiny laboratory's calculatio
 n-gram counts and the Timeline's chances); they are still to move to `.data-table`. The
 shared column headings stay on one line, so a data table in fixed columns that are
 narrow on a phone lets them wrap (`white-space: normal`, as the tokeniser lesson's byte
-table does). `.data-table` has a hover row, so a selected row sets its background for
-`:hover` too.
+table does). A chosen, open or current row (`aria-selected`, `aria-current` or
+`data-selected` true, or `.data-table__row--selected`) takes the selected surface from
+`.data-table` itself, under the pointer too.
 
 ### Numbering the parts of a model
 Layers, attention heads and neurons are numbered **from 0** on every screen: the first

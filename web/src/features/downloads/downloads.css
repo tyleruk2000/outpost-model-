@@ -35,7 +35,6 @@
 .dl-row-top > * { min-inline-size: 0; }
 .dl-forecast-table { min-inline-size: 44rem; }
 .dl-forecast-table caption { text-align: start; padding-inline: var(--space-3); }
-.dl-forecast-table tr[aria-current="true"] > * { background: var(--surface-selected); }
 .dl-forecast-table :is(.num, .dl-forecast-state) { white-space: nowrap; }
 .dl-forecast-key { margin: 0; padding-inline-start: var(--space-5); }
 .dl-forecast-pick.button {

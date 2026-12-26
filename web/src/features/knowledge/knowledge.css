@@ -39,12 +39,6 @@
 
 .kb-stage:hover { background: var(--surface-hover); }
 
-.kb-stage[aria-current] {
-  background: var(--accent-wash);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-}
-
 .kb-step {
   display: inline-grid;
   flex: none;
@@ -173,7 +167,6 @@
 /* The shared .data-table with a .teaching-table caption (app/controls.css), smaller type. */
 .kb-table { font-size: var(--text-sm); }
 .kb-table :is(th, td) small { display: block; color: var(--ink-2); margin-block-start: var(--space-2); }
-.kb-table tr[data-selected="true"], .kb-table tr[data-selected="true"]:hover { background: var(--accent-wash); }
 .kb-table code { overflow-wrap: anywhere; }
 .kb-table button { white-space: normal; }
 .kb-input-origins { min-inline-size: 0; }
@@ -263,11 +256,6 @@
 .kb-piece-list { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .kb-piece { display: grid; gap: var(--space-1); }
 .kb-piece[data-in-range="true"] { border-color: var(--accent); }
-.kb-workspace :where(.button[aria-pressed="true"]):not(.kb-segment-control) {
-  background: var(--accent-wash);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-}
 
 .kb-probabilities, .kb-history-list { list-style: none; padding: 0; margin: 0; }
 .kb-probabilities li {
@@ -358,7 +346,6 @@
   font-size: var(--text-xs);
 }
 .kb-coordinate svg { display: block; inline-size: 100%; max-block-size: var(--space-7); }
-.kb-coordinate[aria-pressed="true"] { background: var(--accent-wash); border-color: var(--accent); }
 .kb-coordinate-question { fill: var(--section-explore); }
 .kb-coordinate-passage { fill: var(--accent); }
 

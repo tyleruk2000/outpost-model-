@@ -413,13 +413,6 @@
   background: var(--surface-hover);
 }
 
-.course-option[aria-pressed="true"] {
-  border-color: var(--section-accent);
-  background: var(--surface-selected);
-  color: var(--accent-ink);
-  font-weight: var(--weight-bold);
-}
-
 .course-option:disabled {
   cursor: default;
 }
@@ -1057,13 +1050,6 @@
   font-size: var(--text-sm);
   white-space: pre;
   cursor: pointer;
-}
-
-.course-batch__token[aria-pressed="true"] {
-  border-color: var(--section-accent);
-  background: var(--surface-selected);
-  color: var(--accent-ink);
-  font-weight: var(--weight-bold);
 }
 
 /* A dataset's split: one bar cut into training text and held-back text, with a key. */

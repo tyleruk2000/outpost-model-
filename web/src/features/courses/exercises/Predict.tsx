@@ -49,7 +49,7 @@ export function Predict({ reveal, options, lab, makeHref, context }: {
   return <form className="course-exercise" onSubmit={submit}>
     <p className="course-exercise__prompt">{context.gloss("prompt")}</p>
     {options ? <div className="course-options" role="group" aria-label="Your prediction: choose one" onKeyDown={moveBetween}>
-      {options.map((option, index) => <button key={option.text} type="button" className="course-option" data-option="" data-no-explain="selection"
+      {options.map((option, index) => <button key={option.text} type="button" className="course-option selectable" data-option="" data-no-explain="selection"
         aria-pressed={picked === index} disabled={committed !== null} onClick={() => setPicked(index)}>
         <span className="course-option__box" aria-hidden="true">{picked === index ? "◉" : "○"}</span><span>{option.text}</span>
       </button>)}

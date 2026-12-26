@@ -227,13 +227,6 @@
   gap: var(--space-3);
 }
 
-.microscope-views [aria-current="page"] {
-  border-color: var(--accent);
-  color: var(--accent-ink);
-  background: var(--accent-wash);
-  font-weight: var(--weight-bold);
-}
-
 .tensor-selected-row { background-color: var(--surface-sunken); }
 
 .tensor-meaning {

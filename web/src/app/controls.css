@@ -153,6 +153,14 @@ a.button {
   background: var(--surface-hover);
 }
 
+/* The row chosen, open or current: the selected surface, under the pointer too. A row is
+   marked by its state (aria-selected, aria-current, data-selected) or, when it has none
+   of its own, by .data-table__row--selected. */
+.data-table tbody tr:is([aria-selected="true"], [aria-current="true"], [data-selected="true"], .data-table__row--selected),
+.data-table tbody tr:is([aria-selected="true"], [aria-current="true"], [data-selected="true"], .data-table__row--selected):hover {
+  background: var(--surface-selected);
+}
+
 .data-table__num {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;

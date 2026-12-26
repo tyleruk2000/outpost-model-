@@ -149,7 +149,7 @@ export function StageExample({ stage, manifest, prompt }: { stage: StageId; mani
   return <section className="stage-example" aria-label={title}>
     <h3>{title}</h3>
     {chips.length > 0 && <ol className="stage-example__chips" aria-label={title}>
-      {chips.map((chip, index) => <li key={index} className="stage-example__chip" aria-current={chip.current ? "true" : undefined}>
+      {chips.map((chip, index) => <li key={index} className="stage-example__chip selectable-card" aria-current={chip.current ? "true" : undefined}>
         <strong>{chip.value}</strong>
         {chip.bar !== undefined && <span className="stage-example__bar" aria-hidden="true"><span style={{ inlineSize: `${Math.round(chip.bar * 100)}%` }} /></span>}
         <small>{chip.caption}</small>

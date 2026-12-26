@@ -382,12 +382,6 @@
   pointer-events: none;
 }
 
-.architecture-map__tools button[aria-pressed="true"] {
-  border-color: var(--accent-ink);
-  background: var(--accent-wash);
-  color: var(--accent-ink);
-}
-
 .architecture-operation,
 .architecture-operation__form,
 .architecture-operation__receipt,

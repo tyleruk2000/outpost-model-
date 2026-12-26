@@ -55,7 +55,7 @@ const stages = [
 function LearningStages({hasRun,inspect}:{hasRun:boolean;inspect:boolean}) {
  const [index,setIndex]=useState(0);const stage=stages[index]!;const needsRun=index>=3;
  return <>
-  <ol className='chat-tuning__flow' aria-label='From source to saved reply'>{stages.map((s,i)=><li key={s.name}><button type='button' className='chat-tuning__stage' data-no-explain='view' aria-pressed={index===i} aria-controls='chat-tuning-stage-reading' onClick={()=>setIndex(i)}>{s.name}</button></li>)}</ol>
+  <ol className='chat-tuning__flow' aria-label='From source to saved reply'>{stages.map((s,i)=><li key={s.name}><button type='button' className='chat-tuning__stage selectable' data-no-explain='view' aria-pressed={index===i} aria-controls='chat-tuning-stage-reading' onClick={()=>setIndex(i)}>{s.name}</button></li>)}</ol>
   <section id='chat-tuning-stage-reading' className='chat-tuning__panel' aria-label='Selected learning stage'>
    <h2>{stage.name}</h2><dl><dt>What goes in</dt><dd>{stage.goesIn}</dd><dt>What happens</dt><dd>{stage.happens}</dd><dt>What comes next</dt><dd>{stage.next}</dd>
    {inspect&&<><dt>Exact inputs</dt><dd>{stage.inputs}</dd><dt>Where the numbers come from</dt><dd>{stage.provenance}</dd></>}</dl>

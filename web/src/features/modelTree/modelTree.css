@@ -25,10 +25,10 @@
 .tree-node { display: grid; gap: var(--space-1); inline-size: min(100%, 24rem); min-block-size: var(--control-height); padding: var(--space-3) var(--space-4); text-align: start; font: inherit; color: var(--ink-1); background: var(--surface-panel); border: var(--line-width) solid var(--line-control); border-radius: var(--radius-md); cursor: pointer; }
 .tree-node:hover { background: var(--surface-hover); }
 .tree-node:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
-.tree-node[aria-pressed="true"] { background: var(--surface-selected); border-color: var(--accent); color: var(--accent-ink); }
-.tree-node__kind { font-size: var(--text-xs); color: var(--ink-2); }
+/* A chosen node takes the button's on state (.selectable, app/base.css); its kind and figures stay regular. */
+.tree-node__kind { font-size: var(--text-xs); color: var(--ink-2); font-weight: var(--weight-regular); }
 .tree-node__label { font-weight: var(--weight-bold); overflow-wrap: anywhere; }
-.tree-node__meta { font-size: var(--text-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tree-node__meta { font-size: var(--text-sm); color: var(--ink-2); font-weight: var(--weight-regular); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 .tree-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--space-5); align-items: start; }
 .tree-pair > div { display: grid; gap: var(--space-3); min-inline-size: 0; }

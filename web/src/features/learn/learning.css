@@ -2,7 +2,6 @@
 
 .learning-path__lessons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-2); }
 .learning-path__lessons a { padding: var(--space-3); border: var(--line-width) solid var(--line-1); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
-.learning-path__lessons a[aria-current] { background: var(--surface-panel); font-weight: var(--weight-bold); border-color: var(--ink-1); }
 .learning-lesson { display: grid; gap: var(--space-5); }
 .learning-lesson h2 { font-size: var(--text-xl); }
 .learning-lesson__position { color: var(--ink-3); }

@@ -115,12 +115,6 @@
   font: inherit;
   resize: vertical;
 }
-.scratch-workspace .corpus-actions .button[aria-current="page"],
-.corpus-view-switch .button[aria-current="page"] {
-  color: var(--accent-ink);
-  background: var(--section-wash);
-  border-color: var(--section-accent);
-}
 .scratch-observations, .scratch-ranks, .encoder-checkpoints {
   display: grid;
   gap: var(--space-3);
