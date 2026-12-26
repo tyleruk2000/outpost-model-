@@ -117,13 +117,13 @@ export function DownloadControls({ download, onRemoved, onLeaveGroup }: ControlP
         </Explained>}
       </div>
       {confirming ? (
-        <div className="download-controls__confirm" role="group" aria-labelledby={questionId} onKeyDown={(event) => {
+        <div className="download-controls__confirm confirm-block" role="group" aria-labelledby={questionId} onKeyDown={(event) => {
           if (event.key === "Escape" && !busy) {
             event.preventDefault();
             dismiss();
           }
         }}>
-          <h3 id={questionId} ref={question} tabIndex={-1}>{questions[confirming]}</h3>
+          <h3 className="confirm-block__title" id={questionId} ref={question} tabIndex={-1}>{questions[confirming]}</h3>
           <p>
             {confirming === "cancel" ? "Cancelling removes the part already downloaded, if there is one."
               : "Removing this entry deletes the file if it is still in the downloads folder."}

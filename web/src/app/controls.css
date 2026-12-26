@@ -192,6 +192,36 @@ a.button {
   background: var(--accent-wash);
 }
 
+/* Confirmation ---------------------------------------------------------------- */
+
+/*
+ * A question asked before an action that removes something (ConfirmDeletion, cancelling
+ * a download, a set-aside record, files over a saved-file limit): one look on every
+ * screen. A question whose answer removes nothing adds .confirm-block--keeps.
+ */
+.confirm-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  inline-size: 100%;
+  max-inline-size: var(--measure);
+  min-inline-size: 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--line-width) solid var(--status-danger);
+  border-radius: var(--radius-md);
+  background: var(--status-danger-wash);
+}
+
+.confirm-block--keeps {
+  border-color: var(--line-2);
+  background: var(--surface-sunken);
+}
+
+.confirm-block__title {
+  font-size: var(--text-md);
+  font-weight: var(--weight-bold);
+}
+
 /* Forms ----------------------------------------------------------------------- */
 
 /* A form with room beside it for what the server said about it. */

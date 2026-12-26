@@ -21,24 +21,7 @@
   font-size: var(--text-sm);
 }
 
-.confirm-deletion__panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  inline-size: 100%;
-  max-inline-size: var(--measure);
-  min-inline-size: 0;
-  padding: var(--space-3) var(--space-4);
-  border: var(--line-width) solid var(--status-danger);
-  border-radius: var(--radius-md);
-  background: var(--status-danger-wash);
-}
-
-.confirm-deletion__title {
-  font-size: var(--text-md);
-  font-weight: var(--weight-bold);
-}
-
+/* The question itself is the shared .confirm-block (app/controls.css). */
 .confirm-deletion__panel:focus-visible {
   outline: var(--focus-width) solid var(--focus-ring);
   outline-offset: 2px;

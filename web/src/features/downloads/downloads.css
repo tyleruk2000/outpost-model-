@@ -30,7 +30,8 @@
 .dl-rows { list-style: none; padding: 0; margin: 0; min-inline-size: 0; }
 .dl-rows > li { padding-block: var(--space-3); border-top: var(--line-width) solid var(--line-1); }
 .dl-rows p, .dl-confirm { margin-block-start: var(--space-2); }
-.dl-confirm .dl-actions { margin-block-start: var(--space-3); }
+/* The question is the shared .confirm-block (app/controls.css); its gap spaces it. */
+.dl-confirm p { margin-block-start: 0; }
 .dl-row-top { justify-content: space-between; }
 .dl-row-top > * { min-inline-size: 0; }
 .dl-forecast-table { min-inline-size: 44rem; }

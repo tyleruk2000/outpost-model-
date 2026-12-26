@@ -1,5 +1,4 @@
-.download-controls,
-.download-controls__confirm {
+.download-controls {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -16,17 +15,7 @@
   min-block-size: var(--space-6);
 }
 
-.download-controls__confirm {
-  max-inline-size: var(--measure);
-  padding: var(--space-3) var(--space-4);
-  border: var(--line-width) solid var(--status-danger);
-  border-radius: var(--radius-sm);
-  background: var(--status-danger-wash);
-}
-
-.download-controls__confirm h3 {
-  font-size: var(--text-md);
-}
+/* The question before cancelling or removing is the shared .confirm-block (app/controls.css). */
 
 .download-controls__destructive {
   border-color: var(--status-danger);

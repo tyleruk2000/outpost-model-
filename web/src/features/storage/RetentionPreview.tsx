@@ -420,7 +420,7 @@ export function RetentionPreview({ runId, placementVersion, runStatus }: { runId
         </div>}
       </>}
 
-      {pending && <div className="storage-confirm" role="group" aria-labelledby={id + "-question"}>
+      {pending && <div className={toRemove.length ? "storage-confirm confirm-block" : "storage-confirm confirm-block confirm-block--keeps"} role="group" aria-labelledby={id + "-question"}>
         <h5 ref={question} id={id + "-question"} tabIndex={-1}>{pending.turningOff
           ? "Turn the limit off and keep every saved file?"
           : toRemove.length

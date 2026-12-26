@@ -209,8 +209,8 @@ export function ConfirmDeletion(props: ConfirmDeletionProps) {
       {phase.at === "loading" ? <Loading label="Listing what would be deleted" /> : null}
       {phase.at === "failed" ? <ErrorState error={phase.error} retry={open} /> : null}
       {preview ? (
-        <div className="confirm-deletion__panel" role="region" aria-labelledby={headingId} tabIndex={-1} ref={panel} onKeyDown={onKeyDown}>
-          <Heading className="confirm-deletion__title" id={headingId}>
+        <div className="confirm-deletion__panel confirm-block" role="region" aria-labelledby={headingId} tabIndex={-1} ref={panel} onKeyDown={onKeyDown}>
+          <Heading className="confirm-deletion__title confirm-block__title" id={headingId}>
             {typeof title === "function" ? title(preview) : title}
           </Heading>
           {describe ? <div className="confirm-deletion__describe">{describe(preview)}</div> : null}

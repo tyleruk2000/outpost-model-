@@ -71,7 +71,6 @@
 .datasets-screen .page__header > div { min-inline-size: 0; }
 .datasets-screen .page__title,
 .datasets-screen .section,
-.dataset-confirm,
 .dataset-controls,
 .datasets-screen td,
 .datasets-screen th { overflow-wrap: anywhere; }
@@ -86,7 +85,6 @@
 
 .dataset-meta,
 .dataset-controls,
-.dataset-confirm,
 .dataset-views {
   display: flex;
   flex-wrap: wrap;
@@ -148,7 +146,7 @@
 .dataset-origin__facts dd { margin: 0; }
 .dataset-origins details { margin-block-start: var(--space-3); }
 .dataset-origins summary { cursor: pointer; }
-.dataset-confirm p, .dataset-controls .state { flex-basis: 100%; }
+.dataset-controls .state { flex-basis: 100%; }
 .dataset-story__history summary { color: var(--section-accent); cursor: pointer; }
 .dataset-story__detail {
   display: grid;

@@ -179,6 +179,11 @@ feature and is imported from that feature's `index.ts`.
   `--section-line`. **No coloured side stripe.**
 - **Notice**: warning, refusal or failure as its status wash with a 1px status edge and
   a word that names it (`.note`, `.state--error`).
+- **Confirmation** (`.confirm-block`, `app/controls.css`): the question asked before
+  something is removed (`ConfirmDeletion`, cancelling or removing a download, a
+  set-aside record, files over a saved-file limit), its title in `.confirm-block__title`:
+  the danger wash with a 1px danger edge, as wide as `--measure`. A question whose
+  answer removes nothing adds `.confirm-block--keeps` (sunken surface, neutral edge).
 - A side rule survives only as a mark: a selected code line, a quotation, a ruler, a
   series marker.
 

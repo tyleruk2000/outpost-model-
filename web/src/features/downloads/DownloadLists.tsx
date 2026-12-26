@@ -55,7 +55,7 @@ function SetAsideRow({ item, onRemoved }: { item: DownloadLists["set_aside"][num
   });
   return <li><h3 className="num">{item.id}</h3><p>{item.reason}</p>
     <button type="button" className="button" ref={trigger} data-no-explain="disclosure" disabled={confirm} onClick={() => setConfirm(true)}>Remove set-aside record</button>
-    {confirm && <div className="dl-confirm" role="group" aria-label={`Remove ${item.id}?`}>
+    {confirm && <div className="dl-confirm confirm-block" role="group" aria-label={`Remove ${item.id}?`}>
       <p>This removes the set-aside record and its download folder, including any partial file.</p>
       <div className="dl-actions">
         <button type="button" autoFocus data-no-explain="disclosure" className="button" disabled={remove.isPending} onClick={() => {
