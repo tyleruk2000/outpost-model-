@@ -348,8 +348,18 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Real-world name: Durable execution.
 - Where: Agents lab → Workflows (`/agents/workflows`).
 - Measures: Each attempt’s steps marked ran or replayed, the model calls it sent, what the replayed calls cost when they first ran (tokens and time), and the lines in the notes file that carry the run’s key.
-- In the lab: One run’s journal file on this computer, interrupted inside the lab’s own process; no timers, retries with back-off, versioning or workers on other machines.
+- In the lab: One run’s journal file on this computer, interrupted inside the lab’s own process; no timers, retries with back-off, versioning or workers on other machines. Timers and a real crash: An agent that sleeps.
 - Which tools do this at scale: [what runs this in real work](concepts/what-runs-this-in-real-work.md#3-durable-execution).
+
+### Agent that sleeps
+
+**Runs here.** Keep one named agent’s whole state in a folder of files, with nothing running between messages; a message or its own timer wakes a new process that reads the files, handles one message at a time and exits.
+
+- Real-world name: Actor.
+- Where: Agents lab → An agent that sleeps (`/agents/actor`).
+- Needs: Ollama with an installed model that offers tool calling, to wake an agent. Making one, reading its files and the runs recorded on the Mac need nothing.
+- Measures: Each wake’s cold start, time to the first request, time awake against asleep, processor against wall time, peak memory, model calls sent against replayed and Ollama’s token counts, and the state folder’s files and sizes.
+- In the lab: One agent on this computer, a Python process per wake, timers delivered only when a person presses a button; no placement across machines, real scheduler, storage transactions or eviction. See [agents that sleep](concepts/agents-that-sleep.md).
 
 ### Browser agent
 
