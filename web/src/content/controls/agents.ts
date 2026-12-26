@@ -8,11 +8,13 @@
  * here is a measurement: the screen shows each person's own runs.
  */
 
+import { agentsActorEntries } from "./agentsActor";
 import type { ControlExplanation } from "./types";
 
 const NO_REASON = "The code records no reason for this default.";
 
 export const agentsControls = {
+  ...agentsActorEntries,
   "agents.ollama.connect": {
     kind: "action",
     label: "Connect to local Ollama",

@@ -1,0 +1,165 @@
+/**
+ * An agent that sleeps, against states the lab's server returned for the scripted fake
+ * Ollama (actorFixture.json): the words its fake model wrote are not a real model's.
+ */
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { Route, Routes } from "react-router";
+import { expect, it } from "vitest";
+import { fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
+import { expectEveryControlExplained } from "../../test/explained";
+import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
+import { renderWithApp } from "../../test/render";
+import fixture from "./actorFixture.json";
+import { AgentsLab } from "./AgentsLab";
+import type { Overview } from "./api";
+import evidence from "./browserEvidence.json";
+
+const base = "/api/agents";
+const actors = `${base}/actors`;
+const lab = { ...(evidence.overview as unknown as Overview), runs: [], runs_total: 0, active: null } as Overview;
+const digest = fixture.created.actor.model.digest;
+const connection = { address: "http://127.0.0.1:11434", version: "0.40.16", local_only_attested: true,
+  models: [{ name: "qwen3:1.7b", digest, size: 1, parameter_size: "2.0B", quantization: "Q4_K_M", capabilities: ["completion", "tools"], tools: true }] };
+type State = keyof typeof fixture & ("created" | "left_in_mailbox" | "after_wake_1" | "timer_due" | "crashed" | "carried_on" | "awake" | "stopped");
+const view = (s: State) => fixture[s] as unknown as Record<string, unknown> & { actor: { name: string } };
+const one = (s: State) => ({ ...fixture.overview, actors: fixture.overview.actors.filter(a => a.name === view(s).actor.name) });
+
+const draw = (path = "/agents/actor") => renderWithApp(<Routes><Route path="/agents/*" element={<AgentsLab />} /></Routes>, { path });
+const routes = (s: State, extra: FakeRoutes = {}) => fakeFetch({
+  [base]: { body: lab }, [actors]: { body: one(s) }, [`${actors}/${view(s).actor.name}`]: { body: view(s) },
+  [`${actors}/${view(s).actor.name}/check`]: { body: fixture.check }, [`POST ${base}/connect`]: { body: connection },
+  ...Object.fromEntries(Object.entries(fixture.runs).map(([id, r]) => [`${base}/runs/${id}`, { body: r }])),
+  ...extra,
+});
+const posts = (calls: ReturnType<typeof fakeFetch>) => calls.mock.calls.filter(([, init]) => (init?.method ?? "GET") !== "GET");
+async function connect() {
+  fireEvent.click(await screen.findByRole("button", { name: "Connect to local Ollama" }));
+  fireEvent.change(await screen.findByRole("combobox", { name: "Model" }), { target: { value: `qwen3:1.7b@${digest}` } });
+}
+
+it("shows the loading state, then the server's error with a retry", async () => {
+  fakeFetch({ [base]: { body: lab }, [actors]: { status: 500, body: { error: { code: "boom", message: "The agents’ folders could not be read.", hint: null } } } });
+  draw();
+  expect(await screen.findByText("The agents’ folders could not be read.")).toBeVisible();
+  expect(screen.getAllByRole("button", { name: /Try again|Retry/ })[0]).toBeVisible();
+});
+
+it("opens with the idea and no agents, sends only GETs, every control explained and every term defined", async () => {
+  const calls = fakeFetch({ [base]: { body: lab }, [actors]: { body: fixture.empty } });
+  draw();
+  expect(await screen.findByRole("heading", { name: "2. What this is for" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "An agent that sleeps" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByRole("img", { name: /the agent is a folder of files and no process/ })).toBeVisible();
+  expect(screen.getByRole("table", { name: /The same loop as a table/ })).toBeVisible();
+  expect((await screen.findAllByText("No agents yet: make one")).length).toBeGreaterThan(0);
+  expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("greenhouse-keeper");
+  expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
+  expect(screen.getByText(/Connect to the local Ollama and choose a model first/)).toBeVisible();
+  expect(posts(calls)).toHaveLength(0);
+  expectEveryControlExplained();
+  await expectGlossaryAtFirstUseSoon(document.querySelector(".ag-actor")!);
+});
+
+it("opening an agent reads its files with GETs only and shows its state", async () => {
+  const calls = routes("crashed");
+  draw("/agents/actor?actor=greenhouse-keeper");
+  expect(await screen.findByRole("heading", { name: "4. The state folder of greenhouse-keeper" })).toBeVisible();
+  expect(screen.getByText(/Held by a process: none\./)).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Crashed mid-turn" })).toBeVisible();
+  expect(screen.getAllByText(/Ended by signal 9 \(SIGKILL\)\. You chose the crash point “After the line is written, before the journal records it”/).length).toBeGreaterThan(0);
+  expect(screen.getByRole("button", { name: "Wake to carry on" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Discard the unfinished turn" })).toBeEnabled();
+  expect(posts(calls)).toHaveLength(0);
+  expectEveryControlExplained();
+  await expectGlossaryAtFirstUseSoon(document.querySelector(".ag-actor")!);
+});
+
+it("makes an agent with the model chosen under Connect, sending one POST and nothing to Ollama", async () => {
+  const sent: unknown[] = [];
+  routes("created", {
+    [actors]: { body: fixture.empty },
+    [`POST ${actors}`]: init => { sent.push(JSON.parse(String(init?.body))); return { status: 201, body: fixture.created }; },
+  });
+  draw();
+  await connect();
+  const create = await screen.findByRole("button", { name: "Create" });
+  await waitFor(() => expect(create).toBeEnabled());
+  expect(screen.getByText(/Will make agents\/actors\/greenhouse-keeper\/ with actor\.json naming qwen3:1\.7b\. Nothing is sent to Ollama\./)).toBeVisible();
+  fireEvent.click(create);
+  await waitFor(() => expect(sent).toEqual([{ name: "greenhouse-keeper", model: "qwen3:1.7b", digest }]));
+  await waitFor(() => expect(screen.getByRole("heading", { name: "4. The state folder of greenhouse-keeper" })).toHaveFocus());
+});
+
+it("leaves a message without waking, then sends and wakes with the crash point chosen", async () => {
+  const sent: unknown[] = [];
+  const message = (init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as { wake: boolean };
+    sent.push(body);
+    return body.wake ? { status: 202, body: { message: "000002", wake: { n: 1 }, actor: view("awake") } }
+      : { status: 201, body: { message: "000001", wake: null, actor: view("left_in_mailbox") } };
+  };
+  routes("created", { [`POST ${actors}/greenhouse-keeper/messages`]: message });
+  draw("/agents/actor?actor=greenhouse-keeper");
+  const leave = await screen.findByRole("button", { name: "Leave it in the mailbox" });
+  expect(screen.getByRole("button", { name: "Send and wake" })).toBeDisabled();
+  fireEvent.click(leave);
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]).toEqual({ text: fixture.overview.example.message, wake: false, crash_at: null });
+  expect(await screen.findByText(/Sent POST \/api\/agents\/actors\/greenhouse-keeper\/messages with wake false: message 000001/)).toBeVisible();
+  expect(screen.getByLabelText("The wake")).toHaveFocus();
+  await connect();
+  fireEvent.change(screen.getByRole("combobox", { name: "Crash at" }), { target: { value: "call:1" } });
+  expect(screen.getByText(/that process sends itself SIGKILL after model call 1 is journalled/)).toBeVisible();
+  const send = screen.getByRole("button", { name: "Send and wake" });
+  await waitFor(() => expect(send).toBeEnabled());
+  fireEvent.click(send);
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent[1]).toEqual({ text: fixture.overview.example.message, wake: true, crash_at: "call:1" });
+});
+
+it("carries on after a crash: one POST to wake, and the turn's calls sent against replayed with each effect once", async () => {
+  const sent: string[] = [];
+  routes("crashed", {
+    [`POST ${actors}/greenhouse-keeper/wake`]: init => { sent.push(String(init?.body)); return { status: 202, body: { wake: { n: 3 }, actor: view("carried_on") } }; },
+    [`${actors}/greenhouse-keeper/files/board.txt`]: { text: fixture.files["board.txt"] },
+    [`${actors}/greenhouse-keeper/files/memory.json`]: { text: fixture.files["memory.json"] },
+  });
+  draw("/agents/actor?actor=greenhouse-keeper");
+  await connect();
+  const carry = await screen.findByRole("button", { name: "Wake to carry on" });
+  await waitFor(() => expect(carry).toBeEnabled());
+  expect(screen.getByText(/Wake to carry on will start a new process: turn 2’s attempt 2 replays every step its journal holds/)).toBeVisible();
+  fireEvent.click(carry);
+  await waitFor(() => expect(sent).toEqual([JSON.stringify({ crash_at: null })]));
+  expect(await screen.findByText(/Sent POST \/api\/agents\/actors\/greenhouse-keeper\/wake with no crash point: wake 3 started\./)).toBeVisible();
+  const turns = await screen.findByRole("table", { name: /Each turn: one message handled/ });
+  fireEvent.click(within(turns).getByRole("button", { name: "Show turn 2 step by step" }));
+  await waitFor(() => expect(screen.getByRole("heading", { name: /^Turn 2, run/ })).toHaveFocus());
+  const calls = await screen.findByRole("table", { name: /Turn 2’s model calls, attempt by attempt/ });
+  expect(within(calls).getAllByText("Replayed from the journal: nothing sent").length).toBeGreaterThan(0);
+  const effects = await screen.findByRole("table", { name: /Each change this turn made/ });
+  await waitFor(() => expect(within(effects).queryByText("Reading the file…")).toBeNull());
+  expect(within(effects).getAllByText("Once").length).toBeGreaterThan(0);
+  expect(within(effects).queryByText(/times$/)).toBeNull();
+});
+
+it("while awake shows the process and Stop, announces only the wake's end, and keeps focus through polls", async () => {
+  let state: State = "awake";
+  const stops: number[] = [];
+  routes("awake", {
+    [actors]: () => ({ body: { ...one("awake"), held: state === "awake" ? view("awake").held : null } }),
+    [`${actors}/seed-keeper`]: () => ({ body: view(state) }),
+    [`DELETE ${actors}/seed-keeper/process`]: () => { stops.push(1); return { body: { actor: view("awake") } }; },
+  });
+  draw("/agents/actor?actor=seed-keeper");
+  expect(await screen.findByText(/Awake: wake 1, process 46643\./)).toBeVisible();
+  const stop = screen.getByRole("button", { name: "Stop the process now" });
+  expect(screen.getByRole("button", { name: "Send and wake" })).toBeDisabled();
+  fireEvent.click(stop);
+  await waitFor(() => expect(stops).toHaveLength(1));
+  const status = screen.getByLabelText("The wake");
+  await waitFor(() => expect(status).toHaveFocus());
+  state = "stopped";
+  await waitFor(() => expect(document.querySelector(".visually-hidden[role='status']")).toHaveTextContent(/^Wake 1 ended\. Stopped: ended by signal 15 \(SIGTERM\)/), { timeout: 4000 });
+  expect(status).toHaveFocus();
+});

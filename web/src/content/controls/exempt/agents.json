@@ -88,5 +88,20 @@
   "count": 1,
   "reason": "view",
   "why": "Hides the file's content and gives focus back to its Show button. Changes only what is shown."
+ },
+ "web/src/features/agents/ActorTab.tsx :: ActorTab :: button :: {`Show the agent ${a.name}`}": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Chooses which agent's files the page shows below, read with GETs. Nothing is run, written or sent to Ollama."
+ },
+ "web/src/features/agents/ActorTab.tsx :: WakeStatus :: button :: {`Show turn ${t.turn} step by step`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens that turn's saved run below: its calls sent and replayed, its side effects and its steps. Reads saved files only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/ActorTurns.tsx :: TurnList :: button :: {`Show turn ${t.turn} step by step`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens that turn's saved run below: its calls sent and replayed, its side effects and its steps. Reads saved files only; nothing is run or sent to Ollama."
  }
 }

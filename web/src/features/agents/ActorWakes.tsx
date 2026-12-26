@@ -134,7 +134,7 @@ export function ActorWakes({ view }: { view: ActorView }) {
       <div><dt>Tokens read, written (<Label kind="ollama" />)</dt><dd>{formatCount(t.prompt_tokens)}, {formatCount(t.output_tokens)}</dd></div>
       <div><dt>State now (<Label kind="measured" />)</dt><dd>{formatBytes(view.sizes.total ?? 0)}</dd></div>
     </dl>
-    <p className="ag-note">Calls and tokens are counted from every turn’s saved record, so they include what a killed wake sent before it died; a killed wake’s
+    <p className="ag-note">Calls and <GlossaryTerm term="Token">tokens</GlossaryTerm> are counted from every turn’s saved record, so they include what a killed wake sent before it died; a killed wake’s
       processor time is not known and is left out of the processor total.</p>
     <AwakeAsleep view={view} />
     <p className="ag-actor-gbs"><strong>Duration as a Durable Object would count it (<Label kind="worked" />):</strong>{" "}

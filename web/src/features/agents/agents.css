@@ -214,6 +214,9 @@
 .br-claim { margin: 0; font-style: italic; overflow-wrap: anywhere; }
 
 /* An agent that sleeps (ActorTab and its parts). Tokens only; every colour here has its word beside it. */
+/* The tab's sections stay the page's own children for its spacing; the wrapper only marks them. */
+.ag-actor { display: contents; }
+
 .ag-actor__process { margin: 0; max-inline-size: var(--measure); }
 .ag-actor-neutral { color: var(--ink-2); background: var(--surface-sunken); border-color: var(--line-2); }
 .ag-actor-label { font-weight: var(--weight-regular); color: var(--ink-2); }

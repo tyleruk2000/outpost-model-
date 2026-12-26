@@ -85,6 +85,54 @@ A broad name for systems that perform tasks such as recognition, prediction or g
 
 A step that may be tried again after a failure runs *at least once*: perhaps twice, if the failure came after the step had done its work. An *exactly-once* effect is one that happens once however many times the step is tried, usually because the action carries an idempotency key. AWS Step Functions' documentation (<https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html>, read 6 December 2026) uses both terms: "Standard workflows have exactly-once workflow execution", while "Express workflows have at-least-once workflow execution". In the Agents lab's durable steps workflow, the write is retried on resume and made once by its key; see [agentic workflows](concepts/agentic-workflows.md#durable-steps-a-journal-and-resume).
 
+### Actor (agent that sleeps, actor model)
+
+One named thing with its own stored state and a mailbox, which handles the messages sent to it one at a time. Nothing else changes its state; other code only sends it messages. The Agents lab's *An agent that sleeps* tab builds one small: its whole state is a folder of files, and no process exists for it between messages. Microsoft Orleans calls its actors grains, and Cloudflare's Agents SDK runs each agent as a Durable Object.
+
+### Wake (of an agent that sleeps)
+
+One life of the process that runs an agent that sleeps. In the Agents lab a wake is started by a button: the lab's server starts a new process, which reads the agent's files, handles its mailbox one message at a time (at most 4), writes each change back as it goes and exits. The lab records each wake, how it ended and what it measured in `wakes.json`.
+
+### Mailbox (of an agent)
+
+The messages waiting for an actor, one file each, handled oldest first. In the Agents lab a message is waiting, unfinished (its turn was cut off), handled, failed or discarded; its file is kept after it is handled. A failed message is not tried again by itself.
+
+### Timer (in an agent, alarm, reminder)
+
+A note an agent leaves for itself to be handed back at a later time. In the Agents lab the agent sets one with its `set_timer` tool and it is kept in `timers.json`; when it is due it waits until you press *Deliver due timers*, which puts it in the mailbox as a message and wakes the agent. A platform such as Cloudflare's wakes the agent at the time by itself; the lab does not, so that it contacts Ollama only when you press a button.
+
+### Cold start
+
+The time a new process (or a new instance of a service) takes before it can do its first piece of work, because nothing it needs is already loaded. The Agents lab measures it for each wake of an agent that sleeps, from the lab starting the process to the process saying it is ready.
+
+### Hibernation (asleep)
+
+Keeping something's state on disk and nothing of it running, so it costs no memory or processor time while it waits, and building it again from the state when it is next needed. In the Agents lab an agent that sleeps is asleep when no process exists for it and the lab's server holds nothing of it beyond its files.
+
+### Processor time (CPU time, process CPU time)
+
+The time a processor spent running one process's own instructions. Time spent waiting, for example for another program's reply, counts in wall-clock time but not in processor time. The Agents lab reads it with Python's `time.process_time()` inside each wake's process, so it leaves out the work Ollama does for that wake.
+
+### Wall-clock time (wall time)
+
+The time that passes on a clock from the start of something to its end, including any time spent waiting. The Agents lab measures how long each wake of an agent that sleeps was awake this way, on the lab's own clock.
+
+### GB-second (GB-s)
+
+A unit for memory held over time: one gigabyte for one second. Some platforms bill duration in it, counting the memory they set aside rather than the memory used. The Agents lab works out the figure for its wakes as 0.125 GB times the seconds awake; it is not a bill.
+
+### Signal (SIGKILL, SIGTERM)
+
+A short notice the operating system delivers to a process. SIGTERM asks it to end and lets it tidy up first; SIGKILL ends it at once and runs none of its code, so nothing it held only in memory is saved. When the Agents lab stops a wake it sends SIGTERM, then SIGKILL a quarter of a second later if the process is still running; a crash point you choose makes the process send itself SIGKILL.
+
+### Process (process id, pid)
+
+One running program, with its own memory, given a number (its process id) by the operating system. When a process ends, everything in its memory goes with it.
+
+### File lock (flock, lock file)
+
+A mark the operating system keeps on an open file so that only one process at a time can hold it. Each agent that sleeps in the Agents lab has a `.lock` file, and a wake holds it while it runs, so two processes on this computer never change the agent's files at once. It works on one computer only.
+
 ### Attention
 
 The step in each block where every token gathers information from itself and the tokens
