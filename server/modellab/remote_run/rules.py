@@ -2,8 +2,9 @@
 
 `workers_ai_rules.json` beside this file holds each fact word for word, with the page it
 was read from and the date (26 December 2026). It was read once by hand; nothing in the
-lab fetches it again. `load` refuses a record whose values are not held by the
-quotations they name, so the numbers the checks use cannot drift from what was read.
+lab fetches it again. `load` refuses a record whose values (and accepted bases' names)
+are not written in the quotations they name, so changing a value or a quotation alone is
+refused. Changing both together is not caught here: only rereading the page catches that.
 """
 from dataclasses import dataclass
 from datetime import date
@@ -71,6 +72,28 @@ def _require(condition, message):
         raise ValueError(f"The Workers AI rules record is invalid: {message}.")
 
 
+def _whole(value) -> bool:
+    return type(value) is int and value > 0
+
+
+def _words(value) -> bool:
+    return isinstance(value, list) and bool(value) and all(isinstance(item, str) and item for item in value)
+
+
+# How each value must be written in its quotation. `contains` must be exactly this, so a
+# value changed without its quotation (or a quotation without its value) is refused.
+_WRITTEN = {
+    "max_rank": lambda v: [str(v)] if _whole(v) else None,
+    "max_file_bytes_exclusive": lambda v: [f"< {v // 10**6}MB"] if _whole(v) and v % 10**6 == 0 else None,
+    "file_names": lambda v: [f"`{name}`" for name in v] if _words(v) else None,
+    "model_types": lambda v: [f"`{name}`" for name in v] if _words(v) else None,
+    "max_adapters": lambda v: [f"{v} LoRA adapters"] if _whole(v) else None,
+    "free_neurons_per_day": lambda v: [f"{v:,} Neurons per day"] if _whole(v) else None,
+    "usd_per_1000_neurons": lambda v: [f"${v} per 1,000 Neurons"] if isinstance(v, str) and v else None,
+    "api_base": lambda v: [v] if isinstance(v, str) and v.startswith("https://") else None,
+}
+
+
 def load(path: Path = RULES_PATH) -> Rules:
     raw = Path(path).read_bytes()
     _require(len(raw) <= MAX_RULES_BYTES, "too large")
@@ -94,13 +117,19 @@ def load(path: Path = RULES_PATH) -> Rules:
         _require(value["facts"] and all(fact in quotes for fact in value["facts"]), f"{name} facts")
         held = " ".join(quotes[fact] for fact in value["facts"])
         _require(value["contains"] and all(part in held for part in value["contains"]), f"{name} is not in its quotation")
-    _require(isinstance(values["max_rank"]["value"], int) and isinstance(values["max_file_bytes_exclusive"]["value"], int),
-             "number values")
+        _require(_WRITTEN[name](value["value"]) == value["contains"], f"{name} differs from its quotation")
     for base in record["accepted_bases"]:
         names = base["facts"] + base["upstream_facts"] + base["model_type_facts"] + base["price_facts"]
         _require(all(fact in quotes for fact in names), f"{base.get('model_id')} facts")
         _require(any(quotes[fact] == "| LoRA | Yes |" for fact in base["facts"]), f"{base['model_id']} LoRA row")
         _require(base["upstream"] is None or base["upstream_facts"], f"{base['model_id']} upstream source")
+        # Each name the checks use must be written in the quotations it rests on.
+        _require(any(f"`{base['model_id']}`" in quotes[fact] for fact in base["facts"]), f"{base['model_id']} model id")
+        _require(base["upstream"] is None or any(f"`{base['upstream']}`" in quotes[fact] for fact in base["upstream_facts"]),
+                 f"{base['model_id']} upstream is not in its quotation")
+        _require(base["model_type"] is None or any(f'"model_type": "{base["model_type"]}"' in quotes[fact]
+                                                   for fact in base["model_type_facts"]),
+                 f"{base['model_id']} model_type is not in its quotation")
         _require(base["model_type"] is None or base["model_type"] in values["model_types"]["value"],
                  f"{base['model_id']} model_type")
     for item in record["not_checked"]:

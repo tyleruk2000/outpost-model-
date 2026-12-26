@@ -93,3 +93,33 @@ def test_a_record_naming_an_unknown_fact_is_refused(tmp_path):
     path.write_text(json.dumps(record), encoding="utf-8")
     with pytest.raises(ValueError):
         rules.load(path)
+
+
+@pytest.mark.parametrize("name, value", [
+    ("max_rank", 64), ("max_rank", True), ("max_file_bytes_exclusive", 400_000_000),
+    ("max_file_bytes_exclusive", 314_572_800), ("file_names", ["a.json", "b.safetensors"]),
+    ("model_types", ["mistral", "gemma", "llama", "qwen"]), ("model_types", ["mistral"]),
+    ("max_adapters", 1000), ("free_neurons_per_day", 100_000), ("usd_per_1000_neurons", "0.5"),
+    ("api_base", "https://example.com/"),
+])
+def test_a_value_edited_by_hand_without_its_quotation_is_refused(tmp_path, name, value):
+    """Only the value changed: its quotation still says what was read, so the record is refused."""
+    record = json.loads(rules.RULES_PATH.read_text(encoding="utf-8"))
+    record["values"][name]["value"] = value
+    path = tmp_path / "rules.json"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    with pytest.raises(ValueError, match=name):
+        rules.load(path)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("upstream", "Qwen/Qwen3-0.6B"), ("model_id", "@cf/qwen/qwen3-0.6b"), ("model_type", "llama"),
+])
+def test_an_accepted_base_edited_by_hand_without_its_quotation_is_refused(tmp_path, field, value):
+    """Editing the Mistral entry alone (say, to name the lab's Qwen as its upstream) is refused."""
+    record = json.loads(rules.RULES_PATH.read_text(encoding="utf-8"))
+    record["accepted_bases"][0][field] = value
+    path = tmp_path / "rules.json"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    with pytest.raises(ValueError, match="mistral|qwen3"):
+        rules.load(path)
