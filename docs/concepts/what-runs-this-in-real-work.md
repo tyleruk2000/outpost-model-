@@ -27,7 +27,7 @@ flowchart TD
   B --> C["3. Durable execution<br/>Lab: approval wait and the step journal"]
   D["4. Batch pipeline orchestrator<br/>Lab: dataset, tokeniser, train, evaluate"]
   B --> E["5. Cloud agent platform<br/>Lab: everything runs on this computer"]
-  B --> F["6. Tool protocol, MCP<br/>Lab: three fixed tools in the request"]
+  B --> F["6. Tool protocol, MCP<br/>Lab: an MCP server at /mcp and a client in the Agents lab"]
   B --> G["7. Tracing and evaluation<br/>Lab: saved calls, context view, pass rates"]
 ```
 
@@ -217,14 +217,22 @@ uses JSON-RPC 2.0 messages" between hosts ("LLM applications that initiate conne
 clients ("Connectors within the host application") and servers ("Services that provide
 context and capabilities").
 
-**Where the lab shows it.** The lab's three tools (`calculate`, `lookup_note`, `read_file`)
-are written into each request's tools field by the host, and the host runs them itself after
-its checks (`server/modellab/agents/tools.py`). That is the job MCP standardises, done by hand
-for three fixed tools.
+**Where the lab shows it.** The lab's three garden tools (`calculate`, `lookup_note`,
+`read_file`) are written into each request's tools field by the host, and the host runs them
+itself after its checks (`server/modellab/agents/tools.py`): the job MCP standardises, done by
+hand. **Agents lab → MCP and code mode** (`/agents/mcp`) does it over MCP: an MCP client in the
+lab lists a server's tools with `tools/list`, turns them into the model's tools field (or into
+a typed interface for code mode) and sends each call as `tools/call`
+(`server/modellab/agents/mcp_client.py`). The server is either the authored practice records or
+this lab's own MCP server, which serves four read-only tools over its runs and datasets at
+`/mcp` while it is switched on in Settings (`server/modellab/mcp_server/`). See
+[agents and MCP](agents-and-mcp.md).
 
-**What the lab does not show.** The Agents lab runs no MCP server or client (the Datasets screen has an MCP client, used
-only to read text from an Outpost library). The lab's tools are fixed,
-read-only and inside the lab; it offers no shell, network or browser tools.
+**What the lab does not show.** The Agents tab's client talks only to the lab's own handler,
+inside the lab's process; it never opens a connection to another MCP server. The lab's server
+offers tools only (no resources, prompts or sign-in through OAuth), and every tool only reads.
+The Datasets screen has a separate MCP client, used only to read text from an Outpost library.
+The lab offers no shell, network or browser tools.
 
 ## 7. Tracing and evaluation
 
@@ -276,6 +284,8 @@ folder and is read on its own screens. A handful of runs on a few tasks is not a
 - **Agents lab → Workflows**: fixed code paths, durable steps interrupted and resumed from a
   journal (layer 3), and the comparison table (layer 7).
 - **Agents lab → Planner, workers and judge**: several agents and a judge graded by code.
+- **Agents lab → MCP and code mode**: an MCP client listing and calling a server's tools, and
+  the lab's own MCP server, switched on in Settings (layer 6).
 - **Datasets, Tokenisers, Train, Runs**: the batch pipeline, run by hand (layer 4).
 
 ## Read it

@@ -221,7 +221,9 @@ a size you can read: one small local model, three read-only tools over authored 
 four tasks, and runs saved as files. Left out on purpose:
 
 - **Running code.** The coding laboratory's guarded runner needs Docker, so the agents lab
-  offers no code-running tool.
+  offers no code-running tool. The **MCP and code mode** tab runs a model's program only in
+  the lab's own interpreter for a small part of Python, with limits; see
+  [agents and MCP](agents-and-mcp.md).
 - **Human approval points.** No tool on this tab changes anything, so there is nothing to
   approve here. The **Workflows** tab has a workflow that stops for your approval before it
   writes one line to the run's own notes file; see [agentic workflows](agentic-workflows.md).

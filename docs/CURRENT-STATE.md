@@ -120,7 +120,17 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   set the timer but did not remember or post; the 0.6b used no tool); a crash after the
   board line was written was carried on with the line written once; once, Ollama 0.40.16
   stopped generating within about 0.3 s of the wake's process being stopped. Timers are
-  delivered only by a button; they survive a lab restart, which sends nothing. Any saved run, of any tab, can be deleted beside
+  delivered only by a button; they survive a lab restart, which sends nothing.
+  Its **MCP and code mode** tab
+  (`/agents/mcp`) is an MCP client: it lists a server's tools, shows the exact bytes and
+  how the tools enter the model's request, and runs three tasks by tool calls and by code
+  mode, where the model writes one program that the lab's own interpreter for a small part
+  of Python runs in a child process with limits. It reads the authored practice records,
+  or this lab's own records while the lab's MCP server is on, always inside the lab's
+  process. In 60 real runs on the practice records (26 December 2026) `qwen3:1.7b` passed
+  one task by tool calls 4 times out of 5 and one by code mode 2 times out of 5, and nothing
+  else passed, so those runs show almost nothing about the two methods
+  ([agents and MCP](concepts/agents-and-mcp.md)). Any saved run, of any tab, can be deleted beside
   it after a preview. Three guides go with it: [agentic workflows](concepts/agentic-workflows.md),
   [designing an agentic workload](concepts/designing-an-agentic-workload.md) and
   [what runs this in real work](concepts/what-runs-this-in-real-work.md).
@@ -161,6 +171,14 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   checkpoint retention keep their own protocols on purpose, and the lab folder on a
   storage location uses the page half only. Storage's "Where the space goes" now adds up to
   the whole data folder, each byte once (embedding corpora and n-gram models were left out).
+- **An MCP server for other programs**, off until switched on in Settings. At `/mcp` it
+  offers four read-only tools over the lab's runs and datasets (names, settings, recorded
+  losses and counts; never dataset text, file paths, source addresses, generated samples or
+  a private dataset's name) to programs on this computer, and in network mode to others
+  that send the access token. Requests from web pages, through a proxy or of the wrong
+  type are refused, and the card lists the last 100 calls, kept in memory only. A call
+  that is running cannot be stopped, refusals are not rate-limited, and any program on
+  this computer can switch it on ([agents and MCP](concepts/agents-and-mcp.md)).
 - **Other sites cannot use the lab through the browser.** Every response forbids
   framing (`X-Frame-Options: DENY`, `frame-ancestors 'none'` in a strict
   Content-Security-Policy that every screen passes unchanged); `/api` and `/v1`
@@ -263,6 +281,9 @@ the owner's Mac, not benchmarks.
   repeats ([thinking models](concepts/thinking-models.md)).
 - The browser agent with `qwen3:0.6b` and `qwen3:1.7b` in Ollama 0.40.16 and the fixed
   script, 6 December 2026 ([browser agents](concepts/browser-agents.md)).
+- Three MCP tasks by tool calls and by code mode with `qwen3:0.6b` and `qwen3:1.7b` in
+  Ollama 0.40.16, 5 repeats each, on a busy machine, 26 December 2026
+  ([agents and MCP](concepts/agents-and-mcp.md)).
 - Merging a tuned Qwen3-0.6B adapter into a full FP32 copy, on the CPU: largest
   difference from the unmerged adapter 1.86e-4, the top token unchanged at all 338
   positions, about 23 to 32 seconds and up to 5.3 GB

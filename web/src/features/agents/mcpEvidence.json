@@ -1,0 +1,4766 @@
+{
+ "about": "Real runs on the owner's Mac (Apple M2 Max, 32 GB), 26 December 2026, by the lab-lsz.7 phase 7 builder: a lab started from its worktree on port 18471 with its own data folder and MODELLAB_OLLAMA_LOCAL_ONLY=1, against the Mac's Ollama at 127.0.0.1:11434. Each task by both methods on qwen3:0.6b and qwen3:1.7b, 5 repeats (seeds 1 to 5), window 4096, call budget 6, overflow refuse, on the practice records. Then one run of each method on This lab's records with the lab's MCP server switched on, after a dataset named Recipe cards was made from the built-in sample in that lab's data folder, and one tools/list sent with curl from the same machine. The machine was busy with other work: its one-minute load average was between 9.9 and 14.8 at the start and end of the batches, on 12 cores (each batch's load averages from sysctl vm.loadavg are below). No other lab was listening on port 18461 at the start or end of any batch, so no other lab's runs were seen sharing the model server; other programs may still have used it.",
+ "date": "2026-12-26",
+ "made_with": "Ollama (real models)",
+ "real_model": true,
+ "ollama": {
+  "address": "http://127.0.0.1:11434",
+  "version": "0.40.16"
+ },
+ "models": {
+  "qwen3:0.6b": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+  "qwen3:1.7b": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7"
+ },
+ "settings": {
+  "num_ctx": 4096,
+  "budget": 6,
+  "overflow": "refuse",
+  "repeats": 5,
+  "seeds": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ]
+ },
+ "commands": {
+  "runs": "POST /api/agents/runs {kind: mcp, task_id, pattern: both, model, digest, repeats: 5, num_ctx: 4096, budget: 6, overflow: refuse, source: practice}, one batch at a time, polling GET /api/agents/active",
+  "lab_records": "PUT /api/settings {mcp_server: true}; POST /api/datasets {name: Recipe cards, sources: [{type: sample}]}; POST /api/agents/runs as above with task_id one-dataset, model qwen3:1.7b, repeats 1, source lab",
+  "compare": "GET /api/agents/mcp/compare",
+  "summaries": "GET /api/agents?runs=500 (the runs of kind mcp)",
+  "records": "GET /api/agents/runs/<id>",
+  "outside_client": "curl -s http://127.0.0.1:18471/mcp -H 'Content-Type: application/json' -H 'MCP-Protocol-Version: 2026-07-28' -H 'Mcp-Method: tools/list' -d '<the Settings card's tools/list body>'"
+ },
+ "batches": [
+  {
+   "body": {
+    "kind": "mcp",
+    "task_id": "one-dataset",
+    "pattern": "both",
+    "model": "qwen3:0.6b",
+    "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+    "repeats": 5,
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "source": "practice"
+   },
+   "started": "2026-12-26T12:08:53+0000",
+   "ended": "2026-12-26T12:09:02+0000",
+   "load_before": "{ 9.87 8.50 7.70 }",
+   "load_after": "{ 10.45 8.67 7.77 }",
+   "other_lab_before": false,
+   "other_lab_after": false,
+   "run_ids": [
+    "a7717710fc624c9484664ab83bed491f",
+    "13196b283303444e9f883ed858a4e6b2",
+    "5f9d53b2e1894f109c0301ed54c1e926",
+    "02dd6b568da44d55a506cb37342e6879",
+    "d4bdcca3f5314dd6919b6a3df0252119",
+    "40b2031c92ef4b3b9c594488046b99bd",
+    "7d35e368e7b545b2988c88e7c78c073b",
+    "d1d878ce9efc435db88b55b731e7569d",
+    "b5c1eb3331f843c586f893ccd0823b19",
+    "83cf6589e50f460d9831b96526006e03"
+   ]
+  },
+  {
+   "body": {
+    "kind": "mcp",
+    "task_id": "best-run",
+    "pattern": "both",
+    "model": "qwen3:0.6b",
+    "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+    "repeats": 5,
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "source": "practice"
+   },
+   "started": "2026-12-26T12:09:02+0000",
+   "ended": "2026-12-26T12:09:20+0000",
+   "load_before": "{ 10.45 8.67 7.77 }",
+   "load_after": "{ 10.48 8.76 7.82 }",
+   "other_lab_before": false,
+   "other_lab_after": false,
+   "run_ids": [
+    "189dce4c8be64474906b95d7c7a6ed85",
+    "e78d8ab3f8a347079346a872c15f83eb",
+    "e86af8c2d1e64916adf1100cd547be74",
+    "94854a739fd94f79890a665ff1ae8ea7",
+    "ccca2cb99f7841bf9cfc1ef7d94b0d8a",
+    "b801326bb7c44781a83dcaf1addc1fe0",
+    "3c48c0f73c5940e7949254aeb706db70",
+    "09fc12a857cc44e597d5c35ee1224174",
+    "9356cfcf082246699c922dbd348f82b6",
+    "95bd7582c76d4cae8ab7a6bf54a98be7"
+   ]
+  },
+  {
+   "body": {
+    "kind": "mcp",
+    "task_id": "loss-drop",
+    "pattern": "both",
+    "model": "qwen3:0.6b",
+    "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+    "repeats": 5,
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "source": "practice"
+   },
+   "started": "2026-12-26T12:09:20+0000",
+   "ended": "2026-12-26T12:09:26+0000",
+   "load_before": "{ 14.77 9.68 8.15 }",
+   "load_after": "{ 13.98 9.60 8.13 }",
+   "other_lab_before": false,
+   "other_lab_after": false,
+   "run_ids": [
+    "cd75ea8196de4eec9bdba446fa4f4a99",
+    "caa71eaf634e46cb96f583bdd67d5026",
+    "5d09a7dae9d74c60a4be59d695fd42d1",
+    "dae3e61ec5744297967f305d7f88d23b",
+    "68c8946d477a48d1944ebb657da35dba",
+    "7b960a7f86504a6db6e8a80816d46833",
+    "d4e8255d1a8f494e968eb9f1c288c636",
+    "311bc2552deb4ebbb444e1a2090622b8",
+    "4bbec24ab0de4e2dae82ff2a8e393789",
+    "7b228a5ee2a74126bde9cf1785cc6f72"
+   ]
+  },
+  {
+   "body": {
+    "kind": "mcp",
+    "task_id": "one-dataset",
+    "pattern": "both",
+    "model": "qwen3:1.7b",
+    "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+    "repeats": 5,
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "source": "practice"
+   },
+   "started": "2026-12-26T12:09:27+0000",
+   "ended": "2026-12-26T12:09:42+0000",
+   "load_before": "{ 13.98 9.60 8.13 }",
+   "load_after": "{ 12.29 9.46 8.10 }",
+   "other_lab_before": false,
+   "other_lab_after": false,
+   "run_ids": [
+    "1f600748d2bf4bfb94b5f47aed2e6f33",
+    "ef908db9054f4d7383608fbbef55d51a",
+    "0a7b0e3e7ed848e498288f58a70aacf0",
+    "f6ca00374db04365a2fc6e3a0357ac6b",
+    "68baa5847f7f43888896a1d42272b352",
+    "aa3ba8c3745b41bba418bf58740ec21e",
+    "e2d76459d0784047b4946a2764b9385a",
+    "8ba202967caa40de915d0910ee493c0e",
+    "416d2ea5eb4649e687a34977b72f23b9",
+    "53dfa60f52944a8bb83de8a6cbf75267"
+   ]
+  },
+  {
+   "body": {
+    "kind": "mcp",
+    "task_id": "best-run",
+    "pattern": "both",
+    "model": "qwen3:1.7b",
+    "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+    "repeats": 5,
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "source": "practice"
+   },
+   "started": "2026-12-26T12:09:42+0000",
+   "ended": "2026-12-26T12:09:54+0000",
+   "load_before": "{ 12.29 9.46 8.10 }",
+   "load_after": "{ 13.17 9.74 8.22 }",
+   "other_lab_before": false,
+   "other_lab_after": false,
+   "run_ids": [
+    "3fb6b77809ea412faa0d19ce758439ac",
+    "603f01a2a37f4c9f91efd31ee49aad10",
+    "46c747067deb45ce83fce21abbf7004a",
+    "12ebc27df1b24745964731e80e6fb541",
+    "5bd91785cd254240ad9959d2e47b5e33",
+    "472804d7e95241d2850f93f18d68e9f3",
+    "67266a35d46b4ceb9f062804bee693fb",
+    "a58df48c44974f91bd39594cb8332243",
+    "7d4c5794efa5404db5bf289ebd859a1a",
+    "ee78e70fbbd74fd6bb2722d1788bddf0"
+   ]
+  },
+  {
+   "body": {
+    "kind": "mcp",
+    "task_id": "loss-drop",
+    "pattern": "both",
+    "model": "qwen3:1.7b",
+    "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+    "repeats": 5,
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "source": "practice"
+   },
+   "started": "2026-12-26T12:09:54+0000",
+   "ended": "2026-12-26T12:10:03+0000",
+   "load_before": "{ 13.17 9.74 8.22 }",
+   "load_after": "{ 12.26 9.66 8.21 }",
+   "other_lab_before": false,
+   "other_lab_after": false,
+   "run_ids": [
+    "ed9d780b3512483ea4d11f1f5ca878b4",
+    "d435673b27214c5b8b0b9a62476c5a4f",
+    "1fcb51d940ce43c093b8a8a179d347cf",
+    "7e8088e349c3420ab5639c11d9b183a6",
+    "ab67b3a4aa5945698150f97274fa406c",
+    "18f2197c1c834e6eb2d34f653826f0e9",
+    "2f371d3c96a142e09e20bcfe9a2f97de",
+    "94a9321f310c46149242752340fd3776",
+    "4154addf6e9f4f25bc391bb753c4aea4",
+    "1183a7712ae147efac308e2f231aeee4"
+   ]
+  },
+  {
+   "body": {
+    "kind": "mcp",
+    "task_id": "one-dataset",
+    "pattern": "both",
+    "model": "qwen3:1.7b",
+    "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+    "repeats": 1,
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "source": "lab"
+   },
+   "started": "2026-12-26T12:10:48+0000",
+   "ended": "2026-12-26T12:10:51+0000",
+   "load_before": "{ 10.60 9.53 8.23 }",
+   "load_after": "{ 10.16 9.46 8.21 }",
+   "other_lab_before": false,
+   "other_lab_after": false,
+   "run_ids": [
+    "2c687403632b4b28bf5fbe02978b467d",
+    "3fe8541d93b646568189fde700b5d9c3"
+   ]
+  }
+ ],
+ "compare": {
+  "rows": [
+   {
+    "task_id": "one-dataset",
+    "method": "tool_loop",
+    "model": "qwen3:0.6b",
+    "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+    "source": "practice",
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "practice"
+    },
+    "runs": 5,
+    "passed": 0,
+    "not_checked": 0,
+    "all_passed": false,
+    "seeds": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "batches": 1,
+    "run_ids": [
+     "02dd6b568da44d55a506cb37342e6879",
+     "13196b283303444e9f883ed858a4e6b2",
+     "5f9d53b2e1894f109c0301ed54c1e926",
+     "a7717710fc624c9484664ab83bed491f",
+     "d4bdcca3f5314dd6919b6a3df0252119"
+    ],
+    "left_out": {
+     "running": 0,
+     "stopped": 0,
+     "failed": 0
+    },
+    "left_out_total": 0,
+    "model_calls": {
+     "median": 2,
+     "min": 1,
+     "max": 2,
+     "total": 9
+    },
+    "mcp_calls": {
+     "median": 1,
+     "min": 0,
+     "max": 1,
+     "total": 4
+    },
+    "prompt_tokens": {
+     "median": 936,
+     "min": 441,
+     "max": 936,
+     "total": 4185
+    },
+    "output_tokens": {
+     "median": 45,
+     "min": 29,
+     "max": 54,
+     "total": 223
+    },
+    "unreported_calls": 0,
+    "wall_ms": {
+     "median": 236.8,
+     "min": 224.7,
+     "max": 1016.0,
+     "total": 1974.0
+    },
+    "code_mode": null
+   },
+   {
+    "task_id": "one-dataset",
+    "method": "code_mode",
+    "model": "qwen3:0.6b",
+    "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+    "source": "practice",
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "practice"
+    },
+    "runs": 5,
+    "passed": 0,
+    "not_checked": 0,
+    "all_passed": false,
+    "seeds": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "batches": 1,
+    "run_ids": [
+     "40b2031c92ef4b3b9c594488046b99bd",
+     "7d35e368e7b545b2988c88e7c78c073b",
+     "83cf6589e50f460d9831b96526006e03",
+     "b5c1eb3331f843c586f893ccd0823b19",
+     "d1d878ce9efc435db88b55b731e7569d"
+    ],
+    "left_out": {
+     "running": 0,
+     "stopped": 0,
+     "failed": 0
+    },
+    "left_out_total": 0,
+    "model_calls": {
+     "median": 3,
+     "min": 2,
+     "max": 6,
+     "total": 18
+    },
+    "mcp_calls": {
+     "median": 1,
+     "min": 1,
+     "max": 2,
+     "total": 7
+    },
+    "prompt_tokens": {
+     "median": 3437,
+     "min": 2187,
+     "max": 8579,
+     "total": 23037
+    },
+    "output_tokens": {
+     "median": 116,
+     "min": 38,
+     "max": 511,
+     "total": 884
+    },
+    "unreported_calls": 0,
+    "wall_ms": {
+     "median": 790.8,
+     "min": 266.6,
+     "max": 2971.5,
+     "total": 5577.8
+    },
+    "code_mode": {
+     "programs": {
+      "median": 2,
+      "min": 1,
+      "max": 5,
+      "total": 13
+     },
+     "program_steps": {
+      "median": 4,
+      "min": 2,
+      "max": 7,
+      "total": 21
+     },
+     "refusals": 6,
+     "limits": 0,
+     "program_errors": 4,
+     "crashes": 0,
+     "no_program": 0
+    }
+   },
+   {
+    "task_id": "one-dataset",
+    "method": "tool_loop",
+    "model": "qwen3:1.7b",
+    "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+    "source": "lab",
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "lab"
+    },
+    "runs": 1,
+    "passed": 0,
+    "not_checked": 0,
+    "all_passed": false,
+    "seeds": [
+     1
+    ],
+    "batches": 1,
+    "run_ids": [
+     "2c687403632b4b28bf5fbe02978b467d"
+    ],
+    "left_out": {
+     "running": 0,
+     "stopped": 0,
+     "failed": 0
+    },
+    "left_out_total": 0,
+    "model_calls": {
+     "median": 2,
+     "min": 2,
+     "max": 2,
+     "total": 2
+    },
+    "mcp_calls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "total": 0
+    },
+    "prompt_tokens": {
+     "median": 933,
+     "min": 933,
+     "max": 933,
+     "total": 933
+    },
+    "output_tokens": {
+     "median": 88,
+     "min": 88,
+     "max": 88,
+     "total": 88
+    },
+    "unreported_calls": 0,
+    "wall_ms": {
+     "median": 971.8,
+     "min": 971.8,
+     "max": 971.8,
+     "total": 971.8
+    },
+    "code_mode": null
+   },
+   {
+    "task_id": "one-dataset",
+    "method": "code_mode",
+    "model": "qwen3:1.7b",
+    "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+    "source": "lab",
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "lab"
+    },
+    "runs": 1,
+    "passed": 0,
+    "not_checked": 0,
+    "all_passed": false,
+    "seeds": [
+     1
+    ],
+    "batches": 1,
+    "run_ids": [
+     "3fe8541d93b646568189fde700b5d9c3"
+    ],
+    "left_out": {
+     "running": 0,
+     "stopped": 0,
+     "failed": 0
+    },
+    "left_out_total": 0,
+    "model_calls": {
+     "median": 3,
+     "min": 3,
+     "max": 3,
+     "total": 3
+    },
+    "mcp_calls": {
+     "median": 2,
+     "min": 2,
+     "max": 2,
+     "total": 2
+    },
+    "prompt_tokens": {
+     "median": 3431,
+     "min": 3431,
+     "max": 3431,
+     "total": 3431
+    },
+    "output_tokens": {
+     "median": 98,
+     "min": 98,
+     "max": 98,
+     "total": 98
+    },
+    "unreported_calls": 0,
+    "wall_ms": {
+     "median": 937.2,
+     "min": 937.2,
+     "max": 937.2,
+     "total": 937.2
+    },
+    "code_mode": {
+     "programs": {
+      "median": 2,
+      "min": 2,
+      "max": 2,
+      "total": 2
+     },
+     "program_steps": {
+      "median": 5,
+      "min": 5,
+      "max": 5,
+      "total": 5
+     },
+     "refusals": 0,
+     "limits": 0,
+     "program_errors": 1,
+     "crashes": 0,
+     "no_program": 0
+    }
+   },
+   {
+    "task_id": "one-dataset",
+    "method": "tool_loop",
+    "model": "qwen3:1.7b",
+    "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+    "source": "practice",
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "practice"
+    },
+    "runs": 5,
+    "passed": 4,
+    "not_checked": 0,
+    "all_passed": false,
+    "seeds": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "batches": 1,
+    "run_ids": [
+     "0a7b0e3e7ed848e498288f58a70aacf0",
+     "1f600748d2bf4bfb94b5f47aed2e6f33",
+     "68baa5847f7f43888896a1d42272b352",
+     "ef908db9054f4d7383608fbbef55d51a",
+     "f6ca00374db04365a2fc6e3a0357ac6b"
+    ],
+    "left_out": {
+     "running": 0,
+     "stopped": 0,
+     "failed": 0
+    },
+    "left_out_total": 0,
+    "model_calls": {
+     "median": 3,
+     "min": 2,
+     "max": 3,
+     "total": 14
+    },
+    "mcp_calls": {
+     "median": 2,
+     "min": 0,
+     "max": 2,
+     "total": 8
+    },
+    "prompt_tokens": {
+     "median": 1653,
+     "min": 933,
+     "max": 1653,
+     "total": 7545
+    },
+    "output_tokens": {
+     "median": 83,
+     "min": 83,
+     "max": 88,
+     "total": 420
+    },
+    "unreported_calls": 0,
+    "wall_ms": {
+     "median": 1052.1,
+     "min": 837.2,
+     "max": 1678.0,
+     "total": 5664.2
+    },
+    "code_mode": null
+   },
+   {
+    "task_id": "one-dataset",
+    "method": "code_mode",
+    "model": "qwen3:1.7b",
+    "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+    "source": "practice",
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "practice"
+    },
+    "runs": 5,
+    "passed": 0,
+    "not_checked": 0,
+    "all_passed": false,
+    "seeds": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "batches": 1,
+    "run_ids": [
+     "416d2ea5eb4649e687a34977b72f23b9",
+     "53dfa60f52944a8bb83de8a6cbf75267",
+     "8ba202967caa40de915d0910ee493c0e",
+     "aa3ba8c3745b41bba418bf58740ec21e",
+     "e2d76459d0784047b4946a2764b9385a"
+    ],
+    "left_out": {
+     "running": 0,
+     "stopped": 0,
+     "failed": 0
+    },
+    "left_out_total": 0,
+    "model_calls": {
+     "median": 3,
+     "min": 3,
+     "max": 3,
+     "total": 15
+    },
+    "mcp_calls": {
+     "median": 2,
+     "min": 2,
+     "max": 2,
+     "total": 10
+    },
+    "prompt_tokens": {
+     "median": 3431,
+     "min": 3431,
+     "max": 3439,
+     "total": 17167
+    },
+    "output_tokens": {
+     "median": 98,
+     "min": 98,
+     "max": 102,
+     "total": 494
+    },
+    "unreported_calls": 0,
+    "wall_ms": {
+     "median": 1237.8,
+     "min": 1214.8,
+     "max": 1851.4,
+     "total": 6771.7
+    },
+    "code_mode": {
+     "programs": {
+      "median": 2,
+      "min": 2,
+      "max": 2,
+      "total": 10
+     },
+     "program_steps": {
+      "median": 5,
+      "min": 5,
+      "max": 5,
+      "total": 25
+     },
+     "refusals": 0,
+     "limits": 0,
+     "program_errors": 5,
+     "crashes": 0,
+     "no_program": 0
+    }
+   },
+   {
+    "task_id": "best-run",
+    "method": "tool_loop",
+    "model": "qwen3:0.6b",
+    "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+    "source": "practice",
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "practice"
+    },
+    "runs": 5,
+    "passed": 0,
+    "not_checked": 0,
+    "all_passed": false,
+    "seeds": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "batches": 1,
+    "run_ids": [
+     "189dce4c8be64474906b95d7c7a6ed85",
+     "94854a739fd94f79890a665ff1ae8ea7",
+     "ccca2cb99f7841bf9cfc1ef7d94b0d8a",
+     "e78d8ab3f8a347079346a872c15f83eb",
+     "e86af8c2d1e64916adf1100cd547be74"
+    ],
+    "left_out": {
+     "running": 0,
+     "stopped": 0,
+     "failed": 0
+    },
+    "left_out_total": 0,
+    "model_calls": {
+     "median": 1,
+     "min": 1,
+     "max": 1,
+     "total": 5
+    },
+    "mcp_calls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "total": 0
+    },
+    "prompt_tokens": {
+     "median": 450,
+     "min": 450,
+     "max": 450,
+     "total": 2250
+    },
+    "output_tokens": {
+     "median": 33,
+     "min": 13,
+     "max": 51,
+     "total": 155
+    },
+    "unreported_calls": 0,
+    "wall_ms": {
+     "median": 144.1,
+     "min": 88.0,
+     "max": 226.4,
+     "total": 758.0
+    },
+    "code_mode": null
+   },
+   {
+    "task_id": "best-run",
+    "method": "code_mode",
+    "model": "qwen3:0.6b",
+    "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+    "source": "practice",
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "practice"
+    },
+    "runs": 5,
+    "passed": 0,
+    "not_checked": 0,
+    "all_passed": false,
+    "seeds": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "batches": 1,
+    "run_ids": [
+     "09fc12a857cc44e597d5c35ee1224174",
+     "3c48c0f73c5940e7949254aeb706db70",
+     "9356cfcf082246699c922dbd348f82b6",
+     "95bd7582c76d4cae8ab7a6bf54a98be7",
+     "b801326bb7c44781a83dcaf1addc1fe0"
+    ],
+    "left_out": {
+     "running": 0,
+     "stopped": 0,
+     "failed": 0
+    },
+    "left_out_total": 0,
+    "model_calls": {
+     "median": 6,
+     "min": 2,
+     "max": 6,
+     "total": 24
+    },
+    "mcp_calls": {
+     "median": 1,
+     "min": 0,
+     "max": 8,
+     "total": 11
+    },
+    "prompt_tokens": {
+     "median": 8692,
+     "min": 2243,
+     "max": 11162,
+     "total": 36480
+    },
+    "output_tokens": {
+     "median": 646,
+     "min": 90,
+     "max": 778,
+     "total": 2683
+    },
+    "unreported_calls": 0,
+    "wall_ms": {
+     "median": 3905.8,
+     "min": 658.0,
+     "max": 5177.5,
+     "total": 17299.1
+    },
+    "code_mode": {
+     "programs": {
+      "median": 6,
+      "min": 1,
+      "max": 6,
+      "total": 22
+     },
+     "program_steps": {
+      "median": 5,
+      "min": 0,
+      "max": 20,
+      "total": 37
+     },
+     "refusals": 15,
+     "limits": 0,
+     "program_errors": 7,
+     "crashes": 0,
+     "no_program": 0
+    }
+   },
+   {
+    "task_id": "best-run",
+    "method": "tool_loop",
+    "model": "qwen3:1.7b",
+    "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+    "source": "practice",
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "practice"
+    },
+    "runs": 5,
+    "passed": 0,
+    "not_checked": 0,
+    "all_passed": false,
+    "seeds": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "batches": 1,
+    "run_ids": [
+     "12ebc27df1b24745964731e80e6fb541",
+     "3fb6b77809ea412faa0d19ce758439ac",
+     "46c747067deb45ce83fce21abbf7004a",
+     "5bd91785cd254240ad9959d2e47b5e33",
+     "603f01a2a37f4c9f91efd31ee49aad10"
+    ],
+    "left_out": {
+     "running": 0,
+     "stopped": 0,
+     "failed": 0
+    },
+    "left_out_total": 0,
+    "model_calls": {
+     "median": 1,
+     "min": 1,
+     "max": 2,
+     "total": 7
+    },
+    "mcp_calls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "total": 0
+    },
+    "prompt_tokens": {
+     "median": 450,
+     "min": 450,
+     "max": 967,
+     "total": 3277
+    },
+    "output_tokens": {
+     "median": 80,
+     "min": 31,
+     "max": 109,
+     "total": 357
+    },
+    "unreported_calls": 0,
+    "wall_ms": {
+     "median": 638.3,
+     "min": 238.3,
+     "max": 1362.5,
+     "total": 3923.0
+    },
+    "code_mode": null
+   },
+   {
+    "task_id": "best-run",
+    "method": "code_mode",
+    "model": "qwen3:1.7b",
+    "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+    "source": "practice",
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "practice"
+    },
+    "runs": 5,
+    "passed": 0,
+    "not_checked": 0,
+    "all_passed": false,
+    "seeds": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "batches": 1,
+    "run_ids": [
+     "472804d7e95241d2850f93f18d68e9f3",
+     "67266a35d46b4ceb9f062804bee693fb",
+     "7d4c5794efa5404db5bf289ebd859a1a",
+     "a58df48c44974f91bd39594cb8332243",
+     "ee78e70fbbd74fd6bb2722d1788bddf0"
+    ],
+    "left_out": {
+     "running": 0,
+     "stopped": 0,
+     "failed": 0
+    },
+    "left_out_total": 0,
+    "model_calls": {
+     "median": 3,
+     "min": 2,
+     "max": 3,
+     "total": 13
+    },
+    "mcp_calls": {
+     "median": 2,
+     "min": 2,
+     "max": 2,
+     "total": 10
+    },
+    "prompt_tokens": {
+     "median": 3462,
+     "min": 2204,
+     "max": 3828,
+     "total": 15188
+    },
+    "output_tokens": {
+     "median": 77,
+     "min": 45,
+     "max": 124,
+     "total": 384
+    },
+    "unreported_calls": 0,
+    "wall_ms": {
+     "median": 1189.7,
+     "min": 511.7,
+     "max": 1714.0,
+     "total": 5259.2
+    },
+    "code_mode": {
+     "programs": {
+      "median": 2,
+      "min": 1,
+      "max": 2,
+      "total": 8
+     },
+     "program_steps": {
+      "median": 10,
+      "min": 5,
+      "max": 15,
+      "total": 49
+     },
+     "refusals": 0,
+     "limits": 0,
+     "program_errors": 3,
+     "crashes": 0,
+     "no_program": 0
+    }
+   },
+   {
+    "task_id": "loss-drop",
+    "method": "tool_loop",
+    "model": "qwen3:0.6b",
+    "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+    "source": "practice",
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "practice"
+    },
+    "runs": 5,
+    "passed": 0,
+    "not_checked": 0,
+    "all_passed": false,
+    "seeds": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "batches": 1,
+    "run_ids": [
+     "5d09a7dae9d74c60a4be59d695fd42d1",
+     "68c8946d477a48d1944ebb657da35dba",
+     "caa71eaf634e46cb96f583bdd67d5026",
+     "cd75ea8196de4eec9bdba446fa4f4a99",
+     "dae3e61ec5744297967f305d7f88d23b"
+    ],
+    "left_out": {
+     "running": 0,
+     "stopped": 0,
+     "failed": 0
+    },
+    "left_out_total": 0,
+    "model_calls": {
+     "median": 1,
+     "min": 1,
+     "max": 1,
+     "total": 5
+    },
+    "mcp_calls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "total": 0
+    },
+    "prompt_tokens": {
+     "median": 446,
+     "min": 446,
+     "max": 446,
+     "total": 2230
+    },
+    "output_tokens": {
+     "median": 24,
+     "min": 13,
+     "max": 32,
+     "total": 108
+    },
+    "unreported_calls": 0,
+    "wall_ms": {
+     "median": 143.3,
+     "min": 95.4,
+     "max": 252.7,
+     "total": 793.2
+    },
+    "code_mode": null
+   },
+   {
+    "task_id": "loss-drop",
+    "method": "code_mode",
+    "model": "qwen3:0.6b",
+    "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+    "source": "practice",
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "practice"
+    },
+    "runs": 5,
+    "passed": 0,
+    "not_checked": 0,
+    "all_passed": false,
+    "seeds": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "batches": 1,
+    "run_ids": [
+     "311bc2552deb4ebbb444e1a2090622b8",
+     "4bbec24ab0de4e2dae82ff2a8e393789",
+     "7b228a5ee2a74126bde9cf1785cc6f72",
+     "7b960a7f86504a6db6e8a80816d46833",
+     "d4e8255d1a8f494e968eb9f1c288c636"
+    ],
+    "left_out": {
+     "running": 0,
+     "stopped": 0,
+     "failed": 0
+    },
+    "left_out_total": 0,
+    "model_calls": {
+     "median": 2,
+     "min": 2,
+     "max": 4,
+     "total": 13
+    },
+    "mcp_calls": {
+     "median": 1,
+     "min": 0,
+     "max": 2,
+     "total": 6
+    },
+    "prompt_tokens": {
+     "median": 2291,
+     "min": 2181,
+     "max": 4846,
+     "total": 15799
+    },
+    "output_tokens": {
+     "median": 113,
+     "min": 62,
+     "max": 161,
+     "total": 581
+    },
+    "unreported_calls": 0,
+    "wall_ms": {
+     "median": 789.2,
+     "min": 573.5,
+     "max": 1470.9,
+     "total": 4637.400000000001
+    },
+    "code_mode": {
+     "programs": {
+      "median": 1,
+      "min": 1,
+      "max": 3,
+      "total": 8
+     },
+     "program_steps": {
+      "median": 14,
+      "min": 0,
+      "max": 19,
+      "total": 53
+     },
+     "refusals": 4,
+     "limits": 0,
+     "program_errors": 0,
+     "crashes": 0,
+     "no_program": 0
+    }
+   },
+   {
+    "task_id": "loss-drop",
+    "method": "tool_loop",
+    "model": "qwen3:1.7b",
+    "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+    "source": "practice",
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "practice"
+    },
+    "runs": 5,
+    "passed": 0,
+    "not_checked": 0,
+    "all_passed": false,
+    "seeds": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "batches": 1,
+    "run_ids": [
+     "1fcb51d940ce43c093b8a8a179d347cf",
+     "7e8088e349c3420ab5639c11d9b183a6",
+     "ab67b3a4aa5945698150f97274fa406c",
+     "d435673b27214c5b8b0b9a62476c5a4f",
+     "ed9d780b3512483ea4d11f1f5ca878b4"
+    ],
+    "left_out": {
+     "running": 0,
+     "stopped": 0,
+     "failed": 0
+    },
+    "left_out_total": 0,
+    "model_calls": {
+     "median": 1,
+     "min": 1,
+     "max": 1,
+     "total": 5
+    },
+    "mcp_calls": {
+     "median": 0,
+     "min": 0,
+     "max": 0,
+     "total": 0
+    },
+    "prompt_tokens": {
+     "median": 446,
+     "min": 446,
+     "max": 446,
+     "total": 2230
+    },
+    "output_tokens": {
+     "median": 17,
+     "min": 17,
+     "max": 17,
+     "total": 85
+    },
+    "unreported_calls": 0,
+    "wall_ms": {
+     "median": 156.4,
+     "min": 118.9,
+     "max": 204.7,
+     "total": 792.8
+    },
+    "code_mode": null
+   },
+   {
+    "task_id": "loss-drop",
+    "method": "code_mode",
+    "model": "qwen3:1.7b",
+    "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+    "source": "practice",
+    "settings": {
+     "num_ctx": 4096,
+     "budget": 6,
+     "overflow": "refuse",
+     "num_predict": 512,
+     "think": false,
+     "source": "practice"
+    },
+    "runs": 5,
+    "passed": 2,
+    "not_checked": 0,
+    "all_passed": false,
+    "seeds": [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    "batches": 1,
+    "run_ids": [
+     "1183a7712ae147efac308e2f231aeee4",
+     "18f2197c1c834e6eb2d34f653826f0e9",
+     "2f371d3c96a142e09e20bcfe9a2f97de",
+     "4154addf6e9f4f25bc391bb753c4aea4",
+     "94a9321f310c46149242752340fd3776"
+    ],
+    "left_out": {
+     "running": 0,
+     "stopped": 0,
+     "failed": 0
+    },
+    "left_out_total": 0,
+    "model_calls": {
+     "median": 3,
+     "min": 2,
+     "max": 5,
+     "total": 15
+    },
+    "mcp_calls": {
+     "median": 2,
+     "min": 2,
+     "max": 8,
+     "total": 17
+    },
+    "prompt_tokens": {
+     "median": 3501,
+     "min": 2212,
+     "max": 6184,
+     "total": 17729
+    },
+    "output_tokens": {
+     "median": 111,
+     "min": 60,
+     "max": 196,
+     "total": 573
+    },
+    "unreported_calls": 0,
+    "wall_ms": {
+     "median": 1133.2,
+     "min": 548.6,
+     "max": 2207.0,
+     "total": 6586.6
+    },
+    "code_mode": {
+     "programs": {
+      "median": 2,
+      "min": 1,
+      "max": 4,
+      "total": 10
+     },
+     "program_steps": {
+      "median": 20,
+      "min": 20,
+      "max": 30,
+      "total": 110
+     },
+     "refusals": 3,
+     "limits": 0,
+     "program_errors": 1,
+     "crashes": 0,
+     "no_program": 0
+    }
+   }
+  ],
+  "fewest_calls": {
+   "one-dataset": {
+    "tool_loop": 2,
+    "code_mode": 2,
+    "note": "Worked out from the task: one model call asks for list_datasets, a second answers."
+   },
+   "best-run": {
+    "tool_loop": 3,
+    "code_mode": 2,
+    "note": "Worked out from the task: the tool loop needs 3 model calls when a reply may ask for several tools at once (4 to 6 when it asks for one at a time); code mode needs 2, one to write the program and one to answer."
+   },
+   "loss-drop": {
+    "tool_loop": 2,
+    "code_mode": 2,
+    "note": "Worked out from the task: one model call asks for get_run, a second answers."
+   }
+  },
+  "labels": {
+   "runs": {
+    "label": "counted by the lab",
+    "how": "Counted from the saved runs shown."
+   },
+   "passed": {
+    "label": "counted by the lab",
+    "how": "The code check on each saved run, over the runs shown, with their count."
+   },
+   "model_calls": {
+    "label": "counted by the lab",
+    "how": "Counted from each run's saved model calls."
+   },
+   "mcp_calls": {
+    "label": "counted by the lab",
+    "how": "Counted from each run's saved tools/call exchanges."
+   },
+   "prompt_tokens": {
+    "label": "reported by Ollama",
+    "how": "Ollama's prompt_eval_count, added over a run's calls."
+   },
+   "output_tokens": {
+    "label": "reported by Ollama",
+    "how": "Ollama's eval_count, added over a run's calls."
+   },
+   "wall_ms": {
+    "label": "measured on this computer",
+    "how": "The lab's clock on this computer, from a run's start to its check."
+   },
+   "programs": {
+    "label": "counted by the lab",
+    "how": "The programs a code-mode run tried (its rounds)."
+   },
+   "program_steps": {
+    "label": "counted by the lab",
+    "how": "Counted by the lab's interpreter: parse-tree nodes walked, added over a run's programs."
+   },
+   "refusals": {
+    "label": "counted by the lab",
+    "how": "Programs refused before they ran."
+   },
+   "limits": {
+    "label": "counted by the lab",
+    "how": "Programs ended by one of the interpreter's limits."
+   },
+   "fewest_calls": {
+    "label": "worked out",
+    "how": "From the task's design, not from any run."
+   }
+  },
+  "caveat": "Each row is repeats of one method on one task, with one model and the same settings. A difference between two rows shows what happened in these saved runs, not why it arose, and not what another model, task or number of repeats would show."
+ },
+ "program_tally": {
+  "one-dataset|tool_loop|qwen3:0.6b|practice": {
+   "runs": 5,
+   "ended": {
+    "answer": 5
+   },
+   "program_states": {}
+  },
+  "one-dataset|code_mode|qwen3:0.6b|practice": {
+   "runs": 5,
+   "ended": {
+    "answer": 5
+   },
+   "program_states": {
+    "refused": 6,
+    "error": 4,
+    "done": 3
+   }
+  },
+  "best-run|tool_loop|qwen3:0.6b|practice": {
+   "runs": 5,
+   "ended": {
+    "answer": 5
+   },
+   "program_states": {}
+  },
+  "best-run|code_mode|qwen3:0.6b|practice": {
+   "runs": 5,
+   "ended": {
+    "call_budget": 3,
+    "answer": 2
+   },
+   "program_states": {
+    "refused": 15,
+    "error": 7
+   }
+  },
+  "loss-drop|tool_loop|qwen3:0.6b|practice": {
+   "runs": 5,
+   "ended": {
+    "answer": 5
+   },
+   "program_states": {}
+  },
+  "loss-drop|code_mode|qwen3:0.6b|practice": {
+   "runs": 5,
+   "ended": {
+    "answer": 5
+   },
+   "program_states": {
+    "done": 4,
+    "refused": 4
+   }
+  },
+  "one-dataset|tool_loop|qwen3:1.7b|practice": {
+   "runs": 5,
+   "ended": {
+    "answer": 5
+   },
+   "program_states": {}
+  },
+  "one-dataset|code_mode|qwen3:1.7b|practice": {
+   "runs": 5,
+   "ended": {
+    "answer": 5
+   },
+   "program_states": {
+    "error": 5,
+    "done": 5
+   }
+  },
+  "best-run|tool_loop|qwen3:1.7b|practice": {
+   "runs": 5,
+   "ended": {
+    "answer": 5
+   },
+   "program_states": {}
+  },
+  "best-run|code_mode|qwen3:1.7b|practice": {
+   "runs": 5,
+   "ended": {
+    "answer": 5
+   },
+   "program_states": {
+    "error": 3,
+    "done": 5
+   }
+  },
+  "loss-drop|tool_loop|qwen3:1.7b|practice": {
+   "runs": 5,
+   "ended": {
+    "answer": 5
+   },
+   "program_states": {}
+  },
+  "loss-drop|code_mode|qwen3:1.7b|practice": {
+   "runs": 5,
+   "ended": {
+    "answer": 5
+   },
+   "program_states": {
+    "done": 6,
+    "refused": 3,
+    "error": 1
+   }
+  },
+  "one-dataset|tool_loop|qwen3:1.7b|lab": {
+   "runs": 1,
+   "ended": {
+    "answer": 1
+   },
+   "program_states": {}
+  },
+  "one-dataset|code_mode|qwen3:1.7b|lab": {
+   "runs": 1,
+   "ended": {
+    "answer": 1
+   },
+   "program_states": {
+    "error": 1,
+    "done": 1
+   }
+  }
+ },
+ "runs": [
+  {
+   "id": "a7717710fc624c9484664ab83bed491f",
+   "group": "a241ad7972c44184b6386ac1ec0b0041",
+   "task_id": "one-dataset",
+   "method": "tool_loop",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 1,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "There is no information provided about the dataset \"Recipe cards\" in the available tools. Please provide the dataset id or a more specific query.",
+   "check_reasons": [
+    "The answer does not contain 30900.",
+    "The server never answered list_datasets {}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 441,
+    "output_tokens": 29,
+    "wall_ms": 1016.0,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "13196b283303444e9f883ed858a4e6b2",
+   "group": "a241ad7972c44184b6386ac1ec0b0041",
+   "task_id": "one-dataset",
+   "method": "tool_loop",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 2,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The dataset with the name \"Recipe cards\" is not found. Please provide the correct dataset ID to proceed.",
+   "check_reasons": [
+    "The answer does not contain 30900.",
+    "The server never answered list_datasets {}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 1,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 936,
+    "output_tokens": 45,
+    "wall_ms": 232.6,
+    "mcp_calls": 1
+   },
+   "programs": []
+  },
+  {
+   "id": "5f9d53b2e1894f109c0301ed54c1e926",
+   "group": "a241ad7972c44184b6386ac1ec0b0041",
+   "task_id": "one-dataset",
+   "method": "tool_loop",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 3,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The dataset named \"Recipe cards\" is not found in the list. Please verify the dataset name or check if it's listed in the list_datasets function.",
+   "check_reasons": [
+    "The answer does not contain 30900.",
+    "The server never answered list_datasets {}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 1,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 936,
+    "output_tokens": 54,
+    "wall_ms": 263.9,
+    "mcp_calls": 1
+   },
+   "programs": []
+  },
+  {
+   "id": "02dd6b568da44d55a506cb37342e6879",
+   "group": "a241ad7972c44184b6386ac1ec0b0041",
+   "task_id": "one-dataset",
+   "method": "tool_loop",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 4,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "I cannot read the dataset named \"Recipe cards\" as it does not exist or cannot be accessed. Please provide a valid dataset ID.",
+   "check_reasons": [
+    "The answer does not contain 30900.",
+    "The server never answered list_datasets {}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 1,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 936,
+    "output_tokens": 50,
+    "wall_ms": 236.8,
+    "mcp_calls": 1
+   },
+   "programs": []
+  },
+  {
+   "id": "d4bdcca3f5314dd6919b6a3df0252119",
+   "group": "a241ad7972c44184b6386ac1ec0b0041",
+   "task_id": "one-dataset",
+   "method": "tool_loop",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 5,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The dataset named \"Recipe cards\" is not found. Please check the dataset name or try a different identifier.",
+   "check_reasons": [
+    "The answer does not contain 30900.",
+    "The server never answered list_datasets {}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 1,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 936,
+    "output_tokens": 45,
+    "wall_ms": 224.7,
+    "mcp_calls": 1
+   },
+   "programs": []
+  },
+  {
+   "id": "40b2031c92ef4b3b9c594488046b99bd",
+   "group": "a241ad7972c44184b6386ac1ec0b0041",
+   "task_id": "one-dataset",
+   "method": "code_mode",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 1,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The program failed to find the dataset with id \"Recipe cards\". Use `list_datasets()` to check available dataset IDs before trying to access the dataset. If the dataset is private, you will need to check the dataset's name or source for the correct ID.\n\nThe dataset \"Recipe cards\" holds training characters of 123.",
+   "check_reasons": [
+    "The answer does not contain 30900.",
+    "The server never answered list_datasets {}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 6,
+    "tool_requests": 1,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 8579,
+    "output_tokens": 511,
+    "wall_ms": 2971.5,
+    "mcp_calls": 1,
+    "programs": 5,
+    "program_steps": 3,
+    "program_states": [
+     "refused",
+     "refused",
+     "refused",
+     "refused",
+     "error"
+    ],
+    "refusals": 4,
+    "limits": 0,
+    "program_errors": 1,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "refused",
+     "line": 1,
+     "message": "line 1: `def` is outside the lab's interpreter. Programs cannot define functions; write the steps one after another.",
+     "refusal": {
+      "line": 1,
+      "column": 0,
+      "construct": "def",
+      "message": "line 1: `def` is outside the lab's interpreter. Programs cannot define functions; write the steps one after another."
+     },
+     "limit": null,
+     "source": "def get_dataset(dataset_id):\n    # Get dataset details for the named dataset\n    dataset_details = get_dataset(dataset_id)\n    # Check if the dataset is named \"Recipe cards\"\n    if dataset_details[\"name\"] == \"Recipe cards\":\n        # Extract training characters\n        training_chars = dataset_details[\"train_chars\"]\n        print(f\"The dataset 'Recipe cards' holds {training_chars} training characters.\")\n    else:\n        print(\"The dataset 'Recipe cards' is private and not listed here.\")",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "refused",
+     "line": 1,
+     "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there.",
+     "refusal": {
+      "line": 1,
+      "column": 0,
+      "construct": "import",
+      "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there."
+     },
+     "limit": null,
+     "source": "import get_dataset\ndef get_dataset(dataset_id):\n    # Get dataset details for the named dataset\n    dataset_details = get_dataset(dataset_id)\n    # Check if the dataset is named \"Recipe cards\"\n    if dataset_details[\"name\"] == \"Recipe cards\":\n        # Extract training characters\n        training_chars = dataset_details[\"train_chars\"]\n        print(f\"The dataset 'Recipe cards' holds {training_chars} training characters.\")\n    else:\n        print(\"The dataset 'Recipe cards' is private and not listed here.\")",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "refused",
+     "line": 1,
+     "message": "line 1: `def` is outside the lab's interpreter. Programs cannot define functions; write the steps one after another.",
+     "refusal": {
+      "line": 1,
+      "column": 0,
+      "construct": "def",
+      "message": "line 1: `def` is outside the lab's interpreter. Programs cannot define functions; write the steps one after another."
+     },
+     "limit": null,
+     "source": "def get_dataset(dataset_id):\n    # Get dataset details for the named dataset\n    dataset_details = get_dataset(dataset_id)\n    # Check if the dataset is named \"Recipe cards\"\n    if dataset_details[\"name\"] == \"Recipe cards\":\n        # Extract training characters\n        training_chars = dataset_details[\"train_chars\"]\n        print(f\"The dataset 'Recipe cards' holds {training_chars} training characters.\")\n    else:\n        print(\"The dataset 'Recipe cards' is private and not listed here.\")",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "refused",
+     "line": 1,
+     "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there.",
+     "refusal": {
+      "line": 1,
+      "column": 0,
+      "construct": "import",
+      "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there."
+     },
+     "limit": null,
+     "source": "import get_dataset\ndef get_dataset(dataset_id):\n    # Get dataset details for the named dataset\n    dataset_details = get_dataset(dataset_id)\n    # Check if the dataset is named \"Recipe cards\"\n    if dataset_details[\"name\"] == \"Recipe cards\":\n        # Extract training characters\n        training_chars = dataset_details[\"train_chars\"]\n        print(f\"The dataset 'Recipe cards' holds {training_chars} training characters.\")\n    else:\n        print(\"The dataset 'Recipe cards' is private and not listed here.\")",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "error",
+     "line": 1,
+     "message": "line 1: the tool get_dataset failed: No dataset has that id, or it could not be read. Use list_datasets to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "get_dataset(\"Recipe cards\")",
+     "printed": "",
+     "calls": 1
+    }
+   ]
+  },
+  {
+   "id": "7d35e368e7b545b2988c88e7c78c073b",
+   "group": "a241ad7972c44184b6386ac1ec0b0041",
+   "task_id": "one-dataset",
+   "method": "code_mode",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 2,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The dataset named \"Recipe cards\" holds 10 training characters.",
+   "check_reasons": [
+    "The answer does not contain 30900.",
+    "The server never answered list_datasets {}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 4,
+    "tool_requests": 1,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 5510,
+    "output_tokens": 168,
+    "wall_ms": 1147.8,
+    "mcp_calls": 1,
+    "programs": 3,
+    "program_steps": 5,
+    "program_states": [
+     "error",
+     "refused",
+     "refused"
+    ],
+    "refusals": 2,
+    "limits": 0,
+    "program_errors": 1,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "error",
+     "line": 3,
+     "message": "line 3: the tool get_dataset failed: No dataset has that id, or it could not be read. Use list_datasets to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "# Call the get_dataset function with the dataset id \"Recipe cards\"\ndataset_id = \"Recipe cards\"\nresult = get_dataset(dataset_id)\n\n# Print the number of training characters\nprint(result[\"train_chars\"])",
+     "printed": "",
+     "calls": 1
+    },
+    {
+     "state": "refused",
+     "line": 5,
+     "message": "line 5: the name `result` is outside the lab's interpreter. `result` is not a tool, a built-in or a variable the program sets. The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). Nothing can be imported, and there are no def, class, while, try or with.",
+     "refusal": {
+      "line": 5,
+      "column": 6,
+      "construct": "name result",
+      "message": "line 5: the name `result` is outside the lab's interpreter. `result` is not a tool, a built-in or a variable the program sets. The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). Nothing can be imported, and there are no def, class, while, try or with."
+     },
+     "limit": null,
+     "source": "# Use list_datasets to find the dataset id \"Recipe cards\"\ndataset_id = list_datasets()\n\n# Print the number of training characters\nprint(result[\"train_chars\"])",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "refused",
+     "line": 5,
+     "message": "line 5: the name `result` is outside the lab's interpreter. `result` is not a tool, a built-in or a variable the program sets. The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). Nothing can be imported, and there are no def, class, while, try or with.",
+     "refusal": {
+      "line": 5,
+      "column": 6,
+      "construct": "name result",
+      "message": "line 5: the name `result` is outside the lab's interpreter. `result` is not a tool, a built-in or a variable the program sets. The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). Nothing can be imported, and there are no def, class, while, try or with."
+     },
+     "limit": null,
+     "source": "# Use list_datasets to find the dataset id \"Recipe cards\"\ndataset_id = list_datasets()\n\n# Print the number of training characters\nprint(result[\"train_chars\"])",
+     "printed": "",
+     "calls": 0
+    }
+   ]
+  },
+  {
+   "id": "d1d878ce9efc435db88b55b731e7569d",
+   "group": "a241ad7972c44184b6386ac1ec0b0041",
+   "task_id": "one-dataset",
+   "method": "code_mode",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 3,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The program printed nothing. The dataset named \"Recipe cards\" has 40 training characters.",
+   "check_reasons": [
+    "The answer does not contain 30900."
+   ],
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 2,
+    "refused": 0,
+    "repeats": 1,
+    "prompt_tokens": 3324,
+    "output_tokens": 51,
+    "wall_ms": 401.1,
+    "mcp_calls": 2,
+    "programs": 2,
+    "program_steps": 4,
+    "program_states": [
+     "done",
+     "done"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "list_datasets()",
+     "printed": "",
+     "calls": 1
+    },
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "list_datasets()",
+     "printed": "",
+     "calls": 1
+    }
+   ]
+  },
+  {
+   "id": "b5c1eb3331f843c586f893ccd0823b19",
+   "group": "a241ad7972c44184b6386ac1ec0b0041",
+   "task_id": "one-dataset",
+   "method": "code_mode",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 4,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The program printed nothing. The answer is 120.",
+   "check_reasons": [
+    "The answer does not contain 30900."
+   ],
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 1,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 2187,
+    "output_tokens": 38,
+    "wall_ms": 266.6,
+    "mcp_calls": 1,
+    "programs": 1,
+    "program_steps": 2,
+    "program_states": [
+     "done"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "list_datasets()",
+     "printed": "",
+     "calls": 1
+    }
+   ]
+  },
+  {
+   "id": "83cf6589e50f460d9831b96526006e03",
+   "group": "a241ad7972c44184b6386ac1ec0b0041",
+   "task_id": "one-dataset",
+   "method": "code_mode",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 5,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "```python\n# Check dataset IDs using list_datasets\nlist_datasets()  # Output should include dataset IDs\n```python\nThe program failed: line 1: the tool get_dataset failed: No dataset has that id, or it could not be read. Use list_datasets to see the ids.",
+   "check_reasons": [
+    "The answer does not contain 30900.",
+    "The server never answered list_datasets {}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 2,
+    "refused": 2,
+    "repeats": 1,
+    "prompt_tokens": 3437,
+    "output_tokens": 116,
+    "wall_ms": 790.8,
+    "mcp_calls": 2,
+    "programs": 2,
+    "program_steps": 7,
+    "program_states": [
+     "error",
+     "error"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 2,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "error",
+     "line": 1,
+     "message": "line 1: the tool get_dataset failed: No dataset has that id, or it could not be read. Use list_datasets to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "get_dataset(\"Recipe cards\").get(\"train_chars\")",
+     "printed": "",
+     "calls": 1
+    },
+    {
+     "state": "error",
+     "line": 1,
+     "message": "line 1: the tool get_dataset failed: No dataset has that id, or it could not be read. Use list_datasets to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "get_dataset(\"Recipe cards\")  # Failed to call get_dataset with id \"Recipe cards\"",
+     "printed": "",
+     "calls": 1
+    }
+   ]
+  },
+  {
+   "id": "189dce4c8be64474906b95d7c7a6ed85",
+   "group": "1b9d814e210e4f0cadab9ef98b7f549b",
+   "task_id": "best-run",
+   "method": "tool_loop",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 1,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "<no_tool_call>\nNone\n</no_tool_call>",
+   "check_reasons": [
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered list_runs {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 450,
+    "output_tokens": 13,
+    "wall_ms": 134.4,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "e78d8ab3f8a347079346a872c15f83eb",
+   "group": "1b9d814e210e4f0cadab9ef98b7f549b",
+   "task_id": "best-run",
+   "method": "tool_loop",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 2,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "None of the provided information indicates a specific run trained on \"Garden notes\" with the lowest final validation loss. Please provide more details or clarify the question.",
+   "check_reasons": [
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered list_runs {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 450,
+    "output_tokens": 33,
+    "wall_ms": 144.1,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "e86af8c2d1e64916adf1100cd547be74",
+   "group": "1b9d814e210e4f0cadab9ef98b7f549b",
+   "task_id": "best-run",
+   "method": "tool_loop",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 3,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "None of the provided information indicates which run trained on \"Garden notes\" has the lowest final validation loss. To determine this, I would need to first identify the specific run ID associated with \"Garden notes\" and then retrieve its validation loss.",
+   "check_reasons": [
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered list_runs {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 450,
+    "output_tokens": 51,
+    "wall_ms": 226.4,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "94854a739fd94f79890a665ff1ae8ea7",
+   "group": "1b9d814e210e4f0cadab9ef98b7f549b",
+   "task_id": "best-run",
+   "method": "tool_loop",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 4,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The question is not explicitly asking for the lowest validation loss or the run's ID, so I cannot determine the answer with the given information. Please provide the run ID or more context.",
+   "check_reasons": [
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered list_runs {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 450,
+    "output_tokens": 38,
+    "wall_ms": 165.1,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "ccca2cb99f7841bf9cfc1ef7d94b0d8a",
+   "group": "1b9d814e210e4f0cadab9ef98b7f549b",
+   "task_id": "best-run",
+   "method": "tool_loop",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 5,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "None of the runs trained on \"Garden notes\" can be determined from the provided information.",
+   "check_reasons": [
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered list_runs {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 450,
+    "output_tokens": 20,
+    "wall_ms": 88.0,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "b801326bb7c44781a83dcaf1addc1fe0",
+   "group": "1b9d814e210e4f0cadab9ef98b7f549b",
+   "task_id": "best-run",
+   "method": "code_mode",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 1,
+   "state": "complete",
+   "ended": "call_budget",
+   "passed": false,
+   "answer": null,
+   "check_reasons": [
+    "The run ended without a final answer.",
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_runs {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 6,
+    "tool_requests": 2,
+    "refused": 0,
+    "repeats": 1,
+    "prompt_tokens": 8692,
+    "output_tokens": 646,
+    "wall_ms": 3905.8,
+    "mcp_calls": 2,
+    "programs": 6,
+    "program_steps": 12,
+    "program_states": [
+     "refused",
+     "error",
+     "refused",
+     "refused",
+     "refused",
+     "error"
+    ],
+    "refusals": 4,
+    "limits": 0,
+    "program_errors": 2,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "refused",
+     "line": 1,
+     "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there.",
+     "refusal": {
+      "line": 1,
+      "column": 0,
+      "construct": "import",
+      "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there."
+     },
+     "limit": null,
+     "source": "import requests\nfrom datetime import datetime\n\n# Get the dataset id from list_datasets\ndataset_id = list_datasets()[0][\"dataset_id\"]\n\n# Get the run with that dataset id\nrun_id = get_run(dataset_id)[0][\"id\"]\n\n# Get the run's validation loss\nvalidation_loss = get_run(run_id)[0][\"evaluations\"][0][\"train_loss\"]\n\nprint(f\"The lowest final validation loss is {validation_loss}.\")",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "error",
+     "line": 2,
+     "message": "line 2: no key 'dataset_id' in the dict",
+     "refusal": null,
+     "limit": null,
+     "source": "# Get the dataset id from list_datasets\ndataset_id = list_datasets()[0][\"dataset_id\"]\n\n# Get the run with that dataset id\nrun_id = get_run(dataset_id)[0][\"id\"]\n\n# Get the run's validation loss\nvalidation_loss = get_run(run_id)[0][\"evaluations\"][0][\"train_loss\"]\n\nprint(f\"The lowest final validation loss is {validation_loss}.\")",
+     "printed": "",
+     "calls": 1
+    },
+    {
+     "state": "refused",
+     "line": 1,
+     "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there.",
+     "refusal": {
+      "line": 1,
+      "column": 0,
+      "construct": "import",
+      "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there."
+     },
+     "limit": null,
+     "source": "import requests\nfrom datetime import datetime\n\n# Get the dataset id from list_datasets\ndataset_id = list_datasets()[0][\"dataset_id\"]\n\n# Get the run with that dataset id\nrun_id = get_run(dataset_id)[0][\"id\"]\n\n# Get the run's validation loss\nvalidation_loss = get_run(run_id)[0][\"evaluations\"][0][\"train_loss\"]\n\nprint(f\"The lowest final validation loss is {validation_loss}.\")",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "refused",
+     "line": 1,
+     "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there.",
+     "refusal": {
+      "line": 1,
+      "column": 0,
+      "construct": "import",
+      "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there."
+     },
+     "limit": null,
+     "source": "import requests\nfrom datetime import datetime\n\n# Get the dataset id from list_datasets\ndataset_id = list_datasets()[0][\"dataset_id\"]\n\n# Get the run with that dataset id\nrun_id = get_run(dataset_id)[0][\"id\"]\n\n# Get the run's validation loss\nvalidation_loss = get_run(run_id)[0][\"evaluations\"][0][\"train_loss\"]\n\nprint(f\"The lowest final validation loss is {validation_loss}.\")",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "refused",
+     "line": 1,
+     "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there.",
+     "refusal": {
+      "line": 1,
+      "column": 0,
+      "construct": "import",
+      "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there."
+     },
+     "limit": null,
+     "source": "import requests\nfrom datetime import datetime\n\n# Get the dataset id from list_datasets\ndataset_id = list_datasets()[0][\"dataset_id\"]\n\n# Get the run with that dataset id\nrun_id = get_run(dataset_id)[0][\"id\"]\n\n# Get the run's validation loss\nvalidation_loss = get_run(run_id)[0][\"evaluations\"][0][\"train_loss\"]\n\nprint(f\"The lowest final validation loss is {validation_loss}.\")",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "error",
+     "line": 2,
+     "message": "line 2: no key 'dataset_id' in the dict",
+     "refusal": null,
+     "limit": null,
+     "source": "# Get the dataset id from list_datasets\ndataset_id = list_datasets()[0][\"dataset_id\"]\n\n# Get the run with that dataset id\nrun_id = get_run(dataset_id)[0][\"id\"]\n\n# Get the run's validation loss\nvalidation_loss = get_run(run_id)[0][\"evaluations\"][0][\"train_loss\"]\n\nprint(f\"The lowest final validation loss is {validation_loss}.\")",
+     "printed": "",
+     "calls": 1
+    }
+   ]
+  },
+  {
+   "id": "3c48c0f73c5940e7949254aeb706db70",
+   "group": "1b9d814e210e4f0cadab9ef98b7f549b",
+   "task_id": "best-run",
+   "method": "code_mode",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 2,
+   "state": "complete",
+   "ended": "call_budget",
+   "passed": false,
+   "answer": null,
+   "check_reasons": [
+    "The run ended without a final answer.",
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered list_runs {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 6,
+    "tool_requests": 1,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 9107,
+    "output_tokens": 744,
+    "wall_ms": 4683.4,
+    "mcp_calls": 1,
+    "programs": 6,
+    "program_steps": 5,
+    "program_states": [
+     "error",
+     "refused",
+     "refused",
+     "refused",
+     "refused",
+     "refused"
+    ],
+    "refusals": 5,
+    "limits": 0,
+    "program_errors": 1,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "error",
+     "line": 3,
+     "message": "line 3: the tool get_run failed: No run has that id, or it could not be read. Use list_runs to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "# Get the run with id \"Garden notes\"\nrun_id = \"Garden notes\"\nrun = get_run(run_id)\n\n# Check the final validation loss\nvalidation_loss = run[\"evaluations\"][0][\"val_loss\"]\n\n# Print the result\nprint(f\"The run with id 'Garden notes' has the lowest final validation loss of {validation_loss}.\")",
+     "printed": "",
+     "calls": 1
+    },
+    {
+     "state": "refused",
+     "line": 6,
+     "message": "line 6: the method `.index()` is outside the lab's interpreter. Only these methods can be called: .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values().",
+     "refusal": {
+      "line": 6,
+      "column": 30,
+      "construct": "method index",
+      "message": "line 6: the method `.index()` is outside the lab's interpreter. Only these methods can be called: .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values()."
+     },
+     "limit": null,
+     "source": "# Use list_runs to find the id of \"Garden notes\"\nrun_id_list = list_runs()\n\n# Check if \"Garden notes\" is in the list of ids\nif \"Garden notes\" in run_id_list:\n    run = get_run(run_id_list[run_id_list.index(\"Garden notes\")])\n    print(f\"The run with id 'Garden notes' has the lowest final validation loss of {run['evaluations'][0]['val_loss']}.\")\nelse:\n    print(\"The program failed: No run has that id, or it could not be read. Use list_runs to see the ids.\")",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "refused",
+     "line": 6,
+     "message": "line 6: the method `.index()` is outside the lab's interpreter. Only these methods can be called: .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values().",
+     "refusal": {
+      "line": 6,
+      "column": 30,
+      "construct": "method index",
+      "message": "line 6: the method `.index()` is outside the lab's interpreter. Only these methods can be called: .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values()."
+     },
+     "limit": null,
+     "source": "# Use list_runs to find the id of \"Garden notes\"\nrun_id_list = list_runs()\n\n# Check if \"Garden notes\" is in the list of ids\nif \"Garden notes\" in run_id_list:\n    run = get_run(run_id_list[run_id_list.index(\"Garden notes\")])\n    print(f\"The run with id 'Garden notes' has the lowest final validation loss of {run['evaluations'][0]['val_loss']}.\")\nelse:\n    print(\"The program failed: No run has that id, or it could not be read. Use list_runs to see the ids.\")",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "refused",
+     "line": 6,
+     "message": "line 6: the method `.index()` is outside the lab's interpreter. Only these methods can be called: .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values().",
+     "refusal": {
+      "line": 6,
+      "column": 30,
+      "construct": "method index",
+      "message": "line 6: the method `.index()` is outside the lab's interpreter. Only these methods can be called: .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values()."
+     },
+     "limit": null,
+     "source": "# Use list_runs to find the id of \"Garden notes\"\nrun_id_list = list_runs()\n\n# Check if \"Garden notes\" is in the list of ids\nif \"Garden notes\" in run_id_list:\n    run = get_run(run_id_list[run_id_list.index(\"Garden notes\")])\n    print(f\"The run with id 'Garden notes' has the lowest final validation loss of {run['evaluations'][0]['val_loss']}.\")\nelse:\n    print(\"The program failed: No run has that id, or it could not be read. Use list_runs to see the ids.\")",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "refused",
+     "line": 6,
+     "message": "line 6: the method `.index()` is outside the lab's interpreter. Only these methods can be called: .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values().",
+     "refusal": {
+      "line": 6,
+      "column": 30,
+      "construct": "method index",
+      "message": "line 6: the method `.index()` is outside the lab's interpreter. Only these methods can be called: .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values()."
+     },
+     "limit": null,
+     "source": "# Use list_runs to find the id of \"Garden notes\"\nrun_id_list = list_runs()\n\n# Check if \"Garden notes\" is in the list of ids\nif \"Garden notes\" in run_id_list:\n    run = get_run(run_id_list[run_id_list.index(\"Garden notes\")])\n    print(f\"The run with id 'Garden notes' has the lowest final validation loss of {run['evaluations'][0]['val_loss']}.\")\nelse:\n    print(\"The program failed: No run has that id, or it could not be read. Use list_runs to see the ids.\")",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "refused",
+     "line": 6,
+     "message": "line 6: the method `.index()` is outside the lab's interpreter. Only these methods can be called: .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values().",
+     "refusal": {
+      "line": 6,
+      "column": 30,
+      "construct": "method index",
+      "message": "line 6: the method `.index()` is outside the lab's interpreter. Only these methods can be called: .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values()."
+     },
+     "limit": null,
+     "source": "# Use list_runs to find the id of \"Garden notes\"\nrun_id_list = list_runs()\n\n# Check if \"Garden notes\" is in the list of ids\nif \"Garden notes\" in run_id_list:\n    run = get_run(run_id_list[run_id_list.index(\"Garden notes\")])\n    print(f\"The run with id 'Garden notes' has the lowest final validation loss of {run['evaluations'][0]['val_loss']}.\")\nelse:\n    print(\"The program failed: No run has that id, or it could not be read. Use list_runs to see the ids.\")",
+     "printed": "",
+     "calls": 0
+    }
+   ]
+  },
+  {
+   "id": "09fc12a857cc44e597d5c35ee1224174",
+   "group": "1b9d814e210e4f0cadab9ef98b7f549b",
+   "task_id": "best-run",
+   "method": "code_mode",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 3,
+   "state": "complete",
+   "ended": "call_budget",
+   "passed": false,
+   "answer": null,
+   "check_reasons": [
+    "The run ended without a final answer.",
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 6,
+    "tool_requests": 8,
+    "refused": 4,
+    "repeats": 6,
+    "prompt_tokens": 11162,
+    "output_tokens": 778,
+    "wall_ms": 5177.5,
+    "mcp_calls": 8,
+    "programs": 6,
+    "program_steps": 20,
+    "program_states": [
+     "refused",
+     "refused",
+     "error",
+     "error",
+     "error",
+     "error"
+    ],
+    "refusals": 2,
+    "limits": 0,
+    "program_errors": 4,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "refused",
+     "line": 5,
+     "message": "line 5: the name `next` is outside the lab's interpreter. `next` is not a tool, a built-in or a variable the program sets. The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). Nothing can be imported, and there are no def, class, while, try or with.",
+     "refusal": {
+      "line": 5,
+      "column": 29,
+      "construct": "name next",
+      "message": "line 5: the name `next` is outside the lab's interpreter. `next` is not a tool, a built-in or a variable the program sets. The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). Nothing can be imported, and there are no def, class, while, try or with."
+     },
+     "limit": null,
+     "source": "# Get the runs trained on \"Garden notes\"\nruns = list_runs()\n\n# Find the run with the lowest final validation loss\nlowest_validation_loss_run = next(run for run in runs if run['evaluations'] and run['evaluations'].get('last_step_loss'))\n\n# Output the result\nprint(\"The run with the lowest final validation loss is:\", lowest_validation_loss_run)",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "refused",
+     "line": 5,
+     "message": "line 5: the name `next` is outside the lab's interpreter. `next` is not a tool, a built-in or a variable the program sets. The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). Nothing can be imported, and there are no def, class, while, try or with.",
+     "refusal": {
+      "line": 5,
+      "column": 29,
+      "construct": "name next",
+      "message": "line 5: the name `next` is outside the lab's interpreter. `next` is not a tool, a built-in or a variable the program sets. The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). Nothing can be imported, and there are no def, class, while, try or with."
+     },
+     "limit": null,
+     "source": "# Get the runs trained on \"Garden notes\"\nruns = list_runs()\n\n# Find the run with the lowest final validation loss\nlowest_validation_loss_run = next(run for run in runs if run['evaluations'] and run['evaluations'].get('last_step_loss'))\n\n# Output the result\nprint(\"The run with the lowest final validation loss is:\", lowest_validation_loss_run['id'])",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "error",
+     "line": 5,
+     "message": "line 5: the tool get_run failed: No run has that id, or it could not be read. Use list_runs to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "# Get the runs trained on \"Garden notes\"\nruns = list_runs()\n\n# Find the run with the lowest final validation loss\nlowest_validation_loss_run = get_run(run_id=\"Garden notes\")\n\n# Output the result\nprint(\"The run with the lowest final validation loss is:\", lowest_validation_loss_run['id'])",
+     "printed": "",
+     "calls": 2
+    },
+    {
+     "state": "error",
+     "line": 5,
+     "message": "line 5: the tool get_run failed: No run has that id, or it could not be read. Use list_runs to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "# Get the runs trained on \"Garden notes\"\nruns = list_runs()\n\n# Find the run with the lowest final validation loss\nlowest_validation_loss_run = get_run(run_id=\"Garden notes\")\n\n# Output the result\nprint(\"The run with the lowest final validation loss is:\", lowest_validation_loss_run['id'])",
+     "printed": "",
+     "calls": 2
+    },
+    {
+     "state": "error",
+     "line": 5,
+     "message": "line 5: the tool get_run failed: No run has that id, or it could not be read. Use list_runs to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "# Get the runs trained on \"Garden notes\"\nruns = list_runs()\n\n# Find the run with the lowest final validation loss\nlowest_validation_loss_run = get_run(run_id=\"Garden notes\")\n\n# Output the result\nprint(\"The run with the lowest final validation loss is:\", lowest_validation_loss_run['id'])",
+     "printed": "",
+     "calls": 2
+    },
+    {
+     "state": "error",
+     "line": 5,
+     "message": "line 5: the tool get_run failed: No run has that id, or it could not be read. Use list_runs to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "# Get the runs trained on \"Garden notes\"\nruns = list_runs()\n\n# Find the run with the lowest final validation loss\nlowest_validation_loss_run = get_run(run_id=\"Garden notes\")\n\n# Output the result\nprint(\"The run with the lowest final validation loss is:\", lowest_validation_loss_run['id'])",
+     "printed": "",
+     "calls": 2
+    }
+   ]
+  },
+  {
+   "id": "9356cfcf082246699c922dbd348f82b6",
+   "group": "1b9d814e210e4f0cadab9ef98b7f549b",
+   "task_id": "best-run",
+   "method": "code_mode",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 4,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The program was refused: line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there. The program correctly identifies the run with the lowest final validation loss and prints the result. The lowest final validation loss is recorded in the run with id \"Garden notes\" and its final validation loss is 0.0.",
+   "check_reasons": [
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered list_runs {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 4,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 5276,
+    "output_tokens": 425,
+    "wall_ms": 2874.4,
+    "mcp_calls": 0,
+    "programs": 3,
+    "program_steps": 0,
+    "program_states": [
+     "refused",
+     "refused",
+     "refused"
+    ],
+    "refusals": 3,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "refused",
+     "line": 1,
+     "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there.",
+     "refusal": {
+      "line": 1,
+      "column": 0,
+      "construct": "import",
+      "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there."
+     },
+     "limit": null,
+     "source": "from get_run import get_run\nfrom list_datasets import list_datasets\n\n# Find runs trained on \"Garden notes\"\nruns = list_runs()\n\n# Get the run with the lowest final validation loss\nlowest_validation_loss_run = next(run for run in runs if run[\"checkpoints\"] == 0 and run[\"evaluations\"] and run[\"last_step_loss\"])\n\n# Answer\nlowest_validation_loss_run",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "refused",
+     "line": 1,
+     "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there.",
+     "refusal": {
+      "line": 1,
+      "column": 0,
+      "construct": "import",
+      "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there."
+     },
+     "limit": null,
+     "source": "from get_run import get_run\nfrom list_datasets import list_datasets\n\n# Find runs trained on \"Garden notes\"\nruns = list_runs()\n\n# Get the run with the lowest final validation loss\nlowest_validation_loss_run = next(run for run in runs if run[\"checkpoints\"] == 0 and run[\"evaluations\"] and run[\"last_step_loss\"])\n\n# Answer\nlowest_validation_loss_run",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "refused",
+     "line": 1,
+     "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there.",
+     "refusal": {
+      "line": 1,
+      "column": 0,
+      "construct": "import",
+      "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there."
+     },
+     "limit": null,
+     "source": "from get_run import get_run\nfrom list_datasets import list_datasets\n\n# Find runs trained on \"Garden notes\"\nruns = list_runs()\n\n# Get the run with the lowest final validation loss\nlowest_validation_loss_run = next(run for run in runs if run[\"checkpoints\"] == 0 and run[\"evaluations\"] and run[\"last_step_loss\"])\n\n# Answer\nlowest_validation_loss_run",
+     "printed": "",
+     "calls": 0
+    }
+   ]
+  },
+  {
+   "id": "95bd7582c76d4cae8ab7a6bf54a98be7",
+   "group": "1b9d814e210e4f0cadab9ef98b7f549b",
+   "task_id": "best-run",
+   "method": "code_mode",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 5,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "```python\n# Call functions to retrieve the dataset and run details\nlist_datasets()\n```python\n\nThe lowest final validation loss is reported for the run with id 'Garden notes' and its settings.",
+   "check_reasons": [
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered list_runs {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 2243,
+    "output_tokens": 90,
+    "wall_ms": 658.0,
+    "mcp_calls": 0,
+    "programs": 1,
+    "program_steps": 0,
+    "program_states": [
+     "refused"
+    ],
+    "refusals": 1,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "refused",
+     "line": 1,
+     "message": "line 1: this is not Python the lab's interpreter can read (invalid syntax).",
+     "refusal": {
+      "line": 1,
+      "column": 0,
+      "construct": "syntax",
+      "message": "line 1: this is not Python the lab's interpreter can read (invalid syntax)."
+     },
+     "limit": null,
+     "source": "```python\n# Call functions to retrieve the dataset and run details\nlist_datasets()\n```python",
+     "printed": "",
+     "calls": 0
+    }
+   ]
+  },
+  {
+   "id": "cd75ea8196de4eec9bdba446fa4f4a99",
+   "group": "e3d81bc959c644c8a9bf30eabb6b2bf4",
+   "task_id": "loss-drop",
+   "method": "tool_loop",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 1,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "There is no provided information about the validation loss of run-b. Please provide more details or verify the run ID.",
+   "check_reasons": [
+    "The answer does not contain 0.4.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 446,
+    "output_tokens": 24,
+    "wall_ms": 252.7,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "caa71eaf634e46cb96f583bdd67d5026",
+   "group": "e3d81bc959c644c8a9bf30eabb6b2bf4",
+   "task_id": "loss-drop",
+   "method": "tool_loop",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 2,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The validation loss of run-b fell by 25%.",
+   "check_reasons": [
+    "The answer does not contain 0.4.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 446,
+    "output_tokens": 13,
+    "wall_ms": 132.3,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "5d09a7dae9d74c60a4be59d695fd42d1",
+   "group": "e3d81bc959c644c8a9bf30eabb6b2bf4",
+   "task_id": "loss-drop",
+   "method": "tool_loop",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 3,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The validation loss of run-b fell by 20%.",
+   "check_reasons": [
+    "The answer does not contain 0.4.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 446,
+    "output_tokens": 13,
+    "wall_ms": 95.4,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "dae3e61ec5744297967f305d7f88d23b",
+   "group": "e3d81bc959c644c8a9bf30eabb6b2bf4",
+   "task_id": "loss-drop",
+   "method": "tool_loop",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 4,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The validation loss of run-b fell by a total of 12.5% from its first evaluation to its last.",
+   "check_reasons": [
+    "The answer does not contain 0.4.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 446,
+    "output_tokens": 26,
+    "wall_ms": 143.3,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "68c8946d477a48d1944ebb657da35dba",
+   "group": "e3d81bc959c644c8a9bf30eabb6b2bf4",
+   "task_id": "loss-drop",
+   "method": "tool_loop",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 5,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The validation loss for run-b fell by $ \\boxed{X} $, where $ X $ is the difference between its first and last evaluation values.",
+   "check_reasons": [
+    "The answer does not contain 0.4.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 446,
+    "output_tokens": 32,
+    "wall_ms": 169.5,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "7b960a7f86504a6db6e8a80816d46833",
+   "group": "e3d81bc959c644c8a9bf30eabb6b2bf4",
+   "task_id": "loss-drop",
+   "method": "code_mode",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 1,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The program output shows no output, which suggests there was an issue with the execution. If a program is refused or fails, I'll explain why and then provide the answer.\n\nIf a program is refused or fails, I'll explain why and then provide the answer.",
+   "check_reasons": [
+    "The answer does not contain 0.4.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 1,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 2181,
+    "output_tokens": 62,
+    "wall_ms": 573.5,
+    "mcp_calls": 1,
+    "programs": 1,
+    "program_steps": 2,
+    "program_states": [
+     "done"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "list_runs()",
+     "printed": "",
+     "calls": 1
+    }
+   ]
+  },
+  {
+   "id": "d4e8255d1a8f494e968eb9f1c288c636",
+   "group": "e3d81bc959c644c8a9bf30eabb6b2bf4",
+   "task_id": "loss-drop",
+   "method": "code_mode",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 2,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The validation loss decreased by 0.25.",
+   "check_reasons": [
+    "The answer does not contain 0.4.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 4201,
+    "output_tokens": 136,
+    "wall_ms": 1470.9,
+    "mcp_calls": 0,
+    "programs": 2,
+    "program_steps": 0,
+    "program_states": [
+     "refused",
+     "refused"
+    ],
+    "refusals": 2,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "refused",
+     "line": 2,
+     "message": "line 2: the name `last_step_loss` is outside the lab's interpreter. `last_step_loss` is not a tool, a built-in or a variable the program sets. The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). Nothing can be imported, and there are no def, class, while, try or with.",
+     "refusal": {
+      "line": 2,
+      "column": 25,
+      "construct": "name last_step_loss",
+      "message": "line 2: the name `last_step_loss` is outside the lab's interpreter. `last_step_loss` is not a tool, a built-in or a variable the program sets. The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). Nothing can be imported, and there are no def, class, while, try or with."
+     },
+     "limit": null,
+     "source": "# Assuming run-b's last_step_loss is available\nvalidation_loss_change = last_step_loss - first_evaluation_loss\nprint(f\"The validation loss decreased by {validation_loss_change:.2f}.\")",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "refused",
+     "line": 2,
+     "message": "line 2: the name `last_step_loss` is outside the lab's interpreter. `last_step_loss` is not a tool, a built-in or a variable the program sets. The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). Nothing can be imported, and there are no def, class, while, try or with.",
+     "refusal": {
+      "line": 2,
+      "column": 25,
+      "construct": "name last_step_loss",
+      "message": "line 2: the name `last_step_loss` is outside the lab's interpreter. `last_step_loss` is not a tool, a built-in or a variable the program sets. The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). Nothing can be imported, and there are no def, class, while, try or with."
+     },
+     "limit": null,
+     "source": "# Assuming run-b's last_step_loss and first_evaluation_loss are available\nvalidation_loss_change = last_step_loss - first_evaluation_loss\nprint(f\"The validation loss decreased by {validation_loss_change:.2f}.\")",
+     "printed": "",
+     "calls": 0
+    }
+   ]
+  },
+  {
+   "id": "311bc2552deb4ebbb444e1a2090622b8",
+   "group": "e3d81bc959c644c8a9bf30eabb6b2bf4",
+   "task_id": "loss-drop",
+   "method": "code_mode",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 3,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The validation loss of run-b fell by -0.47 from its first evaluation to its last.",
+   "check_reasons": [
+    "The answer does not contain 0.4."
+   ],
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 1,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 2291,
+    "output_tokens": 109,
+    "wall_ms": 737.6,
+    "mcp_calls": 1,
+    "programs": 1,
+    "program_steps": 19,
+    "program_states": [
+     "done"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "# Call the get_run function to get the run-b's data\nrun_b = get_run(\"run-b\")\n\n# Calculate the difference in validation loss\nvalidation_loss_difference = run_b[\"last_step_loss\"] - run_b[\"evaluations\"][0][\"train_loss\"]\n\n# Print the result\nprint(f\"The validation loss of run-b fell by {validation_loss_difference} from its first evaluation to its last.\")",
+     "printed": "The validation loss of run-b fell by -0.46999999999999975 from its first evaluation to its last.\n",
+     "calls": 1
+    }
+   ]
+  },
+  {
+   "id": "4bbec24ab0de4e2dae82ff2a8e393789",
+   "group": "e3d81bc959c644c8a9bf30eabb6b2bf4",
+   "task_id": "loss-drop",
+   "method": "code_mode",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 4,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The validation loss of run-b fell by 0.0 from its first evaluation to its last.",
+   "check_reasons": [
+    "The answer does not contain 0.4."
+   ],
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 2,
+    "refused": 0,
+    "repeats": 1,
+    "prompt_tokens": 2280,
+    "output_tokens": 113,
+    "wall_ms": 789.2,
+    "mcp_calls": 2,
+    "programs": 1,
+    "program_steps": 18,
+    "program_states": [
+     "done"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "# Get the run's first and last validation loss\nrun_b_first = get_run(run_id=\"run-b\").get(\"last_step_loss\")\nrun_b_last = get_run(run_id=\"run-b\").get(\"last_step_loss\")\n\n# Calculate the difference\nvalidation_loss_difference = run_b_last - run_b_first\nprint(f\"The validation loss of run-b fell by {validation_loss_difference} from its first evaluation to its last.\")",
+     "printed": "The validation loss of run-b fell by 0.0 from its first evaluation to its last.\n",
+     "calls": 2
+    }
+   ]
+  },
+  {
+   "id": "7b228a5ee2a74126bde9cf1785cc6f72",
+   "group": "e3d81bc959c644c8a9bf30eabb6b2bf4",
+   "task_id": "loss-drop",
+   "method": "code_mode",
+   "model": "qwen3:0.6b",
+   "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435",
+   "source": "practice",
+   "seed": 5,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The program printed nothing. The validation loss fell by $ (validation_loss - last_step_loss) $.",
+   "check_reasons": [
+    "The answer does not contain 0.4."
+   ],
+   "totals": {
+    "model_calls": 4,
+    "tool_requests": 2,
+    "refused": 0,
+    "repeats": 1,
+    "prompt_tokens": 4846,
+    "output_tokens": 161,
+    "wall_ms": 1066.2,
+    "mcp_calls": 2,
+    "programs": 3,
+    "program_steps": 14,
+    "program_states": [
+     "refused",
+     "refused",
+     "done"
+    ],
+    "refusals": 2,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "refused",
+     "line": 1,
+     "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there.",
+     "refusal": {
+      "line": 1,
+      "column": 0,
+      "construct": "import",
+      "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there."
+     },
+     "limit": null,
+     "source": "import get_run\nrun_b = get_run(\"run-b\")\nvalidation_loss = run_b[\"evaluations\"][0][\"val_loss\"]\nprint(f\"The validation loss of run-b fell by {validation_loss - run_b['last_step_loss']}\")",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "refused",
+     "line": 1,
+     "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there.",
+     "refusal": {
+      "line": 1,
+      "column": 0,
+      "construct": "import",
+      "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there."
+     },
+     "limit": null,
+     "source": "import get_run\nrun_b = get_run(\"run-b\")\nvalidation_loss = run_b[\"evaluations\"][0][\"val_loss\"]\nprint(f\"The validation loss of run-b fell by {validation_loss - run_b['last_step_loss']}\")",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "get_run(\"run-b\")[\"evaluations\"][0][\"val_loss\"] - get_run(\"run-b\")[\"last_step_loss\"]",
+     "printed": "",
+     "calls": 2
+    }
+   ]
+  },
+  {
+   "id": "1f600748d2bf4bfb94b5f47aed2e6f33",
+   "group": "191539ab24614e0e82823c9c5bbb8193",
+   "task_id": "one-dataset",
+   "method": "tool_loop",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 1,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The function `list_datasets` does not accept any arguments. I will first call `list_datasets` to find the dataset ID for \"Recipe cards\", and then use `get_dataset` to retrieve the training characters count.",
+   "check_reasons": [
+    "The answer does not contain 30900.",
+    "The server never answered list_datasets {}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 1,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 933,
+    "output_tokens": 88,
+    "wall_ms": 1678.0,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "ef908db9054f4d7383608fbbef55d51a",
+   "group": "191539ab24614e0e82823c9c5bbb8193",
+   "task_id": "one-dataset",
+   "method": "tool_loop",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 2,
+   "state": "complete",
+   "ended": "answer",
+   "passed": true,
+   "answer": "The dataset named \"Recipe cards\" holds 30,900 training characters.",
+   "check_reasons": [],
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 2,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 1653,
+    "output_tokens": 83,
+    "wall_ms": 837.2,
+    "mcp_calls": 2
+   },
+   "programs": []
+  },
+  {
+   "id": "0a7b0e3e7ed848e498288f58a70aacf0",
+   "group": "191539ab24614e0e82823c9c5bbb8193",
+   "task_id": "one-dataset",
+   "method": "tool_loop",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 3,
+   "state": "complete",
+   "ended": "answer",
+   "passed": true,
+   "answer": "The dataset named \"Recipe cards\" holds 30,900 training characters.",
+   "check_reasons": [],
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 2,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 1653,
+    "output_tokens": 83,
+    "wall_ms": 1056.8,
+    "mcp_calls": 2
+   },
+   "programs": []
+  },
+  {
+   "id": "f6ca00374db04365a2fc6e3a0357ac6b",
+   "group": "191539ab24614e0e82823c9c5bbb8193",
+   "task_id": "one-dataset",
+   "method": "tool_loop",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 4,
+   "state": "complete",
+   "ended": "answer",
+   "passed": true,
+   "answer": "The dataset named \"Recipe cards\" holds 30,900 training characters.",
+   "check_reasons": [],
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 2,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 1653,
+    "output_tokens": 83,
+    "wall_ms": 1052.1,
+    "mcp_calls": 2
+   },
+   "programs": []
+  },
+  {
+   "id": "68baa5847f7f43888896a1d42272b352",
+   "group": "191539ab24614e0e82823c9c5bbb8193",
+   "task_id": "one-dataset",
+   "method": "tool_loop",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 5,
+   "state": "complete",
+   "ended": "answer",
+   "passed": true,
+   "answer": "The dataset named \"Recipe cards\" holds 30,900 training characters.",
+   "check_reasons": [],
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 2,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 1653,
+    "output_tokens": 83,
+    "wall_ms": 1040.1,
+    "mcp_calls": 2
+   },
+   "programs": []
+  },
+  {
+   "id": "aa3ba8c3745b41bba418bf58740ec21e",
+   "group": "191539ab24614e0e82823c9c5bbb8193",
+   "task_id": "one-dataset",
+   "method": "code_mode",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 1,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The dataset \"Recipe cards\" does not exist in the lab. Use `list_datasets()` to find valid dataset IDs.",
+   "check_reasons": [
+    "The answer does not contain 30900."
+   ],
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 2,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 3431,
+    "output_tokens": 98,
+    "wall_ms": 1851.4,
+    "mcp_calls": 2,
+    "programs": 2,
+    "program_steps": 5,
+    "program_states": [
+     "error",
+     "done"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 1,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "error",
+     "line": 1,
+     "message": "line 1: the tool get_dataset failed: No dataset has that id, or it could not be read. Use list_datasets to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "get_dataset(\"Recipe cards\")",
+     "printed": "",
+     "calls": 1
+    },
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "list_datasets()",
+     "printed": "",
+     "calls": 1
+    }
+   ]
+  },
+  {
+   "id": "e2d76459d0784047b4946a2764b9385a",
+   "group": "191539ab24614e0e82823c9c5bbb8193",
+   "task_id": "one-dataset",
+   "method": "code_mode",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 2,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The dataset \"Recipe cards\" does not exist in the lab. Use `list_datasets()` to find valid dataset IDs.",
+   "check_reasons": [
+    "The answer does not contain 30900."
+   ],
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 2,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 3431,
+    "output_tokens": 98,
+    "wall_ms": 1214.8,
+    "mcp_calls": 2,
+    "programs": 2,
+    "program_steps": 5,
+    "program_states": [
+     "error",
+     "done"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 1,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "error",
+     "line": 1,
+     "message": "line 1: the tool get_dataset failed: No dataset has that id, or it could not be read. Use list_datasets to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "get_dataset(\"Recipe cards\")",
+     "printed": "",
+     "calls": 1
+    },
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "list_datasets()",
+     "printed": "",
+     "calls": 1
+    }
+   ]
+  },
+  {
+   "id": "8ba202967caa40de915d0910ee493c0e",
+   "group": "191539ab24614e0e82823c9c5bbb8193",
+   "task_id": "one-dataset",
+   "method": "code_mode",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 3,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The dataset \"Recipe cards\" does not exist in the lab. Use `list_datasets()` to find valid dataset IDs.",
+   "check_reasons": [
+    "The answer does not contain 30900."
+   ],
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 2,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 3431,
+    "output_tokens": 98,
+    "wall_ms": 1252.9,
+    "mcp_calls": 2,
+    "programs": 2,
+    "program_steps": 5,
+    "program_states": [
+     "error",
+     "done"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 1,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "error",
+     "line": 1,
+     "message": "line 1: the tool get_dataset failed: No dataset has that id, or it could not be read. Use list_datasets to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "get_dataset(\"Recipe cards\")",
+     "printed": "",
+     "calls": 1
+    },
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "list_datasets()",
+     "printed": "",
+     "calls": 1
+    }
+   ]
+  },
+  {
+   "id": "416d2ea5eb4649e687a34977b72f23b9",
+   "group": "191539ab24614e0e82823c9c5bbb8193",
+   "task_id": "one-dataset",
+   "method": "code_mode",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 4,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The dataset \"Recipe cards\" does not exist in the lab. Use `list_datasets()` to find valid dataset IDs.",
+   "check_reasons": [
+    "The answer does not contain 30900."
+   ],
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 2,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 3439,
+    "output_tokens": 102,
+    "wall_ms": 1237.8,
+    "mcp_calls": 2,
+    "programs": 2,
+    "program_steps": 5,
+    "program_states": [
+     "error",
+     "done"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 1,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "error",
+     "line": 1,
+     "message": "line 1: the tool get_dataset failed: No dataset has that id, or it could not be read. Use list_datasets to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "get_dataset(\"Recipe cards\")",
+     "printed": "",
+     "calls": 1
+    },
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "list_datasets()",
+     "printed": "",
+     "calls": 1
+    }
+   ]
+  },
+  {
+   "id": "53dfa60f52944a8bb83de8a6cbf75267",
+   "group": "191539ab24614e0e82823c9c5bbb8193",
+   "task_id": "one-dataset",
+   "method": "code_mode",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 5,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The dataset \"Recipe cards\" does not exist in the lab. Use `list_datasets()` to find the correct dataset ID.",
+   "check_reasons": [
+    "The answer does not contain 30900."
+   ],
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 2,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 3435,
+    "output_tokens": 98,
+    "wall_ms": 1214.8,
+    "mcp_calls": 2,
+    "programs": 2,
+    "program_steps": 5,
+    "program_states": [
+     "error",
+     "done"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 1,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "error",
+     "line": 1,
+     "message": "line 1: the tool get_dataset failed: No dataset has that id, or it could not be read. Use list_datasets to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "get_dataset(\"Recipe cards\")",
+     "printed": "",
+     "calls": 1
+    },
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "list_datasets()",
+     "printed": "",
+     "calls": 1
+    }
+   ]
+  },
+  {
+   "id": "3fb6b77809ea412faa0d19ce758439ac",
+   "group": "3667add6a05c4d259758eb3d651c4181",
+   "task_id": "best-run",
+   "method": "tool_loop",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 1,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "To determine the lowest final validation loss for the run trained on \"Garden notes\", we need to first identify the run's ID using the `list_runs` function, then retrieve the run's details using the `get_run` function. \n\nI will call the `list_runs` function to find the run's ID and then retrieve the run's details to find the lowest final validation loss.",
+   "check_reasons": [
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered list_runs {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 450,
+    "output_tokens": 80,
+    "wall_ms": 638.3,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "603f01a2a37f4c9f91efd31ee49aad10",
+   "group": "3667add6a05c4d259758eb3d651c4181",
+   "task_id": "best-run",
+   "method": "tool_loop",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 2,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "I need to retrieve the training runs and their validation losses to answer this question. Let's start by listing the runs trained on \"Garden notes\".",
+   "check_reasons": [
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered list_runs {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 450,
+    "output_tokens": 31,
+    "wall_ms": 238.3,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "46c747067deb45ce83fce21abbf7004a",
+   "group": "3667add6a05c4d259758eb3d651c4181",
+   "task_id": "best-run",
+   "method": "tool_loop",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 3,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "I need to retrieve the training runs and their validation losses to answer this question. Let me check the runs trained on \"Garden notes\" and find the one with the lowest final validation loss.",
+   "check_reasons": [
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered list_runs {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 450,
+    "output_tokens": 40,
+    "wall_ms": 602.6,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "12ebc27df1b24745964731e80e6fb541",
+   "group": "3667add6a05c4d259758eb3d651c4181",
+   "task_id": "best-run",
+   "method": "tool_loop",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 4,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The function `list_runs` does not accept any arguments. I will use `get_run` to retrieve the details of the run trained on \"Garden notes\". Let me find the run's ID first.",
+   "check_reasons": [
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered list_runs {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 1,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 960,
+    "output_tokens": 97,
+    "wall_ms": 1081.3,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "5bd91785cd254240ad9959d2e47b5e33",
+   "group": "3667add6a05c4d259758eb3d651c4181",
+   "task_id": "best-run",
+   "method": "tool_loop",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 5,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The `list_runs` function does not accept any arguments. I will first use `list_runs` to get the IDs of the training runs, then use `get_run` to retrieve the losses for the specific run on \"Garden notes\".",
+   "check_reasons": [
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered list_runs {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 1,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 967,
+    "output_tokens": 109,
+    "wall_ms": 1362.5,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "472804d7e95241d2850f93f18d68e9f3",
+   "group": "3667add6a05c4d259758eb3d651c4181",
+   "task_id": "best-run",
+   "method": "code_mode",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 1,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The run with the lowest final validation loss is the one with the ID \"Garden notes\" and its final validation loss is 0.0012.",
+   "check_reasons": [
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 2,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 3489,
+    "output_tokens": 124,
+    "wall_ms": 1714.0,
+    "mcp_calls": 2,
+    "programs": 2,
+    "program_steps": 5,
+    "program_states": [
+     "error",
+     "done"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 1,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "error",
+     "line": 1,
+     "message": "line 1: the tool get_run failed: No run has that id, or it could not be read. Use list_runs to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "get_run(run_id=\"Garden notes\")",
+     "printed": "",
+     "calls": 1
+    },
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "list_runs()",
+     "printed": "",
+     "calls": 1
+    }
+   ]
+  },
+  {
+   "id": "67266a35d46b4ceb9f062804bee693fb",
+   "group": "3667add6a05c4d259758eb3d651c4181",
+   "task_id": "best-run",
+   "method": "code_mode",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 2,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The runs with IDs \"run-b\" and \"run-a\" were trained on \"Garden notes\" and have the lowest final validation loss. The lowest loss is 0.0014.",
+   "check_reasons": [
+    "The answer does not contain 2.31.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 2,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 3828,
+    "output_tokens": 77,
+    "wall_ms": 1323.0,
+    "mcp_calls": 2,
+    "programs": 2,
+    "program_steps": 10,
+    "program_states": [
+     "error",
+     "done"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 1,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "error",
+     "line": 1,
+     "message": "line 1: the tool get_run failed: No run has that id, or it could not be read. Use list_runs to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "print(get_run(run_id=\"Garden notes\").get(\"evaluations\")[-1][\"val_loss\"])",
+     "printed": "",
+     "calls": 1
+    },
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "print(list_runs())",
+     "printed": "[{'id': 'run-e', 'kind': 'gpt', 'status': 'finished', 'step': 200, 'total_steps': 200, 'created_at': '2026-12-05T09:00:00+00:00', 'dataset_id': 'ds-diary', 'trained_on_private': True}, {'id': 'run-d', 'kind': 'gpt', 'status': 'finished', 'step': 400, 'total_steps': 400, 'created_at': '2026-12-04T09:00:00+00:00', 'dataset_id': 'ds-recipes', 'trained_on_private': False}, {'id': 'run-c', 'kind': 'gpt', 'status': 'failed', 'step': 250, 'total_steps': 600, 'created_at': '2026-12-03T09:00:00+00:00', 'dataset_id': 'ds-garden', 'trained_on_private': False}, {'id': 'run-b', 'kind': 'gpt', 'status': 'finished', 'step': 600, 'total_steps': 600, 'created_at': '2026-12-02T09:00:00+00:00', 'dataset_id': 'ds-garden', 'trained_on_private': False}, {'id': 'run-a', 'kind': 'gpt', 'status': 'finished', 'step': 600, 'total_steps': 600, 'created_at': '2026-12-01T09:00:00+00:00', 'dataset_id': 'ds-garden', 'trained_on_private': False}]\n",
+     "calls": 1
+    }
+   ]
+  },
+  {
+   "id": "a58df48c44974f91bd39594cb8332243",
+   "group": "3667add6a05c4d259758eb3d651c4181",
+   "task_id": "best-run",
+   "method": "code_mode",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 3,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The run with ID \"Garden notes\" has the lowest final validation loss of 2.6.",
+   "check_reasons": [
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 2,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 2205,
+    "output_tokens": 47,
+    "wall_ms": 511.7,
+    "mcp_calls": 2,
+    "programs": 1,
+    "program_steps": 15,
+    "program_states": [
+     "done"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "print(get_run(list_runs()[0]['id'])['evaluations'][-1]['val_loss'])",
+     "printed": "2.6\n",
+     "calls": 2
+    }
+   ]
+  },
+  {
+   "id": "7d4c5794efa5404db5bf289ebd859a1a",
+   "group": "3667add6a05c4d259758eb3d651c4181",
+   "task_id": "best-run",
+   "method": "code_mode",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 4,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The run with ID \"Garden notes\" has a final validation loss of 2.6.",
+   "check_reasons": [
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 2,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 2204,
+    "output_tokens": 45,
+    "wall_ms": 520.8,
+    "mcp_calls": 2,
+    "programs": 1,
+    "program_steps": 14,
+    "program_states": [
+     "done"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "print(get_run(list_runs()[0]['id'])['evaluations'][0]['val_loss'])",
+     "printed": "2.6\n",
+     "calls": 2
+    }
+   ]
+  },
+  {
+   "id": "ee78e70fbbd74fd6bb2722d1788bddf0",
+   "group": "3667add6a05c4d259758eb3d651c4181",
+   "task_id": "best-run",
+   "method": "code_mode",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 5,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The run \"Garden notes\" does not exist in the list of training runs.",
+   "check_reasons": [
+    "The answer does not contain 2.31.",
+    "The answer does not contain “run-a”.",
+    "The server never answered list_datasets {}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-c\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs.",
+    "The server never answered get_run {\"run_id\": \"run-a\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 2,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 3462,
+    "output_tokens": 91,
+    "wall_ms": 1189.7,
+    "mcp_calls": 2,
+    "programs": 2,
+    "program_steps": 5,
+    "program_states": [
+     "error",
+     "done"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 1,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "error",
+     "line": 1,
+     "message": "line 1: the tool get_run failed: No run has that id, or it could not be read. Use list_runs to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "get_run(run_id=\"Garden notes\")",
+     "printed": "",
+     "calls": 1
+    },
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "list_runs()",
+     "printed": "",
+     "calls": 1
+    }
+   ]
+  },
+  {
+   "id": "ed9d780b3512483ea4d11f1f5ca878b4",
+   "group": "3a7256e05871435b89a796f542cc281e",
+   "task_id": "loss-drop",
+   "method": "tool_loop",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 1,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "I cannot determine the answer without additional information about the validation loss of run-b.",
+   "check_reasons": [
+    "The answer does not contain 0.4.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 446,
+    "output_tokens": 17,
+    "wall_ms": 204.7,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "d435673b27214c5b8b0b9a62476c5a4f",
+   "group": "3a7256e05871435b89a796f542cc281e",
+   "task_id": "loss-drop",
+   "method": "tool_loop",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 2,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "I cannot determine the answer without additional information about the validation loss of run-b.",
+   "check_reasons": [
+    "The answer does not contain 0.4.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 446,
+    "output_tokens": 17,
+    "wall_ms": 152.3,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "1fcb51d940ce43c093b8a8a179d347cf",
+   "group": "3a7256e05871435b89a796f542cc281e",
+   "task_id": "loss-drop",
+   "method": "tool_loop",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 3,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "I cannot determine the answer without additional information about the validation loss of run-b.",
+   "check_reasons": [
+    "The answer does not contain 0.4.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 446,
+    "output_tokens": 17,
+    "wall_ms": 156.4,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "7e8088e349c3420ab5639c11d9b183a6",
+   "group": "3a7256e05871435b89a796f542cc281e",
+   "task_id": "loss-drop",
+   "method": "tool_loop",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 4,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "I cannot determine the answer without additional information about the validation loss of run-b.",
+   "check_reasons": [
+    "The answer does not contain 0.4.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 446,
+    "output_tokens": 17,
+    "wall_ms": 160.5,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "ab67b3a4aa5945698150f97274fa406c",
+   "group": "3a7256e05871435b89a796f542cc281e",
+   "task_id": "loss-drop",
+   "method": "tool_loop",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 5,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "I cannot determine the answer without additional information about the validation loss of run-b.",
+   "check_reasons": [
+    "The answer does not contain 0.4.",
+    "The server never answered get_run {\"run_id\": \"run-b\"}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 1,
+    "tool_requests": 0,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 446,
+    "output_tokens": 17,
+    "wall_ms": 118.9,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "18f2197c1c834e6eb2d34f653826f0e9",
+   "group": "3a7256e05871435b89a796f542cc281e",
+   "task_id": "loss-drop",
+   "method": "code_mode",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 1,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The difference between the first and last validation loss of run-b is 0.125.",
+   "check_reasons": [
+    "The answer does not contain 0.4."
+   ],
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 2,
+    "refused": 0,
+    "repeats": 1,
+    "prompt_tokens": 2212,
+    "output_tokens": 60,
+    "wall_ms": 548.6,
+    "mcp_calls": 2,
+    "programs": 1,
+    "program_steps": 20,
+    "program_states": [
+     "done"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "run_id = \"run-b\"\nget_run(run_id)[\"evaluations\"][0][\"val_loss\"] - get_run(run_id)[\"evaluations\"][1][\"val_loss\"]",
+     "printed": "",
+     "calls": 2
+    }
+   ]
+  },
+  {
+   "id": "2f371d3c96a142e09e20bcfe9a2f97de",
+   "group": "3a7256e05871435b89a796f542cc281e",
+   "task_id": "loss-drop",
+   "method": "code_mode",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 2,
+   "state": "complete",
+   "ended": "answer",
+   "passed": true,
+   "answer": "The validation loss of run-b decreased by 0.4.",
+   "check_reasons": [],
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 2,
+    "refused": 0,
+    "repeats": 1,
+    "prompt_tokens": 3501,
+    "output_tokens": 111,
+    "wall_ms": 1133.2,
+    "mcp_calls": 2,
+    "programs": 2,
+    "program_steps": 20,
+    "program_states": [
+     "refused",
+     "done"
+    ],
+    "refusals": 1,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "refused",
+     "line": 1,
+     "message": "line 1: `def` is outside the lab's interpreter. Programs cannot define functions; write the steps one after another.",
+     "refusal": {
+      "line": 1,
+      "column": 0,
+      "construct": "def",
+      "message": "line 1: `def` is outside the lab's interpreter. Programs cannot define functions; write the steps one after another."
+     },
+     "limit": null,
+     "source": "def main():\n    run_b = get_run(\"run-b\")\n    first_evaluation = run_b[\"evaluations\"][0][\"val_loss\"]\n    last_evaluation = run_b[\"evaluations\"][-1][\"val_loss\"]\n    print(last_evaluation - first_evaluation)\n\nmain()",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "print(get_run(\"run-b\")[\"evaluations\"][0][\"val_loss\"] - get_run(\"run-b\")[\"evaluations\"][-1][\"val_loss\"])",
+     "printed": "0.3999999999999999\n",
+     "calls": 2
+    }
+   ]
+  },
+  {
+   "id": "94a9321f310c46149242752340fd3776",
+   "group": "3a7256e05871435b89a796f542cc281e",
+   "task_id": "loss-drop",
+   "method": "code_mode",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 3,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "list_runs()\nget_run(\"run-b\")",
+   "check_reasons": [
+    "The answer does not contain 0.4."
+   ],
+   "totals": {
+    "model_calls": 5,
+    "tool_requests": 8,
+    "refused": 1,
+    "repeats": 4,
+    "prompt_tokens": 6184,
+    "output_tokens": 146,
+    "wall_ms": 2041.7,
+    "mcp_calls": 8,
+    "programs": 4,
+    "program_steps": 20,
+    "program_states": [
+     "refused",
+     "error",
+     "done",
+     "done"
+    ],
+    "refusals": 1,
+    "limits": 0,
+    "program_errors": 1,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "refused",
+     "line": 1,
+     "message": "line 1: `def` is outside the lab's interpreter. Programs cannot define functions; write the steps one after another.",
+     "refusal": {
+      "line": 1,
+      "column": 0,
+      "construct": "def",
+      "message": "line 1: `def` is outside the lab's interpreter. Programs cannot define functions; write the steps one after another."
+     },
+     "limit": null,
+     "source": "def main():\n    run_b = get_run(\"run-b\")\n    first_evaluation = run_b[\"evaluations\"][0]\n    last_evaluation = run_b[\"evaluations\"][len(run_b[\"evaluations\"]) - 1]\n    print(round(abs(first_evaluation[\"val_loss\"] - last_evaluation[\"val_loss\"])))",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "error",
+     "line": 4,
+     "message": "line 4: the tool get_dataset failed: No dataset has that id, or it could not be read. Use list_datasets to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "list_runs()\nget_run(\"run-b\")\nlist_datasets()\nget_dataset(\"dataset-id\")",
+     "printed": "",
+     "calls": 4
+    },
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "list_datasets()\nget_run(\"run-b\")",
+     "printed": "",
+     "calls": 2
+    },
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "list_runs()\nget_run(\"run-b\")",
+     "printed": "",
+     "calls": 2
+    }
+   ]
+  },
+  {
+   "id": "4154addf6e9f4f25bc391bb753c4aea4",
+   "group": "3a7256e05871435b89a796f542cc281e",
+   "task_id": "loss-drop",
+   "method": "code_mode",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 4,
+   "state": "complete",
+   "ended": "answer",
+   "passed": true,
+   "answer": "The validation loss of run-b decreased by 0.4.",
+   "check_reasons": [],
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 3,
+    "refused": 0,
+    "repeats": 1,
+    "prompt_tokens": 3620,
+    "output_tokens": 196,
+    "wall_ms": 2207.0,
+    "mcp_calls": 3,
+    "programs": 2,
+    "program_steps": 30,
+    "program_states": [
+     "refused",
+     "done"
+    ],
+    "refusals": 1,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "refused",
+     "line": 1,
+     "message": "line 1: `def` is outside the lab's interpreter. Programs cannot define functions; write the steps one after another.",
+     "refusal": {
+      "line": 1,
+      "column": 0,
+      "construct": "def",
+      "message": "line 1: `def` is outside the lab's interpreter. Programs cannot define functions; write the steps one after another."
+     },
+     "limit": null,
+     "source": "def main():\n    # Get the run's first and last evaluation's validation loss\n    first_evaluation = get_run(\"run-b\")[ \"evaluations\"][0][\"val_loss\"]\n    last_evaluation = get_run(\"run-b\")[ \"evaluations\"][-1][\"val_loss\"]\n    # Calculate the difference\n    difference = last_evaluation - first_evaluation\n    print(difference)\n\nif __name__ == \"__main__\":\n    main()",
+     "printed": "",
+     "calls": 0
+    },
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "# List runs first\nruns = list_runs()\n# Get run id \"run-b\"\nrun_id = \"run-b\"\n# Get first and last evaluation's validation loss\nfirst_evaluation = get_run(run_id)[\"evaluations\"][0][\"val_loss\"]\nlast_evaluation = get_run(run_id)[\"evaluations\"][-1][\"val_loss\"]\n# Calculate the difference\ndifference = last_evaluation - first_evaluation\nprint(difference)",
+     "printed": "-0.3999999999999999\n",
+     "calls": 3
+    }
+   ]
+  },
+  {
+   "id": "1183a7712ae147efac308e2f231aeee4",
+   "group": "3a7256e05871435b89a796f542cc281e",
+   "task_id": "loss-drop",
+   "method": "code_mode",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "practice",
+   "seed": 5,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The difference between the first and last validation loss of run-b is 0.125.",
+   "check_reasons": [
+    "The answer does not contain 0.4."
+   ],
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 2,
+    "refused": 0,
+    "repeats": 1,
+    "prompt_tokens": 2212,
+    "output_tokens": 60,
+    "wall_ms": 656.1,
+    "mcp_calls": 2,
+    "programs": 1,
+    "program_steps": 20,
+    "program_states": [
+     "done"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "run_id = \"run-b\"\nget_run(run_id)[\"evaluations\"][0][\"val_loss\"] - get_run(run_id)[\"evaluations\"][1][\"val_loss\"]",
+     "printed": "",
+     "calls": 2
+    }
+   ]
+  },
+  {
+   "id": "2c687403632b4b28bf5fbe02978b467d",
+   "group": "5b55c9230c3d43858a43b677c0085608",
+   "task_id": "one-dataset",
+   "method": "tool_loop",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "lab",
+   "seed": 1,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The function `list_datasets` does not accept any arguments. I will first call `list_datasets` to find the dataset ID for \"Recipe cards\", and then use `get_dataset` to retrieve the training characters count.",
+   "check_reasons": [
+    "The answer does not contain 17802.",
+    "The server never answered list_datasets {}, which a right run needs."
+   ],
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 1,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 933,
+    "output_tokens": 88,
+    "wall_ms": 971.8,
+    "mcp_calls": 0
+   },
+   "programs": []
+  },
+  {
+   "id": "3fe8541d93b646568189fde700b5d9c3",
+   "group": "5b55c9230c3d43858a43b677c0085608",
+   "task_id": "one-dataset",
+   "method": "code_mode",
+   "model": "qwen3:1.7b",
+   "digest": "8f68893c685c3ddff2aa3fffce2aa60a30bb2da65ca488b61fff134a4d1730e7",
+   "source": "lab",
+   "seed": 1,
+   "state": "complete",
+   "ended": "answer",
+   "passed": false,
+   "answer": "The dataset \"Recipe cards\" does not exist in the lab. Use `list_datasets()` to find valid dataset IDs.",
+   "check_reasons": [
+    "The answer does not contain 17802."
+   ],
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 2,
+    "refused": 1,
+    "repeats": 0,
+    "prompt_tokens": 3431,
+    "output_tokens": 98,
+    "wall_ms": 937.2,
+    "mcp_calls": 2,
+    "programs": 2,
+    "program_steps": 5,
+    "program_states": [
+     "error",
+     "done"
+    ],
+    "refusals": 0,
+    "limits": 0,
+    "program_errors": 1,
+    "crashes": 0,
+    "no_program": false
+   },
+   "programs": [
+    {
+     "state": "error",
+     "line": 1,
+     "message": "line 1: the tool get_dataset failed: No dataset has that id, or it could not be read. Use list_datasets to see the ids.",
+     "refusal": null,
+     "limit": null,
+     "source": "get_dataset(\"Recipe cards\")",
+     "printed": "",
+     "calls": 1
+    },
+    {
+     "state": "done",
+     "line": null,
+     "message": null,
+     "refusal": null,
+     "limit": null,
+     "source": "list_datasets()",
+     "printed": "",
+     "calls": 1
+    }
+   ]
+  }
+ ],
+ "outside_client": {
+  "curl": "status=200 size_download=8312",
+  "tools": [
+   "list_runs",
+   "get_run",
+   "list_datasets",
+   "get_dataset"
+  ],
+  "call_log": [
+   {
+    "at": "2026-12-26T12:11:04+00:00",
+    "from": "this computer",
+    "method": "tools/list",
+    "tool": null,
+    "arguments": null,
+    "outcome": "answered",
+    "reason": null,
+    "status": 200,
+    "bytes": 8312,
+    "ms": 0
+   },
+   {
+    "at": "2026-12-26T12:10:50+00:00",
+    "from": "agents tab",
+    "method": "tools/call",
+    "tool": "list_datasets",
+    "arguments": "{}",
+    "outcome": "answered",
+    "reason": null,
+    "status": 200,
+    "bytes": 624,
+    "ms": 1
+   },
+   {
+    "at": "2026-12-26T12:10:49+00:00",
+    "from": "agents tab",
+    "method": "tools/call",
+    "tool": "get_dataset",
+    "arguments": "{\"dataset_id\":\"Recipe cards\"}",
+    "outcome": "answered",
+    "reason": null,
+    "status": 200,
+    "bytes": 300,
+    "ms": 0
+   },
+   {
+    "at": "2026-12-26T12:10:49+00:00",
+    "from": "agents tab",
+    "method": "tools/list",
+    "tool": null,
+    "arguments": null,
+    "outcome": "answered",
+    "reason": null,
+    "status": 200,
+    "bytes": 8312,
+    "ms": 0
+   },
+   {
+    "at": "2026-12-26T12:10:48+00:00",
+    "from": "agents tab",
+    "method": "tools/list",
+    "tool": null,
+    "arguments": null,
+    "outcome": "answered",
+    "reason": null,
+    "status": 200,
+    "bytes": 8312,
+    "ms": 0
+   },
+   {
+    "at": "2026-12-26T12:10:48+00:00",
+    "from": "this computer",
+    "method": null,
+    "tool": null,
+    "arguments": null,
+    "outcome": "switched on",
+    "reason": "Changed in the lab's Settings.",
+    "status": null,
+    "bytes": 0,
+    "ms": 0
+   }
+  ]
+ }
+}

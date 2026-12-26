@@ -46,6 +46,7 @@
       "docs/concepts/agentic-workflows.md",
       "docs/concepts/browser-agents.md",
       "docs/concepts/agents-that-sleep.md",
+      "docs/concepts/agents-and-mcp.md",
       "docs/concepts/designing-an-agentic-workload.md",
       "docs/concepts/what-runs-this-in-real-work.md",
       "docs/concepts/context-and-comparison.md",
