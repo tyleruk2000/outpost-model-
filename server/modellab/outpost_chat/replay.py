@@ -101,6 +101,17 @@ def read_stream(lines, clock):
 # [/excerpt: outpost_replay]
 
 
+def lone_surrogates(value) -> int:
+    """How many lone surrogates a parsed request holds, in its keys and string values."""
+    if isinstance(value, str):
+        return len(_LONE_SURROGATE.findall(value))
+    if isinstance(value, list):
+        return sum(lone_surrogates(item) for item in value)
+    if isinstance(value, dict):
+        return sum(lone_surrogates(key) + lone_surrogates(item) for key, item in value.items())
+    return 0
+
+
 class OutpostChat:
     """Case sets and one background comparison at a time."""
 
@@ -176,9 +187,15 @@ class OutpostChat:
         except ValueError:
             raise LabError("outpost_chat_unreadable", "This saved request is not a complete chat request.",
                            "A partial capture can stop partway through the body. Read the raw bytes instead.", 422) from None
+        # A lone surrogate escape ("\ud800") reads as U+FFFD for display, as a reply does
+        # (lab-xyv): no UTF-8 text, so no JSON reply, can hold it. The count tells the page to
+        # say so; the size and SHA-256 below are still the saved bytes'.
+        replaced = lone_surrogates(body)
+        body = whole_characters(body)
         described = describe(body, capture["metadata"].get("source_revision", ""), self.model_root, exchange.get("usage"),
                              capture["metadata"].get("model_digest"))
-        described.update(request_bytes=len(raw), request_sha256=store.sha256(raw), exchange_state=exchange["state"],
+        described.update(request_bytes=len(raw), request_sha256=store.sha256(raw), replaced_characters=replaced,
+                         exchange_state=exchange["state"],
                          stop_reason=exchange.get("stop_reason"), truncate=body.get("truncate"), shift=body.get("shift"),
                          source_revision=capture["metadata"].get("source_revision"),
                          recorded_digest=capture["metadata"].get("model_digest"))
@@ -211,6 +228,9 @@ class OutpostChat:
             except (ValueError, AssertionError, AttributeError):
                 skipped.append({"session_id": sid, "turn_id": tid, "reason": "The saved request is not a complete chat request."})
                 continue
+            # The summary of its settings reads a lone surrogate escape as U+FFFD, so the set
+            # can be saved and shown (lab-xyv); request_base64 keeps the exact bytes.
+            body = whole_characters(body)
             rule = by_text.get(turn["question"].strip())
             revision = capture["metadata"].get("source_revision", "")
             parts = split(body, revision)["parts"]

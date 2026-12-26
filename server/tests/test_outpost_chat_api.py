@@ -416,3 +416,61 @@ def test_a_lone_surrogate_escape_is_written_back_as_the_same_escape():
         node = subprocess.run(["node", "-e", "process.stdout.write(JSON.stringify(JSON.parse(process.argv[1])))",
                                saved.decode()], capture_output=True, check=True).stdout
         assert replay_body(saved, "a") == node
+
+
+def seed_surrogate_capture(data_dir, sid="surrogate-session"):
+    """A recorded turn whose request holds a lone surrogate escape ("\\ud800") in its
+    question and in an option: valid JSON, but no character UTF-8 can hold (lab-xyv)."""
+    from modellab.recorder.capture import CaptureStore
+    from outpost_chat_fakes import REVISION
+    body = request("grounded_request")
+    body["messages"][-1]["content"] = body["messages"][-1]["content"] + " XX"
+    body["options"] = {**(body.get("options") or {}), "stop": ["XX"]}
+    raw = json.dumps(body, ensure_ascii=False).replace("XX", "\\ud800").encode()
+    session = CaptureStore(data_dir / "captures").create(sid, {"model": "qwen3:0.6b", "source_revision": REVISION,
+                                                              "model_digest": "fixture-digest"})
+    session.begin("odd", "When does the return desk open on Fridays?")
+    connection = object()
+    session.attach(connection)
+    exchange = session.start_exchange(connection, "POST", "/api/chat", raw)
+    exchange.headers(200)
+    exchange.write(reply_bytes("Opens at 16:30.", {"prompt_eval_count": 555, "eval_count": 5}))
+    exchange.finish("complete", None, {"usage": {"prompt_eval_count": 555}, "terminal_observed": True, "stop_reason": "stop"})
+    session.detach(connection)
+    session.finish("odd", "complete")
+    return raw
+
+
+def exchange_id(lab, sid):
+    return lab.client.get(f"/api/recorder/sessions/{sid}").json()["capture"]["exchanges"][0]["id"]
+
+
+def test_the_context_view_shows_a_lone_surrogate_as_a_replacement_character_and_says_so(chat):
+    # lab-xyv: the view used to answer HTTP 500, because a JSON reply cannot hold "\ud800".
+    lab, _ = chat
+    raw = seed_surrogate_capture(lab.data_dir)
+    answer = lab.client.get(f"/api/outpost-chat/context/surrogate-session/{exchange_id(lab, 'surrogate-session')}")
+    assert answer.status_code == 200, answer.text
+    view = answer.json()
+    question = next(p for p in view["parts"] if p["kind"] == "question")
+    assert question["text"].endswith(" �")
+    assert view["replaced_characters"] == 2  # the question's and the option's
+    # The figures for the saved request are still the saved bytes'.
+    assert view["request_bytes"] == len(raw) and view["request_sha256"] == hashlib.sha256(raw).hexdigest()
+    plain = lab.client.get(f"/api/outpost-chat/context/fixture-session/{exchange_id(lab, 'fixture-session')}").json()
+    assert plain["replaced_characters"] == 0
+
+
+def test_freezing_a_turn_with_a_lone_surrogate_keeps_its_bytes_and_shows_a_replacement_character(chat):
+    # lab-xyv: the case set's summary of the request's settings could not be saved or returned.
+    lab, _ = chat
+    raw = seed_surrogate_capture(lab.data_dir)
+    made = lab.client.post("/api/outpost-chat/sets", json={"name": "Odd", "turns": [
+        {"session_id": "surrogate-session", "turn_id": "odd"}]})
+    assert made.status_code == 201, made.text
+    record = made.json()
+    assert record["cases"][0]["settings"]["options"]["stop"] == ["�"]
+    assert record["cases"][0]["request_sha256"] == hashlib.sha256(raw).hexdigest()
+    again = lab.client.get(f"/api/outpost-chat/sets/{record['id']}").json()
+    assert again["cases"][0]["settings"]["options"]["stop"] == ["�"]
+

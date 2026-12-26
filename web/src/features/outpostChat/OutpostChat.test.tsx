@@ -108,6 +108,24 @@ it("says sizes stay in bytes when the model's tokeniser is not available", async
   expect(screen.getAllByText("Not counted").length).toBeGreaterThan(0);
 });
 
+it("says when a character in the request could not be shown, and only then (lab-xyv)", async () => {
+  const routes = (view: object) => ({ [`${oc}/context/s1/${eid}`]: { body: view },
+    [`${rec}/sessions/s1/exchanges/${eid}/request`]: { body: body("{}") }, [`${rec}/sessions/s1/exchanges/${eid}/response`]: { body: body("{}") } });
+  open(routes({ ...contextFixture, replaced_characters: 2 }), "/recorder?session=s1&turn=desk&stage=context");
+  const note = await screen.findByRole("note");
+  expect(note).toHaveTextContent("2 characters in this request could not be shown");
+  expect(note).toHaveTextContent("shown as �, the replacement character");
+  expect(note).toHaveTextContent("The recorded request keeps its bytes exactly as they were sent.");
+});
+
+it("shows no replaced-character note for a request without one", async () => {
+  open({ [`${oc}/context/s1/${eid}`]: { body: { ...contextFixture, replaced_characters: 0 } },
+    [`${rec}/sessions/s1/exchanges/${eid}/request`]: { body: body("{}") }, [`${rec}/sessions/s1/exchanges/${eid}/response`]: { body: body("{}") } },
+  "/recorder?session=s1&turn=desk&stage=context");
+  await screen.findByText("Reported by Ollama", { exact: false });
+  expect(screen.queryByText(/could not be shown/)).toBeNull();
+});
+
 it("compare: empty with no captures, and the overview's error can be retried", async () => {
   let fail = true;
   fakeFetch({ [rec]: { body: { ...status, history: [] } },
