@@ -232,6 +232,29 @@ def test_context_overflow_is_kept_as_evidence(agents):
     assert json.loads(raw) == error
 
 
+def test_a_call_past_the_overall_time_limit_fails_the_run_and_the_call_in_plain_words(agents, monkeypatch):
+    # lab-zsv: a daemon that sends a byte just inside each read wait is cut off at the
+    # overall limit, on the transport's clock (moved here by the fake, so nothing sleeps).
+    from modellab.knowledge import ollama_transport
+    lab, fake = agents
+    now = [0.0]
+    monkeypatch.setattr(ollama_transport, "monotonic", lambda: now[0])
+
+    class Drip(httpx.SyncByteStream):
+        def __iter__(self):
+            for byte in json.dumps(reply("84")).encode():
+                now[0] += ollama_transport.AGENTS.read_seconds - 1
+                yield bytes([byte])
+    fake.script = lambda body: httpx.Response(200, stream=Drip(), headers={"Content-Type": "application/json"})
+    active, [record] = start(lab)
+    assert active["state"] == "complete" and record["state"] == "failed"
+    assert record["error"] == {"code": "ollama_timeout",
+                               "message": "Ollama did not finish this model call within 4 minutes, the lab's limit.",
+                               "hint": "Check that Ollama is still answering, or try a smaller model or context size."}
+    [call] = record["calls"]
+    assert call["state"] == "failed" and call["ended_ms"] is not None
+
+
 def test_cut_setting_leaves_truncation_to_ollama(agents):
     lab, fake = agents
     fake.script = lambda body: reply("84")

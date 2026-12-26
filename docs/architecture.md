@@ -333,9 +333,12 @@ models (`local_tag`, `remote_fields`, `installed_models`) and the refusal withou
 `MODELLAB_OLLAMA_LOCAL_ONLY=1` (`local_only_required`). Its one constants block names
 each wait and byte budget with its reason: the knowledge-base calls wait at most 60 s
 for the next bytes and 180 s in all, with 2 MiB per reply; the replay (`REPLAY`) waits
-120 s for the next bytes with no overall limit (Stop ends it) and keeps up to 8 MiB;
+120 s for the next bytes and 15 minutes in all (Stop ends it sooner) and keeps up to
+8 MiB; its warm-up (`WARM_UP`) is read as it arrives, at most 64 KiB and 3 minutes;
 the agents lab (`AGENTS`) sends with `stream: false` and so waits up to 180 s for the
-first byte, with 2 MiB. The knowledge provider reads the local-only statement when the
+first byte, 4 minutes in all, with 2 MiB. The synchronous clients check the overall
+limit when the headers arrive and after each piece, so a daemon that sends a byte just
+inside each read wait is cut off within one read wait of the limit. The knowledge provider reads the local-only statement when the
 lab starts; the replay and the agents lab read it on each request.
 
 The API prefix is `/api/knowledge`.
