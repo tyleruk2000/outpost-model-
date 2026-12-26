@@ -105,7 +105,9 @@ export type ExcerptName =
   | "durable_journal"
   | "durable_call"
   | "durable_effect"
-  | "durable_resume";
+  | "durable_resume"
+  | "mcp_handle"
+  | "mcp_records_projection";
 
 /** `POST /api/inspect/trace` body: `inspect/routes.py` `TraceRequest`. */
 export interface TraceRequest {
