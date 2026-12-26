@@ -273,7 +273,9 @@ None of these is in the lab, and none was measured here:
    the process line and the wake's measurements.
 4. Wait for the timer, choose **Crash at: After the line is written, before the journal
    records it**, press **Deliver due timers**, then **Wake to carry on**, and read which steps
-   were replayed and which were sent.
+   were replayed and which were sent. If the model posts no line, as in both runs above, the crash point is
+   never reached and the wake ends normally; a message of your own that asks for the line,
+   like turn 3 above, reaches it.
 5. Try **Stop the process now** during a long reply, and **Leave it in the mailbox** to see
    a message wait with no process at all.
 
