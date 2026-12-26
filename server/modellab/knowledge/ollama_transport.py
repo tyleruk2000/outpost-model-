@@ -16,10 +16,12 @@ import ipaddress
 import json
 import os
 import re
+import threading
 import time
 from typing import Callable
 from urllib.parse import urlsplit
 
+import httpcore
 import httpx
 
 from modellab.errors import LabError
@@ -51,14 +53,14 @@ class Limits:
 
     ``read_seconds`` is the wait for the next bytes. ``overall_seconds`` is the most one
     request may take in all, from sending it to its last byte, on the lab's monotonic
-    clock. It is checked when the reply's headers have arrived and after each piece of
-    the body, so a daemon that sends a body byte just inside each read wait is cut off at
-    the first piece after the limit: in all, at most ``overall_seconds + read_seconds``.
-    It is not checked while the request is written or the headers are read: httpx's
-    waits apply to each socket operation there, so a daemon that took the request or
-    sent its headers a byte at a time would outlast it. Ollama writes its headers at
-    once, and the request is at most 4 MiB, so that was left (measured on a socket by
-    the lab-zsv review: header bytes 0.3 s apart ran 25 s past a 1 s limit)."""
+    clock. On the lab's own connections (``client`` with no transport given) every socket
+    operation, the connect, each write and each read, waits no longer than the time left
+    (``_DeadlineBackend``), so the limit ends the request whatever the daemon does: silent,
+    headers or body a byte at a time, a request it never reads. When a wait ends at the
+    limit the caller gets ``too_slow``; when the read wait ends first, the request fails
+    as httpx's own timeout does, which each caller reports as Ollama not answering. The
+    limit is also checked when the headers have arrived and after each piece of the body,
+    which is all a transport given by a test has."""
     read_seconds: float
     max_reply_bytes: int
     overall_seconds: float
@@ -403,15 +405,108 @@ def not_running(address: str) -> LabError:
 
 # ---- the synchronous half: exact bytes out, exact bytes back ----
 
+class _Due(threading.local):
+    """When the request now running on this thread must end, and whether its one late read was used.
+
+    A client is used by one thread at a time (each caller makes its own), and the body of
+    a reply is read on the thread that sent the request, so the moment is per thread."""
+    ends: float | None = None
+    late_read_used: bool = False
+
+    def wait(self, timeout: float | None) -> float | None:
+        """The caller's wait, or the time left if that is shorter (zero or less: none left)."""
+        if self.ends is None:
+            return timeout
+        left = self.ends - monotonic()
+        return left if timeout is None or left < timeout else timeout
+
+
+class _DeadlineStream(httpcore.NetworkStream):
+    """One connection whose every wait is cut to the time left before the request's limit.
+
+    A wait cut short raises httpcore's own timeout, so httpcore closes the connection and
+    drops it from the pool as it does after any timeout. Once the time is up, one more
+    read is made that waits a millisecond, so bytes already on the socket as the limit
+    falls (a reply finishing at that instant) are taken rather than lost; the next fails."""
+
+    def __init__(self, inner: httpcore.NetworkStream, due: _Due):
+        self.inner, self.due = inner, due
+
+    def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
+        wait = self.due.wait(timeout)
+        if wait is not None and wait <= 0:
+            if self.due.late_read_used:
+                raise httpcore.ReadTimeout("the overall limit")
+            self.due.late_read_used = True
+            wait = _LATE_READ_SECONDS
+        return self.inner.read(max_bytes, wait)
+
+    def write(self, buffer: bytes, timeout: float | None = None) -> None:
+        # As httpcore's own write, one send at a time, but with the wait worked out again
+        # before each send: a daemon that takes the request a little at a time cannot
+        # stretch one wait into many.
+        sock, buffer = self.inner.get_extra_info("socket"), memoryview(buffer)
+        while buffer:
+            wait = self.due.wait(timeout)
+            if wait is not None and wait <= 0:
+                raise httpcore.WriteTimeout("the overall limit")
+            try:
+                sock.settimeout(wait)
+                buffer = buffer[sock.send(buffer):]
+            except TimeoutError as error:
+                raise httpcore.WriteTimeout(error) from error
+            except OSError as error:
+                raise httpcore.WriteError(error) from error
+
+    def close(self) -> None:
+        self.inner.close()
+
+    def start_tls(self, ssl_context, server_hostname=None, timeout=None):
+        wait = self.due.wait(timeout)
+        if wait is not None and wait <= 0:
+            raise httpcore.ConnectTimeout("the overall limit")
+        return _DeadlineStream(self.inner.start_tls(ssl_context, server_hostname, wait), self.due)
+
+    def get_extra_info(self, info: str):
+        return self.inner.get_extra_info(info)
+
+
+# The one read made after the limit has fallen: bytes already on the socket come back at
+# once; a millisecond is long enough for the kernel to hand them over, and short enough
+# that the limit is still kept.
+_LATE_READ_SECONDS = 0.001
+
+
+class _DeadlineBackend(httpcore.SyncBackend):
+    """httpcore's own sockets, with the connect and every later wait cut to the time left."""
+
+    def __init__(self, due: _Due):
+        self.due = due
+
+    def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
+        wait = self.due.wait(timeout)
+        if wait is not None and wait <= 0:
+            raise httpcore.ConnectTimeout("the overall limit")
+        return _DeadlineStream(super().connect_tcp(host, port, wait, local_address, socket_options), self.due)
+
+
 class _Deadline(httpx.BaseTransport):
     """Ends any request on a synchronous client that runs past its overall limit."""
 
-    def __init__(self, inner: httpx.BaseTransport, limits: Limits):
-        self.inner, self.limits = inner, limits
+    def __init__(self, inner: httpx.BaseTransport, limits: Limits, due: _Due | None = None):
+        self.inner, self.limits, self.due = inner, limits, due if due is not None else _Due()
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:
         ends = monotonic() + self.limits.overall_seconds
-        response = self.inner.handle_request(request)
+        self.due.ends, self.due.late_read_used = ends, False
+        try:
+            response = self.inner.handle_request(request)
+        except httpx.TimeoutException:
+            # A wait cut to the time left ends at the limit: that is the limit's message.
+            # A read wait that ended first is httpx's, and the caller's to report.
+            if monotonic() >= ends:
+                raise self.limits.too_slow() from None
+            raise
         if monotonic() > ends:
             response.close()
             raise self.limits.too_slow()
@@ -427,19 +522,42 @@ class _TimedStream(httpx.SyncByteStream):
         self.stream, self.ends, self.too_slow = stream, ends, too_slow
 
     def __iter__(self):
-        for chunk in self.stream:
-            yield chunk  # Given before the check, so the bytes kept are every byte read.
-            if monotonic() > self.ends:
-                raise self.too_slow()
+        try:
+            for chunk in self.stream:
+                yield chunk  # Given before the check, so the bytes kept are every byte read.
+                if monotonic() > self.ends:
+                    raise self.too_slow()
+        except httpx.TimeoutException:
+            if monotonic() >= self.ends:
+                raise self.too_slow() from None
+            raise
 
     def close(self) -> None:
         self.stream.close()
 
 
+def _lab_transport(due: _Due) -> httpx.HTTPTransport:
+    """httpx's own transport, its pool connecting through ``_DeadlineBackend``.
+
+    httpx 0.29 takes no network backend, so the one its pool made is replaced before any
+    connection exists (httpx and httpcore are pinned in ``uv.lock``; the silent-daemon
+    tests fail if this stops taking effect)."""
+    transport = httpx.HTTPTransport(trust_env=False)
+    # Looked up with getattr, so a changed httpx fails here by name, not as an AttributeError
+    # that a caller (``AgentOllama.models``) would report as Ollama not answering.
+    pool = getattr(transport, "_pool", None)
+    if not isinstance(pool, httpcore.ConnectionPool) or \
+            not isinstance(getattr(pool, "_network_backend", None), httpcore.SyncBackend):
+        raise RuntimeError("httpx's transport no longer has the connection pool the lab's time limit relies on")
+    pool._network_backend = _DeadlineBackend(due)
+    return transport
+
+
 def client(limits: Limits, transport=None) -> httpx.Client:
     """A client for the configured address with the lab's guards and the caller's waits."""
-    inner = transport if transport is not None else httpx.HTTPTransport(trust_env=False)
-    return httpx.Client(base_url=configured_endpoint(), transport=_Deadline(inner, limits), trust_env=False,
+    due = _Due()
+    inner = transport if transport is not None else _lab_transport(due)
+    return httpx.Client(base_url=configured_endpoint(), transport=_Deadline(inner, limits, due), trust_env=False,
                         follow_redirects=False, timeout=httpx.Timeout(limits.read_seconds, connect=CONNECT_SECONDS),
                         headers={"Accept-Encoding": "identity"})
 
