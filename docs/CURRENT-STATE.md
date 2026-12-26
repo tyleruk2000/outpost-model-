@@ -245,8 +245,16 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   Instruct v0.2, worked out, not measured, and not yet possible here) and every quotation
   each rule rests on, from a dated record in the repository
   (`server/modellab/remote_run/workers_ai_rules.json`, due for a fresh check on 26 March
-  2027). Nothing on the tab connects out: the lab never fetches Cloudflare's pages, and
-  it has no account, deploy or upload step.
+  2027). Its **Export (local)** part describes the export: exactly `adapter_config.json`
+  and `adapter_model.safetensors` in float16, in `remote-run/exports/<id>/files` in the
+  data folder, every rule checked before writing and again on the files read back, with a
+  round trip of each adapted layer within a bound worked out from float16 rounding. The
+  tensor names follow PEFT's own files and are labelled as not verified against
+  Cloudflare. No Export button is offered today, because no adapter the lab trains meets
+  the base rule, and the export route refuses every kind the lab trains before reading a
+  file; saved exports (at most 20 and 1 GB) are listed there and deleted in Storage.
+  Nothing on the tab connects out: the lab never fetches Cloudflare's pages, and it has
+  no account, deploy or upload step.
 - **Every environment variable.** [Environment variables](environment-variables.md),
   generated from the code; a test fails when it is out of date.
 - **One set of limits.** `GET /api/limits` reports every sampling and text limit the
