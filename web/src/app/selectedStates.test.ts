@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 // What is chosen has one look (DESIGN.md, Buttons): .button and .selectable take the on
 // state, .selectable-card its surface and edge (base.css), and a data table's chosen row
 // the selected surface (controls.css). A feature rule that paints its own chosen look
-// (a background or an edge on a pressed, current or selected element) is one of those
+// (a background, an edge, an ink or a weight on a pressed, current or selected element) is one of those
 // listed below, kept on purpose; another one is a choice made on purpose.
 
 function stylesheets(dir = "src"): string[] {
@@ -18,7 +18,7 @@ function stylesheets(dir = "src"): string[] {
 
 const SHARED = ["app/base.css", "app/controls.css"];
 const STATE = /aria-pressed|aria-current|aria-selected|data-selected/;
-const PAINTS = /(^|[;\s])(background(-color)?|border(-color)?|border-block-end-color|fill|stroke)\s*:/;
+const PAINTS = /(^|[;\s])(background(-color)?|border(-color)?|border-block-end-color|fill|stroke|color|font-weight)\s*:/;
 
 function ownChosenLooks(): string[] {
   return stylesheets().flatMap(path => {
@@ -40,6 +40,7 @@ describe("selected states", () => {
       "app/Layout.css: .theme-switch__option[aria-pressed=\"true\"]",
       // A selected code line keeps its side rule as a mark (DESIGN.md, Cards).
       "components/CodeExcerpt.css: .code-excerpt__row[data-selected]",
+      "components/CodeExcerpt.css: .source-listing__gutter > [data-selected]",
       // Marks in a drawing (SVG fills and strokes) or a chart.
       "features/agents/agents.css: .ag-node[role=\"button\"]:focus-visible .ag-node__box, .ag-node[aria-current=\"step\"] .ag-node__box",
       "features/classic/classic.css: .classic-outline__item[aria-selected=\"true\"] > .classic-outline__text",
@@ -63,17 +64,27 @@ describe("selected states", () => {
       "features/learn/tokeniserLesson.css: .lesson-origin-node[aria-pressed=\"true\"]",
       "features/learn/tokeniserLesson.css: .lesson-origin-pair[aria-pressed=\"true\"]",
       "features/learn/tokeniserLesson.css: .lesson-origin-pair[aria-pressed=\"true\"] .lesson-origin-pair__track i",
+      // A name in a table row or a list of steps that reads as a link until it is the one
+      // shown, then as plain bold text (its row takes the selected surface).
+      "features/map/map.css: .patterns__row-button[aria-pressed=\"true\"]",
+      "features/map/map.css: .patterns__row-button[aria-pressed=\"true\"]::before",
       "features/map/map.css: .stack-map__layer[aria-pressed=\"true\"] .stack-map__face",
       "features/microscope/architecture/architecture.css: .architecture-spatial-map__face[data-selected=\"true\"]",
       "features/microscope/embeddings/embeddings.css: .embedding-plot__piece:is(:hover, [data-selected=\"true\"]) .embedding-plot__point",
+      // The open view's title is bold; the rest of the link keeps its weight.
+      "features/microscope/microscope.css: .microscope-index__link[aria-current=\"page\"] .microscope-index__title",
       "features/microscope/prompt/prompt.css: .prompt-connections__keys [aria-pressed=\"true\"]",
       "features/microscope/prompt/prompt.css: .prompt-percentages [aria-pressed=\"true\"]",
       // The causal access matrix, not a data table (DESIGN.md, Tables).
       "features/microscope/targets/targets.css: .targets-piece[data-variant=\"target\"][data-selected=\"true\"]",
       "features/microscope/targets/targets.css: .targets-position[aria-pressed=\"true\"]",
+      "features/microscope/targets/targets.css: .targets-position[aria-pressed=\"true\"] .targets-connector",
       // The recorder's own menu, in the recorder's section colour.
       "features/recorder/recorder.css: .rec-nav a:is(:hover, [aria-current=\"page\"])",
       "features/recorder/recorder.css: .rec-nav a[aria-current=\"page\"]",
+      // Names that read as links until chosen, as in the patterns table above.
+      "features/runs/runs.css: .layers__choose[aria-pressed=\"true\"]",
+      "features/runs/runs.css: .one-step-nav__stages a[aria-current=\"step\"]",
       // The Tiny laboratory keeps its own look (DESIGN.md, Tables).
       "features/tiny/tiny.css: .tiny-lab .tiny-view-button[aria-pressed=true]",
       "features/tiny/tiny.css: .tiny-network__node:hover,.tiny-network__node[aria-pressed=true]",
