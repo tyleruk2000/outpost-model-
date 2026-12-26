@@ -204,8 +204,9 @@ export function Machines() {
       <p className="fleet-lede">
         It checks each machine when you open this screen, then every 10 seconds while the screen is open and in view, and
         when you press Check. It asks nothing while the page is hidden or you leave this screen. A machine that fails three
-        checks in a row is asked once a minute; one whose key was refused or whose identity changed is asked only when you
-        press Check.
+        checks in a row is asked once a minute; one whose key was refused is asked only when you press Check. Once a
+        different identity answers at a machine's address, found by a check or by following a run, nothing more is sent
+        there until you remove the machine and add it again.
       </p>
       <div className="fleet-toolbar">{addOpener}</div>
       {addForm}
