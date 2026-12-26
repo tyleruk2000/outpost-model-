@@ -891,7 +891,10 @@ def test_two_processes_for_one_actor_never_run_together(data, loopback):
         while not results:  # the one that found the lock held ends first; the other waits on its call
             assert time.monotonic() < deadline, "neither process ended"
             time.sleep(0.02)
-        assert results[0]["outcome"] == "locked" and entered.is_set(), json.dumps(results)
+        assert results[0]["outcome"] == "locked", json.dumps(results)
+        # The holder is still held at its call (release is not set), but it may not have got
+        # there yet: the locked process can end first (seen 1 run in 17, 26 December 2026).
+        assert entered.wait(WAIT), "the process holding the lock never made its call"
     finally:
         release.set()
         for worker in workers:
