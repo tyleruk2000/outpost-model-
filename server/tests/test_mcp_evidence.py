@@ -95,3 +95,42 @@ def test_the_worked_example_is_its_saved_run():
     assert run["programs"][0]["message"] in example
     assert run["programs"][1]["source"] in example and run["programs"][1]["printed"].strip() in example
     assert run["answer"] in example
+
+
+def _figure(values: list) -> dict:
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    median = ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2
+    return {"median": median, "min": ordered[0], "max": ordered[-1]}
+
+
+def test_the_compare_rows_follow_from_the_saved_runs_themselves():
+    """Not circular: each comparison row is worked out again here from the per-run records in the
+    evidence (their checks and totals), not taken from the route's own reply."""
+    groups: dict[tuple, list[dict]] = {}
+    for run in EVIDENCE["runs"]:
+        groups.setdefault((run["task_id"], run["method"], run["model"], run["source"]), []).append(run)
+    assert {(r["task_id"], r["method"], r["model"], r["source"]) for r in EVIDENCE["compare"]["rows"]} == set(groups)
+    for row in EVIDENCE["compare"]["rows"]:
+        runs = groups[(row["task_id"], row["method"], row["model"], row["source"])]
+        assert sorted(row["run_ids"]) == sorted(r["id"] for r in runs)
+        assert row["runs"] == len(runs) and row["passed"] == sum(r["passed"] is True for r in runs)
+        for name in ("model_calls", "mcp_calls", "prompt_tokens", "output_tokens"):
+            assert {k: row[name][k] for k in ("median", "min", "max")} == _figure([r["totals"][name] for r in runs]), name
+        worked = _figure([r["totals"]["wall_ms"] for r in runs])
+        assert all(abs(row["wall_ms"][k] - worked[k]) < 0.051 for k in worked)
+        if row["method"] == "code_mode":
+            states = [p["state"] for r in runs for p in r["programs"]]
+            tally = EVIDENCE["program_tally"][f"{row['task_id']}|code_mode|{row['model']}|{row['source']}"]["program_states"]
+            assert {s: states.count(s) for s in set(states)} == tally
+
+
+def test_the_guide_chance_figure_is_the_worked_out_one():
+    """The chance of a 4-0 or 2-0 split of passes between two sides of 5, given the passes seen,
+    if every pass were equally likely to land on either side (both directions counted)."""
+    from math import comb
+    four = 2 * comb(5, 4) / comb(10, 4)
+    two = 2 * comb(5, 2) / comb(10, 2)
+    assert round(four, 3) == 0.048 and round(two, 3) == 0.444
+    text = re.sub(r"\s+", " ", GUIDE)
+    assert "about one time in twenty" in text and "about four times in ten" in text and "worked out under that supposition, not measured" in text

@@ -205,10 +205,16 @@ What the saved runs show, read from their steps:
   `best-run` or `loss-drop` sent an MCP call. Most answered on their first call, often saying
   they needed more information; two qwen3:1.7b runs of `best-run` asked for `list_runs` with
   an argument it does not take (`{"limit": 50}` and `{"dataset_id": "Garden notes"}`), were
-  refused by the host, and then answered. qwen3:1.7b's one failure on `one-dataset` asked for
+  refused by the host, and then answered. The `limit` was the model's: the lab sent none, the
+  tool's schema has no properties, and its description says it lists "at most 50" runs. qwen3:1.7b's one failure on `one-dataset` asked for
   `list_datasets` with `{"limit": 50}`, was refused, and answered without the count. Its four
   passes first asked for `get_dataset` with the name "Recipe cards" as the id, were told no
   dataset has that id, then asked for `list_datasets`.
+- **The requests were not the cause, as far as the saved bytes show.** Every tool-loop request
+  carried the four tools in Ollama's `tools` field, with `think: false` and the same loop code
+  as the Patterns tab, where qwen3:1.7b does ask for tools; the question named what to find,
+  and each tool's schema says which arguments it takes, if any. No reply held a tool request
+  written as text that the lab did not read, and none was cut short by the output limit.
 - **In code mode the most common refusals** were an `import` (11 of qwen3:0.6b's programs),
   a method outside the subset (`.index()`, 5), `def` (5 across both models) and a name never
   bound. The most common failure while running was a tool error from passing a name where an
@@ -225,12 +231,19 @@ What the saved runs show, read from their steps:
 How far these numbers go. Each row is repeats of one method on one task, with one model and
 the same settings. A difference between two rows shows what happened in these saved runs, not
 why it arose, and not what another model, task or number of repeats would show. With 5 runs a
-side, a split of 4 of 5 against 0 of 5 would arise by chance about one time in twenty between
-two equally good methods if the runs were independent draws, and a split of 2 of 5 against
-0 of 5 about four times in ten (worked out, not measured). These runs are not independent
-draws: the five repeats used the same prompt and often wrote the same reply. So the table
-says that, on these tasks, these two small models seldom got either method right; it does not
-show that one method is better.
+side, take the passes seen (4 of 10 runs, or 2 of 10) and suppose each pass were equally
+likely to have landed on either side, as it would be between two equally good methods with
+independent runs. Then a split of 4 of 5 against 0 of 5, one way or the other, would come
+about one time in twenty, and 2 of 5 against 0 of 5 about four times in ten (worked out
+under that supposition, not measured). These runs are not independent: the five repeats
+used the same prompt and often wrote the same reply. Sent again to the same Ollama on
+26 December 2026 by the lab's review, the saved first request of the `loss-drop` tool loop
+on qwen3:1.7b drew the same reply on all five seeds ("I cannot determine the answer without
+additional information about the validation loss of run-b."). So the real chance of such
+splits is higher than those figures. With ten of the twelve rows at 0 of 5, the table shows
+that these two small models seldom got either method right on these tasks; it shows almost
+nothing about the methods themselves, and not that one is better. What each method does,
+call by call, is shown by the scripted runs above, not by these.
 
 **This lab's records.** With the switch on in the same lab, a dataset named "Recipe cards"
 was made from the built-in sample in that lab's own data folder (17,802 training
