@@ -9,6 +9,10 @@ marked *(setting)*.
 
 An experiment that changes or removes a model component and measures what changes in its output. A changed prediction shows the effect of that particular intervention, not a complete explanation of what the component means. See [attribution and ablation](concepts/attribution-and-ablation.md). Google's Machine Learning Glossary describes a kind that removes a feature or component, retrains the model without it and compares how well the retrained model performs; the lab's ablations change a saved model without retraining it ("ablation", <https://developers.google.com/machine-learning/glossary>, read 18 December 2026): "A technique for evaluating the importance of a feature or component by temporarily removing it from a model."
 
+### Accepted base (for a provider)
+
+A base model that a provider serves and lets people apply their own adapters to. Each provider keeps its own list, and an adapter can run there only if it was trained on a model on that list, because an adapter is a correction to one exact set of weights. The lab's copy of Cloudflare's list is a dated record (`server/modellab/remote_run/workers_ai_rules.json`): on 26 December 2026 four Workers AI model pages showed the row "| LoRA | Yes |" (<https://developers.cloudflare.com/workers-ai/models/>), and none of them is a model the lab trains. Shown on Train → Run elsewhere.
+
 ### Accessibility tree (ARIA snapshot)
 
 The browser's own list of what a page offers a person who cannot see it: each heading, link, text box and button with its role and name. Playwright writes it as text: "aria snapshots provide a YAML representation of the accessibility tree of a page" (https://playwright.dev/docs/aria-snapshots, read 6 December 2026). The lab's browser agent is sent a numbered list in the same shape, made by its own simulated browser. See [browser agents](concepts/browser-agents.md).
@@ -1058,7 +1062,7 @@ A network address that points back to the same machine. A program connecting to 
 
 ### LoRA (low-rank adaptation)
 
-A fine-tuning method that keeps the original weights fixed and learns a smaller pair of matrices whose product supplies an update to selected weight matrices. An adapter is not a complete model on its own. See the real local [standard-tools example](standard-tools.md).
+A fine-tuning method that keeps the original weights fixed and learns a smaller pair of matrices whose product supplies an update to selected weight matrices. An adapter is not a complete model on its own, and it works only on the exact base model it was trained on. See the real local [standard-tools example](standard-tools.md).
 
 ### Loss
 
@@ -1680,6 +1684,10 @@ v4.57.6), which the lab turns into a mask.
 
 Reading or writing the bytes of a file in order. Storage reports sequential transfer speed in megabytes per second. Its separate random-read measurement times fetching short pieces from different positions.
 
+### Serverless inference
+
+Running a model on a provider's machines per request, paying per use, without renting or managing a machine. Cloudflare's pricing page describes its own: "Our serverless model allows you to pay only for what you use without having to worry about renting, managing, or scaling GPUs" (<https://developers.cloudflare.com/workers-ai/platform/pricing/>, read 26 December 2026). An adapter trained elsewhere can be used this way only on one of the provider's [accepted bases](#accepted-base-for-a-provider).
+
 ### Sharding
 
 Dividing data or model state into separate pieces. Dataset shards split stored examples; distributed training can shard weights, gradients or optimiser state across devices. The word does not mean that a single-device run is distributed. See [the data pipeline](data-pipeline.md) and [GPU infrastructure](concepts/gpu-infrastructure.md).
@@ -2221,6 +2229,14 @@ A tokeniser that assigns one ID to each word in its vocabulary. A word outside t
 ### WordPiece
 
 A method that splits a word from left to right by taking the longest matching vocabulary token at each position. If the tokens cannot cover the whole word, the word can receive a single unknown ID. [Hugging Face’s WordPiece guide](https://huggingface.co/learn/llm-course/en/chapter6/6)
+
+### Workers AI (Cloudflare Workers AI)
+
+Cloudflare's service that runs models on its own machines, one request at a time, paid per use. For adapters, its page "Using LoRA adapters" says (<https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/>, read 26 December 2026): "Workers AI supports fine-tuned inference with adapters trained with Low-Rank Adaptation" and "This feature is in open beta and free during this period." Train → Run elsewhere checks the lab's adapters against its recorded rules; the lab does not connect to it.
+
+### Workers AI neuron (neurons on Workers AI)
+
+Cloudflare's unit for billing Workers AI. It has nothing to do with a network's [neurons](#neuron). The pricing page (<https://developers.cloudflare.com/workers-ai/platform/pricing/>, read 26 December 2026): "Neurons are our way of measuring AI outputs across different models, representing the GPU compute needed to perform your request", with "10,000 Neurons per day at no charge" and "$0.011 per 1,000 Neurons" beyond that on the Workers Paid plan.
 
 ### Workflow history (journal, event history, step journal)
 

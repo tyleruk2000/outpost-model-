@@ -65,5 +65,5 @@ def lab_kinds() -> list[dict]:
 
 def smallest_path() -> dict:
     return dict(id="mistral", name="A Mistral adapter (not yet possible here)",
-                made_in="Nowhere yet: the lab has no recipe or download for this model",
+                made_in="The lab has no recipe or download for this model yet",
                 link=None, facts=MISTRAL_PATH)

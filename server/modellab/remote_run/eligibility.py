@@ -53,7 +53,7 @@ def assess(facts: AdapterFacts, rules: Rules) -> dict:
                            value=f"{facts.base}, served as {accepted['model_id']}", outcome="pass",
                            rule=f"One of the {count} Workers AI models whose page shows LoRA: Yes",
                            detail=(f"Cloudflare's AutoTrain tutorial names {accepted['upstream']} as the base; "
-                                   "which revision it serves is not stated."),
+                                   "which exact copy of those weights it serves is not stated."),
                            facts=survey + accepted["upstream_facts"]))
         model_type = accepted["model_type"]
         allowed = ", ".join(rules.model_types)

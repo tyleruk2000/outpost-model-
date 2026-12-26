@@ -1,0 +1,50 @@
+/* Train → Run elsewhere. Colour and type tokens only; every outcome is in words as well. */
+
+.run-elsewhere, .run-elsewhere__section, .run-elsewhere__path, .run-elsewhere__checks, .run-elsewhere__source {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0;
+}
+.run-elsewhere__section { padding-block: var(--space-5); border-block-start: var(--line-width) solid var(--line-1); }
+.run-elsewhere__section:first-child { border-block-start: 0; padding-block-start: 0; }
+.run-elsewhere :is(h2, h3, h4, p, ul, blockquote) { margin: 0; }
+.run-elsewhere :where(p, li, summary) { max-inline-size: var(--measure); overflow-wrap: anywhere; }
+.run-elsewhere code { overflow-wrap: anywhere; }
+.run-elsewhere td, .run-elsewhere th { overflow-wrap: anywhere; }
+
+.run-elsewhere__answer { font-size: var(--text-lg); font-weight: var(--weight-bold); color: var(--ink-1); }
+.run-elsewhere__path {
+  padding: var(--space-4); background: var(--surface-sunken); border-radius: var(--radius-md);
+  border: var(--line-width) solid var(--line-1);
+}
+
+.run-elsewhere__verdict, .run-elsewhere__outcome {
+  display: inline-block; padding: 0 var(--space-2); border-radius: var(--radius-sm);
+  font-size: var(--text-sm); font-weight: var(--weight-medium);
+}
+.run-elsewhere__verdict[data-verdict="cannot_run"], .run-elsewhere__outcome[data-outcome="fail"] {
+  color: var(--status-danger-ink); background: var(--status-danger-wash);
+}
+.run-elsewhere__verdict[data-verdict="can_export"], .run-elsewhere__outcome[data-outcome="pass"] {
+  color: var(--status-ok-ink); background: var(--status-ok-wash);
+}
+.run-elsewhere__outcome:is([data-outcome="not_stated"], [data-outcome="not_worked_out"]) {
+  color: var(--status-warn-ink); background: var(--status-warn-wash);
+}
+
+.run-elsewhere__notes, .run-elsewhere__quotes, .run-elsewhere__saved, .run-elsewhere__bases, .run-elsewhere__unchecked {
+  display: grid; gap: var(--space-2); padding-inline-start: var(--space-5); font-size: var(--text-sm);
+}
+.run-elsewhere__quotes { list-style: none; padding-inline-start: 0; gap: var(--space-3); }
+.run-elsewhere__quote {
+  padding-inline-start: var(--space-3); border-inline-start: var(--line-width) solid var(--line-2);
+  font-family: var(--font-mono); font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink-1);
+}
+.run-elsewhere__cite { font-size: var(--text-sm); color: var(--ink-2); }
+.run-elsewhere details { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.run-elsewhere details > :not(summary) { margin-block-start: var(--space-3); }
+.run-elsewhere summary { cursor: pointer; font-weight: var(--weight-medium); }
+.run-elsewhere summary:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
+.run-elsewhere__topic, .run-elsewhere__sources h4 { font-size: var(--text-md); }
+.run-elsewhere__band {
+  padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+  color: var(--status-warn-ink); background: var(--status-warn-wash);
+}
