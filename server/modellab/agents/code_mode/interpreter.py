@@ -787,7 +787,11 @@ def _not_called_message(tree: ast.Module, names: list[str]) -> str:
     if len(shown) == 1:
         return (f"the program defines {shown[0]} but never calls it, so nothing ran and nothing was printed. "
                 f"Call {shown[0]} at the top level, or write its statements at the top level, outside any function.")
-    listed = ", ".join(shown[:-1]) + f" and {shown[-1]}"
+    if len(shown) > 5:
+        # Many functions: name the first five, so the message stays short and plain.
+        listed = f"{len(shown)} functions ({', '.join(shown[:5])} and {len(shown) - 5} more)"
+    else:
+        listed = ", ".join(shown[:-1]) + f" and {shown[-1]}"
     return (f"the program defines {listed} but calls {'neither' if len(shown) == 2 else 'none'} of them, so nothing "
             "ran and nothing was printed. Call the one that does the work at the top level, or write the statements "
             "at the top level, outside any function.")

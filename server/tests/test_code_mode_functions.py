@@ -388,6 +388,17 @@ def test_the_message_says_which_function_to_call_when_there_is_one():
         "at the top level, or write its statements at the top level, outside any function.")
 
 
+def test_the_message_names_at_most_five_functions_however_many_are_defined():
+    names = [f"f{i}" for i in range(12)]
+    with pytest.raises(interpreter.NotCalled) as raised:
+        run("".join(f"def {name}():\n    pass\n" for name in names))
+    assert raised.value.functions == names
+    assert raised.value.message == (
+        "the program defines 12 functions (`f0()`, `f1()`, `f2()`, `f3()`, `f4()` and 7 more) but calls none of "
+        "them, so nothing ran and nothing was printed. Call the one that does the work at the top level, or write "
+        "the statements at the top level, outside any function.")
+
+
 @pytest.mark.parametrize("source, expected_calls", [
     # It calls one of its functions, which prints nothing: it ran, so it is done, as before.
     ('def main():\n    e = get_run("run-b")\nmain()', 1),
