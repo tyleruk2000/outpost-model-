@@ -101,7 +101,9 @@ of each message's body, counted on the way by a small program that sat between t
 labs and passed every byte on: three repetitions of the example above, and the walk
 through the screens, 179 messages in all. A size given as one number was the same every
 time. On top of each body, the request's headers, which carry the signature, added 570 to
-849 bytes, and the answer's 720 to 726.
+849 bytes, and the answer's 720 to 726. That was fleet protocol 1; protocol 2 adds one
+header, the identity of the machine a request is for, to every request but an add's first
+`hello`: 59 bytes more, counted from its text, not measured.
 
 ```mermaid
 flowchart TD
@@ -264,8 +266,8 @@ peak memory of the lab. The load average is the one-minute figure `uptime` print
 Every request and every answer between two labs carries a **message signature**
 (HMAC-SHA256) made with the machine's fleet key. Only a holder of the key can make one,
 and changing one byte of what it covers breaks it: for a request, the method, the address
-and path, the time, the nonce, the control lab's identity and the body; for an answer,
-its status and body. So nobody without the key can make a
+and path, the time, the nonce, the control lab's identity, the identity of the machine it
+is for and the body; for an answer, its status and body. So nobody without the key can make a
 machine train, change a run's settings on the way, or pass off forged results as the
 machine's. The key itself never crosses the network: only signatures made with it, and
 its short id.
@@ -322,7 +324,13 @@ computer, or reach the control lab through an SSH tunnel.
 
 A machine checks every request in this order: the key's short id, the signature over the
 headers (the body is covered by its SHA-256, a signed header, so a request without the key
-is refused before its body is read), the time and the nonce. It refuses a time more than
+is refused before its body is read), the machine it is for, the time and the nonce. A
+request names the **machine identity** it was signed for, so a request recorded on its
+way to one machine is refused by another that holds the same key (two computers given
+one `fleet-key`): that machine answers, signed, that the request was not signed for it,
+and the control lab shows **Identity changed**, because a different machine answered.
+Only the first `hello` of an add goes before the identity is known, so it names none; it
+only reads. It refuses a time more than
 300 seconds from its own clock, which is why a machine whose clock is wrong says by how
 many seconds (the **clock difference**), and a nonce it has already accepted in the last
 660 seconds. The answer is signed too, over the request's nonce and signature, so an old
@@ -529,6 +537,22 @@ That command was checked on 21 December 2026 on a control lab whose data folder 
 `fleet/machines` folder had been made group-writable: the list was refused before it and
 read after it.
 
+### Updating two labs that work together
+
+Two labs work together only when they speak the same **fleet protocol version**. Version 2
+(26 December 2026) added the machine's identity to every request; a lab of version 2
+refuses a request of version 1, and one of version 1 refuses version 2, so there is no
+mixed state that half works.
+
+Update every lab that takes part, in either order: `git pull`, then restart it (a machine
+with `MODELLAB_FLEET_PEER=1` as before). Until both ends of a pair are updated, the
+machine's card says **Protocol differs**, names both versions and says which lab to update
+(a lab still on version 1 says to update the older lab). Meanwhile the machine acts on no
+request from that control lab, and nothing is lost: the key, the machine's pinned identity and the records of sent runs stay
+as they are, so nobody removes or adds a machine again. A run already sent keeps training
+on the machine; its page here fetches no rows until both labs are updated, then carries on
+from where its copy stopped. When both are updated, press **Check** on each machine's card.
+
 ## Check it on your own machines
 
 These were not measured for this guide. On each, start the lab as below, add it to a
@@ -578,4 +602,6 @@ The control lab's own records are readable at
 - [`server/modellab/fleet/compare.py`](../../server/modellab/fleet/compare.py): mean
   speed, the median after warm-up and the training-step time to a loss.
 - The design, with the threat model this guide summarises, is
-  `docs/superpowers/specs/2026-12-20-fleet-of-machines-design.md` in the repository.
+  `docs/superpowers/specs/2026-12-20-fleet-of-machines-design.md` in the repository, and
+  `docs/superpowers/specs/2026-12-26-fleet-protocol-target-binding-design.md` the change
+  of protocol 2.

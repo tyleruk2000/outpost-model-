@@ -247,6 +247,9 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   a GPT run with its data from the run's page, follows, stops and compares with the same
   run made here, over signed but unencrypted HTTP; [A fleet of
   machines](concepts/a-fleet-of-machines.md) walks through it with a measured example.
+  Fleet protocol 2 (26 December 2026) signs the identity of the machine each request is
+  for, so a machine refuses a request signed for another that holds the same key; labs on
+  protocol 1 and 2 refuse each other, and the machine's card says which lab to update.
 
 ## What needs something more
 
