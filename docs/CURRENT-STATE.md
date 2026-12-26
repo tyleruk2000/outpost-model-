@@ -601,14 +601,17 @@ review (records in the ledger):
   from the base arm's child and every case of both arms completed. That change moved
   `chat_tuning_evaluator` to `2639a68d…` and `chat_tuning_device` to `f513df10…`:
   comparisons saved before it no longer read, and the device check must be run again.
-- **Sandbox file writes.** The embeddings rerun's sandbox blocks the network but not
-  file writes outside the job's folder (`lab-539`). A profile that allows writes only
-  inside the job's folder and to `/dev/null` is built (`confined_profile` in
-  `server/modellab/embeddings/development_routes.py`) and tested with stand-in children,
-  but switched off (`_CONFINE_WRITES = False`): the real tools (MiniLM, node, Outpost) are
-  not on this Mac, so where their children write is not known. It can be switched on
-  after a real rerun under it on a Mac with the MiniLM files
-  (`MODELLAB_TEST_REAL_CONFINED_RERUN=1` with `MODELLAB_DEVELOPMENT_EVAL_CONFIG` runs that
+- **Sandbox file writes.** The embeddings rerun's sandbox blocks the network and, since
+  26 December, file writes outside the job's folder (`lab-539`): `confined_profile` in
+  `server/modellab/embeddings/development_routes.py` allows writes only inside the job's
+  folder and to `/dev/null` (`_CONFINE_WRITES = True`). It was switched on after the real
+  rerun (MiniLM, node and the staged Outpost app) passed under it on the owner's Mac with
+  the same ranks and metrics as unconfined; the writes it refused were temporary-file
+  probes of `/private/tmp` and `/private/var/tmp`, libomp's marker file and
+  `/dev/dtracehelper`, which the tools do without. `MODELLAB_TEST_REAL_CONFINED_RERUN=1`
+  with `MODELLAB_DEVELOPMENT_EVAL_CONFIG` runs that check again. The 2 December pins of
+  the comparison (the Outpost stage receipt, the passing q8 worker report, the tuned
+  model's ID and lineage) were moved to that Mac's files of 21 December the same day.
   test). The container image's missing files (`lab-9bu`) were fixed on 6 December.
 - **The owner's list of next projects, 6 December.** Built: thinking models, Outpost
   chat through the lab (the recorder's context view, case sets and model comparison),

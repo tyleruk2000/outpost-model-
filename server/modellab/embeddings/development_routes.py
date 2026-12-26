@@ -27,14 +27,16 @@ _MAX_BYTES = 12 * 1024 * 1024
 _SOURCE = "491722a2d32d66a705c12edffd07ccf956046ae69a230dece2777080605610ae"
 _PROTOCOL = "2932b5c58db014b66c8f24a15ba28f5be91c834d21bafdd217e12a09cab00efd"
 _OFFLINE = Path("/usr/bin/sandbox-exec")
-# lab-539: whether the rerun's sandbox also refuses file writes outside the job's own
-# folder (`confined_profile`). Off: the stand-in tests prove the profile refuses a write
-# outside and allows one inside, but the real tools have not run under it (this Mac has
-# no MiniLM model assets, no prepared comparison and no MODELLAB_DEVELOPMENT_EVAL_CONFIG),
-# and their children start with no TMPDIR, HOME or HF_HOME (evaluate.py _CHILD_ENV), so
-# what they write outside the job (temporary files, caches) is not known. Turn it on only
-# once the real rerun has passed under it on a machine with the prerequisites.
-_CONFINE_WRITES = False
+# lab-539: the rerun's sandbox also refuses file writes outside the job's own folder
+# (`confined_profile`). On since 26 December 2026, when the real rerun (core Python,
+# MiniLM Python, node and the staged Outpost app) passed under it on the owner's Mac and
+# gave the same ranks and metrics as unconfined. The only writes it refused were ones
+# the tools do without: /dev/dtracehelper (every process), libomp's
+# /private/tmp/__KMP_REGISTERED_LIB_<pid> marker (both Pythons), and Python's
+# tempfile probes of /private/tmp and /private/var/tmp (the MiniLM Python, whose
+# children start with no TMPDIR, evaluate.py _CHILD_ENV), which then uses the job
+# folder, its working directory. Off, the rerun uses offline.sb: offline, writes anywhere.
+_CONFINE_WRITES = True
 
 
 def _profile_path(path: Path) -> str:
@@ -60,8 +62,8 @@ def confined_profile(job: Path) -> str:
 
 def _sandbox(job: Path) -> list[str]:
     """The sandbox-exec prefix for one rerun in `job`: the confined profile, given inline
-    so nothing is read from disk after it is built, or offline.sb while `_CONFINE_WRITES`
-    is off."""
+    so nothing is read from disk after it is built, or offline.sb if `_CONFINE_WRITES`
+    is turned off."""
     if _CONFINE_WRITES:
         return [str(_OFFLINE), "-p", confined_profile(job)]
     return [str(_OFFLINE), "-f", str(_PROFILE)]
@@ -275,11 +277,9 @@ def rerun(request: Request) -> dict:
     # code), because a child inherits its parent's sandbox. macOS refuses to nest
     # sandbox-exec (sandbox_apply: Operation not permitted), so evaluate.py checks
     # sandbox_check and starts its tools directly when it is already offline; run by
-    # hand, it wraps each tool itself. offline.sb does not restrict file writes
-    # ((allow default)): limiting them to this job's folder (`confined_profile`) is built
-    # and proved with stand-in children, but stays off (`_CONFINE_WRITES`) until the real
-    # tools have run under it; the tools' environment sets no TMPDIR or HOME, so torch,
-    # transformers, node or Outpost may write to /tmp or the user's caches.
+    # hand, it wraps each tool itself with offline.sb, which does not restrict file
+    # writes. Started here, the sandbox is `confined_profile` (`_CONFINE_WRITES`): the
+    # same network denial, and no file writes outside this job's folder.
     # tests/test_development_embedding_routes.py pins both halves and measures the nesting.
     data = Path(request.app.state.data_dir)
     with MiniLMExportSession(data, "retrieval-development") as session:
