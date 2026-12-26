@@ -62,13 +62,13 @@ function Checks({ name, assessment, rules }: { name: string; assessment: Assessm
     <TableScroll label={label}>
       <table className="data-table">
         <caption className="visually-hidden">{label}</caption>
-        <thead><tr><th scope="col">Check</th><th scope="col">This adapter</th><th scope="col">Cloudflare's rule</th><th scope="col">Outcome</th></tr></thead>
+        <thead><tr><th scope="col">Check</th><th scope="col">Outcome</th><th scope="col">This adapter</th><th scope="col">Cloudflare's rule</th></tr></thead>
         <tbody>
           {assessment.checks.map(check => <tr key={check.id}>
             <th scope="row">{check.label}</th>
+            <td><span className="run-elsewhere__outcome" data-outcome={check.outcome}>{OUTCOMES[check.outcome]}</span></td>
             <td>{check.value}</td>
             <td>{check.rule}</td>
-            <td><span className="run-elsewhere__outcome" data-outcome={check.outcome}>{OUTCOMES[check.outcome]}</span></td>
           </tr>)}
         </tbody>
       </table>
@@ -84,6 +84,11 @@ function Checks({ name, assessment, rules }: { name: string; assessment: Assessm
       </div>)}
     </details>
   </div>;
+}
+
+/** "chat lesson adapter" from "Chat lesson adapter"; a name starting with capitals ("GPT-2") stays. */
+function lowerFirst(name: string): string {
+  return /^[A-Z][a-z]/.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name;
 }
 
 function labBases(kinds: AdapterKind[]): string {
@@ -123,19 +128,19 @@ function LabKinds({ data }: { data: RemoteRunAdapters }) {
     <TableScroll label="The lab's adapters against Workers AI's rules">
       <table className="data-table">
         <caption className="visually-hidden">The lab's adapters against Workers AI's rules</caption>
-        <thead><tr><th scope="col">Adapter</th><th scope="col">Base</th><th scope="col">Rank</th><th scope="col">Verdict</th></tr></thead>
+        <thead><tr><th scope="col">Adapter</th><th scope="col">Verdict</th><th scope="col">Base</th><th scope="col">Rank</th></tr></thead>
         <tbody>
           {data.lab_kinds.map(kind => <tr key={kind.id}>
             <th scope="row">{kind.link ? <Link to={kind.link}>{kind.name}</Link> : kind.name}</th>
+            <td><Verdict assessment={kind.assessment} /></td>
             <td>{kind.base}</td>
             <td>{kind.rank.join(", ")}</td>
-            <td><Verdict assessment={kind.assessment} /></td>
           </tr>)}
         </tbody>
       </table>
     </TableScroll>
     {data.lab_kinds.map(kind => <details key={kind.id} className="run-elsewhere__kind">
-      <summary>Every check for the {kind.name.toLowerCase()}</summary>
+      <summary>Every check for the {lowerFirst(kind.name)}</summary>
       <p>Made in {kind.made_in}. Layers: {kind.target_modules.join(", ")}. Number type: {kind.number_type}.</p>
       <Checks name={kind.name} assessment={kind.assessment} rules={data.rules} />
     </details>)}

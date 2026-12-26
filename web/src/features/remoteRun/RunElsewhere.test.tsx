@@ -75,8 +75,8 @@ it("lists every kind of adapter the lab trains, each refused for its base, with 
   summary.focus();
   await user.keyboard("{Enter}");
   const checks = screen.getByRole("table", { name: "Checks for Chat lesson adapter" });
-  expect(within(checks).getByRole("rowheader", { name: "Accepted base" }).closest("tr")).toHaveTextContent("Qwen3-0.6BOne of the 4 Workers AI models whose page shows LoRA: YesDoes not meet the rule");
-  expect(within(checks).getByRole("rowheader", { name: "Rank" }).closest("tr")).toHaveTextContent("8Up to 32Meets the rule");
+  expect(within(checks).getByRole("rowheader", { name: "Accepted base" }).closest("tr")).toHaveTextContent("Does not meet the ruleQwen3-0.6BOne of the 4 Workers AI models whose page shows LoRA: Yes");
+  expect(within(checks).getByRole("rowheader", { name: "Rank" }).closest("tr")).toHaveTextContent("Meets the rule8Up to 32");
   expect(within(checks).getByRole("rowheader", { name: "File size" }).closest("tr")).toHaveTextContent("4,587,520 bytes of numbers (worked out)");
   expect(summary.closest("details")).toHaveTextContent("Workers AI does not offer Qwen3-0.6B, so it cannot apply an adapter trained on it.");
 });

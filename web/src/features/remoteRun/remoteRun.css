@@ -8,7 +8,9 @@
 .run-elsewhere :is(h2, h3, h4, p, ul, blockquote) { margin: 0; }
 .run-elsewhere :where(p, li, summary) { max-inline-size: var(--measure); overflow-wrap: anywhere; }
 .run-elsewhere code { overflow-wrap: anywhere; }
-.run-elsewhere td, .run-elsewhere th { overflow-wrap: anywhere; }
+/* Cells keep whole words and the table scrolls sideways in its own box (TableScroll) instead. */
+.run-elsewhere :is(td, th) { vertical-align: top; overflow-wrap: normal; min-inline-size: 7rem; }
+.run-elsewhere td code { overflow-wrap: anywhere; }
 
 .run-elsewhere__answer { font-size: var(--text-lg); font-weight: var(--weight-bold); color: var(--ink-1); }
 .run-elsewhere__path {
