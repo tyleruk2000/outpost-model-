@@ -1,0 +1,626 @@
+# Industry track: running a model close to the person (speed, size and quality)
+
+Draft for the owner, ticket `lab-4gh.9` (epic `lab-4gh`, the industry track). Written 26
+December 2026 by a design agent with the owner away and no network connection. Calls made
+for him are marked **(call)** and listed under "Decisions for the owner" with the options,
+a recommendation and the reason. Statements about the lab were read in the code on `main`
+at `f1ab4991`. Statements about outside products could not be checked (no page was
+opened) and are marked **(not checked)**; none may reach a page until a networked session
+reads its source (phase 5). The teaching standard is the epic's (`lab-sf8`, carried by the
+[industry track design](2026-12-25-industry-track-design.md)); the form follows the two
+designs of the same day, [an agent that sleeps](2026-12-26-agent-as-an-actor-design.md)
+and [MCP on both sides](2026-12-26-mcp-both-sides-design.md).
+
+## Intent
+
+The owner's idea (26 December 2026): an edge-inference lesson on the person's own trained
+models: time to first token, cold start, quantisation and model size against quality. He
+wants it partly to show that he understands what running a model close to the person, as
+an edge network does, costs and what it buys.
+
+**Who uses this outside the lab, before any term.** A developer adding a small model to
+something people use: a notes app that suggests how a sentence goes on, a form that fills
+in a field, a game character that answers. They must decide where the model runs: on the
+person's own device, on a server in a city near them, or in one large data centre far
+away. Each place changes three things the person feels or the developer pays for:
+
+1. **How long the person waits** before the first word appears, and how fast the rest
+   comes. Part of that wait is the distance to the machine; part is the machine's own
+   work.
+2. **What the first request after a quiet spell costs.** A machine that has not got the
+   model in memory must start a program, read the file and set the model up before it can
+   answer. A machine close to the person is one of many such machines, so each one is
+   quiet more often (reasoning, not measured).
+3. **How much of the model fits.** A device or a small server has less memory and slower
+   processors than a data centre, so the model is often made smaller: fewer layers, or the
+   same layers stored with fewer bits. Smaller can mean worse answers, and how much worse
+   has to be measured.
+
+**The real problem this solves in the lab.** The lab already times every Chat reply and
+already stores 8-bit and 4-bit copies of a fine-tune on the Model tree, but no screen puts
+these together on one model, nothing measures a start from nothing, nothing runs a smaller
+model *in* its smaller number format, and nothing says which part of a wait the lab can
+measure on one Mac and which it cannot. This lesson does that, on a GPT the person
+trained.
+
+## What exists today (read in the code at `f1ab4991`)
+
+| Part | Where | What this lesson takes from it |
+| --- | --- | --- |
+| The person's models | `server/modellab/model/gpt.py` (`GPT`, `PRESETS`: Tiny 2 layers × 64 wide, context 64; Small 4 × 128, context 128; Medium 6 × 288, context 256) | The models measured. Every layer the size depends on is an `nn.Linear` (`qkv`, `proj`, `fc`, `proj`, `head`) or an embedding table. |
+| Saved formats | `training/loop.py` `_save_tensors` (`torch.save` of a dict), `storage.py` (`checkpoints/step_N.pt`, `snapshots/step_N.pt`), `kinds/gpt_kind.py` `_step_bytes` | A full checkpoint holds the weights and AdamW's two averages ("3 * weights" plus fixed bytes); a snapshot holds the weights only; both carry the frozen tokeniser. What a person would ship is the weights, not the training file: the lesson shows both sizes. |
+| Loading a step | `kinds/gpt_kind.py` `load_verified_gpt` (CPU, checks the run's recorded input evidence and the architecture settings), `kinds/registry.py` (keeps the two most recent adapters in memory) | Opening a step exactly; the registry's cache is why Chat's second reply is "cached". |
+| Chat timing | `chat/measurements.py` `ReplyMeasurement` (opt-in **Measure native inference for new replies**): `model_load` (`loaded` or `cached`), `model_load_ms`, `token_preparation_ms`, `time_to_first_token_ms`, `later_tokens_wall_ms`, `process_cpu_ms`, sampled RSS with its peak, and whether training or the knowledge lab overlapped; `web/src/features/chat/GenerationSpeedPanel.tsx`, `generationSpeed.ts` | The meanings and wording of time to first token and later tokens per second, and the overlap flags. Chat runs on the CPU only (`DEVICE = "cpu"` in `chat/routes.py`). |
+| Step times | `model/sampling.py` `generate` (each `GenStep` carries `ms`; temperature below `GREEDY_BELOW` is greedy) | The same sampler, greedy, so two number formats can be compared token by token. |
+| Teaching quantiser | `model/quantise.py` (excerpt `quantise_affine`): per-row affine 8 and 4 bits, NumPy, packed two per byte at 4 bits; its docstring says it turns the codes back into 32-bit weights before the model runs | The storage-only variants. It saves file space, not memory or time, and the page says so, as the Model tree guide does. |
+| Model tree | `model_tree/build.py` (`_quantised_model`, `held_back` with `estimate_loss` on the run's own evaluation windows, `_max_logit_difference`), `model_tree/files.py` (safetensors by hand; dtypes `F32` and `U8` only), `docs/concepts/model-tree.md` (one tree measured 6 December 2026: 116,320 B at 32 bits, 38,758 B at 8, 24,934 B at 4; held-back loss 3.0756, 3.0761, 3.0782) | The quality measures and the file writer. The tree works only from a native fine-tune; this lesson works from any saved GPT step. |
+| Held-back text for any GPT run | `training/one_step.py` calls `training/worker.py` `prepare_inputs(data_dir, config)`; `training/loop.py` `estimate_loss` (`EVAL_BATCHES = 20`, seed plus `EVAL_SEED_OFFSET`) | The run's own held-back windows, so the 32-bit loss must equal the run's recorded validation loss at that step (a check, as the tree's test does). |
+| Child processes | `child_exchange.py` `exchange` (`on_ready` after a ready byte, start-up deadline, the whole group killed on every path, `THREAD_LIMITS` set to one thread); `inspect/model_debugger_process.py` (the parent reads the save and sends it as bytes; its comment records the child's start, Python and PyTorch importing, at "3 to 6 seconds on the owner's Mac under a load average of 30 to 56 on 25 December 2026") | Each cold start is a real new process; the parent reads the file and the child never opens the data folder. |
+| Devices | `config.py` `pick_device` (`mps`, else `cuda`, else `cpu`); `hardware.py` `_mps_gpu` (`torch.mps.current_allocated_memory`, `driver_allocated_memory`, `recommended_max_memory`) | MPS memory figures for the MPS variant; CPU memory from `psutil` and `resource.getrusage`. |
+| Ollama | `knowledge/ollama.py` (`METRICS`: `prompt_eval_count`, `eval_count`, `total_duration`, `load_duration`, `prompt_eval_duration`, `eval_duration`; `/api/show` details `parameter_size`, `quantization_level`); `outpost_chat/replay.py` `_memory` (`/api/ps` `size`, `size_vram`) and `_warm_up` | A reference row for an outside runtime, read as Ollama reports it. On this Mac `~/.ollama/models/manifests/registry.ollama.ai/library/qwen3/` holds `0.6b` and `1.7b` (listed, not run). |
+| GGUF export | `examples/standard_tools/chat_export/` and `runtime/chat_export/toolchain.json`: F16 GGUF of a tuned Qwen3-0.6B through llama.cpp's converter at tag v1.1.1; the reference build turns `LLAMA_BUILD_TOOLS` off; `docs/CURRENT-STATE.md`: "No quantised file (Q4_K_M) is made" | Not used: it covers Qwen only, it is source-locked, and the lab's own GPT is not an architecture llama.cpp knows. |
+| MiniLM ONNX export | `embeddings/export_routes.py`, `examples/embeddings/minilm/` (ONNX Runtime `quantize_dynamic`, in its own optional environment) | Not used: an encoder that writes no text. Named in the guide as the lab's other 8-bit path. |
+| Map cards | `web/src/features/map/patterns.ts`: `quantisation` (status runs), `latency` (runs), `batched-serving` (missing) | Updated to point here. |
+| Glossary | `docs/glossary.md` already has Cold start, Time to first token (TTFT), Throughput, Latency, FP32, F16, Affine quantisation, Dynamic quantisation, Held-back loss, Page cache, Unified memory, Safetensors, GGUF, Q4_K_M, Greedy, Hardware threads, Logit | Linked, and Cold start widened (below). |
+
+**What the locked dependencies hold (checked on this Mac, 26 December 2026, in the server's
+own environment from `server/uv.lock`, offline):** PyTorch 2.15.0, NumPy 2.5.5, psutil
+7.2.2. Not present: `torchao`, `onnxruntime`, the `safetensors` package, `bitsandbytes`.
+No `llama-quantize` or `llama-cli` is on the path, and the pinned llama.cpp checkout's
+`build-cpu/bin` holds libraries only. So **nothing outside PyTorch and NumPy can quantise
+here, and nothing may be downloaded**. What PyTorch 2.15.0 offers, tried on this Mac:
+
+- `model.to(torch.float16)` and `model.to(torch.bfloat16)`: the lab's GPT and `generate`
+  run in both on the CPU (tried with a randomly initialised preset model).
+- `torch.ao.quantization.quantize_dynamic(model, {nn.Linear}, dtype=torch.qint8)`: works
+  with the lab's GPT and `generate` once `torch.backends.quantized.engine = "qnnpack"` is
+  set; the default engine is `none` and the first call fails with "Didn't find engine for
+  operation quantized::linear_prepack NoQEngine". `supported_engines` is `['qnnpack']`.
+  It warns, word for word as printed by the installed package: "torch.ao.quantization is
+  deprecated and will be removed in 2.10." (it is still present in 2.15.0), and that
+  quantised tensor types "are deprecated and will be removed in a future PyTorch release".
+  Which engine a Linux CPU build offers was not checked.
+
+**Source locks.** None of the files this design edits is named in a
+`runtime/*/source-hashes.json` (checked for `model/quantise.py`, `model/gpt.py`,
+`model/sampling.py`, `chat/routes.py`, `chat/measurements.py`, `model_tree/build.py`,
+`model_tree/files.py`, `kinds/gpt_kind.py`, `kinds/registry.py`, `child_exchange.py`,
+`training/loop.py`, `training/one_step.py`, `knowledge/ollama.py`, `hardware.py`,
+`storage.py`, `training/runs.py`). `training/worker.py` (where `prepare_inputs` lives) and
+`fine_tuning/native.py` are locked by `runtime/gpt2_product/`; this design **calls**
+`prepare_inputs` as `one_step.py` does and never edits either. The chat export files are
+locked by `runtime/chat_export/` and are not touched. No locked edit is needed.
+
+## Goals
+
+1. On one saved step of a GPT the person trained, make up to six **variants**: 32-bit (as
+   trained), 16-bit (F16), 16-bit brain float (BF16), 8-bit and 4-bit storage (the
+   teaching quantiser), and 8-bit compute (PyTorch dynamic quantisation, where this
+   computer's PyTorch has an engine for it). Save each as a weights-only file.
+2. Measure each on this computer: file size; **the cold-start ladder** (a new process; a
+   running process without the model; the model in memory); time to first token and later
+   tokens per second over repeats; peak memory.
+3. Measure each against the 32-bit model on quality: held-back loss on the run's own
+   windows, how often the most likely next token is the same, the largest score
+   difference, and where a greedy reply first differs.
+4. Compare sizes: up to three of the person's runs on the same dataset and tokeniser
+   (Tiny, Small, Medium, for example) on the same held-back windows.
+5. Say plainly what one Mac cannot measure (the distance to the person, many locations,
+   many people at once, another device's processor) and let the person add their own
+   round-trip figure, labelled as theirs.
+6. Optionally, a reference row for a small Ollama model, read as Ollama reports it, only
+   when the person presses the button.
+
+## Non-goals
+
+Deploying anything (that is `lab-4gh.10`, train here and run there); any network request
+beyond `127.0.0.1`; GGUF, llama.cpp or a Q4_K_M file; quantising a Qwen chat model or
+GPT-2; training that is aware of quantisation; batching many requests (the
+`batched-serving` card stays missing); money (the industry track's cost chapter);
+emptying the operating system's file cache.
+
+## Anti-goals (failure even if it works)
+
+- A figure that reads as measured for the distance to the person, an edge platform's
+  cold start or a phone's speed.
+- Saying that fewer bits make a model faster without the measurement on this computer
+  showing it. (A probe below found the opposite for some cases.)
+- Calling the teaching quantiser's 8-bit copy an 8-bit *model at run time*: it computes
+  at 32 bits.
+- A quality figure for an Ollama model set beside the person's GPT as if comparable (a
+  different tokeniser and different text).
+- Opening the screen sends anything to Ollama or starts a process.
+
+## Approaches considered
+
+**Where the timing runs (call).** (a) In the lab's server process, as Chat does: simple,
+but a cold start from nothing cannot happen there (PyTorch is already imported and
+`registry.py` may hold the model), and setting PyTorch's quantised engine or thread count
+would change the whole server. (b) **One new child process per variant per repetition,
+through `child_exchange.exchange`** (chosen): the parent's clock from just before the
+process starts to the child's ready byte is a real start from nothing (the interpreter,
+then PyTorch and the lab's code importing); the child holds nothing else; its thread count
+and engine are its own. The parent reads the saved file and sends the bytes, as the model
+debugger does, so the child never opens the data folder. (c) A long-lived benchmarking
+process: hides the cold start, which is half the lesson.
+
+**Which quantisation (call).** (a) The teaching quantiser only: exists, but measures file
+size alone. (b) **PyTorch casts and dynamic quantisation beside the teaching quantiser**
+(chosen): F16 and BF16 compute in 16 bits, dynamic int8 computes its matrix products in 8
+bits, and the teaching quantiser shows what the stored codes look like; together they
+separate "smaller on disk" from "smaller and different while running". (c) llama.cpp:
+nothing on the machine can do it for the lab's GPT, and a build or download is ruled out.
+
+**Where it lives (call).** (a) A tab on Chat; (b) a section of the Model tree; (c) **a
+screen of its own, `/edge`, in Build with models** (chosen): it works from any saved GPT
+step, not only a fine-tune, and it needs room for the ladder, the variants and the honest
+"what one Mac cannot show" panel. Chat's Generation speed and the Model tree link to it
+with the run preserved.
+
+## Words used
+
+Before terms, the page says "where a model runs, how long the person waits, what the
+first request after a quiet spell costs, and what shrinking it changes". Then:
+
+- **Edge** (new glossary entry, "Edge inference (edge location)"): running a model on
+  machines close to the people using it, on their own device or in a data centre in a
+  nearby city, rather than in one central place. The page states it as the general idea;
+  any provider's description is a sourced quotation.
+- **Variant**: one copy of the same trained model in a different number format.
+- **Cold start** (existing entry, widened): the lesson's three rungs. **New process**: from
+  starting the program to it being ready (the interpreter and imports). **Loaded process**:
+  a running process that must read the file and build the model. **Warm**: the model is
+  already in memory.
+- **Time to first token**, **throughput** (later tokens per second), **latency**: the
+  existing entries.
+- **BF16 (bfloat16)** (new entry): 16 bits with FP32's range and fewer digits.
+- **Storage-only quantisation** against **compute quantisation**: whether the small
+  numbers are turned back into 32-bit numbers before the model runs.
+- **Top-token agreement** (new entry): the share of held-back positions where two variants
+  give the same most likely next token.
+- **Round trip** (new entry, "Round trip (round-trip time)"): the time for a request to
+  reach a machine and the first reply to come back over the network; not measured here.
+- **Resident memory** (new entry, "Resident memory (resident set size, RSS)"): the memory
+  a process holds in physical memory, as the operating system reports it.
+
+## What the person sees (`/edge`, "Speed, size and quality")
+
+**1. Where a model can run** (text and one diagram before any control). The notes app
+example (below) in three places: on the device, in a nearby city, in one central region.
+SVG diagram with a text alternative and a table twin, labelled **illustration**: each
+place drawn with what this lesson can measure on it (the machine's own work, on this Mac)
+and what it cannot (the line to the person). A short table of what each place buys and
+costs, every row marked **reasoning, not measured** or with a sourced quotation:
+
+| | On the device | A nearby data centre | One central region |
+| --- | --- | --- | --- |
+| Network round trip | None | Short (not measured here) | Longer (not measured here) |
+| Who pays for the machine | The person | The provider, per location | The provider, in one place |
+| How big the model can be | What the device holds | What the location's machines hold | Largest |
+| How often a copy sits idle | Only when the person stops | Often, if few people are near it | Least |
+| Measured on this page | This Mac stands in for it | Only the machine's own work | Only the machine's own work |
+
+**2. Choose your model.** The person's saved GPT runs, newest finished run trained from
+scratch first (the run course 2 reads); a step (the last save by default); a private run
+needs the same confirmation Chat asks for. Up to three runs for the size comparison; the
+list greys out runs on another dataset or tokeniser with the reason.
+
+**3. Before you start.** The variants with their file sizes **worked out from the shapes**
+before anything runs (the formulas in "Worked out before measuring"), the original save's
+own size (a full checkpoint is about three times the weights), the total disk the bench
+will write, and the settings: device (CPU; MPS where present), threads (1 or 4)
+**(call)**, the prompt (the first 32 tokens of the run's held-back text by default
+**(call)**, or text the person types, encoded with the run's tokeniser), 64 new tokens,
+greedy. **Start** runs everything; **Stop** kills the current child and keeps nothing
+half-made.
+
+**4. The cold-start ladder** (diagram and table). Three rungs per variant, each the median
+and the range of its repetitions:
+
+```text
+start process ──► imports done ──► file read ──► model built ──► first token ──► later tokens
+|<── new process ─────────────>|
+                                |<── loaded process ─────────────────────────>|
+                                                                 |<── warm ──>|
+```
+
+The page draws the rungs to scale for the selected variant (a bar per rung, values
+printed, a table twin), then says which rung dominates.
+
+**5. Speed and memory by variant.** One row per variant: file bytes (measured), worked-out
+bytes, time to first token warm, later tokens per second warm, cold start from a new
+process, from a loaded process, peak resident memory, and on MPS the MPS driver's
+figures. A variant this computer cannot run says why ("PyTorch here has no engine for
+8-bit matrix products") instead of a blank.
+
+**6. Quality by variant**, against the 32-bit model on the same windows: held-back loss
+(and the check that the 32-bit loss equals the run's recorded validation loss at this
+step), top-token agreement, largest score difference, and the greedy reply of each
+variant with the first differing token marked. With the run's dataset or tokeniser gone,
+this section says "Not available: the held-back text this run trained against is no longer
+in the lab" and the speed sections still work.
+
+**7. Size against quality** (with two or three runs). Parameters, file bytes, warm time to
+first token, later tokens per second and held-back loss on shared windows (the shortest
+context of the chosen runs) **(call)**, with a scatter of bytes against loss (axes,
+units and the source of each point printed; table twin).
+
+**8. Near or far: what one Mac cannot show.** A table, each row labelled:
+
+| Part of the person's wait | Here | Label |
+| --- | --- | --- |
+| The model's own work (first token, later tokens) | From section 5 | Measured, this Mac |
+| A cold start, if the copy was idle | From section 4 | Measured, this Mac, Python and PyTorch |
+| The lab's own HTTP and the browser | One reply through Chat's route, timed in the browser and on the server | Measured, over `127.0.0.1` |
+| The network between the person and the machine | A field: "Your round trip in milliseconds, and how you measured it" | Your figure (kept in this browser tab only) |
+| Waiting behind other people's requests | Not measured: the lab answers one request at a time | Unavailable |
+| A phone's or another device's processor | Not measured | Unavailable |
+| An edge platform's own start (its runtime, fetching the model) | Not measured; `lab-4gh.10` would measure one | Unavailable |
+
+With a round trip typed, the page adds it to the measured times to show "the wait for the
+first token if the machine were that far away", labelled **worked out from your figure and
+this Mac's measurement**. Without one it shows nothing in that row but the field.
+
+**9. An Ollama model for reference** (optional, collapsed). **Time one reply in Ollama**
+with a model from Connect (for example `qwen3:0.6b`): whether it was already loaded
+(`/api/ps` before the call), `load_duration`, `prompt_eval_duration`, `eval_count` over
+`eval_duration`, `size` and `size_vram` from `/api/ps`, `parameter_size` and
+`quantization_level` from `/api/show`, each labelled **reported by Ollama**. No quality
+figure; the page says why.
+
+**10. Read it** (progressive disclosure): the saved `bench.json`, the exact request sent to
+each child, the excerpts (`quantise_affine`, new `edge_variants`, `edge_ladder`), and a
+`curl` command that starts the same bench through the lab's own route.
+
+## One worked example, end to end
+
+**The person and the question.** A small team is adding "suggest the rest of the sentence"
+to a notes app that works offline. They have one model: the person's Small GPT trained in
+course 2 on the built-in sample ("Being ready", `server/modellab/datasets/sample.txt`:
+19,779 characters, 57 distinct; the character tokeniser makes 58 tokens of it, checked on
+26 December 2026). They ask: can it run on the device, how long will the first suggestion
+take, what does the first suggestion after the app wakes cost, and can we ship it at 8 or
+4 bits without worse suggestions?
+
+| Stage | Source | Operation and why | Output | Next consumer |
+| --- | --- | --- | --- | --- |
+| Choose | The run's saved last step | The person picks it; the server opens it with `load_verified_gpt` | 817,152 parameters (worked out: Small, vocabulary 58) | Variants |
+| Variants | The 32-bit weights | Cast to F16 and BF16; teaching quantiser at 8 and 4 bits; dynamic int8 if an engine exists; each written to `<data>/edge/<bench>/` | Six files; worked-out bytes in the next table | Ladder, quality |
+| Ladder | Each file's bytes | For each variant, three new processes: the parent times start to ready; the child times reading the bytes into tensors, building the model and the first token; then drops the model and builds it again (loaded process); then five warm replies | Medians and ranges per rung | Speed table |
+| Speed | The children's reports | Medians of time to first token and later tokens per second, peak resident memory | One row per variant | Near or far |
+| Quality | The run's held-back windows | Each variant on the same 20 windows; the 32-bit loss checked against the run's recorded validation loss; top-token agreement; largest score difference; greedy reply compared | One row per variant | Decision |
+| Near or far | Speed table, the person's typed round trip | Adds the round trip to the measured first-token time | "If the machine were that far away" row | Decision |
+| Decision | All of it | The team reads off whether 8-bit storage is worth it (smaller download, same speed) and whether F16 or int8 compute changes the speed on this processor | A sentence the person writes in their notes (not stored) | Size comparison |
+
+**Worked out before measuring** (exact for Small with vocabulary 58, computed on 26
+December 2026 from the shapes with PyTorch's `meta` device; a saved file adds its header):
+
+| Variant | Rule | Bytes of numbers | Label |
+| --- | --- | ---: | --- |
+| 32-bit | 4 × 817,152 | 3,268,608 | Worked out |
+| F16 or BF16 (whole model cast) | 2 × 817,152 | 1,634,304 | Worked out |
+| 8-bit storage | per 2-D matrix: rows × columns + 5 bytes a row (scale and zero point); 1-D at 4 bytes | 861,858 | Worked out |
+| 4-bit storage | per 2-D matrix: rows × ⌈columns ÷ 2⌉ + 5 bytes a row; 1-D at 4 bytes | 456,738 | Worked out |
+| 8-bit compute | PyTorch's own packed format | Measured only | — |
+| The run's full checkpoint | about 3 × the weights, plus the tokeniser and evidence (`_step_bytes`) | From the run's file | Measured |
+
+Everything else in the example is the path the code takes, not a value. Phase 6 records one
+real run of it on the owner's Mac and the page's example then shows those numbers, labelled
+"recorded on the owner's Mac, [date]", beside the person's own bench.
+
+## What is measured, how, and how it is labelled
+
+| Shown | How | Label |
+| --- | --- | --- |
+| New-process start | Parent: `time.perf_counter()` just before `Popen` to the ready byte (`on_ready`); the child writes ready after `import torch` and the lab's modules | Measured |
+| File read | Parent: time to read the variant's file into memory (after the first bench this is usually served from the operating system's page cache, which the lab cannot empty; said on screen) | Measured |
+| Model built | Child: bytes to tensors, `GPT(...)`, `load_state_dict`, `.to(device, dtype)`, `eval()`; for int8 compute, the quantised modules rebuilt from their saved state | Measured |
+| First token | Child: from calling `generate` to its first `GenStep`; on MPS, the first call includes PyTorch's own first-use work, so cold and warm are shown apart | Measured |
+| Later tokens per second | Child: (tokens − 1) over the time from the first to the last `GenStep`, as `generationSpeed.ts` defines it | Measured |
+| Repetitions | 3 new processes per variant, 5 warm replies in each (`call`) | Median and range of the measured values |
+| Peak resident memory | Child: `resource.getrusage(RUSAGE_SELF).ru_maxrss` (bytes on macOS, KiB on Linux) and `psutil` RSS after imports and after the model is built; their difference is shown as "what the model added" | Measured |
+| MPS memory | Child: `torch.mps.current_allocated_memory()` and `driver_allocated_memory()` after building | Measured; unified memory may be counted twice if added to RSS, said on screen |
+| Processor time | Child: `time.process_time()` beside wall time per rung | Measured |
+| Conditions | `os.getloadavg()` before and after, thread count, device, PyTorch and Python versions, `platform.machine()`, whether a lab training run or knowledge job was active (the overlap flags Chat already uses) | Recorded with every bench |
+| File sizes | `stat` of each written file | Measured; beside the worked-out figure |
+| Held-back loss | `estimate_loss` on the run's own windows (`EVAL_BATCHES` 20, seed plus `EVAL_SEED_OFFSET`), run in the quality child at each variant's own number format on the CPU | Measured; the 32-bit figure checked against the run's record |
+| Top-token agreement, largest score difference | Every position of the same windows, each variant against 32-bit | Measured |
+| Greedy reply | 64 tokens from the same prompt at temperature 0; first differing position | Measured |
+| Size comparison loss | Shared windows: 20 batches of 8 at the shortest chosen context, from the first run's held-back split | Measured; labelled "shared windows, not the runs' own" |
+| Ollama row | Ollama's own fields, `/api/ps`, `/api/show` | Reported by Ollama |
+| Through the lab's HTTP | One Chat reply with inference measurements on: the browser's `performance.now()` from sending to the first token event, beside the server's `time_to_first_token_ms` | Measured, loopback only |
+| Round trip | Typed by the person with how they measured it | Your figure |
+| Places, distances, the buys-and-costs table | Authored | Illustration or reasoning |
+
+### Design-time probes (not evidence; not shown on the page)
+
+To choose the settings above, the design agent ran short probes in the server's
+environment on the owner's Mac on 26 December 2026, with **randomly initialised** preset
+models, not trained ones, while about ten other agents worked (load average 34 to 52).
+They are recorded here only as reasons for the calls, and phase 6 replaces them with real
+measurements.
+
+- A fresh Python process took 0.9 to 1.8 s to import PyTorch. The model debugger's comment
+  records 3 to 6 s for its child's start under similar load on 25 December. **So the
+  new-process rung will dominate on this machine; the page must show it to scale.**
+- Small, CPU, 1 thread, 32-bit: first token 23.8 ms on the first call in the process and
+  1.2 ms on the second; later tokens about 1,100 to 1,500 a second. With 8 threads under
+  this load: 73 to 100 a second. **So threads default to 1 and the load average is
+  recorded.**
+- Small on MPS: the first call's first token took 1,168 ms, the second 9.0 ms; later
+  tokens 74 to 80 a second, slower than the CPU for a model this small. **So cold and warm
+  are separate rungs and MPS is offered, not assumed better.**
+- Medium, CPU, 1 thread: 32-bit later tokens 514 to 619 a second; F16 722 to 837;
+  dynamic int8 499 to 524. On one feed-forward block alone (288 → 1,152 → 288, one token)
+  32-bit took 44.5 µs, F16 475.6 µs, BF16 1,247.1 µs and dynamic int8 374.6 µs a call.
+  **So fewer bits did not mean faster on this processor in every case; the lesson must
+  measure, not assume.**
+- Medium state dictionaries saved with `torch.save`: 32-bit 24,377,535 B, F16 12,201,471 B,
+  dynamic int8 6,499,071 B.
+
+## Quality: which evaluation the lab already has
+
+The lab's measure of a GPT's quality is held-back loss on the run's own validation split,
+on the same windows every evaluation uses (`training/loop.py`), and the Model tree already
+uses it before and after its 8-bit and 4-bit copies. This lesson uses exactly that, plus
+the tree's largest-score-difference measure, plus two that a person can read without
+knowing what a loss is: top-token agreement and the greedy reply side by side. It does not
+invent a new score or ask a model to judge. A difference in loss in the third decimal place
+on one small model is a single measurement, and the page says that a change this small may
+not be visible in the replies (and shows the replies so the person can see).
+
+## How it fits the architecture
+
+### Server (new package `server/modellab/edge/` unless named)
+
+- `variants.py`: from a loaded `GPTAdapter`'s model, make each variant's state and its file
+  bytes; worked-out sizes from the shapes (the formulas above, one function, tested against
+  the files); int8 compute only when `"qnnpack"` or another engine is in
+  `torch.backends.quantized.supported_engines`, else a stated reason. Uses
+  `model/quantise.py` unchanged.
+- `model_tree/files.py` (shared, unlocked): add dtypes `F16` (NumPy `<f2`) and `BF16`
+  (written from PyTorch as 16-bit patterns) to the hand-written safetensors writer and
+  reader; the tree's own files are unchanged. That `BF16` is a safetensors dtype name is
+  **(not checked)** against the README for this design; phase 1 reads the README from the
+  pinned copy if one exists in the repository, else keeps BF16 in `torch.save` form and
+  says so.
+- `worker.py`: the child (`python -B -P -m modellab.edge.worker`), modes `timing` and
+  `quality`; reads one length-prefixed request and the variant bytes from standard input;
+  imports PyTorch and the lab's model code; writes the ready byte; sets threads and the
+  quantised engine for itself; runs the rungs or the quality measures; writes one JSON
+  report. It never opens the data folder.
+- `host.py`: the parent side, one `child_exchange.exchange` per variant per repetition,
+  `on_ready` for the new-process rung, file read timed, start-up 120 s and work 60 s per
+  child **(call)**, Stop through `check_stop`.
+- `quality.py`: the held-back windows from `prepare_inputs` (as `one_step.py` calls it) and
+  `get_batch` with the run's evaluation seed; the shared windows for the size comparison;
+  sent to the quality child as bytes (bounded: Medium at batch 32 is about 0.7 MB).
+- `ollama_reference.py`: one call through `knowledge/ollama.py`'s client with the same
+  local-only rule as every Ollama screen; `/api/ps` before, `/api/show` details, the
+  `METRICS` fields; nothing else.
+- `service.py`: one bench at a time (as `model_tree/service.py`), progress by stage,
+  Stop; refuses while a tree is growing or another bench runs; does not refuse while a run
+  trains but records it.
+- `store.py`: `<data>/edge/<bench id>/bench.json` and the variant files, written in a
+  `.making-<id>` folder and renamed when complete, as the tree does.
+- `routes.py` (`APIRouter(prefix="/api/edge")`): `GET /overview` (devices, engines, cores,
+  limits, eligible runs; starts nothing, contacts nothing); `POST /benches` (`run_ids` 1 to
+  3, `step`, `device`, `threads`, `prompt`, `confirm_private`); `GET /jobs/{id}`;
+  `POST /jobs/{id}/cancel`; `GET /benches`; `GET /benches/{id}`; `POST /ollama-reference`
+  (`model`, `prompt`; only from the button).
+- Shared files touched: `app.py` (router, service, `stop_services`), `deletion_kinds.py` (a
+  kind `edge-bench`: the folder), `reset_data.py` (the description names it),
+  `storage_routes.py` if Storage lists kinds explicitly, `source/excerpts.py` (excerpts
+  `edge_variants`, `edge_ladder`), `docs/glossary.md`.
+
+### `bench.json` (version 1)
+
+`id`, `made_at`, `runs` (each: `run_id`, `step`, `private`, `architecture`, `parameters`,
+`dataset_id`, `tokeniser_id`, `original_file_bytes`, `original_kind` `checkpoint` or
+`snapshot`), `settings` (`device`, `threads`, `prompt_ids`, `prompt_source`,
+`max_new_tokens` 64, `temperature` 0, `repetitions` 3, `warm_replies` 5), `conditions`
+(`load_before`, `load_after`, `python`, `torch`, `machine`, `overlap`), `variants` (each:
+`id`, `format`, `computes_in`, `available` or `reason`, `file`, `file_bytes`,
+`worked_out_bytes`, `ladder` with every raw repetition and its rungs in milliseconds,
+`memory`, `warm` raw rows), `quality` (per run per variant: `held_back_loss`,
+`recorded_validation_loss`, `top_token_agreement`, `positions`, `max_score_difference`,
+`greedy_ids`, `first_difference`; or `unavailable` with the reason), `size_comparison`
+(shared windows' description and each run's loss), `ollama` (optional, raw fields). Medians
+are computed by the web app from the raw rows, so a test can recompute them.
+
+### Web (`web/src/features/edge/`)
+
+`EdgeScreen.tsx` (sections 1 to 10), `WherePanel.tsx` (diagram, table twin, buys and
+costs), `BenchForm.tsx`, `ColdStartLadder.tsx` (to-scale bars, table twin),
+`VariantSpeed.tsx`, `VariantQuality.tsx` (replies with the first difference marked by an
+outline and a word, not colour alone), `SizeAgainstQuality.tsx`, `NearOrFar.tsx` (the
+round-trip field, kept in component state only), `OllamaReference.tsx`, `edgeApi.ts`,
+`edgeMath.ts` (medians, ranges, the round-trip sum), `edge.css` (tokens only),
+`edgeFixture.json` (made by the server code against a fixture run in tests),
+`edgeEvidence.json` (phase 6). Reused: `TableScroll`, `StateViews`, `GlossaryTerm`,
+`CodeExcerpt`, the run picker and private confirmation used by Chat. Shared:
+`web/src/app/nav.ts` (one item in Build with models), the router, `patterns.ts` (the
+`quantisation` and `latency` cards gain `/edge`; a new card `edge-inference` with status
+`runs` for the on-device part and its `scale` saying the network part is not measured),
+`GenerationSpeedPanel.tsx` and `ModelTree.tsx` (one link each, carrying the run).
+
+## States, keyboard and 390 px
+
+Loading, empty ("No saved GPT yet: train one on Train, or read the recorded example"),
+and error with retry for every query; a run with no causal mask (refused, as
+`load_verified_gpt` does); a private run awaiting confirmation; dataset or tokeniser gone
+(quality unavailable, speed available); int8 compute not available here (with the reason);
+MPS absent (the choice hidden with a sentence, not just missing); a bench running
+elsewhere or a tree growing (busy); Stop pressed (nothing kept); a child that never became
+ready (start-up limit, said in words); Ollama not answering, not local-only, or no model
+(as other Ollama screens); a saved bench whose run was since deleted (the bench still
+opens, the run link says it is gone). Every control in reading order, live regions for job
+progress, tables in `TableScroll`, no page scroll at 390 px, both themes, reduced motion
+(the ladder does not animate), colour and type tokens only.
+
+## Rules that bind it
+
+- **Connecting out.** Nothing leaves `127.0.0.1`. Ollama is contacted only by **Time one
+  reply in Ollama**; opening the screen, the overview and saved benches contact nothing.
+  The lesson never unloads a model from Ollama (decision 2).
+- **Source locks.** None edited; `python scripts/relock.py --check` unchanged after each
+  phase. `prepare_inputs` is called, not changed.
+- **Fresh clone on Linux.** Every test uses fixture runs and the CPU. MPS tests and the
+  int8-compute tests skip with a stated reason through `server/tests/prerequisites.py` when
+  MPS or a quantised engine is absent; the real-Ollama test skips without Ollama.
+- **Teaching text.** British spelling, sentence case, plain words; only what was measured,
+  worked out or coded; outside claims only as dated quotations after phase 5; new terms in
+  `docs/glossary.md`.
+- **Ports.** End-to-end runs set `MODELLAB_E2E_PORT`, never 8321 or 8399.
+
+## Outside claims the lesson would like (all not checked)
+
+Each is what the agent believes. None goes on a page until phase 5 reads its source in a
+networked session the owner allows; any that cannot be sourced is dropped.
+
+- Edge networks run code in data centres in many cities so that it runs near the person
+  making the request; Cloudflare describes its network this way and runs models on GPUs in
+  it as Workers AI **(not checked)**.
+- A shorter network distance lowers the round trip; light in fibre covers roughly 200 km a
+  millisecond **(not checked)**.
+- Ollama keeps a model loaded for a while after a request and accepts a `keep_alive` field,
+  where 0 unloads it at once **(not checked)**.
+- llama.cpp's quantisation types and their bits per weight: already quoted in
+  `docs/concepts/model-tree.md` from `tools/quantize/README.md`, read 6 December 2026.
+- `torch.ao.quantization` is deprecated in favour of `torchao`: read on this Mac in the
+  installed package's own warning (above); the PyTorch documentation was not read.
+- The safetensors format lists `F16` and `BF16` among its dtypes **(not checked)**.
+- macOS offers a command to empty the file cache, which needs administrator rights
+  **(not checked)**; the lab does not use it either way.
+
+## Risks
+
+- **A busy machine.** Ten agents on the owner's Mac move every number (probes above). The
+  load average is recorded and shown beside every bench; phase 6's evidence is recorded on
+  a quiet machine if the owner can give one, and says which.
+- **The page cache.** After the first bench a file read comes from memory, so the
+  loaded-process rung understates a first read from disk. Said on screen; not hidden.
+- **Deprecated int8 compute.** PyTorch may remove `torch.ao.quantization`; the variant then
+  reads "not available in this PyTorch" and the lesson still stands on the other five.
+- **Tiny differences.** On small models, quantised losses may differ in the fourth decimal
+  place (the tree's 3.0756 against 3.0761). The page shows the replies and agreement so a
+  person sees what such a difference does.
+- **Disk.** Six variants of a Medium model are about 65 MB per bench (worked out: 24.3 +
+  12.2 + 12.2 + 6.2 + 3.2, plus about 6.5 for int8 compute from the probe). Shown before Start; Storage deletes a bench.
+- **Python start counts as the cold start.** An edge platform's runtime starts differently;
+  the page says the ladder is this lab's Python and PyTorch, not a platform's.
+- **Shared files with other tickets.** `nav.ts`, `patterns.ts`, `app.py`, `glossary.md`,
+  `deletion_kinds.py`: a few lines each.
+
+## Testing and acceptance
+
+- **Server, in process** (`test_edge_variants.py`): each variant's worked-out bytes equal
+  its file's tensor bytes; F16 and BF16 files read back equal to the cast; the teaching
+  quantiser's files match `model_tree`'s layout; on a fixture run, the 32-bit held-back
+  loss equals the run's recorded validation loss; a variant against itself has agreement
+  1.0 and difference 0; greedy replies are deterministic; private runs refused without
+  confirmation; a run whose dataset is gone gives `quality.unavailable` and timing still
+  runs; sizes and quality for three runs with shared windows.
+- **Server, real processes** (`test_edge_process.py`): each child becomes ready, reports
+  rungs in order (start before build before first token), `ru_maxrss` read in the right
+  unit per platform; Stop kills the group and leaves no `.making-` folder; the int8 variant
+  reports its reason when no engine exists (forced by a test seam); MPS skipped with a
+  reason off a Mac; one child per repetition (counted through the `subprocess` seam, as the
+  debugger's tests do).
+- **Routes**: overview contacts no Ollama (a fake transport that fails if called); the
+  Ollama reference against the scripted fake (`server/tests/fakes/ollama.py`); deletion
+  preview and confirmation; reset.
+- **Web** (Vitest): every section's states against `edgeFixture.json`; medians and ranges
+  recomputed from raw rows; the round-trip sum; keyboard paths; the first-difference mark
+  has text, not colour only.
+- **End to end** (`e2e/edge.spec.ts`): a seeded bench folder at 1440 and 390 px, both
+  themes, by keyboard; no request to Ollama on opening; the round-trip field never sent to
+  the server.
+- **Real runs on the Mac** (phase 6): the worked example on the person's own Small run,
+  then Tiny, Small and Medium on the built-in sample for the size comparison, CPU 1 thread
+  and MPS, and one Ollama reference with `qwen3:0.6b`; recorded in `edgeEvidence.json` and
+  the ledger with the conditions.
+- **Acceptance (`lab-sf8`)**: a second agent follows the worked example on a real saved
+  bench, recomputes every median and size from `bench.json` and the files, checks every
+  label (measured, worked out, your figure, reported by Ollama, illustration, unavailable),
+  and records what a first-time reader would not understand.
+
+## Phases (each one builder and one reviewer)
+
+1. **Variants, sizes and quality** (server). `variants.py`, `files.py` dtypes, the quality
+   child (`worker.py` in `quality` mode), `quality.py`, `store.py`, `service.py`, the
+   routes except Ollama, deletion kind and reset. Six variants on CPU, held-back loss with
+   its check, agreement, difference, greedy replies, shared windows. Tests above; no
+   screen.
+2. **The cold-start ladder** (server). `worker.py` `timing` mode, `host.py`, three rungs,
+   repetitions, memory, conditions, MPS where present; process tests.
+3. **Ollama reference and the loopback row** (server and a little web). `ollama_reference.py`
+   and its route; the browser-timed Chat reply helper in `edgeApi.ts`; fakes only, plus one
+   skipped-without-Ollama real test.
+4. **The screen** (web). `/edge`, sections 1 to 10, every state, `edgeFixture.json` from
+   phases 1 to 3, nav, Map cards, links from Chat and the Model tree, `e2e/edge.spec.ts`.
+5. **The guide and the sources** (docs). `docs/real-world/edge-inference.md` in the Guides
+   group "Real-world AI systems" (the industry track's place for it), glossary entries,
+   `docs/CURRENT-STATE.md`, the guide catalogue; outside claims read and quoted with dates
+   in a networked session the owner allows, or left off the page.
+6. **Real runs and acceptance**. The runs listed above on the owner's Mac, `edgeEvidence.json`,
+   the ledger rows, the second agent's learner-journey review.
+
+Order: 1, 2, then 3 and 4 in either order (4 can start on 1 and 2's fixture), then 5 and
+6. Phase 5 can be written without the network, with every outside claim kept off the page.
+
+## Decisions for the owner
+
+1. **An Ollama model in the comparison.** (a) A reference row for speed, cold start and
+   size, reported by Ollama, no quality; (b) left out; (c) a quality comparison too.
+   **Recommendation: (a).** It shows what a production runtime does with a 0.6 billion
+   parameter model in its own number format beside the person's 0.8 million, which is the
+   point of "model size"; (c) would set losses from different tokenisers and texts side by
+   side, which mean nothing together.
+2. **Forcing a cold load in Ollama.** (a) Never unload; report whether the model was already
+   loaded (`/api/ps`) and Ollama's `load_duration`; (b) a button that unloads it first
+   (`keep_alive` 0, not checked). **Recommendation: (a).** Unloading changes a program other
+   screens, other agents and the owner's own work share.
+3. **PyTorch dynamic int8, which PyTorch itself marks deprecated.** (a) Include it where an
+   engine exists, labelled deprecated; (b) leave it out. **Recommendation: (a).** It is the
+   only real 8-bit compute available without a download, and the contrast with storage-only
+   8 bits is the lesson's sharpest point.
+4. **Keep each bench's variant files, or only their sizes.** **Recommendation: keep**, with
+   the total shown before Start and Storage deleting a bench, so a person can open the files
+   and a later bench can reuse them.
+5. **Where the screen sits and its name.** **Recommendation: `/edge`, "Speed, size and
+   quality", in Build with models**, linked from Chat's Generation speed, the Model tree and
+   the industry track's index when it exists.
+6. **The person's round-trip figure.** (a) A field kept in the browser tab only, labelled
+   "your figure"; (b) no field. **Recommendation: (a)**, as the industry track does with
+   prices: it keeps the arithmetic real and the distance honestly the person's.
+7. **MPS in the bench.** **Recommendation: offer it where present**, with cold and warm
+   shown apart, because the probe suggests it is slower than the CPU for these small models
+   and that is worth seeing.
+8. **Threads.** **Recommendation: 1 by default, 4 as a choice**, with the load average
+   recorded; more threads on a shared machine made things slower in the probe.
+9. **Repetitions.** **Recommendation: 3 new processes and 5 warm replies per variant**;
+   about two minutes for six variants of a Small model on a busy machine (estimate from the
+   probes, not measured).
+10. **A real network hop.** The fleet (`MODELLAB_FLEET_PEER=1`) puts a second lab on the
+    home network. **Recommendation: not in this ticket**; a later one could time a
+    generation on a peer, which is one hop, not an edge network. `lab-4gh.10` is where a
+    remote model is measured, and this page links to it once it exists.
+11. **A Q4_K_M or other GGUF quantisation.** It needs `llama-quantize`, which the pinned
+    reference build leaves out, applies only to Qwen exports, and touches the chat export
+    lock. **Recommendation: not in this lesson.**
+12. **Shared windows across sizes.** **Recommendation: yes**, at the shortest context of the
+    chosen runs, labelled, beside each run's own-window loss, because losses on different
+    context lengths measure different things (as `docs/CURRENT-STATE.md` already warns).
+
+## What could not be established
+
+- Every outside claim above: no page was opened.
+- Which quantised engine PyTorch 2.15.0 offers on a Linux CPU build, so whether the int8
+  variant runs on GitHub's runners (the tests skip if not).
+- Whether the lab's hand-written safetensors reader and writer can take `BF16` without
+  reading the format's README again.
+- Real numbers for any trained model: only randomly initialised presets were probed, on a
+  busy machine.
+- How long a whole bench takes on a quiet machine.
+- Whether a quantised Ollama model's `size` from `/api/ps` matches its file on disk.
