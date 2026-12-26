@@ -225,6 +225,12 @@ def test_the_rules_name_the_programs_own_functions_among_what_it_can_call():
             "it must print what the answer needs.") in pattern.RULES
 
 
+def test_the_extraction_rule_names_every_way_a_tried_program_can_end_before_the_final_answer():
+    """The tab shows this rule; a program of functions alone (lab-559) also counts as tried."""
+    assert ("Once a program has been tried, whether it ran, was refused, was not run because it only defined "
+            "functions and called none, or failed, a reply with no program is the final answer.") in pattern.EXTRACTION
+
+
 def test_a_reply_without_a_program_ends_the_run_as_it_happened(agents):
     lab, fake = agents
     fake.script = says("The Recipe cards dataset holds 30900 training characters.")
@@ -318,6 +324,16 @@ def test_the_call_budget_ends_a_run_of_bad_programs(agents):
     assert run["ended"] == "call_budget" and len(run["calls"]) == 3
     assert [(p["round"], p["state"]) for p in programs(run)] == [(1, "refused"), (2, "refused"), (3, "refused")]
     assert run["totals"]["refusals"] == 3 and run["code_mode"]["rounds"] == 3
+
+
+def test_the_call_budget_ends_a_run_of_programs_whose_functions_are_never_called(agents):
+    """lab-559: a program of functions alone is told and counted like a refusal, so it cannot loop for ever."""
+    lab, fake = agents
+    fake.script = lambda body: reply(fenced("def main():\n    print(1)"))
+    _, [run] = start(lab, pattern="code_mode", budget=3)
+    assert run["ended"] == "call_budget" and len(run["calls"]) == 3
+    assert [(p["round"], p["state"]) for p in programs(run)] == [(1, "not_called"), (2, "not_called"), (3, "not_called")]
+    assert (run["totals"]["not_called"], run["totals"]["refusals"], run["code_mode"]["rounds"]) == (3, 0, 3)
 
 
 def test_stop_ends_the_program_waiting_on_a_tool_and_the_child_is_gone(agents, monkeypatch, launched):

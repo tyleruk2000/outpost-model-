@@ -18,7 +18,7 @@ then differs in one thing: how the model calls the tools.
    (design D10) within the run's model-call budget; each program is one round. A program
    that only defines functions and calls none (`interpreter.NotCalled`) is not run: the
    model is told so, as it is told of a refusal, and the step's state is ``not_called``. A
-   reply with no program after a program has been tried (run, refused or failed) is the final answer.
+   reply with no program after a program has been tried (run, refused, not called or failed) is the final answer.
 
 A tool error, or a result that is not what the tool's output schema promises, reaches the
 program as the tool's failure, in words the host or the server wrote: the program ends
@@ -48,8 +48,9 @@ EXTRACTION = ("The program is the text of the first fenced block whose opening l
               "lines and every block after the program are not run. A fence opened and never closed is not a "
               "program. The reply's text is searched as Ollama returned it, any <think> part in it included; "
               "thinking that Ollama returns apart from the text is not searched. If the first reply holds no "
-              "program, the run ends (no program). Once a program has been tried, whether it ran, was refused or "
-              "failed, a reply with no program is the final answer.")
+              "program, the run ends (no program). Once a program has been tried, whether it ran, was refused, "
+              "was not run because it only defined functions and called none, or failed, a reply with no program "
+              "is the final answer.")
 
 LANGUAGES = ("", "python", "py", "python3")
 MARKS = "`~"
