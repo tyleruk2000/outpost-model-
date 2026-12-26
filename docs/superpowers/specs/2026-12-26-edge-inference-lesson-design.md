@@ -216,14 +216,33 @@ greedy. **Start** runs everything; **Stop** kills the current child and keeps no
 half-made.
 
 **4. The cold-start ladder** (diagram and table). Three rungs per variant, each the median
-and the range of its repetitions:
+and the range of its repetitions. The ladder follows what the code does (settled by the
+builder, 26 December 2026): the parent reads the variant's file before it starts the
+child; the child imports, writes its ready byte, and only then receives its request and
+the file's bytes on its pipe (`child_exchange` sends nothing before the ready byte); it
+builds the model from those bytes, makes its first token, then drops the model and builds
+it again from the bytes it still holds, and finally makes its warm replies.
 
 ```text
-start process ──► imports done ──► file read ──► model built ──► first token ──► later tokens
-|<── new process ─────────────>|
-                                |<── loaded process ─────────────────────────>|
-                                                                 |<── warm ──>|
+parent: read file ─► start process ─► ready byte ─► bytes received ─► model built ─► first token ─► (drop, build again) ─► first token ─► warm replies
+        |<─ file read ─>|<── new process ──────>|
+                                                 |<── first load in a new process ─────────>|
+                                                                                             |<── loaded process ──────────────────>|
+                                                                                                                                     |<─ warm ─>|
 ```
+
+- **New process** (parent's clock): from just before the process starts to its ready byte.
+- **File read** (parent's clock): reading the variant's file into memory, before the process
+  starts; after the first bench usually from the operating system's page cache.
+- **Bytes received** (child's clock): from writing the ready byte to holding the whole
+  request and file; a copy through a pipe on one machine, shown so it is not hidden in
+  another rung.
+- **Loaded process** (child's clock, plus the parent's file read): a process that has
+  imported everything builds the model again from bytes already in memory and makes a
+  first token; the page shows it as that measured build and first token plus the measured
+  file read, labelled as a sum of two measurements, because a real process that stays up
+  would read its file itself.
+- **Warm**: first token and later tokens from a model already built and already used.
 
 The page draws the rungs to scale for the selected variant (a bar per rung, values
 printed, a table twin), then says which rung dominates.
@@ -286,7 +305,7 @@ take, what does the first suggestion after the app wakes cost, and can we ship i
 | --- | --- | --- | --- | --- |
 | Choose | The run's saved last step | The person picks it; the server opens it with `load_verified_gpt` | 817,152 parameters (worked out: Small, vocabulary 58) | Variants |
 | Variants | The 32-bit weights | Cast to F16 and BF16; teaching quantiser at 8 and 4 bits; dynamic int8 if an engine exists; each written to `<data>/edge/<bench>/` | Six files; worked-out bytes in the next table | Ladder, quality |
-| Ladder | Each file's bytes | For each variant, three new processes: the parent times start to ready; the child times reading the bytes into tensors, building the model and the first token; then drops the model and builds it again (loaded process); then five warm replies | Medians and ranges per rung | Speed table |
+| Ladder | Each file's bytes | For each variant, three new processes: the parent reads the file, then times start to ready; the child times receiving the request and bytes after its ready byte, building the model and the first token; then drops the model and builds it again from the bytes it holds (loaded process, shown with the parent's file read added); then five warm replies | Medians and ranges per rung | Speed table |
 | Speed | The children's reports | Medians of time to first token and later tokens per second, peak resident memory | One row per variant | Near or far |
 | Quality | The run's held-back windows | Each variant on the same 20 windows; the 32-bit loss checked against the run's recorded validation loss where one exists at that step; top-token agreement; largest score difference; greedy reply compared | One row per variant | Decision |
 | Near or far | Speed table, the person's typed round trip | Adds the round trip to the measured first-token time | "If the machine were that far away" row | Decision |
@@ -313,7 +332,8 @@ real run of it on the owner's Mac and the page's example then shows those number
 | Shown | How | Label |
 | --- | --- | --- |
 | New-process start | Parent: `time.perf_counter()` just before `Popen` to the ready byte (`on_ready`); the child writes ready after `import torch` and the lab's modules | Measured |
-| File read | Parent: time to read the variant's file into memory (after the first bench this is usually served from the operating system's page cache, which the lab cannot empty; said on screen) | Measured |
+| File read | Parent: time to read the variant's file into memory, before the child starts (after the first bench this is usually served from the operating system's page cache, which the lab cannot empty; said on screen) | Measured |
+| Bytes received | Child: from writing the ready byte to holding the request and the file's bytes from its pipe | Measured |
 | Model built | Child: bytes to tensors, `GPT(...)`, `load_state_dict`, `.to(device, dtype)`, `eval()`; for int8 compute, the quantised modules rebuilt from their saved state | Measured |
 | First token | Child: from calling `generate` to its first `GenStep`; on MPS, the first call includes PyTorch's own first-use work, so cold and warm are shown apart | Measured |
 | Later tokens per second | Child: (tokens − 1) over the time from the first to the last `GenStep`, as `generationSpeed.ts` defines it | Measured |
@@ -357,6 +377,43 @@ measurements.
 - Medium state dictionaries saved with `torch.save`: 32-bit 24,377,535 B, F16 12,201,471 B,
   dynamic int8 6,499,071 B.
 
+### Limits, measured (phase 1 builder, 26 December 2026; settles the reviewer's point on the 60 s limit)
+
+The draft's 60 s work limit was sized for one timing child, not for a quality pass. To set
+the quality child's limit, a Medium GPT (6 × 288, context 256, batch 32, character
+tokeniser on the built-in sample, 6,085,440 parameters) was trained for 20 steps on the CPU
+in a scratch folder outside the owner's `data/`, and the quality child's work was timed in
+one process at one thread on the owner's Mac (PyTorch 2.15.0, Python 3.15, load average
+50 to 97 while about ten other agents worked): 20 held-back windows of 32 × 256 (163,840
+positions) through the 32-bit model and each variant, plus a 64-token greedy reply. Wall
+seconds for the pair (32-bit plus variant; the 32-bit row is the 32-bit model twice), with
+processor seconds in brackets:
+
+| Variant | Wall s | Processor s | Held-back loss |
+| --- | ---: | ---: | ---: |
+| 32-bit | 53.6 | 36.4 | 2.956920 (the run's recorded 2.956920, equal) |
+| F16 | 157.8 | 138.9 | 2.956923 |
+| BF16 | 251.4 | 169.2 | 2.956863 |
+| 8-bit storage | 109.9 | 34.5 | 2.956946 |
+| 4-bit storage | 110.6 | 38.4 | 2.961572 |
+| 8-bit compute (dynamic) | 120.3 | 61.7 | 2.957080 |
+
+These are evidence for limits only, not lesson figures (random-like weights after 20
+steps, a loaded machine). So a BF16 pass on a Medium model takes about four minutes here,
+not one, and the limit grows with the work: `bench.quality_limit` is 60 s plus positions ×
+parameters × (the variant's rate + the 32-bit rate) × 8, with each rate the processor
+seconds per position per parameter above, rounded up (32-bit 2.0e-11, F16 1.3e-10, BF16
+1.6e-10, 8-bit storage 2.0e-11, 4-bit storage 2.1e-11, dynamic 8-bit 4.5e-11). Wall time
+was up to 2.9 times processor time at this load; the margin of 8 allows about 2.75 times
+more. A BF16 Medium pass at batch 32 gets about 25 minutes; a pass whose limit would pass
+30 minutes (BF16 Medium at batch 64 or more) is not run, and its row says why. The whole
+quality bench of one Medium model took about 13 minutes of work here. The timing child's
+limit (phase 2) is to be set the same way, from its own measurement.
+
+The same Medium weights' held-back loss on MPS differed from the CPU's by 1.2e-8, so a run
+that evaluated on another device is checked within 1e-4 (CUDA not measured); a run that
+evaluated on the CPU within 1e-6, as the Model tree's test.
+
 ## Quality: which evaluation the lab already has
 
 The lab's measure of a GPT's quality is held-back loss on the run's own validation split,
@@ -379,18 +436,21 @@ not be visible in the replies (and shows the replies so the person can see).
   `model/quantise.py` unchanged.
 - `model_tree/files.py` (shared, unlocked): add dtypes `F16` (NumPy `<f2`) and `BF16`
   (written from PyTorch as 16-bit patterns) to the hand-written safetensors writer and
-  reader; the tree's own files are unchanged. That `BF16` is a safetensors dtype name is
-  **(not checked)** against the README for this design; phase 1 reads the README from the
-  pinned copy if one exists in the repository, else keeps BF16 in `torch.save` form and
-  says so.
+  reader; the tree's own files are unchanged. That `F16` and `BF16` are safetensors dtype
+  names was checked by the phase 1 builder in the installed safetensors package itself
+  (version 0.8.0, `safetensors/torch.py`'s dtype table, in the examples environment, 26
+  December 2026; no README copy is in the repository).
 - `worker.py`: the child (`python -B -P -m modellab.edge.worker`), modes `timing` and
   `quality`; imports PyTorch and the lab's model code; writes the ready byte; then reads one length-prefixed request and the variant
   bytes from standard input (`child_exchange` sends nothing before the ready byte); sets threads and the
   quantised engine for itself; runs the rungs or the quality measures; writes one JSON
   report. It never opens the data folder.
-- `host.py`: the parent side, one `child_exchange.exchange` per variant per repetition,
-  `on_ready` for the new-process rung, file read timed, start-up 120 s and work 60 s per
-  child **(call)**, Stop through `check_stop`.
+- `host.py`: the parent side, one `child_exchange.exchange` per variant (per repetition for
+  timing), `on_ready` for the new-process rung, start-up 120 s as the model debugger's,
+  Stop through `check_stop`, the whole group killed and collected on every path. Built in
+  phase 1 for the quality child, so that phase is testable on its own; phase 2 adds the
+  timing mode and the file read. Work limits are set from measurement (above, "Limits,
+  measured"), not one figure for both modes.
 - `quality.py`: the held-back windows from `prepare_inputs` (as `one_step.py` calls it) and
   `get_batch` with the run's evaluation seed; the shared windows for the size comparison;
   sent to the quality child as bytes (bounded: Medium at batch 32 is about 0.7 MB).
@@ -493,7 +553,9 @@ networked session the owner allows; any that cannot be sourced is dropped.
   `docs/concepts/model-tree.md` from `tools/quantize/README.md`, read 6 December 2026.
 - `torch.ao.quantization` is deprecated in favour of `torchao`: read on this Mac in the
   installed package's own warning (above); the PyTorch documentation was not read.
-- The safetensors format lists `F16` and `BF16` among its dtypes **(not checked)**.
+- The safetensors format lists `F16` and `BF16` among its dtypes: read in the installed
+  safetensors 0.8.0 package's own dtype table on 26 December 2026 (the format's README
+  itself was not read).
 - macOS offers a command to empty the file cache, which needs administrator rights
   **(not checked)**; the lab does not use it either way.
 
@@ -551,12 +613,18 @@ networked session the owner allows; any that cannot be sourced is dropped.
 ## Phases (each one builder and one reviewer)
 
 1. **Variants, sizes and quality** (server). `variants.py`, `files.py` dtypes, the quality
-   child (`worker.py` in `quality` mode), `quality.py`, `store.py`, `service.py`, the
-   routes except Ollama, deletion kind and reset. Six variants on CPU, held-back loss with
-   its check, agreement, difference, greedy replies, shared windows. Tests above; no
-   screen.
-2. **The cold-start ladder** (server). `worker.py` `timing` mode, `host.py`, three rungs,
-   repetitions, memory, conditions, MPS where present; process tests.
+   child (`worker.py` in `quality` mode) **and its parent** (`host.py`'s exchange, limits
+   and Stop, `protocol.py`), `quality.py`, `store.py`, the bench itself (`bench.py`) and
+   `service.py` (one bench at a time, not yet wired into the app). Six variants on CPU,
+   held-back loss with its check, agreement, difference, greedy replies, shared windows.
+   Tested in process and through real children; no routes, no screen. (Reordered by the
+   builder on 26 December 2026: the draft put `host.py` in phase 2, which left phase 1's
+   child with no parent to test it through.)
+2. **The cold-start ladder and the routes** (server). `worker.py` `timing` mode on the same
+   host, the file read, three rungs, repetitions, memory, conditions, MPS where present;
+   process tests; then the routes except Ollama, the service in `app.py` (refusing while a
+   tree grows, stopped at shutdown), the deletion kind and reset, so the routes serve the
+   whole `bench.json`.
 3. **Ollama reference and the loopback row** (server and a little web). `ollama_reference.py`
    and its route; the browser-timed Chat reply helper in `edgeApi.ts`; fakes only, plus one
    skipped-without-Ollama real test.
@@ -622,8 +690,6 @@ Order: 1, 2, then 3 and 4 in either order (4 can start on 1 and 2's fixture), th
 - Every outside claim above: no page was opened.
 - Which quantised engine PyTorch 2.15.0 offers on a Linux CPU build, so whether the int8
   variant runs on GitHub's runners (the tests skip if not).
-- Whether the lab's hand-written safetensors reader and writer can take `BF16` without
-  reading the format's README again.
 - Real numbers for any trained model: only randomly initialised presets were probed, on a
   busy machine.
 - How long a whole bench takes on a quiet machine.
