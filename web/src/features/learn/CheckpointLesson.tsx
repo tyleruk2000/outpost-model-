@@ -90,7 +90,7 @@ function CalculationResult({ result, run }: { result: NeuronCalculation; run: Ru
     </figure>
     <details><summary>Inspect all {products.length} inputs</summary>
       <p>Read across any row. The first two numbers multiply to give the third, to the precision of the calculation. The diagram rounds for reading. The table shows the returned numbers.</p>
-      <TableScroll label="Complete contribution table"><table className="data-table teaching-table">
+      <TableScroll label="Complete contribution table"><table>
         <caption>All inputs, weights and products</caption>
         <thead><tr>{["Index", "Input", "Weight", "Product"].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
         <tbody>{products.map((product, index) => <tr key={index}><th scope="row">{index}</th>
