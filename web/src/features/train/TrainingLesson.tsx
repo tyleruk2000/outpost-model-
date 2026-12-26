@@ -12,7 +12,7 @@ import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { runQuery } from "../runs/queries";
 import { tokenisersQuery } from "../tokenisers/queries";
 import "./trainingLesson.css";

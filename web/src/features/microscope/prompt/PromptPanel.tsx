@@ -7,7 +7,7 @@ import { ApiError } from "../../../api/client";
 import { Explained } from "../../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { useAccessRequired } from "../../../api/accessSession";
-import { guideHref } from "../../guides/guideSlugs";
+import { guideHref } from "../../../content/guideSlugs";
 import { canReadSavedEvidence, useMicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
 import { usePlaybackReadiness } from "../timeline/readiness";
 import { PromptGenerate } from "./PromptGenerate";

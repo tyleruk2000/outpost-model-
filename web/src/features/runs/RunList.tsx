@@ -31,7 +31,7 @@ import { evaluateEncoderPath } from "../embeddings/scratchLinks";
 import { archiveOffline } from "../storage/ArchiveNotice";
 import { switchesOn } from "../train/form";
 import { experimentPath, kindsQuery } from "../train/queries";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { ordinal } from "../train/queue";
 import { comparePath, describeShape, formatLoss, stoppedByLab, trainedOnName } from "./queries";
 import { RunStatusWord } from "./RunStatusWord";

@@ -7,7 +7,7 @@ import { ContextHelp } from "../../../components/ContextHelp";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { formatCount } from "../../../components/format";
 import { readChatHandoffKey } from "../../chat/chatHandoff";
-import { guideHref } from "../../guides/guideSlugs";
+import { guideHref } from "../../../content/guideSlugs";
 import { microscopeSearch, type StageId } from "../paths";
 import { canReadSavedEvidence, useMicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
 import { usePlaybackReadiness } from "../timeline/readiness";

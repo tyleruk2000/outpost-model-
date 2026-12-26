@@ -19,7 +19,7 @@ import { clearLesson, readLesson, subscribeLesson } from "../features/follow/ses
 import { AccessPage } from "../features/access/AccessPage";
 import { clearChatHandoff, readChatHandoffKey, revokeUnrelatedChatHandoff } from "../features/chat/chatHandoff";
 import { ControlHelp, useExplained } from "../components/ControlHelp";
-import { guideHref } from "../features/guides/guideSlugs";
+import { guideHref } from "../content/guideSlugs";
 import { formatCount } from "../components/format";
 import { HardwareMeter } from "./HardwareMeter";
 import { JourneyStrip } from "../features/start/JourneyStrip";

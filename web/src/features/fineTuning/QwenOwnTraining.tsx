@@ -5,7 +5,7 @@ import { ControlHelp, useExplained } from '../../components/ControlHelp';
 import { ErrorState, Loading } from '../../components/StateViews';
 import { TableScroll } from '../../components/TableScroll';
 import { GlossaryTerm } from '../../components/GlossaryTerm';
-import { guideHref } from '../guides/guideSlugs';
+import { guideHref } from '../../content/guideSlugs';
 import type { ExamplesInfo } from './qwenTypes';
 import { type TrainingInfo, qwenExamplesApi } from './qwenExamplesApi';
 import { waitForPoll } from './gpt2Api';

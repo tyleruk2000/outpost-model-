@@ -7,7 +7,7 @@ import { Heatmap } from "../../components/Heatmap";
 import { partNumber } from "../../components/partNumbers";
 import { LineChart } from "../../components/LineChart";
 import { TableScroll } from "../../components/TableScroll";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { formatLearningRate } from "../../components/format";
 import { bytes, figure, type NodeId, type Tree, type TreeNode } from "./api";
 

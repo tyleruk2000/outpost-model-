@@ -6,7 +6,7 @@ import { Link, useSearchParams } from 'react-router';
 import { ControlHelp, Explained, useExplained } from '../../components/ControlHelp';
 import { AskFirst } from '../../components/AskFirst';
 import { Page } from '../../components/Page';
-import { guideHref } from '../guides/guideSlugs';
+import { guideHref } from '../../content/guideSlugs';
 import { Loading, Empty, ErrorState } from '../../components/StateViews';
 import { ApiError } from '../../api/client';
 import type { DatasetInfo } from '../../api/types';

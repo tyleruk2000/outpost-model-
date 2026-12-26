@@ -16,7 +16,7 @@ import { observeStep } from '../microscope/modelState';
 import { savedChoices, type SaveChoice } from '../runs/savedComparison';
 import { shortId, trainedOnName } from '../runs/queries';
 import { archiveOffline } from '../storage/ArchiveNotice';
-import { guideHref } from '../guides/guideSlugs';
+import { guideHref } from '../../content/guideSlugs';
 import { previewNative, startNative, type NativePreview, type NativeSelection } from './nativeApi';
 import { NativeFineTuningResult } from './NativeFineTuningResult';
 import './fineTuning.css';

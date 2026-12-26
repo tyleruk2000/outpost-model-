@@ -14,7 +14,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { VisualReading } from "../../components/VisualReading";
 import { formatValue } from "../../components/chart";
 import { formatBytes, formatCount } from "../../components/format";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { DownloadControls } from "./DownloadControls";
 import { speedLabel, stateLabel, timeLeft } from "./format";
 import "./download-detail.css";

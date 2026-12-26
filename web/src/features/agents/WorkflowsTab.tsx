@@ -15,7 +15,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { VisualReading } from "../../components/VisualReading";
 import { formatCount } from "../../components/format";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { type Call, type Connection, decide, type InterruptPoint, type Overview, overviewKey, resumeRun, type RunRecord, type RunSummary,
   type Stage, startRuns, stopRuns, useNote, useNotes, useRun, type WorkflowId } from "./api";
 import { ContextInspector } from "./ContextInspector";

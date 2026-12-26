@@ -9,7 +9,7 @@ import guideGroups from "./guideCatalogue.json";
 import { findSource } from "./guideAssets";
 import { collectGuideHeadings, guideHeadings, guideTitle, headingLinesSuffice, outlineHeadings, parseGuide, type GuideHeading } from "./guideHeadings";
 import glossary from "../../../../docs/glossary.md?raw";
-import { guideForScreen, guideForSettings } from "./guideSlugs";
+import { guideForScreen, guideForSettings } from "../../content/guideSlugs";
 import { resolveGuideLink } from "./links";
 
 function guideNodes(tree: Root): RootContent[] {

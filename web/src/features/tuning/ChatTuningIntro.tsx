@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { guideHref } from '../guides/guideSlugs';
+import { guideHref } from '../../content/guideSlugs';
 import type { Setup } from './chatTuningApi';
 
 const glossary = (anchor: string) => guideHref('docs/glossary.md', anchor);

@@ -13,7 +13,7 @@ import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
 import type { RunInfo } from "../../api/types";
 import { runsQuery } from "../../api/queries";
 import { LearningGuide } from "../../components/LearningGuide";
-import { guideForScreen } from "../guides/guideSlugs";
+import { guideForScreen } from "../../content/guideSlugs";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { inspectEncoderPath } from "../embeddings/scratchLinks";

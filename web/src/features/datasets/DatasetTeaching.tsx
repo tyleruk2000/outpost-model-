@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { ContextHelp } from "../../components/ContextHelp";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import type { SourceSplit } from "../tokenisers/tokeniserOriginModel";
 
 export const splitMeaning: Record<SourceSplit, string> = {

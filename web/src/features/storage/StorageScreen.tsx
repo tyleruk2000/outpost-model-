@@ -7,7 +7,7 @@ import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatBytes } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { LocationsPanel } from "./LocationsPanel";
 import { ArchiveSetting } from "./ArchiveSetting";
 import { useStorage } from "./queries";

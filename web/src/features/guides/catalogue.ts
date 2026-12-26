@@ -1,5 +1,5 @@
 import guideGroups from "./guideCatalogue.json";
-import { guideSlug } from "./guideSlugs";
+import { guideSlug } from "../../content/guideSlugs";
 import { guideTitle } from "./guideHeadings";
 
 const TEXTS = import.meta.glob<string>([

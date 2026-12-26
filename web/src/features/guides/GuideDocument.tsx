@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router";
 import type { GuideEntry } from "./catalogue";
 import { GuideMarkdown } from "./GuideMarkdown";
 import { guideHeadings } from "./guideHeadings";
-import { guideHref } from "./guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { decode } from "./links";
 
 export function useReaderFocus(hash: string | undefined, page: string) {

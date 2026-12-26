@@ -7,7 +7,7 @@ import type { TokeniserInfo } from "../../../api/types";
 import { formatCount } from "../../../components/format";
 import { Page } from "../../../components/Page";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
-import { guideHref } from "../../guides/guideSlugs";
+import { guideHref } from "../../../content/guideSlugs";
 import { tokeniserName, useRecordNames, shortId } from "../../../components/recordNames";
 import { tokenisersQuery } from "../queries";
 import { CompareResults } from "./CompareResults";

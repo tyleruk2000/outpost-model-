@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import type { RunEvalRow, RunStepRow } from "../../api/types";
 import { formatCount, formatProbability } from "../../components/format";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { formatLoss } from "./queries";
 
 /**

@@ -1,4 +1,4 @@
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import type { StageId } from "./paths";
 
 interface Lesson {

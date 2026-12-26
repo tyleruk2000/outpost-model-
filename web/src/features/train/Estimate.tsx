@@ -9,7 +9,7 @@ import { Link } from "react-router";
 import { ApiError } from "../../api/client";
 import type { Device, KindEstimate } from "../../api/types";
 import { formatCount } from "../../components/format";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { estimateTrainingSeconds, roughDuration, type TrainingShape } from "./estimateHelpers";
 import { DiskEstimateLine, MemoryEstimate } from "./MemoryEstimate";
 

@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { Guides } from "./Guides";
 import { GuideReader, GuideSource } from "./GuideReader";
 import { readerPaths } from "./catalogue";
-import { guideHref } from "./guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { expectEveryControlExplained } from "../../test/explained";
 
 function open(path: string) {

@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { Link } from "react-router";
-import { guideHref } from "../features/guides/guideSlugs";
+import { guideHref } from "../content/guideSlugs";
 import { Explained } from "./ControlHelp";
 import { LearningFlow, type FlowStep } from "./LearningFlow";
 import { SourceListing } from "./SourceCode";

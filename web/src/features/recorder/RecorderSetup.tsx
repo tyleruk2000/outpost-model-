@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { Explained } from "../../components/ControlHelp";
 import { GuideDiagram } from "../guides/GuideDiagram";
 import { DataText, Facts, stateLabel } from "./Display";

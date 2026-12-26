@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { Link } from "react-router";
 import { Heatmap } from "../../../components/Heatmap";
 import { TableScroll } from "../../../components/TableScroll";
-import { guideHref } from "../../guides/guideSlugs";
+import { guideHref } from "../../../content/guideSlugs";
 import type { CapturedStep, CaptureRecord, Prediction } from "./debuggerApi";
 import type { Piece } from "../prompt/promptApi";
 import { shortPiece } from "../vocabulary";

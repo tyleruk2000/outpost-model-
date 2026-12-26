@@ -33,7 +33,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { machinesQuery } from "../fleet/api";
 import { when } from "../fleet/MachineCard";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { kindsQuery } from "../train/queries";
 import {
   type CompareEntry, type ComparedRun, comparedHref, comparedLabel, type FleetComparison as Comparison,

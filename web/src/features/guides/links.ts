@@ -3,7 +3,7 @@ import { navItems } from "../../app/nav";
 import { findImage, findSource } from "./guideAssets";
 import apiGetPaths from "./guideApiPaths.json";
 import guideGroups from "./guideCatalogue.json";
-import { guideHref, guideSlug } from "./guideSlugs";
+import { guideHref, guideSlug } from "../../content/guideSlugs";
 
 type GuideLink =
   | { kind: "route" | "api" | "external" | "asset"; href: string }

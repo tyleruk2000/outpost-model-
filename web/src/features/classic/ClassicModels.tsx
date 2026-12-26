@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router";
 import { LearningFlow } from "../../components/LearningFlow";
 import { Page } from "../../components/Page";
 import { ErrorState, Loading } from "../../components/StateViews";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { limitsQuery, useClassicJob, type FitResult } from "./api";
 import { ClustersTab } from "./ClustersTab";
 import { FitForm } from "./FitForm";

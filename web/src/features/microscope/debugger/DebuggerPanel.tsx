@@ -4,7 +4,7 @@ import { ApiError } from "../../../api/client";
 import { Explained } from "../../../components/ControlHelp";
 import { ErrorState, Loading } from "../../../components/StateViews";
 import { useAccessRequired } from "../../../api/accessSession";
-import { guideHref } from "../../guides/guideSlugs";
+import { guideHref } from "../../../content/guideSlugs";
 import { useMicroscopeSelection, type MicroscopeSelection } from "../selection";
 import { usePlaybackReadiness } from "../timeline/readiness";
 import { CapturedReplay } from "./CapturedReplay";

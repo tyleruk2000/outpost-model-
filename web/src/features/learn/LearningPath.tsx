@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router";
 import guide from "../../../../docs/learning-path.md?raw";
 import { GuideMarkdown } from "../guides/GuideMarkdown";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { CheckpointLesson } from "./CheckpointLesson";
 import { TokeniserLesson } from "./TokeniserLesson";
 import { SeeElsewhere } from "../../components/SeeElsewhere";

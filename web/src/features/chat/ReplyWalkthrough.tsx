@@ -9,7 +9,7 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { CalculationSteps } from "./CalculationSteps";
 import { RecordedDraw } from "./RecordedDraw";
 import { TraceValue } from "../explore/TraceValue";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { exactText, spokenText } from "../../components/TokenStrip";
 import { decisionWindow, replyText, type Reply } from "./conversation";
 import { CHAT_HANDOFF_MS, type ChatDestination } from "./chatHandoff";

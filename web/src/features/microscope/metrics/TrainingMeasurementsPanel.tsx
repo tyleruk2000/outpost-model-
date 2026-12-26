@@ -7,7 +7,7 @@ import { GlossaryTerm } from "../../../components/GlossaryTerm";
 import { LineChart, type ChartMarker } from "../../../components/LineChart";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { TableScroll } from "../../../components/TableScroll";
-import { guideHref } from "../../guides/guideSlugs";
+import { guideHref } from "../../../content/guideSlugs";
 import { Hardware } from "../../runs/Hardware";
 import { LayerStats } from "../../runs/LayerStats";
 import { LearningRateChart, LossChart, SpeedCharts, UpdateSpeedChart } from "../../runs/RunCharts";

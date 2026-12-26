@@ -1,4 +1,4 @@
-import { guideHref } from "../features/guides/guideSlugs";
+import { guideHref } from "./guideSlugs";
 import type { ExplainTopic } from "./explain";
 
 function guide(path: string, label: string, anchor?: string) {
