@@ -78,6 +78,7 @@ from modellab.kinds import routes as kinds_routes
 from modellab.classic import routes as classic_routes
 from modellab.classic.service import ClassicService
 from modellab.model_tree import routes as model_tree_routes
+from modellab.remote_run import routes as remote_run_routes
 from modellab.hub_lesson import assets as hub_lesson_assets
 from modellab.hub_lesson import routes as hub_lesson_routes
 from modellab.hub_lesson import runs as hub_lesson_runs
@@ -520,6 +521,7 @@ def _include_routers(app: FastAPI, web_dist: Path) -> None:
         ngram_routes.router,
         classic_routes.router,
         model_tree_routes.router,
+        remote_run_routes.router,
         hub_lesson_routes.router,
         embeddings_routes.router,
         development_routes.router,
