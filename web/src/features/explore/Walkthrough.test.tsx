@@ -158,7 +158,9 @@ describe("Walkthrough", () => {
     expect(next).toHaveAttribute("aria-disabled", "true");
     await userEvent.click(previous);
     expect(current()).toHaveAttribute("data-step", ids[ids.length - 2]);
-  });
+    // One click and one full render for every step: about 3 s alone on a busy machine,
+    // which the default 5 s does not leave room for when the whole suite runs beside it.
+  }, 20_000);
 
   it("moves with the arrow keys, but not while a control is using them", async () => {
     fakeFetch(routes([]));
