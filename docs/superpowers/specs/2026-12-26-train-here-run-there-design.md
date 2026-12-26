@@ -70,10 +70,10 @@ someone else's servers, under their rules, and checking it came out the same.
 | Own chat examples | `server/modellab/tuning/chat_run.py`, `chat_saved.py` | Saves `step-<n>.safetensors` with a `manifest` in the header metadata and tensors named `adapter.base_model.model.model.layers.<i>.self_attn.{q,v}_proj.lora_{A,B}.default.weight`, float32. `chat_saved.py` has the bounded header reader to copy the style of. |
 | Export to Ollama | `examples/standard_tools/chat_export/merge.py` and the rest of `chat_export/` | The shape of an export: checked steps, each with a receipt, a refusal for a file whose names or values are wrong (`read_adapter`), an independent check of the result. Source-locked (`runtime/chat_export/`); read only, nothing in it is changed. |
 | Asset download | `server/modellab/tuning/chat_assets.py`, `chat_asset_manifest.json` | How the Qwen3-0.6B files are downloaded only when asked, each file's size and SHA-256 pinned, the total shown first. The Mistral download follows the same pattern with its own manifest. |
-| Outbound rule | `docs/architecture.md`, "Explicit outbound actions"; `hosts.require_page` | A request that connects out is a POST from the lab's own page (Origin checked). The deploy and remote run routes are POSTs. |
+| Outbound rule | `docs/architecture.md`, "Explicit outbound actions"; `hosts.require_page` | A request that connects out is a POST (Origin checked) or a GET carrying `X-Modellab-Page: 1` (`hosts.require_page`). The deploy and remote run routes are POSTs. |
 | Secrets the lab holds | `fleet/identity.py` (fleet key on disk), Hub requests send fixed headers only "whatever `HF_TOKEN` says" (`hub_lesson/hub_check.py`) | The lab already refuses to read a provider token from the environment for the Hub. This design holds the Cloudflare token in memory only (decision 3). |
 | Latency words | glossary: Latency, Cold start, Time to first token, Bearer token, Adapter, LoRA, Merge, Safetensors, Chat template | Reused; new words are listed under "Glossary". |
-| Sister tickets | `lab-4gh.8` (gateway: cost and latency in front of Ollama), `lab-4gh.9` (edge inference: time to first token, cold start) | Both filed, not designed. This lesson measures latency the same way so the three can be read together; it does not wait for them. |
+| Sister tickets | `lab-4gh.8` (gateway: cost and latency in front of Ollama), `lab-4gh.9` (edge inference: time to first token, cold start) | Both drafted on 26 December 2026 (`2026-12-26-gateway-lesson-design.md`, `2026-12-26-edge-inference-lesson-design.md`). This lesson measures latency the same way so the three can be read together; it does not wait for them. |
 
 ## What Cloudflare's documentation says (read 26 December 2026)
 
@@ -116,7 +116,7 @@ own saved adapters. It answers one question per saved adapter, with every reason
 | --- | --- | --- | --- | --- |
 | A Model tree adapter | The lab's GPT | No: not a model the provider serves | Not asked | Cannot run there |
 | A GPT-2 fine-tune (when switched on) | GPT-2 | No | Not asked (a full fine-tune, not an adapter) | Cannot run there |
-| Own chat examples, step 12 | Qwen3-0.6B | No | Yes: rank 8, `q_proj` and `v_proj`, about 4.6 MB in float32 (worked out: 28 layers x 8 x ((1024 + 2048) + (1024 + 1024)) = 1,146,880 numbers, from Qwen3-0.6B widths as this agent recalls them, not checked today; phase 1 reads them from the saved file's `named_shapes`) | Cannot run there: wrong base |
+| Own chat examples, step 12 | Qwen3-0.6B | No | Yes: rank 8, `q_proj` and `v_proj`, about 4.6 MB in float32 (worked out: 28 layers x 8 x ((1024 + 2048) + (1024 + 1024)) = 1,146,880 numbers, from the shapes the chat lesson's contract requires, `(8, 1024)` and `(2048 or 1024, 8)` in `tuning/chat_lesson_contract.py`, and the total `examples/standard_tools/chat_tuning/recipe.py` checks) | Cannot run there: wrong base |
 | A Mistral adapter (phase 4) | Mistral-7B-Instruct-v0.2 | Yes, as `@cf/mistral/mistral-7b-instruct-v0.2-lora` | Rank 8 at most 32; about 13.6 MB float32, 6.8 MB float16 (below); names written in PEFT's form | Can be exported |
 
 The page says plainly, in the first lines: "Your adapters were trained on Qwen3-0.6B.
@@ -163,8 +163,8 @@ entry. So about 15 to 18 GB at the peak. In float32 the frozen weights alone are
 - Uploading a full or merged model. Workers AI's custom-model routes, if any, were not
   checked and are not in scope.
 - Any base other than `mistral-7b-instruct-v0.2-lora` in the first release. Qwen 2.5
-  Coder 32B and Llama 3.2 11B Vision are accepted bases but are 4 to 5 times larger than
-  Mistral 7B and could not be trained in 32 GiB.
+  Coder 32B and Llama 3.2 11B Vision are accepted bases but are about 4.4 and 1.5 times the size of Mistral 7B (worked out from their names); their training memory on 32 GiB was not
+  estimated.
 - A Worker script, Wrangler, or the `cf` CLI inside the lab. The lab calls the REST API
   itself so it can show each request; the lesson shows the equivalent commands for
   people to run by hand (progressive disclosure).
@@ -247,7 +247,7 @@ value and the rule it was checked against and that rule's source and read date.
 **3. Export (local).** For an eligible adapter: an **Export** button. Progress, then each
 check as a row (passed or failed, the value, the rule). On success: the two files, each
 with its size and SHA-256, the `adapter_config.json` shown in full, the tensor list under
-a disclosure, and **Show in Finder** (Mac only, as Storage does) for people who want to
+a disclosure, and the export folder's path, to copy (the lab has no Show in Finder control), for people who want to
 upload by hand, with the matching `curl` and Wrangler commands as text. For an ineligible
 adapter the button is absent and the reason is shown instead.
 
@@ -259,7 +259,7 @@ adapter the button is absent and the reason is shown instead.
   been made.
 - **Account ID** and **API token** fields (the token is a password field). Under them:
   "The token stays in this page's memory and the lab server's memory for the length of
-  one request. It is not saved, logged or shown again. Closing or reloading the page
+  one action (a deploy is three requests). It is not saved, logged or shown again. Closing or reloading the page
   forgets it."
 - **Show what will be sent** (local; no connection) turns the export into the deploy
   plan: a numbered list of the three requests, each with method, full address (account
@@ -298,7 +298,7 @@ with measured values; the page shows only measured ones.
 2. **Can it run there?**: "Mistral-7B-Instruct-v0.2 → accepted as
    `@cf/mistral/mistral-7b-instruct-v0.2-lora` (list read 26 December 2026); rank 8 ≤ 32;
    `q_proj`, `v_proj`; 6,815,744 bytes of tensors < 300 MB". Verdict: can be exported.
-3. **Export** writes `adapter_model.safetensors` (64 tensors, float16) and
+3. **Export** writes `adapter_model.safetensors` (128 tensors, float16: 32 layers, A and B for `q_proj` and `v_proj`) and
    `adapter_config.json`:
    ```json
    {"base_model_name_or_path": "mistralai/Mistral-7B-Instruct-v0.2", "model_type": "mistral",
@@ -326,8 +326,8 @@ One table per comparison, each value with its label:
 | Prompt tokens | Mistral tokeniser's count | `usage` field if present, else "not reported" | Measured; remote as reported by Cloudflare |
 | Reply tokens | counted | `usage` if present, else counted by the lab from the reply text, marked "counted here" | Measured, or counted here |
 | Total time | from request to last token, in the lab's process | from just before the request leaves the lab to the end of the reply, by the lab's clock | Measured; remote includes the network and any cold start, and says so |
-| Time to first token | with streaming here | with `stream: true` there | Measured |
-| Load time | the base's load, measured once, shown apart | not visible: "Cloudflare keeps the base loaded; any waiting for your adapter is inside the total" | Measured here; not observable there |
+| Time to first token | with streaming here | with `stream: true` there [`stream` is not among the inputs read above: not checked] | Measured |
+| Load time | the base's load, measured once, shown apart | not visible: "Any loading on Cloudflare's side is inside the total" [whether Cloudflare keeps the base loaded: not checked] | Measured here; not observable there |
 | Price | electricity not worked out: "no price" | worked out from the published rate: neurons per million tokens x tokens x $0.011 per 1,000 neurons, only if Cloudflare publishes a rate for this model; otherwise "No published rate for this model on 26 December 2026; LoRA inference was described as free during the open beta" | Worked out, with the rate's source and date; never measured |
 | The replies | text | text | Measured; side by side, differences highlighted by words |
 
