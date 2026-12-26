@@ -151,6 +151,12 @@ something that floats over the page (an open help panel in the header, a pop-ove
 
 ## Components
 
+A piece more than one screen uses lives in `web/src/components/`, and never imports a
+feature: a feature uses components, not the other way round (`docs/architecture.md`,
+"The web app's layers", and `web/src/importBoundaries.test.ts`). A piece one feature
+owns and another shows, such as a chat panel the microscope embeds, stays in its
+feature and is imported from that feature's `index.ts`.
+
 ### Buttons
 - **Secondary** `.button`: an outline on the panel. **Primary** `.button--primary`:
   filled with the section accent, one per form or task. `.button--small` for dense rows.

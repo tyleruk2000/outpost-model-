@@ -1039,6 +1039,35 @@ against the server's own settings through the generated `registry/<feature>.json
 The rules for adding an entry are in `web/src/content/controls/README.md`; the
 [settings inventory](settings-inventory.md) counts them.
 
+## The web app's layers
+
+`web/src` has four shared layers and the features that use them:
+
+- `api/`: the client, the live events, the API's types (`types.ts`) and the queries more than one screen needs:
+  `queries.ts`, `runQueries.ts`, `datasetQueries.ts`, `tokeniserQueries.ts`,
+  `trainQueries.ts` and `locationQueries.ts`, and the access session store
+  (`accessSession.ts`).
+- `components/`: the shared pieces of a page, such as the charts, `ControlHelp`,
+  `ArchiveNotice`, the dataset picker's options, `recordNames.ts`, `format.ts`,
+  `useWidth`, `useNarrowScreen` and `useDebounced`.
+- `content/`: teaching text and what reads it: the control explanations, the courses,
+  the guide links (`guideSlugs.ts`), the glossary linker (`guideGlossary.ts`) and the
+  resources catalogue (`resources.ts`).
+- `app/`: the shell (`Layout.tsx`), the route table (`routes.tsx`) and the page frame's
+  styles.
+
+Each folder under `features/` is one area of the lab. A feature uses the shared layers;
+a shared layer never uses a feature, except that the shell and the route table put the
+features' screens on the page. A feature that needs another's code imports it from that
+feature's `index.ts`, which re-exports only what other features use.
+
+An index loads every module it re-exports, so a wide one would pull modules into other
+code-split chunks and into what the browser loads at the start. A module is in its
+feature's index only where the production build stays the same; the other imports
+across features name the file. `web/src/importBoundaries.test.ts` fails on a new import
+of either kind and lists the existing ones, each with its reason, so the list can only
+shrink. `node web/src/test/importGraph.ts` prints the counts.
+
 ## Code in the tree that the app does not use yet
 
 - **Checkpoint retention** (`training/retention/`, and the catalogue lock it needs, `catalogue/`). The
