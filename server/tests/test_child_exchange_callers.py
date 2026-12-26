@@ -150,6 +150,7 @@ def test_a_stop_while_the_debugger_child_starts_is_still_a_stop(substitute):
     launched = substitute(HANG)
     with pytest.raises(Stopped):
         debugger(check_stop=check_stop, startup=5.0)
+    assert len(launched) == 1 and len(checks) == 2  # stopped while the started child was not yet ready
     assert_reaped(launched)
 
 
