@@ -114,6 +114,7 @@ it("says when a character in the request could not be shown, and only then (lab-
   open(routes({ ...contextFixture, replaced_characters: 2 }), "/recorder?session=s1&turn=desk&stage=context");
   const note = await screen.findByRole("note");
   expect(note).toHaveTextContent("2 characters in this request could not be shown");
+  expect(note).toHaveTextContent("each is half of a character pair with no partner (written \\ud800 or similar), which UTF-8 text cannot hold.");
   expect(note).toHaveTextContent("shown as �, the replacement character");
   expect(note).toHaveTextContent("The recorded request keeps its bytes exactly as they were sent.");
 });

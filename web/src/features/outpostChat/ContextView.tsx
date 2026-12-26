@@ -202,8 +202,9 @@ export function ContextPanel({ view }: { view: View }) {
       model’s <GlossaryTerm term="Chat template">chat template</GlossaryTerm>. The model keeps nothing between requests: whatever is not in this run, it cannot read.</p>
     {(view.replaced_characters ?? 0) > 0 && <p role="note">{view.replaced_characters === 1
       ? "One character in this request could not be shown"
-      : `${formatCount(view.replaced_characters!)} characters in this request could not be shown`}: the request holds half of a character pair
-      with no partner (written <code>\ud800</code> or similar), which no text can hold. Here each is shown as �, the replacement character, and the
+      : `${formatCount(view.replaced_characters!)} characters in this request could not be shown`}: {view.replaced_characters === 1
+      ? "it is" : "each is"} half of a character pair with no partner (written <code>\ud800</code> or similar), which UTF-8 text cannot hold. Here
+      each is shown as �, the replacement character, and the
       bytes and tokens below count it that way. The recorded request keeps its bytes exactly as they were sent.</p>}
     <CountCheck view={view} />
     <WindowBar view={view} />

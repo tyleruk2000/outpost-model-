@@ -299,7 +299,8 @@ class OutpostChat:
                 record = store.load_run(self.data_dir, name)
             except LabError:
                 continue
-            found.append({k: self.shown(record)[k] for k in ("id", "set_id", "set_name", "created_at", "state", "models")})
+            shown = self.shown(record)
+            found.append({k: shown[k] for k in ("id", "set_id", "set_name", "created_at", "state", "models")})
         return sorted(found, key=lambda s: s["created_at"], reverse=True)
 
     # ---- comparisons saved as running ----
