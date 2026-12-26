@@ -35,6 +35,18 @@ needs_optional_runtime = pytest.mark.skipif(
 # `modellab/tuning/chat_device_probe.py` (DeviceProbe, platform_fingerprint) requires it.
 MEASURED_MAC = ("Darwin", "arm64", "15.6.1")
 
+def _quantised_engine() -> str | None:
+    from modellab.edge import variants
+    return variants.engine()
+
+
+# PyTorch's dynamic 8-bit layers need a quantised engine; which engines a build offers
+# depends on the platform (the owner's Mac offers qnnpack; a Linux build was not checked).
+needs_quantised_engine = pytest.mark.skipif(
+    _quantised_engine() is None,
+    reason="needs a PyTorch build with a quantised engine for 8-bit matrix products (none is offered here)",
+)
+
 needs_measured_mac = pytest.mark.skipif(
     (platform.system(), platform.machine(), platform.mac_ver()[0]) != MEASURED_MAC,
     reason="needs the measured Mac the device probe accepts (macOS 15.6.1 on Apple silicon)",
