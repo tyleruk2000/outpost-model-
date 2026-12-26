@@ -47,6 +47,7 @@ CONCEPTS = [
     "designing-an-agentic-workload",
     "what-runs-this-in-real-work",
     "classic-models",
+    "agents-and-mcp",
 ]
 
 # Every Markdown file a reader of the repository is pointed to.
