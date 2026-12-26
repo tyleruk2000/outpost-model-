@@ -1,0 +1,20 @@
+{
+ "exports": [],
+ "usage": {
+  "count": 0,
+  "bytes": 0,
+  "max_count": 20,
+  "max_bytes": 1000000000
+ },
+ "format": {
+  "file_names": [
+   "adapter_config.json",
+   "adapter_model.safetensors"
+  ],
+  "number_type": "F16",
+  "naming": "base_model.model.model.layers.<i>.self_attn.<module>.lora_<A or B>.default.weight is written as base_model.model.model.layers.<i>.self_attn.<module>.lora_<A or B>.weight",
+  "unverified": "Tensor names and number type follow PEFT's own adapter files (PEFT 0.18.1); Cloudflare's pages do not state them, so they are not verified against Cloudflare.",
+  "folder": "remote-run/exports/<id>/files"
+ },
+ "writing": false
+}

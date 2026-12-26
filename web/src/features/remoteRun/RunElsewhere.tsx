@@ -1,9 +1,10 @@
 /**
- * Train → Run elsewhere (`/train/run-elsewhere`, lab-4gh.10 phase 1): could an adapter
- * trained here run on Cloudflare Workers AI? The answer comes first, then the smallest
- * real path, each kind of adapter the lab trains, the person's saved ones, and the dated
- * record of Cloudflare's rules every check rests on. Nothing on this page connects out:
- * the rules are a record in the lab, read from Cloudflare's pages on one date.
+ * Train → Run elsewhere (`/train/run-elsewhere`, lab-4gh.10 phases 1 and 2): could an
+ * adapter trained here run on Cloudflare Workers AI? The answer comes first, then the
+ * smallest real path, each kind of adapter the lab trains, the person's saved ones, the
+ * local export (`ExportSection`) and the dated record of Cloudflare's rules every check
+ * rests on. Nothing on this page connects out: the rules are a record in the lab, read
+ * from Cloudflare's pages on one date, and an export is written in the lab's data folder.
  */
 
 import { useQuery } from "@tanstack/react-query";
@@ -18,6 +19,7 @@ import {
   type AdapterKind, type Assessment, type Outcome, type RemoteRunAdapters, type Rules,
   longDate, remoteRunAdaptersQuery,
 } from "./api";
+import { ExportSection } from "./ExportSection";
 import "./remoteRun.css";
 
 const OUTCOMES: Record<Outcome, string> = {
@@ -234,6 +236,7 @@ export function RunElsewhere({ navigation }: { navigation?: ReactNode }) {
     <Answer data={query.data} />
     <LabKinds data={query.data} />
     <Saved data={query.data} retry={() => void query.refetch()} />
+    <ExportSection data={query.data} />
     <Record rules={query.data.rules} />
   </>;
   return <Page title="Run an adapter elsewhere"

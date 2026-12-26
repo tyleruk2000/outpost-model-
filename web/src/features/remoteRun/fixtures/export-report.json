@@ -1,0 +1,303 @@
+{
+ "version": 1,
+ "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+ "created_at": "2026-12-26T12:00:00+00:00",
+ "source": {
+  "kind": "fixture",
+  "id": "ffffffffffff",
+  "step": 12,
+  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "name": "Fixture Mistral adapter"
+ },
+ "base": {
+  "name": "Mistral 7B Instruct v0.2",
+  "repository": "mistralai/Mistral-7B-Instruct-v0.2",
+  "model_id": "@cf/mistral/mistral-7b-instruct-v0.2-lora",
+  "model_type": "mistral"
+ },
+ "rules": {
+  "read": "2026-12-26",
+  "version": 1
+ },
+ "format": {
+  "number_type": "F16",
+  "naming": "base_model.model.model.layers.<i>.self_attn.<module>.lora_<A or B>.default.weight is written as base_model.model.model.layers.<i>.self_attn.<module>.lora_<A or B>.weight",
+  "unverified": "Tensor names and number type follow PEFT's own adapter files (PEFT 0.18.1); Cloudflare's pages do not state them, so they are not verified against Cloudflare.",
+  "metadata": {
+   "format": "pt"
+  }
+ },
+ "folder": "remote-run/exports/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/files",
+ "files": [
+  {
+   "name": "adapter_config.json",
+   "bytes": 273,
+   "sha256": "a106a304d1c2715960f65f380777fad58683ab73f5def736014353c30800b7df"
+  },
+  {
+   "name": "adapter_model.safetensors",
+   "bytes": 8192,
+   "sha256": "38167b2f6e1ab93768db282c0099f56a1ce99d623128456b53fde316c994984b"
+  }
+ ],
+ "config": {
+  "base_model_name_or_path": "mistralai/Mistral-7B-Instruct-v0.2",
+  "bias": "none",
+  "lora_alpha": 16,
+  "lora_dropout": 0.0,
+  "model_type": "mistral",
+  "peft_type": "LORA",
+  "r": 8,
+  "target_modules": [
+   "q_proj",
+   "v_proj"
+  ],
+  "task_type": "CAUSAL_LM"
+ },
+ "tensors": [
+  {
+   "name": "base_model.model.model.layers.0.self_attn.q_proj.lora_A.weight",
+   "dtype": "F16",
+   "shape": [
+    8,
+    64
+   ]
+  },
+  {
+   "name": "base_model.model.model.layers.0.self_attn.q_proj.lora_B.weight",
+   "dtype": "F16",
+   "shape": [
+    64,
+    8
+   ]
+  },
+  {
+   "name": "base_model.model.model.layers.0.self_attn.v_proj.lora_A.weight",
+   "dtype": "F16",
+   "shape": [
+    8,
+    64
+   ]
+  },
+  {
+   "name": "base_model.model.model.layers.0.self_attn.v_proj.lora_B.weight",
+   "dtype": "F16",
+   "shape": [
+    32,
+    8
+   ]
+  },
+  {
+   "name": "base_model.model.model.layers.1.self_attn.q_proj.lora_A.weight",
+   "dtype": "F16",
+   "shape": [
+    8,
+    64
+   ]
+  },
+  {
+   "name": "base_model.model.model.layers.1.self_attn.q_proj.lora_B.weight",
+   "dtype": "F16",
+   "shape": [
+    64,
+    8
+   ]
+  },
+  {
+   "name": "base_model.model.model.layers.1.self_attn.v_proj.lora_A.weight",
+   "dtype": "F16",
+   "shape": [
+    8,
+    64
+   ]
+  },
+  {
+   "name": "base_model.model.model.layers.1.self_attn.v_proj.lora_B.weight",
+   "dtype": "F16",
+   "shape": [
+    32,
+    8
+   ]
+  }
+ ],
+ "checks_before": [
+  {
+   "id": "base",
+   "label": "Accepted base",
+   "value": "Mistral 7B Instruct v0.2, served as @cf/mistral/mistral-7b-instruct-v0.2-lora",
+   "outcome": "pass",
+   "rule": "One of the 4 Workers AI models whose page shows LoRA: Yes",
+   "facts": [
+    "lora_models"
+   ],
+   "detail": ""
+  },
+  {
+   "id": "model_type",
+   "label": "model_type in adapter_config.json",
+   "value": "mistral",
+   "outcome": "pass",
+   "rule": "One of mistral, gemma, llama",
+   "facts": [
+    "lora_model_type",
+    "lora_config_example"
+   ],
+   "detail": ""
+  },
+  {
+   "id": "rank",
+   "label": "Rank",
+   "value": "8",
+   "outcome": "pass",
+   "rule": "Up to 32",
+   "facts": [
+    "lora_rank",
+    "lora_rank_changelog"
+   ],
+   "detail": ""
+  },
+  {
+   "id": "tensors",
+   "label": "Adapter tensors",
+   "value": "8 tensors: 2 layers × q_proj, v_proj × A and B",
+   "outcome": "pass",
+   "rule": "Every adapted layer has A (rank × inputs) and B (outputs × rank), in float32, for exactly the recipe's modules",
+   "facts": [],
+   "detail": ""
+  },
+  {
+   "id": "values",
+   "label": "Values in float16",
+   "value": "every value finite and within ±65,504",
+   "outcome": "pass",
+   "rule": "Each number must be representable in float16",
+   "facts": [],
+   "detail": ""
+  },
+  {
+   "id": "size",
+   "label": "File size",
+   "value": "8,192 bytes and 273 bytes",
+   "outcome": "pass",
+   "rule": "Each file under 300,000,000 bytes",
+   "facts": [
+    "lora_file_size"
+   ],
+   "detail": "Worked out from the bytes to be written, header included."
+  },
+  {
+   "id": "file_names",
+   "label": "File names",
+   "value": "adapter_config.json, adapter_model.safetensors",
+   "outcome": "pass",
+   "rule": "Exactly adapter_config.json and adapter_model.safetensors",
+   "facts": [
+    "lora_file_names"
+   ],
+   "detail": ""
+  },
+  {
+   "id": "number_type",
+   "label": "Number type",
+   "value": "float16 (F16)",
+   "outcome": "not_stated",
+   "rule": "Not stated by Cloudflare",
+   "facts": [
+    "lora_file_types"
+   ],
+   "detail": "Tensor names and number type follow PEFT's own adapter files (PEFT 0.18.1); Cloudflare's pages do not state them, so they are not verified against Cloudflare."
+  },
+  {
+   "id": "tensor_names",
+   "label": "Tensor names",
+   "value": "PEFT's own names: base_model.model.model.layers.<i>.self_attn.<module>.lora_<A or B>.default.weight is written as base_model.model.model.layers.<i>.self_attn.<module>.lora_<A or B>.weight",
+   "outcome": "not_stated",
+   "rule": "Not stated by Cloudflare",
+   "facts": [
+    "lora_file_types"
+   ],
+   "detail": "Tensor names and number type follow PEFT's own adapter files (PEFT 0.18.1); Cloudflare's pages do not state them, so they are not verified against Cloudflare."
+  },
+  {
+   "id": "room",
+   "label": "Room in the exports folder",
+   "value": "0 of 20 exports, 0 bytes of 1,000,000,000 bytes used; this one adds about 8,465 bytes",
+   "outcome": "pass",
+   "rule": "At most 20 exports and 1,000,000,000 bytes together",
+   "facts": [],
+   "detail": ""
+  }
+ ],
+ "checks_after": [
+  {
+   "id": "written_names",
+   "label": "Files in the folder",
+   "value": "adapter_config.json, adapter_model.safetensors",
+   "outcome": "pass",
+   "rule": "Exactly adapter_config.json and adapter_model.safetensors, nothing else",
+   "facts": [
+    "lora_file_names"
+   ],
+   "detail": ""
+  },
+  {
+   "id": "written_size",
+   "label": "Written sizes",
+   "value": "273 bytes (adapter_config.json) and 8,192 bytes (adapter_model.safetensors)",
+   "outcome": "pass",
+   "rule": "Each file under 300,000,000 bytes",
+   "facts": [
+    "lora_file_size"
+   ],
+   "detail": ""
+  },
+  {
+   "id": "written_tensors",
+   "label": "adapter_model.safetensors read back",
+   "value": "8 tensors, all F16",
+   "outcome": "pass",
+   "rule": "Exactly the planned names and shapes, each value the float16 rounding of the lab's float32 value",
+   "facts": [],
+   "detail": ""
+  },
+  {
+   "id": "written_config",
+   "label": "adapter_config.json read back",
+   "value": "model_type mistral, r 8",
+   "outcome": "pass",
+   "rule": "As planned: an allowed model_type, a rank within the limit, an accepted base",
+   "facts": [
+    "lora_model_type",
+    "lora_rank"
+   ],
+   "detail": ""
+  },
+  {
+   "id": "round_trip",
+   "label": "Round trip",
+   "value": "largest difference 0.000134, tolerance up to 0.00259",
+   "outcome": "pass",
+   "rule": "Every layer's change from the exported adapter within the float16 rounding bound of the lab's own",
+   "facts": [],
+   "detail": ""
+  }
+ ],
+ "round_trip": {
+  "method": "Each adapted layer's change, (alpha / r) B A x, from the lab's float32 numbers and from the exported float16 numbers read back from the file, applied to the same three seeded inputs, in float64.",
+  "inputs": 3,
+  "seed": 0,
+  "layers_compared": 4,
+  "largest_difference": 0.00013416038619540327,
+  "largest_bound": 0.0025886169135689047,
+  "largest_change": 0.3562898051824376,
+  "tolerance": "Worked out from float16 rounding for each output of each layer: (alpha / r)(|B| e(A) + e(B) |A| + e(B) e(A)) |x|, where e(v) = max(|v| x 2^-11, 2^-25).",
+  "holds": true,
+  "failing": [],
+  "not_shown": "A whole model's outputs: this compares the adapter's change to each layer, not a model's logits. The whole-model round trip on a tiny Mistral model runs in the standard-tools tests."
+ },
+ "whole_model_round_trip": {
+  "run": false,
+  "why": "Not run on the real base: its weights are not on this machine (they come only after phase 3, by the owner's decision). The standard-tools tests run it on a tiny randomly initialised Mistral model."
+ },
+ "sent_anywhere": false
+}

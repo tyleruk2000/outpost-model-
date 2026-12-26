@@ -2,12 +2,14 @@
 adapter the lab trains today is refused for its base before any file is opened; a
 Mistral-named fixture kind stands in for an eligible one."""
 from dataclasses import replace
+import json
+from pathlib import Path
 import socket
 
 import pytest
 
-from modellab.remote_run import export, lab_adapters, peft_format, routes
-from test_remote_run_export import adapter
+from modellab.remote_run import export, lab_adapters, peft_format, routes, rules
+from test_remote_run_export import NOW, adapter
 
 PATH = "/api/remote-run/exports"
 
@@ -139,6 +141,30 @@ def test_no_export_is_deleted_while_one_is_being_written(lab, eligible):
         reply = lab.client.post(f"/api/deletions/remote-run-export/{report['id']}", json={"token": preview["token"]})
     assert reply.status_code == 409
     assert lab.client.get(PATH).json()["exports"] != []
+
+
+FIXTURES = Path(__file__).resolve().parents[2] / "web" / "src" / "features" / "remoteRun" / "fixtures"
+
+
+def test_the_web_fixture_of_no_exports_is_the_route_s_whole_reply_on_a_fresh_lab(lab):
+    assert lab.client.get(PATH).json() == json.loads((FIXTURES / "exports-empty.json").read_text(encoding="utf-8"))
+
+
+def test_the_web_fixture_of_an_export_is_what_the_export_reports(tmp_path):
+    """The screen's tests draw this report; it must not drift from what an export writes.
+    The round trip's measured numbers are compared to 1e-9 of themselves: float64 sums may
+    differ in their last bits between machines."""
+    made = replace(adapter(), source={**adapter().source, "name": "Fixture Mistral adapter"})
+    report = export.export(tmp_path, made, rules.load(), now=NOW, new_id="a" * 32)
+    fixture = json.loads((FIXTURES / "export-report.json").read_text(encoding="utf-8"))
+    numbers = ("largest_difference", "largest_bound", "largest_change")
+    assert {key: value for key, value in report["round_trip"].items() if key not in numbers} == \
+        {key: value for key, value in fixture["round_trip"].items() if key not in numbers}
+    for key in numbers:
+        assert report["round_trip"][key] == pytest.approx(fixture["round_trip"][key], rel=1e-9)
+    assert {**report, "round_trip": None, "checks_after": None} == {**fixture, "round_trip": None, "checks_after": None}
+    assert [check for check in report["checks_after"] if check["id"] != "round_trip"] == \
+        [check for check in fixture["checks_after"] if check["id"] != "round_trip"]
 
 
 def test_the_reset_lists_the_exports_folder():

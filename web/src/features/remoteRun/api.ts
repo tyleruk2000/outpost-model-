@@ -49,6 +49,47 @@ export interface RemoteRunAdapters {
   lab_kinds: AdapterKind[]; smallest_path: AdapterKind; saved: SavedSource[]; rules: Rules;
 }
 
+/** One check an export made, before or after writing (`server/modellab/remote_run/export.py`). */
+export interface ExportCheck {
+  id: string; label: string; value: string; outcome: Outcome | "not_checked"; rule: string; facts: string[]; detail: string;
+}
+export interface RoundTrip {
+  holds: boolean; method?: string; inputs?: number; seed?: number; layers_compared?: number;
+  largest_difference?: number; largest_bound?: number; largest_change?: number; tolerance?: string; not_shown?: string;
+  not_run?: string;
+}
+/** An export's report, as `export.json` holds it. */
+export interface ExportReport {
+  version: 1; id: string; created_at: string;
+  source: { kind: string; name?: string; id: string; step: number | null; sha256: string };
+  base: { name: string; repository: string; model_id: string; model_type: string };
+  rules: { read: string; version: number };
+  format: { number_type: string; naming: string; unverified: string; metadata: Record<string, string> };
+  folder: string;
+  files: { name: string; bytes: number; sha256: string }[];
+  config: Record<string, unknown>;
+  tensors: { name: string; dtype: string; shape: number[] }[];
+  checks_before: ExportCheck[]; checks_after: ExportCheck[]; round_trip: RoundTrip;
+  whole_model_round_trip: { run: boolean; why: string };
+  sent_anywhere: false;
+}
+/** `GET /api/remote-run/exports`. */
+export interface RemoteRunExports {
+  exports: ExportReport[];
+  usage: { count: number; bytes: number; max_count: number; max_bytes: number };
+  format: { file_names: string[]; number_type: string; naming: string; unverified: string; folder: string };
+  writing: boolean;
+}
+
+export const remoteRunExportsQuery = {
+  queryKey: ["remoteRun", "exports"] as const,
+  queryFn: ({ signal }: { signal: AbortSignal }) => api.get<RemoteRunExports>("/api/remote-run/exports", { signal }),
+};
+
+export function startExport(body: { source: string; id: string; step: number | null }) {
+  return api.post<ExportReport>("/api/remote-run/exports", body);
+}
+
 export const remoteRunAdaptersQuery = {
   queryKey: ["remoteRun", "adapters"] as const,
   queryFn: ({ signal }: { signal: AbortSignal }) => api.get<RemoteRunAdapters>("/api/remote-run/adapters", { signal }),

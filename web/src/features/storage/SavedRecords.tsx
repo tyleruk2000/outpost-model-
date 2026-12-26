@@ -1,7 +1,7 @@
 /**
  * Saved records that have no row of their own under Stored items: knowledge practice
  * attempts, thinking runs, course progress, embedding corpora, MiniLM exports, ONNX comparisons and
- * older development reports, chat model exports, model trees, GPT-2 and Qwen copies, the Hub lesson's downloads, own example sets, their preparations,
+ * older development reports, chat model exports, exports for Workers AI, model trees, GPT-2 and Qwen copies, the Hub lesson's downloads, own example sets, their preparations,
  * own-examples training runs, notes snapshots, recorder captures, Outpost case sets and comparisons, and knowledge-base snapshots, searches and answer attempts. Each group lists what is saved with the size measured now, what
  * still uses it, and deletes one through the lab's shared deletion question
  * (components/ConfirmDeletion, server/modellab/deletion_kinds.py).
@@ -56,6 +56,8 @@ const GROUPS = [
     what: "Each held-back comparison of a training run: every held-back row's exact input and both replies (which can hold your examples' text), and its job folder with the custody records." },
   { kind: "qwen-export", title: "Own-examples exports", where: "/train/fine-tune", place: "Train, Fine-tune, Own chat examples for Qwen",
     what: "Each own-examples save's export: the two FP32 copies, the GGUF files and receipts, and the Modelfile Import used. A model you imported into Ollama stays there; remove it with ollama rm and its name. An export cannot be deleted while a step is writing into it." },
+  { kind: "remote-run-export", title: "Exports for Workers AI", where: "/train/run-elsewhere", place: "Train, Run elsewhere",
+    what: "Each export of an adapter for Cloudflare Workers AI: the two files Workers AI asks for and the lab's report of every check made on them. The lab never sends them anywhere. None can be made yet: no adapter the lab trains has a base Workers AI accepts. An export cannot be deleted while one is being written." },
   { kind: "notes-snapshot", title: "Notes snapshots", where: "/datasets", place: "Datasets",
     what: "Each numbered snapshot of an imported notes export. Snapshots of one collection share the text of pages they hold in common, so deleting one removes only the text no other snapshot of that collection holds. A snapshot a dataset was made from cannot be deleted while that dataset exists: the dataset names it as its source. The collection keeps its numbering, so a later import never reuses a deleted snapshot's number." },
   { kind: "knowledge-snapshot", title: "Knowledge document snapshots", where: "/knowledge", place: "Knowledge, Saved evidence and model comparisons",

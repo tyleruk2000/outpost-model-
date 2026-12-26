@@ -5,16 +5,21 @@ import { expect, it } from "vitest";
 import { fakeFetch, type Routes as Replies } from "../../test/fakes";
 import { expectGlossaryAtFirstUseSoon } from "../../test/glossaryFirstUse";
 import { renderWithApp } from "../../test/render";
-import type { RemoteRunAdapters } from "./api";
+import type { RemoteRunAdapters, RemoteRunExports } from "./api";
+import exportsEmpty from "./fixtures/exports-empty.json";
 import fresh from "./fixtures/fresh.json";
 import { RunElsewhere } from "./RunElsewhere";
 
 // The real route's reply on a fresh lab, 26 December 2026 (server/tests/test_remote_run_routes.py checks the route).
 const reply = fresh as unknown as RemoteRunAdapters;
 const PATH = "/api/remote-run/adapters";
+// The exports route on a fresh lab (server/tests/test_remote_run_export_routes.py checks it);
+// the export section's own states are in ExportSection.test.tsx.
+const noExports = exportsEmpty as unknown as RemoteRunExports;
+const EXPORTS = "/api/remote-run/exports";
 
 function mount(routes: Replies = {}) {
-  const net = fakeFetch({ [PATH]: { body: reply }, ...routes });
+  const net = fakeFetch({ [PATH]: { body: reply }, [EXPORTS]: { body: noExports }, ...routes });
   renderWithApp(<Routes><Route path="/train/run-elsewhere" element={<RunElsewhere />} /></Routes>, { path: "/train/run-elsewhere" });
   return net;
 }
@@ -46,9 +51,11 @@ it("shows the server's error with a retry", async () => {
 it("says first, honestly, that nothing the lab trains can run there, then the smallest real path", async () => {
   mount();
   const answer = await screen.findByText("Nothing this lab trains today can run on Workers AI.");
+  await screen.findByText("No exports yet");
   const headings = screen.getAllByRole("heading", { level: 2 }).map(heading => heading.textContent);
-  // The empty state names itself with its own heading (StateViews `Empty`).
-  expect(headings).toEqual(["Can it run there?", "What the lab can train", "Your saved adapters", "No saved adapters yet", "Cloudflare's rules, as recorded"]);
+  // The empty states name themselves with their own headings (StateViews `Empty`).
+  expect(headings).toEqual(["Can it run there?", "What the lab can train", "Your saved adapters", "No saved adapters yet",
+    "Export (local)", "No exports yet", "Cloudflare's rules, as recorded"]);
   const section = answer.closest("section")!;
   expect(section).toHaveTextContent("4 models, as recorded from Cloudflare's pages on 26 December 2026");
   expect(section).toHaveTextContent("The lab trains adapters for Qwen3-0.6B, GPT-2 or The lab's own GPT, and none of those is on the list.");
