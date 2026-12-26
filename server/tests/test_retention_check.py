@@ -71,6 +71,23 @@ def test_a_check_lets_the_older_full_go_and_continue_matches_the_control(stopped
     assert torch.equal(control["batch_rng"], after["batch_rng"])
 
 
+def test_a_proof_child_that_never_starts_says_so_and_keeps_every_full_checkpoint(stopped, monkeypatch):
+    """lab-6id: a child that ended before it was ready is not a failed proof; nothing was checked."""
+    import sys
+    from modellab import child_exchange
+    lab, _, owner, run_id = stopped
+    monkeypatch.setattr(child_exchange, "module_program", lambda _module: [sys.executable, "-I", "-c", "raise SystemExit(3)"])
+    response = post(lab, run_id, "check", {})
+    assert response.status_code == 503
+    error = response.json()["error"]
+    assert error["code"] == "retention_continuation_not_started"
+    assert error["message"] == retention_continuation.not_started().message
+    assert error["hint"] == retention_continuation.not_started().hint
+    body = post(lab, run_id, "propose", {"policy": LIMIT}).json()
+    assert body["preview"]["continuation"] == "unverified"
+    assert all(format == "snapshot" for format, _ in removals(body["preview"]))
+
+
 @pytest.mark.parametrize("change", ["proof_expired", "inputs_changed"])
 def test_a_proof_that_lapses_before_apply_removes_nothing(stopped, monkeypatch, change):
     lab, config, owner, run_id = stopped

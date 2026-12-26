@@ -61,6 +61,19 @@ describe("Saved files and their limit", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The saved-file inventory cannot be verified.");
   });
 
+  it("says when the check's process did not start, and the check can be pressed again (lab-6id)", async () => {
+    const message = "The process that checks continued training did not start: it could not be launched, ended before it was ready, or was not ready within 120 seconds. Nothing was checked, so every full checkpoint is kept.";
+    const hint = "Close other programs, then check continued training again. If it still does not start, restart the lab.";
+    show({ [`POST ${base}/check`]: { status: 503, body: { error: { code: "retention_continuation_not_started", message, hint } } } });
+    const { user, panel } = await openPanel();
+    await user.click(panel.getByRole("button", { name: "Check continued training" }));
+    const alert = await panel.findByRole("alert");
+    expect(alert).toHaveTextContent(message);
+    expect(alert).toHaveTextContent(hint);
+    expect(panel.queryByText(/Checked: the full checkpoint/)).toBeNull();
+    expect(panel.getByRole("button", { name: "Check continued training" })).toBeEnabled();
+  });
+
   it("says plainly when a run has no saved files", async () => {
     show({ [`POST ${base}/preview`]: { body: { ...view(), entries: [], totals: { held: totals(0), retained: totals(0), removable: totals(0) } } } });
     await userEvent.setup().click(screen.getByRole("button", { name: "Preview saved files" }));

@@ -170,6 +170,26 @@ def slot_held() -> dict:
             "hint": "Clear this run, or run again."}
 
 
+# Before a restart (lab-4dn): the child's exit was confirmed, but the lease refused to give
+# the slot back, so this lab holds it until it restarts. Not offered Clear: the slot is still
+# held, and clearing would take away the only account of why while nothing new can start.
+SLOT_STILL_HELD_HINT = "Restart the lab to free the slot."
+
+
+def slot_still_held() -> dict:
+    return {"code": "hub_run_slot_still_held",
+            "message": "The model process ended, but the lab could not confirm that the model slot was free, "
+                       "so it is holding the slot. Nothing is running.",
+            "hint": SLOT_STILL_HELD_HINT}
+
+
+def slot_still_held_refusal() -> LabError:
+    """A new run asked for while the slot is held after a confirmed exit."""
+    return LabError("hub_run_slot_still_held",
+                    "The model process of the last run ended, but the lab could not confirm that the model slot "
+                    "was free, so it is holding the slot. Nothing is running.", SLOT_STILL_HELD_HINT, status=409)
+
+
 def still_ending() -> dict:
     return {"code": "hub_run_still_ending",
             "message": "An earlier Hub run may still be ending: its model process was not confirmed to have ended.",
@@ -469,6 +489,8 @@ class HubRuns:
                     current.state == "running" or (current.thread is not None and current.thread.is_alive()))):
                 raise already_running()
             if self._kept_flocks:
+                if current is not None and current.error == slot_still_held():
+                    raise slot_still_held_refusal()
                 raise run_error("hub_run_teardown_unconfirmed")
             self._starting = True
         try:
@@ -579,7 +601,8 @@ class HubRuns:
                 lease.confirm_teardown()
                 confirmed = True
             except RuntimeError:
-                run.state, run.error = "teardown_unconfirmed", _lab_error(run_error("hub_run_teardown_unconfirmed"))
+                # The child's exit was confirmed (or none started): only the lease refused (lab-4dn).
+                run.state, run.error = "teardown_unconfirmed", slot_still_held()
         run.stage, run.finished_at = None, time.time()
         if confirmed:
             os.close(lock_fd)
@@ -611,6 +634,9 @@ class HubRuns:
             run = self._current
             if run is None or run.id != run_id:
                 raise unknown_run()
+            if run.error == slot_still_held() and not (run.thread is not None and run.thread.is_alive()):
+                raise LabError("hub_run_not_clearable", "This run cannot be cleared while the lab holds its model slot.",
+                               SLOT_STILL_HELD_HINT, status=409)
             if run.state in ("running", "teardown_unconfirmed") or (run.thread is not None and run.thread.is_alive()):
                 raise LabError("hub_run_not_clearable",
                                "This run cannot be cleared while its model process may still be running.",

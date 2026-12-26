@@ -385,6 +385,7 @@ describe("refusals, each with what to do", () => {
     ["hub_environment_relative", "MODELLAB_HUB_MODELS_PYTHON is set to 'bin/python', which is not a full path, so the lab cannot tell which Python it means.", "MODELLAB_HUB_MODELS_PYTHON is not a full path"],
     ["unsupported_platform", "Running the model needs macOS's sandbox-exec, which this computer does not have.", "Not available on this computer"],
     ["hub_run_teardown_unconfirmed", "The lab could not confirm that the model process ended, so it keeps the model slot held.", "The model slot is still held"],
+    ["hub_run_slot_still_held", "The model process of the last run ended, but the lab could not confirm that the model slot was free, so it is holding the slot. Nothing is running.", "The model slot is still held"],
   ])("%s: %s", async (code, message, title) => {
     const user = userEvent.setup();
     mount({}, { "POST /api/hub-lesson/runs": refused(code, message) });
@@ -447,6 +448,21 @@ describe("a run that ended without a result", () => {
     mount({ latest_run: summary(run) }, { "/api/hub-lesson/runs/latest": { body: run } });
     expect(await screen.findByRole("heading", { name: "The model process may still be running" })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent("Restart the lab to free the slot. When it starts, the lab checks whether the model process has ended.");
+    expect(screen.queryByRole("button", { name: "Clear this run" })).toBeNull();
+  });
+
+  it("says, before a restart, that the model process ended and the slot is held, and offers no Clear (lab-4dn)", async () => {
+    const run = result({ state: "teardown_unconfirmed", reply: null, maps: null, error: {
+      code: "hub_run_slot_still_held",
+      message: "The model process ended, but the lab could not confirm that the model slot was free, so it is holding the slot. Nothing is running.",
+      hint: "Restart the lab to free the slot." } });
+    mount({ latest_run: summary(run) }, { "/api/hub-lesson/runs/latest": { body: run } });
+    expect(await screen.findByRole("heading", { name: "The model slot is held until the lab restarts" })).toBeInTheDocument();
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("The model process ended, but the lab could not confirm that the model slot was free, so it is holding the slot. Nothing is running.");
+    expect(alert).toHaveTextContent("Restart the lab to free the slot.");
+    expect(screen.getByText("Until then, no other model work starts.")).toBeInTheDocument();
+    expect(screen.queryByText(/may still be running|beside it/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Clear this run" })).toBeNull();
   });
 
