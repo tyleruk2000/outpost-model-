@@ -3,7 +3,8 @@
 Each run folder holds ``record.json`` (the trajectory: every model call, tool request,
 host verdict, tool result, the final answer and the check) and, in ``calls/``, the
 exact bytes of every request the lab sent to Ollama and every reply it received, as
-``001-request.json`` and ``001-response.json``. Replay and the context view read these
+``001-request.json`` and ``001-response.json`` (an MCP run's exchanges with the MCP
+server as ``001-mcp-request.json`` and ``001-mcp-response.json``). Replay and the context view read these
 files; they never call the model or a tool again.
 """
 
@@ -106,6 +107,34 @@ def load_call(data_dir, run_id: str, number: int, side: str) -> bytes:
         raise missing("call") from None
     if len(raw) > MAX_EVIDENCE_BYTES or sha256(raw) != call[f"{side}_sha256"]:
         raise damaged("call")
+    return raw
+
+
+def save_mcp(data_dir, run_id: str, number: int, request: bytes, response: bytes) -> None:
+    """Keep one MCP exchange's request and reply bytes exactly as sent and received
+    (``calls/NNN-mcp-request.json``, numbered per exchange, apart from the model calls)."""
+    with folder(data_dir, "runs", run_id, "calls", create=True) as target:
+        target.write(f"{number:03d}-mcp-request.json", request, durable=True, strict=True)
+        target.write(f"{number:03d}-mcp-response.json", response, durable=True, strict=True)
+
+
+def load_mcp(data_dir, run_id: str, number: int, side: str) -> bytes:
+    """One saved MCP request or reply, checked against the SHA-256 the record holds for it."""
+    if side not in ("request", "response") or not 1 <= number <= 999:
+        raise missing("MCP exchange")
+    record = load_record(data_dir, run_id)
+    exchanges = (record.get("mcp") or {}).get("exchanges") if isinstance(record.get("mcp"), dict) else None
+    entry = next((e for e in exchanges or [] if isinstance(e, dict) and e.get("n") == number), None)
+    if entry is None:
+        raise missing("MCP exchange")
+    try:
+        with folder(data_dir, "runs", run_id, "calls") as source, \
+                source.open(f"{number:03d}-mcp-{side}.json", "rb") as stream:
+            raw = stream.read(MAX_EVIDENCE_BYTES + 1)
+    except FileNotFoundError:
+        raise missing("MCP exchange") from None
+    if len(raw) > MAX_EVIDENCE_BYTES or sha256(raw) != entry.get(f"{side}_sha256"):
+        raise damaged("MCP exchange")
     return raw
 
 
