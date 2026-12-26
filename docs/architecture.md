@@ -1079,7 +1079,9 @@ feature's index only where every module stays in the chunk it was in (chat's ind
 one 37-byte chunk, fetched on Explore and the microscope). A feature may also have narrow
 entries beside its index, `index.<topic>.ts`, each loading only the few modules it names
 (the microscope has seven, runs two and chat one); each was kept only where the build put
-every module in the chunk it was in and made no new chunk. Types cross through the index
+every module in the chunk it was in and made no new chunk. The boundary test lists each
+narrow entry and the modules it loads, so a new one, or one that loads more, fails it until
+the build has been measured again. Types cross through the index
 itself, as an import of a type is erased from the build. The other imports across features
 name the file. `web/src/importBoundaries.test.ts` lists the existing cases,
 each with its reason, and fails on a case that is not listed and on a listed case that

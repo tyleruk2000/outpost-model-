@@ -12,7 +12,8 @@
  * test even from a file next to a listed one, and a listed case that no longer occurs
  * fails it too, so take it off the list.
  */
-import { dirname } from "node:path";
+import { readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { areaOf, importGraph, isFeature, isFeatureIndex, SHARED_LAYERS, type Edge } from "./test/importGraph";
@@ -232,6 +233,44 @@ function compare(graph: readonly Edge[], list: readonly string[]) {
   };
 }
 
+/**
+ * Each narrow entry (`features/<name>/index.<topic>.ts`) and the modules it loads, each kept
+ * because the build put every module in the chunk it was in (lab-ne4). A narrow entry is not a
+ * way round the list above: a new one, or one that loads another module, fails the test until
+ * the build has been measured and it is added here.
+ */
+const NARROW: Record<string, readonly string[]> = {
+  "features/chat/index.replay.ts": ["features/chat/ReplyPlayback.tsx", "features/chat/ReplyWalkthrough.tsx"],
+  "features/microscope/index.modelState.ts": ["features/microscope/modelState.ts", "features/microscope/useSavedObservations.ts"],
+  "features/microscope/index.paths.ts": ["features/microscope/paths.ts"],
+  "features/microscope/index.prompt.ts": ["features/microscope/prompt/promptApi.ts", "features/microscope/prompt/promptPieces.ts"],
+  "features/microscope/index.recentWork.ts": ["features/microscope/metrics/RecentWork.tsx", "features/microscope/metrics/recentUpdates.ts"],
+  "features/microscope/index.stepEvidence.ts": [
+    "features/microscope/debugger/CapturedReplay.tsx", "features/microscope/debugger/debuggerApi.ts",
+    "features/microscope/targets/TargetReadout.tsx", "features/microscope/targets/targetsApi.ts",
+    "features/microscope/tensors/tensorApi.ts",
+  ],
+  "features/microscope/index.steps.ts": ["features/microscope/stepLabels.ts"],
+  "features/microscope/index.timeline.ts": ["features/microscope/timeline/savedFrames.ts"],
+  "features/runs/index.measurements.ts": ["features/runs/Hardware.tsx", "features/runs/LayerStats.tsx", "features/runs/WhereTimeGoes.tsx"],
+  "features/runs/index.saves.ts": ["features/runs/RemovedSaves.tsx", "features/runs/Scrubber.tsx"],
+};
+
+/** Every narrow entry in the tree, with the modules it loads (type-only re-exports count too). */
+function narrowEntries(srcRoot: string, graph: readonly Edge[]): Record<string, string[]> {
+  const found: Record<string, string[]> = {};
+  for (const feature of readdirSync(join(srcRoot, "features"), { withFileTypes: true })) {
+    if (!feature.isDirectory()) continue;
+    for (const name of readdirSync(join(srcRoot, "features", feature.name))) {
+      const path = `features/${feature.name}/${name}`;
+      if (isFeatureIndex(path) && !/\/index\.tsx?$/.test(path)) found[path] = [];
+    }
+  }
+  for (const edge of graph) if (edge.from in found) found[edge.from]!.push(edge.to);
+  for (const path of Object.keys(found)) found[path] = [...new Set(found[path])].sort();
+  return found;
+}
+
 const edges = importGraph(SRC);
 const listed = Object.values(LEFT).flat();
 const result = compare(edges, listed);
@@ -284,6 +323,11 @@ describe("import boundaries", () => {
 
   it("finds no case the rules refuse that is not on the list", () => {
     expect(result.unlisted).toEqual([]);
+  });
+
+  it("has only the narrow entries listed, each loading only its listed modules", () => {
+    const sorted = Object.fromEntries(Object.entries(NARROW).map(([path, loads]) => [path, [...loads].sort()]));
+    expect(narrowEntries(SRC, edges)).toEqual(sorted);
   });
 
   it("lists only cases that still occur, once each", () => {
