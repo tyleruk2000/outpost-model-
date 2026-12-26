@@ -7,7 +7,7 @@ from uuid import uuid4
 
 import pytest
 
-from modellab import retention_host
+from modellab.catalogue import owner as catalogue_owner
 from modellab.events import EventBus
 from modellab.fine_tuning import qwen_admission as admission
 from modellab.fine_tuning import qwen_jobs
@@ -79,14 +79,14 @@ def test_ticket_and_job_entry_exist_before_persistence_and_dispatch(examples, mo
         assert service.jobs[operation['operation_id']].ticket.generation == operation['generation']
         seen.append('publish')
         return original(data_dir, operation)
-    started = retention_host.start_thread
+    started = catalogue_owner.start_thread
     def start(thread, *, host):
         operation_id = next(iter(service.jobs))
         assert (examples.data_dir / 'qwen-prepare-work' / operation_id / 'queued.json').is_file()
         seen.append('start')
         return started(thread, host=host)
     monkeypatch.setattr(admission, 'publish_operation', publish)
-    monkeypatch.setattr(qwen_jobs.retention_host, 'start_thread', start)
+    monkeypatch.setattr(qwen_jobs.catalogue_owner, 'start_thread', start)
     job = submit(service, examples)
     assert job.done.wait(10) and seen == ['publish', 'start']
     idle(examples)
@@ -96,7 +96,7 @@ def test_thread_start_failure_retires_the_ticket_and_leaves_a_permitted_queued_r
     service = jobs(examples)
     def refuse(thread, *, host):
         raise RuntimeError('host refused')
-    monkeypatch.setattr(qwen_jobs.retention_host, 'start_thread', refuse)
+    monkeypatch.setattr(qwen_jobs.catalogue_owner, 'start_thread', refuse)
     operation_id = str(uuid4())
     with pytest.raises(RuntimeError):
         submit(service, examples, operation_id)
@@ -154,18 +154,18 @@ def test_body_failure_and_unjustified_completion_both_settle_as_failed(examples)
 def test_cancellation_before_the_lease_is_stopped(examples):
     service = jobs(examples)
     import modellab.fine_tuning.qwen_jobs as module
-    original = module.retention_host
+    original = module.catalogue_owner
     class Host:
         @staticmethod
         def start_thread(thread, *, host):
             for job in service.jobs.values():
                 job.cancel()
             return original.start_thread(thread, host=host)
-    module.retention_host = Host
+    module.catalogue_owner = Host
     try:
         job = submit(service, examples)
     finally:
-        module.retention_host = original
+        module.catalogue_owner = original
     assert job.done.wait(10) and job.status()['state'] == 'stopped'
     idle(examples)
 

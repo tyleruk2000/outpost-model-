@@ -8,8 +8,8 @@ import pytest
 from conftest import running_lab
 from modellab import storage
 from modellab.errors import LabError
-from modellab.training import retention_confirmation, retention_eligibility, retention_policy
-from modellab.training.checkpoint_retention import KeepAllPolicy, LimitingPolicy, read_policy
+from modellab.training.retention import confirmation as retention_confirmation, eligibility as retention_eligibility, policy as retention_policy
+from modellab.training.retention.plan import KeepAllPolicy, LimitingPolicy, read_policy
 from test_retention_confirmation import active_run
 from test_retention_preview import LIMIT, managed_root, native, tree  # noqa: F401
 
@@ -20,8 +20,8 @@ KEEP_ALL = KeepAllPolicy(version=1, mode="keep_all")
 def write_under_claim(root, run_id, policy, expected="observed"):
     _, token = retention_confirmation.propose(root, run_id, policy)
     with retention_confirmation.claim(root, run_id, token) as confirmed:
-        from modellab import retention_host
-        host = retention_host.current(root)
+        from modellab.catalogue import owner as catalogue_owner
+        host = catalogue_owner.current(root)
         with host.folder("runs", run_id) as local:
             digest = confirmed.observed.policy_sha256 if expected == "observed" else expected
             return confirmed, retention_policy.write(local, policy, digest)
@@ -47,11 +47,11 @@ def test_round_trip_under_a_claim_records_exactly_the_confirmed_policy(managed_r
 
 
 def test_no_write_without_a_held_claim_for_that_run(managed_root):
-    from modellab import retention_host
+    from modellab.catalogue import owner as catalogue_owner
 
     with active_run(managed_root) as run_id:
         before = tree(managed_root)
-        host = retention_host.current(managed_root)
+        host = catalogue_owner.current(managed_root)
         with host.folder("runs", run_id) as local, pytest.raises(LabError) as problem:
             retention_policy.write(local, POLICY, None)
         assert problem.value.code == "retention_policy_unclaimed"
@@ -63,11 +63,11 @@ def test_a_policy_changed_since_the_preview_is_never_overwritten(managed_root):
         policy_file = managed_root / "runs" / run_id / "checkpoint-retention.json"
         _, token = retention_confirmation.propose(managed_root, run_id, POLICY)
         with retention_confirmation.claim(managed_root, run_id, token) as confirmed:
-            from modellab import retention_host
+            from modellab.catalogue import owner as catalogue_owner
             # Another writer records a policy after the claim's own check.
             policy_file.write_bytes(b'{"version":1,"mode":"keep_all"}')
             before = tree(managed_root)
-            with retention_host.current(managed_root).folder("runs", run_id) as local, pytest.raises(LabError) as problem:
+            with catalogue_owner.current(managed_root).folder("runs", run_id) as local, pytest.raises(LabError) as problem:
                 retention_policy.write(local, confirmed.policy, confirmed.observed.policy_sha256)
             assert problem.value.code == "retention_policy_changed"
             assert tree(managed_root) == before
@@ -97,10 +97,10 @@ def test_a_moving_run_is_refused_with_its_reason(managed_root, monkeypatch):
         local = managed_root / "runs" / run_id
         _, token = retention_confirmation.propose(managed_root, run_id, POLICY)
         with retention_confirmation.claim(managed_root, run_id, token) as confirmed:
-            from modellab import retention_host
+            from modellab.catalogue import owner as catalogue_owner
             monkeypatch.setattr(storage, "_live", {local})
             before = tree(managed_root)
-            with retention_host.current(managed_root).folder("runs", run_id) as opened, pytest.raises(LabError) as problem:
+            with catalogue_owner.current(managed_root).folder("runs", run_id) as opened, pytest.raises(LabError) as problem:
                 retention_policy.write(opened, confirmed.policy, confirmed.observed.policy_sha256)
             assert problem.value.code == "retention_run_moving"
             assert tree(managed_root) == before

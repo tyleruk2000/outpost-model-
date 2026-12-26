@@ -51,8 +51,8 @@ from typing import Literal
 
 from torch import Tensor
 
-from modellab import retention_runtime
-from modellab import retention_host
+from modellab.catalogue import runtime as catalogue_runtime
+from modellab.catalogue import owner as catalogue_owner
 from modellab.datasets import shards as sh
 from modellab.datasets import token_location
 from modellab.datasets.store import CheckedText, DatasetInfo, dataset_dir, get_dataset, iter_source, split_source, split_text_sha256, using_dataset
@@ -226,7 +226,7 @@ def _kept(job: _Job, map_above: int | None, *, refresh=True, held_folder=None) -
     this text by this tokeniser, and every shard is there at its size; else None."""
     if held_folder is not None:
         try:
-            manifest = retention_runtime.read_record(held_folder, sh.MANIFEST, 4 * 1024**2)
+            manifest = catalogue_runtime.read_record(held_folder, sh.MANIFEST, 4 * 1024**2)
         except FileNotFoundError:
             return None
     elif job.placement:
@@ -427,8 +427,8 @@ def token_source(
     `tokeniser_not_found`, `tokeniser_not_ready`, or `encoding_failed`.
     """
     data_dir = Path(data_dir)
-    catalogue = retention_runtime.reader_identity(data_dir) if prepared_only else None
-    selected = retention_runtime.reader_folder(data_dir, "datasets", dataset_id) if catalogue else nullcontext()
+    catalogue = catalogue_runtime.reader_identity(data_dir) if prepared_only else None
+    selected = catalogue_runtime.reader_folder(data_dir, "datasets", dataset_id) if catalogue else nullcontext()
     with selected as held_dataset, using_dataset(data_dir, dataset_id) as dataset:
         ready = frozen or read_ready_tokeniser(data_dir, tokeniser_id)
         if ready.id != tokeniser_id:
@@ -513,7 +513,7 @@ def _open_or_encode(data_dir: Path, dataset: DatasetInfo, ready: ReadyTokeniser,
                 try:
                     thread = threading.Thread(target=_make, args=(job, tokeniser, tokeniser.type, source),
                                               name="encode", daemon=True)
-                    retention_host.start_thread(thread, host=retention_host.current(data_dir))
+                    catalogue_owner.start_thread(thread, host=catalogue_owner.current(data_dir))
                 except Exception as error:
                     raise LabError("encoding_failed", "The lab could not start the token encoder.",
                                    "Check that the machine can start another thread, then try again.", status=503) from error
@@ -678,7 +678,7 @@ def _encode_in_child(job: _Job, tokeniser, source: dict) -> list[dict]:
         if process.is_alive():
             process.terminate()
         process.join(5)
-        retention_host.retain_child(process)
+        catalogue_owner.retain_child(process)
         queue.close()
 
 

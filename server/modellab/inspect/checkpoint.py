@@ -14,7 +14,8 @@ from typing import Literal, TypeVar
 import torch
 from pydantic import BaseModel, ConfigDict, Field
 
-from modellab import retention_runtime, storage
+from modellab import storage
+from modellab.catalogue import runtime as catalogue_runtime
 from modellab.chat.inspector import revision
 from modellab.datasets.input_evidence import is_v1_evidence, mismatch
 from modellab.datasets.provenance import require_private_training_confirmation
@@ -36,8 +37,8 @@ from modellab.model.gpt import GPT, GPTConfig
 from modellab.ngram.store import checked_tokeniser
 from modellab.tokenisers.base import TokeniserType
 from modellab.tokenisers.store import ReadyTokeniser
-from modellab.training import retention_sources
-from modellab.training.checkpoint_retention import SaveIdentity
+from modellab.training.retention import sources as retention_sources
+from modellab.training.retention.plan import SaveIdentity
 from modellab.training.gpt_rng import SavedDropoutStateError, checked_cpu_rng_state, training_rng_device
 from modellab.training.lesson import is_training_lesson
 from modellab.training.loop import model_config, step_file_version, verify_step_inputs
@@ -258,7 +259,7 @@ def _run(store: RunStore, run_id: str, request: StateRequest) -> RunInfo:
         except LabError:
             raise LabError("private_training_data", "This run uses a private dataset.",
                            "Confirm viewing this run's private model state.", status=403) from None
-    with retention_runtime.source_folder(store.root.parent, "runs", run_id) as opened:
+    with catalogue_runtime.source_folder(store.root.parent, "runs", run_id) as opened:
         storage.require_idle(store.root / run_id if opened is None else opened)
     return run
 
@@ -377,7 +378,7 @@ class _ClaimCheck:
     @contextmanager
     def protected(self):
         data_dir = self.store.root.parent
-        with retention_runtime.external_read(data_dir, host_owned=True):
+        with catalogue_runtime.external_read(data_dir, host_owned=True):
             with storage.transfer_lock:
                 self()
                 use = retention_sources.protect(data_dir, (self.source,))
@@ -583,7 +584,7 @@ def _public_read_errors():
 def _protected_sources(data_dir: Path, sources: tuple[Source, ...], maximum: int):
     if not 1 <= len(sources) <= maximum:
         raise ValueError("The selection has too many saved steps.")
-    with _public_read_errors(), retention_runtime.external_read(data_dir, host_owned=True), ExitStack() as held:
+    with _public_read_errors(), catalogue_runtime.external_read(data_dir, host_owned=True), ExitStack() as held:
         store = RunStore(data_dir)
         with storage.transfer_lock:
             selected = []
@@ -603,9 +604,9 @@ def _protected_sources(data_dir: Path, sources: tuple[Source, ...], maximum: int
 def reserve_source(data_dir: Path, source: Source):
     """Return one detachable managed lease for a bounded ready result."""
     from contextlib import nullcontext
-    from modellab.retention_host import current
+    from modellab.catalogue.owner import current
 
-    if current(data_dir) is None or retention_runtime.reading(data_dir):
+    if current(data_dir) is None or catalogue_runtime.reading(data_dir):
         return nullcontext()
     with _public_read_errors(), storage.transfer_lock:
         selected = _select(RunStore(data_dir), source.run_id, source.request)
@@ -658,7 +659,7 @@ def admission():
 
 def verify_browser_source(data_dir: Path, source: Source, tab: str):
     """Issue an opaque receipt after verifying the exact public saved revision."""
-    from modellab.training import retention_browser
+    from modellab.training.retention import browser as retention_browser
 
     retention_browser.require_managed(data_dir)
     if source.request.expected_revision is None or source.request.format is None:

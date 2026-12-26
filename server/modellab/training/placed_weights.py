@@ -80,7 +80,7 @@ def _load_here(local, run_id, limit=None):
     if limit is None:
         raw = local.read(_INDEX)
     else:
-        from modellab.retention_runtime import read_bytes
+        from modellab.catalogue.runtime import read_bytes
 
         try:
             raw = read_bytes(local, _INDEX, limit)
@@ -240,7 +240,7 @@ def open_step(run, record, kind, step):
 
 def _current_record(run, expected, origin=None):
     """Match the canonical record and its configured storage to the selected run."""
-    from modellab.training.retention_publication import _read_unchanged
+    from modellab.training.retention.publication import read_unchanged
 
     try:
         with Folder.anchored(_local_path(run)) as local:
@@ -249,7 +249,7 @@ def _current_record(run, expected, origin=None):
             current = _load_here(local, run.name)
             if current is None or any(current[key] != expected[key] for key in ("id", "owner", "location_id")):
                 raise _problem()
-            config, _ = _read_unchanged(local, "config.json", 4 * 1024**2)
+            config, _ = read_unchanged(local, "config.json", 4 * 1024**2)
             if config.get("id") != run.name or config.get("config", {}).get("checkpoint_location_id") != current["location_id"]:
                 raise _problem()
             return current

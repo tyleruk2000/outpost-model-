@@ -20,18 +20,19 @@ from weakref import WeakKeyDictionary
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from modellab import retention_host, retention_runtime, storage
+from modellab import storage
+from modellab.catalogue import owner as catalogue_owner, runtime as catalogue_runtime
 from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
 from modellab.settings import read_settings
-from modellab.training import (placed_weights, retention_browser, retention_continue, retention_publication,
-                               retention_sources)
-from modellab.training.checkpoint_retention import LimitingPolicy, SaveIdentity, read_policy
+from modellab.training import placed_weights
+from modellab.training.retention import browser as retention_browser, continuation as retention_continuation, publication as retention_publication, sources as retention_sources
+from modellab.training.retention.plan import LimitingPolicy, SaveIdentity, read_policy
 from modellab.training.lesson import is_training_lesson
-from modellab.training.retention_continue import ContinuationProof, _issued
-from modellab.training.retention_preview import MAX_ENTRIES, _step
-from modellab.training.retention_staging import _NAME as _STAGE_NAME
-from modellab.training.retention_staging import Stage, _checked_file, _identity, _owned_directory, _sync, _version
+from modellab.training.retention.continuation import ContinuationProof, _issued
+from modellab.training.retention.preview import MAX_ENTRIES, _step
+from modellab.training.retention.staging import _NAME as _STAGE_NAME
+from modellab.training.retention.staging import Stage, _checked_file, _identity, _owned_directory, _sync, _version
 
 logger = logging.getLogger(__name__)
 _CONTROL = ".checkpoint-retirement"
@@ -105,7 +106,7 @@ def _move_busy():
 
 
 def _host(data_dir):
-    host = retention_host.current(data_dir)
+    host = catalogue_owner.current(data_dir)
     if host is None:
         raise _refused()
     host.verify()
@@ -148,7 +149,7 @@ def _read_intent(control):
     if control is None or control.lstat(_INTENT) is None:
         return None
     try:
-        raw = retention_runtime.read_bytes(control, _INTENT, 8192)
+        raw = catalogue_runtime.read_bytes(control, _INTENT, 8192)
         parsed = _Intent.model_validate_json(raw)
         if parsed.model_dump_json().encode() != raw:
             raise _refused()
@@ -206,7 +207,7 @@ def _target(host, catalogue, source):
         if not _owned_directory(local):
             raise _refused()
         try:
-            stored, config = retention_publication._read_unchanged(local, "config.json", 4 * 1024**2)
+            stored, config = retention_publication.read_unchanged(local, "config.json", 4 * 1024**2)
         except (ValueError, RecursionError) as error:
             raise _refused() from error
         # A damaged record (not JSON, missing fields, not an object) is a refusal, never a crash.
@@ -281,7 +282,7 @@ def _own_generations(host, approval, proof):
             or proof.source != keeper or monotonic() >= proof.expires
             or own is None or own.host is not host):
         return frozenset()
-    ledger = retention_continue.own_ledger(host, keeper)
+    ledger = retention_continuation.own_ledger(host, keeper)
     return ledger if ledger is not None else frozenset()
 
 
@@ -329,7 +330,7 @@ def _check_approval(host, target, approval, *, fresh_owner=False, proof=None):
     if approval.usable_full is not None and approval.usable_full != publication:
         _check_owned_publication(target, approval.usable_full)
     _require_current_publication(target, publication)
-    raw = retention_runtime.read_bytes(target.local, _POLICY, 4096)
+    raw = catalogue_runtime.read_bytes(target.local, _POLICY, 4096)
     if (hashlib.sha256(raw).hexdigest() != approval.policy_sha256
             or not isinstance(read_policy(raw), LimitingPolicy)):
         raise _refused()
@@ -397,7 +398,7 @@ def _check_target(intent, current):
 
 def _check_intent_and_target(host, catalogue, control, intent, raw, current, *, fresh_owner=False, proof=None):
     _checked_control(catalogue, control)
-    if retention_runtime.read_bytes(control, _INTENT, 8192) != raw:
+    if catalogue_runtime.read_bytes(control, _INTENT, 8192) != raw:
         raise _refused()
     _check_target(intent, current)
     _check_approval(host, current, intent.approval, fresh_owner=fresh_owner, proof=proof)
@@ -488,7 +489,7 @@ def _complete(host, catalogue, control, intent, raw, target, stage, *, proof=Non
 def _clear_intent(catalogue, control, raw):
     with control.open(_INTENT, "rb") as opened:
         version = _checked_file(control, _INTENT, opened)
-        if retention_runtime.read_bytes(control, _INTENT, 8192) != raw:
+        if catalogue_runtime.read_bytes(control, _INTENT, 8192) != raw:
             raise _refused()
         _checked_control(catalogue, control)
         _checked_file(control, _INTENT, opened, version)
@@ -511,7 +512,7 @@ def _restore(catalogue, control, intent, raw, target, stage):
     modification time) and nothing is at its original name.
     """
     _checked_control(catalogue, control)
-    if retention_runtime.read_bytes(control, _INTENT, 8192) != raw:
+    if catalogue_runtime.read_bytes(control, _INTENT, 8192) != raw:
         raise _refused()
     _check_target(intent, target)
     source = intent.approval.source
@@ -693,7 +694,7 @@ def remove_abandoned_stages(host) -> int:
 
 def pending_format(data_dir, run_id) -> str | None:
     """The format of this run's interrupted removal ("snapshot" or "checkpoint"), or None."""
-    with retention_runtime.source_folder(data_dir) as catalogue:
+    with catalogue_runtime.source_folder(data_dir) as catalogue:
         if catalogue is None:
             return None
         with storage.transfer_lock, _control(catalogue) as control:
@@ -705,7 +706,7 @@ def pending_format(data_dir, run_id) -> str | None:
 
 def pending_source(data_dir, run_id) -> tuple[str, int] | None:
     """The (format, step) of this run's interrupted removal, or None."""
-    with retention_runtime.source_folder(data_dir) as catalogue:
+    with catalogue_runtime.source_folder(data_dir) as catalogue:
         if catalogue is None:
             return None
         with storage.transfer_lock, _control(catalogue) as control:
@@ -749,7 +750,7 @@ def pending_refusal():
 
 def pending(data_dir, run_id):
     """Report a bound incomplete intent without writing to the catalogue or payload."""
-    with retention_runtime.source_folder(data_dir) as catalogue:
+    with catalogue_runtime.source_folder(data_dir) as catalogue:
         if catalogue is None:
             return False
         with storage.transfer_lock, _control(catalogue) as control:

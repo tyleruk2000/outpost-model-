@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from conftest import Lab, TEST_HOSTS
 from modellab import app as app_module
-from modellab import retention_admission as admission
+from modellab.catalogue import admission
 from modellab.errors import LabError
 from modellab.lab import open_lab
 from modellab.training import loop
@@ -29,7 +29,7 @@ def root(tmp_path):
         path.mkdir()
         with Folder.anchored(path) as opened:
             try:
-                admission._require_local(opened)
+                admission.require_local(opened)
             except admission.AdmissionUnavailable:
                 pytest.skip("A known local filesystem is needed for managed admission")
         admission.enrol(path)
@@ -171,9 +171,9 @@ def test_debugger_worker_keeps_host_after_cancelled_timed_shutdown(root, monkeyp
 
 
 def test_failed_thread_launch_releases_the_reserved_work(root, monkeypatch):
-    from modellab import retention_host
+    from modellab.catalogue import owner as catalogue_owner
 
-    host = retention_host.elect(root)
+    host = catalogue_owner.elect(root)
     thread = threading.Thread(target=lambda: None)
 
     def unavailable():
@@ -181,7 +181,7 @@ def test_failed_thread_launch_releases_the_reserved_work(root, monkeypatch):
 
     monkeypatch.setattr(thread, "start", unavailable)
     with host.active(), pytest.raises(RuntimeError, match="launch refused"):
-        retention_host.start_thread(thread)
+        catalogue_owner.start_thread(thread)
     host.close()
     with admission.owner(root):
         pass
@@ -190,10 +190,10 @@ def test_failed_thread_launch_releases_the_reserved_work(root, monkeypatch):
 def test_cancelled_offload_holds_owner_until_actual_return(root):
     import asyncio
 
-    from modellab import retention_host
+    from modellab.catalogue import owner as catalogue_owner
 
     start, finish, returned = threading.Event(), threading.Event(), threading.Event()
-    host = retention_host.elect(root)
+    host = catalogue_owner.elect(root)
 
     def use_root():
         start.set()
@@ -203,7 +203,7 @@ def test_cancelled_offload_holds_owner_until_actual_return(root):
     async def check():
         try:
             with host.active():
-                task = asyncio.create_task(retention_host.run_in_threadpool(use_root))
+                task = asyncio.create_task(catalogue_owner.run_in_threadpool(use_root))
                 assert await asyncio.to_thread(start.wait, 5)
                 task.cancel()
                 with pytest.raises(asyncio.CancelledError):
@@ -254,12 +254,12 @@ def test_owner_survives_actual_spawned_child_and_blocks_another_process(root):
     import sys
     from pathlib import Path
 
-    from modellab import retention_host
+    from modellab.catalogue import owner as catalogue_owner
 
     program = """
 from pathlib import Path
 import sys
-from modellab import retention_admission as admission
+from modellab.catalogue import admission
 try:
     with admission.owner(Path(sys.argv[1])):
         print("elected")
@@ -271,12 +271,12 @@ except admission.AdmissionBusy:
     ctx = multiprocessing.get_context("spawn")
     entered, finish = ctx.Event(), ctx.Event()
     process = ctx.Process(target=_wait_in_spawned_child, args=(entered, finish))
-    host = retention_host.elect(root)
+    host = catalogue_owner.elect(root)
     try:
         with host.active():
             process.start()
             assert entered.wait(_SPAWN_SECONDS)
-            retention_host.retain_child(process)
+            catalogue_owner.retain_child(process)
         host.close()
         result = subprocess.run(command, env=environment, text=True, capture_output=True, timeout=_SPAWN_SECONDS,
                                 check=True)
@@ -366,10 +366,10 @@ def test_reset_rechecks_under_storage_lock_and_reopens_downloads_on_refusal(root
 def test_teardown_waits_for_the_admitted_reset(root):
     import asyncio
 
-    from modellab import retention_host
+    from modellab.catalogue import owner as catalogue_owner
 
     reset_entered, release_reset, teardown_entered = (threading.Event() for _ in range(3))
-    host = retention_host.elect(root)
+    host = catalogue_owner.elect(root)
 
     def reset_work():
         with host.active(), host.quiesce():
@@ -501,9 +501,9 @@ def test_independent_lab_stays_external_inside_an_owned_task(root):
 def test_rejected_async_dispatch_releases_unclaimed_work(root):
     import asyncio
 
-    from modellab import retention_host
+    from modellab.catalogue import owner as catalogue_owner
 
-    host = retention_host.elect(root)
+    host = catalogue_owner.elect(root)
     queued = []
     touched = []
 
@@ -513,7 +513,7 @@ def test_rejected_async_dispatch_releases_unclaimed_work(root):
 
     async def check():
         with host.active(), pytest.raises(RuntimeError, match="before the worker could claim"):
-            await retention_host._offload(rejected, lambda: touched.append(True), (), {})
+            await catalogue_owner._offload(rejected, lambda: touched.append(True), (), {})
 
     asyncio.run(check())
     host.close()

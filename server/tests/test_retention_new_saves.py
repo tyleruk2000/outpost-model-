@@ -7,7 +7,7 @@ from threading import Event
 
 import pytest
 
-from modellab.training import retention_confirmation
+from modellab.training.retention import confirmation as retention_confirmation
 from test_initial_checkpoint import small_config
 from test_retention_full import stopped_with_older_full
 from test_retention_preview import LIMIT, managed_root, running_lab, tree  # noqa: F401

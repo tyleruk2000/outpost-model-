@@ -41,7 +41,7 @@ def read_settings(data_dir: Path, *, opened=None) -> dict:
     any value in it of the wrong type: every default is the cautious choice (the API
     stays off), so falling back to it is safe.
     """
-    from modellab.retention_runtime import read_record, reader_folder
+    from modellab.catalogue.runtime import read_record, reader_folder
 
     with reader_folder(data_dir) as reader:
         try:

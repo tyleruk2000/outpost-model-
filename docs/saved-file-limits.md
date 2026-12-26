@@ -40,7 +40,7 @@ flowchart TD
 The diagram, in words: every file is measured. Files that must be kept are counted
 first. Then the other files are taken newest first; each is kept while it still fits
 in what the limit leaves, and the rest are marked for removal. The planner is
-`plan_retention` in `server/modellab/training/checkpoint_retention.py`.
+`plan_retention` in `server/modellab/training/retention/plan.py`.
 
 A file is always kept when it is:
 
@@ -48,7 +48,7 @@ A file is always kept when it is:
 - a full checkpoint, until **Check continued training** has proved the newest one;
 - the starting save (step 0, the model before its first training update), always. Lessons read it: the
   first-batch lesson takes the first update again from it, and before-and-after comparisons score it
-  against a later step. The removal step itself refuses any step 0 (`retention_retire.Approval`), so the
+  against a later step. The removal step itself refuses any step 0 (`Approval` in `training/retention/retire.py`), so the
   panel never offers it. A limit recorded by an earlier version of the lab that asked to remove it still
   works and keeps it, and the panel says so;
 - the final checkpoint of a finished run, while **Keep the final full checkpoint** is on;
@@ -155,7 +155,8 @@ These are the owner's decisions of 6 December 2026:
 
 Removing files works only in a data folder the owner has **enrolled**. Enrolment is a
 one-time record at the top of the data folder (the file `.retention-enrolment` and the
-folder `.retention-admission/`, made by `enrol` in `server/modellab/retention_admission.py`).
+folder `.retention-admission/`, made by `enrol` in `server/modellab/catalogue/admission.py`; the command below imports it by
+its older name, `modellab.retention_admission`, which still works).
 It lets this lab, and only this lab, remove files you confirm, and it turns on the
 lab's protection of saved files that are being read. Nothing in the lab or the browser
 can create it, and there is no way to undo it from the browser. Without it, the panel

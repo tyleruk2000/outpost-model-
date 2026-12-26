@@ -247,7 +247,7 @@ def test_never_commits_when_the_checkpoint_directory_sync_fails(checkpoint, monk
 def test_managed_lookup_reads_receipts_from_the_held_run_folder(checkpoint, managed_root, monkeypatch, reader_mode):
     import shutil
 
-    from modellab import retention_admission, retention_host, retention_runtime
+    from modellab.catalogue import admission as catalogue_admission, owner as catalogue_owner, runtime as catalogue_runtime
 
     _, run, original_run, identity, stage, result, _ = checkpoint
     data = managed_root
@@ -260,7 +260,7 @@ def test_managed_lookup_reads_receipts_from_the_held_run_folder(checkpoint, mana
     foreign_run = replacement / "runs" / run.id
     shutil.copytree(directory, foreign_run)
     (foreign_run / "minilm-checkpoints.json").unlink()
-    retention_admission.enrol(replacement)
+    catalogue_admission.enrol(replacement)
     committed_steps = saved.committed_steps
     switched = False
 
@@ -276,10 +276,10 @@ def test_managed_lookup_reads_receipts_from_the_held_run_folder(checkpoint, mana
             moved.rename(data)
 
     monkeypatch.setattr(saved, "committed_steps", during_receipt_lookup)
-    host = retention_host.elect(data) if reader_mode == "host" else None
+    host = catalogue_owner.elect(data) if reader_mode == "host" else None
     try:
-        scope = host.active() if host is not None else retention_runtime.external_read(data)
-        with retention_admission.owner(replacement) as owner, owner.exclusive(), scope:
+        scope = host.active() if host is not None else catalogue_runtime.external_read(data)
+        with catalogue_admission.owner(replacement) as owner, owner.exclusive(), scope:
             selected = store.get_for_inspection(run.id)
     finally:
         if host is not None:
@@ -291,7 +291,7 @@ def test_managed_lookup_reads_receipts_from_the_held_run_folder(checkpoint, mana
 def test_exclusive_local_publication_writes_through_the_open_directory(checkpoint, managed_root, monkeypatch):
     import shutil
 
-    from modellab import retention_admission, retention_host
+    from modellab.catalogue import admission as catalogue_admission, owner as catalogue_owner
 
     _, run, original_run, identity, stage, result, raw = checkpoint
     data = managed_root
@@ -302,7 +302,7 @@ def test_exclusive_local_publication_writes_through_the_open_directory(checkpoin
     replacement = data.with_name("busy-replacement")
     foreign_run = replacement / "runs" / run.id
     shutil.copytree(directory, foreign_run)
-    retention_admission.enrol(replacement)
+    catalogue_admission.enrol(replacement)
     original = store.save_step
     switched = False
 
@@ -321,10 +321,10 @@ def test_exclusive_local_publication_writes_through_the_open_directory(checkpoin
         return original(run_id, kind, step, changed_name, **kwargs)
 
     monkeypatch.setattr(store, "save_step", while_publishing)
-    host = retention_host.elect(data)
+    host = catalogue_owner.elect(data)
     assert host is not None
     try:
-        with host.active(), retention_admission.owner(replacement) as owner, owner.exclusive():
+        with host.active(), catalogue_admission.owner(replacement) as owner, owner.exclusive():
             saved.publish_checkpoint(store, run, stage, identity, result)
     finally:
         host.close()

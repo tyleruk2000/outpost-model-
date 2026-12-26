@@ -1120,7 +1120,7 @@ export interface RunPhaseRow {
   logical_mb_per_s: number | null;
 }
 
-/** Published by `training/retention_apply.py` `announce` after saved files were removed on confirmation. */
+/** Published by `training/retention/apply.py` `announce` after saved files were removed on confirmation. */
 export interface RunCheckpointRemovedEvent {
   type: "run.checkpoint_removed";
   run_id: string;

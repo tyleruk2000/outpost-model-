@@ -6,9 +6,10 @@ from secrets import token_urlsafe
 from time import monotonic
 from weakref import WeakKeyDictionary
 
-from modellab import retention_host, storage
+from modellab import storage
+from modellab.catalogue import owner as catalogue_owner
 from modellab.errors import LabError
-from modellab.training.checkpoint_retention import SaveIdentity
+from modellab.training.retention.plan import SaveIdentity
 
 MAX_PER_TAB = 6
 _MAX_TABS = 32
@@ -73,7 +74,7 @@ def _capacity():
 
 def require_managed(data_dir):
     """Require the live owner of this managed catalogue before protecting files."""
-    host = retention_host.current(data_dir)
+    host = catalogue_owner.current(data_dir)
     if host is None:
         raise _unavailable()
     host.verify()
@@ -184,7 +185,7 @@ def release(data_dir, tab, token):
 def protected(data_dir, run_id):
     """Read unexpired exact references for this owner without starting any work."""
     with storage.transfer_lock:
-        host = retention_host.current(data_dir)
+        host = catalogue_owner.current(data_dir)
         state = _owners.get(host) if host is not None else None
         if state is None:
             return 0, frozenset()
@@ -201,7 +202,7 @@ def invalidate(data_dir, run_id, *, format=None, after=None, sources=None):
     exactly those removed files are revoked, so other selections stay protected.
     """
     with storage.transfer_lock:
-        host = retention_host.current(data_dir)
+        host = catalogue_owner.current(data_dir)
         state = _owners.get(host) if host is not None else None
         if state is None:
             return
@@ -225,7 +226,7 @@ def invalidate(data_dir, run_id, *, format=None, after=None, sources=None):
 def clear(data_dir):
     """Forget this catalogue's capabilities after its explicit reset succeeds."""
     with storage.transfer_lock:
-        host = retention_host.current(data_dir)
+        host = catalogue_owner.current(data_dir)
         state = _owners.get(host) if host is not None else None
         if state is not None:
             state.receipts.clear()

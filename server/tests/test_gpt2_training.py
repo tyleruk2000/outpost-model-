@@ -92,7 +92,7 @@ def test_ordinary_run_keeps_same_generation_across_launch_and_stop(tmp_path, mon
 
 def test_failed_run_thread_launch_releases_only_after_prepared_custody(tmp_path,monkeypatch):
     from types import SimpleNamespace
-    from modellab import retention_host
+    from modellab.catalogue import owner as catalogue_owner
     from modellab.kinds import registry
     registry.register_builtin();worker=worker_at(tmp_path)
     run=worker.store.create('gpt2_lora',config(),run_id='a'*12);worker.store.set_status(run.id,'stopped')
@@ -100,7 +100,7 @@ def test_failed_run_thread_launch_releases_only_after_prepared_custody(tmp_path,
     closed=[]
     execution=SimpleNamespace(resume_step=None,recheck=lambda:None,close=lambda:closed.append(True))
     worker.gpt2_runs=SimpleNamespace(open_training=lambda *a,**k:execution,require_consent=lambda *a:None)
-    monkeypatch.setattr(retention_host,'start_thread',lambda *a,**k:(_ for _ in ()).throw(RuntimeError('thread refused')))
+    monkeypatch.setattr(catalogue_owner,'start_thread',lambda *a,**k:(_ for _ in ()).throw(RuntimeError('thread refused')))
     with pytest.raises(RuntimeError,match='thread refused'):worker.start(run.id,resume=True)
     assert closed and worker._gpt2_lease is None and worker._run_id is None
     assert worker._starting is None

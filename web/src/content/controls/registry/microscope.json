@@ -126,7 +126,7 @@
    "does": "Asks the server to keep the saved steps open here from being removed by the run's saved-file limit (checkpoint retention) while this tab is active. The protection lasts 90 seconds, renewed every 30 seconds while you use the page, and at most 10 minutes from pressing.",
    "undo": "Press Release protection, or leave the page or let it lapse. Protection only delays removal; it changes no file.",
    "connectsOut": false,
-   "source": "web/src/features/microscope/SavedSourceProtection.tsx protect; server/modellab/training/retention_browser.py acquire, renew (_LEASE_SECONDS, _ENGAGEMENT_SECONDS); server/modellab/training/checkpoint_retention.py plan_retention"
+   "source": "web/src/features/microscope/SavedSourceProtection.tsx protect; server/modellab/training/retention/browser.py acquire, renew (_LEASE_SECONDS, _ENGAGEMENT_SECONDS); server/modellab/training/retention/plan.py plan_retention"
   },
   "microscope.protection.release": {
    "kind": "action",
@@ -134,7 +134,7 @@
    "does": "Stops the check or gives the protection back at once, so these saves follow the run's saved-file limit again.",
    "undo": "Press Protect these saved steps again. A save removed in the meantime cannot be brought back.",
    "connectsOut": false,
-   "source": "web/src/features/microscope/SavedSourceProtection.tsx discard; server/modellab/training/retention_browser.py release"
+   "source": "web/src/features/microscope/SavedSourceProtection.tsx discard; server/modellab/training/retention/browser.py release"
   },
   "microscope.playback.play": {
    "kind": "action",

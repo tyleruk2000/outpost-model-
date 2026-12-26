@@ -723,7 +723,7 @@ outside the knowledge package starts naming it. Not on it yet: the lab's
 folder on a storage location keeps its totals check (its page uses the shared component). Two
 removals stay on their own stricter protocols on purpose, as the helper's docstring
 says: Delete lab data (`reset_data.py`: an expiring preview of the whole data folder and
-a typed phrase) and retention's removal of saved steps (`training/retention_*`:
+a typed phrase) and retention's removal of saved steps (`training/retention/`:
 enrolment, preview, check, proposal, apply and settle).
 
 ## Model kinds and adapters
@@ -792,9 +792,19 @@ it starts nothing and does not import the app.
   themselves to make the package importable.
 - **Public names between modules.** A module uses another module's names only if they have
   no leading underscore; `tests/test_private_imports.py` lists the exceptions left (in
-  source-locked files, in the retention modules due to be renamed, `hardware._disk_free`, which
-  the locked training worker calls by that name, and helpers shared by
-  modules of one package) and fails on a new one.
+  source-locked files, the retention modules' uses of helpers in `storage`, `inspect` and
+  `training`, `hardware._disk_free`, which the locked training worker calls by that name, and
+  helpers shared by modules of one package) and fails on a new one.
+- **The catalogue lock has its own package.** `modellab/catalogue/` (`admission`, `runtime`,
+  `owner`) lets one running lab own an enrolled data folder while other processes read it,
+  and keeps that lab's lease until its background work has settled; datasets, tokenisers,
+  runs, Explore and downloads all use it, so it is not part of checkpoint retention, which
+  lives in `training/retention/`. Until lab-hhq.22 these were `modellab/retention_*.py` and
+  `training/retention_*.py`. The old top-level names still import as the same module
+  objects (`sys.modules` aliases): `retention_host` and `retention_runtime` for the
+  source-locked files that import them, and `retention_admission` for the enrolment command
+  the Storage page shows. The retention package's continuation proof child is started as
+  `modellab.training.retention.continuation_worker`.
 - **One run at a time, and a queue.** Training uses all of a laptop's CPU or GPU; two
   runs would each go at half speed and make timings meaningless. A run started (or
   carried on) while another trains waits as `queued`, and the next queued run starts
@@ -1031,11 +1041,11 @@ The rules for adding an entry are in `web/src/content/controls/README.md`; the
 
 ## Code in the tree that the app does not use yet
 
-- **Checkpoint retention** (`training/retention_*.py`, `retention_host.py`). The
+- **Checkpoint retention** (`training/retention/`, and the catalogue lock it needs, `catalogue/`). The
   preview works on every data folder, on the Storage page. Its other buttons (check,
   propose, apply, settle and finish the save records) appear only on a data folder that
   was enrolled by hand, and finishing an interrupted snapshot removal at start-up
-  (`retention_retire.settle_at_startup`, called from `app.py`) acts only there. Nothing
+  (`training/retention/retire.py` `settle_at_startup`, called from `app.py`) acts only there. Nothing
   starts a removal by itself: the owner's decisions of 6 December 2026 are a button, a
   preview and a confirmation every time.
 - **Your own Qwen chat examples** (`fine_tuning/qwen_*.py`). Checking and saving are
@@ -1053,8 +1063,8 @@ for a person to run by hand, which no route, button or command reaches.
 
 | Function | Kind | What the product uses instead |
 | --- | --- | --- |
-| `training/retention_publication.py` `reconcile_local` | Recovery, no command exposes it | It settles one interrupted save record with the lab stopped. A running lab uses `reconcile_held` ("Finish the save records" on the Storage page). |
-| `training/retention_retire.py` `retire_snapshot` | Test hook | `retention_apply.apply` reaches the same `_retire` under the admission it already holds. |
+| `training/retention/publication.py` `reconcile_local` | Recovery, no command exposes it | It settles one interrupted save record with the lab stopped. A running lab uses `reconcile_held` ("Finish the save records" on the Storage page). |
+| `training/retention/retire.py` `retire_snapshot` | Test hook | `apply` in `training/retention/apply.py` reaches the same `_retire` under the admission it already holds. |
 | `knowledge/projection.py` `project_vectors` | Test hook | `project_spaces`, which it wraps. |
 | `training/embedding.py` `load_embedding_encoder` | Test hook | The lab opens a saved encoder through `Lab.load_embedding`. |
 | `datasets/extract.py` `find_files` | Test hook | `discover_files`, which it wraps. |
@@ -1244,7 +1254,7 @@ started a child, so it removes its own job folder and frees the lease.
 
 Four smaller helpers are not sandboxed or source-locked: the training debugger's
 capture (`inspect/model_debugger_process.py`), the continuation proof for a kept full
-save (`training/retention_continue.py`), the embedding projections
+save (`training/retention/continuation.py`), the embedding projections
 (`inspect/model_projections_process.py`) and the MiniLM search
 (`knowledge/minilm_process.py`). Each starts one child, writes it one request, reads
 one reply and stops it, all through `exchange` in `modellab/child_exchange.py`:

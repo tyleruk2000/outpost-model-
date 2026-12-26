@@ -2,8 +2,6 @@
 
 The confirmed data is internal. This module has no HTTP route or mutation caller.
 """
-import hashlib
-import json
 import re
 import secrets
 import threading
@@ -13,10 +11,12 @@ from dataclasses import dataclass
 from time import monotonic
 from weakref import WeakKeyDictionary
 
-from modellab import retention_host, storage
+from modellab import storage
+from modellab.canonical import digest_ascii
+from modellab.catalogue import owner as catalogue_owner
 from modellab.errors import LabError
-from modellab.training import retention_continue, retention_preview
-from modellab.training.checkpoint_retention import LimitingPolicy, Policy, SaveIdentity, plan_retention
+from modellab.training.retention import continuation as retention_continuation, preview as retention_preview
+from modellab.training.retention.plan import LimitingPolicy, Policy, SaveIdentity, plan_retention
 
 MAX_PROPOSALS = 32
 TTL_SECONDS = 60
@@ -65,7 +65,7 @@ def _unavailable():
 
 
 def _host(data_dir):
-    host = retention_host.current(data_dir)
+    host = catalogue_owner.current(data_dir)
     if host is None:
         raise _unavailable()
     host.verify()
@@ -107,14 +107,14 @@ def _evidence(observed, policy, proof_revision=None):
         "browser": observed.browser_generation,
         "inventory": _inventory_evidence(observed),
     }
-    return hashlib.sha256(json.dumps(facts, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return digest_ascii(facts, allow_nan=True)
 
 
 def _keeper(proof):
     """The checked latest full checkpoint of an issued, unexpired proof with a next update, or None."""
     if proof is None:
         return None
-    if (type(proof) is not retention_continue.ContinuationProof or proof not in retention_continue._issued
+    if (type(proof) is not retention_continuation.ContinuationProof or proof not in retention_continuation._issued
             or proof.next_update is None or monotonic() >= proof.expires):
         raise _changed()
     return proof.source

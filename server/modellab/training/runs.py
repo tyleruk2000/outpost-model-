@@ -38,10 +38,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal, get_args
 
-from modellab import locations, retention_host, retention_runtime, storage
+from modellab import locations, storage
+from modellab.catalogue import owner as catalogue_owner, runtime as catalogue_runtime
 from modellab.downloads.safefs import BY_DESCRIPTOR, Folder, write_json_atomic
-from modellab.training import placed_weights, retention_browser, retention_sources
-from modellab.training.checkpoint_retention import SaveIdentity
+from modellab.training import placed_weights
+from modellab.training.retention import browser as retention_browser, sources as retention_sources
+from modellab.training.retention.plan import SaveIdentity
 from modellab.training.continue_confirmation import continue_confirmation
 from modellab.errors import LabError
 from modellab.staged_delete import finish_delete, recover_deletes, stage_delete
@@ -129,7 +131,7 @@ def _require_no_interrupted_removal(data_dir: Path, run_id: str) -> None:
     Deleting it would leave that record pointing at nothing, and the record blocks
     every later removal in the lab until it is settled. An unenrolled lab has none.
     """
-    from modellab.training import retention_retire
+    from modellab.training.retention import retire as retention_retire
 
     if retention_retire.pending(data_dir, run_id):
         raise retention_retire.pending_refusal()
@@ -420,7 +422,7 @@ class RunStore:
         so inspecting an interrupted weight operation cannot finish it.
         A queued run's place in the queue is found either way.
         """
-        if retention_runtime.reading(self.root.parent):
+        if catalogue_runtime.reading(self.root.parent):
             return self._managed_run(run_id)
         directory = self._run_dir(run_id)
         try:
@@ -449,7 +451,7 @@ class RunStore:
 
     def _managed_metadata(self, folder):
         def reopen():
-            return retention_runtime.reader_folder(self.root.parent, "runs", folder.path.name)
+            return catalogue_runtime.reader_folder(self.root.parent, "runs", folder.path.name)
 
         with _status_lock:
             return _inspect_metadata(folder, reopen)
@@ -458,7 +460,7 @@ class RunStore:
         if not _ID_PATTERN.fullmatch(run_id):
             raise LabError("run_not_found", "There is no run with this id.", status=404)
         try:
-            with retention_runtime.reader_folder(self.root.parent, "runs", run_id) as folder:
+            with catalogue_runtime.reader_folder(self.root.parent, "runs", run_id) as folder:
                 stored, status = self._managed_metadata(folder)
                 run = self._info(folder.path, stored, status, False, placement="require_settled", opened=folder)
         except FileNotFoundError as error:
@@ -473,7 +475,7 @@ class RunStore:
         found = []
         queued = []
         try:
-            with retention_runtime.reader_folder(self.root.parent, "runs") as runs:
+            with catalogue_runtime.reader_folder(self.root.parent, "runs") as runs:
                 for run_id in runs.names():
                     if not _ID_PATTERN.fullmatch(run_id):
                         continue
@@ -510,11 +512,11 @@ class RunStore:
         def not_found():
             return LabError("run_not_found", "There is no run with this id.", "Choose a run from the list.", status=404)
 
-        managed = retention_runtime.reading(self.root.parent) or retention_host.current(self.root.parent) is not None
+        managed = catalogue_runtime.reading(self.root.parent) or catalogue_owner.current(self.root.parent) is not None
 
         def reopen():
             if managed:
-                return retention_runtime.source_folder(self.root.parent, "runs", run_id)
+                return catalogue_runtime.source_folder(self.root.parent, "runs", run_id)
             # The configured data folder may be an operator-selected alias.
             # Its managed children must be plain directories.
             return Folder.anchored(self.root.parent.resolve() / "runs" / run_id)
@@ -800,8 +802,8 @@ class RunStore:
 
     def read_metrics(self, run_id: str) -> list[dict]:
         """Every row reported so far, in the order it was reported."""
-        if retention_runtime.reading(self.root.parent):
-            with retention_runtime.reader_folder(self.root.parent, "runs", run_id) as folder:
+        if catalogue_runtime.reading(self.root.parent):
+            with catalogue_runtime.reader_folder(self.root.parent, "runs", run_id) as folder:
                 raw = folder.read("metrics.jsonl")
             source = raw.decode("utf-8") if raw is not None else ""
         else:
@@ -811,9 +813,9 @@ class RunStore:
 
     def latest_recorded_embedding_checkpoint(self, run_id: str) -> int | None:
         """Read the published checkpoint receipt independently of files still on disk."""
-        if retention_runtime.reading(self.root.parent):
-            with retention_runtime.reader_folder(self.root.parent, "runs", run_id) as folder:
-                status = retention_runtime.read_record(folder, "status.json", 256 * 1024)
+        if catalogue_runtime.reading(self.root.parent):
+            with catalogue_runtime.reader_folder(self.root.parent, "runs", run_id) as folder:
+                status = catalogue_runtime.read_record(folder, "status.json", 256 * 1024)
         else:
             status = _read_json(self._run_dir(run_id) / "status.json")
         if "embedding_latest_checkpoint" in status:
@@ -942,7 +944,7 @@ class RunStore:
 
     def publish_gpt_step(self, run: RunInfo, format: str, step: int, writer, *, retrain_finished=False):
         """Issue local ownership only for a new ordinary native GPT publication."""
-        from modellab.training import retention_publication as publication
+        from modellab.training.retention import publication
         from modellab.training.lesson import is_training_lesson
 
         directory = self._run_dir(run.id)
@@ -1039,8 +1041,8 @@ class RunStore:
     def require_local(self, run_id: str) -> None:
         """Refuse work that needs the run here while it is archived or being transferred."""
         with storage.transfer_lock:
-            if retention_runtime.reading(self.root.parent):
-                with retention_runtime.reader_folder(self.root.parent, "runs", run_id) as folder:
+            if catalogue_runtime.reading(self.root.parent):
+                with catalogue_runtime.reader_folder(self.root.parent, "runs", run_id) as folder:
                     storage.require_local(folder)
                     stored, _ = self._managed_metadata(folder)
                     if (location_id := stored["config"].get("checkpoint_location_id", "local")) != "local":
@@ -1057,9 +1059,9 @@ class RunStore:
         folder = "checkpoints" if full_checkpoint or format == "checkpoint" or (
             format is None and step in run.checkpoints) else "snapshots"
         location_id = run.config.get("checkpoint_location_id", "local")
-        if retention_runtime.reading(self.root.parent):
+        if catalogue_runtime.reading(self.root.parent):
             return self._open_for_reader(run.id, folder, step, location_id)
-        if run.kind == "gpt" and retention_host.current(self.root.parent) is not None:
+        if run.kind == "gpt" and catalogue_owner.current(self.root.parent) is not None:
             return self._open_for_reader(run.id, folder, step, location_id, require_idle=True)
         directory = self._run_dir(run.id)
         if location_id != "local":
@@ -1073,7 +1075,7 @@ class RunStore:
         """A managed load reads only the catalogue held by its current admission."""
         with ExitStack() as held:
             with storage.transfer_lock:
-                local = held.enter_context(retention_runtime.source_folder(self.root.parent, "runs", run_id))
+                local = held.enter_context(catalogue_runtime.source_folder(self.root.parent, "runs", run_id))
                 if require_idle:
                     storage.require_idle(local)
                 if location_id == "local":
@@ -1092,7 +1094,7 @@ class RunStore:
         directory = self.root / run.id
         folder = "checkpoints" if format == "checkpoint" or (format is None and step in run.checkpoints) else "snapshots"
         location_id = run.config.get("checkpoint_location_id", "local")
-        if retention_runtime.reading(self.root.parent) or retention_host.current(self.root.parent) is not None:
+        if catalogue_runtime.reading(self.root.parent) or catalogue_owner.current(self.root.parent) is not None:
             return self._open_for_reader(run.id, folder, step, location_id)
         if location_id != "local":
             return self._open_settled_placement(directory, folder, step, location_id=location_id)
@@ -1198,7 +1200,7 @@ class RunStore:
     # the annotations of any method defined after it.
     def list(self, *, read_only: bool = False) -> list[RunInfo]:
         """List runs newest first, optionally reading metadata without placement recovery."""
-        if retention_runtime.reading(self.root.parent):
+        if catalogue_runtime.reading(self.root.parent):
             return self._managed_runs()
         found = []
         for run_id in self._ids():

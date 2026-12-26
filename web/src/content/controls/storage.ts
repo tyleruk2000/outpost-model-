@@ -3,13 +3,13 @@
  * archiving and deleting stored items, and the saved-file (retention) preview.
  *
  * Written from `server/modellab/storage.py`, `server/modellab/locations.py`,
- * `server/modellab/storage_routes.py` and `server/modellab/training/checkpoint_retention.py`.
+ * `server/modellab/storage_routes.py` and `server/modellab/training/retention/plan.py`.
  */
 
 import type { ControlExplanation } from "./types";
 
 const NO_REASON = "The code records no reason for this default.";
-const RETENTION = "server/modellab/training/checkpoint_retention.py plan_retention";
+const RETENTION = "server/modellab/training/retention/plan.py plan_retention";
 
 export const storageControls = {
   "storage.archive.folder": {
@@ -147,12 +147,12 @@ export const storageControls = {
     up: "More saves fit, so fewer are marked for removal. At or above the run's total, none are.",
     down: "Fewer saves fit, so more older ones are marked. Some files are always kept: the starting save (step 0), the newest save, the newest full checkpoint, every full checkpoint until Check continued training has passed, files open in the lab and files a browser tab protects. They are kept even if they alone exceed the limit; the preview then says by how many bytes.",
     defaultValue: "Empty: the run keeps every saved file",
-    defaultWhy: "A run with no recorded policy keeps every saved file: \"Keep every saved file, including for a run created before the policy existed\" (server/modellab/training/checkpoint_retention.py KeepAllPolicy).",
+    defaultWhy: "A run with no recorded policy keeps every saved file: \"Keep every saved file, including for a run created before the policy existed\" (server/modellab/training/retention/plan.py KeepAllPolicy).",
     range: "A whole number from 1 to 9,007,199,254,740,991 (2^53 − 1), typed without a leading zero, at most 16 digits. Preview this limit and Review removal stay unavailable otherwise.",
     term: "Checkpoint retention policy",
     measured: { live: "The measured size of this run's saved files, after a preview" },
     source: RETENTION,
-    technical: "Saves are ranked by step, highest first, full checkpoints before snapshots at the same step. Each save no rule protects is kept if it still fits in what the limit leaves after the protected files, else marked for removal, so a smaller older snapshot can be kept after a larger newer one is not. Without a current continued-training check every full checkpoint is protected (\"continuation_unverified\"); with one, older full checkpoints can be marked too (server/modellab/training/retention_preview.py with_keeper).",
+    technical: "Saves are ranked by step, highest first, full checkpoints before snapshots at the same step. Each save no rule protects is kept if it still fits in what the limit leaves after the protected files, else marked for removal, so a smaller older snapshot can be kept after a larger newer one is not. Without a current continued-training check every full checkpoint is protected (\"continuation_unverified\"); with one, older full checkpoints can be marked too (server/modellab/training/retention/preview.py with_keeper).",
   },
   "storage.retention.keep_final": {
     kind: "setting",
@@ -160,7 +160,7 @@ export const storageControls = {
     short: "Whether the full checkpoint saved at the step a finished run ended on is always kept under the limit.",
     choices: [
       ["Ticked", "That checkpoint is always kept, and counts against the limit."],
-      ["Clear", "It loses only this protection. A finished run keeps all of its full checkpoints anyway (the owner's decision D3, server/modellab/training/retention_eligibility.py), and the final one is also the newest full checkpoint, which is always kept, so today the result does not change."],
+      ["Clear", "It loses only this protection. A finished run keeps all of its full checkpoints anyway (the owner's decision D3, server/modellab/training/retention/eligibility.py), and the final one is also the newest full checkpoint, which is always kept, so today the result does not change."],
     ],
     defaultValue: "Ticked",
     defaultWhy: NO_REASON,
@@ -175,7 +175,7 @@ export const storageControls = {
     does: "Asks the server which of this run's saved files the limit would keep and which it would remove, measuring each file's size. Nothing is deleted or recorded.",
     undo: "Nothing changes, so there is nothing to undo.",
     connectsOut: false,
-    source: "server/modellab/training/retention_preview_routes.py preview; server/modellab/training/checkpoint_retention.py plan_retention",
+    source: "server/modellab/training/retention/preview_routes.py preview; server/modellab/training/retention/plan.py plan_retention",
   },
   "storage.retention.check": {
     kind: "action",
@@ -183,7 +183,7 @@ export const storageControls = {
     does: "Starts a fresh process on the CPU that loads the run's newest full checkpoint, checks that it holds everything needed to carry on and that its training inputs are unchanged, and makes the next training update from it on the exact next batch, checking every number stays finite. The proof is held in memory for 60 seconds; while it lasts, older full checkpoints can be marked for removal. It reads files only. Refused for a finished run, a run that trained on MPS or CUDA, a run that is training, and a lab whose data folder is not enrolled.",
     undo: "Nothing is changed. The proof is forgotten after 60 seconds or when the lab stops.",
     connectsOut: false,
-    source: "server/modellab/training/retention_check.py check; server/modellab/training/retention_continue.py verify",
+    source: "server/modellab/training/retention/check.py check; server/modellab/training/retention/continuation.py verify",
   },
   "storage.retention.check_private": {
     kind: "action",
@@ -191,7 +191,7 @@ export const storageControls = {
     does: "Runs Check continued training again, confirming that the check may read this run's private training text. The text is read on this computer only, in the check's own process; nothing is sent anywhere.",
     undo: "Nothing is changed. The proof is forgotten after 60 seconds or when the lab stops.",
     connectsOut: false,
-    source: "server/modellab/training/retention_preview_routes.py check (confirm_private); server/modellab/training/retention_continue.py verify",
+    source: "server/modellab/training/retention/preview_routes.py check (confirm_private); server/modellab/training/retention/continuation.py verify",
   },
   "storage.retention.propose": {
     kind: "action",
@@ -199,7 +199,7 @@ export const storageControls = {
     does: "Asks the server for a fresh preview of the limit above and holds exactly its list of files to remove for 60 seconds, then shows them to you with their sizes. Nothing is removed or recorded until you press Confirm and apply.",
     undo: "Keep the files closes the question and changes nothing; the held list expires after 60 seconds.",
     connectsOut: false,
-    source: "server/modellab/training/retention_preview_routes.py propose; server/modellab/training/retention_confirmation.py propose",
+    source: "server/modellab/training/retention/preview_routes.py propose; server/modellab/training/retention/confirmation.py propose",
   },
   "storage.retention.turn_off": {
     kind: "action",
@@ -207,7 +207,7 @@ export const storageControls = {
     does: "Asks you to confirm recording Keep all for this run in place of its limit. When confirmed, nothing is removed and no later review offers a removal until you set a limit again.",
     undo: "Set a limit and review it again.",
     connectsOut: false,
-    source: "server/modellab/training/retention_policy.py write; server/modellab/training/checkpoint_retention.py KeepAllPolicy",
+    source: "server/modellab/training/retention/policy.py write; server/modellab/training/retention/plan.py KeepAllPolicy",
   },
   "storage.retention.apply": {
     kind: "action",
@@ -215,7 +215,7 @@ export const storageControls = {
     does: "Records the confirmed limit (or Keep all) in the run's checkpoint-retention.json, then removes exactly the files the question names, one at a time. Before each one the lab looks again: if the file, the limit, the run or anything protecting the file changed, it stops there and keeps the rest. It returns each removed file's measured size. Refused while the run trains or after the 60-second hold has expired.",
     undo: "A removed file cannot be brought back. The recorded limit can be changed or turned off.",
     connectsOut: false,
-    source: "server/modellab/training/retention_apply.py apply; server/modellab/training/retention_retire.py _retire",
+    source: "server/modellab/training/retention/apply.py apply; server/modellab/training/retention/retire.py _retire",
   },
   "storage.retention.settle": {
     kind: "action",
@@ -223,7 +223,7 @@ export const storageControls = {
     does: "Settles the one removal that was interrupted when the lab stopped, and nothing else. If the file had only been moved aside, it is put back and nothing is removed. If its removal had been recorded, that one file is removed. A full checkpoint's needs a current Check continued training first.",
     undo: "A removed file cannot be brought back; a restored one is simply back in place.",
     connectsOut: false,
-    source: "server/modellab/training/retention_preview_routes.py settle; server/modellab/training/retention_retire.py recover",
+    source: "server/modellab/training/retention/preview_routes.py settle; server/modellab/training/retention/retire.py recover",
   },
   "storage.retention.finish_records": {
     kind: "action",
@@ -231,7 +231,7 @@ export const storageControls = {
     does: "For each save whose ownership record was left unfinished when the lab stopped, checks that the save is still exactly the file its record describes, then writes its record again in full and removes the marker. A save that no longer matches is left with its marker. No saved file is removed, moved or changed.",
     undo: "Nothing to undo: it only completes the lab's own record of a save that already exists.",
     connectsOut: false,
-    source: "server/modellab/training/retention_preview_routes.py finish_records; server/modellab/training/retention_publication.py reconcile_held",
+    source: "server/modellab/training/retention/preview_routes.py finish_records; server/modellab/training/retention/publication.py reconcile_held",
   },
   "storage.item.ask_delete": {
     kind: "action",

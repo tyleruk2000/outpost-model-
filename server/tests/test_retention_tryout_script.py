@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from conftest import running_lab
-from modellab import retention_admission
+from modellab.catalogue import admission as catalogue_admission
 from modellab.downloads import service as downloads
 
 REPO = Path(__file__).resolve().parents[2]
@@ -85,7 +85,7 @@ def test_the_copy_is_enrolled_and_the_source_is_only_read(source, tmp_path):
     for key in ("runs/%s/config.json" % RUN, "runs/%s/checkpoints/step_0.pt" % RUN, "datasets/notes.txt"):
         assert copied[key][:2] == before[key][:2]
     assert (copy / ".retention-enrolment").is_file() and (copy / ".retention-admission").is_dir()
-    with retention_admission.owner(copy):
+    with catalogue_admission.owner(copy):
         pass
     # Never copied: the sign-in secret. Removed from settings: every path outside the data folder.
     assert not (copy / "access-token").exists()
@@ -98,14 +98,14 @@ def test_the_copy_is_enrolled_and_the_source_is_only_read(source, tmp_path):
 
 
 def test_an_enrolment_in_the_source_is_not_copied(source, tmp_path):
-    retention_admission.enrol(source)
+    catalogue_admission.enrol(source)
     before = tree(source)
     copy = tmp_path / "tryout"
     assert tryout(source, copy).returncode == 0
     assert tree(source) == before
     # The copy has its own enrolment, made for it by `enrol`, which the lab accepts.
     assert (copy / ".retention-enrolment").is_file()
-    with retention_admission.owner(copy):
+    with catalogue_admission.owner(copy):
         pass
 
 

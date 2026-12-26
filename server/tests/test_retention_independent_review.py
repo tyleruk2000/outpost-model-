@@ -4,8 +4,8 @@ from time import monotonic
 import pytest
 import torch
 from modellab.errors import LabError
-from modellab.training import retention_continue, retention_retire
-from modellab.training.retention_staging import Stage
+from modellab.training.retention import continuation as retention_continuation, retire as retention_retire
+from modellab.training.retention.staging import Stage
 from test_retention_preview import managed_root
 from test_retention_full import stopped_with_older_full, approve_full, retire_with_worker_guard
 from test_runs_api import start, wait_for_status
@@ -27,11 +27,11 @@ def test_forged_proof_must_not_authorise_full_retirement(managed_root, tmp_path,
         with worker._host.active():
             fail_tokeniser(managed_root, config)
             with pytest.raises(LabError):
-                retention_continue.verify(managed_root, newest)
-            class ForgedSubclass(retention_continue.ContinuationProof):
+                retention_continuation.verify(managed_root, newest)
+            class ForgedSubclass(retention_continuation.ContinuationProof):
                 def check(self):
                     return None
-            proof_type = ForgedSubclass if override_check else retention_continue.ContinuationProof
+            proof_type = ForgedSubclass if override_check else retention_continuation.ContinuationProof
             forged = proof_type(newest, '0' * 64, newest.step + 1, monotonic() + 60, lambda: None)
             approval = approve_full(worker, local, old, newest)
             try:
@@ -46,7 +46,7 @@ def test_changed_proof_inputs_during_unlink_authority_preserve_old_bytes(managed
     with stopped_with_older_full(managed_root, tmp_path, monkeypatch, placement) as (lab, config, local, owner, old, newest, snap):
         worker = lab.app.state.worker
         with worker._host.active():
-            proof = retention_continue.verify(managed_root, newest)
+            proof = retention_continuation.verify(managed_root, newest)
             approval = approve_full(worker, local, old, newest)
             original_remove = Stage.remove
             original_owner_check = retention_retire._check_source_owner
@@ -77,7 +77,7 @@ def test_actual_continue_after_retirement_matches_native_control(managed_root, t
     with stopped_with_older_full(managed_root, tmp_path, monkeypatch, placement) as (lab, config, local, owner, old, newest, snap):
         worker = lab.app.state.worker
         with worker._host.active():
-            proof = retention_continue.verify(managed_root, newest)
+            proof = retention_continuation.verify(managed_root, newest)
             approval = approve_full(worker, local, old, newest)
             assert retire_with_worker_guard(worker, approval, proof) == old.version[2]
         assert not (owner / 'checkpoints/step_2.pt').exists()

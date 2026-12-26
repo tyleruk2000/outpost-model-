@@ -34,7 +34,7 @@ are shown with the listing and bound by the token, though nothing outside is mea
 Two removals keep their own stricter
 protocols and do not use this module: "Delete lab data" (`reset_data.py`: a preview whose
 token expires, a typed confirmation, the whole data folder's known contents) and
-retention's removal of saved steps (`training/retention_*`: enrolment, preview, check,
+retention's removal of saved steps (`training/retention/`: enrolment, preview, check,
 proposal, apply and settle, reviewed under lab-g3c.11).
 """
 

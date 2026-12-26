@@ -5,12 +5,12 @@ from contextlib import contextmanager
 
 import pytest
 
-from modellab import retention_admission
+from modellab.catalogue import admission as catalogue_admission
 from modellab.errors import LabError
-from modellab.training import (placed_weights, retention_apply, retention_confirmation, retention_retire,
-                               retention_sources, retention_staging)
-from modellab.training.checkpoint_retention import KeepAllPolicy, LimitingPolicy, read_policy
-from modellab.training.retention_publication import registered_local
+from modellab.training import placed_weights
+from modellab.training.retention import apply as retention_apply, confirmation as retention_confirmation, retire as retention_retire, sources as retention_sources, staging as retention_staging
+from modellab.training.retention.plan import KeepAllPolicy, LimitingPolicy, read_policy
+from modellab.training.retention.publication import registered_local
 from test_retention_preview import LIMIT, location, managed_root, native, running_lab, tree  # noqa: F401
 
 POLICY = LimitingPolicy.model_validate(LIMIT)
@@ -92,7 +92,7 @@ def test_expired_and_other_run_tokens_remove_nothing(managed_root, tmp_path, mon
 
 @pytest.mark.parametrize("change", ["replaced", "policy", "protected", "browser", "new_save", "deleted"])
 def test_a_change_after_the_preview_removes_nothing(managed_root, tmp_path, change):
-    from modellab.training import retention_browser
+    from modellab.training.retention import browser as retention_browser
 
     with finished_run(managed_root, tmp_path) as (lab, worker, run_id, local, owner):
         _, token = retention_confirmation.propose(managed_root, run_id, POLICY)
@@ -134,7 +134,7 @@ def test_training_or_continue_is_refused_and_the_token_can_be_used_after(managed
 def test_a_foreign_reader_holds_removal_back(managed_root, tmp_path):
     with finished_run(managed_root, tmp_path) as (lab, worker, run_id, local, owner):
         _, token = retention_confirmation.propose(managed_root, run_id, POLICY)
-        with retention_admission.reader(managed_root):
+        with catalogue_admission.reader(managed_root):
             refused_untouched(worker, managed_root, run_id, token, "retention_busy")
 
 

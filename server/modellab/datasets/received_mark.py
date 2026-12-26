@@ -67,7 +67,7 @@ def write_mark(directory: Path, mark: dict) -> None:
 def read_bounded(folder, name: str, limit: int):
     """The file `name`'s bytes, None if there is none, `UNREADABLE` if it is too large
     or not a plain file."""
-    from modellab import retention_runtime
+    from modellab.catalogue import runtime as catalogue_runtime
 
     try:
         if folder is None:
@@ -77,7 +77,7 @@ def read_bounded(folder, name: str, limit: int):
                 if os.fstat(stream.fileno()).st_size > limit:
                     return UNREADABLE
                 return stream.read(limit + 1)
-        return retention_runtime.read_bytes(folder, name, limit)
+        return catalogue_runtime.read_bytes(folder, name, limit)
     except FileNotFoundError:
         return None
     except (OSError, ValueError):
@@ -86,14 +86,14 @@ def read_bounded(folder, name: str, limit: int):
 
 def _stored(data_dir: Path, dataset_id: str):
     """The bytes of `received.json` as `read_bounded` gives them (None if there is none)."""
-    from modellab import retention_runtime
+    from modellab.catalogue import runtime as catalogue_runtime
 
     if _ID.fullmatch(dataset_id) is None:
         return None
     folder = Path(data_dir).resolve() / "datasets" / dataset_id
     try:
-        if retention_runtime.reading(data_dir):
-            opened = retention_runtime.reader_folder(data_dir, "datasets", dataset_id)
+        if catalogue_runtime.reading(data_dir):
+            opened = catalogue_runtime.reader_folder(data_dir, "datasets", dataset_id)
         else:
             opened = Folder.registered(folder)
         with opened as held:

@@ -10,10 +10,11 @@ import secrets
 
 from modellab import storage
 from modellab.errors import LabError
-from modellab.retention_runtime import read_bytes
-from modellab.training import placed_weights, retention_confirmation, retention_eligibility
-from modellab.training.checkpoint_retention import Policy, read_policy
-from modellab.training.retention_publication import _read_unchanged
+from modellab.catalogue.runtime import read_bytes
+from modellab.training import placed_weights
+from modellab.training.retention import confirmation as retention_confirmation, eligibility as retention_eligibility
+from modellab.training.retention.plan import Policy, read_policy
+from modellab.training.retention.publication import read_unchanged
 
 POLICY = "checkpoint-retention.json"
 _MAX_RECORD = 2 * 1024**2
@@ -50,7 +51,7 @@ def current_sha256(local) -> str | None:
 def check_run(local):
     """Refuse a run that may not have a policy, with the structured reason."""
     try:
-        stored = _read_unchanged(local, "config.json", 4 * 1024**2)[0]
+        stored = read_unchanged(local, "config.json", 4 * 1024**2)[0]
         archive = storage._state(local, limit=_MAX_RECORD)
         placed = placed_weights.load(local.path, opened=local, limit=_MAX_RECORD)
     except (LabError, OSError, ValueError, KeyError, TypeError, RecursionError) as error:

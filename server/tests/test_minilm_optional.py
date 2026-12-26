@@ -156,11 +156,11 @@ def test_expires_a_reply_delivered_after_the_deadline(tmp_path, monkeypatch):
 
 
 def test_live_minilm_child_retains_managed_owner_after_its_caller_settles(tmp_path, managed_root, monkeypatch):
-    from modellab import retention_admission, retention_host
+    from modellab.catalogue import admission as catalogue_admission, owner as catalogue_owner
 
     fake_worker(tmp_path, monkeypatch, "good")
     root = managed_root
-    host = retention_host.elect(root)
+    host = catalogue_owner.elect(root)
     assert host is not None
     with host.active():
         session = optional.MiniLMSession(root, RUN)
@@ -175,22 +175,23 @@ def test_live_minilm_child_retains_managed_owner_after_its_caller_settles(tmp_pa
         host.close()
         assert process.poll() is None
         assert optional.active_session_count(root) == 1
-        with pytest.raises(retention_admission.AdmissionBusy):
-            with retention_admission.owner(root):
+        with pytest.raises(catalogue_admission.AdmissionBusy):
+            with catalogue_admission.owner(root):
                 pass
     finally:
         session.close()
         host.close()
     assert process.poll() is not None and not workspace.exists()
     assert optional.active_session_count(root) == 0
-    with retention_admission.owner(root):
+    with catalogue_admission.owner(root):
         pass
 
 
 
 def test_managed_shutdown_retains_owner_until_its_minilm_session_is_disposed(tmp_path, managed_root, monkeypatch):
     from conftest import running_lab
-    from modellab import app as app_module, retention_admission
+    from modellab import app as app_module
+    from modellab.catalogue import admission as catalogue_admission
 
     fake_worker(tmp_path, monkeypatch, "good")
 
@@ -210,15 +211,15 @@ def test_managed_shutdown_retains_owner_until_its_minilm_session_is_disposed(tmp
         assert session._process.poll() is not None
         assert session.root.is_dir()
         assert optional.active_session_count(managed_root) == 1
-        with pytest.raises(retention_admission.AdmissionBusy):
-            with retention_admission.owner(managed_root):
+        with pytest.raises(catalogue_admission.AdmissionBusy):
+            with catalogue_admission.owner(managed_root):
                 pass
     finally:
         if session is not None:
             session.close()
     assert not session.root.exists()
     assert optional.active_session_count(managed_root) == 0
-    with retention_admission.owner(managed_root):
+    with catalogue_admission.owner(managed_root):
         pass
 
 

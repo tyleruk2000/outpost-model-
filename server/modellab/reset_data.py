@@ -232,11 +232,12 @@ def reset(body: ResetRequest, request: Request):
     """Delete a freshly previewed, idle lab's allowlisted state, never its sources."""
     from contextlib import nullcontext
 
-    from modellab import retention_host
+    from modellab.catalogue import owner as catalogue_owner
     from modellab.downloads import service as downloads
     from modellab.kinds import registry
     from modellab.storage import StorageService, transfer_lock
-    from modellab.training import one_step, retention_browser
+    from modellab.training import one_step
+    from modellab.training.retention import browser as retention_browser
 
     state = request.app.state
     gate = state.reset_gate
@@ -244,7 +245,7 @@ def reset(body: ResetRequest, request: Request):
         plan, gate.preview = gate.preview, None  # an attempt reaching this handler consumes the preview
     if plan is None or not secrets.compare_digest(plan[0], body.token) or time.monotonic() > plan[2]:
         raise LabError("reset_preview_expired", "The deletion preview is no longer current.", "Preview deletion again and confirm the listed data.", status=409)
-    host = retention_host.current(state.data_dir)
+    host = catalogue_owner.current(state.data_dir)
     service = state.downloads
     scheduler_stopped = False
     deletion_started = False

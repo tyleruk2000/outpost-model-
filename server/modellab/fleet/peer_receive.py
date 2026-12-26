@@ -231,10 +231,10 @@ _digests = _Digests()
 def split_digests(data_dir: Path, info) -> tuple[str, str]:
     """(train, validation) text hashes of a ready dataset. A dataset with records keeps
     them in its manifest; an older one's text files are hashed once per file version."""
-    from modellab import retention_runtime
+    from modellab.catalogue import runtime as catalogue_runtime
     from modellab.datasets.store import dataset_dir, split_text_sha256
 
-    if info.format_version >= 2 or retention_runtime.reading(data_dir):
+    if info.format_version >= 2 or catalogue_runtime.reading(data_dir):
         return split_text_sha256(data_dir, info, "train"), split_text_sha256(data_dir, info, "val")
     folder = dataset_dir(data_dir, info.id).resolve()
     return tuple(_digests.get(folder / f"{split}.txt", lambda split=split: split_text_sha256(data_dir, info, split))
@@ -243,10 +243,10 @@ def split_digests(data_dir: Path, info) -> tuple[str, str]:
 
 def tokeniser_digest(data_dir: Path, tokeniser_id: str) -> str:
     """The hash of a ready tokeniser's `tokeniser.json`, read once per file version."""
-    from modellab import retention_runtime
+    from modellab.catalogue import runtime as catalogue_runtime
     from modellab.tokenisers.store import tokeniser_dir, tokeniser_sha256
 
-    if retention_runtime.reading(data_dir):
+    if catalogue_runtime.reading(data_dir):
         return tokeniser_sha256(data_dir, tokeniser_id)
     path = tokeniser_dir(data_dir, tokeniser_id).resolve() / "tokeniser.json"
     return _digests.get(path, lambda: tokeniser_sha256(data_dir, tokeniser_id))

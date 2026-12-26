@@ -20,7 +20,7 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from modellab import retention_host
+from modellab.catalogue import owner as catalogue_owner
 from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
 from modellab.events import EventBus
@@ -70,7 +70,7 @@ def _directory(path: Path) -> None:
 def _read_object(folder: Folder, name: str, short: bool = False, *, limit: int | None = None) -> dict | None:
     try:
         if limit is not None or short:
-            from modellab.retention_runtime import read_bytes
+            from modellab.catalogue.runtime import read_bytes
 
             raw = read_bytes(folder, name, 4096 if short else limit)
         else:
@@ -747,7 +747,7 @@ class StorageService:
 
     def __init__(self, data_dir: Path, bus: EventBus):
         self.data_dir = Path(data_dir).resolve()
-        self._host = retention_host.current()
+        self._host = catalogue_owner.current()
         self.bus = bus
         self._events: dict[str, dict] = {}
         self._threads: set[threading.Thread] = set()
@@ -804,7 +804,7 @@ class StorageService:
 
     def start(self, run_id: str, operation: str) -> dict:
         """Reserve a stopped run and return immediately; caller holds the training worker's guard."""
-        from modellab.training import retention_browser, retention_sources
+        from modellab.training.retention import browser as retention_browser, sources as retention_sources
 
         run = self.data_dir / "runs" / run_id
         if operation not in ("archive", "restore") or not _RUN.fullmatch(run_id):
@@ -850,7 +850,7 @@ class StorageService:
                 self._threads.add(thread)
                 lifetime = permission.pop_all()
                 try:
-                    retention_host.start_thread(thread, host=self._host or retention_host.current())
+                    catalogue_owner.start_thread(thread, host=self._host or catalogue_owner.current())
                 except BaseException:
                     if thread.ident is None:
                         lifetime.close()

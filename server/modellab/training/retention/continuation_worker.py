@@ -12,7 +12,7 @@ from modellab.inspect.model_debugger_protocol import LENGTHS
 from modellab.model.gpt import GPT
 from modellab.training.gpt_rng import checked_cpu_rng_state, training_rng_device
 from modellab.training.loop import check_finite, compute_gradients, prepare_gpt_state, update_weights
-from modellab.training.retention_continue import (
+from modellab.training.retention.continuation import (
     MAX_ARCHIVE_BYTES, MAX_PACKET_BYTES, READY, ProofPacket, Result, config_digest, require_shape, unavailable,
 )
 from modellab.training.schedule import lr_at

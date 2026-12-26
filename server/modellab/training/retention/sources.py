@@ -5,9 +5,10 @@ from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from weakref import WeakKeyDictionary
 
-from modellab import retention_host, retention_runtime, storage
+from modellab import storage
+from modellab.catalogue import owner as catalogue_owner, runtime as catalogue_runtime
 from modellab.errors import LabError
-from modellab.training.checkpoint_retention import SaveIdentity
+from modellab.training.retention.plan import SaveIdentity
 
 _MAX_USES = 128
 _MAX_GROUP = 4
@@ -80,7 +81,7 @@ def protect(data_dir, sources):
     """Register all real versions selected within the storage critical section."""
     # Independent Lab readers already hold shared admission. They do not borrow
     # the host's exact in-process protections, even inside a host operation.
-    if retention_runtime.reading(data_dir) or (host := retention_host.current(data_dir)) is None:
+    if catalogue_runtime.reading(data_dir) or (host := catalogue_owner.current(data_dir)) is None:
         return nullcontext()
     versions = frozenset(sources)
     if not 1 <= len(versions) <= _MAX_GROUP or any(source.version is None for source in versions):
@@ -107,13 +108,13 @@ def protect(data_dir, sources):
 
 def keep_for_work(data_dir, sources):
     """Extend an exact use into the remaining actual request, stream or worker."""
-    host = retention_host.current(data_dir)
+    host = catalogue_owner.current(data_dir)
     if host is None:
         return
     use = protect(data_dir, sources)
     if isinstance(use, SourceUse):
         try:
-            retention_host.keep_for_work(host, use.close)
+            catalogue_owner.keep_for_work(host, use.close)
         except BaseException:
             use.close()
             raise
@@ -127,7 +128,7 @@ def recording(data_dir):
     their later release. A use by any other thread or outside the scope is not,
     so its generation change still counts as foreign activity.
     """
-    host = retention_host.current(data_dir)
+    host = catalogue_owner.current(data_dir)
     recorder = _Recorder(host)
     previous = getattr(_recording, "current", None)
     _recording.current = recorder if host is not None else None
@@ -140,7 +141,7 @@ def recording(data_dir):
 def protected(data_dir, run_id) -> tuple[int, frozenset[SaveIdentity]]:
     """Return the current generation and live exact versions for one run."""
     with storage.transfer_lock:
-        host = retention_host.current(data_dir)
+        host = catalogue_owner.current(data_dir)
         catalogue = _catalogues.get(host) if host is not None else None
         if catalogue is None:
             return 0, frozenset()
@@ -151,7 +152,7 @@ def require_clear(data_dir, run_id, *, format=None, after=None, step=None, inclu
     """Refuse retirement of a selected portion that actual managed work still uses."""
     _, sources = protected(data_dir, run_id)
     if include_browser:
-        from modellab.training import retention_browser
+        from modellab.training.retention import browser as retention_browser
 
         _, references = retention_browser.protected(data_dir, run_id)
         sources |= references
@@ -164,11 +165,11 @@ def require_clear(data_dir, run_id, *, format=None, after=None, step=None, inclu
 @contextmanager
 def exclusive(data_dir):
     """Exclude independent readers for the actual duration of managed retirement."""
-    host = retention_host.current(data_dir)
+    host = catalogue_owner.current(data_dir)
     if host is not None:
         with host.exclusive():
             yield
-    elif retention_runtime.enrolled(retention_runtime._root_name(data_dir)):
-        raise retention_runtime._unavailable()
+    elif catalogue_runtime.enrolled(catalogue_runtime.root_name(data_dir)):
+        raise catalogue_runtime.unavailable()
     else:
         yield

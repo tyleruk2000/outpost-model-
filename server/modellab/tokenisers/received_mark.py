@@ -58,14 +58,14 @@ def encoded(mark: dict) -> bytes:
 
 def _stored(data_dir: Path, tokeniser_id: str):
     """The bytes of `received.json` as `read_bounded` gives them (None if there is none)."""
-    from modellab import retention_runtime
+    from modellab.catalogue import runtime as catalogue_runtime
 
     if _ID.fullmatch(tokeniser_id) is None:
         return None
     folder = Path(data_dir).resolve() / "tokenisers" / tokeniser_id
     try:
-        if retention_runtime.reading(data_dir):
-            opened = retention_runtime.reader_folder(data_dir, "tokenisers", tokeniser_id)
+        if catalogue_runtime.reading(data_dir):
+            opened = catalogue_runtime.reader_folder(data_dir, "tokenisers", tokeniser_id)
         else:
             opened = Folder.registered(folder)
         with opened as held:

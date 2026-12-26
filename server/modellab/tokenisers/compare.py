@@ -6,7 +6,7 @@ from threading import BoundedSemaphore
 from typing import Literal, NotRequired, TypedDict
 
 from fastapi import Request
-from modellab.retention_host import run_in_threadpool
+from modellab.catalogue.owner import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.requests import ClientDisconnect

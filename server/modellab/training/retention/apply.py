@@ -17,12 +17,11 @@ hooks), and a `run.checkpoint_removed` event tells open pages.
 import logging
 from dataclasses import dataclass
 
-from modellab import retention_host
+from modellab.catalogue import owner as catalogue_owner
 from modellab.errors import LabError
 from modellab.kinds import registry
-from modellab.training import (retention_browser, retention_confirmation, retention_policy, retention_preview,
-                               retention_retire)
-from modellab.training.checkpoint_retention import Policy, SaveIdentity, plan_retention
+from modellab.training.retention import browser as retention_browser, confirmation as retention_confirmation, policy as retention_policy, preview as retention_preview, retire as retention_retire
+from modellab.training.retention.plan import Policy, SaveIdentity, plan_retention
 
 logger = logging.getLogger(__name__)
 
@@ -113,7 +112,7 @@ def apply(worker, run_id: str, token: str) -> Outcome:
 
     def execute():
         with retention_confirmation.claim(data_dir, run_id, token) as confirmed:
-            host = retention_host.current(data_dir)
+            host = catalogue_owner.current(data_dir)
             if host is None:
                 raise changed()
             if _intent_pending(host):

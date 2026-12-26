@@ -8,7 +8,7 @@ removes or changes a saved file.
 """
 import hashlib
 
-from modellab.training import retention_publication
+from modellab.training.retention import publication as retention_publication
 from test_retention_apply import finished_run
 from test_retention_preview import LIMIT, managed_root, running_lab  # noqa: F401
 

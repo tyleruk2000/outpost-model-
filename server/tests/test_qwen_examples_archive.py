@@ -94,14 +94,14 @@ def dead_queued(service, examples):
     """A published queued operation whose thread never started."""
     def refuse_start(thread, *, host):
         raise RuntimeError('host refused')
-    original = qwen_jobs.retention_host.start_thread
-    qwen_jobs.retention_host.start_thread = refuse_start
+    original = qwen_jobs.catalogue_owner.start_thread
+    qwen_jobs.catalogue_owner.start_thread = refuse_start
     try:
         operation_id = str(uuid4())
         with pytest.raises(RuntimeError):
             submit(service, examples, operation_id)
     finally:
-        qwen_jobs.retention_host.start_thread = original
+        qwen_jobs.catalogue_owner.start_thread = original
     return operation_id
 
 

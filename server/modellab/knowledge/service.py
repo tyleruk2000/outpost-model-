@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from modellab import retention_host
+from modellab.catalogue import owner as catalogue_owner
 from modellab.datasets.store import using_dataset
 from modellab.errors import LabError
 
@@ -117,7 +117,7 @@ class JobControl:
 class KnowledgeService:
     def __init__(self, data_dir: Path):
         self.data_dir = Path(data_dir).resolve()
-        self._host = retention_host.current()
+        self._host = catalogue_owner.current()
         self.store = KnowledgeStore(self.data_dir)
         self.store.recover()
         self._lock = threading.Condition()
@@ -197,7 +197,7 @@ class KnowledgeService:
             )
             self._jobs[identifier] = self._active = job
             try:
-                retention_host.start_thread(job.thread, host=self._host or retention_host.current())
+                catalogue_owner.start_thread(job.thread, host=self._host or catalogue_owner.current())
             except (RuntimeError, LabError):
                 self._active = None
                 del self._jobs[identifier]

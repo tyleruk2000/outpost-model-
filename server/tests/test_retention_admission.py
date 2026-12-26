@@ -11,11 +11,12 @@ from tempfile import TemporaryDirectory
 
 import pytest
 
-from modellab import retention_admission as admission
+from modellab.catalogue import admission
+from modellab.paths import SERVER
 
 
 def _environment():
-    return {**os.environ, "PYTHONPATH": str(Path(admission.__file__).resolve().parents[1])}
+    return {**os.environ, "PYTHONPATH": str(SERVER)}
 
 
 @contextmanager

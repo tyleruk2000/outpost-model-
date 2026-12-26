@@ -4,7 +4,7 @@ from itertools import permutations
 import pytest
 from pydantic import ValidationError
 
-from modellab.training.checkpoint_retention import (
+from modellab.training.retention.plan import (
     Inventory, LimitingPolicy, Save, SaveIdentity, plan_retention, read_policy,
 )
 

@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 
 from modellab.inspect import attribution, neuron_lesson, neurons, service, surprise, timeline, trace, training_lesson
 from modellab.generation_limits import GPT_LIMITS
-from modellab.retention_host import run_in_threadpool
+from modellab.catalogue.owner import run_in_threadpool
 
 router = APIRouter()
 

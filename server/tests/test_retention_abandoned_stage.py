@@ -14,7 +14,7 @@ from uuid import uuid4
 import pytest
 
 from conftest import running_lab
-from modellab.training import retention_retire
+from modellab.training.retention import retire as retention_retire
 from test_retention_preview import managed_root, native  # noqa: F401
 
 

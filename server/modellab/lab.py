@@ -37,7 +37,7 @@ from typing import TYPE_CHECKING
 import torch
 from torch import Tensor
 
-from modellab import retention_host, retention_runtime
+from modellab.catalogue import owner as catalogue_owner, runtime as catalogue_runtime
 from modellab.config import default_data_dir
 from modellab.datasets.shards import TokenSource
 from modellab.errors import LabError
@@ -188,15 +188,15 @@ class Lab:
         """Open `data_dir`, optionally using the worker owned by this app."""
         self.data_dir = Path(data_dir)
         self._worker = worker
-        self._host = retention_host.current(self.data_dir) if worker is not None else None
+        self._host = catalogue_owner.current(self.data_dir) if worker is not None else None
         self._explicit_data_dir = explicit_data_dir
 
-    @retention_runtime.lab_read
+    @catalogue_runtime.lab_read
     def runs(self) -> list[RunInfo]:
         """Every run, newest first."""
-        return RunStore(self.data_dir).list(read_only=retention_runtime.reading(self.data_dir))
+        return RunStore(self.data_dir).list(read_only=catalogue_runtime.reading(self.data_dir))
 
-    @retention_runtime.lab_read
+    @catalogue_runtime.lab_read
     def load(self, run_id: str, step: int | None = None) -> Loaded:
         """The checkpoint or snapshot of `run_id` at `step` (the latest if None), on the CPU.
 
@@ -245,9 +245,9 @@ class Lab:
                                "Wait for the current call to finish before using the same folder.", status=409)
             _OFFLINE_ROOTS.add(identity)
         try:
-            host = retention_host.elect(self.data_dir)
+            host = catalogue_owner.elect(self.data_dir)
             try:
-                with retention_host.constructing(host):
+                with catalogue_owner.constructing(host):
                     apply_torch_threads(torch_threads())
                     store = RunStore(root)
                     bus = EventBus()
@@ -311,7 +311,7 @@ class Lab:
                 raise EmbeddingRunError(run_id, error) from error
             return self._settle_embedding(worker, run_id)
 
-    @retention_runtime.lab_read
+    @catalogue_runtime.lab_read
     def load_embedding(self, run_id: str, step: int | None = None, *, confirm_private: bool = False) -> EmbeddingAdapter:
         """Load one exact saved encoder on CPU for embedding manual text."""
         from modellab.kinds.embedding_kind import ScratchEmbeddingAdapter
@@ -335,7 +335,7 @@ class Lab:
         recheck_versions(store, run, steps, versions)
         return ScratchEmbeddingAdapter(verified.state.model, verified.inputs.data.tokeniser)
 
-    @retention_runtime.lab_read
+    @catalogue_runtime.lab_read
     def evaluation(self, run_id: str, step: int | None = None) -> dict:
         """Read a saved evaluation row. Without a step, read the latest evaluation."""
         store = RunStore(self.data_dir)
@@ -346,7 +346,7 @@ class Lab:
         raise LabError("evaluation_not_found", "The run has no saved evaluation at the requested step.",
                        "Choose a step at which the run recorded a sample.", status=404)
 
-    @retention_runtime.lab_read
+    @catalogue_runtime.lab_read
     def text(self, run_id: str, split: str = "train") -> TokenSource:
         """The text `run_id` trained on (`split` "train") or was measured on ("val"), as
         a source of token ids. Read a contiguous slice with source[start:stop]. For
@@ -363,15 +363,15 @@ class Lab:
         location = config.get("token_location_id", "local")
         placement = {"location_id": location} if location != "local" else {}
         source = token_source(self.data_dir, config["dataset_id"], config["tokeniser_id"], split,
-                              prepared_only=retention_runtime.reading(self.data_dir), **placement)
+                              prepared_only=catalogue_runtime.reading(self.data_dir), **placement)
         try:
-            retention_runtime.hold_mappings(self.data_dir, source)
+            catalogue_runtime.hold_mappings(self.data_dir, source)
         except BaseException:
             source.close()
             raise
         return source
 
-    @retention_runtime.lab_read
+    @catalogue_runtime.lab_read
     def trainer(self, run_id: str, step: int | None = None) -> "Trainer":
         """`run_id`'s model and optimiser from its full checkpoint at `step`, with the
         batches it would draw next. Pass None to reconstruct fresh weights from the seed.
@@ -407,7 +407,7 @@ class Lab:
             optimiser = make_optimiser(model, config["learning_rate"], config["weight_decay"])
             batches = torch.Generator().manual_seed(config["seed"])
             if checkpoint is not None:
-                managed = retention_runtime.reading(self.data_dir)
+                managed = catalogue_runtime.reading(self.data_dir)
                 with store.open_step(run, checkpoint, full_checkpoint=True) as saved, saved.for_kind() as path:
                     if managed:
                         version = step_file_version(saved.stat())

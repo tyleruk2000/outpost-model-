@@ -602,7 +602,7 @@ def test_a_request_the_page_stops_waiting_for_opens_no_further_step(trained_lab,
 
 
 def test_a_cancelled_timeline_request_stops_its_sweep_even_while_the_page_waits(monkeypatch):
-    """A managed lab's worker outlives a cancelled request (`retention_host` shields it),
+    """A managed lab's worker outlives a cancelled request (`catalogue.owner` shields it),
     so the route tells the sweep to stop when it ends for any reason, as the native
     fine-tuning routes do; otherwise it would open every remaining step for nobody."""
     from modellab.inspect import routes

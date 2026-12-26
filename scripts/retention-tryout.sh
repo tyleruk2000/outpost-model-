@@ -211,7 +211,7 @@ if paused:
 PY
 
 # Enrol the copy, and only the copy.
-(cd "$root/server" && "$python" -c 'import sys; from pathlib import Path; from modellab.retention_admission import enrol; enrol(Path(sys.argv[1]))' "$copy")
+(cd "$root/server" && "$python" -c 'import sys; from pathlib import Path; from modellab.catalogue.admission import enrol; enrol(Path(sys.argv[1]))' "$copy")
 
 say ""
 say "The copy is ready and enrolled: $copy"

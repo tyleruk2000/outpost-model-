@@ -17,7 +17,7 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from functools import lru_cache
 
-from modellab import retention_admission, retention_runtime
+from modellab.catalogue import admission as catalogue_admission, runtime as catalogue_runtime
 from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
 from modellab.training.loop import step_file_version
@@ -163,7 +163,7 @@ class Stage:
         if parent is None:
             parent = payload
         try:
-            retention_admission._require_local(payload)
+            catalogue_admission.require_local(payload)
             parent_node = parent.stat()
             if (parent_node.st_dev != payload.stat().st_dev
                     or not _owned_directory(parent) or not _owned_directory(payload)):
@@ -172,7 +172,7 @@ class Stage:
             name = ".retire-" + uuid.uuid4().hex
             parent.mkdir(name)
             folder = parent.folder(name)
-        except (OSError, retention_admission.AdmissionUnavailable) as error:
+        except (OSError, catalogue_admission.AdmissionUnavailable) as error:
             raise _unavailable() from error
         with folder:
             stage = cls(payload, parent, folder, name, _identity(folder.stat()))
@@ -199,9 +199,9 @@ class Stage:
         if parent is None:
             parent = payload
         try:
-            retention_admission._require_local(payload)
+            catalogue_admission.require_local(payload)
             folder = parent.folder(name)
-        except (OSError, retention_admission.AdmissionUnavailable) as error:
+        except (OSError, catalogue_admission.AdmissionUnavailable) as error:
             raise _unavailable() from error
         with folder:
             stage = cls(payload, parent, folder, name, identity)
@@ -281,7 +281,7 @@ class Stage:
         if not isinstance(receipt, StagedProof) or receipt.version != version:
             raise _changed()
         with self.folder.open(_WEIGHTS, "rb") as weights, self.folder.open(_RECEIPT, "rb") as record:
-            raw = retention_runtime.read_bytes(self.folder, _RECEIPT, 4096)
+            raw = catalogue_runtime.read_bytes(self.folder, _RECEIPT, 4096)
             if raw != self._proof_bytes(version, receipt.authority_sha256):
                 raise _changed()
             check_authority()
@@ -327,7 +327,7 @@ class Stage:
             return None
         with self.folder.open(_RECEIPT, "rb") as opened:
             receipt = _checked_file(self.folder, _RECEIPT, opened)
-            raw = retention_runtime.read_bytes(self.folder, _RECEIPT, 4096)
+            raw = catalogue_runtime.read_bytes(self.folder, _RECEIPT, 4096)
             try:
                 parsed = json.loads(raw)
                 version = tuple(parsed["saved_version"])

@@ -1,9 +1,9 @@
 /**
  * The saved-file limit's server shapes and the words the screen uses for them.
  *
- * Written from `server/modellab/training/retention_preview.py` (`Preview`, `Entry`),
- * `retention_preview_routes.py` (`Proposal`, `Applied`, `Check`, `Settled`) and the
- * planner's protection reasons in `training/checkpoint_retention.py` (`plan_retention`).
+ * Written from `server/modellab/training/retention/preview.py` (`Preview`, `Entry`),
+ * `training/retention/preview_routes.py` (`Proposal`, `Applied`, `Check`, `Settled`) and the
+ * planner's protection reasons in `training/retention/plan.py` (`plan_retention`).
  */
 
 export type Limit = { version: 1; mode: "limit_bytes"; limit_bytes: number; keep_initial: boolean; keep_final: boolean };
@@ -73,7 +73,7 @@ export const protectionText: Record<string, string> = {
   unverifiable: "The file could not be checked",
   // Set on every file when this run cannot have a limit here: the data folder is not enrolled,
   // the run is a lesson, a Tiny laboratory run or another kind, or its storage is not settled
-  // (`retention_preview.py` `_as_preview`).
+  // (`training/retention/preview.py` `_as_preview`).
   unsupported: "No limit can apply to this run here, so every file is kept",
   placement_unsettled: "The run’s storage is being moved, or is archived",
   inventory_unmeasured: "Not every file could be measured, so nothing is removed",

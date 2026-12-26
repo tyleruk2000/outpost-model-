@@ -10,7 +10,7 @@ from threading import Event, Lock, Thread, Timer
 from time import monotonic
 from typing import TypeVar
 
-from modellab import retention_host
+from modellab.catalogue import owner as catalogue_owner
 from modellab.errors import LabError
 from modellab.inspect.model_projections_math import token_neighbours
 from modellab.inspect.model_projections_process import project_in_child
@@ -137,7 +137,7 @@ class ProjectionJobs:
         if not 0 < ttl <= READY_TTL or not 0 < deadline <= ANALYSIS_DEADLINE:
             raise ValueError("Projection timing limits must fit the supported lifetime.")
         self._provider = provider
-        self._host = retention_host.current()
+        self._host = catalogue_owner.current()
         self._ttl = ttl
         self._deadline = deadline
         self._lock = Lock()
@@ -163,7 +163,7 @@ class ProjectionJobs:
             job.worker = thread
             self._job = job
             try:
-                retention_host.start_thread(thread, host=self._host or retention_host.current())
+                catalogue_owner.start_thread(thread, host=self._host or catalogue_owner.current())
             except (RuntimeError, LabError) as error:
                 self._job = prior
                 raise LabError("projection_worker_failed", "The embedding analysis did not start.", status=503) from error

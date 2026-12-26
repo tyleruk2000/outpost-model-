@@ -10,10 +10,11 @@ import sys
 import pytest
 
 from conftest import running_lab
-from modellab import retention_admission
+from modellab.catalogue import admission as catalogue_admission
 from modellab.downloads.safefs import Folder, UnsafeFile
 from modellab.errors import LabError
-from modellab.training import placed_weights, retention_publication as publication
+from modellab.training import placed_weights
+from modellab.training.retention import publication
 from modellab.training.loop import step_file_version
 from test_initial_checkpoint import small_config
 from test_locations import add
@@ -27,8 +28,8 @@ def supported_lab(tmp_path):
         with running_lab(Path(temporary).resolve() / "data") as lab:
             with Folder.anchored(lab.data_dir) as root:
                 try:
-                    retention_admission._require_local(root)
-                except retention_admission.AdmissionUnavailable:
+                    catalogue_admission.require_local(root)
+                except catalogue_admission.AdmissionUnavailable:
                     pytest.skip("Native receipt proof needs a recognised local practice volume")
             yield lab
 
@@ -103,7 +104,7 @@ def test_enrolled_root_cannot_fall_through_on_capability_loss(supported_lab, mon
     path.write_bytes(b"retain")
     root = supported_lab.data_dir
     if evidence == "complete":
-        retention_admission.enrol(root)
+        catalogue_admission.enrol(root)
     else:
         (root / ".retention-enrolment").touch()
     original = step_file_version(path.stat())
@@ -151,7 +152,7 @@ def test_failed_durability_cannot_make_a_receipt_eligible_after_reopen(supported
     assert publication.registered_local(Path(str(path.parent.parent)), "checkpoint", 2) is None
     assert before == sorted((p, p.stat().st_mtime_ns) for p in path.parent.parent.rglob("*"))
     if phase in ("receipt", "acknowledgement"):
-        retention_admission.enrol(supported_lab.data_dir)
+        catalogue_admission.enrol(supported_lab.data_dir)
         identity = publication.reconcile_local(path.parent.parent, "checkpoint", 2)
         assert identity == publication.registered_local(path.parent.parent, "checkpoint", 2)
         assert identity.version == step_file_version(path.stat())
@@ -522,7 +523,7 @@ def test_pending_retirement_failure_scrutinises_exact_saved_record(supported_lab
     receipt = directory / ".checkpoint-retention" / "receipts" / "checkpoint-2.json"
     original = receipt.read_bytes()
     receipt.write_text("{}")
-    retention_admission.enrol(supported_lab.data_dir)
+    catalogue_admission.enrol(supported_lab.data_dir)
     assert publication.reconcile_local(directory, "checkpoint", 2) is None
     assert receipt.with_suffix(".pending").exists() and path.read_bytes() == b"settled bytes"
     receipt.write_bytes(original)
