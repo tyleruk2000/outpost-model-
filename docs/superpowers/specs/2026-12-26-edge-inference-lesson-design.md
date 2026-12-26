@@ -166,7 +166,9 @@ first request after a quiet spell costs, and what shrinking it changes". Then:
   nearby city, rather than in one central place. The page states it as the general idea;
   any provider's description is a sourced quotation.
 - **Variant**: one copy of the same trained model in a different number format.
-- **Cold start** (existing entry, widened): the lesson's three rungs. **New process**: from
+- **Cold start** (existing entry, widened; its present sense, a new process or a new
+  instance of a service, and the Agents lab's measured wake stay, since the gateway and
+  train-here-run-there drafts use it as it is): the lesson's three rungs. **New process**: from
   starting the program to it being ready (the interpreter and imports). **Loaded process**:
   a running process that must read the file and build the model. **Warm**: the model is
   already in memory.
