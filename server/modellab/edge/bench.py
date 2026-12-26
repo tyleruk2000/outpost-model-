@@ -141,7 +141,7 @@ def _shape(windows) -> dict:
 
 
 def make_bench(data_dir: Path, body: dict, job) -> dict:
-    """Make and measure every variant of the chosen runs; save and return `bench.json`."""
+    """Make and measure every variant of the chosen runs; save `bench.json`, complete `job` with it, and return it."""
     request = check_body(body)
     data_dir = Path(data_dir)
 
@@ -208,7 +208,10 @@ def make_bench(data_dir: Path, body: dict, job) -> dict:
             "size_comparison": _size_comparison(opened, quality_rows, shared),
         }
         stage("saving")
-        store.publish(making, bench)
+        # Saving and Stop have one winner: the job's lock is held while `bench.json` is
+        # written and renamed into place, so a Stop either comes first (nothing is kept)
+        # or finds the job completed.
+        job.complete(bench, publish=lambda: store.publish(making, bench))
     return bench
 
 

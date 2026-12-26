@@ -243,3 +243,30 @@ def test_the_work_limit_ends_the_child_and_says_so(trained_run, trained_lab):
 
 def test_the_start_up_limit_in_the_message_is_the_hosts():
     assert f"within {host.STARTUP_SECONDS} seconds" in protocol.ERRORS["edge_not_started"][0]
+
+
+def test_a_stop_that_arrives_as_the_bench_is_saved_has_one_winner(trained_run, trained_lab, monkeypatch):
+    # Stop pressed just after `bench.json` is in place: the job may not say "cancelled"
+    # while the bench it saved stays listed.
+    service = EdgeBenchService(trained_lab.data_dir)
+    original = store.publish
+
+    def publish_then_stop(making, saved):
+        final = original(making, saved)
+        service.job.stop.set()
+        return final
+
+    monkeypatch.setattr(variants, "supported_engines", lambda: ["none"])
+    monkeypatch.setattr(bench.store, "publish", publish_then_stop)
+    job_id = service.start({"run_ids": [trained_run["id"]]})
+    service.wait(600)
+    status = service.status(job_id)
+    listed = [entry["id"] for entry in store.list_benches(trained_lab.data_dir)]
+    assert status["state"] == "completed" and status["bench_id"] in listed, status
+
+
+def test_a_child_that_never_becomes_ready_is_reported_as_not_started():
+    request = {"mode": "quality", "variant": "f32", "threads": 1}
+    with pytest.raises(LabError) as refused:
+        host.run_child(request, b"", b"x", b"", check_stop=lambda: None, timeout=60, startup=0.001)
+    assert refused.value.code == "edge_not_started"

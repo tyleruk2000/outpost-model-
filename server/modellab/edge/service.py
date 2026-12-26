@@ -52,7 +52,7 @@ class EdgeBenchService:
     def _run(self, job, body):
         outcome, error = "completed", None
         try:
-            job.complete(bench.make_bench(self.data_dir, body, job))
+            bench.make_bench(self.data_dir, body, job)  # completes the job as it saves the bench
         except FitCancelled:
             outcome = "cancelled"
         except Exception as exc:
