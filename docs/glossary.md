@@ -1950,10 +1950,6 @@ Also called the uniform reference. Giving every token equal probability scores
 `ln V`, where `V` is the vocabulary size. A lower loss beats that reference on the
 measured positions. See [loss and gradients](concepts/loss-and-gradients.md).
 
-### Typed interface
-
-An MCP server's tools written as function signatures with docstrings (each tool's description, its arguments and the shape of what it returns), given to the model in [code mode](#code-mode) in place of a tools field. The lab writes it from the server's own `tools/list` reply in each run; it is text for the model to read and is never run (`server/modellab/agents/code_mode/interface.py`).
-
 ### Truncation (context truncation)
 
 Cutting an input that is longer than a model's context window so that it fits.
@@ -1964,6 +1960,10 @@ that would not fit. For Ollama, the lab sends the request option `truncate`
 set to false for the model and Ollama version it has checked
 (`server/modellab/knowledge/ollama.py`, `_chat_payload`), so an input that is
 too long is refused rather than cut.
+
+### Typed interface
+
+An MCP server's tools written as function signatures with docstrings (each tool's description, its arguments and the shape of what it returns), given to the model in [code mode](#code-mode) in place of a tools field. The lab writes it from the server's own `tools/list` reply in each run; it is text for the model to read and is never run (`server/modellab/agents/code_mode/interface.py`).
 
 ### Unigram tokeniser
 

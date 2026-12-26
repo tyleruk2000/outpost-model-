@@ -16,7 +16,7 @@ then differs in one thing: how the model calls the tools.
 4. What the program printed, or how it ended, is sent back as the next user message, cut as
    a tool result is (`mcp_tools.cap_for_model`). The model may write another program
    (design D10) within the run's model-call budget; each program is one round. A reply
-   with no program after a program has run is the final answer.
+   with no program after a program has been tried (run, refused or failed) is the final answer.
 
 A tool error, or a result that is not what the tool's output schema promises, reaches the
 program as the tool's failure, in words the host or the server wrote: the program ends
@@ -38,15 +38,18 @@ RULES = ("You answer questions about a model lab's training runs and datasets by
          "needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no "
          "program. If a program is refused or fails, you are told why, and you may write another.")
 
-EXTRACTION = ("The program is the text of the first fenced block whose opening line holds three backticks alone "
-              "or followed by python, py or python3 (in any case, spaces around allowed), up to the next line that "
-              "holds only three backticks. A block in another language, and every block after the program, is not "
-              "run. A fence opened and never closed is not a program. A reply with no program ends the run before "
-              "any program has run (no program); after one has run, the reply is the final answer.")
+EXTRACTION = ("The program is the text of the first fenced block whose opening line is three or more backticks, "
+              "or three or more tildes, followed by nothing or by python, py or python3 (in any case, spaces around "
+              "allowed), up to the next line that holds only the same mark, at least as many times. Each line of it "
+              "loses as much leading space as the opening line had. A block in another language, a block of blank "
+              "lines and every block after the program are not run. A fence opened and never closed is not a "
+              "program. The reply's text is searched as Ollama returned it, any <think> part in it included; "
+              "thinking that Ollama returns apart from the text is not searched. If the first reply holds no "
+              "program, the run ends (no program). Once a program has been tried, whether it ran, was refused or "
+              "failed, a reply with no program is the final answer.")
 
-FENCE = "```"
 LANGUAGES = ("", "python", "py", "python3")
-_WORD = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_+.-")
+MARKS = "`~"
 
 # A tool call still running when its program ended (Stop, or the wall limit) is let finish,
 # so its saved exchange and step are complete before the run goes on; at most this long.
@@ -56,13 +59,29 @@ _ENDINGS = {"refused": "The program was refused", "limit": "The program stopped 
             "error": "The program failed", "crashed": "The program's process failed"}
 
 
-def _fence(line: str) -> str | None:
-    """The language word of a fence line (``""`` when it has none), or None when the line is not a fence."""
+def _opening(line: str) -> tuple[str, int, str, int] | None:
+    """A fence's opening line as (mark, how many, info text, indent), or None when the line opens no fence."""
+    stripped = line.lstrip(" \t")
+    indent = len(line) - len(stripped)
+    stripped = stripped.rstrip(" \t")
+    for mark in MARKS:
+        count = len(stripped) - len(stripped.lstrip(mark))
+        if count >= 3:
+            info = stripped[count:].strip(" \t")
+            # A backtick in the info text makes the line inline code, as in ```print(1)```.
+            return None if mark == "`" and "`" in info else (mark, count, info, indent)
+    return None
+
+
+def _closes(line: str, mark: str, count: int) -> bool:
     stripped = line.strip(" \t")
-    if not stripped.startswith(FENCE):
-        return None
-    word = stripped[len(FENCE):].strip(" \t")
-    return word if all(c in _WORD for c in word) else None
+    return len(stripped) >= count and set(stripped) == {mark}
+
+
+def _dedent(line: str, indent: int) -> str:
+    """The line less at most ``indent`` characters of leading space."""
+    kept = len(line) - len(line.lstrip(" \t"))
+    return line[min(kept, indent):]
 
 
 def extract_program(text: str) -> dict:
@@ -74,17 +93,19 @@ def extract_program(text: str) -> dict:
     lines = text.splitlines()
     source, blocks, unclosed, i = None, 0, False, 0
     while i < len(lines):
-        language = _fence(lines[i])
-        if language is None:
+        opening = _opening(lines[i])
+        if opening is None:
             i += 1
             continue
-        end = next((j for j in range(i + 1, len(lines)) if _fence(lines[j]) == ""), None)
+        mark, count, info, indent = opening
+        end = next((j for j in range(i + 1, len(lines)) if _closes(lines[j], mark, count)), None)
         if end is None:
             unclosed = True
             break
         blocks += 1
-        if source is None and language.lower() in LANGUAGES:
-            source = "\n".join(lines[i + 1:end])
+        body = [_dedent(line, indent) for line in lines[i + 1:end]]
+        if source is None and info.lower() in LANGUAGES and any(line.strip() for line in body):
+            source = "\n".join(body)
         i = end + 1
     return {"source": source, "blocks": blocks, "unclosed": unclosed}
 
@@ -153,10 +174,12 @@ class _Caller:
             # The interface's own words are not used: only this fixed sentence reaches the program.
             return {"error": "its result is not the list that its output schema promises"}
 
-    def drain(self) -> None:
-        """Wait for a tool call still running in the background, so its step is saved before the run goes on."""
+    def drain(self) -> int:
+        """Wait for a tool call still running in the background, so its step is saved before the run goes on;
+        how many were still running when the wait ended (at most `DRAIN_SECONDS`)."""
         with self._busy:
             self._busy.wait_for(lambda: self._running == 0, timeout=DRAIN_SECONDS)
+            return self._running
 
 
 def _last_call(run: Run) -> int:
@@ -205,14 +228,15 @@ def code_mode(run: Run, question: str, backend) -> str:
         run.save()
         caller = _Caller(run, backend, number, rounds)
         outcome = host.run_program(found["source"], parameters, caller, run.stop)
-        caller.drain()
+        unfinished = caller.drain()
         stopped = outcome["state"] == "stopped"
         sent, capped = (None, None) if stopped else cap_for_model(feedback(outcome))
         with run.lock:
             step.update(state=outcome["state"], printed=outcome["printed"], calls=caller.exchanges,
                         answered=len(outcome["calls"]), steps=outcome["steps"], refusal=outcome["refusal"],
                         limit=outcome["limit"], message=outcome["message"], line=outcome["line"],
-                        wall_ms=outcome["wall_ms"], enforced=outcome["enforced"], sent=sent, capped=capped)
+                        wall_ms=outcome["wall_ms"], enforced=outcome["enforced"], sent=sent, capped=capped,
+                        unfinished_calls=unfinished)
         run.save()
         if stopped:
             raise Ended("stopped", END_REASONS["stopped"])

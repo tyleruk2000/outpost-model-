@@ -82,9 +82,20 @@ def launched(monkeypatch):
     ("```python\nprint(1)", None, 0, True),                                       # opened, never closed
     ("print(1)", None, 0, False),                                                 # no fence: no program
     ("The answer is 30900.", None, 0, False),
-    ("~~~python\nprint(1)\n~~~", None, 0, False),                                  # only backtick fences
-    ("```python\n```", "", 1, False),                                             # an empty block is an empty program
+    ("~~~python\nprint(1)\n~~~", "print(1)", 1, False),                            # a tilde fence is a fence
+    ("````python\nprint(1)\n````", "print(1)", 1, False),                          # so is a longer one
+    ("````python\nx = '```'\nprint(x)\n````", "x = '```'\nprint(x)", 1, False),     # closed only by as many marks
+    ("```python   \r\nprint(1)\r\n```  \r\n", "print(1)", 1, False),               # Windows line ends, spaces
+    ("1. Run this:\n   ```python\n   n = 1\n   if n:\n       print(n)\n   ```",
+     "n = 1\nif n:\n    print(n)", 1, False),                                     # a fence's indent is taken off
+    ("```python title=x.py\nprint(1)\n```", None, 1, False),                     # another info string: not run
+    ("```python\n```", None, 1, False),                                           # an empty block is not a program
+    ("```python\n\n```\n```python\nprint(2)\n```", "print(2)", 2, False),
+    ("> ```python\n> print(1)\n> ```", None, 0, False),                          # a quoted fence is not a fence
+    ("<think>\n```python\nprint(0)\n```\n</think>\n```python\nprint(1)\n```", "print(0)", 2, False),
+    ("```python\nprint(1)\n```\nSo the answer is 30900.", "print(1)", 1, False),
     ("Use ```print(1)``` here.", None, 0, False),                                 # a fence is a line of its own
+    ("```print(1)```", None, 0, False),
 ])
 def test_the_program_is_the_first_fenced_python_block(text, source, blocks, unclosed):
     assert pattern.extract_program(text) == {"source": source, "blocks": blocks, "unclosed": unclosed}
@@ -296,10 +307,33 @@ def test_stop_ends_the_program_waiting_on_a_tool_and_the_child_is_gone(agents, m
     assert run.get("error") is None, run.get("error")
     assert active["state"] == "stopped" and run["state"] == "stopped" and run["ended"] == "stopped"
     [step] = programs(run)
-    assert step["state"] == "stopped" and step["answered"] == 0 and step["sent"] is None
+    assert step["state"] == "stopped" and step["answered"] == 0 and step["sent"] is None and step["unfinished_calls"] == 0
     # The call already sent finished in the background: saved as it happened; its result never reached the program.
     assert [e["method"] for e in run["mcp"]["exchanges"]] == ["tools/list", "tools/call"] and step["calls"] == [2]
     assert len(fake.chats) == 1
+    [child] = launched
+    assert child.returncode is not None
+
+
+def test_a_tool_call_still_running_after_the_wait_is_said_in_the_record(agents, monkeypatch, launched):
+    lab, fake = agents
+    real, release = protocol.handle, threading.Event()
+    monkeypatch.setattr(pattern, "DRAIN_SECONDS", 0.2)
+
+    def stuck(method, headers, body, records):
+        if headers.get("mcp-method") == "tools/call":
+            lab.client.delete("/api/agents/active")
+            release.wait(10)
+        return real(method, headers, body, records)
+    monkeypatch.setattr(mcp_client, "handle", stuck)
+    fake.script = says(fenced(WORKED))
+    try:
+        active, [run] = start(lab, task_id="best-run", pattern="code_mode")
+    finally:
+        release.set()
+    [step] = programs(run)
+    assert run["state"] == "stopped" and step["state"] == "stopped" and step["unfinished_calls"] == 1
+    assert step["calls"] == []
     [child] = launched
     assert child.returncode is not None
 
@@ -352,8 +386,9 @@ def test_the_comparison_adds_up_as_worked_out_by_hand():
     assert loop["wall_ms"] == {"median": 1200.0, "min": 900.0, "max": 2100.0, "total": 4200.0}
     assert loop["code_mode"] is None and loop["left_out"] == {"running": 0, "stopped": 0, "failed": 0}
     code = rows["best-run", "code_mode"]
+    # Both runs shown passed, but two of the batch's runs are left out: "every repeat passed" is not true.
     assert (code["runs"], code["passed"], code["all_passed"], code["left_out"]) == (
-        2, 2, True, {"running": 0, "stopped": 1, "failed": 1})
+        2, 2, False, {"running": 0, "stopped": 1, "failed": 1})
     assert code["model_calls"] == {"median": 2.5, "min": 2, "max": 3, "total": 5}
     assert code["prompt_tokens"] == {"median": 2365, "min": 1850, "max": 2880, "total": 4730}
     assert code["output_tokens"] == {"median": 167.5, "min": 135, "max": 200, "total": 335}
@@ -366,10 +401,33 @@ def test_the_comparison_adds_up_as_worked_out_by_hand():
     assert small["code_mode"]["programs"] == {"median": 0.5, "min": 0, "max": 1, "total": 1}
     assert (small["code_mode"]["no_program"], small["code_mode"]["limits"]) == (1, 1)
     assert out["fewest_calls"]["best-run"]["tool_loop"] == 3 and out["fewest_calls"]["best-run"]["code_mode"] == 2
-    assert out["labels"]["prompt_tokens"]["label"] == "reported by Ollama"
-    assert out["labels"]["fewest_calls"]["label"] == "worked out" and out["labels"]["wall_ms"]["label"] == "measured"
-    assert out["caveat"] == "Repeats on one small model; this does not show why a difference arose."
-    assert {label["label"] for label in out["labels"].values()} == {"measured", "reported by Ollama", "worked out"}
+    # Whose count each figure is: the lab counted the calls; Ollama reported the tokens.
+    labels = {name: label["label"] for name, label in out["labels"].items()}
+    assert labels["model_calls"] == labels["mcp_calls"] == labels["programs"] == labels["passed"] == "counted by the lab"
+    assert labels["prompt_tokens"] == labels["output_tokens"] == "reported by Ollama"
+    assert labels["fewest_calls"] == "worked out" and labels["wall_ms"] == "measured on this computer"
+    assert set(labels.values()) == {"counted by the lab", "reported by Ollama", "measured on this computer", "worked out"}
+    assert out["caveat"] == mcp_runs.CAVEAT and "not why" in out["caveat"]
+
+
+def test_the_comparison_puts_runs_in_one_row_only_when_task_model_source_and_settings_match():
+    base = _record("loss-drop", "tool_loop", 1, passed=True, calls=[(100, 10)] * 2, mcp=1, wall=50.0)
+    settings = {"source": "practice", "num_ctx": 4096, "budget": 6, "overflow": "refuse", "num_predict": 512,
+                "think": False}
+    records = []
+    for seed, change in enumerate([{}, {}, {"budget": 8}, {"num_ctx": 8192}, {"overflow": "shift"},
+                                   {"source": "lab"}], start=1):
+        record = json.loads(json.dumps(base))
+        record["id"] = f"{seed:032x}"
+        record["settings"] = {**settings, **change, "seed": seed}
+        records.append(record)
+    other_digest = json.loads(json.dumps(records[0]))
+    other_digest.update(id="f" * 32, model={"name": "qwen3:0.6b", "digest": "0" * 64})
+    rows = mcp_runs.compare([*records, other_digest])["rows"]
+    assert sorted(r["runs"] for r in rows) == [1, 1, 1, 1, 1, 2]
+    [pair] = [r for r in rows if r["runs"] == 2]
+    assert pair["seeds"] == [1, 2] and pair["settings"] == settings | {"source": "practice"} and pair["digest"] == DIGEST
+    assert {r["source"] for r in rows} == {"practice", "lab"}
 
 
 def test_the_compare_route_reads_saved_runs_only(agents):
@@ -482,12 +540,21 @@ def test_only_the_child_calls_the_interpreter_and_nothing_evaluates_model_text()
         tree = ast.parse(path.read_text(encoding="utf-8"))
         imported = {alias.asname or alias.name for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
                     and (node.module or "").endswith("interpreter") for alias in node.names}
+        # Every name the interpreter module itself is bound to here, under any alias.
+        modules = {"interpreter"} | {alias.asname or alias.name for node in ast.walk(tree)
+                                     if isinstance(node, ast.ImportFrom) for alias in node.names
+                                     if alias.name == "interpreter"} | {
+            alias.asname for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names
+            if alias.name.endswith(".interpreter") and alias.asname}
         for node in ast.walk(tree):
             if not isinstance(node, ast.Call):
                 continue
             func = node.func
-            if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id == "interpreter" \
+            if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id in modules \
                     and func.attr in ("run", "check"):
+                callers.append(path.relative_to(package).as_posix())
+            if isinstance(func, ast.Attribute) and func.attr in ("run", "check") and isinstance(func.value, ast.Attribute) \
+                    and func.value.attr == "interpreter":
                 callers.append(path.relative_to(package).as_posix())
             if isinstance(func, ast.Name) and func.id in ({"run", "check"} & imported):
                 callers.append(path.relative_to(package).as_posix())

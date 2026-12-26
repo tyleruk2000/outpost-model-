@@ -215,23 +215,29 @@ def _interface(typed_interface, tools: list[dict]) -> str | None:
 
 # ---- the comparison, from saved runs only ----
 
-# How each figure was got, as the design's table "What is measured and how it is labelled" says.
+# How each figure was got, and whose count it is (the design's table "What is measured and how it is labelled").
 LABELS = {
-    "runs": {"label": "measured", "how": "Counted from the saved runs shown."},
-    "passed": {"label": "measured", "how": "The code check on each saved run, over the runs shown, with their count."},
-    "model_calls": {"label": "measured", "how": "Counted from each run's saved model calls."},
-    "mcp_calls": {"label": "measured", "how": "Counted from each run's saved tools/call exchanges."},
+    "runs": {"label": "counted by the lab", "how": "Counted from the saved runs shown."},
+    "passed": {"label": "counted by the lab",
+               "how": "The code check on each saved run, over the runs shown, with their count."},
+    "model_calls": {"label": "counted by the lab", "how": "Counted from each run's saved model calls."},
+    "mcp_calls": {"label": "counted by the lab", "how": "Counted from each run's saved tools/call exchanges."},
     "prompt_tokens": {"label": "reported by Ollama", "how": "Ollama's prompt_eval_count, added over a run's calls."},
     "output_tokens": {"label": "reported by Ollama", "how": "Ollama's eval_count, added over a run's calls."},
-    "wall_ms": {"label": "measured", "how": "The lab's clock on this computer, from a run's start to its check."},
-    "programs": {"label": "measured", "how": "Counted by the lab: the programs a code-mode run ran (its rounds)."},
-    "program_steps": {"label": "measured",
+    "wall_ms": {"label": "measured on this computer",
+                "how": "The lab's clock on this computer, from a run's start to its check."},
+    "programs": {"label": "counted by the lab", "how": "The programs a code-mode run tried (its rounds)."},
+    "program_steps": {"label": "counted by the lab",
                       "how": "Counted by the lab's interpreter: parse-tree nodes walked, added over a run's programs."},
-    "refusals": {"label": "measured", "how": "Counted by the lab: programs refused before they ran."},
-    "limits": {"label": "measured", "how": "Counted by the lab: programs ended by one of the interpreter's limits."},
+    "refusals": {"label": "counted by the lab", "how": "Programs refused before they ran."},
+    "limits": {"label": "counted by the lab", "how": "Programs ended by one of the interpreter's limits."},
     "fewest_calls": {"label": "worked out", "how": "From the task's design, not from any run."},
 }
-CAVEAT = "Repeats on one small model; this does not show why a difference arose."
+CAVEAT = ("Each row is repeats of one method on one task, with one model and the same settings. A difference "
+          "between two rows shows what happened in these saved runs, not why it arose, and not what another "
+          "model, task or number of repeats would show.")
+# Settings that make two runs comparable: every setting the run was made with except its seed.
+_VARIED = ("seed",)
 
 
 def _figures(values: list) -> dict:
@@ -262,27 +268,34 @@ def compare(records: list[dict]) -> dict:
     for record in records:
         if record.get("kind") != "mcp" or record.get("pattern") not in METHODS:
             continue
-        key = (record["task"]["id"], record["pattern"], record["model"]["name"], record["settings"].get("source"))
-        row = groups.setdefault(key, {"records": [], "left_out": {"running": 0, "stopped": 0, "failed": 0}})
+        settings = {k: v for k, v in (record.get("settings") or {}).items() if k not in _VARIED}
+        key = (record["task"]["id"], record["pattern"], record["model"]["name"], settings.get("source"),
+               record["model"].get("digest"), json.dumps(settings, sort_keys=True))
+        row = groups.setdefault(key, {"records": [], "settings": settings,
+                                      "left_out": {"running": 0, "stopped": 0, "failed": 0}})
         if record.get("state") == "complete" and record.get("totals"):
             row["records"].append(record)
         else:
             state = record.get("state")
             row["left_out"][state if state in ("running", "stopped") else "failed"] += 1
     rows = []
-    for (task_id, method, model, source), group in sorted(
-            groups.items(), key=lambda item: (order.get(item[0][0], len(order)), item[0][0],
-                                              methods.index(item[0][1]), item[0][2], str(item[0][3]))):
+    for (task_id, method, model, source, digest, _), group in sorted(
+            groups.items(), key=lambda item: (order.get(item[0][0], len(order)), item[0][0], item[0][2],
+                                              str(item[0][3]), str(item[0][4]), item[0][5],
+                                              methods.index(item[0][1]))):
         runs = group["records"]
         checks = [(r.get("check") or {}).get("passed") for r in runs]
         prompt = [_reported(r, "prompt_eval_count") for r in runs]
         output = [_reported(r, "eval_count") for r in runs]
+        left_out = sum(group["left_out"].values())
         row = {
-            "task_id": task_id, "method": method, "model": model, "source": source,
+            "task_id": task_id, "method": method, "model": model, "digest": digest, "source": source,
+            "settings": group["settings"],
             "runs": len(runs), "passed": checks.count(True), "not_checked": checks.count(None),
-            "all_passed": None if None in checks or not runs else checks.count(True) == len(runs),
+            # "Every repeat passed" only when every run of the row ran to its end, was checked and passed.
+            "all_passed": (False if left_out or False in checks else None if None in checks or not runs else True),
             "seeds": sorted(r["settings"]["seed"] for r in runs), "batches": len({r["group"] for r in runs}),
-            "run_ids": [r["id"] for r in runs], "left_out": group["left_out"],
+            "run_ids": [r["id"] for r in runs], "left_out": group["left_out"], "left_out_total": left_out,
             "model_calls": _figures([len(r["calls"]) for r in runs]),
             "mcp_calls": _figures([sum(1 for e in (r.get("mcp") or {}).get("exchanges") or []
                                        if e["method"] == "tools/call") for r in runs]),
