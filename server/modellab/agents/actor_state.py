@@ -24,6 +24,7 @@ a wake writes ``WAKE_FILES``. So two writers never replace the same file.
 """
 
 import json
+import os
 import re
 from datetime import datetime, timedelta
 
@@ -403,3 +404,64 @@ def sizes(data_dir, name: str) -> dict[str, int]:
                         out[f"{MAILBOX}/{file}"] = found
     out["total"] = sum(out.values())
     return out
+
+
+# ---- the lock: one process writes the wake's files at a time ----
+#
+# ``.lock`` in the actor's folder carries an exclusive ``flock``. A wake's process takes it
+# before it reads anything and holds it until it exits; the lab's server takes it for the
+# few wake files it changes itself while no wake runs (discarding an unfinished turn,
+# closing a wake a stopped lab left open). The operating system releases a ``flock`` when
+# the process holding it ends, however it ends, so a lock left by a killed process is
+# simply free: it is found free by trying it, never guessed from a process id. The file
+# itself stays; it holds the last holder's process id, for the page only.
+
+LOCK = ".lock"
+
+
+def take_lock(data_dir, name: str):
+    """Take the actor's lock without waiting: the open lock file (closing it releases the
+    lock), or None while another process holds it."""
+    import fcntl
+
+    with _folder(data_dir, name) as folder:
+        handle = folder.open(LOCK, "ab")
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        handle.close()
+        return None
+    except BaseException:
+        handle.close()
+        raise
+    return handle
+
+
+def note_holder(handle, holder: dict) -> None:
+    """Write who holds the lock into the lock file (for the page; the lock itself is the ``flock``)."""
+    os.ftruncate(handle.fileno(), 0)
+    handle.write(json.dumps(holder, separators=(",", ":")).encode("utf-8"))
+    handle.flush()
+
+
+def lock_holder(data_dir, name: str) -> dict | None:
+    """Who holds the actor's lock now: what the holder wrote (``{"pid": ...}``, or ``{}`` if
+    unreadable), or None when no process holds it. Tried, never guessed. A missing lock
+    file is not made (reading the state writes nothing)."""
+    import fcntl
+
+    with _folder(data_dir, name) as folder:
+        if folder.lstat(LOCK) is None:
+            return None
+        handle = folder.open(LOCK, "r+b")
+    with handle:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            try:
+                found = json.loads(handle.read(4096) or b"{}")
+            except ValueError:
+                found = {}
+            return found if isinstance(found, dict) else {}
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        return None
