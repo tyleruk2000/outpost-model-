@@ -129,7 +129,8 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   or this lab's own records while the lab's MCP server is on, always inside the lab's
   process. In 60 real runs on the practice records (26 December 2026) `qwen3:1.7b` passed
   one task by tool calls 4 times out of 5 and one by code mode 2 times out of 5, and nothing
-  else passed ([agents and MCP](concepts/agents-and-mcp.md)). Any saved run, of any tab, can be deleted beside
+  else passed, so those runs show almost nothing about the two methods
+  ([agents and MCP](concepts/agents-and-mcp.md)). Any saved run, of any tab, can be deleted beside
   it after a preview. Three guides go with it: [agentic workflows](concepts/agentic-workflows.md),
   [designing an agentic workload](concepts/designing-an-agentic-workload.md) and
   [what runs this in real work](concepts/what-runs-this-in-real-work.md).

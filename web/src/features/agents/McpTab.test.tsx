@@ -11,6 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router";
 import { expect, it } from "vitest";
 import { LOCAL_ONLY_BLOCKED } from "../../components/OllamaLocalOnly";
+import { guideHref } from "../../content/guideSlugs";
 import { expectEveryControlExplained } from "../../test/explained";
 import { fakeFetch, type Routes as FakeRoutes } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
@@ -83,6 +84,13 @@ it("opens with GET requests only, nothing sent to Ollama, every empty state and 
   expect(calls.mock.calls.filter(([, init]) => (init?.method ?? "GET") !== "GET")).toEqual([]);
   expect(calls.mock.calls.map(([url]) => String(url)).filter(url => url.includes("connect") || url.includes("/runs"))).toEqual([]);
   expectEveryControlExplained();
+});
+
+it("links to its guide, which follows a real run and says what the real runs on this Mac did", async () => {
+  fakeFetch(routes({ [`${base}/mcp/compare`]: { body: fixture.compare_empty } }, { runs: [], runs_total: 0 }));
+  draw();
+  const purpose = (await screen.findByRole("heading", { name: "2. What MCP and code mode are for" })).closest("section")!;
+  expect(within(purpose).getByRole("link", { name: "Agents and MCP" })).toHaveAttribute("href", guideHref("docs/concepts/agents-and-mcp.md"));
 });
 
 it("keeps this lab's records disabled with the reason and a link to Settings while the switch is off", async () => {

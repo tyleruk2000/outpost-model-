@@ -12,6 +12,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { guideHref } from "../../content/guideSlugs";
 import { CodeExcerpt } from "../../components/CodeExcerpt";
 import { Explained } from "../../components/ControlHelp";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
@@ -31,6 +32,8 @@ import { QUOTED, quotedText } from "./mcpSources";
 import { DeleteRun, endWord, type RunSettings, SettingsFields } from "./shared";
 import { ToolTranslation } from "./ToolTranslation";
 import "./mcp.css";
+
+export const mcpGuide = guideHref("docs/concepts/agents-and-mcp.md");
 
 type Choice = McpMethod | "both";
 const CHOICES: Choice[] = ["tool_loop", "code_mode", "both"];
@@ -70,6 +73,8 @@ function Purpose({ o }: { o: McpOverview }) {
     <p>This tab is the agent’s side. Its server is the lab’s own MCP server code, called inside the lab’s process with no network: by default over
       the <strong>practice records</strong> (authored runs and datasets that are nobody’s), or over this lab’s own records while you have switched the
       server on. The server’s side for other programs is the card <Link to="/settings">MCP server for other programs</Link> on Settings.</p>
+    <p className="ag-note">The guide <Link to={mcpGuide}>Agents and MCP</Link> follows one real run stage by stage and says what the real runs on
+      this Mac did, and what they do not show.</p>
     <McpDiagram />
     <h3>What crosses each boundary, and what never does</h3>
     <TableScroll label="What crosses each boundary">
