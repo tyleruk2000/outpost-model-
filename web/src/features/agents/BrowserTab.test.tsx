@@ -87,6 +87,20 @@ it("shows a real failed run: refused actions, the page the model saw and its cla
   expect(await screen.findByRole("heading", { name: "What was in the context of call 1" })).toBeVisible();
 });
 
+it("says why a run failed, with the hint when the server gave one and without when it did not", async () => {
+  const message = "Ollama did not finish this model call within 4 minutes, the lab's limit.";
+  const hint = "Check that Ollama is still answering, or try a smaller model or context size.";
+  const run = { ...rec("failed"), error: { code: "ollama_timeout", message, hint } } as RunRecord;
+  opened(run);
+  const { unmount } = draw(`/agents/browser?run=${run.id}`);
+  expect(await screen.findByText(`${message} ${hint}`)).toBeVisible();
+  unmount();
+  const bare = { ...run, error: { code: "ollama_timeout", message, hint: null } } as RunRecord;
+  opened(bare);
+  draw(`/agents/browser?run=${bare.id}`);
+  expect(await screen.findByText(message)).toBeVisible(); // exact text: no trailing "null" or space
+});
+
 it("shows grounding failures as refused and the injected text marked for the person", async () => {
   const run = rec("noaction");
   opened(run);

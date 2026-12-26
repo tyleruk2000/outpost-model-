@@ -291,3 +291,142 @@ def test_a_cloud_alias_with_a_local_looking_tag_is_left_out_of_both_lists(tmp_pa
                       show={"capabilities": ["completion", "tools"]})
     assert [m["name"] for m in replay(tmp_path, wire).installed()["models"]] == ["qwen3:0.6b"]
     assert [m["name"] for m in AgentOllama(transport=httpx.MockTransport(wire)).models()["models"]] == ["qwen3:0.6b"]
+
+
+# ---- the overall limit on one request (lab-zsv) ----
+
+class Clock:
+    """The transport's monotonic clock, moved on only by the fake daemon."""
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+class Drip(httpx.SyncByteStream):
+    """A daemon that sends one byte at a time, each just inside the read wait."""
+    def __init__(self, clock, gap, data):
+        self.clock, self.gap, self.data, self.sent = clock, gap, data, 0
+
+    def __iter__(self):
+        for byte in self.data:
+            self.clock.now += self.gap
+            self.sent += 1
+            yield bytes([byte])
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    from modellab.knowledge import ollama_transport
+    made = Clock()
+    monkeypatch.setattr(ollama_transport, "monotonic", made)
+    return made
+
+
+def drip(clock, gap, data=b"x" * 100_000, content_type="application/x-ndjson"):
+    stream = Drip(clock, gap, data)
+    return stream, httpx.MockTransport(lambda req: httpx.Response(200, stream=stream, headers={"Content-Type": content_type}))
+
+
+def test_a_replay_from_a_daemon_that_drips_bytes_is_ended_at_its_overall_limit_with_the_bytes_kept(tmp_path, local, clock):
+    from modellab.knowledge.ollama_transport import REPLAY
+    stream, wire = drip(clock, REPLAY.read_seconds - 1)
+    saved = compact("grounded_request")
+    case = {"id": "c1", "request_base64": base64.b64encode(saved).decode("ascii"), "outpost_rule": None}
+    run = uuid4().hex
+    result = OutpostChat(tmp_path, recorder=None, transport=wire)._one({"id": run, "results": []}, case, "qwen3:0.6b")
+    # 15 minutes at one byte every 119 s: the eighth byte arrives after the limit and ends it.
+    assert REPLAY.overall_seconds == 15 * 60 and stream.sent == 8
+    assert result["state"] == "failed" and result["http_status"] == 200
+    assert result["error"] == {"code": "ollama_timeout",
+                               "message": "Ollama did not finish this reply within 15 minutes, the lab's limit.",
+                               "hint": "Check that Ollama is still answering, or compare a smaller model. "
+                                       "The bytes that arrived are saved with this comparison."}
+    assert (tmp_path / "outpost_chat" / "runs" / run / "1.response").read_bytes() == b"x" * 8
+    assert result["response_bytes"] == 8
+
+
+def test_a_replay_that_finishes_just_inside_its_overall_limit_is_kept_whole(tmp_path, local, clock):
+    from modellab.knowledge.ollama_transport import REPLAY
+    lines = REPLY.splitlines(keepends=True)
+    gap = REPLAY.overall_seconds / len(lines)
+
+    class Paced(httpx.SyncByteStream):
+        def __iter__(self):
+            for line in lines:
+                clock.now += gap - 0.001
+                yield line
+    wire = httpx.MockTransport(lambda req: httpx.Response(200, stream=Paced(), headers={"Content-Type": "application/x-ndjson"}))
+    saved = compact("grounded_request")
+    case = {"id": "c1", "request_base64": base64.b64encode(saved).decode("ascii"), "outpost_rule": None}
+    result = OutpostChat(tmp_path, recorder=None, transport=wire)._one({"id": uuid4().hex, "results": []}, case, "qwen3:0.6b")
+    assert result["state"] == "complete" and result["reply"]["content"] == "The answer [1]."
+
+
+def test_a_reply_whose_headers_come_after_the_limit_is_ended_before_any_byte_is_read(local, clock):
+    from modellab.knowledge.ollama_transport import AGENTS
+
+    def late(req):
+        clock.now += AGENTS.overall_seconds + 1
+        return httpx.Response(200, content=b'{"done":true}', headers={"Content-Type": "application/json"})
+    with pytest.raises(LabError) as ended:
+        AgentOllama(transport=httpx.MockTransport(late)).chat({"model": "qwen3:0.6b", "messages": []})
+    assert ended.value.code == "ollama_timeout" and ended.value.status == 504
+
+
+def test_an_agents_call_from_a_daemon_that_drips_bytes_is_ended_at_its_overall_limit(local, clock):
+    from modellab.knowledge.ollama_transport import AGENTS
+    stream, wire = drip(clock, AGENTS.read_seconds - 1, content_type="application/json")
+    with pytest.raises(LabError) as ended:
+        AgentOllama(transport=wire).chat({"model": "qwen3:0.6b", "messages": []})
+    error = ended.value
+    assert AGENTS.overall_seconds == 4 * 60 and stream.sent == 2
+    assert (error.code, error.message, error.hint, error.status) == (
+        "ollama_timeout", "Ollama did not finish this model call within 4 minutes, the lab's limit.",
+        "Check that Ollama is still answering, or try a smaller model or context size.", 504)
+
+
+def test_model_lists_from_a_daemon_that_drips_bytes_are_ended_too(tmp_path, local, clock):
+    from modellab.knowledge.ollama_transport import AGENTS, REPLAY
+    for call, limits in ((lambda wire: OutpostChat(tmp_path, recorder=None, transport=wire).installed(), REPLAY),
+                         (lambda wire: AgentOllama(transport=wire).models(), AGENTS)):
+        _, wire = drip(clock, limits.read_seconds - 1, content_type="application/json")
+        with pytest.raises(LabError) as ended:
+            call(wire)
+        assert ended.value.code == "ollama_timeout"
+
+
+def test_a_warm_up_from_a_daemon_that_drips_bytes_is_ended_at_its_own_limit(tmp_path, local, clock):
+    from modellab.knowledge.ollama_transport import WARM_UP
+    stream, wire = drip(clock, WARM_UP.read_seconds - 1, content_type="application/json")
+    saved = compact("grounded_request")
+    case = {"id": "c1", "request_base64": base64.b64encode(saved).decode("ascii")}
+    run = uuid4().hex
+    warmed = OutpostChat(tmp_path, recorder=None, transport=wire)._warm_up({"id": run}, case, 1, "qwen3:0.6b")
+    assert WARM_UP.overall_seconds == 3 * 60 and stream.sent == 2
+    assert warmed["error"] == {"code": "ollama_timeout",
+                               "message": "Ollama did not finish loading the model within 3 minutes, the lab's limit.",
+                               "hint": "Check that Ollama is still answering; the cases were sent without waiting longer."}
+    assert warmed["http_status"] == 200
+    assert (tmp_path / "outpost_chat" / "runs" / run / "warmup-1.response").read_bytes() == b"xx"
+
+
+def test_a_warm_up_reads_no_more_than_its_budget(tmp_path, local):
+    from modellab.knowledge.ollama_transport import WARM_UP
+    read = []
+
+    class Counted(httpx.SyncByteStream):
+        def __iter__(self):
+            for _ in range(1000):  # 4 MB offered; the budget is 64 KiB
+                read.append(4096)
+                yield b" " * 4096
+    wire = httpx.MockTransport(lambda req: httpx.Response(200, stream=Counted(), headers={"Content-Type": "application/json"}))
+    saved = compact("grounded_request")
+    case = {"id": "c1", "request_base64": base64.b64encode(saved).decode("ascii")}
+    run = uuid4().hex
+    warmed = OutpostChat(tmp_path, recorder=None, transport=wire)._warm_up({"id": run}, case, 1, "qwen3:0.6b")
+    assert WARM_UP.max_reply_bytes == 64 * 1024 and sum(read) == 64 * 1024 + 4096
+    assert warmed["error"] == {"code": "outpost_chat_large",
+                               "message": "Ollama's reply to the warm-up is larger than the lab keeps.", "hint": None}
+    assert len((tmp_path / "outpost_chat" / "runs" / run / "warmup-1.response").read_bytes()) == 64 * 1024 + 4096

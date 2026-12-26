@@ -20,15 +20,15 @@ import httpx
 
 from modellab.errors import LabError
 from modellab.knowledge import ollama_transport as ollama
-from modellab.knowledge.ollama_transport import REPLAY, local_tag, not_running, whole_characters
+from modellab.knowledge.ollama_transport import REPLAY, WARM_UP, local_tag, not_running, whole_characters
 
 from . import store
 from .context import OUTPOST_REVISION, describe, split
 from .outpost_eval import Untranslatable, given_passages, judge, read_questions
 
 MAX_REQUEST_BYTES = 4 * 1024 * 1024
-# The reply budget and the waits are the transport's (``ollama_transport.REPLAY``).
-MAX_RESPONSE_BYTES = REPLAY.max_reply_bytes
+# The reply budgets and the time limits are the transport's (``ollama_transport.REPLAY``
+# for each case, ``WARM_UP`` for the warm-up).
 UNSAVED = {"code": "outpost_chat_unsaved", "message": "The lab could not save this comparison, so it stopped. Replies saved before that are kept.",
            "hint": "Check the free space and permissions of the lab's data folder, then start the comparison again."}
 VERDICT_GRADES = {"correct": "right", "correct-uncited": "right", "missed": "wrong", "not-retrieved": "wrong",
@@ -380,12 +380,14 @@ class OutpostChat:
         store.save_evidence(self.data_dir, record["id"], f"warmup-{n}.request", raw)
         result = {"http_status": None, "total_ms": None, "load_duration_ms": None, "error": None}
         sent = perf_counter()
-        received = b""
+        received = bytearray()
         try:
-            with self._client() as client:
-                response = client.post("/api/chat", content=raw, headers={"Content-Type": "application/json"})
-                result["http_status"] = response.status_code
-                received = response.content[:MAX_RESPONSE_BYTES]
+            # Read as it arrives, within the warm-up's own byte budget and time limit (``WARM_UP``).
+            with ollama.client(WARM_UP, self.transport) as client, \
+                    ollama.stream_chat(client, raw, WARM_UP, received) as (status, chunks):
+                result["http_status"] = status
+                for _ in chunks:
+                    pass
             answer = json.loads(received or b"{}")
             if not isinstance(answer, dict):
                 raise ValueError("a warm-up reply that is not an object")
@@ -393,10 +395,12 @@ class OutpostChat:
             result["load_duration_ms"] = round(load / 1e6, 1) if type(load) is int else None
         except httpx.HTTPError:
             result["error"] = _error(not_running(self.address))
+        except LabError as error:
+            result["error"] = _error(error)
         except ValueError:
             result["error"] = {"code": "ollama_reply", "message": "Ollama's reply to the warm-up could not be read.", "hint": None}
         result["total_ms"] = round((perf_counter() - sent) * 1000, 1)
-        store.save_evidence(self.data_dir, record["id"], f"warmup-{n}.response", received)
+        store.save_evidence(self.data_dir, record["id"], f"warmup-{n}.response", bytes(received))
         return result
 
     # ---- deleting, always after a preview ----
