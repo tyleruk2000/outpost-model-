@@ -495,3 +495,99 @@ def test_freezing_a_turn_with_a_lone_surrogate_keeps_its_bytes_and_shows_a_repla
     again = lab.client.get(f"/api/outpost-chat/sets/{record['id']}").json()
     assert again["cases"][0]["settings"]["options"]["stop"] == ["�"]
 
+
+# ---- a comparison left "running" by a lab that stopped (lab-xyv) ----
+
+INTERRUPTED_MESSAGE = "The lab stopped while this comparison was running. Replies saved before that are kept."
+
+
+def left_running(lab):
+    """A finished comparison whose record is rewritten as "running", as a killed lab leaves it."""
+    set_id = make_set(lab, ("desk", "cup"))
+    record = wait(lab, lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]}).json()["id"])
+    path = lab.data_dir / "outpost_chat" / "runs" / record["id"] / "record.json"
+    saved = json.loads(path.read_bytes())
+    saved.update(state="running", error=None)
+    path.write_text(json.dumps(saved), encoding="utf-8")
+    return record["id"], saved
+
+
+def test_a_comparison_left_running_is_settled_as_interrupted_when_the_lab_starts(chat):
+    from conftest import running_lab
+    lab, _ = chat
+    run_id, saved = left_running(lab)
+    with running_lab(lab.data_dir) as again:
+        record = again.client.get(f"/api/outpost-chat/runs/{run_id}").json()
+        assert record["state"] == "interrupted" and record["progress"] is None
+        assert record["error"]["code"] == "outpost_chat_interrupted" and record["error"]["message"] == INTERRUPTED_MESSAGE
+        assert record["results"] == saved["results"] and len(record["results"]) == 2  # the saved replies are kept
+        overview = again.client.get("/api/outpost-chat").json()
+        assert [r["state"] for r in overview["runs"]] == ["interrupted"] and overview["active"] is None
+        # Saved so, with nothing else changed.
+        on_disk = json.loads((lab.data_dir / "outpost_chat" / "runs" / run_id / "record.json").read_bytes())
+        assert on_disk == {**saved, "state": "interrupted", "error": record["error"]}
+        # It can be deleted: the shared preview does not call it running.
+        preview = again.client.get(f"/api/deletions/outpost-chat-comparison/{run_id}")
+        assert preview.status_code == 200, preview.text
+
+
+def test_a_record_left_running_reads_as_interrupted_even_if_it_was_not_settled(chat):
+    # The start-up sweep could not write it (or the record appeared afterwards): reading it
+    # still says how it ended, without writing.
+    lab, _ = chat
+    run_id, saved = left_running(lab)
+    lab.app.state.outpost_chat._ended.clear()  # as in a lab that did not run it
+    record = lab.client.get(f"/api/outpost-chat/runs/{run_id}").json()
+    assert record["state"] == "interrupted" and record["error"]["message"] == INTERRUPTED_MESSAGE
+    assert [r["state"] for r in lab.client.get("/api/outpost-chat").json()["runs"]] == ["interrupted"]
+    on_disk = json.loads((lab.data_dir / "outpost_chat" / "runs" / run_id / "record.json").read_bytes())
+    assert on_disk["state"] == "running"
+
+
+def test_a_comparison_running_in_this_lab_is_never_settled_as_interrupted(chat):
+    lab, fake = chat
+    received, release = threading.Event(), threading.Event()
+
+    class SlowReply(httpx.SyncByteStream):
+        def __iter__(self):
+            yield b'{"message":{"content":"Opens"}}\n'
+            received.set()
+            assert release.wait(5), "the test did not release the reply"
+            yield b'{"done":true,"done_reason":"stop"}\n'
+
+    def transport(request):
+        if request.url.path == "/api/chat":
+            return httpx.Response(200, stream=SlowReply(), headers={"Content-Type": "application/x-ndjson"})
+        return fake(request)
+
+    service = lab.app.state.outpost_chat
+    service.transport = httpx.MockTransport(transport)
+    set_id = make_set(lab)
+    run_id = lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]}).json()["id"]
+    try:
+        assert received.wait(5)
+        assert service.settle_left_running() == []
+        assert lab.client.get(f"/api/outpost-chat/runs/{run_id}").json()["state"] == "running"
+        assert [r["state"] for r in lab.client.get("/api/outpost-chat").json()["runs"]] == ["running"]
+    finally:
+        release.set()
+    assert wait(lab, run_id)["state"] == "complete"
+
+
+def test_the_list_says_failed_when_even_the_fallback_save_failed(chat, monkeypatch):
+    lab, _ = chat
+    from modellab.outpost_chat import replay, store
+    real, calls = store.save_run, []
+
+    def save_once(data_dir, record):
+        calls.append(record["state"])
+        if len(calls) > 1:
+            raise OSError("disk gone")
+        real(data_dir, record)
+    monkeypatch.setattr(replay.store, "save_run", save_once)
+    set_id = make_set(lab)
+    run_id = lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]}).json()["id"]
+    wait(lab, run_id)
+    [row] = lab.client.get("/api/outpost-chat").json()["runs"]
+    assert row["state"] == "failed"
+

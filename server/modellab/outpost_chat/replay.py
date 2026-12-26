@@ -9,6 +9,7 @@ Tool rounds are not run again: a replay is one request and its reply.
 
 import base64
 import json
+import logging
 import re
 import os
 import threading
@@ -26,11 +27,19 @@ from . import store
 from .context import OUTPOST_REVISION, describe, split
 from .outpost_eval import Untranslatable, given_passages, judge, read_questions
 
+logger = logging.getLogger(__name__)
+
 MAX_REQUEST_BYTES = 4 * 1024 * 1024
 # The reply budgets and the time limits are the transport's (``ollama_transport.REPLAY``
 # for each case, ``WARM_UP`` for the warm-up).
 UNSAVED = {"code": "outpost_chat_unsaved", "message": "The lab could not save this comparison, so it stopped. Replies saved before that are kept.",
            "hint": "Check the free space and permissions of the lab's data folder, then start the comparison again."}
+
+# A comparison saved as running that no run in this lab is behind: the lab process that ran
+# it stopped (closed, killed or crashed) before it finished (lab-xyv).
+INTERRUPTED = {"code": "outpost_chat_interrupted",
+               "message": "The lab stopped while this comparison was running. Replies saved before that are kept.",
+               "hint": "To replay every case, start a new comparison from the case set."}
 
 
 def too_large() -> dict:
@@ -139,6 +148,9 @@ class OutpostChat:
         self._custody = threading.Lock()
         self._active = None
         self._stop = threading.Event()
+        # How each comparison this lab ran ended ({id: {"state", "error"}}), so a record whose
+        # final save failed is never shown as running, even after a later comparison starts.
+        self._ended: dict[str, dict] = {}
 
     # ---- addresses and discovery ----
 
@@ -287,8 +299,50 @@ class OutpostChat:
                 record = store.load_run(self.data_dir, name)
             except LabError:
                 continue
-            found.append({k: record[k] for k in ("id", "set_id", "set_name", "created_at", "state", "models")})
+            found.append({k: self.shown(record)[k] for k in ("id", "set_id", "set_name", "created_at", "state", "models")})
         return sorted(found, key=lambda s: s["created_at"], reverse=True)
+
+    # ---- comparisons saved as running ----
+
+    def shown(self, record: dict) -> dict:
+        """The saved record as it should read now. One saved as "running" is running only while
+        this lab runs it: if this lab ran it and it ended without saving that, it reads as it
+        ended; if no run in this lab was behind it, it reads as interrupted (not saved here;
+        ``settle_left_running`` saves it when the lab starts)."""
+        if record.get("state") != "running":
+            return record
+        with self._lock:
+            # ``start`` registers a comparison before its first save and ``_run`` records how
+            # it ended before letting go, so a record read as running that is neither active
+            # nor ended here was left by another lab process.
+            active = self._active
+            if active and active["id"] == record.get("id") and active["state"] in ("running", "stopping"):
+                return record
+            ended = self._ended.get(record.get("id"))
+        return {**record, **(ended or {"state": "interrupted", "error": INTERRUPTED})}
+
+    def settle_left_running(self) -> list[str]:
+        """Save as interrupted every comparison saved as running that this lab is not running:
+        the lab process that ran it stopped. Called when the lab starts. Only ``state`` and
+        ``error`` change; the saved replies are kept. Returns the ids settled."""
+        settled = []
+        with self._custody:  # no comparison starts, no grade is saved and nothing is deleted meanwhile
+            for name in store.names(self.data_dir, "runs"):
+                try:
+                    record = store.load_run(self.data_dir, name)
+                except LabError:
+                    continue
+                shown = self.shown(record)
+                if shown["state"] != "interrupted" or record.get("state") != "running":
+                    continue
+                record.pop("person_grades", None)
+                try:
+                    store.save_run(self.data_dir, {**record, "state": "interrupted", "error": INTERRUPTED})
+                except Exception:  # noqa: BLE001 - reading it still says interrupted (``shown``)
+                    logger.warning("Could not save Outpost chat comparison %s as interrupted", name, exc_info=True)
+                    continue
+                settled.append(name)
+        return settled
 
     # ---- comparison ----
 
@@ -369,6 +423,7 @@ class OutpostChat:
             # Whatever happened above, the comparison is no longer running (lab-bl5).
             with self._lock:
                 self._active.update(state=record["state"], error=record["error"])
+                self._ended[record["id"]] = {"state": record["state"], "error": record["error"]}
 
     def _settle(self, record):
         """Save the finished record. If it cannot be written, mark the record as last saved
