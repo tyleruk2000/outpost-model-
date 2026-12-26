@@ -16,7 +16,7 @@ function openSettings(routes: Routes = {}) {
     "/api/settings": { body: { openai_api: true } },
     "/api/system": { body: { network: false, access_token_required: false } },
     // The MCP server card (McpServerCard.test.tsx tests it); here it only has to load.
-    "/api/mcp-server": { body: { enabled: false, network: false, token_required: false, path: "/mcp", kept: 100, kept_in_memory: true, since: "2026-12-26T10:00:00+00:00", calls: [] } },
+    "/api/mcp-server": { body: { enabled: false, network: false, token_required: false, container: false, path: "/mcp", kept: 100, kept_in_memory: true, since: "2026-12-26T10:00:00+00:00", calls: [] } },
     "/v1/models": { body: { object: "list", data: [model, secondModel].map((id) => ({ id, object: "model", created: 10, owned_by: "model-lab" })) } },
     "/api/source/generate_loop": { body: { name: "generate_loop", file: "model/sampling.py", start_line: 1, code: "yield step" } },
     ...routes,

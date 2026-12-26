@@ -25,7 +25,7 @@
   "settings.mcp_server.switch": {
    "kind": "setting",
    "label": "MCP server",
-   "short": "Turns the lab's MCP server at /mcp on or off. While off, /mcp is answered as an address the lab does not have, and no call is read or logged.",
+   "short": "Turns the lab's MCP server at /mcp on or off. While off, /mcp is answered as an address the lab does not have (in network mode, another computer without the access token is refused first, as for /api), and no call is read or logged.",
    "choices": [
     [
      "On",
@@ -33,7 +33,7 @@
     ],
     [
      "Off",
-     "POST /mcp gets the same answer as any address the lab does not serve. Nothing is deleted; the call log in memory stays until the lab restarts."
+     "POST /mcp gets the same answer as any address the lab does not serve, once the access token is checked in network mode. Nothing is deleted; the call log in memory stays until the lab restarts."
     ]
    ],
    "defaultValue": "Off",

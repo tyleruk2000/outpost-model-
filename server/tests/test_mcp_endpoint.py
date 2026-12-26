@@ -777,3 +777,11 @@ def test_a_failing_call_gives_back_its_slot(on, lab, monkeypatch):
     for _ in range(endpoint.CONCURRENT + 2):
         assert client.post("/mcp", content=LIST_BODY, headers=LIST_HEADERS).status_code == 500
     assert endpoint._slots_for(lab.app).used == 0
+
+
+def test_the_state_says_whether_the_lab_runs_in_a_container(lab, monkeypatch):
+    # In a container a program on the host arrives from the bridge, not loopback, and is
+    # refused (test_a_peer_that_is_not_plainly_loopback_is_refused): the card says so.
+    assert lab.client.get("/api/mcp-server").json()["container"] is False
+    monkeypatch.setenv("MODELLAB_CONTAINER", "1")
+    assert lab.client.get("/api/mcp-server").json()["container"] is True

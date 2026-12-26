@@ -17,6 +17,7 @@ it needs the access token like every other.
 """
 
 import json
+import os
 import threading
 import time
 from collections import deque
@@ -113,6 +114,9 @@ def state(app) -> dict:
         "enabled": read_settings(app.state.data_dir)["mcp_server"],
         "network": network,
         "token_required": network and app.state.access is not None,
+        # In a container (compose.yaml) a program on the host reaches the lab from the
+        # container's network, not as this computer, so it is refused.
+        "container": os.environ.get("MODELLAB_CONTAINER") == "1",
         "path": "/mcp",
         "kept": KEPT,
         "kept_in_memory": True,

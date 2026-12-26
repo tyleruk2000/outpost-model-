@@ -28,6 +28,8 @@ export interface McpServerState {
   enabled: boolean;
   network: boolean;
   token_required: boolean;
+  /** The lab runs in a container (MODELLAB_CONTAINER=1): a program on the host is not "this computer". */
+  container: boolean;
   path: "/mcp";
   kept: number;
   kept_in_memory: true;

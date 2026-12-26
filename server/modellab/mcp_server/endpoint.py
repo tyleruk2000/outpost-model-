@@ -3,7 +3,9 @@ over the lab's own records (`records.LabRecords`), behind the checks below. Its 
 model is in docs/superpowers/specs/2026-12-26-mcp-both-sides-design.md.
 
 Off (the `mcp_server` setting, off by default) the route does not match at all, so `/mcp`
-is answered exactly as a path the lab never had: nothing is read, checked or logged. The
+is answered exactly as a path the lab never had: nothing is read, checked or logged (in
+network mode `AccessMiddleware` still asks another computer for the token first, as it
+does for `/api`, whether the switch is on or off, so that tells it nothing). The
 switch is read from `settings.json` on every request, so turning it off in Settings takes
 effect at the next request, and it stays as the person left it across a restart.
 

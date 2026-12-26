@@ -114,14 +114,17 @@ export function McpServerCard() {
     <section className="section settings-card" aria-labelledby="settings-mcp-server">
       <h2 id="settings-mcp-server" className="section__title">MCP server for other programs</h2>
       <p>
-        A program that speaks <Link to={guideHref("docs/glossary.md", "mcp-model-context-protocol")}>MCP</Link> (the Model Context Protocol), such as a desktop assistant or an editor, can ask an MCP server for the tools it offers and then call them. Switched on, the lab’s MCP server lets such a program read the names, settings and recorded losses of your runs and the counts of your datasets. It never gives dataset text, file paths, source addresses, generated samples or the name of a private dataset. Its four tools only read: none can change, start or delete anything, and only this page can switch it on or off.
+        A program that speaks <Link to={guideHref("docs/glossary.md", "mcp-model-context-protocol")}>MCP</Link> (the Model Context Protocol), such as a desktop assistant or an editor, can ask an MCP server for the tools it offers and then call them. Switched on, the lab’s MCP server lets such a program read the names, settings and recorded losses of your runs and the counts of your datasets. It never gives dataset text, file paths, source addresses, generated samples or the name of a private dataset. Its four tools only read: none can change, start or delete anything, or switch the server on or off.
       </p>
       <p className="note">Whatever program you connect may send the answers to a model in the cloud.</p>
       {(state.isPending || settings.isPending) && <Loading label="Loading the MCP server’s state" />}
       {state.isError && <ErrorState error={state.error} retry={() => void state.refetch()} />}
       {settings.isError && <ErrorState error={settings.error} retry={() => void settings.refetch()} />}
       {state.data && <>
-        <p id="mcp-server-who">{whoMayCall(state.data)} Each address may send a burst of 20 requests, then 60 a minute.</p>
+        <p id="mcp-server-who">
+          {whoMayCall(state.data)} Each address may send a burst of 20 requests, then 60 a minute.
+          {state.data.container && !state.data.network && " The lab is running in a container: a program on the computer that runs the container usually reaches it from the container’s network rather than as this computer, and is then refused, so only programs inside the container can call it."}
+        </p>
         {settings.data && <Explained id="settings.mcp_server.switch">
           {control => <label className="choice">
             <input type="checkbox" role="switch" {...control} checked={on === true} aria-disabled={change.isPending || undefined}

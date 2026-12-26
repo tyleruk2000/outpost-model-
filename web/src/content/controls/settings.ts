@@ -30,10 +30,10 @@ export const settingsControls = {
   "settings.mcp_server.switch": {
     kind: "setting",
     label: "MCP server",
-    short: "Turns the lab's MCP server at /mcp on or off. While off, /mcp is answered as an address the lab does not have, and no call is read or logged.",
+    short: "Turns the lab's MCP server at /mcp on or off. While off, /mcp is answered as an address the lab does not have (in network mode, another computer without the access token is refused first, as for /api), and no call is read or logged.",
     choices: [
       ["On", "A program on this computer, or in network mode one on another computer that sends the access token as a bearer token, can list four read-only tools and call them to read the names, settings and recorded losses of runs and the counts of datasets. Web pages and requests through a proxy are refused."],
-      ["Off", "POST /mcp gets the same answer as any address the lab does not serve. Nothing is deleted; the call log in memory stays until the lab restarts."],
+      ["Off", "POST /mcp gets the same answer as any address the lab does not serve, once the access token is checked in network mode. Nothing is deleted; the call log in memory stays until the lab restarts."],
     ],
     defaultValue: "Off",
     defaultWhy: "The code says it is off by default, and off after an upgrade from a settings file without it, because it lets another program read the lab's records; the switch records what the person wants and is not a boundary, since anything on this computer can already read the data folder (server/modellab/settings.py, the module's text).",

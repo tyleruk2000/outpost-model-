@@ -10,7 +10,7 @@ import { McpServerCard, curlExample } from "./McpServerCard";
 
 function state(overrides: Partial<McpServerState> = {}): McpServerState {
   return {
-    enabled: false, network: false, token_required: false, path: "/mcp", kept: 100, kept_in_memory: true,
+    enabled: false, network: false, token_required: false, container: false, path: "/mcp", kept: 100, kept_in_memory: true,
     since: "2026-12-26T10:00:00+00:00", calls: [], ...overrides,
   };
 }
@@ -109,6 +109,12 @@ it("in network mode without the token, says other computers are refused", async 
   open({ "/api/mcp-server": { body: state({ network: true, token_required: false }) } });
   const toggle = await screen.findByRole("switch", { name: "MCP server" });
   expect(toggle).toHaveAccessibleDescription(/only programs on this computer.*without an access token/i);
+});
+
+it("in a container, says programs on the computer running it are refused", async () => {
+  open({ "/api/mcp-server": { body: state({ container: true }) } });
+  const toggle = await screen.findByRole("switch", { name: "MCP server" });
+  expect(toggle).toHaveAccessibleDescription(/in a container.*refused.*only programs inside the container/i);
 });
 
 it("shows the empty log and says it is kept in memory and cleared on restart", async () => {
