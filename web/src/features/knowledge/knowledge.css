@@ -1,3 +1,5 @@
+@import "../../app/breakpoints.css";
+
 .kb-workspace,
 .kb-workspace :where(.kb-stack, .kb-panel, .kb-answer, .kb-details, .kb-text, .kb-two) {
   min-inline-size: 0;
@@ -168,30 +170,10 @@
 .kb-check { display: flex; align-items: baseline; gap: var(--space-2); }
 .kb-field-action { align-self: end; max-inline-size: 100%; white-space: normal; text-align: start; }
 
-.kb-table {
-  inline-size: 100%;
-  border-collapse: collapse;
-  background: var(--surface-panel);
-  font-size: var(--text-sm);
-}
-
-.kb-table caption {
-  padding: var(--space-3);
-  background: var(--surface-sunken);
-  font-weight: var(--weight-bold);
-  text-align: start;
-}
-
-.kb-table :is(th, td) {
-  padding: var(--space-3);
-  border-block-end: var(--line-width) solid var(--line-1);
-  text-align: start;
-  vertical-align: top;
-}
-
-.kb-table thead th { color: var(--ink-2); background: var(--surface-panel); white-space: nowrap; }
+/* The shared .data-table with a .teaching-table caption (app/controls.css), smaller type. */
+.kb-table { font-size: var(--text-sm); }
 .kb-table :is(th, td) small { display: block; color: var(--ink-2); margin-block-start: var(--space-2); }
-.kb-table tr[data-selected="true"] { background: var(--accent-wash); }
+.kb-table tr[data-selected="true"], .kb-table tr[data-selected="true"]:hover { background: var(--accent-wash); }
 .kb-table code { overflow-wrap: anywhere; }
 .kb-table button { white-space: normal; }
 .kb-input-origins { min-inline-size: 0; }
@@ -312,7 +294,7 @@
 
 .kb-stack[hidden] { display: none; }
 
-@media (max-width: 60rem) {
+@media (--narrow) {
   .kb-teaching { grid-template-columns: minmax(0, 1fr); }
   .kb-history-grid, .kb-answer-grid { grid-template-columns: minmax(0, 1fr); }
 }
@@ -380,7 +362,7 @@
 .kb-coordinate-question { fill: var(--section-explore); }
 .kb-coordinate-passage { fill: var(--accent); }
 
-@media (max-width: 48rem) {
+@media (--phone) {
   .kb-coordinate-map { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
 
@@ -406,4 +388,4 @@
 .kb-cut-text--one { border-inline-start: var(--space-2) solid var(--series-1); }
 .kb-cut-text--two { border-inline-start: var(--space-2) solid var(--series-2); }
 .kb-cut-name { display: block; margin-block-end: var(--space-2); font-family: var(--font-sans); font-size: var(--text-xs); color: var(--ink-2); }
-@media (max-width: 40rem) { .kb-cut-texts { grid-template-columns: minmax(0, 1fr); } }
+@media (--small) { .kb-cut-texts { grid-template-columns: minmax(0, 1fr); } }

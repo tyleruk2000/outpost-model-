@@ -33,6 +33,9 @@ function guideFlowcharts(): Plugin {
 
 export default defineConfig({
   plugins: [react(), guideFlowcharts()],
+  // Lightning CSS, which Vite already uses to minify, also reads the stylesheets, so they
+  // can name the shared breakpoints of src/app/breakpoints.css (`@media (--phone)`).
+  css: { transformer: "lightningcss", lightningcss: { drafts: { customMedia: true } } },
   // Prebundle Mermaid's CommonJS dependencies in development with the same
   // flowchart-only resolver used by the production build.
   optimizeDeps: { include: ["mermaid"], rolldownOptions: { plugins: [guideFlowcharts()] } },

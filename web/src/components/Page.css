@@ -1,3 +1,5 @@
+@import "../app/breakpoints.css";
+
 .page {
   max-inline-size: var(--content-max);
 }
@@ -46,7 +48,7 @@
   gap: var(--space-5);
 }
 
-@media (max-width: 48rem) {
+@media (--phone) {
   .page__header {
     flex-wrap: wrap;
     gap: var(--space-3);

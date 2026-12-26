@@ -1,5 +1,7 @@
 /* The Chat screen ------------------------------------------------------------------ */
 
+@import "../../app/breakpoints.css";
+
 .chat {
   display: flex;
   flex-direction: column;
@@ -121,7 +123,7 @@
   align-items: start;
 }
 
-@media (max-width: 60rem) {
+@media (--narrow) {
   .chat-main {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -467,17 +469,10 @@
   cursor: pointer;
 }
 
+/* The shared .data-table, smaller type. */
 .context-bar__table {
   margin-block-start: var(--space-2);
-  border-collapse: collapse;
   font-size: var(--text-sm);
-}
-
-.context-bar__table th,
-.context-bar__table td {
-  padding: var(--space-1) var(--space-3);
-  border-block-end: var(--line-width) solid var(--line-1);
-  text-align: start;
 }
 
 .context-bar__table td {
@@ -540,7 +535,7 @@
 
 /* On a narrow screen, allow room for the focused part's description. Dropped
    pieces are often too narrow to label; the caption and table explain them. */
-@media (max-width: 40rem) {
+@media (--small) {
   .context-bar__readout {
     min-block-size: calc(5 * var(--leading-normal) * var(--text-sm));
   }

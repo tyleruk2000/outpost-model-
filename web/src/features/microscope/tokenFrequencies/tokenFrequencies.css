@@ -1,3 +1,5 @@
+@import "../../../app/breakpoints.css";
+
 .token-frequency-panel,
 .token-frequency-results,
 .token-frequency-charts {
@@ -192,7 +194,7 @@
   min-inline-size: 0;
 }
 
-@media (max-width: 48rem) {
+@media (--phone) {
   .token-frequency-charts {
     grid-template-columns: minmax(0, 1fr);
   }

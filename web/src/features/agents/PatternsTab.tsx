@@ -93,7 +93,7 @@ export function PatternsTab({ overview, connection, model }: { overview: Overvie
           <GlossaryTerm term="Agent host">host</GlossaryTerm>) checks every request before running it. These tools only read data written into the lab; none can
           reach the internet, run a program or write a file.</p>
         <TableScroll label="The tools">
-          <table className="ag-table"><caption>Tools offered to the model</caption>
+          <table className="data-table teaching-table ag-table"><caption>Tools offered to the model</caption>
             <thead><tr><th scope="col">Name</th><th scope="col">Description sent to the model</th><th scope="col">Allowed values</th></tr></thead>
             <tbody>{overview.tools.map(t => <tr key={t.function.name}><th scope="row"><code>{t.function.name}</code></th><td>{t.function.description}</td>
               <td>{Object.entries(t.function.parameters.properties).map(([k, v]) => <span key={k}><code>{k}</code>: {v.enum ? v.enum.join(", ") : "any arithmetic text"}</span>)}</td></tr>)}</tbody>
@@ -169,7 +169,7 @@ export function PatternsTab({ overview, connection, model }: { overview: Overvie
       <h2 id="ag-saved">Saved runs of this task</h2>
       {!taskRuns.length ? <Empty title="No saved runs of this task" hint="Every run is saved with its exact requests and replies, and listed here." />
         : <TableScroll label="Saved runs">
-          <table className="ag-table"><caption>Newest first{overview.runs_total > overview.runs.length ? ` (the newest ${overview.runs.length} of ${overview.runs_total} saved runs are read)` : ""}</caption>
+          <table className="data-table teaching-table ag-table"><caption>Newest first{overview.runs_total > overview.runs.length ? ` (the newest ${overview.runs.length} of ${overview.runs_total} saved runs are read)` : ""}</caption>
             <thead><tr><th scope="col">When</th><th scope="col">Model</th><th scope="col">Pattern</th><th scope="col">Repeat</th><th scope="col">Ended</th>
               <th scope="col">Check</th><th scope="col">Calls</th><th scope="col">Time</th><th scope="col">Open</th></tr></thead>
             <tbody>{taskRuns.map(r => <tr key={r.id} aria-selected={r.id === runId}>

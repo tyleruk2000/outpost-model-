@@ -75,7 +75,7 @@ function Timeline({ record, onInspect }: { record: RunRecord; onInspect: (n: num
       {" "}Ollama decides how many requests one model works on at once (its <code>OLLAMA_NUM_PARALLEL</code> setting); the lab does not change it.</p>}
     <details className="ag-block"><summary>The timeline as a table</summary>
       <TableScroll label="Calls in time order">
-        <table className="ag-table"><caption>Every model call, in the order sent</caption>
+        <table className="data-table teaching-table ag-table"><caption>Every model call, in the order sent</caption>
           <thead><tr><th scope="col">Call</th><th scope="col">Role</th><th scope="col">Model</th><th scope="col">Sent</th><th scope="col">Reply arrived</th>
             <th scope="col">Tokens read</th><th scope="col">Tokens written</th></tr></thead>
           <tbody>{calls.map(c => <tr key={c.n}><th scope="row">{c.n}</th><td>{c.role}</td><td>{c.model}</td><td className="data-table__num">{ms(c.started_ms)}</td>
@@ -106,7 +106,7 @@ function TeamResult({ record, onInspect }: { record: RunRecord; onInspect: (n: n
     </section>
     <Timeline record={record} onInspect={onInspect} />
     <TableScroll label="Workers">
-      <table className="ag-table"><caption>Each worker: its own question, its own context, its answer, and the code’s check of it</caption>
+      <table className="data-table teaching-table ag-table"><caption>Each worker: its own question, its own context, its answer, and the code’s check of it</caption>
         <thead><tr><th scope="col">Worker</th><th scope="col">Question it was given</th><th scope="col">Answer</th><th scope="col">Ended</th>
           <th scope="col">Code check</th><th scope="col">Judge said</th></tr></thead>
         <tbody>{team.workers.map(w => { const a = agreement.find(x => x.index === w.index);
@@ -134,7 +134,7 @@ function TeamResult({ record, onInspect }: { record: RunRecord; onInspect: (n: n
       <p>{team.single.answer ?? `(no answer: ${endWord[team.single.ended]})`}</p>
       <p className="ag-note">{team.single.checks.map((c, i) => `Part ${i + 1}: ${c.passed ? "right" : "wrong"}`).join(" · ")}</p>
       <TableScroll label="Team against single agent">
-        <table className="ag-table"><caption>Cost of each way, from this run (Ollama’s token counts; the lab’s clock)</caption>
+        <table className="data-table teaching-table ag-table"><caption>Cost of each way, from this run (Ollama’s token counts; the lab’s clock)</caption>
           <thead><tr><th scope="col">Way</th><th scope="col">Model calls</th><th scope="col">Tokens read</th><th scope="col">Tokens written</th>
             <th scope="col">First call sent to last reply</th><th scope="col">Parts right</th></tr></thead>
           <tbody>
@@ -241,7 +241,7 @@ export function TeamTab({ overview, connection, model }: { overview: Overview; c
       <h2 id="ag-team-saved">Saved team runs</h2>
       {!teamRuns.length ? <Empty title="No saved team runs" hint="Each team run is saved with every request and reply, and listed here." />
         : <TableScroll label="Saved team runs">
-          <table className="ag-table"><caption>Newest first</caption>
+          <table className="data-table teaching-table ag-table"><caption>Newest first</caption>
             <thead><tr><th scope="col">When</th><th scope="col">Workers</th><th scope="col">Judge</th><th scope="col">Team check</th>
               <th scope="col">Judge agreed with code</th><th scope="col">Single agent</th><th scope="col">Open</th></tr></thead>
             <tbody>{teamRuns.map(r => <tr key={r.id} aria-selected={r.id === runId}><td>{new Date(r.created_at).toLocaleString("en-GB")}</td>

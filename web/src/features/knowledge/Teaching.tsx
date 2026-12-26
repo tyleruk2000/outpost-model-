@@ -91,7 +91,7 @@ export function Teaching({ stage, level, onLevel }: { stage: Stage; level: Level
 }
 
 export function Table({ label, headings, children }: { label: string; headings: ReactNode[]; children: ReactNode }) {
-  return <TableScroll label={label}><table className="kb-table">
+  return <TableScroll label={label}><table className="data-table teaching-table kb-table">
     <caption>{label}</caption>
     <thead><tr>{headings.map((heading, index) => <th key={index} scope="col">{heading}</th>)}</tr></thead>
     <tbody>{children}</tbody>

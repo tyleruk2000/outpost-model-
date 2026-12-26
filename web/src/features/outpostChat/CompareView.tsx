@@ -130,7 +130,7 @@ function OutpostList() {
 
 function SetDetail({ set }: { set: CaseSet }) {
   return <><TableScroll label={`Cases in ${set.name}`}>
-    <table className="oc-table">
+    <table className="data-table teaching-table oc-table">
       <caption>Cases in “{set.name}”</caption>
       <thead><tr><th scope="col">Case</th><th scope="col">Question</th><th scope="col">Recorded with</th><th scope="col">Passages</th><th scope="col">Grading</th></tr></thead>
       <tbody>{set.cases.map(c => <tr key={c.id}><th scope="row">{c.id}</th><td>{c.question}</td>
@@ -478,7 +478,7 @@ function Results({ run, set, focus, onDeleted }: { run: Run; set: CaseSet; focus
       {run.results.length > 0 && <><ControlHelp id="outpostChat.results.request" describedId={`oc-evidence-${run.id}-request`} />
         <ControlHelp id="outpostChat.results.response" describedId={`oc-evidence-${run.id}-response`} /></>}
       <TableScroll label="Replies by case and model">
-        <table className="oc-table">
+        <table className="data-table teaching-table oc-table">
           <caption>Replies by case and model</caption>
           <thead><tr><th scope="col">Case</th>{run.models.map(m => <th key={m.name} scope="col">{m.name}</th>)}</tr></thead>
           <tbody>{set.cases.map(c => <tr key={c.id}><th scope="row">{c.id}. {c.question}
@@ -487,7 +487,7 @@ function Results({ run, set, focus, onDeleted }: { run: Run; set: CaseSet; focus
         </table>
       </TableScroll>
       <TableScroll label="Models in this comparison">
-        <table className="oc-table">
+        <table className="data-table teaching-table oc-table">
           <caption>Models in this comparison</caption>
           <thead><tr><th scope="col">Model</th><th scope="col">Size on disk</th><th scope="col">Memory Ollama reported holding</th><th scope="col">Digest</th>
             {run.warm_up && <th scope="col">Loading request</th>}</tr></thead>

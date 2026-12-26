@@ -1,3 +1,5 @@
+@import "../../app/breakpoints.css";
+
 .follow-setup, .follow-controls, .follow-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: end; }
 .follow-setup { align-items: start; }
 .follow-setup .field { flex: 1 1 12rem; min-inline-size: 0; }
@@ -149,7 +151,7 @@
 .follow-loss-worked { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
 .follow-loss-worked p { max-inline-size: var(--measure); }
 .follow-loss-worked code { overflow-wrap: anywhere; }
-@media (max-width: 40rem) { .follow-loss-worked { grid-template-columns: minmax(0, 1fr); } }
+@media (--small) { .follow-loss-worked { grid-template-columns: minmax(0, 1fr); } }
 .follow-intro { max-inline-size: var(--measure); }
 .follow-loss-worked p { margin: 0 0 var(--space-2); }
 

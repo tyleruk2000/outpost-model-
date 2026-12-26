@@ -58,7 +58,7 @@ export function TwoRuns({ runs, show }: { runs: readonly RunInfo[] | undefined; 
   const rows = [...SETTINGS.filter(([key]) => differ.includes(key)), ...SETTINGS.filter(([key]) => !differ.includes(key))];
   return <figure className="course-widget course-runs">
     <p className="course-runs__names"><strong>A</strong> {runName("A", a)}<br /><strong>B</strong> {runName("B", b)}</p>
-    {show === "settings" && <table className="course-runs__table">
+    {show === "settings" && <table className="data-table course-runs__table">
       <caption className="visually-hidden">The two runs' settings, the ones that differ first</caption>
       <thead><tr><th scope="col">Setting</th><th scope="col">A</th><th scope="col">B</th></tr></thead>
       <tbody>{rows.map(([key, label]) => <tr key={key} data-differs={differ.includes(key) ? "" : undefined}>

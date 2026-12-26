@@ -126,7 +126,7 @@ function Measurements({ record }: { record: RunRecord }) {
     ["Why it ended", record.reply.done_reason ?? "Not reported", "Reported by Ollama (done_reason)"],
   ];
   return <div className="thinking-table">
-    <table>
+    <table className="data-table teaching-table">
       <caption>Counts and times for this run</caption>
       <thead><tr><th scope="col">Measure</th><th scope="col">Value</th><th scope="col">Where it comes from</th></tr></thead>
       <tbody>{rows.map(([label, value, source]) => <tr key={label}><th scope="row">{label}</th><td>{value}</td><td>{source}</td></tr>)}</tbody>

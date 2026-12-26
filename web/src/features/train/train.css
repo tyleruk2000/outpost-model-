@@ -1,5 +1,7 @@
 /* The Train form. Values come from tokens.css only. */
 
+@import "../../app/breakpoints.css";
+
 .train {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
@@ -338,7 +340,7 @@
   accent-color: var(--accent);
 }
 
-@media (max-width: 48rem) {
+@media (--phone) {
   .switch__input {
     inline-size: var(--space-6);
     block-size: var(--space-6);

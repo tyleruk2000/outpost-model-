@@ -62,7 +62,7 @@ export function Evaluation({ overview, taskId, onShow }: { overview: Overview; t
       limits={<>A handful of runs on one computer is not a benchmark: a different seed, model or machine can give a different picture. The check
         tests the final answer’s text, not whether the reasoning was sound.</>} />
     <TableScroll label="Runs grouped by model and pattern">
-      <table className="ag-table">
+      <table className="data-table teaching-table ag-table">
         <caption>How each pattern did on this task</caption>
         <thead><tr><th scope="col">Model</th><th scope="col">Pattern</th><th scope="col">Settings</th><th scope="col">Passed</th><th scope="col">Model calls</th>
           <th scope="col">Tokens (read + written)</th><th scope="col">Time</th><th scope="col">Newest run</th></tr></thead>

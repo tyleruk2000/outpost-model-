@@ -10,6 +10,8 @@
  * stored as `data-theme="light" | "dark"` on <html> (see app/theme.ts).
  */
 
+@import "./breakpoints.css";
+
 :root {
   color-scheme: light;
 
@@ -494,7 +496,7 @@
  * height, so what sticks below it sticks to the top of the window. Here, not in
  * Layout.css, because this file loads after the layout's and would override it.
  */
-@media (max-width: 48rem) {
+@media (--phone) {
   :root {
     --header-height: 0rem;
     --control-height: 2.75rem; /* 44px */

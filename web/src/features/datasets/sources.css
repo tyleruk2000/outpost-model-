@@ -1,3 +1,5 @@
+@import "../../app/breakpoints.css";
+
 .dataset-builder,
 .dataset-builder__body {
   display: grid;
@@ -55,7 +57,7 @@
 .source-more > summary { cursor: pointer; font-weight: var(--weight-bold); color: var(--ink-1); }
 .source-more > .form-panel__form { margin-block-start: var(--space-3); }
 .dataset-builder__draft-title { margin: 0; }
-@media (max-width: 60rem) {
+@media (--narrow) {
   .dataset-builder__body { grid-template-columns: minmax(0, 1fr); }
 }
 

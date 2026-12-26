@@ -1,3 +1,5 @@
+@import "../../../app/breakpoints.css";
+
 .embeddings-panel,
 .embeddings-results,
 .embeddings-card,
@@ -240,18 +242,9 @@
   max-block-size: 15rem;
 }
 
+/* The tables are the shared .data-table with a .teaching-table caption. */
 .embeddings-scroll table {
-  inline-size: 100%;
-  border-collapse: collapse;
-  text-align: start;
   font-variant-numeric: tabular-nums;
-}
-
-.embeddings-scroll caption,
-.embeddings-scroll :is(td, th) {
-  padding: var(--space-2);
-  text-align: start;
-  border-block-end: var(--line-width) solid var(--line-1);
 }
 
 .embeddings-scroll tbody td {
@@ -259,7 +252,8 @@
   white-space: nowrap;
 }
 
-.embeddings-scroll tr[data-selected="true"] {
+.embeddings-scroll tr[data-selected="true"],
+.embeddings-scroll tr[data-selected="true"]:hover {
   background: var(--accent-wash);
 }
 
@@ -292,7 +286,7 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 40rem) {
+@media (--small) {
   .embeddings-panel {
     padding: var(--space-3);
   }

@@ -291,7 +291,7 @@ function Summary({ check, questions, jump }: { check: GradingCheck; questions: D
       })}
     </svg>
     <div className="grading-table-wrap">
-      <table className="grading-table">
+      <table className="data-table grading-table">
         <thead><tr><th scope="col">Grade</th>{rows.map(split => <th key={split} scope="col">{splitNames[split]}</th>)}</tr></thead>
         <tbody>
           <tr><th scope="row">Questions</th>{rows.map(split => <td key={split}>{check.summary.splits[split].questions}</td>)}</tr>

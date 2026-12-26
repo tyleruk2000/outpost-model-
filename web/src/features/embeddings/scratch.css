@@ -1,3 +1,5 @@
+@import "../../app/breakpoints.css";
+
 .scratch-workspace,
 .scratch-train,
 .scratch-result {
@@ -164,6 +166,6 @@
   align-items: center;
 }
 
-@media (max-width: 48rem) {
+@media (--phone) {
   .scratch-inputs { grid-template-columns: minmax(0, 1fr); }
 }

@@ -1,5 +1,7 @@
 /* The timeline (Timeline.tsx): its scrubber, kept in reach while the views scroll past, and the views. */
 
+@import "../../app/breakpoints.css";
+
 .timeline {
   display: flex;
   flex-direction: column;
@@ -211,7 +213,7 @@
 }
 
 /* A phone: the hint about keys is for a keyboard, and the scrubber must stay short. */
-@media (max-width: 48rem) {
+@media (--phone) {
   .timeline__scrubber {
     padding: var(--space-2) var(--space-3);
   }

@@ -1,5 +1,7 @@
 /* The Walkthrough, its values and its flow view. Values come from tokens.css only; sizes worked out from the data are inline or SVG attributes. */
 
+@import "../../app/breakpoints.css";
+
 .walk {
   display: flex;
   flex-direction: column;
@@ -372,7 +374,7 @@
   }
 }
 
-@media (max-width: 48rem) {
+@media (--phone) {
   .walk__body {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -394,7 +396,7 @@
   list-style: none;
 }
 
-@media (max-width: 48rem) {
+@media (--phone) {
   .walk__groups {
     /* Layout constant: on a phone, one block's steps before the list scrolls. */
     max-block-size: 16rem;

@@ -1,5 +1,7 @@
 /* Surprise (Surprise.tsx). Values from tokens.css only. */
 
+@import "../../app/breakpoints.css";
+
 .surprise,
 .surprise__result {
   display: flex;
@@ -89,7 +91,7 @@
   gap: var(--space-5) var(--space-6);
 }
 
-@media (max-width: 60rem) {
+@media (--narrow) {
   .surprise__views {
     grid-template-columns: minmax(0, 1fr);
   }

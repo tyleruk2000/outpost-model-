@@ -1,4 +1,6 @@
 /* Agents lab. Tokens only (web/src/app/tokens.css); no coloured side stripes. */
+@import "../../app/breakpoints.css";
+
 .ag-panel, .ag-stack, .ag-context, .ag-trajectory, .ag-block, .ag-figure, .ag-window, .ag-live, .ag-step {
   display: grid; gap: var(--space-4); min-inline-size: 0; grid-template-columns: minmax(0, 1fr);
 }
@@ -62,12 +64,10 @@
 .ag-swatch--free { background: var(--surface-sunken); border: var(--line-width) solid var(--line-2); }
 .ag-swatch--reply { background: var(--ink-3); opacity: 0.45; }
 
-.ag-table { border-collapse: collapse; inline-size: 100%; font-variant-numeric: tabular-nums; }
-.ag-table caption { text-align: start; font-weight: var(--weight-bold); padding-block-end: var(--space-3); }
-.ag-table :is(th, td) { text-align: start; vertical-align: top; padding: var(--space-3); border-bottom: var(--line-width) solid var(--line-1); }
-.ag-table thead th { color: var(--ink-3); font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap; }
-.ag-table .data-table__num { text-align: end; white-space: nowrap; }
-.ag-table tr[aria-selected="true"] { background: var(--surface-selected); }
+/* Tables are the shared .data-table with a .teaching-table caption (app/controls.css). */
+.ag-table { font-variant-numeric: tabular-nums; }
+/* :hover too, so the selected row keeps its look under the pointer (.data-table has a hover row). */
+.ag-table tr[aria-selected="true"], .ag-table tr[aria-selected="true"]:hover { background: var(--surface-selected); }
 .ag-table--parts { min-inline-size: 40rem; }
 
 .ag-pre {
@@ -116,7 +116,7 @@
 .ag-timeline__bar--failed { fill: var(--status-danger); }
 .ag-timeline__bar:focus-visible { outline: none; stroke: var(--ink-1); stroke-width: 3; }
 
-@media (max-width: 48rem) {
+@media (--phone) {
   .ag-panel { padding: var(--space-4); }
   .ag-step--tool { margin-inline-start: var(--space-3); }
   .ag-panel .button { min-block-size: var(--control-height); }

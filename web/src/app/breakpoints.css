@@ -1,0 +1,21 @@
+/*
+ * The lab's three shared breakpoints, as custom media queries. A stylesheet that needs
+ * one imports this file and writes `@media (--phone)`; Lightning CSS (vite.config.ts,
+ * `css.transformer`) replaces each name with its query when it builds, and fails the
+ * build on a name not defined here. This file holds nothing else, so importing it adds
+ * no rules to a stylesheet. (Media queries cannot read the custom properties of
+ * tokens.css, which is why these are not there.)
+ *
+ * - `--small`: 40rem (640px) or narrower: rows and table cells stack into blocks.
+ * - `--phone`: 48rem (768px) or narrower: the app's phone width (DESIGN.md, Layout):
+ *   the header and menu stack above the screen. `not (--phone)` is everything wider.
+ *   `NARROW_QUERY` in features/runs/useNarrowScreen.ts is the same query for scripts.
+ * - `--narrow`: 60rem (960px) or narrower: a screen's two columns become one.
+ *
+ * Other widths in feature stylesheets are local to one layout; breakpoints.test.ts
+ * lists them, so a new one is a choice made on purpose.
+ */
+
+@custom-media --small (max-width: 40rem);
+@custom-media --phone (max-width: 48rem);
+@custom-media --narrow (max-width: 60rem);

@@ -1,3 +1,5 @@
+@import "../../app/breakpoints.css";
+
 .model-tree, .tree-view, .tree-section, .tree-form, .tree-detail, .tree-change { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); min-inline-size: 0; }
 :is(.model-tree, .tree-view, .tree-section, .tree-form, .tree-detail, .tree-change, .tree-pair) > * { min-inline-size: 0; }
 .tree-section { padding-block: var(--space-5); border-block-start: var(--line-width) solid var(--line-1); }
@@ -47,7 +49,7 @@
 .tree-lowrank__thin { fill: var(--series-1); }
 .tree-lowrank__text { font-size: var(--text-xs); fill: var(--ink-2); }
 
-@media (max-width: 48rem) {
+@media (--phone) {
   .tree-drawing ul { padding-inline-start: var(--space-4); margin-inline-start: var(--space-3); }
   .tree-drawing ul > li::before { inset-inline-start: calc(-1 * var(--space-4)); inline-size: var(--space-3); }
 }

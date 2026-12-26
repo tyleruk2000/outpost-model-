@@ -1,3 +1,5 @@
+@import "../../app/breakpoints.css";
+
 .training-lesson {
   display: grid;
   gap: var(--space-5);
@@ -205,30 +207,14 @@
   font-size: var(--text-sm);
 }
 
+/* The shared .data-table with a .teaching-table caption, in fixed columns. */
 .training-lesson__table {
-  inline-size: 100%;
   table-layout: fixed;
-  border-collapse: collapse;
   font-size: var(--text-sm);
-  text-align: start;
-}
-
-.training-lesson__table caption {
-  padding: var(--space-2) var(--space-3);
-  text-align: start;
-  font-weight: var(--weight-bold);
 }
 
 .training-lesson__scope th { inline-size: 26%; }
 .training-lesson__table code { overflow-wrap: anywhere; }
-
-.training-lesson__table th,
-.training-lesson__table td {
-  padding: var(--space-2) var(--space-3);
-  border-block-end: var(--line-width) solid var(--line-1);
-  text-align: start;
-  vertical-align: top;
-}
 
 .training-lesson__odds th:first-child {
   width: 22%;
@@ -290,7 +276,7 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 48rem) {
+@media (--phone) {
   .training-lesson__measurements,
   .training-lesson__samples {
     grid-template-columns: minmax(0, 1fr);

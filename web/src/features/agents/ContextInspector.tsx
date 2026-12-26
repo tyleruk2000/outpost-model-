@@ -173,7 +173,7 @@ export function ContextInspector({ record, n }: { record: RunRecord; n: number }
       <Changes view={view} record={record} call={call} />
     </section>
     <TableScroll label="Parts of the context">
-      <table className="ag-table ag-table--parts">
+      <table className="data-table teaching-table ag-table ag-table--parts">
         <caption>Parts of call {call.n}’s request, in order</caption>
         <thead><tr><th scope="col">Part</th><th scope="col">Kind</th><th scope="col">Bytes</th><th scope="col">Tokens (lab)</th>
           <th scope="col">Share of window</th></tr></thead>

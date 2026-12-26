@@ -1,5 +1,7 @@
 /* Courses: the catalogue, a course's lessons, and a lesson's one step per screen. Tokens only. */
 
+@import "../../app/breakpoints.css";
+
 .course-list,
 .course-lessons,
 .course-end__list,
@@ -803,7 +805,7 @@
 
 /* A lesson's own header on a phone: the title and the course line, small, so the step
    below it starts in the first screen (the app's header is one row here: Layout.css). */
-@media (max-width: 48rem) {
+@media (--phone) {
   .shell[data-compact-header="true"] .page__header {
     padding: var(--space-2) var(--space-3);
     margin-block-end: var(--space-3);
@@ -1109,17 +1111,12 @@
   font-size: var(--text-sm);
 }
 
+/* The shared .data-table, smaller type; long values wrap. */
 .course-runs__table {
-  inline-size: 100%;
-  border-collapse: collapse;
   font-size: var(--text-sm);
 }
 
-.course-runs__table th,
-.course-runs__table td {
-  padding: var(--space-1) var(--space-2);
-  border-block-end: var(--line-width) solid var(--line-2);
-  text-align: start;
+.course-runs__table :is(th, td) {
   overflow-wrap: anywhere;
 }
 

@@ -1,3 +1,5 @@
+@import "./breakpoints.css";
+
 /*
  * Shared pieces of every screen: forms, data tables, fact lists, sections, status
  * badges and progress bars. Values come from tokens.css only.
@@ -196,7 +198,7 @@ a.button {
   border-radius: var(--radius-md);
 }
 
-@media (max-width: 60rem) {
+@media (--narrow) {
   .form-panel {
     grid-template-columns: minmax(0, 1fr);
   }

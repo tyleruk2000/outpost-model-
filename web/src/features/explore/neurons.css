@@ -1,5 +1,7 @@
 /* Neurons (Neurons.tsx). Values from tokens.css only. */
 
+@import "../../app/breakpoints.css";
+
 .neurons,
 .neurons__start,
 .neurons__building,
@@ -28,7 +30,7 @@
   align-items: start;
 }
 
-@media (max-width: 60rem) {
+@media (--narrow) {
   .neurons__layout {
     grid-template-columns: minmax(0, 1fr);
   }

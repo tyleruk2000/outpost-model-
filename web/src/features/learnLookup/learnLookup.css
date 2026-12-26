@@ -1,3 +1,5 @@
+@import "../../app/breakpoints.css";
+
 .learn-lookup, .learn-lookup :where(.kb-panel, .ll-paths, .ll-detail, .ll-notes) { min-inline-size: 0; }
 
 .ll-paths {
@@ -21,7 +23,7 @@
 .ll-note__name { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--ink-2); overflow-wrap: anywhere; }
 .ll-note__text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ll-note__change { grid-column: 1 / -1; color: var(--status-warn-ink); font-size: var(--text-sm); }
-@media (max-width: 40rem) { .ll-note { grid-template-columns: 1fr; } }
+@media (--small) { .ll-note { grid-template-columns: 1fr; } }
 
 .ll-steps { display: grid; gap: var(--space-2); margin: 0; padding-inline-start: var(--space-5); }
 
@@ -29,7 +31,7 @@
 .ll-recipe > div { display: grid; grid-template-columns: minmax(8rem, 12rem) 1fr; gap: var(--space-3); }
 .ll-recipe dt { color: var(--ink-2); font-size: var(--text-sm); }
 .ll-recipe dd { margin: 0; overflow-wrap: anywhere; }
-@media (max-width: 40rem) { .ll-recipe > div { grid-template-columns: 1fr; gap: 0; } }
+@media (--small) { .ll-recipe > div { grid-template-columns: 1fr; gap: 0; } }
 
 .ll-live { display: grid; gap: var(--space-2); }
 .ll-live progress { inline-size: 100%; }

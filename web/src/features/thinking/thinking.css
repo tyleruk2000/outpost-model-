@@ -1,3 +1,5 @@
+@import "../../app/breakpoints.css";
+
 .thinking, .thinking :where(.kb-panel, .thinking-arm, .thinking-arms) { min-inline-size: 0; }
 
 .thinking-arms {
@@ -49,14 +51,8 @@
 .thinking-verdict--open { background: var(--status-warn-wash); color: var(--status-warn-ink); }
 
 .thinking-table { overflow-x: auto; min-inline-size: 0; }
-.thinking-table table { border-collapse: collapse; font-size: var(--text-sm); inline-size: 100%; }
-.thinking-table caption { text-align: start; font-weight: var(--weight-bold); padding-block-end: var(--space-2); }
-.thinking-table :where(th, td) {
-  padding: var(--space-1) var(--space-2);
-  border-block-end: var(--line-width) solid var(--line-1);
-  text-align: start;
-  vertical-align: top;
-}
+/* The table itself is the shared .data-table with a .teaching-table caption. */
+.thinking-table table { font-size: var(--text-sm); }
 
 .thinking-figure { margin: 0; display: grid; gap: var(--space-2); font-size: var(--text-sm); }
 .thinking-bar, .thinking-arrivals { inline-size: 100%; block-size: auto; }
@@ -97,7 +93,7 @@
 .thinking-raw summary { cursor: pointer; }
 .thinking-summary { margin: 0; padding: var(--space-3); border: var(--line-width) solid var(--section-line); border-radius: var(--radius-md); background: var(--surface-sunken); }
 
-@media (max-width: 40rem) {
+@media (--small) {
   .thinking-question div, .thinking-marks div { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
 

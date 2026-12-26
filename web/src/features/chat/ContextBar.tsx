@@ -186,7 +186,7 @@ export function ContextBar({ context, names, replyNumber, streaming }: ContextBa
       <p className="context-bar__sentence">{contextSentence(layout, segments, names, window, total, { count: unread, streaming })}</p>
       <details className="context-bar__table-wrap">
         <summary>Every part, with its tokens</summary>
-        <table className="context-bar__table">
+        <table className="data-table context-bar__table">
           <caption className="visually-hidden">The parts of the context of reply {formatCount(replyNumber)}, in order</caption>
           <thead>
             <tr>

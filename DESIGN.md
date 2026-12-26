@@ -130,6 +130,13 @@ readout is two short lines over its bar, the computer and device stand one above
 other (below 80rem they fold behind the Device button and open over the page), and the
 theme switch's line is one "?" away, as on a phone.
 
+Three shared breakpoints, named in `web/src/app/breakpoints.css` as custom media
+queries: `--small` (40rem or narrower: rows and table cells stack), `--phone` (48rem or
+narrower, the phone width above; `not (--phone)` is everything wider) and `--narrow`
+(60rem or narrower: two columns become one). A stylesheet imports that file and writes
+`@media (--phone)`. A width that only one layout needs stays written out in its own
+stylesheet and is listed in `web/src/app/breakpoints.test.ts`.
+
 ## Elevation & Depth
 
 Flat. Panels are separated by a 1px edge, not a shadow. `--shadow-raised` is only for
@@ -178,7 +185,19 @@ Menu links: `--ink-2`; current page in the section accent on its wash, bold, wit
 ### Tables
 `.data-table`: header row `--ink-3` `--text-sm`, 1px row dividers, numbers right-aligned
 in tabular sans (`.data-table__num`), ids and paths in mono. Wide tables scroll inside
-`TableScroll`, never the page.
+`TableScroll`, never the page. A table with a visible caption adds `.teaching-table`.
+A feature's own class on a table only adds to it (smaller type, fixed columns, a
+selected row), never a second set of padding and dividers. Four tables are not data
+tables and keep their own look: the Microscope's causal access matrix
+(`.targets-table`), Explore's switch-off grid of buttons (`.switch-grid`), Markdown
+tables in a guide (`.guide-markdown table`) and the Tiny laboratory's calculation grids
+(`.tiny-lab table`). A few tables have no class yet and show the browser's own table
+(Embeddings' development evaluation, the checkpoint lesson's contribution table, the
+n-gram counts and the Timeline's chances); they are still to move to `.data-table`. The
+shared column headings stay on one line, so a data table in fixed columns that are
+narrow on a phone lets them wrap (`white-space: normal`, as the tokeniser lesson's byte
+table does). `.data-table` has a hover row, so a selected row sets its background for
+`:hover` too.
 
 ### Numbering the parts of a model
 Layers, attention heads and neurons are numbered **from 0** on every screen: the first
