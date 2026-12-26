@@ -1,7 +1,10 @@
 """Make one bench at a time in the background, with its progress and a way to stop it.
 
 Not yet wired into the app: phase 2 of the lesson adds the routes, the refusal while a
-Model tree grows, and the lab's shutdown, on this service.
+Model tree grows, and the lab's shutdown, on this service. Also left for phase 2: a
+`.making-<id>` folder left by a lab that was killed mid-bench is never removed (the
+deletion kind and reset must cover it), and nothing yet limits how many benches, or
+how many bytes of them, are kept.
 """
 
 import threading
