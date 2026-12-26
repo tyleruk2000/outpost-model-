@@ -39,13 +39,11 @@ const local: Record<string, string[]> = {
   "(max-width: 38rem)": ["features/knowledge/knowledge.css", "features/tokenisers/tokeniserOrigin.css"],
   "(max-width: 42rem)": ["features/chat/temperatureExperiment.css"],
   "(min-width: 42rem)": ["features/tokenisers/tokenisers.css"],
-  "(min-width: 42.001rem)": ["features/chat/temperatureExperiment.css"],
   "(max-width: 700px)": ["features/knowledge/practice/practice.css"],
   "(max-width: 44rem)": ["features/datasets/processor.css", "features/embeddings/scratch.css", "features/knowledge/practice/practice.css", "features/microscope/timeline/savedPlayback.css", "features/train/train.css"],
   "(max-width: 45rem)": ["features/chat/ReplyPlayback.css", "features/outpostChat/outpostChat.css", "features/recorder/recorder.css", "features/tokenisers/compare/compare.css"],
   "(max-width: 46rem)": ["features/runs/runs.css"],
   "(max-width: 760px)": ["features/knowledge/changedNote/changedNote.css"],
-  "(max-width: 47.99rem)": ["features/runs/runs.css"],
   "(max-width: 800px)": ["features/follow/follow.css"],
   "(max-width: 52rem)": ["features/tokenisers/VocabularyOverview.css"],
   "(max-width: 56rem)": ["features/microscope/tensors/tensors.css"],
@@ -78,12 +76,12 @@ describe("breakpoints", () => {
     expect(written, "use (--small), (--phone), (--narrow) or not (--phone) from app/breakpoints.css").toEqual([]);
   });
 
-  it("writes the other side of a width with not, never a width a sixteenth of a rem off it", () => {
-    // `not (--phone)` or `not (max-width: 58rem)`, not `(min-width: 48.0625rem)`: the
-    // offset leaves a gap between the two sides at a fractional width, and hides which
-    // width it means.
+  it("writes the other side of a width with not, never a width a hair off it", () => {
+    // `not (--phone)` or `not (max-width: 58rem)`, not `(min-width: 48.0625rem)`,
+    // `(max-width: 47.99rem)` or `(min-width: 42.001rem)`: the offset leaves a gap between
+    // the two sides at a fractional width, and hides which width it means.
     const offset = sheets.flatMap(({ path, css }) => queries(css)
-      .filter(query => /\d\.(0625|9375)rem/.test(query))
+      .filter(query => /\d\.\d{2,}rem/.test(query))
       .map(query => `${path}: @media ${query}`));
     expect(offset).toEqual([]);
   });

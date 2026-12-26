@@ -1,3 +1,5 @@
+@import "../../app/breakpoints.css";
+
 /* The Runs list and a run's live view. Values come from tokens.css only. */
 
 /* Run statuses: always the word, with a dot in its colour. */
@@ -755,7 +757,7 @@
   font-size: var(--text-sm);
 }
 
-@media (max-width: 47.99rem) {
+@media (--phone) {
   .step-intro__flow {
     grid-template-columns: minmax(0, 1fr);
   }
