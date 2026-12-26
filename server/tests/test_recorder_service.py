@@ -1213,3 +1213,24 @@ def test_the_isolation_probe_runs_only_from_start_check_or_a_question(recorder):
     lab.client.get(BASE)
     time.sleep(0.2)
     assert rt.calls.count("check") == 2
+
+
+def test_a_lone_surrogate_in_a_recorded_reply_is_kept_as_a_replacement_character(recorder, monkeypatch):
+    # lab-bl5: Outpost's JSON may carry "\ud800" (half of a UTF-16 pair), which no UTF-8
+    # text can hold. Saving the observed reply used to raise, failing the turn and stopping
+    # the recorder. The owner's decision: such a reply is kept and shown with U+FFFD.
+    lab, rt = recorder
+    sid = start(lab)
+    original = rt.outpost
+    def lone_half(handle, op, payload):
+        value = original(handle, op, payload)
+        for row in value.get("messages") or []:
+            if row.get("role") == "assistant":
+                row["text"] = "Fixture \ud800"
+        return value
+    monkeypatch.setattr(rt, "outpost", lone_half)
+    tid = ask(lab, sid)["turn_id"]
+    assert settled(lab)["state"] == "succeeded"
+    result = lab.client.get(BASE + f"/sessions/{sid}/turns/{tid}/result").json()
+    assert result["message"]["text"] == "Fixture �"
+    assert detail(lab, sid)["capture"]["turns"][-1]["outpost_result"]["message"]["text"] == "Fixture �"

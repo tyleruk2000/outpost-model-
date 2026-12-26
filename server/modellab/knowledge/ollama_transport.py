@@ -93,6 +93,25 @@ def endpoint(address: str) -> str:
     return f"{url.scheme}://{host}" + (f":{port}" if port is not None else "")
 
 
+_LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def whole_characters(value):
+    """A parsed reply with each lone surrogate escape read as U+FFFD, the replacement character.
+
+    JSON allows an escape for half of a UTF-16 pair ("\\ud800"); ``json.loads`` reads it into
+    a string that no UTF-8 text can hold, so saving or sending it again would raise. The
+    lab keeps such a reply and shows the replacement character where the half stood (the
+    owner's decision, 26 December 2026); the reply's bytes are kept as received."""
+    if isinstance(value, str):
+        return _LONE_SURROGATE.sub("�", value)
+    if isinstance(value, list):
+        return [whole_characters(item) for item in value]
+    if isinstance(value, dict):
+        return {whole_characters(key): whole_characters(item) for key, item in value.items()}
+    return value
+
+
 def reply_error() -> LabError:
     return LabError("ollama_reply", "Ollama returned an incomplete or unfamiliar reply.",
                     "Check the local Ollama version and try again.", 502)
@@ -247,7 +266,9 @@ async def _inspect_chat_rejection(response):
 
 
 def _chat_frame(raw):
-    data = _json_object(raw)
+    # A lone surrogate escape in the model's text reads as U+FFFD (lab-bl5), so the answer
+    # can be shown and saved rather than refused.
+    data = whole_characters(_json_object(raw))
     if "error" in data:
         _check_context_overflow(data["error"])
         raise reply_error()
