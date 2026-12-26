@@ -81,8 +81,11 @@ def test_debugger_sends_framed_packet_and_archive(substitute):
 
 @pytest.mark.parametrize("script,code", [
     (STARTED + FAIL, "debugger_failed"), (STARTED + flood(1024 * 1024 + 1), "debugger_budget"),
-    ("import sys; sys.exit(3)", "debugger_failed"), (ECHO, "debugger_timeout"),
-], ids=["exit", "budget", "exits-before-ready", "never-ready"])
+    # A child that never said it had started has its own code, whatever ended it.
+    ("import sys; sys.exit(3)", "debugger_not_started"), (ECHO, "debugger_not_started"),
+    ("import sys; sys.stdout.buffer.write(b'X'); sys.stdout.buffer.flush(); import time; time.sleep(5)",
+     "debugger_not_started"),
+], ids=["exit", "budget", "exits-before-ready", "never-ready", "writes-something-else-first"])
 def test_debugger_failures(substitute, script, code):
     launched = substitute(script)
     with pytest.raises(LabError) as caught:
@@ -91,14 +94,15 @@ def test_debugger_failures(substitute, script, code):
     assert_reaped(launched)
 
 
-@pytest.mark.parametrize("script,options", [(HANG, {"startup": 0.5}), (STARTED + HANG, {"timeout": 0.5})],
+@pytest.mark.parametrize("script,options,code", [(HANG, {"startup": 0.5}, "debugger_not_started"),
+                                                (STARTED + HANG, {"timeout": 0.5}, "debugger_timeout")],
                          ids=["never-starts", "starts-then-hangs"])
-def test_debugger_deadline(substitute, script, options):
+def test_debugger_deadline(substitute, script, options, code):
     launched = substitute(script)
     start = time.monotonic()
     with pytest.raises(LabError) as caught:
         debugger(**options)
-    assert caught.value.code == "debugger_timeout" and time.monotonic() - start < 3
+    assert caught.value.code == code and time.monotonic() - start < 3
     assert_reaped(launched)
 
 
@@ -120,7 +124,34 @@ def test_debugger_start_failure(monkeypatch):
     refuse(monkeypatch)
     with pytest.raises(LabError) as caught:
         debugger()
-    assert caught.value.code == "debugger_failed"
+    assert caught.value.code == "debugger_not_started"
+
+
+def test_a_debugger_child_that_never_starts_says_so_in_its_own_words():
+    from modellab.inspect.model_debugger_process import STARTUP_SECONDS
+    from modellab.inspect.model_debugger_protocol import failure
+    general, not_started = failure("debugger_failed"), failure("debugger_not_started")
+    assert not_started.message != general.message and not_started.hint != general.hint
+    assert "did not start" in not_started.message and f"{STARTUP_SECONDS} seconds" in not_started.message
+    assert not_started.status == 503
+
+
+def test_a_stop_while_the_debugger_child_starts_is_still_a_stop(substitute):
+    class Stopped(Exception):
+        pass
+
+    checks = []
+
+    def check_stop():
+        checks.append(1)
+        if len(checks) > 1:  # the first check, before the child is started, passes
+            raise Stopped
+
+    launched = substitute(HANG)
+    with pytest.raises(Stopped):
+        debugger(check_stop=check_stop, startup=5.0)
+    assert len(launched) == 1 and len(checks) == 2  # stopped while the started child was not yet ready
+    assert_reaped(launched)
 
 
 # The continuation proof in retention

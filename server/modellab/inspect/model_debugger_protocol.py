@@ -23,14 +23,21 @@ ERRORS = {
     "debugger_nonfinite": ("The isolated update has a non-finite value.", 409),
     "debugger_timeout": ("The isolated update exceeded its time limit.", 503),
     "debugger_failed": ("The isolated update did not return a complete capture.", 503),
+    # The 120 seconds are `model_debugger_process.STARTUP_SECONDS` (a test keeps them equal).
+    "debugger_not_started": ("The process that runs the update did not start: it could not be launched, ended "
+                             "before it was ready, or was not ready within 120 seconds. No update was run.", 503),
 }
+HINT = "Choose a supported full CPU checkpoint and try the capture again."
+# Nothing about the checkpoint is known when the process did not start, so its hint differs.
+HINTS = {"debugger_not_started": "Close other programs, then try the capture again. If it still does not start, "
+                                 "restart the lab."}
 
 
 def failure(code: str) -> LabError:
     if code not in ERRORS:
         code = "debugger_failed"
     message, status = ERRORS[code]
-    return LabError(code, message, "Choose a supported full CPU checkpoint and try the capture again.", status=status)
+    return LabError(code, message, HINTS.get(code, HINT), status=status)
 
 
 def exchange_failure(kind: str) -> LabError:

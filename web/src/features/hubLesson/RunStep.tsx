@@ -175,6 +175,7 @@ function failureTitle(code: string, run: RunResult): string {
     case "hub_run_token_refused": return "The model process refused to start";
     case "hub_run_ended_itself": return "The model process ended itself";
     case "hub_run_crashed": return "The model process ended with an error";
+    case "hub_run_slot_held": return "The model slot was held until the lab restarted";
     default: return "The run could not be completed";
   }
 }
