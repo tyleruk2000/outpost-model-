@@ -110,6 +110,23 @@ def save_run(data_dir, record):
     write_json(data_dir, ("runs", record["id"]), "record.json", record, MAX_RECORD_BYTES)
 
 
+def discard_run(data_dir, run_id):
+    """Remove what a comparison's first save writes: its record, the temporary file that
+    save writes first, then its folder if that leaves it empty; nothing if it is not there.
+    Anything else in the folder is kept, and a link in the folder's place is refused, not
+    followed (``UnsafeFile``). Only for a comparison that never started, whose first save
+    failed (lab-3z9)."""
+    name = _check_id(run_id, "comparison")
+    try:
+        with folder(data_dir, "runs") as runs:
+            with runs.folder(name) as target:
+                target.unlink("record.json")
+                target.unlink(".record.json.tmp")
+            runs.remove_folder_if_empty(name)
+    except FileNotFoundError:
+        return
+
+
 def save_evidence(data_dir, run_id, name, data: bytes):
     with folder(data_dir, "runs", run_id, create=True) as target:
         target.write(name, data, durable=True, strict=True)
