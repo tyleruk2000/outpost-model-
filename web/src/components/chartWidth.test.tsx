@@ -4,6 +4,7 @@
  * with one, it takes the measured width, rounded, and ignores a zero measurement.
  */
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { VocabScatter } from "../features/explore/VocabMap";
 import { Histogram } from "./Histogram";
@@ -71,6 +72,18 @@ describe.each(charts)("$name width", ({ fallback, svg, draw }) => {
     expect(element).toHaveAttribute("width", "352");
     fake.resize(0);
     expect(element).toHaveAttribute("width", "352");
+    fake.resize(300.4);
+    expect(element).toHaveAttribute("width", "300");
+    // One observer for the chart's life, not a new one for each render.
+    expect(fake.observers).toHaveLength(1);
+  });
+
+  it("follows its container under strict mode, which mounts its effects twice", () => {
+    const fake = installResizeObserver();
+    const { container } = render(<StrictMode>{draw()}</StrictMode>);
+    expect(fake.observers.filter((observer) => !observer.disconnected)).toHaveLength(1);
+    fake.resize(333.3);
+    expect(container.querySelector(svg)).toHaveAttribute("width", "333");
   });
 
   it("stops observing when it goes", () => {
