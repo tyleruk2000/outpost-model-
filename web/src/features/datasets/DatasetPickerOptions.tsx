@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { Link } from "react-router";
 import type { DatasetInfo } from "../../api/types";
 import { formatCount } from "../../components/format";
-import { datasetStateLabel } from "./queries";
+import { datasetStateLabel } from "../../api/datasetQueries";
 
 export function ReadyDatasetOption({ item }: { item: DatasetInfo }) {
   return <option value={item.id}>

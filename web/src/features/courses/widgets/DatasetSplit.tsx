@@ -10,7 +10,7 @@ import type { DatasetInfo, RunInfo } from "../../../api/types";
 import { ErrorState, Loading } from "../../../components/StateViews";
 import { api } from "../../../api/client";
 import { formatAnswer } from "../compute";
-import { datasetQuery } from "../../datasets/queries";
+import { datasetQuery } from "../../../api/datasetQueries";
 
 export const runDataset = (run: RunInfo) => String(run.config.dataset_id ?? "");
 const total = (dataset: DatasetInfo) => dataset.train_chars + dataset.val_chars;

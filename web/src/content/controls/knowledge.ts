@@ -805,7 +805,7 @@ export const knowledgeControls = {
     does: "Creates a new public dataset from this edition's lesson notes (kept in Datasets), waits for it to build, then previews the snapshot it would make. If this panel has already imported them, it previews that dataset again instead of importing another.",
     undo: "The imported dataset stays until you delete it in Datasets. The preview itself saves nothing.",
     connectsOut: false,
-    source: "web/src/features/knowledge/changedNote/EditionPanel.tsx preview; web/src/features/datasets/queries.ts createDataset",
+    source: "web/src/features/knowledge/changedNote/EditionPanel.tsx preview; web/src/api/datasetQueries.ts createDataset",
   },
   "knowledge.note.preview_imported": {
     kind: "action",

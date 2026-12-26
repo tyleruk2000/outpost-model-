@@ -9,7 +9,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import type { RunInfo, TokeniserInfo } from "../api/types";
-import { datasetsQuery } from "../features/datasets/queries";
+import { datasetsQuery } from "../api/datasetQueries";
 import { trainedOnName } from "../features/runs/queries";
 import { tokenisersQuery, typeLabel } from "../features/tokenisers/queries";
 

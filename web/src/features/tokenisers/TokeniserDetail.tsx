@@ -15,7 +15,7 @@ import { formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TokeniserDataViewer } from "../datasets/DataViewer";
-import { datasetIsUsable, datasetQuery } from "../datasets/queries";
+import { datasetIsUsable, datasetQuery } from "../../api/datasetQueries";
 import { EncodeBox } from "./EncodeBox";
 import { FittingInputCheck } from "./FittingInputCheck";
 import { MergeReplay } from "./MergeReplay";

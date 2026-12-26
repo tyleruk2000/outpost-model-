@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { formatBytes } from "../../components/format";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
+import { datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
 import { knowledge } from "./api";
 import { ChunkPicture } from "./ChunkPicture";
 import { codePoints, Developer, recordName, rowsInWords, splitTitle, Table, Text, wallDuration } from "./Teaching";

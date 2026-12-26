@@ -7,7 +7,7 @@ import { ExplainPanel } from "../../components/ExplainPanel";
 import { LearningFlow } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
-import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
+import { datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
 import { locationsQuery } from "../storage/locations";
 import { tokenisersQuery, typeLabel } from "../tokenisers/queries";
 import { JobProgress, useJob } from "./JobProgress";

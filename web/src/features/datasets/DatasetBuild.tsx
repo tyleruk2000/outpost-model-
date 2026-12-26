@@ -8,7 +8,7 @@ import { formatCount } from "../../components/format";
 import { ConfirmDeletion, serverDeletion } from "../../components/ConfirmDeletion";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
-import { datasetQuery, datasetsQuery } from "./queries";
+import { datasetQuery, datasetsQuery } from "../../api/datasetQueries";
 
 type Progress = Extract<DatasetWorkEvent, { type: "dataset.progress" }>;
 /** Each stage's unit and what is being done to it (server: `builds.py` `progress_for` and its stages). */

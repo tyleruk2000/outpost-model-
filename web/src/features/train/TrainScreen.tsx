@@ -14,7 +14,7 @@ import { Page } from "../../components/Page";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { UnavailableDatasets } from "../datasets/DatasetPickerOptions";
-import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
+import { datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
 import { tokenisersQuery } from "../tokenisers/queries";
 import { Experiments } from "./Experiments";
 import { MiniLMTrainForm } from "./MiniLMTrainForm";

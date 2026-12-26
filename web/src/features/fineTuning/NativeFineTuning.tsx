@@ -11,7 +11,7 @@ import { Loading, Empty, ErrorState } from '../../components/StateViews';
 import { TableScroll } from '../../components/TableScroll';
 import { runPrivacyWarning } from '../../components/PrivateModelConsent';
 import { accessRequired, sessionGeneration, useAccessRequired } from '../../api/accessSession';
-import { datasetsQuery, datasetIsUsable } from '../datasets/queries';
+import { datasetsQuery, datasetIsUsable } from '../../api/datasetQueries';
 import { observeStep } from '../microscope/modelState';
 import { savedChoices, type SaveChoice } from '../runs/savedComparison';
 import { shortId, trainedOnName } from '../runs/queries';

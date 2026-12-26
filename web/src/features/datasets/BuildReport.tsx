@@ -5,7 +5,7 @@ import { formatBytes, formatCount, formatDate, formatReading } from "../../compo
 import { LearningFlow } from "../../components/LearningFlow";
 import { LineChart } from "../../components/LineChart";
 import { TableScroll } from "../../components/TableScroll";
-import { datasetIsReady } from "./queries";
+import { datasetIsReady } from "../../api/datasetQueries";
 import "./build-report.css";
 
 // The exact samples keep six significant figures (their table says so); every other reading three.

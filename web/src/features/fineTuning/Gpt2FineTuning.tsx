@@ -10,7 +10,7 @@ import { guideHref } from '../../content/guideSlugs';
 import { Loading, Empty, ErrorState } from '../../components/StateViews';
 import { ApiError } from '../../api/client';
 import type { DatasetInfo } from '../../api/types';
-import { datasetsQuery, datasetIsUsable } from '../datasets/queries';
+import { datasetsQuery, datasetIsUsable } from '../../api/datasetQueries';
 import { accessRequired, sessionGeneration, useAccessRequired } from '../../api/accessSession';
 import type { AssetInfo, JobInfo, PreparationInfo, ScanReceipt, SourceInfo } from './gpt2Types';
 import { gpt2Api, waitForPoll } from './gpt2Api';

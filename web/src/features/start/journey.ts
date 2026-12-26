@@ -13,7 +13,7 @@ import { useSyncExternalStore } from "react";
 import { runsQuery } from "../../api/queries";
 import type { DatasetInfo, RunInfo, TokeniserInfo } from "../../api/types";
 import { newest } from "../../components/newest";
-import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
+import { datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
 import { tokenisersQuery } from "../tokenisers/queries";
 
 export type Visit = "run" | "explore" | "chat";

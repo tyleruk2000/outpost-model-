@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { createDataset, datasetIsUsable, datasetQuery, datasetsQuery } from "../../datasets/queries";
+import { createDataset, datasetIsUsable, datasetQuery, datasetsQuery } from "../../../api/datasetQueries";
 import { Explained } from "../../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { catalogueKey, knowledge, knowledgePath } from "../api";

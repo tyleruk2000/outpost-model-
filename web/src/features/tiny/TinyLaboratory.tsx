@@ -8,7 +8,7 @@ import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { visibleText } from "../../components/TokenStrip";
 import { useAccessRequired } from "../../api/accessSession";
-import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
+import { datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
 import { guideForScreen, guideHref } from "../../content/guideSlugs";
 import { tokenisersQuery, typeLabel } from "../tokenisers/queries";
 import { TinyEvidence } from "./TinyEvidence";

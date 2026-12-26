@@ -15,7 +15,7 @@ import { HubSource } from "./HubSource";
 import { RemoteSource } from "./RemoteSource";
 import { UploadSources } from "./UploadSources";
 import { locationsQuery } from "../storage/locations";
-import { defaultSourceQuery } from "./queries";
+import { defaultSourceQuery } from "../../api/datasetQueries";
 
 import { type AddSource, type SourcePickerProps, ColumnField, columnFrom } from "./SourceFields";
 
