@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { SeeElsewhere, ResourceList } from "../../components/SeeElsewhere";
 import { fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
-import { resources, type ResourceTopic } from "./catalogue";
+import { resources, type ResourceTopic } from "../../content/resources";
 import { Resources } from "./Resources";
 
 const firstSeven = ["TensorFlow Playground", "Transformer Explainer", "TensorBloom", "Weights & Biases", "TensorBoard", "trackio", "LLaMA-Factory"];

@@ -1,6 +1,6 @@
 /** Links to other tools. All descriptions are bundled locally. */
 import { useId } from "react";
-import { resources, type ResourceLink, type ResourceTopic } from "../features/resources/catalogue";
+import { resources, type ResourceLink, type ResourceTopic } from "../content/resources";
 import "./SeeElsewhere.css";
 
 export function ResourceList({ entries, compact = false }: { entries: ResourceLink[]; compact?: boolean }) {
