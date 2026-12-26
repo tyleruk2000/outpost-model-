@@ -21,6 +21,7 @@ import math
 import operator
 from functools import cache
 from pathlib import Path
+from typing import Protocol
 
 FIXTURES = Path(__file__).parent / "fixtures"
 MAX_EXPRESSION_CHARS = 200
@@ -34,6 +35,10 @@ VERDICTS = {
     "refused": "The host does not permit this; nothing ran.",
     "tool_error": "The tool ran and reported an error.",
     "needs_approval": "The action has a consequence, so the host stopped before it and waits for a person; nothing has happened yet.",
+    # An MCP server's tools (agents/mcp_tools.py): the call reached the server, which answered or refused.
+    "server_error": "The MCP server ran the tool and said it failed (isError); its words were sent back to the model.",
+    "protocol_error": "The MCP server refused the request itself (a JSON-RPC error or a refusal such as switched off) and gave no tool result.",
+    "bad_reply": "The MCP server's reply could not be read, or was larger than the host reads; nothing of it was sent to the model.",
 }
 
 
@@ -162,3 +167,26 @@ def run_tool(name, arguments) -> dict:
         return outcome("tool_error", error=str(error))
     return outcome("ran", result=result)
 # [/excerpt: agents_host_check]
+
+
+class Backend(Protocol):
+    """Where a run's tools come from: the descriptions sent to the model (Ollama's
+    ``tools`` format) and the host's check-then-run of one request, which returns the
+    outcome dict ``run_tool`` returns (``verdict``, ``result`` or ``error``, ``content``)."""
+
+    def definitions(self) -> list[dict]: ...
+    def run(self, name, arguments) -> dict: ...
+
+
+class GardenTools:
+    """The three garden tools above, unchanged: the runner's default backend. (An MCP
+    server's tools are the other backend, ``agents/mcp_tools.McpTools``.)"""
+
+    def definitions(self) -> list[dict]:
+        return definitions()
+
+    def run(self, name, arguments) -> dict:
+        return run_tool(name, arguments)
+
+
+GARDEN = GardenTools()
