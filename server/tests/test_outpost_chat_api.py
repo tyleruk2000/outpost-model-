@@ -839,3 +839,28 @@ def test_a_warm_up_whose_evidence_cannot_be_saved_ends_failed_and_leaves_the_lab
     assert record["state"] == "failed" and record["error"] is not None and record["results"] == []
     monkeypatch.setattr(replay.store, "save_evidence", real)
     not_busy_and_deletable(lab, set_id)
+
+
+def test_discarding_an_unstarted_comparison_removes_only_what_its_first_save_writes(lab, tmp_path):
+    # Nothing of the person's is deleted unasked: only the record and its temporary file go,
+    # the folder only if that empties it, and a link in the folder's place is not followed.
+    from modellab.downloads.safefs import UnsafeFile
+    from modellab.outpost_chat import store
+    runs = lab.data_dir / "outpost_chat" / "runs"
+    kept_id, linked_id = "a" * 32, "b" * 32
+    (runs / kept_id).mkdir(parents=True)
+    (runs / kept_id / "record.json").write_text("{}")
+    (runs / kept_id / ".record.json.tmp").write_text("{")
+    (runs / kept_id / "evidence.bin").write_bytes(b"someone's evidence")
+    store.discard_run(lab.data_dir, kept_id)
+    assert sorted(p.name for p in (runs / kept_id).iterdir()) == ["evidence.bin"]
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "record.json").write_text("{}")
+    (runs / linked_id).symlink_to(elsewhere, target_is_directory=True)
+    with pytest.raises(UnsafeFile):
+        store.discard_run(lab.data_dir, linked_id)
+    assert (runs / linked_id).is_symlink() and (elsewhere / "record.json").exists()
+    store.discard_run(lab.data_dir, "c" * 32)  # not there: nothing to do
+    with pytest.raises(Exception):
+        store.discard_run(lab.data_dir, "../" + kept_id)
