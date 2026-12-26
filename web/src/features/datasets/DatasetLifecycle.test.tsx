@@ -82,7 +82,11 @@ it("shows background progress for this build and refetches the completed record 
   act(() => eventSources[0]?.emit({ type: "dataset.progress", dataset_id: dataset.id, stage: "decode", label: "corpus.parquet", done: 3, total: 9 }));
   expect(await within(progress).findByRole("progressbar", { name: "Rows decoded" })).toHaveAttribute("aria-valuenow", "3");
   expect(progress).toHaveTextContent("corpus.parquet · 3 of 9 rows decoded");
-  record = { ...dataset, status: "ready" };
+  // A stage this page does not know is named as the server names it, with no verb guessed for it.
+  act(() => eventSources[0]?.emit({ type: "dataset.progress", dataset_id: dataset.id, stage: "sorting", label: "corpus.parquet", done: 4, total: 9 }));
+  expect(await within(progress).findByRole("progressbar", { name: "Sorting" })).toHaveAttribute("aria-valuenow", "4");
+  expect(within(progress).getByText(/4 of 9/)).toHaveTextContent(/^corpus\.parquet · 4 of 9 sorting$/);
+  record ={ ...dataset, status: "ready" };
   act(() => eventSources[0]?.emit({ type: "dataset.ready", dataset_id: dataset.id }));
   expect(await screen.findByRole("link", { name: "Make a tokeniser from it" })).toBeInTheDocument();
   const splits = screen.getByRole("table", { name: "Saved text split" });

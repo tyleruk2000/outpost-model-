@@ -14,7 +14,7 @@ export function ReadyDatasetOption({ item }: { item: DatasetInfo }) {
 export function UnavailableDatasets({ items, hasReady = true }: { items: DatasetInfo[]; hasReady?: boolean }) {
   if (!items.length) return null;
   return <span className="field__help">
-    {hasReady && <>{items.length === 1 ? "1 more dataset" : `${formatCount(items.length)} more datasets`} cannot be used now.</>}
+    {hasReady && <>{items.length === 1 ? "1 more dataset" : `${formatCount(items.length)} more datasets`} cannot be used now. </>}
     {items.map((item, i) => <Fragment key={item.id}>
       {i > 0 && " · "}
       <Link to={`/datasets/${encodeURIComponent(item.id)}`}>{item.name} ({datasetStateLabel(item)})</Link>
