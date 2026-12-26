@@ -15,7 +15,8 @@ export const LIMIT_WORDS: Record<string, string> = {
   program_size: "program length", program_nodes: "parts in the parse tree", program_nesting: "nesting depth", steps: "steps",
   tool_calls: "tool calls", string_size: "string length", list_size: "list size", integer_size: "whole-number size",
   value_nesting: "value nesting", value_size: "value size", values_made: "values made", argument_size: "tool-call arguments",
-  output: "printed output", wall: "wall time", cpu: "CPU time (the operating system’s limit)", memory: "memory (the operating system’s limit)",
+  output: "printed output", wall: "wall time", call_depth: "function calls inside function calls",
+  call_nesting: "nesting of function calls", cpu: "CPU time (the operating system’s limit)", memory: "memory (the operating system’s limit)",
 };
 
 /** What a capped result says, in words, for either shape the record holds. */

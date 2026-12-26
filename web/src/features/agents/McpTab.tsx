@@ -53,6 +53,8 @@ const LIMIT_ROWS: [string, string, (n: number) => string][] = [
   ["values_made", "Items and characters made in all", n => formatCount(n)],
   ["output_chars", "Printed output", n => `${formatCount(n)} characters`],
   ["wall_seconds", "Time, counting its tool calls", n => `${n.toLocaleString("en-GB")} seconds`],
+  ["call_depth", "Calls of the program’s own functions, one inside another", n => `${formatCount(n)} deep`],
+  ["call_nesting", "Nesting of those calls’ bodies, added together", n => `${formatCount(n)} levels`],
 ];
 
 const sourceWords = (source: McpSource) => source === "lab" ? "this lab’s records" : "the practice records";

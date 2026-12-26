@@ -237,7 +237,9 @@ SMALL_MODEL = [
     ("runs = list_runs()\nruns.sort(key=lambda r: r['v'])\nprint(runs[0])", "method sort", "sorted("),
     ("for r in list_runs():\n    print(r['id'], end=', ')", "print with keywords", "f-string"),
     ("try:\n    r = get_run('run-a')\nexcept Exception:\n    r = None", "try", "check values with if"),
-    ("def best(runs):\n    return runs[0]\nprint(best(list_runs()))", "def", "one after another"),
+    # Written by qwen3:0.6b in a recorded run: a function named as the tool it means to call.
+    ("def get_run(run_id):\n    r = get_run(run_id)\n    print(r)", "def get_run", "a built-in or a tool"),
+    ("def main():\n    print(1)\nif __name__ == '__main__':\n    main()", "name __name__", "two underscores"),
     ("class Run:\n    pass", "class", "dicts"),
     ("i = 0\nwhile i < 3:\n    i += 1", "while", "range("),
     ("key = lambda r: r['v']\nprint(sorted(list_runs(), key=key))", "lambda", "key= to sorted"),
