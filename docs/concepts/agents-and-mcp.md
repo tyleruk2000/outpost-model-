@@ -47,7 +47,8 @@ Task `loss-drop` ("By how much did the validation loss of `run-b` fall from its 
 evaluation to its last?", answer 0.4), **Code mode**, qwen3:1.7b, practice records, seed 3,
 window 4096, call budget 6, overflow refuse. Run `a620b87bec4e43b786a4f6cc6bb7938b`,
 26 December 2026 (the third set of runs of that day, below). Counts are counted by the lab,
-tokens reported by Ollama, times measured on this computer.
+tokens reported by Ollama, times measured on this computer while it was very busy with other
+work (below), so they are not comparable with earlier runs' times.
 
 | Stage | What happened in this run |
 |---|---|
@@ -269,7 +270,11 @@ What the saved runs show, read from their steps:
 - **The first programs changed with the rules' sentence.** It is the only part of code mode's
   first request that differs from the second set's, and every first program of that row
   differed from the second set's. Seed 2's now called `main()` and passed. Five runs cannot
-  show whether the sentence makes such a call more likely.
+  show whether the sentence makes such a call more likely. Over all 30 code-mode runs on the
+  practice records, 28 first replies differed from the second set's and 2 were the same
+  (`best-run`, qwen3:1.7b, seeds 1 and 5). A model run with a fixed seed can reply differently
+  when any part of its request changes, whatever the change means, so a different reply shows
+  that the request changed, not what the sentence's words did.
 - **Refusals** were 37 in all: a generator expression 15 times (9 by qwen3:1.7b on
   `best-run`), the name `next` 6, a function named after a tool 7 (`def get_dataset` 4,
   `def get_run` 3), `import` 4, a conditional expression 2, the method `.format()` 2 and text
