@@ -106,6 +106,10 @@ def _sum(values):
     return sum(known) if known else None
 
 
+def _round(value):
+    return round(value, 1) if value is not None else None
+
+
 def summarise(kind: str, options: dict, steps: list[dict]) -> dict:
     """The summary the page shows, from the steps' log lines (``steps``: role, line, extra)."""
     rows = [_row(step["role"], step["line"], **step.get("extra", {})) for step in steps]
@@ -142,7 +146,7 @@ def summarise(kind: str, options: dict, steps: list[dict]) -> dict:
             "admitted": sum(1 for r in rows if r["bucket"] and r["outcome"] != "limited"),
             "limited": counted.get("limited", 0),
             "parallel": {"span_ms": round(max(ends) - min(starts), 1) if reached else None,
-                         "attempt_ms_added": _sum(a["wall_ms"] for r in reached for a in r["attempts"]),
+                         "attempt_ms_added": _round(_sum(a["wall_ms"] for r in reached for a in r["attempts"])),
                          "ollama_working_ns_added": _sum(
                              (a["prompt_eval_duration"] or 0) + (a["eval_duration"] or 0)
                              for r in reached for a in r["attempts"]
