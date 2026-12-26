@@ -371,10 +371,14 @@ it("compare: a case or warm-up ended at the lab's time limit says what happened 
     hint: "Check that Ollama is still answering; the cases were sent without waiting longer." };
   const ended = { ...run, warm_up: true,
     models: run.models.map(m => ({ ...m, warm_up_result: { http_status: 200, total_ms: 180000, load_duration_ms: null, error: warm } })),
-    results: [{ ...run.results[0]!, state: "failed", error: slow, reply: null, outpost_grade: null }, ...run.results.slice(1)] } as Run;
+    results: [{ ...run.results[0]!, state: "failed", error: slow, reply: null, outpost_grade: null },
+      { ...run.results[1]!, state: "failed", error: { code: "ollama_http", message: "Ollama answered HTTP 500.", hint: null }, reply: null, outpost_grade: null },
+      ...run.results.slice(2)] } as Run;
   open({ [oc]: { body: overview }, [`${oc}/sets/set1`]: { body: caseSet }, [`${oc}/runs/run1`]: { body: ended } }, "/recorder?view=compare&set=set1&run=run1");
   const table = await screen.findByRole("table", { name: "Replies by case and model" });
-  expect(within(table).getByRole("alert")).toHaveTextContent(`${slow.message} ${slow.hint}`);
+  const [first, second] = within(table).getAllByRole("alert");
+  expect(first).toHaveTextContent(`${slow.message} ${slow.hint}`);
+  expect(second!.textContent).toBe("Ollama answered HTTP 500."); // no hint: the message alone, nothing after it
   expect(screen.getAllByText(new RegExp(`${warm.message} ${warm.hint}`))).toHaveLength(2);
 });
 
