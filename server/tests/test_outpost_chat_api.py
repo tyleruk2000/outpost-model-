@@ -711,3 +711,131 @@ def test_a_set_name_or_grade_note_holding_a_lone_surrogate_is_refused(chat):
     assert graded.status_code == 422, graded.text
     assert lab.client.put(f"/api/outpost-chat/runs/{run_id}/grades",
                           json={"case_id": "c1", "model": "qwen3:0.6b", "grade": "right", "note": "Fine"}).status_code == 200
+
+
+# lab-3z9: a start whose first save failed (or whose thread could not be made) left the
+# comparison marked running in memory with no thread behind it, so every later comparison
+# was refused as busy and its case set could not be deleted until the lab restarted.
+
+START_UNSAVED = "The lab could not save this comparison, so it did not start."
+
+
+def start_run(lab, set_id, **extra):
+    return lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"], **extra})
+
+
+def not_busy_and_deletable(lab, set_id):
+    """Nothing reads as running, a later comparison starts and finishes, and the case set
+    (with every comparison made from it) can be deleted."""
+    from shared_deletion import delete_item
+    active = lab.client.get("/api/outpost-chat").json()["active"]
+    assert active is None or active["state"] not in ("running", "stopping")
+    later = start_run(lab, set_id)
+    assert later.status_code == 202, later.text
+    assert wait(lab, later.json()["id"])["state"] == "complete"
+    deleted = delete_item(lab.client, "outpost-chat-set", set_id)
+    assert deleted.status_code == 200, deleted.text
+    assert lab.client.get("/api/outpost-chat").json()["runs"] == []
+
+
+@pytest.mark.parametrize("written", [False, True], ids=["nothing-written", "written-then-failed"])
+def test_a_comparison_whose_first_save_fails_does_not_start_and_leaves_the_lab_free(chat, monkeypatch, written):
+    lab, fake = chat
+    from modellab.outpost_chat import replay, store
+    real, calls = store.save_run, []
+
+    def first_fails(data_dir, record):
+        calls.append(record["id"])
+        if len(calls) == 1:
+            if written:
+                real(data_dir, record)
+            raise OSError("disk full")
+        real(data_dir, record)
+    monkeypatch.setattr(replay.store, "save_run", first_fails)
+    set_id = make_set(lab)
+    refused = start_run(lab, set_id)
+    assert refused.status_code == 500, refused.text
+    error = refused.json()["error"]
+    assert error["code"] == "outpost_chat_unsaved" and error["message"] == START_UNSAVED
+    assert error["hint"] == "Check the free space and permissions of the lab's data folder, then start the comparison again."
+    assert fake.chats == []
+    # Nothing half made is kept: no comparison is listed and its folder is gone.
+    assert lab.client.get("/api/outpost-chat").json()["runs"] == []
+    assert not (lab.data_dir / "outpost_chat" / "runs" / calls[0]).exists()
+    not_busy_and_deletable(lab, set_id)
+
+
+def test_a_comparison_whose_first_save_fails_and_cannot_be_removed_reads_as_failed(chat, monkeypatch):
+    # The record was written, then the save failed, and so does every write to it after
+    # that: what was written says running, but this lab reads it as failed, never running.
+    lab, _ = chat
+    from modellab.outpost_chat import replay, store
+    real, calls = store.save_run, []
+
+    def written_then_stuck(data_dir, record):
+        calls.append(record["id"])
+        if len(calls) == 1:
+            real(data_dir, record)
+            raise OSError("disk full")
+        if record["id"] == calls[0]:
+            raise OSError("disk full")
+        real(data_dir, record)
+    monkeypatch.setattr(replay.store, "save_run", written_then_stuck)
+    monkeypatch.setattr(replay.store, "discard_run", lambda data_dir, run_id: (_ for _ in ()).throw(OSError("read-only")))
+    set_id = make_set(lab)
+    refused = start_run(lab, set_id)
+    assert refused.status_code == 500 and refused.json()["error"]["message"] == START_UNSAVED
+    record = lab.client.get(f"/api/outpost-chat/runs/{calls[0]}").json()
+    assert record["state"] == "failed" and record["error"]["code"] == "outpost_chat_unsaved"
+    assert record["error"]["message"] == START_UNSAVED and record["progress"] is None
+    assert [r["state"] for r in lab.client.get("/api/outpost-chat").json()["runs"]] == ["failed"]
+    not_busy_and_deletable(lab, set_id)
+
+
+def test_a_comparison_whose_thread_cannot_be_made_is_saved_as_failed_and_leaves_the_lab_free(chat, monkeypatch):
+    lab, fake = chat
+    from types import SimpleNamespace
+    from modellab.outpost_chat import replay
+
+    class NoThread:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def start(self):
+            raise RuntimeError("can't start new thread")
+    # Only the replay module's view of ``threading``: the test client needs real threads.
+    monkeypatch.setattr(replay, "threading", SimpleNamespace(Thread=NoThread))
+    set_id = make_set(lab)
+    refused = start_run(lab, set_id)
+    monkeypatch.setattr(replay, "threading", threading)
+    assert refused.status_code == 503, refused.text
+    error = refused.json()["error"]
+    assert error == {"code": "outpost_chat_not_started", "message": "The lab could not start this comparison.",
+                     "hint": "Try again. If it happens again, restart the lab."}
+    assert fake.chats == []
+    runs = lab.client.get("/api/outpost-chat").json()["runs"]
+    assert [r["state"] for r in runs] == ["failed"]
+    on_disk = json.loads((lab.data_dir / "outpost_chat" / "runs" / runs[0]["id"] / "record.json").read_bytes())
+    assert on_disk["state"] == "failed" and on_disk["error"] == error
+    shown = lab.client.get(f"/api/outpost-chat/runs/{runs[0]['id']}").json()
+    assert shown["state"] == "failed" and shown["error"] == error
+    not_busy_and_deletable(lab, set_id)
+
+
+def test_a_warm_up_whose_evidence_cannot_be_saved_ends_failed_and_leaves_the_lab_free(chat, monkeypatch):
+    # The same shape in the warm-up: its evidence is saved inside the comparison's thread,
+    # so a failure there ends the comparison as failed rather than leaving it running.
+    lab, _ = chat
+    from modellab.outpost_chat import replay, store
+    real = store.save_evidence
+
+    def no_warm_up(data_dir, run_id, name, data):
+        if name.startswith("warmup-"):
+            raise OSError("disk full")
+        real(data_dir, run_id, name, data)
+    monkeypatch.setattr(replay.store, "save_evidence", no_warm_up)
+    set_id = make_set(lab)
+    record = wait(lab, start_run(lab, set_id, warm_up=True).json()["id"])
+    assert record["state"] == "failed" and record["error"] is not None and record["results"] == []
+    monkeypatch.setattr(replay.store, "save_evidence", real)
+    not_busy_and_deletable(lab, set_id)

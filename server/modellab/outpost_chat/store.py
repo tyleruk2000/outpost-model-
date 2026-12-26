@@ -110,6 +110,16 @@ def save_run(data_dir, record):
     write_json(data_dir, ("runs", record["id"]), "record.json", record, MAX_RECORD_BYTES)
 
 
+def discard_run(data_dir, run_id):
+    """Remove a comparison's folder and all in it; nothing if it is not there. Only for a
+    comparison that never started, whose first save failed (lab-3z9)."""
+    try:
+        with folder(data_dir, "runs") as runs:
+            runs.remove_folder(_check_id(run_id, "comparison"))
+    except FileNotFoundError:
+        return
+
+
 def save_evidence(data_dir, run_id, name, data: bytes):
     with folder(data_dir, "runs", run_id, create=True) as target:
         target.write(name, data, durable=True, strict=True)
