@@ -26,6 +26,16 @@
   overflow-wrap: anywhere;
 }
 
+.settings-command {
+  margin-block: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  background: var(--surface-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .settings-reset-actions {
   display: flex;
   flex-wrap: wrap;

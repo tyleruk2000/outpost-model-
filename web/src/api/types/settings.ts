@@ -4,6 +4,35 @@
 export interface LabSettings {
   archive_dir?: string | null;
   openai_api: boolean;
+  /** Whether the lab's MCP server answers at /mcp (mcp_server/endpoint.py). Off by default. */
+  mcp_server: boolean;
+}
+
+/** One entry of the MCP server's in-memory call log (mcp_server/calls.py). Method, tool and
+ * arguments are what the caller sent, cut short: show them as text only. */
+export interface McpCall {
+  at: string;
+  from: "this computer" | "network" | "agents tab";
+  method: string | null;
+  tool: string | null;
+  arguments: string | null;
+  outcome: "answered" | "refused" | "error" | "switched on" | "switched off";
+  reason: string | null;
+  status: number | null;
+  bytes: number;
+  ms: number;
+}
+
+/** GET /api/mcp-server (mcp_server/calls.py state). */
+export interface McpServerState {
+  enabled: boolean;
+  network: boolean;
+  token_required: boolean;
+  path: "/mcp";
+  kept: number;
+  kept_in_memory: true;
+  since: string;
+  calls: McpCall[];
 }
 
 export interface PrivateModelWarning {

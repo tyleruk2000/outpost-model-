@@ -15,6 +15,8 @@ function openSettings(routes: Routes = {}) {
   const network = fakeFetch({
     "/api/settings": { body: { openai_api: true } },
     "/api/system": { body: { network: false, access_token_required: false } },
+    // The MCP server card (McpServerCard.test.tsx tests it); here it only has to load.
+    "/api/mcp-server": { body: { enabled: false, network: false, token_required: false, path: "/mcp", kept: 100, kept_in_memory: true, since: "2026-12-26T10:00:00+00:00", calls: [] } },
     "/v1/models": { body: { object: "list", data: [model, secondModel].map((id) => ({ id, object: "model", created: 10, owned_by: "model-lab" })) } },
     "/api/source/generate_loop": { body: { name: "generate_loop", file: "model/sampling.py", start_line: 1, code: "yield step" } },
     ...routes,
@@ -26,7 +28,7 @@ function openSettings(routes: Routes = {}) {
 it("reads the saved switch, shows the loopback address with this page's port and explains how to turn it on", async () => {
   const net = openSettings({ "/api/settings": { body: { openai_api: false } } });
   expect(await screen.findByRole("switch", { name: "Chat API" })).not.toBeChecked();
-  expect(screen.getByRole("switch")).toHaveAccessibleDescription(/on this computer.*without a key/i);
+  expect(screen.getByRole("switch", { name: "Chat API" })).toHaveAccessibleDescription(/on this computer.*without a key/i);
   expect(screen.getByText("http://127.0.0.1:9074/v1")).toBeInTheDocument();
   expect(screen.getByText(/turn on the chat api/i)).toBeInTheDocument();
   expect(screen.getByText("Write answers")).not.toBeVisible();
@@ -91,9 +93,10 @@ it("shows settings loading and read failures, and the empty model list after a r
     "/v1/models": () => ({ body: { object: "list", data: [] } }),
   });
   expect(screen.getByText(/loading settings/i)).toBeInTheDocument();
-  expect(await screen.findByText("Cannot read settings.")).toBeInTheDocument();
+  // In the chat API card and in the MCP server card, which also shows a switch.
+  await waitFor(() => expect(screen.getAllByText("Cannot read settings.")).toHaveLength(2));
   ready = true;
-  await user.click(screen.getByRole("button", { name: "Try again" }));
+  await user.click(screen.getAllByRole("button", { name: "Try again" })[0]!);
   expect(await screen.findByText(/no models yet/i)).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /train/i })).toHaveAttribute("href", "/train");
 });
@@ -285,7 +288,7 @@ it("uses the browser session for a remote model list and shows the address a cli
   await screen.findByRole("option", { name: model });
   expect(screen.getByText("http://localhost:9074/v1")).toBeVisible();
   expect(screen.queryByText("http://127.0.0.1:9074/v1")).toBeNull();
-  expect(screen.getByRole("switch")).toHaveAccessibleDescription(/outside loopback needs the access token as a Bearer API key/i);
+  expect(screen.getByRole("switch", { name: "Chat API" })).toHaveAccessibleDescription(/outside loopback needs the access token as a Bearer API key/i);
   expect(net.mock.calls.some(([path]) => path === "/api/settings/chat/models")).toBe(true);
 });
 
@@ -297,7 +300,7 @@ it("explains network access without a token and keeps the guarded browser previe
   });
   await userEvent.click(await screen.findByRole("button", { name: "Send test message" }));
   expect(await screen.findByText("on the roof")).toBeVisible();
-  expect(screen.getByRole("switch")).toHaveAccessibleDescription(/anyone who can reach this address.*without an access token/i);
+  expect(screen.getByRole("switch", { name: "Chat API" })).toHaveAccessibleDescription(/anyone who can reach this address.*without an access token/i);
   expect(screen.getByText("http://localhost:9074/v1")).toBeVisible();
   expect(net.mock.calls.some(([path]) => String(path).startsWith("/v1"))).toBe(false);
 });

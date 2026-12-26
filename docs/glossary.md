@@ -150,6 +150,10 @@ other batches with that seed. See [loss and gradients](concepts/loss-and-gradien
 steadier direction and a slower step. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
+### Bearer token
+
+A secret a program sends with each request, in the header `Authorization: Bearer <token>`, to show it may use a service: whoever holds ("bears") it is let in. In network mode the lab's [access token](#access-token) works this way for `/api`, `/v1` and the MCP server at `/mcp`; the MCP server accepts it only in this header, never as the browser's sign-in cookie (`server/modellab/access.py`). The MCP specification's own authorisation is OAuth 2.1, which hands out such tokens; the lab's fixed token is not that.
+
 ### Bias
 
 A learned additive offset in a calculation such as a neuron: multiply inputs by weights, add those products, then add the bias. This use of the word is different from social bias or biased evaluation data. See [neurons](concepts/neurons.md).
@@ -1044,6 +1048,10 @@ above a threshold the person chooses (`examples/hub_models/clipseg_segment.py`, 
 
 A protocol through which an application (an MCP client) can list the tools a server offers and call them. Tool results can be supplied to a model as input; calling a tool does not train the model. See [the learning path](learning-path.md).
 Source: the Model Context Protocol specification, Tools (<https://modelcontextprotocol.io/specification/2025-06-18/server/tools>, read 18 December 2026): "To discover available tools, clients send a `tools/list` request"; "To invoke a tool, clients send a `tools/call` request". Its introduction (<https://modelcontextprotocol.io/docs/getting-started/intro>, read 6 December 2026 and again on 18 December 2026): "MCP (Model Context Protocol) is an open-source standard for connecting AI applications to external systems." See [what runs this in real work](concepts/what-runs-this-in-real-work.md#6-the-tool-protocol-mcp).
+
+### MCP server
+
+A program that offers tools over [MCP](#mcp-model-context-protocol) for an MCP client to list and call. The lab has one at `/mcp`, off until it is switched on in Settings: four tools that only read the names, settings and recorded losses of runs and the counts of datasets, never their text, file paths or private names. Programs on this computer may call it; in network mode, so may other computers that send the access token as a [bearer token](#bearer-token). The last 100 calls are listed on the Settings page and kept in memory only (`server/modellab/mcp_server/endpoint.py`).
 
 ### Medallion architecture
 

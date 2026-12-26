@@ -12,6 +12,7 @@ import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { requireAccess } from "../../api/accessSession";
 import { guideForSettings, guideHref } from "../../content/guideSlugs";
+import { McpServerCard } from "./McpServerCard";
 import { ResetData } from "./ResetData";
 import "./settings.css";
 
@@ -217,6 +218,7 @@ export function SettingsScreen() {
           <p>The replies are continuations of a script. A model trained to predict the next token can produce text that sounds like an answer even when it has the facts wrong.</p>
         </details>
       </section>}
+      <McpServerCard />
       {network && requiresToken && system.data?.signed_in_with_cookie && <SignOut />}
       <ResetData />
       <ExplainPanel topic="chat_api" />
