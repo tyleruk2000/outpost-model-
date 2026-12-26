@@ -13,7 +13,7 @@ import { passageTitle, SplitChart } from "../embeddings/Passages";
 import { FitSummary } from "../embeddings/FitSummary";
 import { EvidenceText, GradeLabel } from "../embeddings/Grades";
 import { locationsQuery } from "../storage/locations";
-import { useDebounced } from "../tokenisers/useDebounced";
+import { useDebounced } from "../../components/useDebounced";
 import { parseField } from "./form";
 import { ControlHelp, useExplained } from "../../components/ControlHelp";
 import { trainControlId } from "../../content/controls";

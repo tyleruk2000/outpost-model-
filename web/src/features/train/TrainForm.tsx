@@ -20,7 +20,7 @@ import { formatCount } from "../../components/format";
 import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
 import { ErrorState } from "../../components/StateViews";
 import { typeLabel } from "../../api/tokeniserQueries";
-import { useDebounced } from "../tokenisers/useDebounced";
+import { useDebounced } from "../../components/useDebounced";
 import { BreakIt } from "./BreakIt";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { trainControlId } from "../../content/controls";

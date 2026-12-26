@@ -19,7 +19,7 @@ import { WithLimits } from "../../components/WithLimits";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { exactText, visibleText } from "../../components/TokenStrip";
 import type { AblationRequest } from "../../api/types";
-import { useDebounced } from "../tokenisers/useDebounced";
+import { useDebounced } from "../../components/useDebounced";
 import { compareOdds, describeDamage, describeOdds, formatBound, mergeOdds } from "./odds";
 import { Panel, type StageProps } from "./Panel";
 import { oddsQuery } from "./queries";

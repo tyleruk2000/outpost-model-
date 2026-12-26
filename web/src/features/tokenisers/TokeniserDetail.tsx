@@ -23,7 +23,7 @@ import { OtherTokenisers } from "./OtherTokenisers";
 import { originMergesQuery, originVocabQuery, tokeniserQuery, typeLabel } from "../../api/tokeniserQueries";
 import { FALLBACK_TEXT, sampleSentence } from "./sampleText";
 import { StatusWord, TrainingProgress } from "./TokeniserStatus";
-import { useDebounced } from "./useDebounced";
+import { useDebounced } from "../../components/useDebounced";
 import { VocabTable } from "./VocabTable";
 import { TokeniserOrigin } from "./TokeniserOrigin";
 import { buildRuleIndex, inputSpan, type OriginPick, type SourcePage } from "./tokeniserOriginModel";
