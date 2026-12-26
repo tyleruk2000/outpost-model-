@@ -29,7 +29,7 @@ def test_reset_deletes_only_named_local_state_and_can_create_again(lab, tmp_path
     result = reset(lab)
     assert result.status_code == 200, result.text
     assert lab.client.get('/api/datasets').json() == []
-    assert lab.client.get('/api/settings').json() == {'openai_api': False}
+    assert lab.client.get('/api/settings').json() == {'openai_api': False, 'mcp_server': False}
     assert outside.read_text() == 'keep original'
     assert (lab.data_dir / 'notes.txt').read_text() == 'keep unknown'
     assert lab.client.post('/api/datasets', json={'name': 'Fresh'}).status_code == 200

@@ -81,6 +81,8 @@ from modellab.model_tree.service import ModelTreeService
 from modellab.ngram import routes as ngram_routes
 from modellab.ngram.service import NgramService
 from modellab.openai import routes as openai_routes
+from modellab.mcp_server import calls as mcp_calls
+from modellab.mcp_server import endpoint as mcp_endpoint
 from modellab import limits_routes
 from modellab.snippets import routes as snippets_routes
 from modellab.source import excerpts
@@ -561,6 +563,9 @@ def _include_routers(app: FastAPI, web_dist: Path) -> None:
         outpost_chat_routes.router,
         agents_routes.router,
         coding_runner_router,
+        mcp_calls.router,
+        # The MCP server for other programs; it matches only while switched on.
+        mcp_endpoint.router,
         # The OpenAI-compatible API, before the web app, so no /v1 path is ever given its page.
         openai_routes.router,
     ):

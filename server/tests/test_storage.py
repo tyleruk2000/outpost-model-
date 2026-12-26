@@ -55,7 +55,7 @@ def test_settings_keeps_internal_identity_and_recognises_a_disconnected_archive(
     disk.mkdir()
     response = client.put("/api/settings", json={"archive_dir": str(disk), "openai_api": True})
     assert response.status_code == 200
-    assert response.json() == {"openai_api": True, "archive_dir": str(disk)}
+    assert response.json() == {"openai_api": True, "mcp_server": False, "archive_dir": str(disk)}
     marker = disk / ".modellab-archive.json"
     marker_data = json.loads(marker.read_text())
     saved = json.loads((lab.data_dir / "settings.json").read_text())
@@ -76,7 +76,7 @@ def test_settings_keeps_internal_identity_and_recognises_a_disconnected_archive(
         assert (marker.read_text() if marker.exists() else None) == contents
     assert client.put("/api/settings", json={"archive_dir": None}).status_code == 200
     assert client.get("/api/storage").json()["archive"] is None
-    assert client.get("/api/settings").json() == {"openai_api": False}
+    assert client.get("/api/settings").json() == {"openai_api": False, "mcp_server": False}
 
 
 def test_archive_folder_must_exist_and_be_separate_from_the_data_folder(lab, tmp_path):
@@ -89,7 +89,7 @@ def test_archive_folder_must_exist_and_be_separate_from_the_data_folder(lab, tmp
         assert response.status_code == 400, response.text
         assert response.json()["error"]["code"] == "bad_archive_dir"
         assert not (path / ".modellab-archive.json").exists()
-    assert lab.client.get("/api/settings").json() == {"openai_api": False}
+    assert lab.client.get("/api/settings").json() == {"openai_api": False, "mcp_server": False}
     assert not (tmp_path / "missing").exists()
 
 

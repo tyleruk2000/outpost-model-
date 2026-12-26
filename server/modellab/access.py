@@ -187,8 +187,10 @@ class AccessMiddleware:
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
+        # `/mcp` too (the lab's MCP server, `modellab.mcp_server.endpoint`): with the token
+        # as a bearer only, since the cookie below is read for `/api` paths alone.
         if (scope["type"] in ("http", "websocket")
-                and (path in {"/api", "/v1"} or path.startswith(("/api/", "/v1/")))):
+                and (path in {"/api", "/v1", "/mcp"} or path.startswith(("/api/", "/v1/")))):
             peer = (scope.get("client") or ("unknown",))[0]
             if not self.authenticated(scope, peer, path):
                 await asyncio.sleep(self.access.delay(peer))

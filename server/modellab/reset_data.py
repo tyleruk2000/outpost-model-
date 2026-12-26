@@ -65,7 +65,7 @@ COLLECTIONS = {
     "hub-lesson": "Use a model from the Hub: the latest run's picture, phrases and results",
     "downloads": "Downloads, partial files, history and download settings",
     "fleet": "Machines added to this lab with their keys, copies of results fetched from them, and records of runs other control labs sent here",
-    "settings.json": "Lab settings, including storage location connections, the archive connection and chat API switch",
+    "settings.json": "Lab settings, including storage location connections, the archive connection, the chat API switch and the MCP server switch",
 }
 # Some workers remove their task-register entry before their last write. Keep this
 # list alongside the actual thread names whenever adding a new background writer.

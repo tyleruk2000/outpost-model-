@@ -231,14 +231,15 @@ def test_remote_protection_covers_the_registered_route_table(network, monkeypatc
             if route.path == "/{path:path}":
                 continue
             full = prefix + route.path
-            assert full.startswith(("/api", "/v1"))
+            # The MCP server is the one route outside /api and /v1 (lab-lsz.7).
+            assert full.startswith(("/api", "/v1")) or full == "/mcp"
             path = re.sub(r"{[^}]+}", "sample", full)
             for method in route.methods:
                 result = api.request(method, path)
                 assert result.status_code == 401, (full, method)
             paths.add(full)
         assert {"/api/events", "/api/storage/locations", "/api/settings/reset", "/v1/chat/completions",
-                "/api/hub-lesson/check"} <= paths
+                "/api/hub-lesson/check", "/mcp", "/api/mcp-server"} <= paths
         assert ("/api/fleet/peer/v1/status" in paths) == (fleet == "1")
         # An initial burst of anonymous page requests never spends the sign-in budget.
         signed = api.post("/api/access", json={"token": (data / "access-token").read_text().strip()})
