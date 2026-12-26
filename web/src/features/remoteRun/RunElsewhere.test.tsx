@@ -118,6 +118,16 @@ it("says when the rules record is due for a fresh check, and lists what was not 
   expect(screen.getByText("The tensor names and the number type Cloudflare expects inside adapter_model.safetensors.")).toBeVisible();
 });
 
+it("names the saved copy of each page the quotations were checked against, without the page itself", async () => {
+  const user = userEvent.setup();
+  mount();
+  await user.click(await screen.findByText(`The saved pages (${Object.keys(reply.rules.pages).length})`));
+  const loras = reply.rules.pages.loras!;
+  const item = screen.getByText(loras.saved_copy.sha256).closest("li")!;
+  expect(item).toHaveTextContent(`Using LoRA adapters, ${loras.address}: saved as ${loras.saved_copy.file}, 11,211 bytes, SHA-256 ${loras.saved_copy.sha256}`);
+  expect(screen.getByText(/The saved pages are not in the repository/)).toBeVisible();
+});
+
 it("shows no band while the record is not yet due", async () => {
   mount();
   await screen.findByText("Nothing this lab trains today can run on Workers AI.");

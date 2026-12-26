@@ -9,6 +9,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
+import { formatCount } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
@@ -199,6 +200,16 @@ function Record({ rules }: { rules: Rules }) {
         <h3 className="run-elsewhere__topic">{topic.charAt(0).toUpperCase() + topic.slice(1)}</h3>
         <ul className="run-elsewhere__quotes">{rules.facts.filter(fact => fact.topic === topic).map(fact => factSource(rules, fact.id))}</ul>
       </div>)}
+    </details>
+    <details>
+      <summary>The saved pages ({Object.keys(rules.pages).length})</summary>
+      <p>{rules.saved_copies}</p>
+      <ul className="run-elsewhere__copies">
+        {Object.entries(rules.pages).map(([key, page]) => <li key={key}>
+          <strong>{page.title}</strong>, <code>{page.address}</code>: saved as <code>{page.saved_copy.file}</code>,
+          {" "}<span className="num">{formatCount(page.saved_copy.bytes)}</span> bytes, SHA-256 <code>{page.saved_copy.sha256}</code>
+        </li>)}
+      </ul>
     </details>
     <details>
       <summary>Not checked ({rules.not_checked.length})</summary>

@@ -5,11 +5,15 @@ was read from and the date (26 December 2026). It was read once by hand; nothing
 lab fetches it again. `load` refuses a record whose values (and accepted bases' names)
 are not written in the quotations they name, so changing a value or a quotation alone is
 refused. Changing both together is not caught here: only rereading the page catches that.
+Each page also names the saved copy its quotations were checked against (file, SHA-256,
+bytes); the copies are kept outside the repository, and one opt-in test
+(`MODELLAB_CLOUDFLARE_EVIDENCE`) checks them where they are.
 """
 from dataclasses import dataclass
 from datetime import date
 import json
 from pathlib import Path
+import re
 
 RULES_PATH = Path(__file__).with_name("workers_ai_rules.json")
 MAX_RULES_BYTES = 256 * 1024
@@ -67,6 +71,12 @@ class Rules:
         return {**self.record, "overdue": today > self.due}
 
 
+# Each page names the saved copy its quotations were checked against (not kept in the
+# repository): a file name in the saved folder (one folder deep at most), SHA-256, length.
+_SAVED_FILE = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)?")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
 def _require(condition, message):
     if not condition:
         raise ValueError(f"The Workers AI rules record is invalid: {message}.")
@@ -103,8 +113,17 @@ def load(path: Path = RULES_PATH) -> Rules:
     _require(due > read, "due date")
     pages = record["pages"]
     _require(isinstance(pages, dict) and pages, "pages")
+    _require(isinstance(record.get("saved_copies"), str) and record["saved_copies"].strip(), "saved copies")
+    copies = set()
     for key, page in pages.items():
         _require(str(page.get("address", "")).startswith("https://developers.cloudflare.com/"), f"page {key}")
+        copy = page.get("saved_copy")
+        _require(isinstance(copy, dict) and set(copy) == {"file", "sha256", "bytes"}
+                 and isinstance(copy["file"], str) and _SAVED_FILE.fullmatch(copy["file"])
+                 and isinstance(copy["sha256"], str) and _SHA256.fullmatch(copy["sha256"])
+                 and _whole(copy["bytes"]), f"page {key} saved copy")
+        _require(copy["file"] not in copies, f"page {key} saved copy named twice")
+        copies.add(copy["file"])
     quotes = {}
     for fact in record["facts"]:
         _require(fact["page"] in pages, f"fact {fact.get('id')} page")

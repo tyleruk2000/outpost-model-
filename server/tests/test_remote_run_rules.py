@@ -5,7 +5,11 @@ tests read only the file. Each value the code uses must be held by the quotation
 names, so a value cannot drift from what was read.
 """
 from datetime import date
+import hashlib
 import json
+import os
+from pathlib import Path
+import re
 import socket
 
 import pytest
@@ -123,3 +127,62 @@ def test_an_accepted_base_edited_by_hand_without_its_quotation_is_refused(tmp_pa
     path.write_text(json.dumps(record), encoding="utf-8")
     with pytest.raises(ValueError, match="mistral|qwen3"):
         rules.load(path)
+
+
+def test_each_page_names_the_saved_copy_its_quotations_were_checked_against():
+    """The saved pages are not in the repository; each one's identity is, so a later reader
+    can tell whether a copy they hold is the one the quotations were checked against."""
+    loaded = rules.load()
+    for key, page in loaded.record["pages"].items():
+        copy = page["saved_copy"]
+        assert set(copy) == {"file", "sha256", "bytes"}, key
+        assert re.fullmatch(r"[0-9a-f]{64}", copy["sha256"]), key
+        assert type(copy["bytes"]) is int and copy["bytes"] > 0, key
+        assert re.fullmatch(r"[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)?", copy["file"]), key
+    names = [page["saved_copy"]["file"] for page in loaded.record["pages"].values()]
+    assert len(names) == len(set(names))
+    assert loaded.record["saved_copies"].strip()
+
+
+@pytest.mark.parametrize("copy", [
+    None, {}, {"file": "a.md", "sha256": "0" * 63, "bytes": 1}, {"file": "a.md", "sha256": "A" * 64, "bytes": 1},
+    {"file": "a.md", "sha256": "0" * 64, "bytes": 0}, {"file": "a.md", "sha256": "0" * 64, "bytes": True},
+    {"file": "../a.md", "sha256": "0" * 64, "bytes": 1}, {"file": "a.md", "sha256": "0" * 64, "bytes": 1, "text": "x"},
+])
+def test_a_page_whose_saved_copy_is_malformed_is_refused(tmp_path, copy):
+    record = json.loads(rules.RULES_PATH.read_text(encoding="utf-8"))
+    if copy is None:
+        del record["pages"]["loras"]["saved_copy"]
+    else:
+        record["pages"]["loras"]["saved_copy"] = copy
+    path = tmp_path / "rules.json"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    with pytest.raises(ValueError, match="saved copy"):
+        rules.load(path)
+
+
+def test_two_pages_naming_the_same_saved_copy_are_refused(tmp_path):
+    record = json.loads(rules.RULES_PATH.read_text(encoding="utf-8"))
+    record["pages"]["rest_api"]["saved_copy"] = dict(record["pages"]["loras"]["saved_copy"])
+    path = tmp_path / "rules.json"
+    path.write_text(json.dumps(record), encoding="utf-8")
+    with pytest.raises(ValueError, match="saved copy"):
+        rules.load(path)
+
+
+EVIDENCE = os.environ.get("MODELLAB_CLOUDFLARE_EVIDENCE")
+
+
+@pytest.mark.skipif(not EVIDENCE, reason="needs the saved Cloudflare pages, which are not in the repository "
+                    "(set MODELLAB_CLOUDFLARE_EVIDENCE to the folder they were saved in)")
+def test_the_saved_copies_still_have_their_recorded_identity_and_hold_every_quotation():
+    folder = Path(EVIDENCE or "")
+    loaded = rules.load()
+    for key, page in loaded.record["pages"].items():
+        raw = (folder / page["saved_copy"]["file"]).read_bytes()
+        assert len(raw) == page["saved_copy"]["bytes"], key
+        assert hashlib.sha256(raw).hexdigest() == page["saved_copy"]["sha256"], key
+        text = raw.decode("utf-8")
+        for fact in loaded.record["facts"]:
+            if fact["page"] == key:
+                assert fact["quote"] in text, fact["id"]

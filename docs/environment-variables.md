@@ -88,6 +88,7 @@ Read only by the test suites and the Playwright browser tests, never by the runn
 | Name | What it does | Read in |
 |---|---|---|
 | `MODELLAB_AUTHORED_GPT2` | A local GPT-2 fixture for the supervised tuning tests (skipped without it). | `examples/standard_tools/tests/test_gpt2_product_admission.py`, `examples/standard_tools/tests/test_gpt2_tuning_probe.py`, `examples/standard_tools/tests/test_gpt2_tuning_supervised.py` |
+| `MODELLAB_CLOUDFLARE_EVIDENCE` | The folder of Cloudflare pages saved on 26 December 2026, which the Workers AI rules record was checked against; its test checks each saved copy's SHA-256 and length and that it holds every quotation (skipped without it). | `server/modellab/remote_run/rules.py` |
 | `MODELLAB_CODING_E2E_LAN_IP` | The address the coding laboratory browser check uses; `127.0.0.1` when unset. | `e2e/coding-laboratory.mjs` |
 | `MODELLAB_CODING_MAIN_E2E` | `1` makes the coding laboratory browser check use a fresh main app. | `e2e/coding-laboratory.mjs` |
 | `MODELLAB_CODING_SCREENSHOTS` | `1` saves the coding laboratory check's screenshots. | `e2e/coding-laboratory.mjs` |

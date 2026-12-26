@@ -25,13 +25,17 @@ export interface SavedAdapter { id: string; steps: number[]; rank: number | null
 export interface SavedSource { id: string; name: string; made_in: string; link: string; error: string | null; adapters: SavedAdapter[] }
 
 export interface Fact { id: string; topic: string; page: string; quote: string }
-export interface RulesPage { address: string; title: string; date_modified: string | null }
+export interface RulesPage {
+  address: string; title: string; date_modified: string | null;
+  /** The saved copy the quotations were checked against; the copy itself is not in the repository. */
+  saved_copy: { file: string; sha256: string; bytes: number };
+}
 export interface AcceptedBase {
   model_id: string; name: string; facts: string[]; lora_input: boolean;
   upstream: string | null; upstream_revision: string | null; model_type: string | null;
 }
 export interface Rules {
-  version: 1; provider: string; read: string; due: string; overdue: boolean; how_read: string;
+  version: 1; provider: string; read: string; due: string; overdue: boolean; how_read: string; saved_copies: string;
   pages: Record<string, RulesPage>; facts: Fact[]; accepted_bases: AcceptedBase[];
   catalogue_survey: { address: string; pages_read: number; rule: string; pages_with_lora_row: string[]; note: string };
   not_checked: { id: string; what: string; why: string }[];

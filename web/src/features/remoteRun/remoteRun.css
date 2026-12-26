@@ -32,7 +32,8 @@
   color: var(--status-warn-ink); background: var(--status-warn-wash);
 }
 
-.run-elsewhere__notes, .run-elsewhere__quotes, .run-elsewhere__saved, .run-elsewhere__bases, .run-elsewhere__unchecked {
+.run-elsewhere__notes, .run-elsewhere__quotes, .run-elsewhere__saved, .run-elsewhere__bases, .run-elsewhere__unchecked,
+.run-elsewhere__copies {
   display: grid; gap: var(--space-2); padding-inline-start: var(--space-5); font-size: var(--text-sm);
 }
 .run-elsewhere__quotes { list-style: none; padding-inline-start: 0; gap: var(--space-3); }
