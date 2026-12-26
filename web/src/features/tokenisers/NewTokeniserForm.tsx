@@ -60,6 +60,9 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
   const asked = datasetId ? unavailable.find((item) => item.id === datasetId) : undefined;
   const askedReason = !asked ? "" : datasetIsReady(asked) ? "its source cannot be reached"
     : asked.status === "building" ? "it is still building" : "its build failed";
+  // A link to a dataset that is not in the list at all (deleted, or a mistyped address).
+  const askedMissing = !!datasetId && datasets.isSuccess && !datasets.data.some((item) => item.id === datasetId);
+  const instead = dataset ? ` ${dataset.name} is chosen instead.` : unavailable.length > (asked ? 1 : 0) ? " No other dataset can be used now either." : "";
 
   const edited = () => {
     if (create.isError) create.reset();
@@ -76,7 +79,8 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
   if (datasets.isPending) datasetField = <Loading label="Loading datasets" />;
   else if (datasets.isError) datasetField = <ErrorState error={datasets.error} retry={() => void datasets.refetch()} />;
   else if (list.length === 0)
-    datasetField = (
+    // The note about the asked-for dataset already says no other can be used.
+    datasetField = asked || (askedMissing && unavailable.length) ? null : (
       <p className="note">
         {unavailable.length ? "No dataset can be used to make a tokeniser now." : <>A tokeniser learns from a dataset, and there is none yet. <Link to="/datasets">Make a dataset first</Link>.</>}
       </p>
@@ -131,7 +135,10 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
           New tokeniser
         </h2>
         {asked && <p className="note" role="status">
-          {asked.name} cannot be used to make a tokeniser now: {askedReason}.{dataset && <> {dataset.name} is chosen instead.</>}
+          {asked.name} cannot be used to make a tokeniser now: {askedReason}.{instead}
+        </p>}
+        {askedMissing && (dataset || unavailable.length > 0) && <p className="note" role="status">
+          The dataset in the link cannot be found.{instead}
         </p>}
         {datasetField}
         <UnavailableDatasets items={unavailable} hasReady={list.length > 0} />

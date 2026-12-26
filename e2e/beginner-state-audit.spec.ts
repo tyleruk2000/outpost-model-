@@ -250,6 +250,8 @@ test("says what a dataset whose linked folder is gone allows, on its page and in
     const form = main.getByRole("region", { name: "New tokeniser" });
     await expect(form.getByRole("status").filter({ hasText: "Shelf stories cannot be used to make a tokeniser now: its source cannot be reached." })).toBeVisible();
     await expect(form).not.toContainText("ready to tokenise yet");
+    // One note: not a second one saying again that no dataset can be used.
+    await expect(form).not.toContainText("No dataset can be used to make a tokeniser now.");
     await expect(form).toContainText("Reconnect the original source drive or folder to use its dataset again.");
     await noPageOverflow(page, 390, "tokeniser form");
     await page.screenshot({ path: info.outputPath("tokeniser-form-source-unavailable-390.png"), animations: "disabled", fullPage: true });

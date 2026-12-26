@@ -256,7 +256,8 @@ describe("Tokenisers list", () => {
     renderAt(`/tokenisers?dataset=${dataset.id}`);
     const form = await screen.findByRole("region", { name: "New tokeniser" });
     expect(await within(form).findByText("Sample cannot be used to make a tokeniser now: its source cannot be reached.")).toBeVisible();
-    expect(within(form).getByText("No dataset can be used to make a tokeniser now.")).toBeVisible();
+    // One note, not a second saying the same thing.
+    expect(within(form).queryByText("No dataset can be used to make a tokeniser now.")).toBeNull();
     expect(form).not.toHaveTextContent(/ready to tokenise yet|not ready/);
     expect(within(form).getByRole("link", { name: "Sample (Source unavailable)" })).toHaveAttribute("href", `/datasets/${dataset.id}`);
     expect(form).toHaveTextContent("Reconnect the original source drive or folder to use its dataset again.");
@@ -272,7 +273,34 @@ describe("Tokenisers list", () => {
     const form = await screen.findByRole("region", { name: "New tokeniser" });
     expect(await within(form).findByText("Sample cannot be used to make a tokeniser now: its source cannot be reached. Notes is chosen instead.")).toBeVisible();
     expect(within(form).getByRole("combobox", { name: "Dataset" })).toHaveValue(other.id);
-    expect(form).toHaveTextContent("1 more dataset cannot be used now.");
+    expect(form).toHaveTextContent("1 more dataset cannot be used now. Sample (Source unavailable)");
+  });
+
+  it("says when no other dataset can be used either", async () => {
+    const offline = { ...dataset, status: "ready" as const, source_availability: { connected: false } };
+    const building = { ...dataset, id: "eeeeeeeeeeee", name: "Notes", status: "building" as const };
+    fakeFetch({ ...excerpts, "/api/tokenisers": { body: [] }, "/api/datasets": { body: [offline, building] } });
+    renderAt(`/tokenisers?dataset=${dataset.id}`);
+    const form = await screen.findByRole("region", { name: "New tokeniser" });
+    expect(await within(form).findByText("Sample cannot be used to make a tokeniser now: its source cannot be reached. No other dataset can be used now either.")).toHaveAttribute("role", "status");
+    expect(within(form).queryByText("No dataset can be used to make a tokeniser now.")).toBeNull();
+    expect(within(form).getByRole("link", { name: "Notes (Building)" })).toBeVisible();
+  });
+
+  it("says when the dataset in the link cannot be found, and which is chosen instead", async () => {
+    fakeFetch({ ...excerpts, "/api/tokenisers": { body: [] }, "/api/datasets": { body: [{ ...dataset, status: "ready" as const }] } });
+    renderAt("/tokenisers?dataset=ffffffffffff");
+    const form = await screen.findByRole("region", { name: "New tokeniser" });
+    expect(await within(form).findByText("The dataset in the link cannot be found. Sample is chosen instead.")).toHaveAttribute("role", "status");
+    expect(within(form).getByRole("combobox", { name: "Dataset" })).toHaveValue(dataset.id);
+  });
+
+  it("says nothing extra when the dataset in the link is the one chosen", async () => {
+    fakeFetch({ ...excerpts, "/api/tokenisers": { body: [] }, "/api/datasets": { body: [{ ...dataset, status: "ready" as const }] } });
+    renderAt(`/tokenisers?dataset=${dataset.id}`);
+    const form = await screen.findByRole("region", { name: "New tokeniser" });
+    expect(await within(form).findByRole("combobox", { name: "Dataset" })).toHaveValue(dataset.id);
+    expect(within(form).queryByText(/cannot be found|cannot be used|chosen instead/)).toBeNull();
   });
 
   it("fits a whole-word vocabulary and lists it as ready", async () => {
