@@ -100,7 +100,8 @@ describe("step 4's commands", () => {
     // Both kinds of case were met, so the test exercised what it claims.
     expect(filled).toBeGreaterThan(50);
     expect(refused).toBeGreaterThan(20);
-  });
+    // Each case starts a shell or two: 0.7 s alone, 8.2 s at a load average of 70 on 12 cores (26 December 2026).
+  }, 60_000);
 
   it("fills real folders with spaces, both quotes' kin and shell punctuation", () => {
     for (const path of ["/Users/Jo Smith/Model lab", "/Users/o'brien/lab (copy)/data", "/tmp/a;b&c|d*e~f#g", "/Users/José/模型/😀", "/-leading/dash"]) {

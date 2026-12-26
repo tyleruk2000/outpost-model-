@@ -2,12 +2,184 @@
 
 The single record of the finishing run of 5, 6 and 7 December 2026 and of the run of
 18 and 19 December 2026 that worked through what it left, and of the run of 20 and 21
-December that followed. It opens with the latest run:
+December that followed, and of the later runs, the newest first. It opens with the latest run:
 the state at its end, the work no second agent has reviewed and the decisions waiting
 for the owner. The earlier run follows in the same order, then its history, one line
 per ticket or item, corrected in place where a fact was wrong. Evidence is the commit
 and, where one exists, a short report next to the work. Earlier hand-over folders are
 history; nothing new is added to them.
+
+## The run of 26 December 2026
+
+**What the owner asked.** Work every open ticket that needs no owner decision, hardware
+or source-locked edit, with builder and reviewer agents in worktrees, merged to main,
+full gates, GitHub watched, then the lab on 8321 redeployed. lab-bl5: use the
+replacement character. lab-zsv: add an overall time limit. lab-26g: propose wording
+only. Skipped by instruction: the epics, lab-cug, lab-hhq.5, lab-mn5, lab-7va, lab-xtv.
+Later the same day the owner asked for six ideas to be filed as tickets (lab-lsz.6,
+lab-lsz.7, lab-4gh.8, lab-4gh.9, lab-4gh.10 and a comment on lab-o2c) and for the first
+two to be built to completion.
+
+**How it was done.** Each item was built by one agent in its own worktree and reviewed
+by a second, which fixed what it found there; the coordinator merged with `--no-ff`.
+Every item below was reviewed unless it says otherwise. Nothing in this run touched a
+source-locked file; `relock.py --check` reported all eight locks unchanged at each gate
+run.
+
+**Tickets finished (one line each; the merge commit is the evidence).**
+
+- lab-1w2 (c5c92e0e): a fleet identity change the store cannot write is kept in memory,
+  and the machine list shows it.
+- lab-9g8 (268e3ef8): test only; the clean-shutdown test no longer measures the machine.
+- lab-bl5 (c30ebd6a): a lone surrogate in a model's reply is read as U+FFFD and no longer
+  leaves an Outpost chat comparison running. The reviewer also fixed the same fault in
+  the recorder's service, which the builder had wrongly called source-locked.
+- lab-016 (875b07fb): the model debugger's child writes a ready byte after its imports;
+  the 20-second limit counts from then, start-up has its own 120 seconds, and the page
+  waits at least 180 seconds.
+- lab-6h8, remainder (f336779c): a dataset whose source cannot be reached says so, in the
+  warning colour. The commit 13b4ef6d of 25 December, which no second agent had read, was
+  reviewed here. Left on the ticket: Coding laboratory running (needs its image), a
+  download's detail and live web or Hub sources (connect out), the chat tuning and two
+  fine-tuning guides (model files).
+- lab-zsv (69df03c9): an overall time limit on Ollama requests: replay 15 minutes,
+  warm-up 3 minutes and 64 KiB, agents 4 minutes; the message and hint are shown. Known
+  gap: the limit is not checked while headers arrive.
+- lab-9kg (23af9c6b): Compare runs labels runs by short id when names are shared; the
+  storage picture keeps the kind.
+- lab-44b (1f9b077c): the fleet specs wait as long as the lab's own deadlines allow; the
+  support-reading spec waits for the scroll to end.
+- lab-b30 and lab-veg (164cc434): a chart's width follows a frame drawn after mount;
+  FunctionPlot uses chart tokens; `web/src/app/tokenLiterals.test.ts` scans for literal
+  sizes and colours.
+- lab-xyv (c47368a2): Outpost chat's context view with a lone surrogate, comparisons left
+  running by an earlier lab are settled as interrupted, and the too-large message.
+- lab-3wf (de94b34b): shared selected states, one confirmation block, named breakpoints,
+  and the last four tables on `.data-table` (commit cec43a2c, which reverts by itself).
+- lab-3z9 (f8f4cfb2), filed by lab-xyv's review: a comparison whose first save or thread
+  fails leaves the lab free and answers in words. The reviewer made the clean-up remove
+  only the two files that start wrote, never a folder's other contents or a link. Left:
+  the page does not refetch its list after a failed start.
+
+**An agent that sleeps (lab-lsz.6), four phases, complete.** Design
+`docs/superpowers/specs/2026-12-26-agent-as-an-actor-design.md`, plan
+`docs/superpowers/plans/2026-12-26-agent-as-an-actor.md`. Phase 1 (aee5dc48): the state
+folder, turn journal and journalled wake. Phase 2 (a99f44e6): each wake a real child
+process, the host, routes and deletion; the review killed the child by pid during each
+model call and found the next wake ends as an uninterrupted one would, with one call
+sent twice. Phase 3 (349ac25b): the tab at `/agents/actor`; the review removed an
+unverified provider figure, gave asleep time one source (`totals.unknown_s` is new) and
+corrected the Stop wording. Phase 4 (c217545a): real runs on the Mac, the evidence
+`web/src/features/agents/actorEvidence.json`, the guide
+`docs/concepts/agents-that-sleep.md`, nine provider quotations confirmed character for
+character against raw saved pages. What the real runs showed: neither `qwen3:1.7b` nor
+`qwen3:0.6b` passed the worked example; crash, stop and restart carried on correctly on
+messages outside it; 18.138 s awake, 391.384 s asleep, processor time 11.0% of wall,
+cold start 196 to 291 ms. The review found the example's message does not ask for the
+board line the check wants; three clearer wordings were tried in a scratch lab (0 of 2,
+0 of 3, 0 of 3 on `qwen3:1.7b`) and none was committed. Whether Ollama stops generating
+after a kill was measured once (it stopped within one reading); the page says one run.
+
+**MCP on both sides (lab-lsz.7), seven phases, complete.** Design
+`docs/superpowers/specs/2026-12-26-mcp-both-sides-design.md`, plan
+`docs/superpowers/plans/2026-12-26-mcp-both-sides.md`. Phase 1 (4641e0fb): the server
+core and four read-only tools behind a field allow-list; the review fixed a leak of a
+private run. Phase 2 (b6b99308): `POST /mcp`, off by default, its checks, call log and
+Settings card; a security review found no way for a web page or another computer to
+call a tool or switch it on. Phase 3 (2b5f3eb2): the lab's own interpreter for a small
+part of Python, run in a child process (security reviewed; `value_size` limit added).
+Phase 4 (208667fe): the in-process client and tool-loop runs. Phase 5 (3265ea5d): code
+mode and the comparison; the review made extraction read the fences small models write,
+grouped rows by every setting but the seed, and labelled each figure with whose count
+it is. Phase 6 (a7f8eca2): the tab at `/agents/mcp`; the review took two unverified
+quotations off the page and made the default one method, one repeat. Phase 7
+(d72bfb96): 60 real runs, the evidence `web/src/features/agents/mcpEvidence.json`, the
+guide `docs/concepts/agents-and-mcp.md`, both quotations confirmed. What the real runs
+showed: 10 of the 12 arms passed 0 of 5 (the others: tool calls on one-dataset 4 of 5
+and code mode on loss-drop 2 of 5, both `qwen3:1.7b`). The review read the saved bytes
+and replayed requests to Ollama: the requests are well formed and the failures are the
+models'; the guide says the table shows almost nothing about the two methods and points
+to the scripted runs for the mechanism. Limits stated on the card and in the guide: any
+program on this computer can switch the server on; a running tool call cannot be
+stopped; refusals are not rate-limited. Not fixed: a crash inside the lab's own handler
+leaves that step "running" in a failed run; `McpRun` repeats about 100 lines of
+`Trajectory.tsx`.
+
+**Found by the full gate run on de94b34b, and fixed (3121717c, reviewed).** Server: 3
+failed, 8,782 passed. (1) Outpost chat could answer "complete" with no results: the
+routes read the record from disk and then laid the ending held in memory over it; a
+record first read as running is now read again once the comparison has ended. A real
+fault, reproduced by holding the disk read. (2) A debugger test waited 10 seconds for a
+real child with PyTorch imported (measured 1.8 to 9.2 s); its wait now follows the
+product's own limits. (3) `test_private_imports`: two actor files used private names;
+fixed in a99f44e6 by making the helpers public. End to end: `chart-width.spec.ts`
+assumed its three-step run has a processor figure; the sampler gives none over less
+than 0.1 s. The spec now serves a marked stand-in, and a finished run with no figure
+says why instead of "No points yet.".
+
+**Gates on the Mac, 26 December, with everything above (d72bfb96), suites one after
+another.** Locks unchanged. Server 2 failed, 9,500 passed, 46 skipped: the two new
+fixture-writing variables were not in `scripts/environment_variables.py`; added, and
+the reference regenerated. Web 1 failed, 3,671 passed: a Hub lesson test that starts a
+shell for each of 300 folder names timed out at 5 seconds at a load average of about 70
+(0.7 s alone, 8.2 s then); it now has 60 seconds, with the measurements beside it.
+Typecheck and build clean. End to end 224 passed, 10 skipped; the saved-file limits spec
+passed; examples 629 passed, 9 skipped. After the two fixes the server suite (9,502
+passed, 46 skipped, 5 min 46 s) and the web suite (3,672 passed) were run again whole
+and passed. The two fixes were made by the coordinator and not read by a second agent.
+
+**What a person sees that changed.** Two new Agents lab tabs and two guides; a Settings
+card for the MCP server; Compare labels; "Source unavailable" wording; plot colours
+(lab-veg); the selected states and confirmation blocks of lab-3wf across Chat tuning,
+the debugger, the recorder, Follow, the learning path, Embeddings, Timeline, Downloads,
+Neurons, Storage and Runs; the four restyled tables; time-limit messages (lab-zsv);
+U+FFFD and "interrupted" comparisons in Outpost chat and its two new start messages;
+the empty processor chart's sentence; a fleet machine's changed identity after a failed
+write.
+
+**Not built, and why.** lab-539: the real confined rerun cannot run (the
+`PASSED_Q8_REPORT` pin no longer matches `worker-comparison.json` and the staged Outpost
+app is missing); `_CONFINE_WRITES` stays False. lab-26g: wording proposed only, below.
+lab-o2c: a protocol version break is the owner's. lab-g3c.11, lab-sf8.13.10.2, lab-sf8.2:
+need the owner's authorisation, reading or design. lab-wxd: needs a temporary change to
+the GitHub workflow. lab-ne4: not started. lab-4gh.8, lab-4gh.9, lab-4gh.10: filed, not
+designed.
+
+**Decisions taken for the owner in this run (each can be reversed).** Actor: a real
+process kill; timers fire only when "Deliver due timers" is pressed; the cap of 16
+counts waiting timers; a failed message is not retried; child start limit 120 s. MCP:
+code mode runs in the lab's own interpreter, not a container; tools return metadata and
+counts only and withhold private dataset names; any `Origin` is refused; the client is
+in process only; only calls to this lab's records go in the server's call log; text to
+the model is capped at 16,000 characters; a program found only inside `<think>` text is
+run, because the reply is searched as Ollama returned it. No prompt was changed to make
+a model pass.
+
+**Decisions waiting for the owner.**
+
+1. lab-26g wording. Recommended: heading "The model slot was held until the lab
+   restarted"; message "The model process ended, but the lab could not confirm that the
+   model slot was free, so it held the slot until it restarted. Nothing is running
+   now."; hint "Clear this run, or run again.".
+2. The actor lesson's worked example: change its message (proposed: "Greenhouse A's
+   tomatoes were just planted. Use remember to keep that. Then use set_timer for 2
+   minutes with a note saying what to do: look up greenhouse A and water-per-plant, work
+   out the litres with calculate, and post them on the noticeboard.") and the calculator
+   tool's example, which uses the practice garden's own numbers and was copied by the
+   model? No wording has passed yet.
+3. Keep the recorded actor runs visible after the person makes an agent?
+4. Widen the interpreter's subset with `def` (5 of 28 refusals; memory must be measured
+   again)? Not `import` (11).
+5. Reword "(at most 50)" in the list tools' descriptions (a model sent `limit` three
+   times); both methods would be run again.
+6. lab-539: move the 2 December pins and record the comparison again?
+7. The GPT-2 product supervisor's 2-second exit grace (locked): measured up to 3.5 s at
+   load 48.
+8. lab-zsv's limits of 15, 3 and 4 minutes; lab-016: should a child that never starts
+   have its own message?
+9. lab-o2c: a new fleet protocol version; lab-wxd: a temporary worker-count matrix on
+   GitHub.
+10. The table restyle (keep, compact, or revert cec43a2c).
 
 ## The run of 22 December 2026
 
