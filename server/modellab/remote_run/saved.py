@@ -40,7 +40,8 @@ def saved_adapters(runs, data_dir, *, qwen, rules: Rules | None = None) -> list[
         for tree in model_tree.list_trees(data_dir):
             rank = tree["rank"]
             if type(rank) is not int:
-                raise TypeError("tree rank")
+                # Left out, as `list_trees` leaves out a damaged tree, so it hides no other tree.
+                continue
             facts = replace(lab_adapters.MODEL_TREE_RECIPE, rank=(rank,))
             found.append(dict(id=tree["id"], steps=[], rank=rank, link="/model-tree",
                               assessment=eligibility.assess(facts, rules)))

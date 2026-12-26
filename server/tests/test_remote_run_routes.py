@@ -89,3 +89,27 @@ def test_the_route_reads_nothing_from_the_network_and_writes_nothing(lab):
     lab.client.get("/api/remote-run/adapters")
     after = sorted(p.relative_to(lab.data_dir) for p in lab.data_dir.rglob("*"))
     assert after == before
+
+
+def _tree(root, tree_id, rank, made_at="2026-12-26T10:00:00Z"):
+    folder = root / "model_tree" / tree_id
+    folder.mkdir(parents=True)
+    (folder / "tree.json").write_text(json.dumps({"id": tree_id, "made_at": made_at, "fine_tune_run": "e" * 12,
+                                                  "private": False, "dataset": "x", "recipe": {"rank": rank}}))
+
+
+def test_a_damaged_tree_is_left_out_as_the_model_tree_list_leaves_it_and_hides_no_other(tmp_path):
+    _tree(tmp_path, "a" * 32, 4)
+    _tree(tmp_path, "b" * 32, "2")
+    _tree(tmp_path, "c" * 32, True)
+    (tmp_path / "model_tree" / ("d" * 32)).mkdir()
+    (tmp_path / "model_tree" / ("d" * 32) / "tree.json").write_text("{not json")
+    found = {source["id"]: source for source in saved.saved_adapters(lambda: [], tmp_path, qwen=lambda: [])}
+    assert found["model_tree"]["error"] is None
+    assert [(item["id"], item["rank"]) for item in found["model_tree"]["adapters"]] == [("a" * 32, 4)]
+
+
+def test_many_saved_adapters_are_all_listed(tmp_path):
+    runs = [_run(f"{index:012x}", "chat_tuning", [0, 12]) for index in range(500)]
+    found = {source["id"]: source for source in saved.saved_adapters(lambda: runs, tmp_path, qwen=lambda: [])}
+    assert len(found["chat_lesson"]["adapters"]) == 500
