@@ -105,7 +105,9 @@ export type ExcerptName =
   | "durable_journal"
   | "durable_call"
   | "durable_effect"
-  | "durable_resume";
+  | "durable_resume"
+  | "actor_turn_effect"
+  | "actor_wake";
 
 /** `POST /api/inspect/trace` body: `inspect/routes.py` `TraceRequest`. */
 export interface TraceRequest {

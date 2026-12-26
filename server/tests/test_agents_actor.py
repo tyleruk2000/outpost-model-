@@ -7,11 +7,14 @@ The child process, the host and the routes are tested in ``test_agents_actor_pro
 import json
 from datetime import UTC, datetime, timedelta
 
+import httpx
 import pytest
 
-from modellab.agents import actor_state, durable, store
+from modellab.agents import actor_state, actor_turn, durable, store
 from modellab.agents.actor_journal import TurnJournal
+from modellab.agents.ollama_tools import AgentOllama
 from modellab.errors import LabError
+from test_agents import FakeOllama, reply
 
 NAME = "greenhouse-keeper"
 MODEL = {"name": "qwen3:1.7b", "digest": "d" * 64}
@@ -224,3 +227,289 @@ def test_a_malformed_journal_entry_is_damage(data, bad):
     entry = durable._sealed({**call_entry(1), **bad})
     (data / "agents" / "runs" / run_id / "journal.json").write_text(json.dumps({"version": 1, "run": run_id, "entries": [entry]}))
     raises("agents_journal_damaged", 409, TurnJournal.load, data, run_id)
+
+
+# ---- the turn and the wake, in process ----
+
+EXAMPLE = json.loads((actor_turn.FIXTURES / "actor_example.json").read_text())
+BOARD_LINE = "Water greenhouse A's 48 tomato plants: 24 litres today."
+
+
+def queue(*replies):
+    """A fake Ollama script that answers each chat with the next authored reply, in order."""
+    waiting = list(replies)
+
+    def script(body):
+        assert waiting, "the fake was sent more chats than the test authored"
+        return waiting.pop(0)
+    return script
+
+
+WAKE_1 = (reply(calls=[("remember", {"key": "greenhouse-a", "text": "tomatoes planted 26 December"}),
+                       ("set_timer", {"minutes": "2", "note": "water the tomatoes in greenhouse A"})]),
+          reply("I will remind you in 2 minutes."))
+WAKE_2 = (reply(calls=[("lookup_note", {"key": "greenhouse-a"}), ("lookup_note", {"key": "water-per-plant"})]),
+          reply(calls=[("calculate", {"expression": "48 * 0.5"})]),
+          reply(calls=[("post_to_board", {"text": BOARD_LINE})]),
+          reply("Posted: 24 litres today."))
+
+
+@pytest.fixture
+def ollama(monkeypatch):
+    monkeypatch.setenv("MODELLAB_OLLAMA_LOCAL_ONLY", "1")
+    fake = FakeOllama()
+    return fake, AgentOllama(transport=httpx.MockTransport(fake))
+
+
+@pytest.fixture
+def crashes(monkeypatch):
+    """In process, a chosen crash point raises ``Crashed`` instead of killing the process."""
+    seen = []
+
+    def crash(point):
+        seen.append(point)
+        raise actor_turn.Crashed(point)
+    monkeypatch.setattr(actor_turn, "crash", crash)
+    return seen
+
+
+def say(data, text, at=T0):
+    return actor_state.post(data, NAME, {"kind": "message", "text": text, "at": at.isoformat()})
+
+
+def wake(data, client, *, crash_at=None, at=T0):
+    return actor_turn.handle_wake(data, NAME, client, crash_at=crash_at, now=lambda: at)
+
+
+def test_the_worked_example_passes_its_check(data, ollama):
+    fake, client = ollama
+    made(data)
+    say(data, EXAMPLE["message"])
+    fake.script = queue(*WAKE_1)
+    first = wake(data, client)
+    assert first["outcome"] == "slept" and first["error"] is None
+    [turn] = first["turns"]
+    assert (turn["message"], turn["state"], turn["attempt"], turn["sent"], turn["replayed"]) == ("000001", "handled", 1, 2, 0)
+    assert actor_state.pending(data, NAME) == []
+    [timer_set] = actor_state.read(data, NAME, "timers.json")
+    assert timer_set["id"] == f"{NAME}/1/t2" and timer_set["due_at"] == (T0 + timedelta(minutes=2)).isoformat(timespec="milliseconds")
+    assert actor_state.due(data, NAME, T0 + timedelta(minutes=1)) == []
+    later = T0 + timedelta(minutes=3)
+    assert actor_state.deliver(data, NAME, later) == ["000002"]
+    fake.script = queue(*WAKE_2)
+    second = wake(data, client, at=later)
+    assert second["outcome"] == "slept" and [t["state"] for t in second["turns"]] == ["handled"]
+    assert actor_state.read(data, NAME, "board.txt") == [f"{BOARD_LINE}  [key {NAME}/2/t4]"]
+    assert len(fake.chats) == 6
+    result = actor_turn.check_example(data, NAME)
+    assert result["passed"], result
+    assert {c["name"] for c in result["checks"]} >= {"board", "memory", "timers"}
+    conversation = actor_state.read(data, NAME, "conversation.json")
+    assert [m["role"] for m in conversation] == ["user", "assistant"] * 2
+    assert conversation[-1]["content"] == "Posted: 24 litres today."
+    # Each turn is a saved agents run, so the trajectory, the context view and deletion work on it.
+    record = store.load_record(data, turn["run_id"])
+    assert (record["kind"], record["pattern"], record["state"], record["ended"]) == ("actor", "actor_turn", "complete", "answer")
+    assert record["actor"]["name"] == NAME and record["actor"]["message"] == "000001" and record["actor"]["turn"] == 1
+    assert len(record["calls"]) == 2 and record["settings"]["seed"] == 1 and record["settings"]["num_ctx"] == 4096
+    request = json.loads(store.load_call(data, turn["run_id"], 1, "request"))
+    assert request["think"] is False and request["options"]["seed"] == 1
+    assert [t["function"]["name"] for t in request["tools"]] == ["lookup_note", "calculate", "remember", "set_timer", "post_to_board"]
+    assert request["messages"][-1] == {"role": "user", "content": EXAMPLE["message"]}
+    measures = second["measures"]
+    assert set(measures) == {"first_request_ms", "first_request_cpu_s", "end_cpu_s", "wall_ms", "maxrss_bytes", "state_bytes_start"}
+    assert all(isinstance(v, (int, float)) and v >= 0 for v in measures.values())
+
+
+def test_the_second_wake_sends_the_memory_and_the_last_six_messages(data, ollama):
+    fake, client = ollama
+    made(data)
+    fake.script = queue(*(reply(f"reply {k}") for k in range(1, 6)))
+    for k in range(1, 5):
+        say(data, f"message {k}")
+    wake(data, client)
+    actor_state.write(data, NAME, "memory.json", {"shed-key": {"text": "under the blue pot", "set_by": None, "at": T0.isoformat()}})
+    say(data, "message 5")
+    wake(data, client)
+    messages = fake.chats[-1]["messages"]
+    assert messages[0]["role"] == "system" and "shed-key: under the blue pot" in messages[0]["content"]
+    assert "2026-12-26" in messages[0]["content"]
+    assert [m["content"] for m in messages[1:]] == ["message 2", "reply 2", "message 3", "reply 3", "message 4", "reply 4",
+                                                    "message 5"]
+
+
+POINTS = ("call:1", "call:2", "effect_key", "effect_done")
+
+
+@pytest.mark.parametrize("point", POINTS)
+def test_each_crash_point_then_a_second_wake_sends_no_finished_call_again(data, ollama, crashes, point):
+    fake, client = ollama
+    made(data)
+    say(data, "How much water does greenhouse A need today? Post it on the board.")
+    fake.script = queue(*WAKE_2)
+    with pytest.raises(actor_turn.Crashed):
+        wake(data, client, crash_at=point)
+    assert crashes == [point]
+    sent_before = {"call:1": 1, "call:2": 2, "effect_key": 3, "effect_done": 3}[point]
+    assert len(fake.chats) == sent_before
+    assert len(actor_state.read(data, NAME, "board.txt")) == (1 if point == "effect_done" else 0)
+    [open_turn] = actor_state.read(data, NAME, "turns.json")
+    assert open_turn["state"] == "open" and [m["id"] for m in actor_state.pending(data, NAME)] == ["000001"]
+    report = wake(data, client, crash_at=point)  # a chosen point applies only to a turn's first attempt
+    [turn] = report["turns"]
+    assert report["outcome"] == "slept" and turn["state"] == "handled" and turn["attempt"] == 2
+    assert len(fake.chats) == 4
+    assert turn["replayed"] == sent_before and turn["sent"] == 4 - sent_before
+    assert actor_state.read(data, NAME, "board.txt") == [f"{BOARD_LINE}  [key {NAME}/1/t4]"]
+    journal = TurnJournal.load(data, turn["run_id"])
+    assert journal.find("t4")["state"] == "done" and journal.find("t4")["key"] == f"{NAME}/1/t4"
+    record = store.load_record(data, turn["run_id"])
+    assert len(record["calls"]) == 4 and [a["n"] for a in record["actor"]["attempts"]] == [1, 2]
+    assert actor_state.pending(data, NAME) == []
+
+
+def test_a_crash_point_applies_to_the_first_board_post_in_a_wake_only(data, ollama, crashes):
+    fake, client = ollama
+    made(data)
+    say(data, "Post it.")
+    say(data, "Post it again.")
+    post = (reply(calls=[("post_to_board", {"text": "First notice."})]), reply("Done."),
+            reply(calls=[("post_to_board", {"text": "Second notice."})]), reply("Done again."))
+    fake.script = queue(*post)
+    with pytest.raises(actor_turn.Crashed):
+        wake(data, client, crash_at="effect_done")
+    report = wake(data, client, crash_at="effect_done")
+    assert [t["state"] for t in report["turns"]] == ["handled", "handled"] and crashes == ["effect_done"]
+    assert actor_state.read(data, NAME, "board.txt") == [f"First notice.  [key {NAME}/1/t1]", f"Second notice.  [key {NAME}/2/t1]"]
+
+
+def test_a_changed_input_refuses_replay(data, ollama, crashes):
+    fake, client = ollama
+    made(data)
+    say(data, "How much water does greenhouse A need today? Post it on the board.")
+    fake.script = queue(*WAKE_2)
+    with pytest.raises(actor_turn.Crashed):
+        wake(data, client, crash_at="call:1")
+    actor_state.write(data, NAME, "memory.json", {"edited-by-hand": {"text": "this changes call 1", "set_by": None, "at": T0.isoformat()}})
+    report = wake(data, client)
+    [turn] = report["turns"]
+    assert turn["state"] == "failed" and turn["ended"] == "journal_changed"
+    assert len(fake.chats) == 1 and actor_state.read(data, NAME, "board.txt") == []
+    assert actor_state.pending(data, NAME) == []
+
+
+def test_a_turn_replays_its_own_memory_writes_without_calling_them_changed(data, ollama, crashes):
+    fake, client = ollama
+    made(data)
+    actor_state.write(data, NAME, "memory.json", {"greenhouse-a": {"text": "empty", "set_by": None, "at": T0.isoformat()}})
+    say(data, EXAMPLE["message"])
+    fake.script = queue(*WAKE_1)
+    with pytest.raises(actor_turn.Crashed):
+        wake(data, client, crash_at="call:2")
+    # Call 2 was journalled, then the crash: memory and the timer were written in attempt 1.
+    assert actor_state.read(data, NAME, "memory.json")["greenhouse-a"]["text"] == "tomatoes planted 26 December"
+    report = wake(data, client)
+    [turn] = report["turns"]
+    assert turn["state"] == "handled" and turn["replayed"] == 2 and turn["sent"] == 0 and len(fake.chats) == 2
+    assert len(actor_state.read(data, NAME, "timers.json")) == 1
+
+
+def test_the_next_wake_reads_only_the_files(data, ollama):
+    fake, client = ollama
+    made(data)
+    say(data, "Hello.")
+    fake.script = queue(reply("Hello to you."), reply("It is under the blue pot."))
+    wake(data, client)
+    memory = actor_state.read(data, NAME, "memory.json")
+    memory["shed-key"] = {"text": "under the blue pot", "set_by": None, "at": T0.isoformat()}
+    (actor_folder(data) / "memory.json").write_text(json.dumps(memory))
+    say(data, "Where is the shed key?")
+    wake(data, client)
+    assert "shed-key: under the blue pot" in fake.chats[-1]["messages"][0]["content"]
+    assert "shed-key" not in fake.chats[0]["messages"][0]["content"]
+
+
+def test_refused_tools_are_recorded(data, ollama):
+    fake, client = ollama
+    made(data)
+    say(data, "Remind me.")
+    fake.script = queue(reply(calls=[("set_timer", {"minutes": 2, "note": "water"}), ("set_timer", {"minutes": "3", "note": "water"}),
+                                     ("lookup_note", {"key": "staff-phone-numbers"}), ("remember", {"key": "Bad Key", "text": "x"}),
+                                     ("post_to_board", {"text": "two\nlines"}), ("read_file", {"name": "rota.txt"})]),
+                        reply("I could not."))
+    report = wake(data, client)
+    [turn] = report["turns"]
+    record = store.load_record(data, turn["run_id"])
+    verdicts = [s["verdict"] for s in record["steps"] if s["kind"] == "tool"]
+    assert verdicts == ["bad_arguments", "bad_arguments", "refused", "bad_arguments", "bad_arguments", "unknown_tool"]
+    assert actor_state.read(data, NAME, "timers.json") == [] and actor_state.read(data, NAME, "memory.json") == {}
+    assert actor_state.read(data, NAME, "board.txt") == []
+    journal = TurnJournal.load(data, turn["run_id"])
+    assert [journal.find(f"t{k}")["verdict"] for k in range(1, 7)] == verdicts
+    assert all(journal.find(f"t{k}")["key"] is None for k in range(1, 7))
+    tool_results = [m for m in fake.chats[1]["messages"] if m["role"] == "tool"]
+    assert len(tool_results) == 6 and all(json.loads(m["content"])["ok"] is False for m in tool_results)
+
+
+def test_a_wake_handles_at_most_four_messages_in_order(data, ollama):
+    fake, client = ollama
+    made(data)
+    ids = [say(data, f"message {k}") for k in range(1, 7)]
+    fake.script = queue(*(reply(f"reply {k}") for k in range(1, 5)))
+    report = wake(data, client)
+    assert [t["message"] for t in report["turns"]] == ids[:4]
+    assert [c["messages"][-1]["content"] for c in fake.chats] == [f"message {k}" for k in range(1, 5)]
+    assert [m["id"] for m in actor_state.pending(data, NAME)] == ids[4:]
+
+
+def test_a_damaged_file_stops_the_wake_before_any_call(data, ollama):
+    fake, client = ollama
+    made(data)
+    say(data, "Hello.")
+    (actor_folder(data) / "memory.json").write_text("not json")
+    report = wake(data, client)
+    assert report["outcome"] == "failed" and report["error"]["code"] == "actor_state_damaged"
+    assert "memory.json" in report["error"]["message"] and report["turns"] == []
+    assert fake.chats == [] and fake.requests == []
+
+
+def test_a_damaged_journal_leaves_the_turn_open_and_stops_the_wake(data, ollama, crashes):
+    fake, client = ollama
+    made(data)
+    say(data, "Post it.")
+    say(data, "And this.")
+    fake.script = queue(*WAKE_2)
+    with pytest.raises(actor_turn.Crashed):
+        wake(data, client, crash_at="call:1")
+    [open_turn] = actor_state.read(data, NAME, "turns.json")
+    (data / "agents" / "runs" / open_turn["run_id"] / "journal.json").write_text("not json")
+    report = wake(data, client)
+    assert report["outcome"] == "failed" and report["error"]["code"] == "agents_journal_damaged"
+    assert [t["state"] for t in actor_state.read(data, NAME, "turns.json")] == ["open"]
+    assert len(fake.chats) == 1 and len(actor_state.pending(data, NAME)) == 2
+
+
+def test_a_wake_writes_only_the_files_a_wake_owns(data, ollama, monkeypatch):
+    fake, client = ollama
+    made(data)
+    say(data, EXAMPLE["message"])
+    written = []
+    real = actor_state.write
+    monkeypatch.setattr(actor_state, "write", lambda d, n, file, value: (written.append(file), real(d, n, file, value))[1])
+    fake.script = queue(*WAKE_1)
+    wake(data, client)
+    assert written and set(written) <= set(actor_state.WAKE_FILES)
+
+
+def test_ollama_not_answering_leaves_the_message_waiting(data, ollama):
+    fake, client = ollama
+    made(data)
+    say(data, "Hello.")
+    fake.running = False
+    report = wake(data, client)
+    assert report["outcome"] == "failed" and report["error"]["code"] == "ollama_connection"
+    assert [t["state"] for t in actor_state.read(data, NAME, "turns.json")] == ["open"]
+    fake.running = True
+    fake.script = queue(reply("Hello to you."))
+    report = wake(data, client)
+    assert [(t["state"], t["attempt"]) for t in report["turns"]] == [("handled", 2)]
