@@ -24,7 +24,10 @@ const phaseLabels: Record<WorkingPhase, string> = {
 };
 const recordLifetime = 15 * 60 * 1000;
 const pollDelay = 350;
-const statusBudget = 150;
+// Reads for at least 180 seconds: longer than the server's own limits, 45 seconds for the
+// capture plus up to 120 for its child's start (model_debugger_jobs.py and
+// model_debugger_process.py, lab-016), so the server's answer is the one shown.
+const statusBudget = Math.ceil(180_000 / pollDelay);
 const stale = new Set(["checkpoint_changed", "checkpoint_not_found", "checkpoint_revision_unavailable", "debugger_reply_mismatch"]);
 
 type PanelState = { kind: "idle" | "cancelled" | "expired" }
