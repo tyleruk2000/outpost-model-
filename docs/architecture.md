@@ -136,7 +136,7 @@ for locally placed files.
 
 ```
 data/
-├── settings.json          chat API setting, location registrations and benchmarks, archive identity
+├── settings.json          chat API and MCP server switches, location registrations and benchmarks, archive identity
 ├── access-token           owner-only token when network mode is enabled
 ├── fleet-key              owner-only fleet key, made at the first start with MODELLAB_FLEET_PEER=1
 ├── fleet-machine-id       this lab's fleet identity (a machine's, or a control lab's at its first add)
@@ -500,6 +500,7 @@ happened, the hint what to do.
 | Storage | `GET /api/storage`, `GET` or `POST /api/storage/locations`. Post to a location's `/benchmark`; runs have `/archive` and `/restore` POST actions. `/api/storage` returns the stored items and `rest`: one row per other top-level entry of the data folder (embedding corpora, saved n-gram models, model trees, notes, downloads, settings and the files of the item folders the items do not count), measured without following a link, so the two add up to the data folder once; "Where the space goes" draws both. |
 | Deleting saved records | `GET /api/deletions/{kind}` lists a kind's saved records with sizes measured now; `GET /api/deletions/{kind}/{id}` previews one deletion (each file or folder inside the data folder, its files and bytes, what still uses it, work running on it, and a `token`); `POST /api/deletions/{kind}/{id}` with `{token}` deletes exactly that listing. See "One way to delete" below. Kinds: `practice-attempt`, `thinking-run`, `upload`, `embedding-corpus`, `minilm-file`, `model-tree`, `agent-run`, `notes-snapshot`, `ngram-model`, `tokeniser`, `dataset`, `run`, `run-snapshots`, `recorder-session`. |
 | OpenAI-compatible chat | `GET /v1/models`, `GET /v1/models/{model}`, `POST /v1/chat/completions` after the setting is enabled. |
+| MCP server | `POST /mcp` (read-only tools over runs and datasets, `mcp_server/endpoint.py`) only while the `mcp_server` setting is on; off, `/mcp` is answered as a path the lab does not have. On, it takes only POST with JSON from this computer, or in network mode from another computer with the access token as a bearer token, and refuses any `Origin`, a `Sec-Fetch-Site` other than `none`, forwarding headers and repeated security headers. `GET /api/mcp-server` gives the switch, who may call and the last 100 calls, kept in memory only. |
 | Code and examples | `GET /api/source`, `GET /api/source/{name}`, `GET /api/snippets`, `POST /api/snippets/{name}`. |
 | Outpost chat | `GET /api/outpost-chat`, `GET /api/outpost-chat/models`, `GET /api/outpost-chat/outpost-questions`, `GET /api/outpost-chat/context/{sid}/{eid}`, `POST /api/outpost-chat/sets`, `GET /api/outpost-chat/sets/{id}`, `POST /api/outpost-chat/sets/{id}/runs`, `GET /api/outpost-chat/runs/{id}`, `POST /runs/{id}/stop`, `PUT /runs/{id}/grades`, `GET /runs/{id}/evidence/{index}/{request,response}`, `GET /runs/{id}/warm-up/{n}/{request,response}`; deletion through `/api/deletions/outpost-chat-{set,comparison}`. |
 

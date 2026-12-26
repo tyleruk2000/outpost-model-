@@ -464,7 +464,12 @@ def test_tool_calls_run_off_the_event_loop_and_at_most_four_at_once(on, lab, mon
             results.append(status)
 
         tasks = [asyncio.create_task(one()) for _ in range(6)]
-        await asyncio.sleep(1.0)
+        # Until four are held in the tool call and the other two have been answered (busy),
+        # however slow the machine; then let the four finish.
+        for _ in range(400):
+            if running[0] == endpoint.CONCURRENT and len(results) == 2:
+                break
+            await asyncio.sleep(0.05)
         gate.set()
         await asyncio.gather(*tasks)
         return results
