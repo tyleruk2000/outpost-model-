@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 import { ApiError } from "../../../api/client";
 import type { GenStep, Token } from "../../../api/types";
 import type { Option, Reveal } from "../../../content/courses/types";
-import { generate } from "../../explore/queries";
+import { generate } from "../../explore/index.generate";
 import { allTokens, contextLength, encode, savedStep, TOKENISER_TYPES, type CourseLab } from "../labData";
 import { savedAt } from "../widgets/Odds";
 

@@ -6,7 +6,7 @@ import { TokenStrip } from "../../components/TokenStrip";
 import { VisualReading } from "../../components/VisualReading";
 import { formatValue } from "../../components/chart";
 import { formatCount, formatProbability, windowStart } from "../../components/format";
-import { pieceName } from "../learning/TrainingExample";
+import { pieceName } from "../learning/index.trainingExample";
 import { CaptureStageData, TargetReadout } from "../microscope/index.stepEvidence";
 import { piecesForStrip } from "../microscope/index.prompt";
 import type { TargetRow } from "../microscope";

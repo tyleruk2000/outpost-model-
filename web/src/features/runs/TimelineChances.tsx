@@ -17,7 +17,7 @@ import { formatCount, formatProbability } from "../../components/format";
 import { LineChart } from "../../components/LineChart";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
-import { pieceName } from "../learning/TrainingExample";
+import { pieceName } from "../learning/index.trainingExample";
 import { runPath } from "../../api/runQueries";
 import { framesInOrder, listSteps, type TimelineSource, type TimelineText, useTimeline } from "./timelineHelpers";
 

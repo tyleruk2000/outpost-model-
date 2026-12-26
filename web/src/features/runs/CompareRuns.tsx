@@ -9,7 +9,7 @@
  * two runs.
  */
 
-import { isEncoderRun } from "../embeddings/minilmApi";
+import { isEncoderRun } from "../embeddings/index.minilm";
 import { ComparePhases } from "./WhereTimeGoes";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";

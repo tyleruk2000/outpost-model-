@@ -10,7 +10,7 @@ import {
   authoriseChatHandoff, chatReturnPath, exploreChatPath, readChatHandoffKey, revokeChatHandoff, useChatHandoff, type ChatHandoff,
 } from "../chat/chatHandoff";
 import { MissingChatHandoff, PortableReplyExport, matchesRecordedChatConsent, RecordedChatConsent, RecordedChatEvidence } from "../chat";
-import { savedSteps } from "../explore/state";
+import { savedSteps } from "../explore/index.state";
 import { archiveOffline } from "../../components/ArchiveNotice";
 import type { SavedSource } from "./embeddings/embeddingsApi";
 import { microscopeSearch, readMicroscopeRoute } from "./paths";

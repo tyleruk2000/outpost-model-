@@ -19,7 +19,7 @@
  */
 
 import { Explained } from "../../components/ControlHelp";
-import { isEncoderRun } from "../embeddings/minilmApi";
+import { isEncoderRun } from "../embeddings/index.minilm";
 import { ArchiveNotice } from "../../components/ArchiveNotice";
 import { type QueryKey, useQuery } from "@tanstack/react-query";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState } from "react";

@@ -7,11 +7,11 @@ import { charCount, formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TokenStrip, type TokenMark } from "../../components/TokenStrip";
 import { originEncodeQuery, type RevisionEncoded } from "../../api/tokeniserQueries";
-import { HighlightedText } from "../tokenisers";
 import {
-  displayPiece, documentLabel, pieceIsPartial,
+  HighlightedText,
   type EncodedOriginPick, type InputSpan, type RuleIndex, type SourceExcerpt, type SourcePage, type SourceSplit,
-} from "../tokenisers/tokeniserOriginModel";
+} from "../tokenisers";
+import { displayPiece, documentLabel, pieceIsPartial } from "../tokenisers/index.origin";
 import { AllSavedText } from "./AllSavedText";
 import { DatasetSplitHelp, splitMeaning } from "./DatasetTeaching";
 import "./DataViewer.css";

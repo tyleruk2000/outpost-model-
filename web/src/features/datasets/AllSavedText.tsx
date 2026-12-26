@@ -4,7 +4,7 @@ import { api } from "../../api/client";
 import type { DatasetInfo } from "../../api/types";
 import { charCount, formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
-import type { SourcePage, SourceSplit } from "../tokenisers/tokeniserOriginModel";
+import type { SourcePage, SourceSplit } from "../tokenisers";
 import { DatasetSplitHelp, splitMeaning } from "./DatasetTeaching";
 
 const MAX_CHARACTERS = 100_000;

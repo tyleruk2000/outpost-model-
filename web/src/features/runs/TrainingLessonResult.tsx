@@ -1,5 +1,5 @@
 import { useIsMutating, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
-import { readLessonPhrase } from "../train/lessonPhrase";
+import { readLessonPhrase } from "../train/index.lessonPhrase";
 import { type FormEvent, useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, ApiError } from "../../api/client";

@@ -3,7 +3,7 @@ import { Explained } from "../../../components/ControlHelp";
 import { formatCount, formatProbability } from "../../../components/format";
 import { TableScroll } from "../../../components/TableScroll";
 import { exactText, visibleText } from "../../../components/TokenStrip";
-import { byteHex, pieceCaption } from "../../tokenisers/tokeniserOriginModel";
+import { byteHex, pieceCaption } from "../../tokenisers/index.origin";
 import type { FrequencyResult } from "./tokenFrequencyApi";
 
 const PAGE_SIZE = 20;

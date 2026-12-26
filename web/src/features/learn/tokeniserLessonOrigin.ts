@@ -1,5 +1,5 @@
 import type { Merge } from "../../api/types";
-import { BYTE_COUNT } from "../tokenisers/bpe";
+import { BYTE_COUNT } from "../tokenisers/index.bpe";
 import type { PairCount, SourceOccurrence, TokeniserLessonResult, TrainingRound } from "./tokeniserLessonApi";
 
 export interface ByteSpan { start: number; end: number }

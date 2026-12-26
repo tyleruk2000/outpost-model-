@@ -7,7 +7,7 @@ import { formatCount } from "../../components/format";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { accessRequired, sessionGeneration, useAccessRequired } from "../../api/accessSession";
-import { isEncoderRun } from "../embeddings/minilmApi";
+import { isEncoderRun } from "../embeddings/index.minilm";
 import { evaluateEncoderPath, inspectEncoderPath } from "../embeddings";
 import { observeStep, type SavedObservation } from "../microscope/index.modelState";
 import { microscopeSearch } from "../microscope/index.paths";

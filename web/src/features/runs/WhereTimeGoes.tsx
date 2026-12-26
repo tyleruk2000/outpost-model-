@@ -1,4 +1,4 @@
-import { isEncoderRun } from "../embeddings/minilmApi";
+import { isEncoderRun } from "../embeddings/index.minilm";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import type { RunInfo, RunPhaseRow, TrainingPhase } from "../../api/types";

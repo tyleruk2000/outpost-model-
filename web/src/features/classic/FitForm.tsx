@@ -5,7 +5,7 @@ import { readOnlyRunsQuery } from "../../api/queries";
 import type { RunInfo } from "../../api/types";
 import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { savedSteps } from "../explore/state";
+import { savedSteps } from "../explore/index.state";
 import { modelQuery, type Evidence, type Model } from "../ngram";
 import { useClassicJob, type FitResult, type Limits } from "./api";
 import { JobStatus } from "./JobStatus";

@@ -1,7 +1,7 @@
 import { systemQuery } from "../../api/queries";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { SavedSourceProtection, uniqueProtectionSources, type ProtectionSource } from "./SavedSourceProtection";
-import { isEncoderRun } from "../embeddings/minilmApi";
+import { isEncoderRun } from "../embeddings/index.minilm";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatCount } from "../../components/format";
 import { lazy, Suspense, useCallback, useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type RefObject } from "react";
@@ -17,7 +17,7 @@ import { authoriseChatHandoff, promptFromChat, revokeChatHandoff, type ChatHando
 import { matchesRecordedChatConsent } from "../chat";
 import { accessRequired, sessionGeneration, useAccessRequired } from "../../api/accessSession";
 import { inspectEncoderPath } from "../embeddings";
-import { chooseRun, savedSteps } from "../explore/state";
+import { chooseRun, savedSteps } from "../explore/index.state";
 import { RUN_STATUS_LABELS, shortId } from "../../api/runQueries";
 import { archiveOffline } from "../../components/ArchiveNotice";
 import type { SavedSource as EmbeddingSource } from "./embeddings/embeddingsApi";

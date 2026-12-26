@@ -16,7 +16,7 @@ import { formatLimit } from "../../components/limits";
 import { WithLimits } from "../../components/WithLimits";
 import { datasetQuery } from "../../api/datasetQueries";
 import { CheckpointPicker } from "../explore";
-import { writeParams } from "../explore/state";
+import { writeParams } from "../explore/index.state";
 import { ReplyWalkthrough } from "./ReplyWalkthrough";
 import { RetrievalNextStep } from "./RetrievalNextStep";
 import { clearChatHandoff, type ChatDestination } from "./chatHandoff";

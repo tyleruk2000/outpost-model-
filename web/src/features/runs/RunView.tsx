@@ -27,8 +27,8 @@ import { tokeniserQuery } from "../../api/tokeniserQueries";
 import { kindsQuery } from "../../api/trainQueries";
 import { LineChart } from "../../components/LineChart";
 import { microscopeSearch, readMicroscopeRoute, readSavedModelFormat } from "../microscope/index.paths";
-import { inputEvidence } from "../embeddings/scratchApi";
-import { isEncoderRun, miniLMInput } from "../embeddings/minilmApi";
+import { inputEvidence } from "../embeddings/index.scratch";
+import { isEncoderRun, miniLMInput } from "../embeddings/index.minilm";
 import { MiniLMPreparation, prepareEvidencePath, FitSummary } from "../embeddings";
 import { CheckpointList } from "./CheckpointList";
 import { DeleteRun } from "./DeleteRun";
@@ -44,7 +44,7 @@ import { RunHeader } from "./RunHeader";
 import { timelinePath } from "./Timeline";
 import { TrainingLessonResult } from "./TrainingLessonResult";
 import { isTrainingLesson } from "./trainingLessonModel";
-import { savedSteps } from "../explore/state";
+import { savedSteps } from "../explore/index.state";
 import { SendRun } from "../fleet/SendRun";
 
 /** The teaching topics of the run view, in the order of the sections they explain. */

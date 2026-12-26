@@ -17,7 +17,7 @@
  */
 
 import { Explained } from "../../components/ControlHelp";
-import { isEncoderRun } from "../embeddings/minilmApi";
+import { isEncoderRun } from "../embeddings/index.minilm";
 import { ArchiveNotice, archiveOffline } from "../../components/ArchiveNotice";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useCallback, useId, useMemo, useState } from "react";
@@ -32,8 +32,8 @@ import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { datasetQuery } from "../../api/datasetQueries";
 import { evaluateEncoderPath } from "../embeddings";
-import { defaultPrompt } from "../explore/state";
-import { trainFieldId, twentySnapshots } from "../train/form";
+import { defaultPrompt } from "../explore/index.state";
+import { trainFieldId, twentySnapshots } from "../train/index.form";
 import { kindsQuery } from "../../api/trainQueries";
 import { isActive, lossesQuery, runQuery, shortId } from "../../api/runQueries";
 import { FRAME_MS, Scrubber, type Speed } from "./Scrubber";

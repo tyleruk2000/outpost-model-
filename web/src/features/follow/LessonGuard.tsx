@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLayoutEffect, useSyncExternalStore } from "react";
 import { readOnlyRunsQuery } from "../../api/queries";
-import { savedSteps } from "../explore/state";
+import { savedSteps } from "../explore/index.state";
 import { datasetQuery } from "../../api/datasetQueries";
 import { clearLesson, readLesson, subscribeLesson } from "./session";
 

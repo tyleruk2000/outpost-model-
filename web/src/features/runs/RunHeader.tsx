@@ -17,7 +17,7 @@ import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import { ArchiveNotice } from "../../components/ArchiveNotice";
 import { RecentWork, useRecentUpdates } from "../microscope/index.recentWork";
-import { switchesOn } from "../train/form";
+import { switchesOn } from "../train/index.form";
 import { kindsQuery } from "../../api/trainQueries";
 import { metricsKey } from "./metrics";
 import { isActive, RESUMABLE, type RunAction, runAction, runActionKey, stoppedByLab } from "../../api/runQueries";

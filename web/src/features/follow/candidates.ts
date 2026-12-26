@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "../../api/client";
 import type { Token, TokeniserType } from "../../api/types";
-import { pieceName } from "../learning/TrainingExample";
+import { pieceName } from "../learning/index.trainingExample";
 import { BUSY_RETRY_DELAYS_MS } from "../microscope/index.modelState";
 import type { Piece } from "../microscope";
 

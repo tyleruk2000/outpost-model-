@@ -1,7 +1,7 @@
 import { VisualReading } from "../../components/VisualReading";
 import { normalisedCell, residualCell, projectionCalculation } from "./TinyOperations";
 import { tokenText } from "./TinyVisualsNetwork";
-import { pieceName } from "../learning/TrainingExample";
+import { pieceName } from "../learning/index.trainingExample";
 import { rounded, roundedPair } from "./format";
 import { formatPercent } from "../../components/format";
 import type { Trace } from "./types";
