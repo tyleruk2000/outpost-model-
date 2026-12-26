@@ -1,5 +1,7 @@
 /* The shared deletion question (ConfirmDeletion.tsx): one look on every screen. */
 
+@import "../app/breakpoints.css";
+
 .confirm-deletion {
   display: flex;
   flex-direction: column;
@@ -51,7 +53,7 @@
 }
 
 /* A phone: each item is a block of its own, each cell named by its column. */
-@media (max-width: 40rem) {
+@media (--small) {
   .confirm-deletion__table thead {
     display: none;
   }

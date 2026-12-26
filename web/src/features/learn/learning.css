@@ -1,3 +1,5 @@
+@import "../../app/breakpoints.css";
+
 .learning-path__lessons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-2); }
 .learning-path__lessons a { padding: var(--space-3); border: var(--line-width) solid var(--line-1); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
 .learning-path__lessons a[aria-current] { background: var(--surface-panel); font-weight: var(--weight-bold); border-color: var(--ink-1); }
@@ -35,4 +37,4 @@
 .neuron-gelu figcaption { display: grid; gap: var(--space-2); }
 .neuron-gelu figcaption p { margin: 0; max-inline-size: var(--measure); }
 .neuron-gelu code { overflow-wrap: anywhere; }
-@media (max-width: 40rem) { .neuron-gelu { grid-template-columns: minmax(0, 1fr); } }
+@media (--small) { .neuron-gelu { grid-template-columns: minmax(0, 1fr); } }

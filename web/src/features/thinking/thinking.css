@@ -1,3 +1,5 @@
+@import "../../app/breakpoints.css";
+
 .thinking, .thinking :where(.kb-panel, .thinking-arm, .thinking-arms) { min-inline-size: 0; }
 
 .thinking-arms {
@@ -97,7 +99,7 @@
 .thinking-raw summary { cursor: pointer; }
 .thinking-summary { margin: 0; padding: var(--space-3); border: var(--line-width) solid var(--section-line); border-radius: var(--radius-md); background: var(--surface-sunken); }
 
-@media (max-width: 40rem) {
+@media (--small) {
   .thinking-question div, .thinking-marks div { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
 

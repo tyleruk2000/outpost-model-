@@ -1,3 +1,5 @@
+@import "../../app/breakpoints.css";
+
 .training-lesson {
   display: grid;
   gap: var(--space-5);
@@ -290,7 +292,7 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 48rem) {
+@media (--phone) {
   .training-lesson__measurements,
   .training-lesson__samples {
     grid-template-columns: minmax(0, 1fr);

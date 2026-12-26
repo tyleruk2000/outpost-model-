@@ -1,5 +1,7 @@
 /* Machines: the control lab's list of other labs. Tokens only (app/tokens.css). */
 
+@import "../../app/breakpoints.css";
+
 .fleet-intro,
 .fleet-add,
 .fleet-card,
@@ -71,7 +73,7 @@
   align-items: stretch;
 }
 
-@media (max-width: 48rem) {
+@media (--phone) {
   .fleet-diagram__parts {
     grid-template-columns: minmax(0, 1fr);
   }

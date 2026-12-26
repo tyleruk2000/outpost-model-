@@ -1,5 +1,7 @@
 /* Use a model from the Hub (`/hub-model`): the step list beside one step at a time. */
 
+@import "../../app/breakpoints.css";
+
 .hub-lesson {
   display: grid;
   grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
@@ -623,7 +625,7 @@
 }
 
 /* On a narrow screen the step list folds into one button that names the step shown. */
-@media (max-width: 60rem) {
+@media (--narrow) {
   .line-explainer {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -683,7 +685,7 @@
 }
 
 /* On a phone each line of code is a touch target of the control height. */
-@media (max-width: 48rem) {
+@media (--phone) {
   .line-explainer__option {
     display: flex;
     flex-direction: column;
@@ -1054,7 +1056,7 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 48rem) {
+@media (--phone) {
   .hub-measured__list div {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;

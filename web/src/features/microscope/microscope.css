@@ -1,3 +1,5 @@
+@import "../../app/breakpoints.css";
+
 .microscope-selectors,
 .microscope-state,
 .microscope-empty,
@@ -484,7 +486,7 @@
 }
 
 /* On a narrow screen the index folds into one button that names the open view. */
-@media (max-width: 60rem) {
+@media (--narrow) {
   .microscope-index {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -1,3 +1,5 @@
+@import "../../../app/breakpoints.css";
+
 .embeddings-panel,
 .embeddings-results,
 .embeddings-card,
@@ -292,7 +294,7 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 40rem) {
+@media (--small) {
   .embeddings-panel {
     padding: var(--space-3);
   }

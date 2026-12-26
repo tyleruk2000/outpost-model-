@@ -130,6 +130,13 @@ readout is two short lines over its bar, the computer and device stand one above
 other (below 80rem they fold behind the Device button and open over the page), and the
 theme switch's line is one "?" away, as on a phone.
 
+Three shared breakpoints, named in `web/src/app/breakpoints.css` as custom media
+queries: `--small` (40rem or narrower: rows and table cells stack), `--phone` (48rem or
+narrower, the phone width above; `not (--phone)` is everything wider) and `--narrow`
+(60rem or narrower: two columns become one). A stylesheet imports that file and writes
+`@media (--phone)`. A width that only one layout needs stays written out in its own
+stylesheet and is listed in `web/src/app/breakpoints.test.ts`.
+
 ## Elevation & Depth
 
 Flat. Panels are separated by a 1px edge, not a shadow. `--shadow-raised` is only for

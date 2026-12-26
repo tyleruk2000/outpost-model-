@@ -1,5 +1,7 @@
 /* Courses: the catalogue, a course's lessons, and a lesson's one step per screen. Tokens only. */
 
+@import "../../app/breakpoints.css";
+
 .course-list,
 .course-lessons,
 .course-end__list,
@@ -803,7 +805,7 @@
 
 /* A lesson's own header on a phone: the title and the course line, small, so the step
    below it starts in the first screen (the app's header is one row here: Layout.css). */
-@media (max-width: 48rem) {
+@media (--phone) {
   .shell[data-compact-header="true"] .page__header {
     padding: var(--space-2) var(--space-3);
     margin-block-end: var(--space-3);

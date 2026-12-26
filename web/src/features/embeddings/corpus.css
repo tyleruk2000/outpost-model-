@@ -1,3 +1,5 @@
+@import "../../app/breakpoints.css";
+
 .corpus,
 .corpus-stack,
 .corpus-panel,
@@ -14,7 +16,7 @@
 .corpus :is(td, th) { overflow-wrap: break-word; }
 /* On a narrow screen a column of passage text keeps room for a few words beside the
    numbers; a wider screen lets it take the room its text needs. */
-@media (max-width: 48rem) {
+@media (--phone) {
   .corpus .corpus-table__text { min-inline-size: 11rem; inline-size: 11rem; }
 }
 .corpus > .corpus-stack { gap: var(--space-5); }
@@ -277,7 +279,7 @@
   .corpus-grade-rows .corpus-actions { gap: var(--space-2); }
 }
 
-@media (max-width: 48rem) {
+@media (--phone) {
   .corpus-pair { grid-template-columns: minmax(0, 1fr); }
   .corpus-lookup__form > label { flex: 1 0 100%; }
   .corpus-panel, .corpus-inspector { padding: var(--space-4); }

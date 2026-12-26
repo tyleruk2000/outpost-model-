@@ -1,5 +1,7 @@
 /* Base styles for the whole document. Values come from tokens.css only. */
 
+@import "./breakpoints.css";
+
 *,
 *::before,
 *::after {
@@ -191,7 +193,7 @@ summary {
  * least 24px tall (WCAG 2.5.8) without moving anything; links inside a sentence are
  * exempt and keep the line's rhythm.
  */
-@media (max-width: 48rem) {
+@media (--phone) {
   summary {
     min-block-size: var(--target-min);
     display: list-item;

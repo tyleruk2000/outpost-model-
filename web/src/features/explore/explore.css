@@ -1,5 +1,7 @@
 /* The Explore screen. Values come from tokens.css only; sizes worked out from the data are inline. */
 
+@import "../../app/breakpoints.css";
+
 .explore {
   display: flex;
   flex-direction: column;
@@ -19,7 +21,7 @@
   border-radius: var(--radius-md);
 }
 
-@media (max-width: 60rem) {
+@media (--narrow) {
   .explore-controls {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -314,7 +316,7 @@ button.pipeline__stage:hover {
 }
 
 /* On a narrow screen the index folds into one button that names the panel shown. */
-@media (max-width: 60rem) {
+@media (--narrow) {
   .explore-layout {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -1,3 +1,5 @@
+@import "../../app/breakpoints.css";
+
 .storage-card, .storage-form, .storage-item > div, .storage-confirm, .storage-progress {
   display: grid;
   gap: var(--space-3);
@@ -91,7 +93,7 @@ rect.space-part { fill: var(--space-fill); }
    its column (as ConfirmDeletion does), so the reason it is kept reads without scrolling sideways. */
 .retention-table { min-inline-size: 40rem; overflow-wrap: normal; }
 .retention-table td:last-child { min-inline-size: 16rem; }
-@media (max-width: 40rem) {
+@media (--small) {
   .retention-table { min-inline-size: 0; inline-size: 100%; }
   .retention-table thead { display: none; }
   .retention-table tbody, .retention-table tr { display: block; }
