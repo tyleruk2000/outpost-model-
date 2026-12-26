@@ -337,6 +337,10 @@ A model that predicts a category for an input, such as a topic label for a docum
 
 The passage counts before and after each selected cleaning step, in the order the lab applied them. A step can change text while leaving the number of passages unchanged.
 
+### Code mode
+
+A way for an agent to use an [MCP server](#mcp-server)'s tools: instead of asking for one tool at a time, the model is given the tools as a [typed interface](#typed-interface) and writes one short program that calls them; the host runs the program and sends back only what it printed. In the lab the program runs in the lab's own interpreter for a small part of Python, in a separate process with step, size, time and tool-call limits, and each tool call it makes goes through the same host checks as a tool request (`server/modellab/agents/code_mode/pattern.py`).
+
 ### Compute
 
 The processing resources that execute a program: for example CPU cores, memory or GPUs. A hosted platform can provide and manage these resources for a job. See [data platforms](real-world/data-platforms.md).
@@ -1945,6 +1949,10 @@ Physical memory shared by the CPU and GPU, as on Apple Silicon. The processes an
 Also called the uniform reference. Giving every token equal probability scores
 `ln V`, where `V` is the vocabulary size. A lower loss beats that reference on the
 measured positions. See [loss and gradients](concepts/loss-and-gradients.md).
+
+### Typed interface
+
+An MCP server's tools written as function signatures with docstrings (each tool's description, its arguments and the shape of what it returns), given to the model in [code mode](#code-mode) in place of a tools field. The lab writes it from the server's own `tools/list` reply in each run; it is text for the model to read and is never run (`server/modellab/agents/code_mode/interface.py`).
 
 ### Truncation (context truncation)
 
