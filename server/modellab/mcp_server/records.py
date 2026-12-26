@@ -198,18 +198,39 @@ class PracticeRecords:
         return project_dataset(facts, detail=True, ids=self.IDS) if facts else None
 
 
-def _run_facts(info, private_ids: set[str], metrics: list[dict] | None) -> dict:
-    """What `project_run` reads, from a stored run (`training.runs.RunInfo`) and, for one
-    run, its metric rows."""
-    from modellab.datasets.provenance import private_training_warning
+# Kinds whose privacy is in a record of their own, which `saved_steps_privacy` reads.
+_OWN_PRIVACY_RECORD = frozenset({"embedding", "minilm", "gpt2_lora", "chat_tuning"})
 
-    config = info.config if isinstance(info.config, dict) else {}
+
+def _trained_on_private(kind, config: dict, dataset_ids: tuple[set[str], set[str]]) -> bool:
+    """Whether a run trained on private data, decided as Storage decides it
+    (`storage_routes.saved_steps_privacy`: a text generator's recorded provenance, an
+    encoder's corpus record, a fine-tune's inputs) or because the dataset it names is
+    private now. When that cannot be told (a damaged record, or no record and a dataset
+    that is not a public one now), it counts as private."""
+    from modellab.storage_routes import saved_steps_privacy
+
+    private_ids, public_ids = dataset_ids
     dataset_id = config.get("dataset_id")
+    if saved_steps_privacy(kind, config)["private"] is not False or dataset_id in private_ids:
+        return True
+    if kind in _OWN_PRIVACY_RECORD:
+        return False
+    recorded = config.get("trained_on")
+    if isinstance(recorded, dict):
+        return recorded.get("dataset_private") is not False
+    return dataset_id not in public_ids
+
+
+def _run_facts(info, dataset_ids: tuple[set[str], set[str]], metrics: list[dict] | None) -> dict:
+    """What `project_run` reads, from a stored run (`training.runs.RunInfo`) and, for one
+    run, its metric rows. `dataset_ids` are the ids of the private and of the public
+    datasets now."""
+    config = info.config if isinstance(info.config, dict) else {}
     facts = {
         "id": info.id, "kind": info.kind, "status": info.status, "step": info.step,
-        "total_steps": info.total_steps, "created_at": info.created_at, "dataset_id": dataset_id,
-        # The recorded provenance, or the dataset it names being private now.
-        "trained_on_private": private_training_warning(config) is not None or dataset_id in private_ids,
+        "total_steps": info.total_steps, "created_at": info.created_at, "dataset_id": config.get("dataset_id"),
+        "trained_on_private": _trained_on_private(info.kind, config, dataset_ids),
     }
     if metrics is not None:
         steps = [row for row in metrics if row.get("type") == "run.step"]
@@ -263,12 +284,15 @@ class LabRecords:
             return []
         return list_datasets(self.data_dir)
 
-    def _private_ids(self) -> set[str]:
-        return {info.id for info in self._stored_datasets() if info.private is not False}
+    def _dataset_ids(self) -> tuple[set[str], set[str]]:
+        """The ids of the private datasets and of the public ones."""
+        stored = self._stored_datasets()
+        return ({info.id for info in stored if info.private is not False},
+                {info.id for info in stored if info.private is False})
 
     def runs(self) -> list[dict]:
-        private = self._private_ids()
-        projected = (project_run(_run_facts(info, private, None), detail=False, ids=self.IDS)
+        dataset_ids = self._dataset_ids()
+        projected = (project_run(_run_facts(info, dataset_ids, None), detail=False, ids=self.IDS)
                      for info in self._stored_runs())
         return _newest([run for run in projected if run])
 
@@ -283,7 +307,7 @@ class LabRecords:
             if info is None:
                 return None
             metrics = RunStore(self.data_dir).read_metrics(run_id)
-            return project_run(_run_facts(info, self._private_ids(), metrics), detail=True, ids=self.IDS)
+            return project_run(_run_facts(info, self._dataset_ids(), metrics), detail=True, ids=self.IDS)
         except (LabError, *self._UNREADABLE):
             return None
 

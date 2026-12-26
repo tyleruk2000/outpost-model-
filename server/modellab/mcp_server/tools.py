@@ -44,7 +44,8 @@ _RUN = {
     "total_steps": {**_OPTIONAL_INT, "description": "How many steps the run was set to train for."},
     "created_at": {**_OPTIONAL_STRING, "description": "When the run was made (ISO 8601)."},
     "dataset_id": {**_OPTIONAL_STRING, "description": "The id of the dataset it trains on."},
-    "trained_on_private": {"type": "boolean", "description": "True when that dataset is marked private."},
+    "trained_on_private": {"type": "boolean",
+                           "description": "True when it trained on private data, or when the lab cannot tell."},
 }
 _RUN_REQUIRED = list(_RUN)
 _RUN_DETAIL = {

@@ -232,3 +232,67 @@ def test_a_setting_that_is_not_a_plain_number_is_left_out(tmp_path, value):
     projected = project_run({"id": "run-x", "settings": {"n_layer": value, "seed": 3}}, detail=True,
                             ids=PracticeRecords.IDS)
     assert projected["settings"] == {"seed": 3}
+
+
+# Review (lab-lsz.7 phase 1): "private" decided as the rest of the lab decides it, and
+# failing closed when it cannot be told.
+
+
+def _bare_run(data_dir: Path, kind: str, config: dict) -> str:
+    store = RunStore(data_dir)
+    run = store.create(kind, config)
+    store.set_status(run.id, "finished")
+    return run.id
+
+
+@pytest.mark.parametrize("private, expected", [(True, True), (False, False), ("yes", True), (None, True)])
+def test_a_scratch_encoder_run_is_private_as_its_corpus_record_says(tmp_path, private, expected):
+    # Encoder runs have no dataset_id and no `trained_on`: their privacy is in the
+    # corpus evidence they were admitted with (`training/embedding_input.py`), as
+    # Storage reads it (`storage_routes.saved_steps_privacy`).
+    from modellab.training.embedding_input import INPUT_EVIDENCE
+
+    run_id = _bare_run(tmp_path, "embedding", {INPUT_EVIDENCE: {"version": 1, "private": private,
+                                                                 "corpus_label": f"{MARK}corpus"}})
+    r = LabRecords(tmp_path)
+    assert r.run(run_id)["trained_on_private"] is expected
+    assert [run["trained_on_private"] for run in r.runs()] == [expected]
+    assert MARK not in json.dumps([r.runs(), r.run(run_id)])
+
+
+def test_a_damaged_provenance_record_counts_as_private(tmp_path):
+    run_id = _bare_run(tmp_path, "gpt", {"dataset_id": "0123456789ab", "trained_on": {"dataset_private": "no"}})
+    assert LabRecords(tmp_path).run(run_id)["trained_on_private"] is True
+
+
+def test_a_run_whose_dataset_is_gone_and_unrecorded_counts_as_private(tmp_path):
+    data_dir, run_ids, dataset_ids = _marked_lab(tmp_path)
+    gone = _bare_run(data_dir, "gpt", {"dataset_id": "fedcba987654", "steps": 1})  # no such dataset, no record
+    public_now = _bare_run(data_dir, "gpt", {"dataset_id": dataset_ids[1], "steps": 1})  # public, no record
+    recorded_public = _bare_run(data_dir, "gpt", {"dataset_id": "fedcba987654", "steps": 1,
+                                                  "trained_on": {"dataset_private": False}})
+    r = LabRecords(data_dir)
+    assert r.run(gone)["trained_on_private"] is True
+    assert r.run(public_now)["trained_on_private"] is False
+    assert r.run(recorded_public)["trained_on_private"] is False
+
+
+def test_a_dataset_made_private_after_training_or_public_after_it_stays_private(tmp_path):
+    data_dir, run_ids, dataset_ids = _marked_lab(tmp_path)
+    # Recorded public at training, private now; and recorded private, public now.
+    was_public = _bare_run(data_dir, "gpt", {"dataset_id": dataset_ids[0], "trained_on": {"dataset_private": False}})
+    was_private = _bare_run(data_dir, "gpt", {"dataset_id": dataset_ids[1],
+                                              "trained_on": {"dataset_private": True, "dataset_name": f"{MARK}old"}})
+    r = LabRecords(data_dir)
+    assert r.run(was_public)["trained_on_private"] is True and r.run(was_private)["trained_on_private"] is True
+    assert MARK not in json.dumps([r.run(was_public), r.run(was_private), r.runs()])
+
+
+def test_a_dataset_manifest_whose_privacy_mark_is_not_a_boolean_is_private(tmp_path):
+    data_dir, run_ids, dataset_ids = _marked_lab(tmp_path)
+    path = datasets_dir(data_dir) / dataset_ids[1] / "info.json"
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    for mark in ["false", 0, None]:
+        path.write_text(json.dumps({**stored, "private": mark}), encoding="utf-8")
+        listed = next(d for d in LabRecords(data_dir).datasets() if d["id"] == dataset_ids[1])
+        assert listed["private"] is True and listed["name"] is None
