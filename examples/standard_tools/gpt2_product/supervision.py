@@ -151,7 +151,9 @@ class ModelSlotBusy(RuntimeError):
         super().__init__(self.message)
 
 
-REAP_SECONDS=2.
+# The child's exit after close took up to 3.5 s on 26 December 2026 on a Mac at a
+# one-minute load of about 48, longer than the earlier 2 s; 5 s leaves room.
+REAP_SECONDS=5.
 MAX_DESCENDANTS=256
 
 

@@ -307,3 +307,19 @@ def test_exit_is_observed_without_collecting_the_child(tmp_path):
     finally:
         child.wait(5)
     assert module.signal_owned_group(child, None) == 'already_collected'
+
+
+def test_exit_grace_covers_the_slowest_measured_exit():
+    """On 26 December 2026 the product child took up to 3.5 s to exit after
+    close on a Mac at a one-minute load of about 48; the old 2 s grace would
+    have reported that exit as unconfirmed. A child that ends 3.5 s after it
+    starts is confirmed within the default grace."""
+    module = supervisor()
+    assert module.REAP_SECONDS == 5.
+    child = subprocess.Popen(['/bin/sleep', '3.5'], start_new_session=True)
+    try:
+        assert module.wait_exited(child)
+        assert child.returncode is None
+    finally:
+        child.kill()
+        child.wait(5)
