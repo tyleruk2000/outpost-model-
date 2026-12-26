@@ -46,6 +46,12 @@ export function datasetStateLabel(dataset: DatasetInfo): string {
   return { ready: "Ready", building: "Building", failed: "Failed" }[dataset.status ?? "ready"];
 }
 
+/** The `status--*` class for a dataset's state: a ready dataset whose source cannot be reached is not drawn in the ready colour. */
+export function datasetStateClass(dataset: DatasetInfo): string {
+  if (datasetIsReady(dataset) && !datasetIsUsable(dataset)) return "unavailable";
+  return dataset.status ?? "ready";
+}
+
 /** A dataset a control lab sent to this lab, named by that control lab. */
 export function receivedFrom(received: NonNullable<DatasetInfo["received_from"]>): string {
   return `Received from ${received.controller_name || "a control lab"}`;

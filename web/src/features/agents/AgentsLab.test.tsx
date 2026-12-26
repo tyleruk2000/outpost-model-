@@ -113,6 +113,16 @@ it("shows a saved run step by step and what was in a call's context", async () =
   expect(await screen.findByRole("heading", { name: "The task" })).toHaveFocus();
 });
 
+it("says why a run failed and what to do when a call ran past the lab's time limit", async () => {
+  const error = { code: "ollama_timeout", message: "Ollama did not finish this model call within 4 minutes, the lab's limit.",
+    hint: "Check that Ollama is still answering, or try a smaller model or context size." };
+  const failed = { ...record, state: "failed", ended: null, ended_detail: null, answer: null, check: null, totals: undefined, error } as RunRecord;
+  fakeFetch({ [base]: { body: { ...overview, runs: [summary(failed, false)], runs_total: 1 } },
+    [`${base}/runs/${record.id}`]: { body: failed } });
+  draw(`/agents?task=seed-cost&run=${record.id}`);
+  expect(await screen.findByText(`${error.message} ${error.hint}`)).toBeVisible();
+});
+
 it("explains a tool call the chat template left out because the same reply had text", async () => {
   // Ollama's Qwen3 template writes an assistant message's text, or else its tool calls; a call beside text counts 0 tokens.
   const dropped = { ...context, parts: context.parts.map(p => p.kind === "tool_call" ? { ...p, tokens: 0, token_ids: [] } : p) };
