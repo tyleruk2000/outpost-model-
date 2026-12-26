@@ -411,6 +411,8 @@ it("describes the sandbox only as the lab's code makes it, with its limits and t
   expect(within(sandbox).getByText(/nothing at the operating-system level stops it reading files/)).toBeVisible();
   expect(within(sandbox).getByText(/It is not Python itself, not an isolate and not a container/)).toBeVisible();
   expect(within(sandbox).getByText(/macOS enforces no memory limit/)).toHaveTextContent(/held\s+to 256 MiB.*about 7 seconds of CPU time/);
+  // interpreter.NotCalled: a program of functions alone is not run, and the model is told.
+  expect(within(sandbox).getByText(/top level holds only function definitions is not run/)).toHaveTextContent(/runs as usual even if it prints nothing/);
   // Cloudflare's words, checked character for character on its page on 26 December 2026 (mcpSources.ts).
   expect(within(sandbox).getByText(/“Convert the MCP tools into a TypeScript API, and then ask an LLM to write code that calls that API”/))
     .toHaveTextContent(/26 September 2025; read 26 December 2026/);

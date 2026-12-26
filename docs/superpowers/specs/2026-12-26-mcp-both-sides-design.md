@@ -406,6 +406,11 @@ attribute access beyond the methods, names not bound, any name with `__`, `exec`
 `open`, `getattr`. **(call)** Changed by the owner on 26 December 2026: `def` at the top
 level with plain parameters, `return` and calls to those functions are accepted, calls at
 most 20 deep and their bodies at most 200 parse-tree levels in all (`interpreter.py`).
+Changed by the owner the same evening (lab-559): a program whose top level holds only `def`
+statements (and perhaps `pass` or a docstring) is not run; its step ends `not_called`,
+counted apart from refusals, and the model is told that its functions were defined but
+never called, as it is told of a refusal. The rules' first paragraph names the program's
+own functions among what it can call.
 
 Limits **(call)**: program 4,000 characters and 2,000 parse-tree nodes; 20,000 steps; 20
 tool calls; strings 10,000 characters, lists 1,000 items, integers below 10^18; printed
