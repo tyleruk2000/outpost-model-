@@ -41,6 +41,8 @@ STARTUP_SECONDS = 120
 READY = b"R"
 PROOF_SECONDS = 60
 _WORKER = "modellab.training.retention.continuation_worker"
+# Failures that, before the child has written `READY`, mean it never started.
+_BEFORE_READY = frozenset({child_exchange.TIMEOUT, child_exchange.EXIT, child_exchange.IO})
 _Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 _Id = Annotated[int, Field(ge=0, lt=8192)]
 _Row = Annotated[tuple[_Id, ...], Field(min_length=1, max_length=1024)]
@@ -117,6 +119,16 @@ def unavailable():
                     "Keep the older full checkpoints until the training state can be verified.", status=409)
 
 
+def not_started():
+    """The proof's child never started, so nothing was checked and every full checkpoint is kept (lab-6id)."""
+    return LabError(
+        "retention_continuation_not_started",
+        "The process that checks continued training did not start: it could not be launched, ended before it was "
+        f"ready, or was not ready within {STARTUP_SECONDS} seconds. Nothing was checked, so every full checkpoint is kept.",
+        "Close other programs, then check continued training again. If it still does not start, restart the lab.",
+        status=503)
+
+
 def config_digest(config):
     """Hash the stored native configuration without implicit numeric conversions."""
     return digest_ascii(config)
@@ -190,12 +202,36 @@ def _exchange(packet: bytes, archive: bytes, check_stop: Callable[[], None], tim
               worker: str = _WORKER, max_output: int = MAX_RESPONSE_BYTES, startup: float | None = None,
               on_ready: Callable[[], None] | None = None) -> bytes:
     """Run the proof worker with the debugger's framing and error codes, as before the copies were shared.
-    `timeout` counts from when the worker has started (`READY`); its start has `startup` seconds."""
+    `timeout` counts from when the worker has started (`READY`); its start has `startup` seconds.
+
+    A child that never started has the proof's own code (`not_started`): it could not be
+    launched (START), or it was launched and then, before writing `READY`, passed its
+    start-up limit, ended, wrote something else or could not be read. Failures before the
+    launch and after `READY` keep the debugger's codes, and a stop raised by `check_stop`
+    reaches the caller unchanged.
+    """
+    launched = ready = False
+
+    def on_start(_pid: int) -> None:
+        nonlocal launched
+        launched = True
+
+    def started() -> None:
+        nonlocal ready
+        ready = True
+        if on_ready is not None:
+            on_ready()
+
+    def errors(kind: str) -> LabError:
+        if kind == child_exchange.START or (launched and not ready and kind in _BEFORE_READY):
+            return not_started()
+        return exchange_failure(kind)
+
     return child_exchange.exchange(
         child_exchange.module_program(worker), (LENGTHS.pack(len(packet), len(archive)), packet, archive),
         check_stop=check_stop, timeout=timeout, max_input=LENGTHS.size + MAX_PACKET_BYTES + MAX_ARCHIVE_BYTES,
-        max_output=max_output, errors=exchange_failure, env=child_exchange.lab_environment(),
-        ready=READY, startup=STARTUP_SECONDS if startup is None else startup, on_ready=on_ready,
+        max_output=max_output, errors=errors, env=child_exchange.lab_environment(),
+        ready=READY, startup=STARTUP_SECONDS if startup is None else startup, on_ready=started, on_start=on_start,
     )
 
 
@@ -331,7 +367,12 @@ def verify(data_dir, source: SaveIdentity, *, confirm_private: bool = False, che
             _remember(host, source, proof.own_generations.values)
         _issued.add(proof)
         return proof
-    except (LabError, OSError, RuntimeError, KeyError, TypeError, ValueError, OverflowError, RecursionError) as error:
+    except LabError as error:
+        # A child that never started says so: it discloses nothing saved, and nothing was checked.
+        if error.code == "retention_continuation_not_started":
+            raise
+        raise unavailable() from error
+    except (OSError, RuntimeError, KeyError, TypeError, ValueError, OverflowError, RecursionError) as error:
         raise unavailable() from error
     finally:
         with _guard:

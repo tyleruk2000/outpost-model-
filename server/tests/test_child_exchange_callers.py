@@ -176,10 +176,9 @@ def test_retention_uses_the_same_framing_and_its_own_worker(substitute):
     assert_reaped(launched)
 
 
-@pytest.mark.parametrize("script,code", [
-    (STARTED + FAIL, "debugger_failed"), (STARTED + flood(4097), "debugger_budget"), (ECHO, "debugger_timeout"),
-])
-def test_retention_failures_keep_the_debugger_codes(substitute, script, code):
+@pytest.mark.parametrize("script,code", [(STARTED + FAIL, "debugger_failed"), (STARTED + flood(4097), "debugger_budget")],
+                         ids=["exit", "budget"])
+def test_retention_failures_after_ready_keep_the_debugger_codes(substitute, script, code):
     launched = substitute(script)
     with pytest.raises(LabError) as caught:
         retention(startup=1.0)
@@ -187,14 +186,84 @@ def test_retention_failures_keep_the_debugger_codes(substitute, script, code):
     assert_reaped(launched)
 
 
-@pytest.mark.parametrize("script,options", [(HANG, {"startup": 0.5}), (STARTED + HANG, {"timeout": 0.5})],
-                         ids=["never-starts", "starts-then-hangs"])
-def test_retention_deadline(substitute, script, options):
+# A proof child that never said it had started has its own code, whatever ended it (lab-6id).
+@pytest.mark.parametrize("script,options", [
+    ("import sys; sys.exit(3)", {}), (ECHO, {"startup": 1.0}), (HANG, {"startup": 0.5}),
+    ("import sys; sys.stdout.buffer.write(b'X'); sys.stdout.buffer.flush(); import time; time.sleep(5)", {}),
+], ids=["exits-before-ready", "never-ready", "never-starts", "writes-something-else-first"])
+def test_a_retention_child_that_never_starts_says_so(substitute, script, options):
     launched = substitute(script)
+    start = time.monotonic()
     with pytest.raises(LabError) as caught:
         retention(**options)
+    assert caught.value.code == "retention_continuation_not_started" and time.monotonic() - start < 3
+    assert_reaped(launched)
+
+
+def test_retention_start_failure_says_the_child_never_started(monkeypatch):
+    refuse(monkeypatch)
+    with pytest.raises(LabError) as caught:
+        retention()
+    assert caught.value.code == "retention_continuation_not_started"
+
+
+def test_retention_unreadable_before_ready_says_the_child_never_started(monkeypatch):
+    from modellab import child_exchange
+    spawn = subprocess.Popen
+
+    def broken(*_args):
+        raise OSError("read failed")
+
+    def spawn_then_break_reads(program, **options):
+        # It writes `READY`, but reading it fails, so it is never known to have started.
+        child = spawn([sys.executable, "-I", "-c", STARTED + HANG], **options)
+        monkeypatch.setattr(child_exchange.os, "read", broken)
+        return child
+
+    monkeypatch.setattr(subprocess, "Popen", spawn_then_break_reads)
+    with pytest.raises(LabError) as caught:
+        retention()
+    assert caught.value.code == "retention_continuation_not_started"
+
+
+def test_retention_deadline_after_ready_is_still_a_timeout(substitute):
+    launched = substitute(STARTED + HANG)
+    with pytest.raises(LabError) as caught:
+        retention(timeout=0.5)
     assert caught.value.code == "debugger_timeout"
     assert_reaped(launched)
+
+
+def test_a_stop_while_the_retention_child_starts_is_still_a_stop(substitute):
+    class Stopped(Exception):
+        pass
+
+    checks = []
+
+    def check_stop():
+        checks.append(1)
+        if len(checks) > 1:  # the first check, before the child is started, passes
+            raise Stopped
+
+    from modellab.training.retention import continuation as retention_continuation
+    launched = substitute(HANG)
+    with pytest.raises(Stopped):
+        retention_continuation._exchange(b"{}", b"zip", check_stop, 5.0, startup=5.0)
+    assert len(launched) == 1 and len(checks) == 2  # stopped while the started child was not yet ready
+    assert_reaped(launched)
+
+
+def test_a_retention_child_that_never_starts_says_so_in_the_proofs_own_words():
+    from modellab.training.retention import continuation as retention_continuation
+    refused = retention_continuation.not_started()
+    assert refused.code == "retention_continuation_not_started" and refused.status == 503
+    assert refused.message == (
+        "The process that checks continued training did not start: it could not be launched, ended before it "
+        f"was ready, or was not ready within {retention_continuation.STARTUP_SECONDS} seconds. Nothing was checked, "
+        "so every full checkpoint is kept.")
+    assert refused.hint == ("Close other programs, then check continued training again. If it still does not "
+                            "start, restart the lab.")
+    assert "capture" not in refused.message + refused.hint
 
 
 def test_retention_start_up_is_not_taken_from_the_proof_time(substitute):
