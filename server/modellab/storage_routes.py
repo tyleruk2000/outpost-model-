@@ -9,6 +9,7 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 
 from modellab.agents.store import total_bytes as agents_bytes
+from modellab.agents.gateway.core import folder_bytes as gateway_bytes
 from modellab.datasets import received_mark as dataset_mark
 from modellab.datasets.store import read_dataset
 from modellab.datasets.uploads import UPLOAD_INFO, get_upload
@@ -148,8 +149,14 @@ def _inventory(state) -> list[dict]:
     except (OSError, LabError):
         agent_bytes = None
     if agent_bytes != 0:
+        # The gateway's files are under agents/ and counted above; their share is given too,
+        # so the page can say how much "Delete the gateway's records" frees.
+        try:
+            gateway = gateway_bytes(state.data_dir)
+        except (OSError, LabError):
+            gateway = None
         items.append({"type": "agents", "id": "agents", "bytes": agent_bytes, "archived": False,
-                      "name": "Agents lab runs, journals and notes"})
+                      "name": "Agents lab runs, journals and notes", "gateway_bytes": gateway})
     return items
 
 

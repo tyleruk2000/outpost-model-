@@ -166,6 +166,24 @@ def _ms(seconds: float) -> float:
     return round(seconds * 1000, 1)
 
 
+def folder_bytes(data_dir) -> int:
+    """Every byte under ``agents/gateway/``, following no link (a link counts as itself)."""
+    def size(source) -> int:
+        total = 0
+        for entry in source.scan():
+            if entry.is_dir(follow_symlinks=False):
+                with source.folder(entry.name) as child:
+                    total += size(child)
+            else:
+                total += entry.stat(follow_symlinks=False).st_size
+        return total
+    try:
+        with store.folder(data_dir, "gateway") as folder:
+            return size(folder)
+    except FileNotFoundError:
+        return 0
+
+
 def _agents_working(lab) -> bool:
     """Whether the Agents lab has a batch going now (its record of the last one stays after it ends)."""
     if lab is None:
@@ -216,6 +234,10 @@ class Gateway:
             with self._lock:
                 self._paused = False
 
+    def is_paused(self) -> bool:
+        with self._lock:
+            return self._paused
+
     def reopen(self, forget_buckets: bool = False) -> None:
         """Read the settings, cache and log again from disk (after their files were deleted),
         clearing every failure recorded. Call it while ``paused`` with nothing ``busy``."""
@@ -230,6 +252,11 @@ class Gateway:
     def _failed(self, part: str, message: str) -> None:
         with self._lock:
             self._failures[part] = message
+
+    def clear_failure(self, part: str) -> None:
+        """Forget a recorded failure once its cause is gone (the cache emptied)."""
+        with self._lock:
+            self._failures.pop(part, None)
 
     def damage(self) -> dict:
         """What is wrong with the gateway's files, part by part (None where nothing is)."""

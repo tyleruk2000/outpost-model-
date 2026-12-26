@@ -1,5 +1,5 @@
 {
-  "about": "The gateway lesson's worked example (docs/superpowers/specs/2026-12-26-gateway-lesson-design.md): the garden helper's question, its code check, the route, and the burst's different questions (48 + k plants, k = 1 to 12, each checked against half its plants).",
+  "about": "The gateway lesson's worked example (docs/superpowers/specs/2026-12-26-gateway-lesson-design.md): the garden helper's question, its code check, the route, the time-limit experiment's long answer (num_predict 512) and its one-token probe, and the burst's different questions (48 + k plants, k = 1 to 12, each checked against half its plants).",
   "body": {
     "model": "qwen3:1.7b",
     "stream": false,
@@ -26,6 +26,42 @@
   "route": {
     "first": "qwen3:1.7b",
     "fallback": "qwen3:0.6b"
+  },
+  "long": {
+    "model": "qwen3:1.7b",
+    "stream": false,
+    "think": false,
+    "messages": [
+      {
+        "role": "system",
+        "content": "You help run a community garden."
+      },
+      {
+        "role": "user",
+        "content": "Explain step by step, in detail, how to plan a week of watering for Greenhouse A's 48 tomato plants, each needing 0.5 litres of water a day."
+      }
+    ],
+    "options": {
+      "num_ctx": 2048,
+      "num_predict": 512,
+      "seed": 1
+    }
+  },
+  "probe": {
+    "model": "qwen3:1.7b",
+    "stream": false,
+    "think": false,
+    "messages": [
+      {
+        "role": "user",
+        "content": "Say yes."
+      }
+    ],
+    "options": {
+      "num_ctx": 2048,
+      "num_predict": 1,
+      "seed": 1
+    }
   },
   "burst": [
     {

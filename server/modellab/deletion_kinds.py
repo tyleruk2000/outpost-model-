@@ -787,6 +787,70 @@ register(Kind("agent-actor", "agent that sleeps", _actor_listing, working=_actor
               staging=(("agents", "actors"), ("agents", "runs"))))
 
 
+# ---------------------------------------------------------------- the gateway's records
+# agents/gateway/ (agents/gateway/): its request log, the kept request and reply bytes, its
+# cache and its experiments' records, deleted together as one record, "records"; its
+# settings.json stays. Nothing else names them. Refused while a request is going through the
+# gateway or an experiment runs; while the deletion runs the gateway takes no request (each
+# is answered 503 and writes nothing), and afterwards it reads its emptied folder again, so
+# a damaged log or cache is cleared this way too.
+
+GATEWAY_RECORDS = "records"
+_GATEWAY_PARTS = (("log.jsonl", "request log"), ("bodies", "kept request and reply bytes"),
+                  ("cache", "cache of replies"), ("experiments", "experiments' records"))
+
+
+def _gateway_listing(state, item_id: str) -> list[Item]:
+    if item_id != GATEWAY_RECORDS:
+        raise _unknown("set of gateway records", item_id)
+    return [Item("gateway records", item_id, f"The gateway's {words}", ("agents", "gateway", name))
+            for name, words in _GATEWAY_PARTS]
+
+
+def _gateway_working(state, item_id: str) -> str | None:
+    if state.gateway_experiments.running() is not None:
+        return "A gateway experiment is running"
+    if state.gateway.busy():
+        return "A request is going through the gateway"
+    return None
+
+
+@contextmanager
+def _gateway_lock(state, item_id: str):
+    with state.gateway.paused():
+        yield
+
+
+def _gateway_delete(state, item_id: str, items: list[Item]) -> None:
+    from modellab.deletion import remove
+
+    try:
+        remove(state.data_dir, items)
+    finally:
+        state.gateway.reopen()
+
+
+def _gateway_catalogue(state) -> list[dict]:
+    from modellab import deletion
+
+    items = []
+    for item in _gateway_listing(state, GATEWAY_RECORDS):
+        try:
+            measured = deletion.measure(state.data_dir, item)
+        except LabError:
+            measured = None
+        if measured is not None:
+            items.append(measured)
+    if not items:
+        return []
+    return [{"id": GATEWAY_RECORDS, "name": "The gateway's request log, kept bytes, cache and experiments",
+             "files": sum(i.files for i in items), "bytes": sum(i.bytes for i in items), "used_by": []}]
+
+
+register(Kind("agent-gateway", "set of gateway records", _gateway_listing, working=_gateway_working, lock=_gateway_lock,
+              delete=_gateway_delete, catalogue=_gateway_catalogue, staging=(("agents", "gateway"),)))
+
+
 # ---------------------------------------------------------------- notes snapshots
 # notes/<collection id>/snapshots/<n>/snapshot.json, and the page text in blobs/<sha256>
 # (datasets/notes_snapshots.py). The text of a page is kept once per collection and shared
