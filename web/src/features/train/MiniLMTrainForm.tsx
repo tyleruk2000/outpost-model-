@@ -8,7 +8,7 @@ import { catalogueKey, corpusApi, volatileReads, type Summary } from "../embeddi
 import { MiniLMSetup } from "../embeddings/MiniLMSetup";
 import { MiniLMPreparation } from "../embeddings/MiniLMPreparation";
 import { miniLMApi, miniLMSetupQuery } from "../embeddings/minilmApi";
-import { locationsQuery } from "../storage/locations";
+import { locationsQuery } from "../../api/locationQueries";
 import { ControlHelp, useExplained } from "../../components/ControlHelp";
 import type { EncoderAdmission } from "./EncoderAdmission";
 import { ordinal, queuePlace } from "./queue";

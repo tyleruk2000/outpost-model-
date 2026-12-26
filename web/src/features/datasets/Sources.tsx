@@ -14,7 +14,7 @@ import { OutpostMcpSource } from "./OutpostMcpSource";
 import { HubSource } from "./HubSource";
 import { RemoteSource } from "./RemoteSource";
 import { UploadSources } from "./UploadSources";
-import { locationsQuery } from "../storage/locations";
+import { locationsQuery } from "../../api/locationQueries";
 import { defaultSourceQuery } from "../../api/datasetQueries";
 
 import { type AddSource, type SourcePickerProps, ColumnField, columnFrom } from "./SourceFields";

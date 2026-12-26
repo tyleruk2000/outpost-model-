@@ -8,7 +8,7 @@ import { formatBytes } from "../../components/format";
 import { LearningFlow } from "../../components/LearningFlow";
 import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { locationsQuery, type LocationInfo } from "./locations";
+import { locationsQuery, type LocationInfo } from "../../api/locationQueries";
 import { OwnedFolder } from "./OwnedFolder";
 
 const numbers = new Intl.NumberFormat("en-GB", { maximumSignificantDigits: 3 });

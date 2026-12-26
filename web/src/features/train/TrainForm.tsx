@@ -32,7 +32,7 @@ import { autoReason, type TrainingShape } from "./estimateHelpers";
 import { buildConfig, type FormValues, formProblems, initialValue, isEditable, matchingPreset, parseField, refusalField, trainFieldId, twentySnapshots } from "./form";
 import { estimateQuery, startRun } from "../../api/trainQueries";
 import { ordinal, queuePlace, shortId } from "./queue";
-import { locationsQuery } from "../storage/locations";
+import { locationsQuery } from "../../api/locationQueries";
 import { SettingRow } from "./SettingRow";
 
 const INPUT_GROUP = "What to learn from";

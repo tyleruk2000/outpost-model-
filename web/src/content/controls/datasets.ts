@@ -313,7 +313,7 @@ export const datasetsSourceControls = {
     does: "Asks the lab's server again for the registered storage locations.",
     undo: "It only reads; nothing is changed.",
     connectsOut: false,
-    source: "web/src/features/datasets/Sources.tsx FolderFields; web/src/features/storage/locations.ts",
+    source: "web/src/features/datasets/Sources.tsx FolderFields; web/src/api/locationQueries.ts",
   },
   "datasets.source.folder": {
     kind: "setting",

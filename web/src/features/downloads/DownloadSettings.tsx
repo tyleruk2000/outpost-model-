@@ -5,7 +5,7 @@ import { api } from "../../api/client";
 import type { DownloadLists, DownloadSettings } from "../../api/types";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
-import { locationsQuery } from "../storage/locations";
+import { locationsQuery } from "../../api/locationQueries";
 import { planKey, settingsKey, useSettings } from "./queries";
 
 function SettingsForm({ settings, running }: { settings: DownloadSettings; running: number }) {

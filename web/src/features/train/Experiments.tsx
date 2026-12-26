@@ -17,7 +17,7 @@ import type { CatalogueEntry, DatasetInfo, ExperimentRecord, KindInfo, Measured,
 import { formatCount } from "../../components/format";
 import { ReadyDatasetOption, UnavailableDatasets } from "../../components/DatasetPickerOptions";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { locationsQuery } from "../storage/locations";
+import { locationsQuery } from "../../api/locationQueries";
 import { typeLabel } from "../../api/tokeniserQueries";
 import { switchIsOn } from "./form";
 import { catalogueQuery, experimentPath, startExperiment } from "../../api/trainQueries";
