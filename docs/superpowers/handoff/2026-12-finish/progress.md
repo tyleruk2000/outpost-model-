@@ -147,6 +147,9 @@ snapshot's last byte is already zero) and fixed them. After the merge the server
 passed whole on the Mac (9,504 passed, 46 skipped). Seen once in the review's own run
 and not again: `test_chat_tuning_process::test_error_output_past_64_kib_is_counted_not_fatal`
 ("native incomplete reply at exit"); cause not found.
+GitHub's run of 5e65b55c, which holds these fixes, passed all three jobs (end to end
+224 passed). The owner's lab was idle and was started again from
+`~/.modellab-owner-lab/5e65b55cdf5c`.
 
 **What a person sees that changed.** Two new Agents lab tabs and two guides; a Settings
 card for the MCP server; Compare labels; "Source unavailable" wording; plot colours
