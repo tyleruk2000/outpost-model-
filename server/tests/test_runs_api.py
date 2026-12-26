@@ -21,7 +21,7 @@ from modellab.kinds.base import TrainContext
 from modellab.kinds.gpt_kind import GPTKind
 from modellab.training import routes as runs_routes
 from modellab.training.runs import RunStore
-from modellab.training.worker import prepare_inputs, resolve_device
+from modellab.training.worker import SHUTDOWN_SECONDS, prepare_inputs, resolve_device
 from test_kinds import DummyKind
 
 TIMEOUT = 30.0
@@ -468,7 +468,17 @@ def test_a_failed_run_can_continue_from_its_last_checkpoint(lab, dummy_kind):
     assert [row["step"] for row in steps] == [1, 2, 3]
 
 
-def test_shutdown_stops_an_active_run(tmp_path):
+def test_shutdown_stops_an_active_run(tmp_path, monkeypatch):
+    import modellab.app as app_module
+
+    # This is the clean path: the run finishes its step, saves and is "stopped". On a
+    # quiet Mac that takes about 0.35 seconds; with every core busy it took 1.2 to 3.5
+    # seconds (26 December 2026), past the lab's 2-second limit, so the lab rightly gave
+    # up and left the run "running". That limit and what it leaves behind are tested by
+    # `test_shutdown_gives_up_on_a_run_that_will_not_stop`. Here the limit is the
+    # worker's own, so the test does not measure the machine; shutdown still returns
+    # as soon as the run has stopped.
+    monkeypatch.setattr(app_module, "STOP_RUN_SECONDS", SHUTDOWN_SECONDS)
     data_dir = tmp_path / "data"
     with TestClient(create_app(data_dir, allowed_hosts=TEST_HOSTS)) as client:
         lab = type("Lab", (), {"client": client, "data_dir": data_dir})()
