@@ -5,6 +5,7 @@ import { expect, type APIRequestContext, type Page, test } from "@playwright/tes
 import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
 import { forgetMachinesAt, groupAlive, machinePort, processAlive, startFakeMachine, startMachineLab, stopAll } from "./fleet-processes.mjs";
 import { noPageOverflow } from "./helpers/layout";
+import { CHECK_ANSWER_MS } from "./helpers/fleet";
 import { startRun } from "./helpers/records";
 
 // The fleet in a real browser against machines that are real processes
@@ -207,16 +208,16 @@ test("Machines shows a hostile or broken fake machine's every state in true word
     const machine = await addMachine(request, "Fake desk", fake.address, key);
     await page.goto("/machines");
     const card = page.getByRole("article", { name: "Fake desk" });
-    await expect(card.getByText("Reachable", { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(card.getByText("Reachable", { exact: true })).toBeVisible({ timeout: CHECK_ANSWER_MS });
     const check = card.getByRole("button", { name: "Check Fake desk" });
 
     /** Press Check by keyboard and wait for the state's title; focus stays on Check. A
      * press during a timed check is ignored (one check at a time), so wait for it to end. */
     async function checkShows(title: string) {
       await check.focus();
-      await expect(check).not.toHaveAttribute("aria-disabled", "true");
+      await expect(check).not.toHaveAttribute("aria-disabled", "true", { timeout: CHECK_ANSWER_MS });
       await page.keyboard.press("Enter");
-      await expect(card.getByText(`Checked Fake desk: ${title.toLowerCase()}.`)).toBeAttached({ timeout: 20_000 });
+      await expect(card.getByText(`Checked Fake desk: ${title.toLowerCase()}.`)).toBeAttached({ timeout: CHECK_ANSWER_MS });
       await expect(card.getByText(title, { exact: true })).toBeVisible();
       await expect(check).toBeFocused();
     }
@@ -281,7 +282,7 @@ test("Machines shows a hostile or broken fake machine's every state in true word
     expect(await fake.requests()).toEqual(["POST hello"]);
 
     // Still usable by keyboard: Remove opens its question and Escape closes it.
-    await expect(page.getByRole("button", { name: "Remove Fake desk" })).not.toHaveAttribute("aria-disabled", "true", { timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "Remove Fake desk" })).not.toHaveAttribute("aria-disabled", "true", { timeout: CHECK_ANSWER_MS });
     await press(page, "Remove Fake desk");
     await expect(page.getByRole("region", { name: "Remove this machine?" })).toBeVisible();
     await press(page, "Remove the machine");
