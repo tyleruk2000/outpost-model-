@@ -12,6 +12,7 @@
 
 /** The lab's own numbers these words name (server constants). */
 const TIME_WINDOW_S = 300; // fleet/protocol.py TIME_WINDOW_S
+const FLEET_PROTOCOL = 2; // fleet/protocol.py FLEET_PROTOCOL
 const MAX_EXCHANGES = 8; // fleet/client.py MAX_CONCURRENT
 const MAX_MACHINES = 16; // fleet/machines.py MAX_MACHINES
 const MAX_ADDRESS_LENGTH = 300; // fleet/addresses.py MAX_ADDRESS_LENGTH
@@ -97,6 +98,7 @@ const MACHINE_CODES: Record<string, string> = {
   fleet_sent_runs_full: "The person at that machine can delete runs sent to it, on its Runs screen or in Storage; stopping a run does not free its place.",
   fleet_tokenisers_full: "The person at that machine can delete received tokenisers, on its Tokenisers screen or in Storage, then you can send again.",
   fleet_datasets_full: "The person at that machine can delete received datasets, on its Datasets screen or in Storage, then you can send again.",
+  fleet_wrong_machine: "The machine says the request was signed for another machine. Check again; if it keeps happening, remove this machine and add it again.",
 };
 
 /** What an address kind (`addresses.py`: judged on what the name resolved to) means for
@@ -189,12 +191,16 @@ export function stateWords(code: string, fields: Fields = {}, options: {
     }
     case "fleet_protocol_mismatch": {
       const there = whole(fields.machine_protocol);
-      const here = whole(fields.lab_protocol) ?? 1;
+      const here = whole(fields.lab_protocol) ?? FLEET_PROTOCOL;
       const spoken = there === null ? "an unknown fleet protocol" : `fleet protocol ${there}`;
       const what = fields.verified === true
         ? `That machine speaks ${spoken}; this lab speaks ${here}.`
         : `The address answered that it speaks ${spoken}; this lab speaks ${here}. The answer was not signed, so this is the machine's own claim.`;
-      return { title: "Protocol differs", tone: "warn", what, next: "Update the older lab (git pull, then restart it) and try again." };
+      // The two labs cannot work together until both speak the same protocol; the
+      // numbers say which one is older.
+      const older = there === null || there === here ? "the older lab" : there < here ? "the lab on that machine" : "this lab";
+      return { title: "Protocol differs", tone: "warn", what,
+        next: `Update ${older} (git pull, then restart it), then check again. Until then, that machine refuses every request from this lab.` };
     }
     case "fleet_answer_too_large": {
       const limit = whole(fields.limit);

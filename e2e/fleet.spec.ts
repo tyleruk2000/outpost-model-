@@ -250,11 +250,12 @@ test("Machines shows a hostile or broken fake machine's every state in true word
       await expect(card.getByText(/^That machine's clock is (399|400|401) seconds ahead of this one; the labs accept at most 300 seconds\.$/)).toBeVisible();
     });
 
-    // Another protocol, claimed unsigned: the machine's own claim.
-    await fake.mode("protocol_2");
+    // An older protocol, claimed unsigned: the machine's own claim, and the lab to update.
+    await fake.mode("protocol_1");
     await checkShows("Protocol differs");
     await atBothWidths(page, async () => {
-      await expect(card.getByText("The address answered that it speaks fleet protocol 2; this lab speaks 1. The answer was not signed, so this is the machine's own claim.")).toBeVisible();
+      await expect(card.getByText("The address answered that it speaks fleet protocol 1; this lab speaks 2. The answer was not signed, so this is the machine's own claim.")).toBeVisible();
+      await expect(card.getByText("Update the lab on that machine (git pull, then restart it), then check again. Until then, that machine refuses every request from this lab.")).toBeVisible();
     });
 
     // An answer whose signature does not verify: not used.
