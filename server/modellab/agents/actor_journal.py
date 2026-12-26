@@ -21,9 +21,9 @@ import re
 from modellab.errors import LabError
 
 from . import store
-from .durable import _sealed, _sha, damaged
+from .durable import damaged, sealed, sha
 
-__all__ = ["JOURNAL", "MAX_ENTRIES", "MAX_JOURNAL_BYTES", "TurnJournal", "_sha"]
+__all__ = ["JOURNAL", "MAX_ENTRIES", "MAX_JOURNAL_BYTES", "TurnJournal", "sha"]
 
 JOURNAL = "journal.json"
 MAX_ENTRIES = 40
@@ -83,7 +83,7 @@ class TurnJournal:
             raise damaged()
         entries = saved.get("entries")
         if saved.get("version") != 1 or saved.get("run") != run_id or not isinstance(entries, list) \
-                or len(entries) > MAX_ENTRIES or not all(isinstance(e, dict) and _sealed(e) == e for e in entries):
+                or len(entries) > MAX_ENTRIES or not all(isinstance(e, dict) and sealed(e) == e for e in entries):
             raise damaged()
         steps = [e.get("step") for e in entries]
         if len(set(steps)) != len(steps) or not all(_well_formed(e, key_prefix) for e in entries):
@@ -98,7 +98,7 @@ class TurnJournal:
         others = [e for e in self.entries if e["step"] != entry["step"]]
         if len(others) >= MAX_ENTRIES:
             raise _large()
-        entries = [*others, _sealed(entry)]
+        entries = [*others, sealed(entry)]
         raw = json.dumps({"version": 1, "run": self.run_id, "entries": entries}, ensure_ascii=False).encode("utf-8")
         if len(raw) > MAX_JOURNAL_BYTES:
             raise _large()

@@ -1,6 +1,10 @@
 [
   "/api/agents",
   "/api/agents/active",
+  "/api/agents/actors",
+  "/api/agents/actors/{name}",
+  "/api/agents/actors/{name}/check",
+  "/api/agents/actors/{name}/files/{file}",
   "/api/agents/mcp",
   "/api/agents/runs/{run_id}",
   "/api/agents/runs/{run_id}/calls/{number}/context",
@@ -92,6 +96,7 @@
   "/api/learn-lookup/jobs/{job_id}",
   "/api/learn-lookup/runs/{run_id}",
   "/api/limits",
+  "/api/mcp-server",
   "/api/model-tree/jobs/{job_id}",
   "/api/model-tree/limits",
   "/api/model-tree/trees",

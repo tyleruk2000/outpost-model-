@@ -5,6 +5,7 @@ The child process, the host and the routes are tested in ``test_agents_actor_pro
 """
 
 import json
+import threading
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -325,7 +326,9 @@ def test_the_worked_example_passes_its_check(data, ollama):
     assert [t["function"]["name"] for t in request["tools"]] == ["lookup_note", "calculate", "remember", "set_timer", "post_to_board"]
     assert request["messages"][-1] == {"role": "user", "content": EXAMPLE["message"]}
     measures = second["measures"]
-    assert set(measures) == {"first_request_ms", "first_request_cpu_s", "end_cpu_s", "wall_ms", "maxrss_bytes", "state_bytes_start"}
+    assert set(measures) == {"first_request_ms", "first_request_cpu_s", "end_cpu_s", "wall_ms", "maxrss_bytes", "state_bytes_start",
+                             "first_request"}
+    assert measures.pop("first_request") == "sent"
     assert all(isinstance(v, (int, float)) and v >= 0 for v in measures.values())
 
 
@@ -649,3 +652,129 @@ def test_a_turn_record_with_another_model_digest_refuses_replay(data, ollama, cr
     store.save_record(data, record)
     [turn] = wake(data, client)["turns"]
     assert (turn["state"], turn["ended"], turn["sent"]) == ("failed", "journal_changed", 0) and len(fake.chats) == 2
+
+
+# ---- what phase 2 needs of the turn (the review of phase 1) ----
+
+
+def test_a_stop_leaves_the_turn_open_and_the_next_wake_carries_it_on(data, ollama):
+    # Stop is the parent ending the wake; in process it is the wake's stop event. The turn
+    # was not finished, so it stays open (never failed) and the next wake resumes it.
+    fake, client = ollama
+    made(data)
+    say(data, "How much water does greenhouse A need today? Post it on the board.")
+    stop = threading.Event()
+    replies = list(WAKE_2)
+
+    def script(body):
+        stop.set()  # pressed while call 1 was being answered
+        return replies.pop(0)
+
+    fake.script = script
+    report = actor_turn.handle_wake(data, NAME, client, crash_at=None, now=lambda: T0, stop=stop)
+    assert report["outcome"] == "stopped" and report["error"] is None
+    [turn] = report["turns"]
+    assert (turn["state"], turn["ended"], turn["sent"]) == ("open", "stopped", 1)
+    [saved] = actor_state.read(data, NAME, "turns.json")
+    assert saved["state"] == "open" and [m["id"] for m in actor_state.pending(data, NAME)] == ["000001"]
+    assert store.load_record(data, saved["run_id"])["state"] == "stopped"
+    fake.script = queue(*WAKE_2[1:])
+    [turn] = wake(data, client)["turns"]
+    assert (turn["state"], turn["attempt"], turn["replayed"], turn["sent"]) == ("handled", 2, 1, 3)
+    assert len(fake.chats) == 4
+
+
+def test_calls_sent_by_attempts_that_died_do_not_use_up_a_later_attempts_budget(data, ollama, crashes):
+    # Calls that earlier attempts sent but never journalled (the process died between the
+    # record's save and the journal's) are in the record; the budget counts this turn's
+    # calls, replayed or sent in this attempt, so a turn after several deaths can finish.
+    fake, client = ollama
+    made(data)
+    say(data, "How much water does greenhouse A need today? Post it on the board.")
+    fake.script = queue(*WAKE_2)
+    with pytest.raises(actor_turn.Crashed):
+        wake(data, client, crash_at="call:1")
+    [open_turn] = actor_state.read(data, NAME, "turns.json")
+    record = store.load_record(data, open_turn["run_id"])
+    lost = dict(record["calls"][0])
+    record["calls"] += [{**lost, "n": n} for n in range(2, 2 + actor_turn.BUDGET)]
+    store.save_record(data, record)
+    [turn] = wake(data, client)["turns"]
+    assert (turn["state"], turn["ended"], turn["replayed"], turn["sent"]) == ("handled", "answer", 1, 3)
+
+
+def test_the_report_says_whether_the_first_request_was_sent_or_replayed(data, ollama, crashes):
+    fake, client = ollama
+    made(data)
+    say(data, "How much water does greenhouse A need today? Post it on the board.")
+    fake.script = queue(*WAKE_2)
+    with pytest.raises(actor_turn.Crashed):
+        wake(data, client, crash_at="call:2")
+    report = wake(data, client)
+    assert report["measures"]["first_request"] == "replayed" and report["measures"]["first_request_ms"] is not None
+    say(data, "Hello.")
+    fake.script = queue(reply("Hello to you."))
+    assert wake(data, client)["measures"]["first_request"] == "sent"
+    assert wake(data, client)["measures"]["first_request"] is None  # nothing waiting: no request built
+
+
+def set_timer_turn(data, client, fake, note="water again"):
+    say(data, "Remind me.")
+    fake.script = queue(reply(calls=[("set_timer", {"minutes": "1", "note": note})]), reply("Done."))
+    [turn] = wake(data, client)["turns"]
+    return next(s for s in store.load_record(data, turn["run_id"])["steps"] if s["kind"] == "tool")
+
+
+def test_the_timer_limit_counts_waiting_timers_only(data, ollama):
+    # (call, for the owner) A long-lived agent does not run out of timers: delivered ones are
+    # dropped from timers.json when room is needed, and only waiting ones count.
+    fake, client = ollama
+    made(data)
+    actor_state.write(data, NAME, "timers.json", [{**timer(k), "id": f"{NAME}/99/t{k}"} for k in range(1, 17)])
+    assert set_timer_turn(data, client, fake)["verdict"] == "refused"
+    # Delivered (recorded as the server's deliver does; their mailbox messages left out, so
+    # the next wake has only the new message to handle).
+    actor_state.write(data, NAME, "deliveries.json",
+                      [{"timer": t["id"], "message": "000001", "at": T0.isoformat()} for t in actor_state.due(data, NAME, T0)])
+    assert set_timer_turn(data, client, fake)["verdict"] == "ran"
+    timers = actor_state.read(data, NAME, "timers.json")
+    delivered = {d["timer"] for d in actor_state.read(data, NAME, "deliveries.json")}
+    assert len([t for t in timers if t["id"] not in delivered]) == 1 and len(timers) <= actor_state.MAX_TIMERS
+
+
+def test_a_timer_dropped_after_delivery_is_not_set_again_by_a_replay(data, ollama, crashes):
+    fake, client = ollama
+    made(data)
+    say(data, "Remind me.")
+    arguments = {"minutes": "1", "note": "water"}
+    fake.script = queue(reply(calls=[("set_timer", arguments)]), reply("Done."))
+    with pytest.raises(actor_turn.Crashed):
+        wake(data, client, crash_at="call:1")
+    # By hand: the timer the turn's effect would have written, delivered and then dropped,
+    # with the journal holding only its intent (the process died before "done").
+    key = f"{NAME}/1/t1"
+    actor_state.write(data, NAME, "timers.json", [{**timer(1), "id": key}])
+    actor_state.deliver(data, NAME, T0 + timedelta(minutes=5))
+    actor_state.write(data, NAME, "timers.json", [])
+    [open_turn] = actor_state.read(data, NAME, "turns.json")
+    TurnJournal.load(data, open_turn["run_id"]).put(
+        {"step": "t1", "kind": "tool", "inputs_sha256": actor_turn.sha({"step": "t1", "tool": "set_timer", "arguments": arguments}),
+         "verdict": "ran", "content": "", "key": key, "state": "intent", "at": T0.isoformat()})
+    fake.script = queue(reply("Done."), reply("Watered."))  # the open turn, then the timer's own message
+    report = wake(data, client)
+    assert [t["state"] for t in report["turns"]] == ["handled", "handled"]
+    assert actor_state.read(data, NAME, "timers.json") == []
+
+
+def test_a_failed_message_keeps_its_reason_in_turns(data, ollama):
+    # (call, for the owner) A failed message is not retried; the person sends it again. Its
+    # reason is kept with its turn so the page can show it.
+    fake, client = ollama
+    made(data)
+    say(data, "Loop.")
+    fake.script = lambda body: reply(calls=[("lookup_note", {"key": "greenhouse-a"})])
+    [turn] = wake(data, client)["turns"]
+    assert (turn["state"], turn["ended"]) == ("failed", "call_budget")
+    [saved] = actor_state.read(data, NAME, "turns.json")
+    assert saved["state"] == "failed" and saved["ended"] == "call_budget" and "6 model calls" in saved["detail"]
+    assert actor_state.pending(data, NAME) == []

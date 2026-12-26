@@ -1,0 +1,2343 @@
+{
+ "about": "Made by the lab's own server code (server/tests/test_agents_actor_process.py, test_the_web_fixture_is_made_by_the_server_against_the_fake) against the tests' scripted fake Ollama on a loopback port: not a real model's output. Each wake ran as a real child process; the crash is a real SIGKILL and the stop a real kill of the process group. Times, process ids and durations are from the machine that made it. Remake it with MODELLAB_WRITE_ACTOR_FIXTURE=1 (it waits about two minutes, in real time, for the timer to be due).",
+ "made_with": "scripted fake Ollama",
+ "real_model": false,
+ "empty": {
+  "actors": [],
+  "held": null,
+  "limits": {
+   "actors": 8,
+   "message_chars": 500,
+   "waiting": 32,
+   "memory": 32,
+   "memory_chars": 200,
+   "timers": 16,
+   "minutes": [
+    "1",
+    "2",
+    "5",
+    "15",
+    "60"
+   ],
+   "board_chars": 200,
+   "bytes": {
+    "actor.json": 4096,
+    "conversation.json": 65536,
+    "memory.json": 49152,
+    "timers.json": 16384,
+    "deliveries.json": 16384,
+    "board.txt": 16384,
+    "turns.json": 262144,
+    "wakes.json": 262144,
+    "mailbox": 4096
+   },
+   "messages_per_wake": 4,
+   "history": 6,
+   "budget": 6,
+   "num_ctx": 4096,
+   "wake_seconds": 900,
+   "startup_seconds": 120
+  },
+  "crash_points": [
+   "call:1",
+   "call:2",
+   "effect_key",
+   "effect_done"
+  ],
+  "example": {
+   "about": "The worked example for An agent that sleeps, and the code check run on the actor's files after it. The message is authored; the model's words are its own.",
+   "actor": "greenhouse-keeper",
+   "model": "qwen3:1.7b",
+   "message": "Greenhouse A's tomatoes were just planted. Remember that, and remind me in 2 minutes to water them.",
+   "timer_note_contains": "water",
+   "board": {
+    "contains": [
+     "24",
+     "greenhouse a"
+    ],
+    "lines_in_wake": 1
+   },
+   "memory_contains": "tomato",
+   "timers_set": 1
+  }
+ },
+ "created": {
+  "actor": {
+   "version": 1,
+   "name": "greenhouse-keeper",
+   "model": {
+    "name": "qwen3:1.7b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "created_at": "2026-12-26T10:40:39.616+00:00"
+  },
+  "state": "asleep",
+  "damaged": [],
+  "held": null,
+  "lock": {
+   "held_by_other_process": false,
+   "pid": null
+  },
+  "files": [
+   {
+    "name": "actor.json",
+    "file": "actor.json",
+    "bytes": 191,
+    "sha256": "2ce8fbf1759937a2979403c7a36afa5b3aadfb8ab4773b035ee120a8d51bd1f4",
+    "damaged": false
+   },
+   {
+    "name": "conversation.json",
+    "file": "conversation.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "memory.json",
+    "file": "memory.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "timers.json",
+    "file": "timers.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "deliveries.json",
+    "file": "deliveries.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "board.txt",
+    "file": "board.txt",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "turns.json",
+    "file": "turns.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "wakes.json",
+    "file": "wakes.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   }
+  ],
+  "sizes": {
+   "actor.json": 191,
+   "total": 191
+  },
+  "mailbox": [],
+  "mailbox_total": 0,
+  "pending": [],
+  "timers": [],
+  "deliveries": [],
+  "turns": [],
+  "turns_total": 0,
+  "open_turn": null,
+  "wakes": [],
+  "totals": {
+   "wakes": 0,
+   "end_unknown": 0,
+   "awake_s": 0,
+   "asleep_s": 0.025,
+   "cpu_s": 0,
+   "cpu_wakes": 0,
+   "calls_sent": 0,
+   "calls_replayed": 0,
+   "prompt_tokens": 0,
+   "output_tokens": 0
+  },
+  "full": {
+   "mailbox": false,
+   "timers": false,
+   "memory": false,
+   "wakes": false
+  },
+  "now": "2026-12-26T10:40:39.641+00:00"
+ },
+ "left_in_mailbox": {
+  "actor": {
+   "version": 1,
+   "name": "greenhouse-keeper",
+   "model": {
+    "name": "qwen3:1.7b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "created_at": "2026-12-26T10:40:39.616+00:00"
+  },
+  "state": "asleep",
+  "damaged": [],
+  "held": null,
+  "lock": {
+   "held_by_other_process": false,
+   "pid": null
+  },
+  "files": [
+   {
+    "name": "actor.json",
+    "file": "actor.json",
+    "bytes": 191,
+    "sha256": "2ce8fbf1759937a2979403c7a36afa5b3aadfb8ab4773b035ee120a8d51bd1f4",
+    "damaged": false
+   },
+   {
+    "name": "conversation.json",
+    "file": "conversation.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "memory.json",
+    "file": "memory.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "timers.json",
+    "file": "timers.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "deliveries.json",
+    "file": "deliveries.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "board.txt",
+    "file": "board.txt",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "turns.json",
+    "file": "turns.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "wakes.json",
+    "file": "wakes.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "mailbox/000001.json",
+    "file": "mailbox-000001",
+    "bytes": 178,
+    "sha256": "ca988b522e2a96b13aea9fde708f908f068bcc26366f44a161a81a22930df96a",
+    "damaged": false
+   }
+  ],
+  "sizes": {
+   "actor.json": 191,
+   "mailbox/000001.json": 178,
+   "total": 369
+  },
+  "mailbox": [
+   {
+    "id": "000001",
+    "kind": "message",
+    "text": "Greenhouse A's tomatoes were just planted. Remember that, and remind me in 2 minutes to water them.",
+    "at": "2026-12-26T10:40:39.649+00:00",
+    "timer": null,
+    "status": "waiting",
+    "turn": null,
+    "run_id": null,
+    "attempt": null,
+    "ended": null,
+    "detail": null
+   }
+  ],
+  "mailbox_total": 1,
+  "pending": [
+   "000001"
+  ],
+  "timers": [],
+  "deliveries": [],
+  "turns": [],
+  "turns_total": 0,
+  "open_turn": null,
+  "wakes": [],
+  "totals": {
+   "wakes": 0,
+   "end_unknown": 0,
+   "awake_s": 0,
+   "asleep_s": 0.056,
+   "cpu_s": 0,
+   "cpu_wakes": 0,
+   "calls_sent": 0,
+   "calls_replayed": 0,
+   "prompt_tokens": 0,
+   "output_tokens": 0
+  },
+  "full": {
+   "mailbox": false,
+   "timers": false,
+   "memory": false,
+   "wakes": false
+  },
+  "now": "2026-12-26T10:40:39.672+00:00"
+ },
+ "after_wake_1": {
+  "actor": {
+   "version": 1,
+   "name": "greenhouse-keeper",
+   "model": {
+    "name": "qwen3:1.7b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "created_at": "2026-12-26T10:40:39.616+00:00"
+  },
+  "state": "asleep",
+  "damaged": [],
+  "held": null,
+  "lock": {
+   "held_by_other_process": false,
+   "pid": null
+  },
+  "files": [
+   {
+    "name": "actor.json",
+    "file": "actor.json",
+    "bytes": 191,
+    "sha256": "2ce8fbf1759937a2979403c7a36afa5b3aadfb8ab4773b035ee120a8d51bd1f4",
+    "damaged": false
+   },
+   {
+    "name": "conversation.json",
+    "file": "conversation.json",
+    "bytes": 250,
+    "sha256": "5d7e71cd0e5b6d707bb1961e7493dfcb58e15ddf3f478fb01003d4b8393944ce",
+    "damaged": false
+   },
+   {
+    "name": "memory.json",
+    "file": "memory.json",
+    "bytes": 127,
+    "sha256": "7ac5ca6c0876bbe676db9a02dc57083fbb56058567a55fd6895363a2cb8ee357",
+    "damaged": false
+   },
+   {
+    "name": "timers.json",
+    "file": "timers.json",
+    "bytes": 173,
+    "sha256": "3ab9035a2c1d932e598b2e0968d09987d5a32265b5ca18c8cd7fbfc77302ee74",
+    "damaged": false
+   },
+   {
+    "name": "deliveries.json",
+    "file": "deliveries.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "board.txt",
+    "file": "board.txt",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "turns.json",
+    "file": "turns.json",
+    "bytes": 224,
+    "sha256": "bf587707abbf008b1119f4264f12a3ad8a5da0ca44a93417aab9e7784c911ec3",
+    "damaged": false
+   },
+   {
+    "name": "wakes.json",
+    "file": "wakes.json",
+    "bytes": 816,
+    "sha256": "5f4c3d51b544e42e85bb4fc5f957674663226ea5c4e2a1a58fcfdf518d1374c5",
+    "damaged": false
+   },
+   {
+    "name": "mailbox/000001.json",
+    "file": "mailbox-000001",
+    "bytes": 178,
+    "sha256": "ca988b522e2a96b13aea9fde708f908f068bcc26366f44a161a81a22930df96a",
+    "damaged": false
+   }
+  ],
+  "sizes": {
+   "actor.json": 191,
+   "conversation.json": 250,
+   "memory.json": 127,
+   "timers.json": 173,
+   "turns.json": 224,
+   "wakes.json": 816,
+   "mailbox/000001.json": 178,
+   "total": 1959
+  },
+  "mailbox": [
+   {
+    "id": "000001",
+    "kind": "message",
+    "text": "Greenhouse A's tomatoes were just planted. Remember that, and remind me in 2 minutes to water them.",
+    "at": "2026-12-26T10:40:39.649+00:00",
+    "timer": null,
+    "status": "handled",
+    "turn": 1,
+    "run_id": "4dfb4a3eeac84e00a3c921a9c6a62c93",
+    "attempt": 1,
+    "ended": "answer",
+    "detail": null
+   }
+  ],
+  "mailbox_total": 1,
+  "pending": [],
+  "timers": [
+   {
+    "id": "greenhouse-keeper/1/t2",
+    "minutes": "2",
+    "note": "water the tomatoes in greenhouse A",
+    "set_at": "2026-12-26T10:40:40.078+00:00",
+    "due_at": "2026-12-26T10:42:40.078+00:00",
+    "status": "waiting",
+    "due_in_s": 119.898
+   }
+  ],
+  "deliveries": [],
+  "turns": [
+   {
+    "message": "000001",
+    "run_id": "4dfb4a3eeac84e00a3c921a9c6a62c93",
+    "turn": 1,
+    "attempt": 1,
+    "state": "handled",
+    "started_at": "2026-12-26T10:40:39.988+00:00",
+    "ended": "answer",
+    "detail": null,
+    "ended_at": "2026-12-26T10:40:40.089+00:00"
+   }
+  ],
+  "turns_total": 1,
+  "open_turn": null,
+  "wakes": [
+   {
+    "n": 1,
+    "id": "28ac5b692a144870b81a205920188679",
+    "trigger": "wake",
+    "crash_at": null,
+    "model": {
+     "name": "qwen3:1.7b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "started_at": "2026-12-26T10:40:39.697+00:00",
+    "ended_at": "2026-12-26T10:40:40.164+00:00",
+    "pid": 43488,
+    "outcome": "slept",
+    "exit_status": 0,
+    "signal": null,
+    "signal_name": null,
+    "cold_start_ms": 284.6,
+    "wall_ms": 465.5,
+    "report": {
+     "version": 1,
+     "turns": [
+      {
+       "message": "000001",
+       "run_id": "4dfb4a3eeac84e00a3c921a9c6a62c93",
+       "turn": 1,
+       "attempt": 1,
+       "state": "handled",
+       "sent": 2,
+       "replayed": 0,
+       "ended": "answer"
+      }
+     ],
+     "measures": {
+      "first_request_ms": 8.2,
+      "first_request_cpu_s": 0.2284,
+      "end_cpu_s": 0.271,
+      "wall_ms": 106.3,
+      "first_request": "sent",
+      "maxrss_bytes": 59899904,
+      "state_bytes_start": 644
+     },
+     "outcome": "slept",
+     "error": null,
+     "ready_cpu_s": 0.2209,
+     "pid": 43488
+    },
+    "error": null
+   }
+  ],
+  "totals": {
+   "wakes": 1,
+   "end_unknown": 0,
+   "awake_s": 0.467,
+   "asleep_s": 0.096,
+   "cpu_s": 0.271,
+   "cpu_wakes": 1,
+   "calls_sent": 2,
+   "calls_replayed": 0,
+   "prompt_tokens": 200,
+   "output_tokens": 20
+  },
+  "full": {
+   "mailbox": false,
+   "timers": false,
+   "memory": false,
+   "wakes": false
+  },
+  "now": "2026-12-26T10:40:40.179+00:00"
+ },
+ "timer_due": {
+  "actor": {
+   "version": 1,
+   "name": "greenhouse-keeper",
+   "model": {
+    "name": "qwen3:1.7b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "created_at": "2026-12-26T10:40:39.616+00:00"
+  },
+  "state": "asleep",
+  "damaged": [],
+  "held": null,
+  "lock": {
+   "held_by_other_process": false,
+   "pid": null
+  },
+  "files": [
+   {
+    "name": "actor.json",
+    "file": "actor.json",
+    "bytes": 191,
+    "sha256": "2ce8fbf1759937a2979403c7a36afa5b3aadfb8ab4773b035ee120a8d51bd1f4",
+    "damaged": false
+   },
+   {
+    "name": "conversation.json",
+    "file": "conversation.json",
+    "bytes": 250,
+    "sha256": "5d7e71cd0e5b6d707bb1961e7493dfcb58e15ddf3f478fb01003d4b8393944ce",
+    "damaged": false
+   },
+   {
+    "name": "memory.json",
+    "file": "memory.json",
+    "bytes": 127,
+    "sha256": "7ac5ca6c0876bbe676db9a02dc57083fbb56058567a55fd6895363a2cb8ee357",
+    "damaged": false
+   },
+   {
+    "name": "timers.json",
+    "file": "timers.json",
+    "bytes": 173,
+    "sha256": "3ab9035a2c1d932e598b2e0968d09987d5a32265b5ca18c8cd7fbfc77302ee74",
+    "damaged": false
+   },
+   {
+    "name": "deliveries.json",
+    "file": "deliveries.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "board.txt",
+    "file": "board.txt",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "turns.json",
+    "file": "turns.json",
+    "bytes": 224,
+    "sha256": "bf587707abbf008b1119f4264f12a3ad8a5da0ca44a93417aab9e7784c911ec3",
+    "damaged": false
+   },
+   {
+    "name": "wakes.json",
+    "file": "wakes.json",
+    "bytes": 816,
+    "sha256": "5f4c3d51b544e42e85bb4fc5f957674663226ea5c4e2a1a58fcfdf518d1374c5",
+    "damaged": false
+   },
+   {
+    "name": "mailbox/000001.json",
+    "file": "mailbox-000001",
+    "bytes": 178,
+    "sha256": "ca988b522e2a96b13aea9fde708f908f068bcc26366f44a161a81a22930df96a",
+    "damaged": false
+   }
+  ],
+  "sizes": {
+   "actor.json": 191,
+   "conversation.json": 250,
+   "memory.json": 127,
+   "timers.json": 173,
+   "turns.json": 224,
+   "wakes.json": 816,
+   "mailbox/000001.json": 178,
+   "total": 1959
+  },
+  "mailbox": [
+   {
+    "id": "000001",
+    "kind": "message",
+    "text": "Greenhouse A's tomatoes were just planted. Remember that, and remind me in 2 minutes to water them.",
+    "at": "2026-12-26T10:40:39.649+00:00",
+    "timer": null,
+    "status": "handled",
+    "turn": 1,
+    "run_id": "4dfb4a3eeac84e00a3c921a9c6a62c93",
+    "attempt": 1,
+    "ended": "answer",
+    "detail": null
+   }
+  ],
+  "mailbox_total": 1,
+  "pending": [],
+  "timers": [
+   {
+    "id": "greenhouse-keeper/1/t2",
+    "minutes": "2",
+    "note": "water the tomatoes in greenhouse A",
+    "set_at": "2026-12-26T10:40:40.078+00:00",
+    "due_at": "2026-12-26T10:42:40.078+00:00",
+    "status": "due",
+    "due_for_s": 0.512
+   }
+  ],
+  "deliveries": [],
+  "turns": [
+   {
+    "message": "000001",
+    "run_id": "4dfb4a3eeac84e00a3c921a9c6a62c93",
+    "turn": 1,
+    "attempt": 1,
+    "state": "handled",
+    "started_at": "2026-12-26T10:40:39.988+00:00",
+    "ended": "answer",
+    "detail": null,
+    "ended_at": "2026-12-26T10:40:40.089+00:00"
+   }
+  ],
+  "turns_total": 1,
+  "open_turn": null,
+  "wakes": [
+   {
+    "n": 1,
+    "id": "28ac5b692a144870b81a205920188679",
+    "trigger": "wake",
+    "crash_at": null,
+    "model": {
+     "name": "qwen3:1.7b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "started_at": "2026-12-26T10:40:39.697+00:00",
+    "ended_at": "2026-12-26T10:40:40.164+00:00",
+    "pid": 43488,
+    "outcome": "slept",
+    "exit_status": 0,
+    "signal": null,
+    "signal_name": null,
+    "cold_start_ms": 284.6,
+    "wall_ms": 465.5,
+    "report": {
+     "version": 1,
+     "turns": [
+      {
+       "message": "000001",
+       "run_id": "4dfb4a3eeac84e00a3c921a9c6a62c93",
+       "turn": 1,
+       "attempt": 1,
+       "state": "handled",
+       "sent": 2,
+       "replayed": 0,
+       "ended": "answer"
+      }
+     ],
+     "measures": {
+      "first_request_ms": 8.2,
+      "first_request_cpu_s": 0.2284,
+      "end_cpu_s": 0.271,
+      "wall_ms": 106.3,
+      "first_request": "sent",
+      "maxrss_bytes": 59899904,
+      "state_bytes_start": 644
+     },
+     "outcome": "slept",
+     "error": null,
+     "ready_cpu_s": 0.2209,
+     "pid": 43488
+    },
+    "error": null
+   }
+  ],
+  "totals": {
+   "wakes": 1,
+   "end_unknown": 0,
+   "awake_s": 0.467,
+   "asleep_s": 120.506,
+   "cpu_s": 0.271,
+   "cpu_wakes": 1,
+   "calls_sent": 2,
+   "calls_replayed": 0,
+   "prompt_tokens": 200,
+   "output_tokens": 20
+  },
+  "full": {
+   "mailbox": false,
+   "timers": false,
+   "memory": false,
+   "wakes": false
+  },
+  "now": "2026-12-26T10:42:40.589+00:00"
+ },
+ "crashed": {
+  "actor": {
+   "version": 1,
+   "name": "greenhouse-keeper",
+   "model": {
+    "name": "qwen3:1.7b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "created_at": "2026-12-26T10:40:39.616+00:00"
+  },
+  "state": "crashed",
+  "damaged": [],
+  "held": null,
+  "lock": {
+   "held_by_other_process": false,
+   "pid": null
+  },
+  "files": [
+   {
+    "name": "actor.json",
+    "file": "actor.json",
+    "bytes": 191,
+    "sha256": "2ce8fbf1759937a2979403c7a36afa5b3aadfb8ab4773b035ee120a8d51bd1f4",
+    "damaged": false
+   },
+   {
+    "name": "conversation.json",
+    "file": "conversation.json",
+    "bytes": 250,
+    "sha256": "5d7e71cd0e5b6d707bb1961e7493dfcb58e15ddf3f478fb01003d4b8393944ce",
+    "damaged": false
+   },
+   {
+    "name": "memory.json",
+    "file": "memory.json",
+    "bytes": 127,
+    "sha256": "7ac5ca6c0876bbe676db9a02dc57083fbb56058567a55fd6895363a2cb8ee357",
+    "damaged": false
+   },
+   {
+    "name": "timers.json",
+    "file": "timers.json",
+    "bytes": 173,
+    "sha256": "3ab9035a2c1d932e598b2e0968d09987d5a32265b5ca18c8cd7fbfc77302ee74",
+    "damaged": false
+   },
+   {
+    "name": "deliveries.json",
+    "file": "deliveries.json",
+    "bytes": 92,
+    "sha256": "eb03f46167bf655476613aaf41c5932534d4c71ca6eddc7a5ef81dc030fe405d",
+    "damaged": false
+   },
+   {
+    "name": "board.txt",
+    "file": "board.txt",
+    "bytes": 86,
+    "sha256": "20d716130c455cb34e19fc1365e9a7cd4eff3b646841f0277c8c0da0802d94ff",
+    "damaged": false
+   },
+   {
+    "name": "turns.json",
+    "file": "turns.json",
+    "bytes": 383,
+    "sha256": "206efbf53e292709484274042181da8a83d9a263ca29df6f42c4e531d9e493ef",
+    "damaged": false
+   },
+   {
+    "name": "wakes.json",
+    "file": "wakes.json",
+    "bytes": 1250,
+    "sha256": "6a984954fa496951215085824a86bde224ab59879d26363fb43bf99de5c3f068",
+    "damaged": false
+   },
+   {
+    "name": "mailbox/000001.json",
+    "file": "mailbox-000001",
+    "bytes": 178,
+    "sha256": "ca988b522e2a96b13aea9fde708f908f068bcc26366f44a161a81a22930df96a",
+    "damaged": false
+   },
+   {
+    "name": "mailbox/000002.json",
+    "file": "mailbox-000002",
+    "bytes": 185,
+    "sha256": "75dbe02d30c0f55c914d74978d9d4b0b3415892f0831c39dd0b7bdb3060ab390",
+    "damaged": false
+   },
+   {
+    "name": "journal.json",
+    "file": "journal",
+    "bytes": 3445,
+    "sha256": "e8f1115c0812e058fa548f284f07dfded3f5cdce9db6ab1a0e3ea2bf40d163fb",
+    "damaged": false,
+    "path": "agents/runs/70d26539dd554028b537a30c78a3f7e5/journal.json"
+   }
+  ],
+  "sizes": {
+   "actor.json": 191,
+   "board.txt": 86,
+   "conversation.json": 250,
+   "deliveries.json": 92,
+   "memory.json": 127,
+   "timers.json": 173,
+   "turns.json": 383,
+   "wakes.json": 1250,
+   "mailbox/000001.json": 178,
+   "mailbox/000002.json": 185,
+   "total": 2915
+  },
+  "mailbox": [
+   {
+    "id": "000001",
+    "kind": "message",
+    "text": "Greenhouse A's tomatoes were just planted. Remember that, and remind me in 2 minutes to water them.",
+    "at": "2026-12-26T10:40:39.649+00:00",
+    "timer": null,
+    "status": "handled",
+    "turn": 1,
+    "run_id": "4dfb4a3eeac84e00a3c921a9c6a62c93",
+    "attempt": 1,
+    "ended": "answer",
+    "detail": null
+   },
+   {
+    "id": "000002",
+    "kind": "timer",
+    "text": "water the tomatoes in greenhouse A",
+    "at": "2026-12-26T10:42:40.602+00:00",
+    "timer": "greenhouse-keeper/1/t2",
+    "status": "open",
+    "turn": 2,
+    "run_id": "70d26539dd554028b537a30c78a3f7e5",
+    "attempt": 1,
+    "ended": null,
+    "detail": null
+   }
+  ],
+  "mailbox_total": 2,
+  "pending": [
+   "000002"
+  ],
+  "timers": [
+   {
+    "id": "greenhouse-keeper/1/t2",
+    "minutes": "2",
+    "note": "water the tomatoes in greenhouse A",
+    "set_at": "2026-12-26T10:40:40.078+00:00",
+    "due_at": "2026-12-26T10:42:40.078+00:00",
+    "status": "delivered",
+    "delivered_at": "2026-12-26T10:42:40.602+00:00",
+    "message": "000002",
+    "late_s": 0.524
+   }
+  ],
+  "deliveries": [
+   {
+    "timer": "greenhouse-keeper/1/t2",
+    "message": "000002",
+    "at": "2026-12-26T10:42:40.602+00:00"
+   }
+  ],
+  "turns": [
+   {
+    "message": "000001",
+    "run_id": "4dfb4a3eeac84e00a3c921a9c6a62c93",
+    "turn": 1,
+    "attempt": 1,
+    "state": "handled",
+    "started_at": "2026-12-26T10:40:39.988+00:00",
+    "ended": "answer",
+    "detail": null,
+    "ended_at": "2026-12-26T10:40:40.089+00:00"
+   },
+   {
+    "message": "000002",
+    "run_id": "70d26539dd554028b537a30c78a3f7e5",
+    "turn": 2,
+    "attempt": 1,
+    "state": "open",
+    "started_at": "2026-12-26T10:42:40.827+00:00",
+    "ended": null
+   }
+  ],
+  "turns_total": 2,
+  "open_turn": {
+   "message": "000002",
+   "run_id": "70d26539dd554028b537a30c78a3f7e5",
+   "turn": 2,
+   "attempt": 1,
+   "state": "open",
+   "started_at": "2026-12-26T10:42:40.827+00:00",
+   "ended": null
+  },
+  "wakes": [
+   {
+    "n": 1,
+    "id": "28ac5b692a144870b81a205920188679",
+    "trigger": "wake",
+    "crash_at": null,
+    "model": {
+     "name": "qwen3:1.7b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "started_at": "2026-12-26T10:40:39.697+00:00",
+    "ended_at": "2026-12-26T10:40:40.164+00:00",
+    "pid": 43488,
+    "outcome": "slept",
+    "exit_status": 0,
+    "signal": null,
+    "signal_name": null,
+    "cold_start_ms": 284.6,
+    "wall_ms": 465.5,
+    "report": {
+     "version": 1,
+     "turns": [
+      {
+       "message": "000001",
+       "run_id": "4dfb4a3eeac84e00a3c921a9c6a62c93",
+       "turn": 1,
+       "attempt": 1,
+       "state": "handled",
+       "sent": 2,
+       "replayed": 0,
+       "ended": "answer"
+      }
+     ],
+     "measures": {
+      "first_request_ms": 8.2,
+      "first_request_cpu_s": 0.2284,
+      "end_cpu_s": 0.271,
+      "wall_ms": 106.3,
+      "first_request": "sent",
+      "maxrss_bytes": 59899904,
+      "state_bytes_start": 644
+     },
+     "outcome": "slept",
+     "error": null,
+     "ready_cpu_s": 0.2209,
+     "pid": 43488
+    },
+    "error": null
+   },
+   {
+    "n": 2,
+    "id": "e667b8aaea984cf8a120a9b4cdd1c50f",
+    "trigger": "timer",
+    "crash_at": "effect_done",
+    "model": {
+     "name": "qwen3:1.7b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "started_at": "2026-12-26T10:42:40.605+00:00",
+    "ended_at": "2026-12-26T10:42:40.880+00:00",
+    "pid": 46620,
+    "outcome": "crashed",
+    "exit_status": -9,
+    "signal": 9,
+    "signal_name": "SIGKILL",
+    "cold_start_ms": 214.5,
+    "wall_ms": 274.7,
+    "report": null,
+    "error": null
+   }
+  ],
+  "totals": {
+   "wakes": 2,
+   "end_unknown": 0,
+   "awake_s": 0.742,
+   "asleep_s": 120.533,
+   "cpu_s": 0.271,
+   "cpu_wakes": 1,
+   "calls_sent": 5,
+   "calls_replayed": 0,
+   "prompt_tokens": 500,
+   "output_tokens": 50
+  },
+  "full": {
+   "mailbox": false,
+   "timers": false,
+   "memory": false,
+   "wakes": false
+  },
+  "now": "2026-12-26T10:42:40.891+00:00"
+ },
+ "carried_on": {
+  "actor": {
+   "version": 1,
+   "name": "greenhouse-keeper",
+   "model": {
+    "name": "qwen3:1.7b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "created_at": "2026-12-26T10:40:39.616+00:00"
+  },
+  "state": "asleep",
+  "damaged": [],
+  "held": null,
+  "lock": {
+   "held_by_other_process": false,
+   "pid": null
+  },
+  "files": [
+   {
+    "name": "actor.json",
+    "file": "actor.json",
+    "bytes": 191,
+    "sha256": "2ce8fbf1759937a2979403c7a36afa5b3aadfb8ab4773b035ee120a8d51bd1f4",
+    "damaged": false
+   },
+   {
+    "name": "conversation.json",
+    "file": "conversation.json",
+    "bytes": 461,
+    "sha256": "8eb7858a5a7585bc66954bdbf7119bb1c6d74aaf582fe8b2205eeb0878e4de4a",
+    "damaged": false
+   },
+   {
+    "name": "memory.json",
+    "file": "memory.json",
+    "bytes": 127,
+    "sha256": "7ac5ca6c0876bbe676db9a02dc57083fbb56058567a55fd6895363a2cb8ee357",
+    "damaged": false
+   },
+   {
+    "name": "timers.json",
+    "file": "timers.json",
+    "bytes": 173,
+    "sha256": "3ab9035a2c1d932e598b2e0968d09987d5a32265b5ca18c8cd7fbfc77302ee74",
+    "damaged": false
+   },
+   {
+    "name": "deliveries.json",
+    "file": "deliveries.json",
+    "bytes": 92,
+    "sha256": "eb03f46167bf655476613aaf41c5932534d4c71ca6eddc7a5ef81dc030fe405d",
+    "damaged": false
+   },
+   {
+    "name": "board.txt",
+    "file": "board.txt",
+    "bytes": 86,
+    "sha256": "20d716130c455cb34e19fc1365e9a7cd4eff3b646841f0277c8c0da0802d94ff",
+    "damaged": false
+   },
+   {
+    "name": "turns.json",
+    "file": "turns.json",
+    "bytes": 447,
+    "sha256": "92fb1f418b225f58be1a3c0e23d34839b0fd577d84536afa881019cf128e0e4a",
+    "damaged": false
+   },
+   {
+    "name": "wakes.json",
+    "file": "wakes.json",
+    "bytes": 2070,
+    "sha256": "6ec791647b3dbce5c70bd52a932ca492c55b74102b7beca2feb7a06194a3e34d",
+    "damaged": false
+   },
+   {
+    "name": "mailbox/000001.json",
+    "file": "mailbox-000001",
+    "bytes": 178,
+    "sha256": "ca988b522e2a96b13aea9fde708f908f068bcc26366f44a161a81a22930df96a",
+    "damaged": false
+   },
+   {
+    "name": "mailbox/000002.json",
+    "file": "mailbox-000002",
+    "bytes": 185,
+    "sha256": "75dbe02d30c0f55c914d74978d9d4b0b3415892f0831c39dd0b7bdb3060ab390",
+    "damaged": false
+   }
+  ],
+  "sizes": {
+   "actor.json": 191,
+   "board.txt": 86,
+   "conversation.json": 461,
+   "deliveries.json": 92,
+   "memory.json": 127,
+   "timers.json": 173,
+   "turns.json": 447,
+   "wakes.json": 2070,
+   "mailbox/000001.json": 178,
+   "mailbox/000002.json": 185,
+   "total": 4010
+  },
+  "mailbox": [
+   {
+    "id": "000001",
+    "kind": "message",
+    "text": "Greenhouse A's tomatoes were just planted. Remember that, and remind me in 2 minutes to water them.",
+    "at": "2026-12-26T10:40:39.649+00:00",
+    "timer": null,
+    "status": "handled",
+    "turn": 1,
+    "run_id": "4dfb4a3eeac84e00a3c921a9c6a62c93",
+    "attempt": 1,
+    "ended": "answer",
+    "detail": null
+   },
+   {
+    "id": "000002",
+    "kind": "timer",
+    "text": "water the tomatoes in greenhouse A",
+    "at": "2026-12-26T10:42:40.602+00:00",
+    "timer": "greenhouse-keeper/1/t2",
+    "status": "handled",
+    "turn": 2,
+    "run_id": "70d26539dd554028b537a30c78a3f7e5",
+    "attempt": 2,
+    "ended": "answer",
+    "detail": null
+   }
+  ],
+  "mailbox_total": 2,
+  "pending": [],
+  "timers": [
+   {
+    "id": "greenhouse-keeper/1/t2",
+    "minutes": "2",
+    "note": "water the tomatoes in greenhouse A",
+    "set_at": "2026-12-26T10:40:40.078+00:00",
+    "due_at": "2026-12-26T10:42:40.078+00:00",
+    "status": "delivered",
+    "delivered_at": "2026-12-26T10:42:40.602+00:00",
+    "message": "000002",
+    "late_s": 0.524
+   }
+  ],
+  "deliveries": [
+   {
+    "timer": "greenhouse-keeper/1/t2",
+    "message": "000002",
+    "at": "2026-12-26T10:42:40.602+00:00"
+   }
+  ],
+  "turns": [
+   {
+    "message": "000001",
+    "run_id": "4dfb4a3eeac84e00a3c921a9c6a62c93",
+    "turn": 1,
+    "attempt": 1,
+    "state": "handled",
+    "started_at": "2026-12-26T10:40:39.988+00:00",
+    "ended": "answer",
+    "detail": null,
+    "ended_at": "2026-12-26T10:40:40.089+00:00"
+   },
+   {
+    "message": "000002",
+    "run_id": "70d26539dd554028b537a30c78a3f7e5",
+    "turn": 2,
+    "attempt": 2,
+    "state": "handled",
+    "started_at": "2026-12-26T10:42:40.827+00:00",
+    "ended": "answer",
+    "detail": null,
+    "ended_at": "2026-12-26T10:42:41.166+00:00"
+   }
+  ],
+  "turns_total": 2,
+  "open_turn": null,
+  "wakes": [
+   {
+    "n": 1,
+    "id": "28ac5b692a144870b81a205920188679",
+    "trigger": "wake",
+    "crash_at": null,
+    "model": {
+     "name": "qwen3:1.7b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "started_at": "2026-12-26T10:40:39.697+00:00",
+    "ended_at": "2026-12-26T10:40:40.164+00:00",
+    "pid": 43488,
+    "outcome": "slept",
+    "exit_status": 0,
+    "signal": null,
+    "signal_name": null,
+    "cold_start_ms": 284.6,
+    "wall_ms": 465.5,
+    "report": {
+     "version": 1,
+     "turns": [
+      {
+       "message": "000001",
+       "run_id": "4dfb4a3eeac84e00a3c921a9c6a62c93",
+       "turn": 1,
+       "attempt": 1,
+       "state": "handled",
+       "sent": 2,
+       "replayed": 0,
+       "ended": "answer"
+      }
+     ],
+     "measures": {
+      "first_request_ms": 8.2,
+      "first_request_cpu_s": 0.2284,
+      "end_cpu_s": 0.271,
+      "wall_ms": 106.3,
+      "first_request": "sent",
+      "maxrss_bytes": 59899904,
+      "state_bytes_start": 644
+     },
+     "outcome": "slept",
+     "error": null,
+     "ready_cpu_s": 0.2209,
+     "pid": 43488
+    },
+    "error": null
+   },
+   {
+    "n": 2,
+    "id": "e667b8aaea984cf8a120a9b4cdd1c50f",
+    "trigger": "timer",
+    "crash_at": "effect_done",
+    "model": {
+     "name": "qwen3:1.7b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "started_at": "2026-12-26T10:42:40.605+00:00",
+    "ended_at": "2026-12-26T10:42:40.880+00:00",
+    "pid": 46620,
+    "outcome": "crashed",
+    "exit_status": -9,
+    "signal": 9,
+    "signal_name": "SIGKILL",
+    "cold_start_ms": 214.5,
+    "wall_ms": 274.7,
+    "report": null,
+    "error": null
+   },
+   {
+    "n": 3,
+    "id": "8c74e7a30c824b8580c11e860841315c",
+    "trigger": "wake",
+    "crash_at": null,
+    "model": {
+     "name": "qwen3:1.7b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "started_at": "2026-12-26T10:42:40.905+00:00",
+    "ended_at": "2026-12-26T10:42:41.207+00:00",
+    "pid": 46628,
+    "outcome": "slept",
+    "exit_status": 0,
+    "signal": null,
+    "signal_name": null,
+    "cold_start_ms": 231.0,
+    "wall_ms": 301.0,
+    "report": {
+     "version": 1,
+     "turns": [
+      {
+       "message": "000002",
+       "run_id": "70d26539dd554028b537a30c78a3f7e5",
+       "turn": 2,
+       "attempt": 2,
+       "state": "handled",
+       "sent": 1,
+       "replayed": 3,
+       "ended": "answer"
+      }
+     ],
+     "measures": {
+      "first_request_ms": 4.4,
+      "first_request_cpu_s": 0.2172,
+      "end_cpu_s": 0.2415,
+      "wall_ms": 30.1,
+      "first_request": "replayed",
+      "maxrss_bytes": 61423616,
+      "state_bytes_start": 3189
+     },
+     "outcome": "slept",
+     "error": null,
+     "ready_cpu_s": 0.2125,
+     "pid": 46628
+    },
+    "error": null
+   }
+  ],
+  "totals": {
+   "wakes": 3,
+   "end_unknown": 0,
+   "awake_s": 1.044,
+   "asleep_s": 120.555,
+   "cpu_s": 0.5125,
+   "cpu_wakes": 2,
+   "calls_sent": 6,
+   "calls_replayed": 3,
+   "prompt_tokens": 600,
+   "output_tokens": 60
+  },
+  "full": {
+   "mailbox": false,
+   "timers": false,
+   "memory": false,
+   "wakes": false
+  },
+  "now": "2026-12-26T10:42:41.215+00:00"
+ },
+ "check": {
+  "passed": true,
+  "checks": [
+   {
+    "name": "memory",
+    "passed": true,
+    "detail": "memory.json has an entry containing 'tomato': greenhouse-a."
+   },
+   {
+    "name": "timers",
+    "passed": true,
+    "detail": "1 timer set (wanted 1), its note containing 'water', set while handling a message and delivered once."
+   },
+   {
+    "name": "board",
+    "passed": true,
+    "detail": "board.txt holds 1 line, written while handling the timer, containing '24' and 'greenhouse a'."
+   }
+  ]
+ },
+ "files": {
+  "actor.json": "{\"version\":1,\"name\":\"greenhouse-keeper\",\"model\":{\"name\":\"qwen3:1.7b\",\"digest\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"created_at\":\"2026-12-26T10:40:39.616+00:00\"}",
+  "conversation.json": "[{\"role\":\"user\",\"content\":\"Greenhouse A's tomatoes were just planted. Remember that, and remind me in 2 minutes to water them.\",\"turn\":1,\"message\":\"000001\"},{\"role\":\"assistant\",\"content\":\"I will remind you in 2 minutes.\",\"turn\":1,\"message\":\"000001\"},{\"role\":\"user\",\"content\":\"A timer you set is due. Its note: water the tomatoes in greenhouse A\",\"turn\":2,\"message\":\"000002\"},{\"role\":\"assistant\",\"content\":\"Posted: 24 litres today.\",\"turn\":2,\"message\":\"000002\"}]",
+  "memory.json": "{\"greenhouse-a\":{\"text\":\"tomatoes planted 26 December\",\"set_by\":\"greenhouse-keeper/1/t1\",\"at\":\"2026-12-26T10:40:40.075+00:00\"}}",
+  "timers.json": "[{\"id\":\"greenhouse-keeper/1/t2\",\"minutes\":\"2\",\"note\":\"water the tomatoes in greenhouse A\",\"set_at\":\"2026-12-26T10:40:40.078+00:00\",\"due_at\":\"2026-12-26T10:42:40.078+00:00\"}]",
+  "deliveries.json": "[{\"timer\":\"greenhouse-keeper/1/t2\",\"message\":\"000002\",\"at\":\"2026-12-26T10:42:40.602+00:00\"}]",
+  "board.txt": "Water greenhouse A's 48 tomato plants: 24 litres today.  [key greenhouse-keeper/2/t4]\n",
+  "turns.json": "[{\"message\":\"000001\",\"run_id\":\"4dfb4a3eeac84e00a3c921a9c6a62c93\",\"turn\":1,\"attempt\":1,\"state\":\"handled\",\"started_at\":\"2026-12-26T10:40:39.988+00:00\",\"ended\":\"answer\",\"detail\":null,\"ended_at\":\"2026-12-26T10:40:40.089+00:00\"},{\"message\":\"000002\",\"run_id\":\"70d26539dd554028b537a30c78a3f7e5\",\"turn\":2,\"attempt\":2,\"state\":\"handled\",\"started_at\":\"2026-12-26T10:42:40.827+00:00\",\"ended\":\"answer\",\"detail\":null,\"ended_at\":\"2026-12-26T10:42:41.166+00:00\"}]",
+  "wakes.json": "[{\"n\":1,\"id\":\"28ac5b692a144870b81a205920188679\",\"trigger\":\"wake\",\"crash_at\":null,\"model\":{\"name\":\"qwen3:1.7b\",\"digest\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"started_at\":\"2026-12-26T10:40:39.697+00:00\",\"ended_at\":\"2026-12-26T10:40:40.164+00:00\",\"pid\":43488,\"outcome\":\"slept\",\"exit_status\":0,\"signal\":null,\"signal_name\":null,\"cold_start_ms\":284.6,\"wall_ms\":465.5,\"report\":{\"version\":1,\"turns\":[{\"message\":\"000001\",\"run_id\":\"4dfb4a3eeac84e00a3c921a9c6a62c93\",\"turn\":1,\"attempt\":1,\"state\":\"handled\",\"sent\":2,\"replayed\":0,\"ended\":\"answer\"}],\"measures\":{\"first_request_ms\":8.2,\"first_request_cpu_s\":0.2284,\"end_cpu_s\":0.271,\"wall_ms\":106.3,\"first_request\":\"sent\",\"maxrss_bytes\":59899904,\"state_bytes_start\":644},\"outcome\":\"slept\",\"error\":null,\"ready_cpu_s\":0.2209,\"pid\":43488},\"error\":null},{\"n\":2,\"id\":\"e667b8aaea984cf8a120a9b4cdd1c50f\",\"trigger\":\"timer\",\"crash_at\":\"effect_done\",\"model\":{\"name\":\"qwen3:1.7b\",\"digest\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"started_at\":\"2026-12-26T10:42:40.605+00:00\",\"ended_at\":\"2026-12-26T10:42:40.880+00:00\",\"pid\":46620,\"outcome\":\"crashed\",\"exit_status\":-9,\"signal\":9,\"signal_name\":\"SIGKILL\",\"cold_start_ms\":214.5,\"wall_ms\":274.7,\"report\":null,\"error\":null},{\"n\":3,\"id\":\"8c74e7a30c824b8580c11e860841315c\",\"trigger\":\"wake\",\"crash_at\":null,\"model\":{\"name\":\"qwen3:1.7b\",\"digest\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"},\"started_at\":\"2026-12-26T10:42:40.905+00:00\",\"ended_at\":\"2026-12-26T10:42:41.207+00:00\",\"pid\":46628,\"outcome\":\"slept\",\"exit_status\":0,\"signal\":null,\"signal_name\":null,\"cold_start_ms\":231.0,\"wall_ms\":301.0,\"report\":{\"version\":1,\"turns\":[{\"message\":\"000002\",\"run_id\":\"70d26539dd554028b537a30c78a3f7e5\",\"turn\":2,\"attempt\":2,\"state\":\"handled\",\"sent\":1,\"replayed\":3,\"ended\":\"answer\"}],\"measures\":{\"first_request_ms\":4.4,\"first_request_cpu_s\":0.2172,\"end_cpu_s\":0.2415,\"wall_ms\":30.1,\"first_request\":\"replayed\",\"maxrss_bytes\":61423616,\"state_bytes_start\":3189},\"outcome\":\"slept\",\"error\":null,\"ready_cpu_s\":0.2125,\"pid\":46628},\"error\":null}]",
+  "mailbox-000001": "{\"kind\":\"message\",\"text\":\"Greenhouse A's tomatoes were just planted. Remember that, and remind me in 2 minutes to water them.\",\"at\":\"2026-12-26T10:40:39.649+00:00\",\"id\":\"000001\"}",
+  "mailbox-000002": "{\"kind\":\"timer\",\"text\":\"water the tomatoes in greenhouse A\",\"timer\":\"greenhouse-keeper/1/t2\",\"due_at\":\"2026-12-26T10:42:40.078+00:00\",\"at\":\"2026-12-26T10:42:40.602+00:00\",\"id\":\"000002\"}"
+ },
+ "runs": {
+  "4dfb4a3eeac84e00a3c921a9c6a62c93": {
+   "version": 1,
+   "id": "4dfb4a3eeac84e00a3c921a9c6a62c93",
+   "group": "ff037ee17b0a454fb87d0c339a45a611",
+   "repeat": 1,
+   "of": 1,
+   "kind": "actor",
+   "pattern": "actor_turn",
+   "created_at": "2026-12-26T10:40:39.988+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "ended_detail": "The model gave a final answer.",
+   "task": {
+    "id": "actor",
+    "question": "Greenhouse A's tomatoes were just planted. Remember that, and remind me in 2 minutes to water them."
+   },
+   "model": {
+    "name": "qwen3:1.7b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "seed": 1
+   },
+   "actor": {
+    "name": "greenhouse-keeper",
+    "message": "000001",
+    "turn": 1,
+    "today": "2026-12-26",
+    "attempts": [
+     {
+      "n": 1,
+      "started_at": "2026-12-26T10:40:39.991+00:00",
+      "sent": 2,
+      "replayed": 0,
+      "ended": "answer",
+      "replayed_steps": [],
+      "ended_at": "2026-12-26T10:40:40.088+00:00"
+     }
+    ]
+   },
+   "calls": [
+    {
+     "n": 1,
+     "role": "agent",
+     "model": "qwen3:1.7b",
+     "started_ms": 1.5,
+     "ended_ms": 82.9,
+     "messages": 2,
+     "tools": 5,
+     "state": "complete",
+     "wall_ms": 79.8,
+     "status": 200,
+     "error": null,
+     "request_sha256": "339b34a3fadd09d657e8a5fbcc6314bf42ccfb82d80c27a1a3007b6a7cfc5e8b",
+     "request_bytes": 2468,
+     "response_sha256": "bbd00ba984dc8203dd5f52f30aa308e2949a9cc2635d5d8d75961febf4c69322",
+     "response_bytes": 515,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "remember",
+         "arguments": {
+          "key": "greenhouse-a",
+          "text": "tomatoes planted 26 December"
+         }
+        }
+       },
+       {
+        "id": "call_1",
+        "function": {
+         "index": 1,
+         "name": "set_timer",
+         "arguments": {
+          "minutes": "2",
+          "note": "water the tomatoes in greenhouse A"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 2,
+     "role": "agent",
+     "model": "qwen3:1.7b",
+     "started_ms": 88.5,
+     "ended_ms": 96.0,
+     "messages": 5,
+     "tools": 5,
+     "state": "complete",
+     "wall_ms": 5.9,
+     "status": 200,
+     "error": null,
+     "request_sha256": "b2ab22781c262460458c4777be1cacd56bab7b41d5eb454567a0c8bb71a68719",
+     "request_bytes": 3032,
+     "response_sha256": "129af94610d8c4ff059dacebcaacf46fc02d29bc184c27434ff5088ce5755b10",
+     "response_bytes": 271,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "I will remind you in 2 minutes.",
+      "thinking": "",
+      "tool_calls": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "kind": "model_call",
+     "call": 1,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "remember",
+     "arguments": {
+      "key": "greenhouse-a",
+      "text": "tomatoes planted 26 December"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 85.1,
+     "step": "t1",
+     "key": "greenhouse-keeper/1/t1",
+     "verdict": "ran",
+     "result": "Remembered greenhouse-a.",
+     "written": true,
+     "content": "{\"ok\": true, \"result\": \"Remembered greenhouse-a.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "set_timer",
+     "arguments": {
+      "minutes": "2",
+      "note": "water the tomatoes in greenhouse A"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 87.5,
+     "step": "t2",
+     "key": "greenhouse-keeper/1/t2",
+     "verdict": "ran",
+     "result": "Timer set for 2 minutes: due at 2026-12-26T10:42:40.078+00:00.",
+     "written": true,
+     "content": "{\"ok\": true, \"result\": \"Timer set for 2 minutes: due at 2026-12-26T10:42:40.078+00:00.\"}"
+    },
+    {
+     "kind": "model_call",
+     "call": 2,
+     "role": "agent"
+    }
+   ],
+   "answer": "I will remind you in 2 minutes.",
+   "check": null,
+   "totals": {
+    "model_calls": 2,
+    "tool_requests": 2,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 200,
+    "output_tokens": 20,
+    "wall_ms": 97.0
+   }
+  },
+  "70d26539dd554028b537a30c78a3f7e5": {
+   "version": 1,
+   "id": "70d26539dd554028b537a30c78a3f7e5",
+   "group": "a930f3bb7c434d9ba9856e90af11e52b",
+   "repeat": 1,
+   "of": 1,
+   "kind": "actor",
+   "pattern": "actor_turn",
+   "created_at": "2026-12-26T10:42:40.827+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "ended_detail": "The model gave a final answer.",
+   "task": {
+    "id": "actor",
+    "question": "A timer you set is due. Its note: water the tomatoes in greenhouse A"
+   },
+   "model": {
+    "name": "qwen3:1.7b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "seed": 2
+   },
+   "actor": {
+    "name": "greenhouse-keeper",
+    "message": "000002",
+    "turn": 2,
+    "today": "2026-12-26",
+    "attempts": [
+     {
+      "n": 1,
+      "started_at": "2026-12-26T10:42:40.829+00:00",
+      "sent": 3,
+      "replayed": 0,
+      "ended": "process_ended"
+     },
+     {
+      "n": 2,
+      "started_at": "2026-12-26T10:42:41.141+00:00",
+      "sent": 1,
+      "replayed": 3,
+      "ended": "answer",
+      "replayed_steps": [
+       "c1",
+       "t1",
+       "t2",
+       "c2",
+       "t3",
+       "c3"
+      ],
+      "ended_at": "2026-12-26T10:42:41.165+00:00"
+     }
+    ]
+   },
+   "calls": [
+    {
+     "n": 1,
+     "role": "agent",
+     "model": "qwen3:1.7b",
+     "started_ms": 1.4,
+     "ended_ms": 24.6,
+     "messages": 4,
+     "tools": 5,
+     "state": "complete",
+     "wall_ms": 22.1,
+     "status": 200,
+     "error": null,
+     "request_sha256": "bf9a38e95378f2c5895cbef72f38deb6d9235648fd447c1a3050e70d49094f2d",
+     "request_bytes": 2667,
+     "response_sha256": "97aa984ccfafc7b118bcf7793b01632e35b4624469afee61fa9b94d6210cbe9d",
+     "response_bytes": 448,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "greenhouse-a"
+         }
+        }
+       },
+       {
+        "id": "call_1",
+        "function": {
+         "index": 1,
+         "name": "lookup_note",
+         "arguments": {
+          "key": "water-per-plant"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 2,
+     "role": "agent",
+     "model": "qwen3:1.7b",
+     "started_ms": 29.2,
+     "ended_ms": 36.5,
+     "messages": 7,
+     "tools": 5,
+     "state": "complete",
+     "wall_ms": 6.4,
+     "status": 200,
+     "error": null,
+     "request_sha256": "259132884a7bee033e592b3eae6d02ce829ab87ef0ca64a7be6f661e5fa74cb2",
+     "request_bytes": 3160,
+     "response_sha256": "2923b7d5b710b3c195b182649b25c5fc044ce5c0f34e6d3f9e4885c6a4ceace7",
+     "response_bytes": 351,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "calculate",
+         "arguments": {
+          "expression": "48 * 0.5"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 3,
+     "role": "agent",
+     "model": "qwen3:1.7b",
+     "started_ms": 39.3,
+     "ended_ms": 46.6,
+     "messages": 9,
+     "tools": 5,
+     "state": "complete",
+     "wall_ms": 6.1,
+     "status": 200,
+     "error": null,
+     "request_sha256": "daea4bea3b6d98d5df2e65e34ec5473ed7371ce1f2beec3130b11a465651b163",
+     "request_bytes": 3388,
+     "response_sha256": "8959c3e5902f856c88a6da588eaebe5b51680b5e7afc6594d351b68c56a6f2ef",
+     "response_bytes": 396,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "",
+      "thinking": "",
+      "tool_calls": [
+       {
+        "id": "call_0",
+        "function": {
+         "index": 0,
+         "name": "post_to_board",
+         "arguments": {
+          "text": "Water greenhouse A's 48 tomato plants: 24 litres today."
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "n": 4,
+     "role": "agent",
+     "model": "qwen3:1.7b",
+     "started_ms": 2.1,
+     "ended_ms": 22.6,
+     "messages": 11,
+     "tools": 5,
+     "state": "complete",
+     "wall_ms": 18.8,
+     "status": 200,
+     "error": null,
+     "request_sha256": "849ccd7405c7d1ad53d65ad91be2bcf382132b4e29d060194ccd6479e9b2d9b6",
+     "request_bytes": 3687,
+     "response_sha256": "8480803ecf872fb2cbd917020747d2d02111a21290dcc1b1126a2ad1f75becd3",
+     "response_bytes": 264,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "Posted: 24 litres today.",
+      "thinking": "",
+      "tool_calls": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "kind": "model_call",
+     "call": 1,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "greenhouse-a"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 25.7,
+     "step": "t1",
+     "key": null,
+     "verdict": "ran",
+     "result": "Greenhouse A has 48 tomato plants.",
+     "content": "{\"ok\": true, \"result\": \"Greenhouse A has 48 tomato plants.\"}"
+    },
+    {
+     "kind": "tool",
+     "call": 1,
+     "role": "agent",
+     "tool": "lookup_note",
+     "arguments": {
+      "key": "water-per-plant"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 27.8,
+     "step": "t2",
+     "key": null,
+     "verdict": "ran",
+     "result": "Each plant needs 0.5 litres of water a day.",
+     "content": "{\"ok\": true, \"result\": \"Each plant needs 0.5 litres of water a day.\"}"
+    },
+    {
+     "kind": "model_call",
+     "call": 2,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 2,
+     "role": "agent",
+     "tool": "calculate",
+     "arguments": {
+      "expression": "48 * 0.5"
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 37.5,
+     "step": "t3",
+     "key": null,
+     "verdict": "ran",
+     "result": 24,
+     "content": "{\"ok\": true, \"result\": 24}"
+    },
+    {
+     "kind": "model_call",
+     "call": 3,
+     "role": "agent"
+    },
+    {
+     "kind": "tool",
+     "call": 3,
+     "role": "agent",
+     "tool": "post_to_board",
+     "arguments": {
+      "text": "Water greenhouse A's 48 tomato plants: 24 litres today."
+     },
+     "source": "native",
+     "repeat": false,
+     "at_ms": 1.2,
+     "step": "t4",
+     "key": "greenhouse-keeper/2/t4",
+     "verdict": "ran",
+     "result": "Posted to the board.",
+     "written": false,
+     "content": "{\"ok\": true, \"result\": \"Posted to the board.\"}"
+    },
+    {
+     "kind": "model_call",
+     "call": 4,
+     "role": "agent"
+    }
+   ],
+   "answer": "Posted: 24 litres today.",
+   "check": null,
+   "totals": {
+    "model_calls": 4,
+    "tool_requests": 4,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 400,
+    "output_tokens": 40,
+    "wall_ms": 24.2
+   }
+  }
+ },
+ "awake": {
+  "actor": {
+   "version": 1,
+   "name": "seed-keeper",
+   "model": {
+    "name": "qwen3:1.7b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "created_at": "2026-12-26T10:42:41.281+00:00"
+  },
+  "state": "awake",
+  "damaged": [],
+  "held": {
+   "name": "seed-keeper",
+   "pid": 46643,
+   "started_at": "2026-12-26T10:42:41.299+00:00",
+   "wake": 1
+  },
+  "lock": {
+   "held_by_other_process": false,
+   "pid": null
+  },
+  "files": [
+   {
+    "name": "actor.json",
+    "file": "actor.json",
+    "bytes": 185,
+    "sha256": "55271f5f9a4b461221b9345987555e86b0d9c2bb2de5a12cba7cb19f8cf40001",
+    "damaged": false
+   },
+   {
+    "name": "conversation.json",
+    "file": "conversation.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "memory.json",
+    "file": "memory.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "timers.json",
+    "file": "timers.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "deliveries.json",
+    "file": "deliveries.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "board.txt",
+    "file": "board.txt",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "turns.json",
+    "file": "turns.json",
+    "bytes": 160,
+    "sha256": "31ce3ab7ada6f0fcc3f627d13bf455760e79aff172ee2e3dee7af0a44fc0b42f",
+    "damaged": false
+   },
+   {
+    "name": "wakes.json",
+    "file": "wakes.json",
+    "bytes": 278,
+    "sha256": "3e1a9e9618baf657533e4b3ba7c32a459d4d98cac2138e6b998f28f47368611b",
+    "damaged": false
+   },
+   {
+    "name": "mailbox/000001.json",
+    "file": "mailbox-000001",
+    "bytes": 145,
+    "sha256": "444080eafe648b82a9f0cd9373acc57cd4f8473a196a8c6a8e0310d446eb69b4",
+    "damaged": false
+   },
+   {
+    "name": "journal.json",
+    "file": "journal",
+    "bytes": 1524,
+    "sha256": "4ef425a7b4f6b23efa66d7921cae7db6cb0e22c4edb985c2aa76e5560ad825cc",
+    "damaged": false,
+    "path": "agents/runs/12b131e8bb5848d88303ca0e1181aadd/journal.json"
+   }
+  ],
+  "sizes": {
+   "actor.json": 185,
+   "turns.json": 160,
+   "wakes.json": 278,
+   "mailbox/000001.json": 145,
+   "total": 768
+  },
+  "mailbox": [
+   {
+    "id": "000001",
+    "kind": "message",
+    "text": "How much water does greenhouse A need today? Post it on the board.",
+    "at": "2026-12-26T10:42:41.298+00:00",
+    "timer": null,
+    "status": "open",
+    "turn": 1,
+    "run_id": "12b131e8bb5848d88303ca0e1181aadd",
+    "attempt": 1,
+    "ended": null,
+    "detail": null
+   }
+  ],
+  "mailbox_total": 1,
+  "pending": [
+   "000001"
+  ],
+  "timers": [],
+  "deliveries": [],
+  "turns": [
+   {
+    "message": "000001",
+    "run_id": "12b131e8bb5848d88303ca0e1181aadd",
+    "turn": 1,
+    "attempt": 1,
+    "state": "open",
+    "started_at": "2026-12-26T10:42:41.564+00:00",
+    "ended": null
+   }
+  ],
+  "turns_total": 1,
+  "open_turn": {
+   "message": "000001",
+   "run_id": "12b131e8bb5848d88303ca0e1181aadd",
+   "turn": 1,
+   "attempt": 1,
+   "state": "open",
+   "started_at": "2026-12-26T10:42:41.564+00:00",
+   "ended": null
+  },
+  "wakes": [
+   {
+    "n": 1,
+    "id": "6c300703b969497294abb35af0f2e8a3",
+    "trigger": "message",
+    "crash_at": null,
+    "model": {
+     "name": "qwen3:1.7b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "started_at": "2026-12-26T10:42:41.299+00:00",
+    "ended_at": null,
+    "pid": null,
+    "outcome": null
+   }
+  ],
+  "totals": {
+   "wakes": 1,
+   "end_unknown": 0,
+   "awake_s": 0.314,
+   "asleep_s": 0.018,
+   "cpu_s": 0,
+   "cpu_wakes": 0,
+   "calls_sent": 1,
+   "calls_replayed": 0,
+   "prompt_tokens": 100,
+   "output_tokens": 10
+  },
+  "full": {
+   "mailbox": false,
+   "timers": false,
+   "memory": false,
+   "wakes": false
+  },
+  "now": "2026-12-26T10:42:41.613+00:00"
+ },
+ "stopped": {
+  "actor": {
+   "version": 1,
+   "name": "seed-keeper",
+   "model": {
+    "name": "qwen3:1.7b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "created_at": "2026-12-26T10:42:41.281+00:00"
+  },
+  "state": "crashed",
+  "damaged": [],
+  "held": null,
+  "lock": {
+   "held_by_other_process": false,
+   "pid": null
+  },
+  "files": [
+   {
+    "name": "actor.json",
+    "file": "actor.json",
+    "bytes": 185,
+    "sha256": "55271f5f9a4b461221b9345987555e86b0d9c2bb2de5a12cba7cb19f8cf40001",
+    "damaged": false
+   },
+   {
+    "name": "conversation.json",
+    "file": "conversation.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "memory.json",
+    "file": "memory.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "timers.json",
+    "file": "timers.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "deliveries.json",
+    "file": "deliveries.json",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "board.txt",
+    "file": "board.txt",
+    "bytes": null,
+    "sha256": null,
+    "damaged": false
+   },
+   {
+    "name": "turns.json",
+    "file": "turns.json",
+    "bytes": 160,
+    "sha256": "31ce3ab7ada6f0fcc3f627d13bf455760e79aff172ee2e3dee7af0a44fc0b42f",
+    "damaged": false
+   },
+   {
+    "name": "wakes.json",
+    "file": "wakes.json",
+    "bytes": 430,
+    "sha256": "7785d4d4ab5fea96939f8cd26b6355c879435107dc620482923f26a43860bad1",
+    "damaged": false
+   },
+   {
+    "name": "mailbox/000001.json",
+    "file": "mailbox-000001",
+    "bytes": 145,
+    "sha256": "444080eafe648b82a9f0cd9373acc57cd4f8473a196a8c6a8e0310d446eb69b4",
+    "damaged": false
+   },
+   {
+    "name": "journal.json",
+    "file": "journal",
+    "bytes": 1524,
+    "sha256": "4ef425a7b4f6b23efa66d7921cae7db6cb0e22c4edb985c2aa76e5560ad825cc",
+    "damaged": false,
+    "path": "agents/runs/12b131e8bb5848d88303ca0e1181aadd/journal.json"
+   }
+  ],
+  "sizes": {
+   "actor.json": 185,
+   "turns.json": 160,
+   "wakes.json": 430,
+   "mailbox/000001.json": 145,
+   "total": 920
+  },
+  "mailbox": [
+   {
+    "id": "000001",
+    "kind": "message",
+    "text": "How much water does greenhouse A need today? Post it on the board.",
+    "at": "2026-12-26T10:42:41.298+00:00",
+    "timer": null,
+    "status": "open",
+    "turn": 1,
+    "run_id": "12b131e8bb5848d88303ca0e1181aadd",
+    "attempt": 1,
+    "ended": null,
+    "detail": null
+   }
+  ],
+  "mailbox_total": 1,
+  "pending": [
+   "000001"
+  ],
+  "timers": [],
+  "deliveries": [],
+  "turns": [
+   {
+    "message": "000001",
+    "run_id": "12b131e8bb5848d88303ca0e1181aadd",
+    "turn": 1,
+    "attempt": 1,
+    "state": "open",
+    "started_at": "2026-12-26T10:42:41.564+00:00",
+    "ended": null
+   }
+  ],
+  "turns_total": 1,
+  "open_turn": {
+   "message": "000001",
+   "run_id": "12b131e8bb5848d88303ca0e1181aadd",
+   "turn": 1,
+   "attempt": 1,
+   "state": "open",
+   "started_at": "2026-12-26T10:42:41.564+00:00",
+   "ended": null
+  },
+  "wakes": [
+   {
+    "n": 1,
+    "id": "6c300703b969497294abb35af0f2e8a3",
+    "trigger": "message",
+    "crash_at": null,
+    "model": {
+     "name": "qwen3:1.7b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "started_at": "2026-12-26T10:42:41.299+00:00",
+    "ended_at": "2026-12-26T10:42:41.675+00:00",
+    "pid": 46643,
+    "outcome": "stopped",
+    "exit_status": -15,
+    "signal": 15,
+    "signal_name": "SIGTERM",
+    "cold_start_ms": 258.3,
+    "wall_ms": 374.9,
+    "report": null,
+    "error": null
+   }
+  ],
+  "totals": {
+   "wakes": 1,
+   "end_unknown": 0,
+   "awake_s": 0.376,
+   "asleep_s": 0.032,
+   "cpu_s": 0,
+   "cpu_wakes": 0,
+   "calls_sent": 1,
+   "calls_replayed": 0,
+   "prompt_tokens": 100,
+   "output_tokens": 10
+  },
+  "full": {
+   "mailbox": false,
+   "timers": false,
+   "memory": false,
+   "wakes": false
+  },
+  "now": "2026-12-26T10:42:41.689+00:00"
+ },
+ "overview": {
+  "actors": [
+   {
+    "name": "greenhouse-keeper",
+    "model": {
+     "name": "qwen3:1.7b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "created_at": "2026-12-26T10:40:39.616+00:00",
+    "state": "asleep",
+    "held": null,
+    "pending": 0,
+    "due": 0,
+    "damaged": []
+   },
+   {
+    "name": "seed-keeper",
+    "model": {
+     "name": "qwen3:1.7b",
+     "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    },
+    "created_at": "2026-12-26T10:42:41.281+00:00",
+    "state": "crashed",
+    "held": null,
+    "pending": 1,
+    "due": 0,
+    "damaged": []
+   }
+  ],
+  "held": null,
+  "limits": {
+   "actors": 8,
+   "message_chars": 500,
+   "waiting": 32,
+   "memory": 32,
+   "memory_chars": 200,
+   "timers": 16,
+   "minutes": [
+    "1",
+    "2",
+    "5",
+    "15",
+    "60"
+   ],
+   "board_chars": 200,
+   "bytes": {
+    "actor.json": 4096,
+    "conversation.json": 65536,
+    "memory.json": 49152,
+    "timers.json": 16384,
+    "deliveries.json": 16384,
+    "board.txt": 16384,
+    "turns.json": 262144,
+    "wakes.json": 262144,
+    "mailbox": 4096
+   },
+   "messages_per_wake": 4,
+   "history": 6,
+   "budget": 6,
+   "num_ctx": 4096,
+   "wake_seconds": 900,
+   "startup_seconds": 120
+  },
+  "crash_points": [
+   "call:1",
+   "call:2",
+   "effect_key",
+   "effect_done"
+  ],
+  "example": {
+   "about": "The worked example for An agent that sleeps, and the code check run on the actor's files after it. The message is authored; the model's words are its own.",
+   "actor": "greenhouse-keeper",
+   "model": "qwen3:1.7b",
+   "message": "Greenhouse A's tomatoes were just planted. Remember that, and remind me in 2 minutes to water them.",
+   "timer_note_contains": "water",
+   "board": {
+    "contains": [
+     "24",
+     "greenhouse a"
+    ],
+    "lines_in_wake": 1
+   },
+   "memory_contains": "tomato",
+   "timers_set": 1
+  }
+ }
+}

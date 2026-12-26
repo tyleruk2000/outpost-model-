@@ -386,3 +386,38 @@ def test_reap_never_signals_a_child_that_was_already_collected(monkeypatch):
     monkeypatch.setattr(child_exchange.os, "kill", lambda *_: pytest.fail("signalled a collected child"))
     reap(child)
     assert child.returncode == 0
+
+
+def test_on_exit_reports_a_clean_exit_a_failure_and_a_signal(tmp_path):
+    """`on_exit` is told the child's exit status once it is collected, on every path where it
+    started, before any error is raised; `on_start` is told its process id (its group's id too)."""
+    seen, started = [], []
+    run("import sys; sys.stdin.buffer.read(); sys.exit(0)", on_exit=seen.append, on_start=started.append)
+    assert seen == [0] and len(started) == 1 and started[0] > 0
+    for script, status in (("import sys; sys.stdin.buffer.read(); sys.exit(3)", 3),
+                           ("import os, signal, sys; sys.stdin.buffer.read(); os.kill(os.getpid(), signal.SIGKILL)",
+                            -signal.SIGKILL)):
+        seen.clear()
+        with pytest.raises(Refused) as caught:
+            run(script, on_exit=seen.append)
+        assert caught.value.kind == EXIT and seen == [status]
+    marker = tmp_path / "pid"
+
+    def stop():
+        if marker.exists():
+            raise Stopped()
+
+    for ignore_term, status in ((False, -signal.SIGTERM), (True, -signal.SIGKILL)):
+        seen.clear()
+        marker.unlink(missing_ok=True)
+        with pytest.raises(Stopped):
+            run(hang(marker, ignore_term=ignore_term), check_stop=stop, timeout=30, on_exit=seen.append)
+        assert seen == [status]
+
+
+def test_on_exit_is_not_called_when_nothing_started(tmp_path):
+    seen = []
+    with pytest.raises(Refused):
+        exchange([str(tmp_path / "missing")], (b"x",), check_stop=lambda: None, timeout=5, max_input=10,
+                 max_output=10, errors=Refused, env={}, on_exit=seen.append, on_start=seen.append)
+    assert seen == []
