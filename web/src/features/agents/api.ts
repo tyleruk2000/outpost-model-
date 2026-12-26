@@ -171,9 +171,13 @@ export interface AgentContext extends Omit<ContextView, "request_sha256" | "exch
 }
 
 export interface StartBody {
-  kind: RunKind; task_id?: string; pattern?: PatternId | WorkflowId | BrowserPattern | null; model?: string | null; digest?: string | null; judge_model?: string | null;
+  kind: RunKind; task_id?: string;
+  /** An MCP run's method: one of the two, or "both", which queues every repeat by each (`agents/routes.py StartRequest`). */
+  pattern?: PatternId | WorkflowId | BrowserPattern | "code_mode" | "both" | null; model?: string | null; digest?: string | null; judge_model?: string | null;
   repeats: number; num_ctx: number; budget: number; overflow: "refuse" | "cut"; votes?: number; rounds?: number; fault?: boolean;
   interrupt_at?: InterruptPoint | null; keep?: "all" | "last"; warn?: boolean; several?: "first" | "in_order";
+  /** An MCP run's server: the practice records, or this lab's own while its MCP server is switched on. */
+  source?: "practice" | "lab";
 }
 
 const base = "/api/agents";

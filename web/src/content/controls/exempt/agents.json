@@ -49,6 +49,26 @@
   "reason": "view",
   "why": "Opens that saved workflow run in the drawing. Reads the saved run only; nothing is run or sent to Ollama."
  },
+ "web/src/features/agents/McpCompare.tsx :: Table :: button :: {`Show a run of ${overview.methods[row.method]?.title ?? row.method} on ${task?.title ?? row.task_id}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens a saved run of that row in the step-by-step view. Reads the saved run only; nothing is run or sent to Ollama or to an MCP server."
+ },
+ "web/src/features/agents/McpRun.tsx :: CallRow :: button :: {`Inspect the context of call ${call.n}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens what was in that call's context, read from its saved request. Reads the saved run only; nothing is run or sent to Ollama."
+ },
+ "web/src/features/agents/McpTab.tsx :: McpTab :: button :: {`Show MCP run ${shortId(r.id, \"agentRun\")}`}": {
+  "count": 1,
+  "reason": "view",
+  "why": "Opens that saved MCP run. Reads the saved run only; nothing is run or sent to Ollama or to an MCP server."
+ },
+ "web/src/features/agents/ToolTranslation.tsx :: ToolTranslation :: button :: {t.name}": {
+  "count": 1,
+  "reason": "selection",
+  "why": "Shows that listed tool three ways, from the tool list already fetched. Sends nothing."
+ },
  "web/src/features/agents/BrowserTab.tsx :: BrowserTab :: button :: {`Show browser run ${shortId(r.id, \"agentRun\")}`}": {
   "count": 1,
   "reason": "view",
