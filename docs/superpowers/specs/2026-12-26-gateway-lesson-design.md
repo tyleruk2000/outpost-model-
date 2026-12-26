@@ -60,7 +60,7 @@ things as real code in front of the real local Ollama, and measures what each do
 | Part | Where | What this lesson takes from it |
 | --- | --- | --- |
 | The one Ollama transport | `server/modellab/knowledge/ollama_transport.py` | `endpoint` (numeric loopback only), `client(limits, transport)` (no proxy, no redirects, identity encoding), `stream_chat` (exact bytes out, exact bytes kept as they arrive), `Limits`, `local_only_required`, `installed_models`, `remote_fields`, `whole_characters`, the injectable `monotonic` clock. |
-| The overall time limit (`lab-zsv`, merge `69df03c9`) | `_Deadline` and `_TimedStream` in the transport | The overall limit is checked when the headers arrive and after each piece of the body. Its docstring records the known gap: it is not checked while the request is written or the headers are read. With `stream: false` Ollama sends nothing until the reply is finished, so for such a call the limit that actually ends a slow request is the **read wait** (`read_seconds`, 180 s for `AGENTS`), not `overall_seconds`. This matters for the gateway's own time limits (below). |
+| The overall time limit (`lab-zsv`, merge `69df03c9`) | `_Deadline` and `_TimedStream` in the transport | The overall limit is checked once the reply's headers have arrived and after each piece of the body, never while the client waits for a first byte. Its docstring records the known gap: it is not checked while the request is written or the headers are read. With `stream: false` (every agents call, and the replay's warm-up) Ollama sends nothing until the reply is finished, so a slow call is ended by the **read wait** (`read_seconds`: 180 s for `AGENTS`, 120 s for `WARM_UP`), which the callers report as "Ollama is not answering at …", not as the time limit; the overall limit (4 and 3 minutes) is never reached, since each read wait is shorter. It can fire only on a reply whose body arrives in pieces (the replay's streamed reply, or a daemon that drips bytes), and then within one read wait of the limit. A daemon that sends its headers a byte at a time outlasts both. Proved on a loopback socket for all three limits and callers by `server/tests/test_ollama_silent_daemon.py` (the header case as an expected failure). This matters for the gateway's own time limits (below). |
 | The agents lab's chat call | `agents/ollama_tools.py` `AgentOllama.chat` | Sends `stream: false`, keeps both sides' bytes, times `wall_ms`. It catches every `httpx.HTTPError`, timeouts included, as `not_running` ("Ollama is not answering"), so it cannot tell a request that ran out of time from a daemon that is down. The gateway needs that difference, so it does not reuse `chat` as it is. `models()` (Connect) is reused unchanged. |
 | What Ollama reports per call | `agents/runner.py` `Run.call` | `prompt_eval_count`, `prompt_eval_cached_count`, `eval_count`, `total_duration`, `load_duration`, `prompt_eval_duration`, `eval_duration`, `done_reason`. The gateway records the same fields. |
 | Ollama's own prompt cache | `knowledge/ollama.py` `CACHED_METRIC`; Map card `prompt-caching`; glossary "Prompt caching" | `prompt_eval_cached_count`: prompt tokens Ollama read from its own cache "seen in Ollama 0.40.16's chat reply". A different thing from the gateway's cache: it saves reading the start of a prompt again inside a loaded model; the gateway's cache skips the model altogether. The lesson shows both numbers side by side. |
@@ -270,11 +270,16 @@ second left, no further attempt is made. 180 s keeps every gateway request insid
 
 **How a time limit is enforced, exactly.** Because Ollama sends no byte of a
 `stream: false` reply until it is finished, the gateway's own upstream call sets the
-**read wait** to the attempt's time (`httpx.Timeout(read=t, write=t, pool=t,
-connect=min(5, t))`) as well as the transport's overall limit, and catches
-`httpx.TimeoutException` as **timed out** rather than "not answering". So an attempt ends
-no later than its limit plus the time to connect (a loopback connect is immediate or
-refused). This is a new function, `gateway/upstream.py` `send`, built on the transport's
+**read wait** to the attempt's time, by giving `client` a `Limits` per attempt with
+`read_seconds` and `overall_seconds` both `t` (so `httpx.Timeout(t, connect=5)`: read,
+write and pool `t`; `client` fixes the connect wait at `CONNECT_SECONDS`, and the
+transport is not edited), and catches `httpx.TimeoutException` as **timed out** rather
+than "not answering". So an attempt that receives no byte ends at its limit plus the
+connect and the write (a loopback connect is immediate or refused, and the body is at
+most 256 KiB). One whose body arrives in pieces ends within `2t`; one whose headers
+arrive a byte at a time is bounded by neither (the transport's known gap). Ollama writes
+its headers at once and a `stream: false` body as soon as it is finished. This is a new
+function, `gateway/upstream.py` `send`, built on the transport's
 `client`, `stream_chat` and guards; `AgentOllama.chat` is not changed. The tests measure
 the overshoot against a real slow loopback server, and the page shows the measured end
 time beside the limit, never the limit alone.
@@ -574,10 +579,11 @@ alone), `GatewayElsewhere.tsx` with `gatewaySources.ts` (address, read date, quo
   inside it (the actor lesson recorded 512 tokens in 6.76 s, so 64 may take under a
   second). The experiment then records "the first model answered in time; no fallback",
   and offers the injected failure. It never presents an injected failure as a real one.
-- **Time-limit overshoot.** The read wait is per socket read; a daemon that dripped bytes
-  could stretch an attempt to the overall limit's check. Ollama does not drip a
-  `stream: false` reply; the tests cover a dripping server, and the measured end time is
-  shown.
+- **Time-limit overshoot.** The read wait is per socket read; a daemon that dripped body
+  bytes could stretch an attempt to the overall limit's next check (at most `2t`), and
+  one that dripped its headers could stretch it without bound. Ollama does neither with a
+  `stream: false` reply; the tests cover a server that drips its body, and the measured
+  end time is shown.
 - **Shared files with `lab-4gh.9` and `lab-4gh.10`.** Both may touch `patterns.ts`,
   `glossary.md` and the Agents lab or Guides; each edit is a few lines.
 
@@ -594,9 +600,10 @@ alone), `GatewayElsewhere.tsx` with `gatewaySources.ts` (address, read date, quo
   experiment; local-only refusal; no Ollama contact from any GET or settings save
   (the fake counts requests).
 - **Server, real sockets** (`server/tests/test_gateway_sockets.py`): a loopback
-  `ThreadingHTTPServer` that answers after a set delay or drips bytes: an attempt ends
-  within its limit plus a stated tolerance (measured in the test, with the reason in a
-  comment), and is reported `timed_out`, not `not_answering`; connection refused is
+  `ThreadingHTTPServer` that answers after a set delay or drips body bytes: an attempt to
+  a silent server ends within its limit plus a stated tolerance, one to a dripping server
+  within twice its limit plus that tolerance (measured in the test, with the reason in a
+  comment), and each is reported `timed_out`, not `not_answering`; connection refused is
   `not_answering`; a burst of 8 through `Barrier`-released threads gives exactly
   capacity-many admitted; the in-flight bound gives 503; the front door's headers.
 - **Fixture drift**: `gatewayFixture.json` regenerated by the server code against the fake
