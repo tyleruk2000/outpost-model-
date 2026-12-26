@@ -10,8 +10,8 @@ import { usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { requireAccess } from "../access/session";
-import { guideForSettings, guideHref } from "../guides/guideSlugs";
+import { requireAccess } from "../../api/accessSession";
+import { guideForSettings, guideHref } from "../../content/guideSlugs";
 import { ResetData } from "./ResetData";
 import "./settings.css";
 

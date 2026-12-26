@@ -12,7 +12,7 @@
  * came from; everything else says what the lab's own code does.
  */
 
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import type { EvidenceSource } from "./patternEvidence";
 
 /** Runs here: a screen shows it working. Explained only: a guide, no working screen. Not in the lab yet: neither. */

@@ -16,7 +16,7 @@ import { SummaryStrip } from "../../components/SummaryStrip";
 import { TableScroll } from "../../components/TableScroll";
 import { VisualReading } from "../../components/VisualReading";
 import { formatCount } from "../../components/format";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { type BrowserPattern, type BrowserRecord, type BrowserTask, type Connection, decide, type Overview, overviewKey,
   type PageElement, type PageView, type RunRecord, type RunSummary, type Snapshot, type Step, startRuns, stopRuns, useRun } from "./api";
 import { ContextInspector } from "./ContextInspector";

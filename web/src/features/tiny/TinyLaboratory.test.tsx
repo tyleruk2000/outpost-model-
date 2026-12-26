@@ -4,7 +4,7 @@ import { fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import { expectEveryControlExplained } from "../../test/explained";
 import { expectGlossaryAtFirstUse } from "../../test/glossaryFirstUse";
-import { glossaryAnchor } from "../guides/guideGlossary";
+import { glossaryAnchor } from "../../content/guideGlossary";
 import TinyLaboratory from "./TinyLaboratory";
 import { TinyEvidence } from "./TinyEvidence";
 import type { Detail } from "./types";

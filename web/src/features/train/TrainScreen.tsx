@@ -13,20 +13,20 @@ import { LearningGuide } from "../../components/LearningGuide";
 import { Page } from "../../components/Page";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { UnavailableDatasets } from "../datasets/DatasetPickerOptions";
-import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
-import { tokenisersQuery } from "../tokenisers/queries";
+import { UnavailableDatasets } from "../../components/DatasetPickerOptions";
+import { datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
+import { tokenisersQuery } from "../../api/tokeniserQueries";
 import { Experiments } from "./Experiments";
 import { MiniLMTrainForm } from "./MiniLMTrainForm";
 import { EmbeddingTrainForm } from "./EmbeddingTrainForm";
 import { EncoderAdmissionNotice, useEncoderAdmission, type EncoderAdmission } from "./EncoderAdmission";
-import { kindsQuery } from "./queries";
+import { kindsQuery } from "../../api/trainQueries";
 import { Explained } from "../../components/ControlHelp";
 import { TrainForm } from "./TrainForm";
 import { TrainingDiagrams } from "./TrainingDiagrams";
 import { TrainingLesson } from "./TrainingLesson";
 import "./train.css";
-import { FineTuning } from "../fineTuning/FineTuning";
+import { FineTuning } from "../fineTuning";
 
 const ChatTuning = lazy(() => import("../tuning/ChatTuning"));
 

@@ -6,7 +6,7 @@ import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { LearningFlow } from "../../components/LearningFlow";
 import { TableScroll } from "../../components/TableScroll";
 import type { TokeniserInfo } from "../../api/types";
-import { encodeQuery } from "../tokenisers/queries";
+import { encodeQuery } from "../../api/tokeniserQueries";
 import type { FormValues } from "./form";
 import "./TrainingDiagrams.css";
 import { partNumber } from "../../components/partNumbers";

@@ -8,15 +8,15 @@ import { Explained } from "../../components/ControlHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { CalculationSteps } from "./CalculationSteps";
 import { RecordedDraw } from "./RecordedDraw";
-import { TraceValue } from "../explore/TraceValue";
-import { guideHref } from "../guides/guideSlugs";
+import { TraceValue } from "../explore";
+import { guideHref } from "../../content/guideSlugs";
 import { exactText, spokenText } from "../../components/TokenStrip";
 import { decisionWindow, replyText, type Reply } from "./conversation";
 import { CHAT_HANDOFF_MS, type ChatDestination } from "./chatHandoff";
 import { OriginalReplyText } from "./OriginalReplyText";
 import "./ReplyWalkthrough.css";
 import { countNumber } from "../../components/partNumbers";
-import { tokeniserQuery, vocabQuery } from "../tokenisers/queries";
+import { tokeniserQuery, vocabQuery } from "../../api/tokeniserQueries";
 import { pieceName } from "../learning/TrainingExample";
 
 /**

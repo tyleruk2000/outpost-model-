@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatLoss } from "./queries";
+import { formatLoss } from "../../api/runQueries";
 
 describe("formatLoss", () => {
   it("gives a loss to three decimal places", () => {

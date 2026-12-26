@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Link } from "react-router";
-import { guideHref } from "../features/guides/guideSlugs";
+import { guideHref } from "../content/guideSlugs";
 
 /**
  * A word in teaching text, linked to its entry in `docs/glossary.md` so a newcomer is one
@@ -12,7 +12,7 @@ export function GlossaryTerm({ term, children }: { term: string; children?: Reac
   const [anchor, setAnchor] = useState<string>();
   useEffect(() => {
     let current = true;
-    import("../features/guides/guideGlossary")
+    import("../content/guideGlossary")
       .then(glossary => { if (current) setAnchor(glossary.glossaryAnchor(term)); })
       .catch(() => undefined);
     return () => { current = false; };

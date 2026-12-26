@@ -3,8 +3,8 @@ import { matchRoutes } from "react-router";
 import { describe, expect, it } from "vitest";
 import { appRoutes } from "../../app/routes";
 import { findGuide } from "../guides/catalogue";
-import { glossaryAnchor } from "../guides/guideGlossary";
-import { guideHeadings } from "../guides/guideHeadings";
+import { glossaryAnchor } from "../../content/guideGlossary";
+import { guideHeadings } from "../../content/guideHeadings";
 import { patterns } from "./patterns";
 
 /** What is wrong with an address inside the app, or undefined when it opens a real screen or guide heading. */

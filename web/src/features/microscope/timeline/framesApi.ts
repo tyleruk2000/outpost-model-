@@ -1,5 +1,5 @@
 import { api, ApiError } from "../../../api/client";
-import { runPath } from "../../runs/queries";
+import { runPath } from "../../../api/runQueries";
 import type { PlaybackFrame } from "./useSavedPlayback";
 
 const stampPattern = /^[a-f0-9]{64}$/;

@@ -10,7 +10,7 @@ import { formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { NewDatasetForm } from "./NewDatasetForm";
-import { datasetIsReady, datasetsQuery, datasetStateLabel, sourceDescription } from "./queries";
+import { datasetIsReady, datasetsQuery, datasetStateLabel, sourceDescription } from "../../api/datasetQueries";
 import { TableScroll } from "../../components/TableScroll";
 
 export function DatasetList() {

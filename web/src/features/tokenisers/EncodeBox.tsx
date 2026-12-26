@@ -14,7 +14,7 @@ import { describedBy } from "../../components/GenerationSettings";
 import { fitsTextLimit, TextLimitNote } from "../../components/TextLimitNote";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { exactText, type TokenMark, TokenStrip } from "../../components/TokenStrip";
-import { encodeQuery, originEncodeQuery, type Encoded, type RevisionEncoded } from "./queries";
+import { encodeQuery, originEncodeQuery, type Encoded, type RevisionEncoded } from "../../api/tokeniserQueries";
 import { displayPiece, pieceIsPartial, type EncodedOriginPick, type RuleIndex } from "./tokeniserOriginModel";
 import { partNumber, positionRange } from "../../components/partNumbers";
 

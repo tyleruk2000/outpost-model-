@@ -1,7 +1,7 @@
 /** The Train screen's queries: the model kinds and their settings forms, estimates, starting a run, and the guided experiments. */
 
-import { api } from "../../api/client";
-import type { CatalogueEntry, ExperimentRecord, KindEstimate, KindInfo, NewExperiment, NewRun, RunConfig, RunInfo } from "../../api/types";
+import { api } from "./client";
+import type { CatalogueEntry, ExperimentRecord, KindEstimate, KindInfo, NewExperiment, NewRun, RunConfig, RunInfo } from "./types";
 
 type Signal = { signal: AbortSignal };
 

@@ -7,13 +7,13 @@ import type { RunInfo } from '../../api/types';
 import { runPrivacyWarning } from '../../components/PrivateModelConsent';
 import { ControlHelp, Explained, useExplained } from '../../components/ControlHelp';
 import { Empty, ErrorState, Loading } from '../../components/StateViews';
-import { accessRequired, sessionGeneration, useAccessRequired } from '../access/session';
+import { accessRequired, sessionGeneration, useAccessRequired } from '../../api/accessSession';
 import { observeStep, type SavedObservation } from '../microscope/modelState';
-import { ComparedPrompts } from '../runs/ComparedPrompts';
-import { MatchedValidation } from '../runs/MatchedValidation';
-import { isActive, runAction } from '../runs/queries';
-import { savedChoices, type SaveChoice } from '../runs/savedComparison';
-import { archiveOffline } from '../storage/ArchiveNotice';
+import { ComparedPrompts } from '../runs';
+import { MatchedValidation } from '../runs';
+import { isActive, runAction } from '../../api/runQueries';
+import { savedChoices, type SaveChoice } from '../runs';
+import { archiveOffline } from '../../components/ArchiveNotice';
 import '../runs/runs.css';
 
 export function NativeFineTuningResult({id}:{id:string}) {

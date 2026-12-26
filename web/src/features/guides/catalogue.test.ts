@@ -7,9 +7,9 @@ import { explainGuides } from "../../content/explainGuides";
 import { catalogue, findGuide, readerPaths } from "./catalogue";
 import guideGroups from "./guideCatalogue.json";
 import { findSource } from "./guideAssets";
-import { collectGuideHeadings, guideHeadings, guideTitle, headingLinesSuffice, outlineHeadings, parseGuide, type GuideHeading } from "./guideHeadings";
+import { collectGuideHeadings, guideHeadings, guideTitle, headingLinesSuffice, outlineHeadings, parseGuide, type GuideHeading } from "../../content/guideHeadings";
 import glossary from "../../../../docs/glossary.md?raw";
-import { guideForScreen, guideForSettings } from "./guideSlugs";
+import { guideForScreen, guideForSettings } from "../../content/guideSlugs";
 import { resolveGuideLink } from "./links";
 
 function guideNodes(tree: Root): RootContent[] {

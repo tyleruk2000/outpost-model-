@@ -95,7 +95,7 @@ const flush = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));
 // the wait took 20 to 45 ms.
 beforeAll(async () => {
   await Promise.all([
-    import("./MicroscopeScreen"), import("../guides/guideGlossary"), import("../follow/FollowScreen"),
+    import("./MicroscopeScreen"), import("../../content/guideGlossary"), import("../follow/FollowScreen"),
     import("./architecture/ArchitecturePanel"), import("./targets/TargetPanel"),
     import("./tokenFrequencies/TokenFrequencyPanel"), import("./embeddings/EmbeddingsPanel"),
     import("./debugger/DebuggerPanel"), import("./prompt/PromptPanel"), import("./metrics/TrainingMeasurementsPanel"),

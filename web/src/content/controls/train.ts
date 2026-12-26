@@ -90,7 +90,7 @@ export const trainControls = {
     does: "Sends these settings to the server, which checks them again, saves a new run and starts training it (or queues it while another run trains), then opens the run.",
     undo: "Starting cannot be undone, but on the run's page you can stop the run, which keeps what it saved, or delete it with its saved files.",
     connectsOut: false,
-    source: "web/src/features/train/queries.ts startRun; server/modellab/training/routes.py new_run",
+    source: "web/src/api/trainQueries.ts startRun; server/modellab/training/routes.py new_run",
   },
   "train.screen.twenty_snapshots": {
     kind: "action",

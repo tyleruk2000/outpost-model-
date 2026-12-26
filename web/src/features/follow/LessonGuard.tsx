@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLayoutEffect, useSyncExternalStore } from "react";
 import { readOnlyRunsQuery } from "../../api/queries";
 import { savedSteps } from "../explore/state";
-import { datasetQuery } from "../datasets/queries";
+import { datasetQuery } from "../../api/datasetQueries";
 import { clearLesson, readLesson, subscribeLesson } from "./session";
 
 /** Keep source revocation active even when the learner visits another screen. */

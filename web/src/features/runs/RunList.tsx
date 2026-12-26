@@ -27,16 +27,16 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { inputEvidence } from "../embeddings/scratchApi";
 import { isEncoderRun, miniLMInput } from "../embeddings/minilmApi";
-import { evaluateEncoderPath } from "../embeddings/scratchLinks";
-import { archiveOffline } from "../storage/ArchiveNotice";
+import { evaluateEncoderPath } from "../embeddings";
+import { archiveOffline } from "../../components/ArchiveNotice";
 import { switchesOn } from "../train/form";
-import { experimentPath, kindsQuery } from "../train/queries";
-import { guideHref } from "../guides/guideSlugs";
+import { experimentPath, kindsQuery } from "../../api/trainQueries";
+import { guideHref } from "../../content/guideSlugs";
 import { ordinal } from "../train/queue";
-import { comparePath, describeShape, formatLoss, stoppedByLab, trainedOnName } from "./queries";
+import { comparePath, describeShape, formatLoss, stoppedByLab, trainedOnName } from "../../api/runQueries";
 import { RunStatusWord } from "./RunStatusWord";
 import { SentRuns } from "../fleet/SentRuns";
-import { useNarrowScreen } from "./useNarrowScreen";
+import { useNarrowScreen } from "../../components/useNarrowScreen";
 
 /** A queued run's place in words: "next in the queue", "second in the queue". */
 export function queueWords(position: number): string {

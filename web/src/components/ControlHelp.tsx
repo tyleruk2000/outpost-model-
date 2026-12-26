@@ -18,7 +18,7 @@
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { Link } from "react-router";
 import { explanationFor, type Explanation, type Measured } from "../content/controls";
-import { guideHref } from "../features/guides/guideSlugs";
+import { guideHref } from "../content/guideSlugs";
 import { ContextHelp } from "./ContextHelp";
 import { GlossaryTerm } from "./GlossaryTerm";
 import "./ControlHelp.css";
@@ -87,7 +87,7 @@ function Term({ term }: { term: string }) {
   const [anchor, setAnchor] = useState<string>();
   useEffect(() => {
     let current = true;
-    import("../features/guides/guideGlossary")
+    import("../content/guideGlossary")
       .then(glossary => { if (current) setAnchor(glossary.glossaryAnchor(term)); })
       .catch(() => undefined);
     return () => { current = false; };

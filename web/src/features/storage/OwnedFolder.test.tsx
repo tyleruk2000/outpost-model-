@@ -5,7 +5,7 @@ import { fakeFetch } from "../../test/fakes";
 import { expectEveryControlExplained } from "../../test/explained";
 import { renderWithApp } from "../../test/render";
 import { OwnedFolder } from "./OwnedFolder";
-import type { LocationInfo } from "./locations";
+import type { LocationInfo } from "../../api/locationQueries";
 
 const nas: LocationInfo = { id: "b".repeat(32), name: "Other folder", path: "/tmp/nas", connected: true, free_bytes: 10, total_bytes: 20,
   benchmark: null, measuring: false, error: null };

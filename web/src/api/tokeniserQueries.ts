@@ -3,8 +3,8 @@
  * `tokeniser.failed` events refresh them all (see `api/events.ts`).
  */
 
-import { api } from "../../api/client";
-import type { EncodeResult, Merge, NewTokeniser, Token, TokeniserInfo } from "../../api/types";
+import { api } from "./client";
+import type { EncodeResult, Merge, NewTokeniser, Token, TokeniserInfo } from "./types";
 
 type Signal = { signal: AbortSignal };
 

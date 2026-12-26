@@ -9,7 +9,7 @@ import { Link, useLocation } from "react-router";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Page } from "../../components/Page";
 import { ErrorState, Loading } from "../../components/StateViews";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { connect, useOverview } from "./api";
 import { PatternsTab } from "./PatternsTab";
 import { BrowserTab } from "./BrowserTab";

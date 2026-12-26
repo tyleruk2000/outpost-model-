@@ -9,7 +9,7 @@ import { renderWithApp } from "../../test/render";
 import expectedTable from "./fixtures/expected-table.txt?raw";
 import { HubLesson } from "./HubLesson";
 import { lessonStatus } from "./statusFixture";
-import type { HubLessonStatus } from "./types";
+import type { HubLessonStatus } from "../../api/types/hubLesson";
 
 beforeEach(() => {
   fakeEventSource();

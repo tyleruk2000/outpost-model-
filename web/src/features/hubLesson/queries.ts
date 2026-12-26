@@ -8,7 +8,7 @@ import { ApiError, api } from "../../api/client";
 import { useLiveEvents } from "../../api/events";
 import type { Download, DownloadLists } from "../../api/types";
 import { requestHeader } from "./maskMaths";
-import type { DownloadsStarted, FilesState, HubCheck, HubLessonStatus, ModelCard, RunResult, RunSummary } from "./types";
+import type { DownloadsStarted, FilesState, HubCheck, HubLessonStatus, ModelCard, RunResult, RunSummary } from "../../api/types/hubLesson";
 
 const root = "/api/hub-lesson";
 export const statusKey = ["hub-lesson", "status"] as const;

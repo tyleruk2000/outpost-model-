@@ -15,10 +15,10 @@ import { formatCount, formatLearningRate } from "../../components/format";
 import { LineChart, type ChartMarker } from "../../components/LineChart";
 import { ReproduceThis } from "../../components/ReproduceThis";
 import { TableScroll } from "../../components/TableScroll";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { microscopeSearch, type MicroscopeRoute } from "../microscope/paths";
-import { formatLoss } from "./queries";
-import { useNarrowScreen } from "./useNarrowScreen";
+import { formatLoss } from "../../api/runQueries";
+import { useNarrowScreen } from "../../components/useNarrowScreen";
 
 export type EvaluationSelection = {
   step: number | undefined;

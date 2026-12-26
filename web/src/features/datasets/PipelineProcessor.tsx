@@ -2,7 +2,7 @@ import { useId, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { DatasetInfo, SparkDatasetReceipt } from "../../api/types";
 import { formatCount } from "../../components/format";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { hubSplitRule, importedSplitHistory } from "./DatasetSplitNote";
 import "./processor.css";
 

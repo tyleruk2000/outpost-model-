@@ -32,7 +32,7 @@ import { ControlHelp, Explained, useExplained } from "../../components/ControlHe
 import { formatBytes, formatCount } from "../../components/format";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { ErrorState, Loading } from "../../components/StateViews";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import {
   abandonSend, advanceSend, confirmSend, type LeavingItem, machinesQuery, previewSend, remoteRunPath, remoteRunsQuery,
   type SendStep, type SendView, sendsQuery,

@@ -9,13 +9,13 @@ import { formatCount } from "../../components/format";
 import { describedBy } from "../../components/GenerationSettings";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { measuredProblem, measureText, TextLimitNote, textLimitProblem } from "../../components/TextLimitNote";
-import { FolderPicker } from "../access/FolderPicker";
+import { FolderPicker } from "../access";
 import { OutpostMcpSource } from "./OutpostMcpSource";
 import { HubSource } from "./HubSource";
 import { RemoteSource } from "./RemoteSource";
 import { UploadSources } from "./UploadSources";
-import { locationsQuery } from "../storage/locations";
-import { defaultSourceQuery } from "./queries";
+import { locationsQuery } from "../../api/locationQueries";
+import { defaultSourceQuery } from "../../api/datasetQueries";
 
 import { type AddSource, type SourcePickerProps, ColumnField, columnFrom } from "./SourceFields";
 

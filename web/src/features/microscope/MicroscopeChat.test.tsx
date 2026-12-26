@@ -7,10 +7,9 @@ import type { RunInfo } from "../../api/types";
 import { privateModelConsentScope, runPrivacyWarning } from "../../components/PrivateModelConsent";
 import { fakeEventSource, fakeFetch, type Route, type Routes } from "../../test/fakes";
 import { testQueryClient } from "../../test/render";
-import { requireAccess } from "../access/session";
+import { requireAccess } from "../../api/accessSession";
 import { clearChatHandoff, getChatHandoff, openChatHandoff } from "../chat/chatHandoff";
-import { RecordedChatEvidence } from "../chat/RecordedChatEvidence";
-import type { Reply } from "../chat/conversation";
+import { RecordedChatEvidence, type Reply } from "../chat";
 import type { ModelManifest } from "./modelState";
 import { expectEveryControlExplained } from "../../test/explained";
 
@@ -82,7 +81,7 @@ function delayed() {
 // started, to whichever test the worker was running when it settled. Loading both once here
 // keeps every test's wait for what the screen itself does.
 beforeAll(async () => {
-  await Promise.all([import("./MicroscopeScreen"), import("../guides/guideGlossary")]);
+  await Promise.all([import("./MicroscopeScreen"), import("../../content/guideGlossary")]);
 });
 
 beforeEach(() => fakeEventSource());

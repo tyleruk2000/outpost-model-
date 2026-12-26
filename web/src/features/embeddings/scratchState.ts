@@ -2,8 +2,8 @@ import { useIsMutating } from "@tanstack/react-query";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useLiveEvents } from "../../api/events";
 import type { RunInfo } from "../../api/types";
-import { runActionKey } from "../runs/queries";
-import { archiveOffline } from "../storage/ArchiveNotice";
+import { runActionKey } from "../../api/runQueries";
+import { archiveOffline } from "../../components/ArchiveNotice";
 
 export function settledEncoder(run: RunInfo) {
   return run.status === "finished" || run.status === "stopped";

@@ -157,7 +157,7 @@ export const fineTuningControls = {
     does: "Asks the child to save a checkpoint and stop after the update it is on; a queued child leaves the queue.",
     undo: `${STOPPED} Continue in Runs carries the child on from its last checkpoint.`,
     connectsOut: false,
-    source: "web/src/features/runs/queries.ts runAction; server/modellab/training/worker.py stop",
+    source: "web/src/api/runQueries.ts runAction; server/modellab/training/worker.py stop",
   },
   "fineTuning.native.later_save": {
     kind: "setting",
@@ -365,7 +365,7 @@ export const fineTuningControls = {
     does: "Asks the run to stop. Each completed update was saved as it finished; only committed saved states can be reopened. It stops the run even while a comparison is shown; Stop comparison cancels the comparison.",
     undo: `${STOPPED} Continue, below, carries the run on towards its goal.`,
     connectsOut: false,
-    source: "web/src/features/runs/queries.ts runAction; server/modellab/training/worker.py stop",
+    source: "web/src/api/runQueries.ts runAction; server/modellab/training/worker.py stop",
   },
   "fineTuning.gpt2.read_private": {
     kind: "setting",

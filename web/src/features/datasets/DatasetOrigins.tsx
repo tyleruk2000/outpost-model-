@@ -4,7 +4,7 @@ import type { DatasetInfo } from "../../api/types";
 import { formatCount, formatDate } from "../../components/format";
 import { TableScroll } from "../../components/TableScroll";
 import { Link } from "react-router";
-import { sourceDescription } from "./queries";
+import { sourceDescription } from "../../api/datasetQueries";
 
 type Source = NonNullable<DatasetInfo["sources"]>[number];
 type Visits = NonNullable<Source["pages"]>;

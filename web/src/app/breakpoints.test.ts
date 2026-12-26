@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { NARROW_QUERY } from "../features/runs/useNarrowScreen";
+import { NARROW_QUERY } from "../components/useNarrowScreen";
 
 // The shared breakpoints (breakpoints.css) and the widths that stay local to one layout.
 // Lightning CSS fails the build on an undefined name; these tests say which name to use.

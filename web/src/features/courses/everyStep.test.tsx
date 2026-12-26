@@ -23,7 +23,7 @@ import { EVERY_STEP_FAKES } from "./everyStepFakes";
 // wait for what the screen itself does.
 beforeAll(async () => {
   await import("./LessonScreen");
-  await import("../guides/guideGlossary");
+  await import("../../content/guideGlossary");
 });
 beforeEach(() => {
   fakeEventSource();

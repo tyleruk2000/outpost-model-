@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { renderWithApp } from '../../test/render';
 import { fakeFetch, type Routes } from '../../test/fakes';
-import { requireAccess } from '../access/session';
+import { requireAccess } from '../../api/accessSession';
 import { gpt2ContractFixtures as f } from './gpt2Types';
 import { Gpt2FineTuning } from './Gpt2FineTuning';
 import { expectEveryControlExplained } from '../../test/explained';

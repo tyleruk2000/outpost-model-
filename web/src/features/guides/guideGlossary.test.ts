@@ -4,7 +4,7 @@ import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { expect, it } from "vitest";
 import { catalogue } from "./catalogue";
-import { linkGlossary, SENSE_GUIDES } from "./guideGlossary";
+import { linkGlossary, SENSE_GUIDES } from "../../content/guideGlossary";
 
 function links(text: string, sourcePath: string): string[] {
   const tree = unified().use(remarkParse).use(remarkGfm).parse(text) as Root;

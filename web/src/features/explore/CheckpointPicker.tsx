@@ -4,7 +4,7 @@ import { Explained } from "../../components/ControlHelp";
 import type { RunInfo } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { runOptionLabel, useRecordNames } from "../../components/recordNames";
-import { describeShape, RUN_STATUS_LABELS } from "../runs/queries";
+import { describeShape, RUN_STATUS_LABELS } from "../../api/runQueries";
 import { savedSteps } from "./state";
 
 export interface CheckpointPickerProps {

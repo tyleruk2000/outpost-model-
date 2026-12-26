@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { Explained } from "../../components/ControlHelp";
-import { GuideDiagram } from "../guides/GuideDiagram";
+import { GuideDiagram } from "../guides";
 import { DataText, Facts, stateLabel } from "./Display";
 import { root } from "./queries";
 import type { Isolation, RecorderStatus, SubmitAction } from "./types";

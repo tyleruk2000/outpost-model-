@@ -8,7 +8,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { exactText } from "../../components/TokenStrip";
 import { VisualReading } from "../../components/VisualReading";
 import { DatasetSearch } from "./DatasetSearch";
-import { heldBack } from "./queries";
+import { heldBack } from "../../api/datasetQueries";
 import { CountsToTokeniser } from "./StatsTokenisers";
 import "./stats.css";
 

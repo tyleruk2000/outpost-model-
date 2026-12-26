@@ -23,7 +23,7 @@ const WRITES = "/courses/how-a-language-model-writes";
 const LEARNS = "/courses/how-a-model-learns";
 const ASSISTANT = "/courses/from-model-to-assistant";
 
-beforeAll(async () => { await import("./LessonScreen"); await import("../guides/guideGlossary"); });
+beforeAll(async () => { await import("./LessonScreen"); await import("../../content/guideGlossary"); });
 beforeEach(() => { fakeEventSource(); localStorage.clear(); });
 afterEach(cleanup);
 

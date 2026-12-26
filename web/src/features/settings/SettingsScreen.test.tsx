@@ -355,7 +355,7 @@ it("withholds the address and model request until the server's mode is known", a
 });
 
 it("signs a browser that used the access token out and returns to the sign-in page", async () => {
-  const { accessRequired, requireAccess } = await import("../access/session");
+  const { accessRequired, requireAccess } = await import("../../api/accessSession");
   requireAccess(false);
   const net = openSettings({
     "/api/system": { body: { network: true, access_token_required: true, signed_in_with_cookie: true, machine: "lab-machine" } },

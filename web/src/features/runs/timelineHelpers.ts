@@ -34,7 +34,7 @@ import type {
   TimelineVocabMap,
   Token,
 } from "../../api/types";
-import { runPath } from "./queries";
+import { runPath } from "../../api/runQueries";
 
 /** The most steps the server reads in one request (`inspect/timeline.py` `STEPS_PER_REQUEST`). */
 export const CHUNK = 12;

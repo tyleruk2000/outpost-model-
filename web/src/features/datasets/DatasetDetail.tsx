@@ -17,7 +17,7 @@ import { DatasetStory } from "./DatasetStory";
 import { DatasetSplitHelp, splitMeaning } from "./DatasetTeaching";
 import { DatasetOrigins } from "./DatasetOrigins";
 import { Pipeline } from "./Pipeline";
-import { datasetIsReady, datasetIsUsable, datasetQuery, datasetStateLabel, receivedFrom } from "./queries";
+import { datasetIsReady, datasetIsUsable, datasetQuery, datasetStateLabel, receivedFrom } from "../../api/datasetQueries";
 import { Stats } from "./Stats";
 
 function SplitEvidence({ train, val, worked }: { train: number; val: number; worked?: ReturnType<typeof splitArithmetic> }) {

@@ -18,7 +18,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { TokenStrip } from "../../components/TokenStrip";
 import type { ExplainTopic } from "../../content/explain";
 import { agreement, clipFactorLine, historyPoints, learningRateLine, scheduleOf, shownAverage, totalNormLine, written } from "./oneStepHelpers";
-import { formatLoss } from "./queries";
+import { formatLoss } from "../../api/runQueries";
 import { SumLineView, UpdateArithmetic } from "./UpdateArithmetic";
 import { partNumber } from "../../components/partNumbers";
 

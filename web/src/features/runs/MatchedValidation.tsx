@@ -6,10 +6,10 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { TokenStrip } from "../../components/TokenStrip";
 import { LearningFlow } from "../../components/LearningFlow";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { isStalePromptSource, scoreMatched, type MatchedScore } from "../microscope/prompt/promptApi";
 import { describePiece, piecesForStrip } from "../microscope/prompt/promptPieces";
-import { canReadSavedEvidence } from "../microscope/selection";
+import { canReadSavedEvidence } from "../microscope";
 import { sameVocabulary, type ModelArm } from "./savedComparison";
 
 const short = (value: number) => Number(value.toPrecision(6)).toString();

@@ -131,7 +131,7 @@
    "range": "Shown only when the run can be continued and the server reports that continuing needs confirmation: a MiniLM run whose pair bundle is private, or a native fine-tuning run whose parent model or new dataset is private. The server's reason is shown above the box. An unconfirmed continuation is refused with the same code.",
    "term": "Private dataset",
    "notMeasured": "A permission, not an amount.",
-   "source": "web/src/features/runs/RunHeader.tsx; web/src/features/runs/queries.ts runAction; server/modellab/training/continue_confirmation.py continue_confirmation; server/modellab/training/worker.py start"
+   "source": "web/src/features/runs/RunHeader.tsx; web/src/api/runQueries.ts runAction; server/modellab/training/continue_confirmation.py continue_confirmation; server/modellab/training/worker.py start"
   },
   "runs.run.pause": {
    "kind": "action",
@@ -139,7 +139,7 @@
    "does": "Asks the server to hold the training run after the update it is on. The run keeps everything; its status becomes Paused.",
    "undo": "Press Resume to carry on from the same step.",
    "connectsOut": false,
-   "source": "web/src/features/runs/queries.ts runAction; server/modellab/training/worker.py pause; server/modellab/training/loop.py train_gpt (wait_if_paused)"
+   "source": "web/src/api/runQueries.ts runAction; server/modellab/training/worker.py pause; server/modellab/training/loop.py train_gpt (wait_if_paused)"
   },
   "runs.run.resume": {
    "kind": "action",
@@ -147,7 +147,7 @@
    "does": "Lets the paused run carry on with its next update.",
    "undo": "Press Pause again.",
    "connectsOut": false,
-   "source": "web/src/features/runs/queries.ts runAction; server/modellab/training/worker.py resume"
+   "source": "web/src/api/runQueries.ts runAction; server/modellab/training/worker.py resume"
   },
   "runs.run.stop": {
    "kind": "action",
@@ -155,7 +155,7 @@
    "does": "Ends this training attempt after the update it is on (a paused run stops at once) and saves a full checkpoint where it reached, unless that step is already saved. A queued run has not started: Stop takes it out of the queue at once, with nothing to save.",
    "undo": "Continue can carry the run on later from that checkpoint, or start a stopped queued run from step 0.",
    "connectsOut": false,
-   "source": "web/src/features/runs/queries.ts runAction; server/modellab/training/worker.py stop; server/modellab/training/loop.py train_gpt (should_stop)"
+   "source": "web/src/api/runQueries.ts runAction; server/modellab/training/worker.py stop; server/modellab/training/loop.py train_gpt (should_stop)"
   },
   "runs.run.continue": {
    "kind": "action",
@@ -163,7 +163,7 @@
    "does": "Named Start again from step 0 when the run has no full checkpoint. Carries the run on from its last full checkpoint, or from step 0 if it has none; it joins the queue if another run is training. The loss rows and snapshots after that checkpoint are dropped, and those steps are trained again.",
    "undo": "The dropped rows and snapshots cannot be brought back. Stop ends the continued run and saves a checkpoint where it reached.",
    "connectsOut": false,
-   "source": "web/src/features/runs/queries.ts runAction; server/modellab/training/routes.py carry_on; server/modellab/training/worker.py start (resume)"
+   "source": "web/src/api/runQueries.ts runAction; server/modellab/training/routes.py carry_on; server/modellab/training/worker.py start (resume)"
   },
   "runs.delete.ask_run": {
    "kind": "action",

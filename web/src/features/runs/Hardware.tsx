@@ -20,7 +20,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { roughDuration } from "../train/estimateHelpers";
 import { summariseSoFar, trainingDeviceName, useRunHardware } from "./hardwareHelpers";
-import { isActive } from "./queries";
+import { isActive } from "../../api/runQueries";
 
 const speeds = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 // Free disk changes by megabytes against tens of gigabytes: its axis needs the decimals.

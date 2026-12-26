@@ -24,8 +24,8 @@ import type { RunInfo } from "../../api/types";
 import { ConfirmDeletion, serverDeletion } from "../../components/ConfirmDeletion";
 import { Explained } from "../../components/ControlHelp";
 import { formatBytes, formatCount } from "../../components/format";
-import { archiveOffline } from "../storage/ArchiveNotice";
-import { isActive, shortId } from "./queries";
+import { archiveOffline } from "../../components/ArchiveNotice";
+import { isActive, shortId } from "../../api/runQueries";
 
 function plural(count: number, one: string, many: string): string {
   return count === 0 ? `no ${many}` : `${formatCount(count)} ${count === 1 ? one : many}`;

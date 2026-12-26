@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { formatCount } from "../../components/format";
 import { exactText } from "../../components/TokenStrip";
 import { PythonForGpt, ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
-import { tokeniserQuery } from "../tokenisers/queries";
+import { tokeniserQuery } from "../../api/tokeniserQueries";
 import { Panel, type StageProps } from "./Panel";
 
 export function TokensPanel({ inputs, result, position, tokeniserId }: StageProps & { tokeniserId: string | null }) {

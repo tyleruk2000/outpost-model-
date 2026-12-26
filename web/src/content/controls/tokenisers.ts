@@ -83,7 +83,7 @@ export const tokenisersControls = {
     technical: "Whole-word, and Character on a training split of up to 50,000,000 characters, finish within the request; Byte-pair, and Character on a larger split, keep fitting in the background until the list marks them ready or failed.",
     undo: "Delete it on the Storage page after a preview. The lab refuses while it is still training or while a run uses it. Making another does not change it.",
     connectsOut: false,
-    source: "web/src/features/tokenisers/queries.ts createTokeniser; server/modellab/tokenisers/routes.py; " + STORE + "; server/modellab/deletion_kinds.py _tokeniser_listing, _tokeniser_working; server/modellab/deletion.py confirm",
+    source: "web/src/api/tokeniserQueries.ts createTokeniser; server/modellab/tokenisers/routes.py; " + STORE + "; server/modellab/deletion_kinds.py _tokeniser_listing, _tokeniser_working; server/modellab/deletion.py confirm",
   },
   "tokenisers.new.cancel": {
     kind: "action",
@@ -106,7 +106,7 @@ export const tokenisersControls = {
     range: "Up to 65,536 UTF-8 bytes; the count below the box is in bytes. Longer text is not sent: the box says by how much it is over and shows no tokens, and the server refuses it too (TOKENISER_TEXT in server/modellab/text_limits.py). Typing never refits the tokeniser and never asks a model for anything.",
     term: "Tokeniser",
     measured: { live: "The characters, tokens and characters per token for your text" },
-    source: "web/src/features/tokenisers/queries.ts originEncodeQuery; server/modellab/tokenisers/routes.py encode",
+    source: "web/src/api/tokeniserQueries.ts originEncodeQuery; server/modellab/tokenisers/routes.py encode",
   },
   "tokenisers.detail.confirm_private": {
     kind: "setting",
@@ -166,7 +166,7 @@ export const tokenisersControls = {
     does: "Asks the lab's server to search the dataset's training split, as it is saved now, for this token's exact text (case matters) and shows the first part of the matches.",
     undo: "It only reads; nothing is changed.",
     connectsOut: false,
-    source: "web/src/features/tokenisers/queries.ts originOccurrenceQuery; server/modellab/datasets/search.py",
+    source: "web/src/api/tokeniserQueries.ts originOccurrenceQuery; server/modellab/datasets/search.py",
   },
   "tokenisers.detail.search_again": {
     kind: "action",

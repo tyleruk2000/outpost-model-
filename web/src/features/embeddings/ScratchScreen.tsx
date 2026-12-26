@@ -6,7 +6,7 @@ import type { RunInfo } from "../../api/types";
 import { Page } from "../../components/Page";
 import { usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
+import { ArchiveNotice, archiveOffline } from "../../components/ArchiveNotice";
 import { prepareEvidencePath } from "./evidenceLinks";
 import { BundleHeading } from "./Bundle";
 import { EncoderStudy } from "./EncoderStudy";

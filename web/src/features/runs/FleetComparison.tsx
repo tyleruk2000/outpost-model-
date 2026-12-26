@@ -31,16 +31,15 @@ import { Explained } from "../../components/ControlHelp";
 import { formatBytes, formatCount } from "../../components/format";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
-import { machinesQuery } from "../fleet/api";
-import { when } from "../fleet/MachineCard";
-import { guideHref } from "../guides/guideSlugs";
-import { kindsQuery } from "../train/queries";
+import { machinesQuery, when } from "../fleet";
+import { guideHref } from "../../content/guideSlugs";
+import { kindsQuery } from "../../api/trainQueries";
 import {
   type CompareEntry, type ComparedRun, comparedHref, comparedLabel, type FleetComparison as Comparison,
   readComparison, reasonWords,
 } from "./compare";
 import { formatSetting, LossChart, SampleSet, Section, useRunLosses } from "./compareParts";
-import { formatLoss } from "./queries";
+import { formatLoss } from "../../api/runQueries";
 import { RunStatusWord } from "./RunStatusWord";
 import { shortId } from "../../components/recordNames";
 

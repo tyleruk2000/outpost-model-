@@ -10,8 +10,8 @@ import type { RunInfo, RunLosses, TokeniserInfo } from "../../../api/types";
 import { formatLearningRate } from "../../../components/format";
 import { LineChart } from "../../../components/LineChart";
 import { ErrorState, Loading } from "../../../components/StateViews";
-import { datasetsQuery } from "../../datasets/queries";
-import { tokenisersQuery } from "../../tokenisers/queries";
+import { datasetsQuery } from "../../../api/datasetQueries";
+import { tokenisersQuery } from "../../../api/tokeniserQueries";
 import { TOKENISER_TYPES } from "../labData";
 import { runLosses } from "../runLosses";
 

@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { matchRoutes } from "react-router";
 import { describe, expect, it } from "vitest";
 import { appRoutes } from "../../app/routes";
-import { glossaryAnchor } from "../../features/guides/guideGlossary";
+import { glossaryAnchor } from "../guideGlossary";
 import { WIDGET_KINDS } from "../../features/courses/widgetKinds";
 import { FACTS } from "./facts";
 import { COURSES } from "./index";

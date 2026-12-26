@@ -15,7 +15,7 @@ import recorded from "./fixtures/recorded-example-run.json";
 import { scoresFromBytes } from "./maskMaths";
 import { MEASURED } from "./measured";
 import { Result } from "./RunStep";
-import type { HubLessonStatus, RunResult } from "./types";
+import type { HubLessonStatus, RunResult } from "../../api/types/hubLesson";
 
 const LABEL = `Recorded, not run now: ${MEASURED.charAt(0).toLowerCase()}${MEASURED.slice(1)}, through step 3 with the example picture and its three phrases`;
 

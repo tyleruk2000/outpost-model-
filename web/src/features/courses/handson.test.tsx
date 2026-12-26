@@ -46,7 +46,7 @@ async function answer(text: string) {
 }
 
 // The lesson screen is a lazy route: load it once here so its first load is not charged to the first test's wait (as in everyStep.test.tsx).
-beforeAll(async () => { await import("./LessonScreen"); await import("../guides/guideGlossary"); });
+beforeAll(async () => { await import("./LessonScreen"); await import("../../content/guideGlossary"); });
 beforeEach(() => { fakeEventSource(); localStorage.clear(); });
 afterEach(cleanup);
 

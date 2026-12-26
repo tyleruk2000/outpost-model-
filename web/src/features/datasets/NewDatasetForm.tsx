@@ -11,7 +11,7 @@ import { fitsTextLimit, TextLimitNote } from "../../components/TextLimitNote";
 import { cleaningFrom, DatasetCleaning } from "./DatasetCleaning";
 import { DatasetProcessor, datasetProcessorsQuery, sparkSetupIssue, sparkSourceIssue } from "./DatasetProcessor";
 import { validateHubSource } from "./HubSource";
-import { createDataset, datasetsQuery } from "./queries";
+import { createDataset, datasetsQuery } from "../../api/datasetQueries";
 import type { OutpostPassage } from "./SourceFields";
 import { Sources } from "./Sources";
 import "./sources.css";

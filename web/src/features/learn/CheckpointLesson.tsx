@@ -12,10 +12,10 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { TokenStrip } from "../../components/TokenStrip";
 import { savedSteps } from "../explore/state";
-import { RUN_STATUS_LABELS, runPath } from "../runs/queries";
+import { RUN_STATUS_LABELS, runPath } from "../../api/runQueries";
 import { runOptionLabel, useRecordNames } from "../../components/recordNames";
-import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
-import { guideHref } from "../guides/guideSlugs";
+import { ArchiveNotice, archiveOffline } from "../../components/ArchiveNotice";
+import { guideHref } from "../../content/guideSlugs";
 import { FunctionCurve } from "../../components/FunctionCurve";
 
 function compact(value: number) {

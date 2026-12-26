@@ -6,7 +6,7 @@ import { Link, useSearchParams } from "react-router";
 import { ApiError } from "../../../api/client";
 import { Explained } from "../../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
-import { useAccessRequired } from "../../access/session";
+import { useAccessRequired } from "../../../api/accessSession";
 import { readChatHandoffKey } from "../../chat/chatHandoff";
 import { microscopeSearch } from "../paths";
 import { readRecordedPrompt } from "../prompt/recordedPrompt";

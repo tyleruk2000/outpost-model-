@@ -7,7 +7,7 @@ import { Empty, ErrorState, Loading } from '../../components/StateViews';
 import { ContextHelp } from '../../components/ContextHelp';
 import { ControlHelp, Explained, useExplained } from '../../components/ControlHelp';
 import { RunStatusWord } from '../runs/RunStatusWord';
-import { isActive, RESUMABLE, runAction, runQuery, type RunAction } from '../runs/queries';
+import { isActive, RESUMABLE, runAction, runQuery, type RunAction } from '../../api/runQueries';
 import { checkDevice, comparisonQuery, deviceReady, digest, download, evidenceQuery, prepare, setupQuery, start, stepQuery, useLocal, type Device, type Preparation, type Setup } from './chatTuningApi';
 import { chatTuningPath, lessonSearch, lessonSelection } from './chatTuningPaths';
 import { ModelInventory, Replies, StepReadout, Tokens } from './ChatTuningEvidence';

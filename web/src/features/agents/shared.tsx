@@ -10,7 +10,7 @@ import { OllamaLocalOnly } from "../../components/OllamaLocalOnly";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { ApiError } from "../../api/client";
 import { formatBytes, formatCount } from "../../components/format";
-import type { PartKind } from "../outpostChat/types";
+import type { PartKind } from "../outpostChat";
 import { type Active, type Connection, type EndReason, type Overview, overviewKey, type Step, type Verdict } from "./api";
 
 export const ms = (value: number | null | undefined) => value == null ? "—" : `${Math.round(value).toLocaleString("en-GB")} ms`;

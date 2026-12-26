@@ -16,7 +16,7 @@ import { LineChart } from "../../components/LineChart";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { SummaryStrip } from "../../components/SummaryStrip";
 import { TableScroll } from "../../components/TableScroll";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { type Answer, type Arm, type Form, FORMS, finals, readStepsJob, startSteps, stepsKey, stepsQuery,
   stepsRunQuery, type StepsJob, type StepsOverview, type StepsRecord, stopStepsJob } from "./stepsApi";
 import "./thinking.css";

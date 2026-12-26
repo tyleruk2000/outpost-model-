@@ -30,7 +30,7 @@ import { HeatLegend, stepOf } from "../../components/Heatmap";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { exactText, type TokenShade, TokenStrip } from "../../components/TokenStrip";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { Panel, type StageProps } from "./Panel";
 import type { ExploreParams } from "./state";
 import { activeNeuronsQuery, buildNeurons, neuronLayerQuery, neuronQuery, neuronsStatusQuery, stopNeurons } from "./queries";

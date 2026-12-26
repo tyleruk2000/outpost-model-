@@ -6,8 +6,8 @@ import { ErrorState } from "../../components/StateViews";
 import { focusIsLost } from "../../components/focusKeeper";
 import { describedBy } from "../../components/GenerationSettings";
 import { TableScroll } from "../../components/TableScroll";
-import { guideHref } from "../guides/guideSlugs";
-import { runPath } from "../runs/queries";
+import { guideHref } from "../../content/guideSlugs";
+import { runPath } from "../../api/runQueries";
 import {
   count, decision, ENROL_COMMAND, fileName, inStepOrder, kindName, removals, sameFiles, size, stepOrder,
   type Applied, type Checked, type FinishedRecords, type Policy, type Preview, type Proposal, type SavedFile, type Settled,

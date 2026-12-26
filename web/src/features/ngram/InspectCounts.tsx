@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { useLimits } from "../../api/limits";
 import { EXACT_IN_A_BROWSER, FieldProblem, describedBy } from "../../components/GenerationSettings";
 import { checkNumber, formatLimit } from "../../components/limits";

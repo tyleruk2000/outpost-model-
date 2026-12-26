@@ -24,7 +24,7 @@ import { Explained } from "../../components/ControlHelp";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Page } from "../../components/Page";
 import { Empty, Loading } from "../../components/StateViews";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { AddMachine } from "./AddMachine";
 import { machinesQuery, type MachineView } from "./api";
 import { AUTOMATIC_AT_ONCE, createLimiter } from "./autoCheck";

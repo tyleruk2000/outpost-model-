@@ -11,7 +11,7 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { VisualReading } from "../../components/VisualReading";
 import { formatCount } from "../../components/format";
-import type { ContextPart, PartKind } from "../outpostChat/types";
+import type { ContextPart, PartKind } from "../outpostChat";
 import { type AgentContext, type Call, type RunRecord, useCallContext, useRaw } from "./api";
 import { AGENT_KINDS, count, ms } from "./shared";
 

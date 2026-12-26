@@ -16,7 +16,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { Link } from "react-router";
 import { systemQuery } from "../api/queries";
-import { guideHref } from "../features/guides/guideSlugs";
+import { guideHref } from "../content/guideSlugs";
 import "./OllamaLocalOnly.css";
 
 export const LOCAL_ONLY_GUIDE = guideHref("docs/knowledge-base-lab.md", "use-an-already-installed-local-ollama-model");

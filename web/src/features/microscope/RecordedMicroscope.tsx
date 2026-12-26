@@ -9,12 +9,9 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import {
   authoriseChatHandoff, chatReturnPath, exploreChatPath, readChatHandoffKey, revokeChatHandoff, useChatHandoff, type ChatHandoff,
 } from "../chat/chatHandoff";
-import { MissingChatHandoff } from "../chat/HistoricalChat";
-import { PortableReplyExport } from "../chat/PortableReplyActions";
-import { matchesRecordedChatConsent, RecordedChatConsent } from "../chat/RecordedChatConsent";
-import { RecordedChatEvidence } from "../chat/RecordedChatEvidence";
+import { MissingChatHandoff, PortableReplyExport, matchesRecordedChatConsent, RecordedChatConsent, RecordedChatEvidence } from "../chat";
 import { savedSteps } from "../explore/state";
-import { archiveOffline } from "../storage/ArchiveNotice";
+import { archiveOffline } from "../../components/ArchiveNotice";
 import type { SavedSource } from "./embeddings/embeddingsApi";
 import { microscopeSearch, readMicroscopeRoute } from "./paths";
 import { stepTitle } from "./stepLabels";

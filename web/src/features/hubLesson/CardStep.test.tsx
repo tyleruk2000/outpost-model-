@@ -11,7 +11,7 @@ import { HubLesson } from "./HubLesson";
 import { weightsNote } from "./measured";
 import { lessonStatus } from "./statusFixture";
 import realCheck from "./fixtures/check.json";
-import type { HubCheck, HubLessonStatus } from "./types";
+import type { HubCheck, HubLessonStatus } from "../../api/types/hubLesson";
 
 beforeEach(() => {
   fakeEventSource();

@@ -22,14 +22,14 @@ import { formatCount } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
-import { capitalised, describeCheck, measureName, spread } from "../train/Experiments";
-import { catalogueQuery } from "../train/queries";
-import { typeLabel } from "../tokenisers/queries";
+import { capitalised, describeCheck, measureName, spread } from "../train";
+import { catalogueQuery } from "../../api/trainQueries";
+import { typeLabel } from "../../api/tokeniserQueries";
 import { ordinal } from "../train/queue";
 import { brokenMeasureOf, checkHolds, isRiseMeasure, measureOf } from "./compare";
 import { ComparePhases } from "./WhereTimeGoes";
 import { CompareView } from "./CompareRuns";
-import { experimentQuery, formatLoss, lossesQuery, shortId } from "./queries";
+import { experimentQuery, formatLoss, lossesQuery, shortId } from "../../api/runQueries";
 import { RunStatusWord } from "./RunStatusWord";
 import "./runs.css";
 

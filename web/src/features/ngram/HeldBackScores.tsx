@@ -9,7 +9,7 @@ import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { runOptionLabel, useRecordNames } from "../../components/recordNames";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { savedSteps } from "../explore/state";
-import { archiveOffline } from "../storage/ArchiveNotice";
+import { archiveOffline } from "../../components/ArchiveNotice";
 import { JobProgress, useJob } from "./JobProgress";
 import { modelPath, number, type Evaluation, type Evidence, type Model, type Policy } from "./api";
 

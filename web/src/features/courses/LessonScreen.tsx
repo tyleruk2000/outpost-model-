@@ -13,7 +13,7 @@ import { COMMON } from "../../content/courses/strings";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { COURSES, courseById } from "../../content/courses";
 import { lessonsOf, type Course, type Lesson } from "../../content/courses/types";
-import { followJourney } from "../start/journey";
+import { followJourney } from "../start";
 import { progressQuery, stepKey, type CourseProgress } from "./api";
 import { DamagedProgress } from "./CoursesScreen";
 import { useCourseLab } from "./labData";

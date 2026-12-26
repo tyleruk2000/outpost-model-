@@ -4,7 +4,7 @@ import type { Merge, Token } from "../../api/types";
 import { VisualReading } from "../../components/VisualReading";
 import { formatCount } from "../../components/format";
 import { visibleText } from "../../components/TokenStrip";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { BYTE_COUNT } from "./bpe";
 import { pieceCaption, pieceLength, type RuleIndex } from "./tokeniserOriginModel";
 import "./VocabularyOverview.css";

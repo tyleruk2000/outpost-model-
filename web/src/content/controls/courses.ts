@@ -104,7 +104,7 @@ export const coursesControls = {
     range: "0 to 200 characters in this box. The server refuses tokeniser text over its byte limit (GET /api/limits), far beyond 200 characters.",
     term: "Tokeniser",
     notMeasured: "Your own text, not an amount.",
-    source: "web/src/features/courses/widgets/Encode.tsx Encode; web/src/features/tokenisers/queries.ts encodeQuery; server/modellab/tokenisers/routes.py",
+    source: "web/src/features/courses/widgets/Encode.tsx Encode; web/src/api/tokeniserQueries.ts encodeQuery; server/modellab/tokenisers/routes.py",
   },
   "courses.continue.phrase": {
     kind: "setting",
@@ -167,7 +167,7 @@ export const coursesControls = {
     range: "Whole numbers of up to 7 digits; anything else asks for a whole number. Nothing is sent: the vocabulary is read once and looked up in the page.",
     term: "Token id",
     notMeasured: "An ID you type, not an amount.",
-    source: "web/src/features/courses/widgets/Vocab.tsx VocabWidget; web/src/features/tokenisers/queries.ts vocabQuery, mergesQuery; server/modellab/tokenisers/routes.py vocab, merges",
+    source: "web/src/features/courses/widgets/Vocab.tsx VocabWidget; web/src/api/tokeniserQueries.ts vocabQuery, mergesQuery; server/modellab/tokenisers/routes.py vocab, merges",
   },
   "courses.embedding.text": {
     kind: "setting",

@@ -5,7 +5,7 @@ import {
   CHAT_HANDOFF_MS, clearChatHandoff, getChatHandoff, openChatHandoff, promptFromChat,
   readChatHandoffKey, recordedWindow, revokeUnrelatedChatHandoff, selectChatHandoffStep,
 } from "./chatHandoff";
-import { requireAccess } from "../access/session";
+import { requireAccess } from "../../api/accessSession";
 import type { ModelManifest } from "../microscope/modelState";
 
 const run = "abcdabcdabcd";

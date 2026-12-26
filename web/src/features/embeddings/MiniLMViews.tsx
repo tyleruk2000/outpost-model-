@@ -10,7 +10,7 @@ import { usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { VisualReading } from "../../components/VisualReading";
-import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
+import { ArchiveNotice, archiveOffline } from "../../components/ArchiveNotice";
 import { prepareEvidencePath } from "./evidenceLinks";
 import { GradeLabel } from "./Grades";
 import { MiniLMSetup } from "./MiniLMSetup";

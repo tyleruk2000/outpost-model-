@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../api/client";
 import type { SavedModelFormat } from "../../api/types";
 import { Explained } from "../../components/ControlHelp";
-import { runPath } from "../runs/queries";
+import { runPath } from "../../api/runQueries";
 import { canReadSavedEvidence, type MicroscopeSelection } from "./selection";
 import { BUSY_RETRY_DELAYS_MS } from "./useSavedObservations";
 

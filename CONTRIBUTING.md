@@ -141,7 +141,7 @@ flowcharts with a text description and leave measured results tied to a
 saved run or a recorded experiment. Add any new teaching term to the glossary.
 Guides link the first use of each glossary term, except the everyday words
 key, kind, sample and id: those link only in the guides listed for them in
-`SENSE_GUIDES` in `web/src/features/guides/guideGlossary.ts`. Add a new guide
+`SENSE_GUIDES` in `web/src/content/guideGlossary.ts`. Add a new guide
 there if its first use of one of them is in the glossary's sense.
 
 Each screen shows the code that does what it explains. The code is marked in place:
@@ -157,7 +157,7 @@ class CausalSelfAttention(nn.Module):
 by name, so two regions can overlap. Every name needs a title in `TITLES` in
 `server/modellab/source/excerpts.py`, and every name in `TITLES` must have a region; the
 server checks both when it starts. The web app's `ExcerptName` type
-(`web/src/api/types.ts`) lists the same names. A line inside a region may end with a step
+(`web/src/api/types/sources.ts`) lists the same names. A line inside a region may end with a step
 marker, `# (B, T, C) [step: add_emb]`, naming the Walkthrough step that line performs
 (several ids are separated by commas); the excerpt served to the app leaves the marker
 out, and a test checks that every step of the trace has exactly one marked line. When

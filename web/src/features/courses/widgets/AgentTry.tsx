@@ -9,8 +9,7 @@ import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { api } from "../../../api/client";
 import { Explained } from "../../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
-import { PageMock } from "../../agents/BrowserTab";
-import type { PageView } from "../../agents/api";
+import { PageMock, type PageView } from "../../agents";
 import "../../agents/agents.css";
 import { agentsOverviewQuery } from "../assistantData";
 

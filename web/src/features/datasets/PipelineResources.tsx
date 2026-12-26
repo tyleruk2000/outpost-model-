@@ -1,5 +1,5 @@
 import { ResourceList } from "../../components/SeeElsewhere";
-import type { ResourceLink } from "../resources/catalogue";
+import type { ResourceLink } from "../../content/resources";
 
 // These are the pages checked for docs/data-pipeline.md and the Task 37 report.
 const entries: ResourceLink[] = [

@@ -16,7 +16,7 @@ import { formatCount, formatLearningRate } from "../../components/format";
 import { LineChart } from "../../components/LineChart";
 import { switchIsOn } from "../train/form";
 import { type LossAxis, lossSeries, nearestEval } from "./compare";
-import { formatLoss, lossesQuery } from "./queries";
+import { formatLoss, lossesQuery } from "../../api/runQueries";
 
 export /** Each run's losses, kept live: `run.step` and `run.eval` rows for these runs are appended to the cached copies. */
 function useRunLosses(ids: string[]) {

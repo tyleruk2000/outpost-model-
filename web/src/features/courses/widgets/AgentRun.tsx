@@ -7,8 +7,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
-import { useRun, type BrowserRecord, type RunSummary } from "../../agents/api";
-import { itemsWords, pounds, productNames } from "../../agents/shopWords";
+import { useRun, type BrowserRecord, type RunSummary, itemsWords, pounds, productNames } from "../../agents";
 import { agentsOverviewQuery } from "../assistantData";
 
 export function AgentRun({ task }: { task: string }) {

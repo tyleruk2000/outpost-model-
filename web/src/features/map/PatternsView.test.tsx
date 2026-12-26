@@ -3,7 +3,7 @@ import { useLocation } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import { fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { MapScreen } from "./MapScreen";
 import { patterns } from "./patterns";
 

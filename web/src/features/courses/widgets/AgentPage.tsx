@@ -4,7 +4,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
-import { PageMock } from "../../agents/BrowserTab";
+import { PageMock } from "../../agents";
 import "../../agents/agents.css";
 import { agentsOverviewQuery } from "../assistantData";
 

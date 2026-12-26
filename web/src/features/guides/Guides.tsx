@@ -4,7 +4,7 @@ import { Explained } from "../../components/ControlHelp";
 import { Page } from "../../components/Page";
 import { Empty } from "../../components/StateViews";
 import { catalogue } from "./catalogue";
-import { guideHref } from "./guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import "./guides.css";
 
 export function Guides() {

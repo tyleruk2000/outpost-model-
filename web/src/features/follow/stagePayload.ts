@@ -2,7 +2,7 @@ import { formatValue } from "../../components/chart";
 import { formatCount, formatProbability, windowStart } from "../../components/format";
 import { partNumber } from "../../components/partNumbers";
 import { visibleText } from "../../components/TokenStrip";
-import { typeLabel } from "../tokenisers/queries";
+import { typeLabel } from "../../api/tokeniserQueries";
 import type { Piece } from "../microscope/prompt/promptApi";
 import { pieceName } from "../learning/TrainingExample";
 import type { Lesson } from "./session";

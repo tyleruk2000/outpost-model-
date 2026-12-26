@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Explained } from "../../components/ControlHelp";
-import { knowledgeEncoderPath } from "../knowledge/api";
+import { knowledgeEncoderPath } from "../knowledge";
 import { Link } from "react-router";
 import type { RunInfo } from "../../api/types";
 import { LearningFlow } from "../../components/LearningFlow";

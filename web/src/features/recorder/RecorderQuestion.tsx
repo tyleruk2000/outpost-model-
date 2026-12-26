@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { DataText, Facts } from "./Display";
 import { sessionPath, useDetail } from "./queries";
 import type { Detail, SubmitAction } from "./types";

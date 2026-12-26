@@ -1,7 +1,7 @@
 import { Explained } from "../../components/ControlHelp";
 import { useState } from "react";
 import type { TraceStep, TraceStepId } from "../../api/types";
-import { TraceValue } from "../explore/TraceValue";
+import { TraceValue } from "../explore";
 
 const purpose: Record<TraceStepId, string> = {
   tok_emb: "A token ID points to a row of learned numbers. That gives the layers something they can calculate with.",

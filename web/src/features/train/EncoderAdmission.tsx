@@ -6,8 +6,8 @@ import { runsQuery } from "../../api/queries";
 import type { RunConfig, RunInfo } from "../../api/types";
 import { ControlHelp, useExplained } from "../../components/ControlHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
-import { runQuery, RUN_STATUS_LABELS } from "../runs/queries";
-import { startRun } from "./queries";
+import { runQuery, RUN_STATUS_LABELS } from "../../api/runQueries";
+import { startRun } from "../../api/trainQueries";
 import { ordinal } from "./queue";
 import { shortId } from "../../components/recordNames";
 

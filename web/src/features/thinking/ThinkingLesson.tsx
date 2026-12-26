@@ -12,7 +12,7 @@ import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { connect, includedLoading, LISTED, overviewKey, overviewQuery, readJob, runQuery, startRun, stopJob, verdictOf,
   type Connection, type InstalledModel, type Job, type Overview, type RunRecord, type RunSummary, type Verdict } from "./api";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { ArmColumn, armTitle, TemplateLines, verdictTitle } from "./Evidence";
 import "./thinking.css";
 import { shortId } from "../../components/recordNames";

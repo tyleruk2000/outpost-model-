@@ -10,7 +10,7 @@ import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { NewTokeniserForm } from "./NewTokeniserForm";
 import { tokeniserName, useRecordNames, shortId } from "../../components/recordNames";
-import { tokeniserReceivedFrom, tokenisersQuery } from "./queries";
+import { tokeniserReceivedFrom, tokenisersQuery } from "../../api/tokeniserQueries";
 import { TokeniserStatus } from "./TokeniserStatus";
 import { TableScroll } from "../../components/TableScroll";
 

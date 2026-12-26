@@ -11,10 +11,10 @@ import { keepLessonPhrase } from "./lessonPhrase";
 import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
-import { guideHref } from "../guides/guideSlugs";
-import { runQuery } from "../runs/queries";
-import { tokenisersQuery } from "../tokenisers/queries";
+import { datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
+import { guideHref } from "../../content/guideSlugs";
+import { runQuery } from "../../api/runQueries";
+import { tokenisersQuery } from "../../api/tokeniserQueries";
 import "./trainingLesson.css";
 
 const stages: FlowStep[] = [

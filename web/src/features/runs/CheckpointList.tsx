@@ -3,15 +3,15 @@
  * that offers it, to take one training step from it in slow motion (or from the fresh weights the run began with).
  */
 
-import { fineTunePath } from "../fineTuning/nativeApi";
+import { fineTunePath } from "../fineTuning";
 import { memo } from "react";
 import { Link } from "react-router";
 import type { RunEvalRow } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { oneStepPath } from "./oneStepHelpers";
-import { formatLoss } from "./queries";
+import { formatLoss } from "../../api/runQueries";
 import { TableScroll } from "../../components/TableScroll";
-import { evaluateEncoderPath, inspectEncoderPath } from "../embeddings/scratchLinks";
+import { evaluateEncoderPath, inspectEncoderPath } from "../embeddings";
 import { microscopePath, microscopeSearch } from "../microscope/paths";
 
 export interface CheckpointListProps {

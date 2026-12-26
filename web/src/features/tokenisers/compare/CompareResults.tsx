@@ -5,7 +5,7 @@ import { formatCount, formatRatio } from "../../../components/format";
 import { TableScroll } from "../../../components/TableScroll";
 import { exactText, TokenStrip, VisibleWhitespace, type TokenMark } from "../../../components/TokenStrip";
 import { shortId, useRecordNames } from "../../../components/recordNames";
-import { typeLabel } from "../queries";
+import { typeLabel } from "../../../api/tokeniserQueries";
 import { byteHex } from "../tokeniserOriginModel";
 import type { ComparedArm, ComparedPiece, Comparison, InputEvidence } from "./compareApi";
 

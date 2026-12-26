@@ -6,7 +6,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { findGuide } from "./catalogue";
 import { GuideDocument, useReaderFocus } from "./GuideDocument";
 import { findSource } from "./guideAssets";
-import { guideHeadings } from "./guideHeadings";
+import { guideHeadings } from "../../content/guideHeadings";
 import { decode } from "./links";
 import "./guides.css";
 

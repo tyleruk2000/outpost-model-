@@ -2,7 +2,7 @@ import { ExplainPanel } from "../../components/ExplainPanel";
 import { Page } from "../../components/Page";
 import { ResourceList } from "../../components/SeeElsewhere";
 import { Empty } from "../../components/StateViews";
-import { resources } from "./catalogue";
+import { resources } from "../../content/resources";
 import "./resources.css";
 
 export function Resources() {

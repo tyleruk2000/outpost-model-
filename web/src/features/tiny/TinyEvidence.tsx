@@ -6,7 +6,7 @@ import { Explained } from "../../components/ControlHelp";
 import { count, type Depth, type Tensor, type Trace } from "./types";
 import { network, TinyNetwork, tokenText, type NodeId } from "./TinyVisualsNetwork";
 import { ActivationVisuals, arrayLabel, arrayMeaning, AttentionVisuals, ParameterVisuals } from "./TinyVisualsTensor";
-import { ReadingModes, type ReadingMode } from "../learning/ReadingModes";
+import { ReadingModes, type ReadingMode } from "../learning";
 import { TrainingExample } from "../learning/TrainingExample";
 import { TinyCourse, chapters } from "./TinyCourse";
 import { FeedForwardRelationships, type FeedForwardArray } from "./TinyRelationships";

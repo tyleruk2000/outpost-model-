@@ -15,12 +15,12 @@ import { Link, useNavigate } from "react-router";
 import { runsQuery } from "../../api/queries";
 import type { CatalogueEntry, DatasetInfo, ExperimentRecord, KindInfo, Measured, MeasuredCheck, NewExperiment, RunConfig, SettingField, TokeniserInfo } from "../../api/types";
 import { formatCount } from "../../components/format";
-import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
+import { ReadyDatasetOption, UnavailableDatasets } from "../../components/DatasetPickerOptions";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { locationsQuery } from "../storage/locations";
-import { typeLabel } from "../tokenisers/queries";
+import { locationsQuery } from "../../api/locationQueries";
+import { typeLabel } from "../../api/tokeniserQueries";
 import { switchIsOn } from "./form";
-import { catalogueQuery, experimentPath, startExperiment } from "./queries";
+import { catalogueQuery, experimentPath, startExperiment } from "../../api/trainQueries";
 import { queuePlace, shortId } from "./queue";
 
 /** What each measured number is, as `scripts/calibrate_experiments.py` and `docs/experiments.md` define it. */

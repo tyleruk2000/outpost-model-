@@ -14,7 +14,7 @@ import { ControlHelp, Explained, useExplained } from "../../components/ControlHe
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { stepPath } from "./HubSteps";
 import limits from "./fixtures/runLimits.json";
-import type { PinnedPicture } from "./types";
+import type { PinnedPicture } from "../../api/types/hubLesson";
 
 const count = (value: number) => value.toLocaleString("en-GB");
 

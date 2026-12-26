@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { ChatMeasurement, ReplyGeneration } from "../../api/types";
-import { accessRequired, sessionGeneration } from "../access/session";
+import { accessRequired, sessionGeneration } from "../../api/accessSession";
 import type { ModelManifest } from "../microscope/modelState";
 import type { PromptInput } from "../microscope/prompt/promptApi";
 import { decisionWindow, MAX_RECORDED_PREFIX_UNITS, replyText, type RecordedReplyStep, type Reply, type TokenRef, type Turn } from "./conversation";

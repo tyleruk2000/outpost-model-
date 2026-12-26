@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import type { DatasetInfo, InspectResult, OneStepResult, RunInfo, RunLosses } from "../../../api/types";
 import type { Option } from "../../../content/courses/types";
 import { formatAnswer, parseNumber } from "../compute";
-import { datasetQuery } from "../../datasets/queries";
+import { datasetQuery } from "../../../api/datasetQueries";
 import { heldBackStart, runDataset, SplitBar } from "../widgets/DatasetSplit";
 import { differing, lossesOfQuery, pairOf, runName } from "../widgets/TwoRuns";
 import { bytes, lessonTreeQuery, treeSource, type LessonTree } from "../widgets/LessonTree";

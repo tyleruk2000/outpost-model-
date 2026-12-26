@@ -3,7 +3,7 @@ import { api } from "../../api/client";
 import { ConfirmDeletion, type DeletionPreview } from "../../components/ConfirmDeletion";
 import { Explained } from "../../components/ControlHelp";
 import { formatBytes } from "../../components/format";
-import type { LocationInfo } from "./locations";
+import type { LocationInfo } from "../../api/locationQueries";
 
 /** What the lab keeps in its own folder on a location (locations._owned_preview). */
 export type OwnedPreview = {

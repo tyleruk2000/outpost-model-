@@ -5,7 +5,7 @@ import { charCount, formatProbability } from "../../components/format";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
 import { exactText } from "../../components/TokenStrip";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { type Reply, replyText } from "./conversation";
 import { ReplyWalkthrough } from "./ReplyWalkthrough";
 import { useOpenChatReceipt } from "./useOpenChatReceipt";

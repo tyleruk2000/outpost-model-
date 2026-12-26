@@ -42,8 +42,8 @@ import type { RunInfo } from '../../api/types';
 import { readOnlyRunsQuery } from '../../api/queries';
 import { ControlHelp, Explained, useExplained } from '../../components/ControlHelp';
 import { Loading, Empty, ErrorState } from '../../components/StateViews';
-import { accessRequired, sessionGeneration, useAccessRequired } from '../access/session';
-import { isActive, runAction } from '../runs/queries';
+import { accessRequired, sessionGeneration, useAccessRequired } from '../../api/accessSession';
+import { isActive, runAction } from '../../api/runQueries';
 import type { JobInfo, PublicationState, SavedStateInfo } from './gpt2Types';
 import { gpt2Api, waitForPoll } from './gpt2Api';
 

@@ -4,7 +4,7 @@ import { api, ApiError } from "../../api/client";
 import { Explained } from "../../components/ControlHelp";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { ErrorState } from "../../components/StateViews";
-import { requireAccess } from "./session";
+import { requireAccess } from "../../api/accessSession";
 import "./AccessPage.css";
 
 export function AccessPage() {

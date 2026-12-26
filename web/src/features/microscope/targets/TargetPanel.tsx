@@ -3,7 +3,7 @@ import { Link } from "react-router";
 import { ApiError } from "../../../api/client";
 import { Explained } from "../../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
-import { guideHref } from "../../guides/guideSlugs";
+import { guideHref } from "../../../content/guideSlugs";
 import { useMicroscopeSelection, type MicroscopeSelection } from "../selection";
 import { usePlaybackReadiness } from "../timeline/readiness";
 import { TargetReadout } from "./TargetReadout";

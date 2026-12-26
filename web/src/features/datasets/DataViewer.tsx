@@ -6,8 +6,8 @@ import type { DatasetInfo, TokeniserInfo } from "../../api/types";
 import { charCount, formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TokenStrip, type TokenMark } from "../../components/TokenStrip";
-import { originEncodeQuery, type RevisionEncoded } from "../tokenisers/queries";
-import { HighlightedText } from "../tokenisers/TokeniserOrigin";
+import { originEncodeQuery, type RevisionEncoded } from "../../api/tokeniserQueries";
+import { HighlightedText } from "../tokenisers";
 import {
   displayPiece, documentLabel, pieceIsPartial,
   type EncodedOriginPick, type InputSpan, type RuleIndex, type SourceExcerpt, type SourcePage, type SourceSplit,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { glossaryAnchor } from "../features/guides/guideGlossary";
+import { glossaryAnchor } from "./guideGlossary";
 import { undefinedAtFirstUse } from "../test/glossaryFirstUse";
 import { FIRST_USE_TERMS } from "./firstUseTerms";
 

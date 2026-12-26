@@ -1,7 +1,7 @@
 /** Dataset queries. Every key starts with "datasets", so making one refreshes them all. */
 
-import { api } from "../../api/client";
-import type { DatasetInfo, DefaultSource, NewDataset } from "../../api/types";
+import { api } from "./client";
+import type { DatasetInfo, DefaultSource, NewDataset } from "./types";
 
 type Signal = { signal: AbortSignal };
 

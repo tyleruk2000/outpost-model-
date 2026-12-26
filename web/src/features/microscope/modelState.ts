@@ -1,6 +1,6 @@
 import { api, ApiError } from "../../api/client";
 import type { SavedModelFormat, TokeniserType } from "../../api/types";
-import { runPath } from "../runs/queries";
+import { runPath } from "../../api/runQueries";
 import type { MicroscopeSelection } from "./selection";
 import type { PlaybackFrame } from "./timeline/useSavedPlayback";
 

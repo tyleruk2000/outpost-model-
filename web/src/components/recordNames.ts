@@ -9,9 +9,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 import type { RunInfo, TokeniserInfo } from "../api/types";
-import { datasetsQuery } from "../features/datasets/queries";
-import { trainedOnName } from "../features/runs/queries";
-import { tokenisersQuery, typeLabel } from "../features/tokenisers/queries";
+import { datasetsQuery } from "../api/datasetQueries";
+import { trainedOnName } from "../api/runQueries";
+import { tokenisersQuery, typeLabel } from "../api/tokeniserQueries";
 
 export interface RecordNames {
   /** The dataset's name, or null when the lab does not list it (yet). */

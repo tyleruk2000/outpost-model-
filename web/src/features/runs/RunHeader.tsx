@@ -15,16 +15,16 @@ import type { RunInfo, RunStepRow } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
-import { ArchiveNotice } from "../storage/ArchiveNotice";
+import { ArchiveNotice } from "../../components/ArchiveNotice";
 import { RecentWork } from "../microscope/metrics/RecentWork";
 import { useRecentUpdates } from "../microscope/metrics/recentUpdates";
 import { switchesOn } from "../train/form";
-import { kindsQuery } from "../train/queries";
+import { kindsQuery } from "../../api/trainQueries";
 import { metricsKey } from "./metrics";
-import { isActive, RESUMABLE, type RunAction, runAction, runActionKey, stoppedByLab } from "./queries";
+import { isActive, RESUMABLE, type RunAction, runAction, runActionKey, stoppedByLab } from "../../api/runQueries";
 import { queueStart, queueWords } from "./RunList";
 import { RunStatusWord } from "./RunStatusWord";
-import { useNarrowScreen } from "./useNarrowScreen";
+import { useNarrowScreen } from "../../components/useNarrowScreen";
 
 const NOTHING = () => undefined;
 

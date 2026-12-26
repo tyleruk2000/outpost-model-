@@ -279,7 +279,7 @@ Paths: web paths are relative to `web/src/`; server paths are relative to `serve
 Reached (all Train screens): `app/routes.tsx` `train/*` → `features/train/TrainScreen.tsx:54` routes `chat-tuning`, `fine-tune`, `lesson`, `experiments`, `*` (the form). The model kind comes from `?kind=` (`TrainScreen.tsx:73`). Every GPT field row is drawn from the server's field list (`kinds/gpt_kind.py:176-480` `FIELDS`, sent by `GET /api/kinds`, `kinds/routes.py:28`) through one loop (`features/train/TrainForm.tsx:363` → `SettingRow`), so one script row stands for many settings; each setting has its own row below.
 
 Common facts for the GPT form (`/train`):
-- Start sends `POST /api/runs` (`features/train/queries.ts:36` → `training/routes.py:102`); the server re-checks each field (`kinds/gpt_kind.py:481` `_check_field`, `:931` `validate`) and the client checks as typed (`features/train/form.ts:40` `parseField`).
+- Start sends `POST /api/runs` (`api/trainQueries.ts:36` → `training/routes.py:102`); the server re-checks each field (`kinds/gpt_kind.py:481` `_check_field`, `:931` `validate`) and the client checks as typed (`features/train/form.ts:40` `parseField`).
 - Explanation at the point of use is H1 for every GPT field: `SettingRow.tsx:63` picks `settingGuidance.ts` and so never shows the server's own `help`/`too_low`/`too_high` (H2, `SettingRow.tsx:57-62`) for any GPT or encoder field. The server texts that carry measured numbers (`gpt_kind.py:226-233` context, `:283-292` clipping) are therefore not shown anywhere on the form.
 - The range "min to max" is shown beside each numeric label (`SettingRow.tsx:41`, H-range); what happens at the limit is shown only as a refusal after typing ("At least 1.", `form.ts:56-57`). So d is P for numeric fields.
 - The default is the prefilled value (`form.ts:35` `initialValue`); no row says why that default was chosen. The GPT architecture defaults are the Tiny preset (comment `gpt_kind.py:174-175`, "so a first run finishes in about a minute on a CPU"), which the preset advice reaches only indirectly ("Tiny: Start here…", `TrainForm.tsx:386`). So c is P throughout.
@@ -328,7 +328,7 @@ Reached: router `train/*` → `TrainScreen` `Route path="*"` (`TrainScreen.tsx:6
 
 Notes:
 - n1: H1 `ControlAdvice` at `TrainScreen.tsx:103` with `modelKindGuidance` (`settingGuidance.ts:264-268`); GPT says "Start here". Real-world names "GPT", "embedding model" shown; "GPT" has no glossary entry (`model kind` does).
-- n2: H1 `settingGuidance.ts:13-17`. Unready datasets listed with links (`datasets/DatasetPickerOptions.tsx:14`). The minimum split size appears only in the context-length technical detail (`settingGuidance.ts:90`) and as a refusal. Measured overfitting of a small dataset (`docs/experiments.md` "Overfitting a tiny dataset") not shown.
+- n2: H1 `settingGuidance.ts:13-17`. Unready datasets listed with links (`components/DatasetPickerOptions.tsx:14`). The minimum split size appears only in the context-length technical detail (`settingGuidance.ts:90`) and as a refusal. Measured overfitting of a small dataset (`docs/experiments.md` "Overfitting a tiny dataset") not shown.
 - n3: H1 `settingGuidance.ts:19-24` (character, whole-word, byte-pair). Measured characters against byte pairs (`docs/experiments.md` "Characters against byte-pair tokens") not shown.
 - n4: H1 `TrainForm.tsx:384-389`; preset values only in a hover `title` (H7, `TrainForm.tsx:379`). Why the Tiny values are the field defaults is not said.
 - n5: H1 `settingGuidance.ts:69-73`. Measured "wide against deep" (1.79 against 2.03) not shown.
@@ -426,7 +426,7 @@ Reached: `TrainScreen.tsx:64` → `TrainSettings experiments` → `features/trai
 ### Settings
 | Control | Type | Where | What it does in the code | Default | Range / limits | a | b | c | d | e | f | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Dataset | select | `features/train/Experiments.tsx:386` | `dataset_id` of both runs, `POST /api/experiments` (`features/train/queries.ts:47` → `training/routes.py:338`) | first ready | ready datasets | Y | P | Y | P | Y·g✓ | P | n38 |
+| Dataset | select | `features/train/Experiments.tsx:386` | `dataset_id` of both runs, `POST /api/experiments` (`api/trainQueries.ts:47` → `training/routes.py:338`) | first ready | ready datasets | Y | P | Y | P | Y·g✓ | P | n38 |
 | Tokeniser | select | `features/train/Experiments.tsx:404` | baseline `tokeniser_id` (`Experiments.tsx:234`) | a character one when ready (`:419-421`) | ready tokenisers of dataset | Y | P | Y | Y | Y·g✓ | P | n38 |
 | The baseline's tokeniser (characters) | select | `features/train/Experiments.tsx:188` | `tokeniser_id` for the tokeniser comparison (`:226-235`) | shared pick or first character one | character tokenisers only | Y | N | P | Y | Y·g✓ | P | n39 |
 | The variant's tokeniser (byte pairs) | select | `features/train/Experiments.tsx:188` | `variant_tokeniser_id` (`:236`) | first byte-pair one | byte-pair tokenisers only | Y | N | P | Y | Y·g✓ | P | n39 |
@@ -765,7 +765,7 @@ Reached: `app/routes.tsx` `tokenisers/*` → `TokenisersScreen.tsx:18` index →
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Dataset | select | `features/tokenisers/NewTokeniserForm.tsx:83` | picks the dataset whose training split is fitted: `tokenisers/store.py:301` → `_train_on_dataset` `store.py:304` (word reads first 1,000,000 chars `store.py:51`, BPE 50,000,000 `store.py:49`) | `?dataset=` or newest usable (`NewTokeniserForm.tsx:57`) | usable datasets only (`:54`); server `using_dataset` refuses a missing one | P | – | N | P | Y·g✓ | – | n1 |
 | Tokeniser type | radio ×3 | `features/tokenisers/NewTokeniserForm.tsx:118` | chooses the class: `store.py:288` (`TOKENISER_CLASSES`), then `char.py`, `word.py:82`, `bpe.py:107` | byte-pair (`NewTokeniserForm.tsx:35`) | char / word / bpe; server refuses others `store.py:289` | Y | P | N | Y | Y·g✓ | N | n2 |
-| Vocabulary size (byte-pair) | number | `features/tokenisers/NewTokeniserForm.tsx:137` | merges learned = size − 256: loop `bpe.py:132`, early stop `bpe.py:136-137` | 1,024 (`tokenisers/queries.ts:67`, `bpe.py:24`) | 257–8,192: input min/max `:141`, server `bpe.py:50` | Y | N | N | Y | Y·g✓ | N | n3 |
+| Vocabulary size (byte-pair) | number | `features/tokenisers/NewTokeniserForm.tsx:137` | merges learned = size − 256: loop `bpe.py:132`, early stop `bpe.py:136-137` | 1,024 (`api/tokeniserQueries.ts:67`, `bpe.py:24`) | 257–8,192: input min/max `:141`, server `bpe.py:50` | Y | N | N | Y | Y·g✓ | N | n3 |
 | Maximum vocabulary size (whole-word) | number | `features/tokenisers/NewTokeniserForm.tsx:137` (same input, word type) | keeps the size − 1 most frequent tokens plus unknown ID 0: `word.py:91` | 1,024 (`queries.ts:68`, `word.py:13`) | 2–8,192: input `:141`, server `word.py:19` | Y | N | N | P | Y·g✓ | – | n4 |
 
 Notes:
@@ -819,7 +819,7 @@ Notes:
 | Button | Where | What it does in the code (file:line) | Says what it will do | Says if undoable | Connects out? / stated | Notes |
 |---|---|---|---|---|---|---|
 | Verify fitting text | `features/tokenisers/FittingInputCheck.tsx:76` | POST `/api/tokenisers/{id}/fitting-input/verify` `routes.py:108` → `fitting_input.py:460`; read-only | Y | – | No / N | note `FittingInputCheck.tsx:65` |
-| Find this text in the current training split | `features/tokenisers/TokeniserOrigin.tsx:101` | POST `/api/datasets/{id}/search` (`tokenisers/queries.ts:152`); read-only | Y | – | No / N | |
+| Find this text in the current training split | `features/tokenisers/TokeniserOrigin.tsx:101` | POST `/api/datasets/{id}/search` (`api/tokeniserQueries.ts:152`); read-only | Y | – | No / N | |
 | Start search again | `features/tokenisers/TokeniserOrigin.tsx:109` | same search from the first part | P | – | No / N | after `search_page_changed` |
 | Reload saved tokens | `features/tokenisers/TokeniserOrigin.tsx:251` | refetches the saved tokens after the tokeniser changed | P | – | No / N | alert above says why |
 
@@ -1271,7 +1271,7 @@ Reached: `RunsScreen.tsx:21` `RunView` → `RunHeader` (`RunView.tsx:281`), `Los
 ### Settings
 | Control | Type | Where | What it does in the code | Default | Range / limits | a | b | c | d | e | f | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Confirm continuing with private training data | checkbox | `features/runs/RunHeader.tsx` | sends `confirm_private: true` with Continue (`runs/queries.ts:66`); server refuses private MiniLM and private native fine-tuning continuation without it, `server/modellab/training/worker.py` `start` | off, reset after continue | shown when the run's `continue_confirmation` (`server/modellab/training/continue_confirmation.py`) is set (lab-zd9) | P | N | N | – | N·g✓ | – | n2 |
+| Confirm continuing with private training data | checkbox | `features/runs/RunHeader.tsx` | sends `confirm_private: true` with Continue (`api/runQueries.ts:66`); server refuses private MiniLM and private native fine-tuning continuation without it, `server/modellab/training/worker.py` `start` | off, reset after continue | shown when the run's `continue_confirmation` (`server/modellab/training/continue_confirmation.py`) is set (lab-zd9) | P | N | N | – | N·g✓ | – | n2 |
 | Log scale | checkbox·view | `features/runs/RunCharts.tsx:174` | client only: `logY` on `LineChart` (`RunCharts.tsx:187`) | off (`RunCharts.tsx:118`) | on/off | N | N | – | – | N·g✓ | – | n3 |
 | Sample at evaluation | range·view | `features/runs/SampleViewer.tsx:77` | client only: which saved evaluation sample is shown (`SampleViewer.tsx:28`) | latest (`SampleViewer.tsx:28`, null = latest) | 0 to evaluations−1 | Y | – | – | Y | – | – | step and loss shown beside it (`:86`) |
 | Parameter | select·view | `features/runs/LayerStats.tsx:105` | client only: parameter whose weight and gradient norms are charted (`LayerStats.tsx:57`) | `defaultParameter(names)` (`LayerStats.tsx:57`) | recorded parameter names | P | – | N | Y | N·g✓ | – | n4 |
@@ -1292,7 +1292,7 @@ Notes:
 ### Buttons that act
 | Button | Where | What it does in the code (file:line) | Says what it will do | Says if undoable | Connects out? / stated | Notes |
 |---|---|---|---|---|---|---|
-| Pause | `features/runs/RunHeader.tsx:97` (called `:129`) | `POST /api/runs/{id}/pause` (`runs/queries.ts:68`) → `server/modellab/training/worker.py:1803` sets paused after the current step | Y (`RunHeader.tsx:107`) | Y (Resume, `:107`) | No | |
+| Pause | `features/runs/RunHeader.tsx:97` (called `:129`) | `POST /api/runs/{id}/pause` (`api/runQueries.ts:68`) → `server/modellab/training/worker.py:1803` sets paused after the current step | Y (`RunHeader.tsx:107`) | Y (Resume, `:107`) | No | |
 | Resume | `RunHeader.tsx:97` (called `:130`) | `POST …/resume` → `worker.py:1811` | Y (`:107`) | – | No | |
 | Stop | `RunHeader.tsx:97` (called `:131`) | `POST …/stop` → `worker.py:1820`: save a checkpoint and stop after the step; a queued run leaves the queue | Y (`:107`, `:120`) | P (Continue offered after; not said beside Stop) | No | |
 | Continue from step N / Start again from step 0 | `RunHeader.tsx:97` (called `:134`) | `POST …/continue` (`queries.ts:66-68`) → `server/modellab/training/routes.py:245` `carry_on` → `worker.py:989` `start(resume=True)`: rows and snapshots after that checkpoint are dropped (`worker.py:995-997`) | P (label gives the step) | N (dropping later rows and snapshots is not stated) | No | n8 |

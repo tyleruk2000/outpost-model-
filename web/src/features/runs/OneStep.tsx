@@ -20,7 +20,7 @@
 
 import { Explained } from "../../components/ControlHelp";
 import { isEncoderRun } from "../embeddings/minilmApi";
-import { ArchiveNotice } from "../storage/ArchiveNotice";
+import { ArchiveNotice } from "../../components/ArchiveNotice";
 import { type QueryKey, useQuery } from "@tanstack/react-query";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
@@ -31,10 +31,10 @@ import { formatCount } from "../../components/format";
 import { Page } from "../../components/Page";
 import { ReproduceThis } from "../../components/ReproduceThis";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { inspectEncoderPath } from "../embeddings/scratchLinks";
-import { kindsQuery } from "../train/queries";
+import { inspectEncoderPath } from "../embeddings";
+import { kindsQuery } from "../../api/trainQueries";
 import { MAX_STEPS, oneStepQuery, readRequest, sameWeight, writeRequest } from "./oneStepHelpers";
-import { isActive, runQuery, shortId } from "./queries";
+import { isActive, runQuery, shortId } from "../../api/runQueries";
 import { AfterStage, BackwardStage, BatchStage, ForwardStage, STAGES, stageAnchor, UpdateStage } from "./OneStepStages";
 
 

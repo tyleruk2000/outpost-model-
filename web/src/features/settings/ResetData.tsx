@@ -5,7 +5,7 @@ import { api } from "../../api/client";
 import { reloadAfterReset } from "../../api/resetNavigation";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
-import { guideForSettings } from "../guides/guideSlugs";
+import { guideForSettings } from "../../content/guideSlugs";
 
 type Preview = { token: string; data_dir: string; entries: { path: string; label: string; count?: number }[]; confirmation: string };
 

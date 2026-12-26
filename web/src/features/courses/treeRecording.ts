@@ -4,7 +4,7 @@
  * `docs/concepts/model-tree.md` ("Measured on this computer"). It is the Model tree
  * screen's test fixture; `treeRecording.test.ts` checks it against the guide's table.
  */
-import type { Tree } from "../modelTree/api";
+import type { Tree } from "../modelTree";
 import recorded from "../modelTree/treeFixture.json";
 
 export const RECORDED_TREE = recorded as unknown as Tree;

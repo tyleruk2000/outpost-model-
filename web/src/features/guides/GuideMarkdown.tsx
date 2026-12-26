@@ -7,8 +7,8 @@ import { ControlHelp, useExplained } from "../../components/ControlHelp";
 import { SourceText, sourceLineCount } from "../../components/SourceCode";
 import { TableScroll } from "../../components/TableScroll";
 import { GuideDiagram } from "./GuideDiagram";
-import { linkGlossary } from "./guideGlossary";
-import { collectGuideHeadings } from "./guideHeadings";
+import { linkGlossary } from "../../content/guideGlossary";
+import { collectGuideHeadings } from "../../content/guideHeadings";
 import { resolveGuideLink } from "./links";
 import "./guides.css";
 

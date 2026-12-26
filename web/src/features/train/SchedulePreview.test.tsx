@@ -4,7 +4,7 @@ import { fakeFetch } from "../../test/fakes";
 import { renderWithApp } from "../../test/render";
 import cases from "./fixtures/schedule-preview.json";
 import { scheduleNotes, SchedulePreviewChart } from "./SchedulePreview";
-import type { SchedulePreview } from "./queries";
+import type { SchedulePreview } from "../../api/trainQueries";
 
 // Each fixture is the server's own answer (server/tests/test_schedule.py checks it).
 const find = (warmup: number, steps: number) => {

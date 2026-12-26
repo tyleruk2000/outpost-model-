@@ -4,7 +4,7 @@ import type { BackgroundTask } from "../../api/types";
 import { ContextHelp } from "../../components/ContextHelp";
 import { formatCount } from "../../components/format";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { stateLabel, timeLeft } from "./format";
 import { useTasks } from "./queries";
 

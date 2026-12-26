@@ -6,7 +6,7 @@ import { learningSteps, type LearningStep, type LearningTopic } from "../content
 import "./LearningGuide.css";
 import { LearningFlow, type FlowStep } from "./LearningFlow";
 import { firstActions, introductions, learningFlows } from "../content/learningFlows";
-import { guideForScreen } from "../features/guides/guideSlugs";
+import { guideForScreen } from "../content/guideSlugs";
 
 const guideLabels = {
   datasets: "Read how to prepare your first dataset",

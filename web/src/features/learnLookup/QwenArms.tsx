@@ -14,7 +14,7 @@ import { countNumber } from "../../components/partNumbers";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { SummaryStrip } from "../../components/SummaryStrip";
 import { TableScroll } from "../../components/TableScroll";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { overviewKey, qwenRunQuery, readJob, startQwenRun, stopJob,
   type Job, type Overview, type QwenArmId, type QwenRecord, type QwenRow, type QwenSummary, type Verdict } from "./api";
 import { focusIsLost } from "../../components/focusKeeper";

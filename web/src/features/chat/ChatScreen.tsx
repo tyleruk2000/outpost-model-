@@ -7,20 +7,19 @@
  * error states; `ChatView` is the screen itself.
  */
 
-import { isEncoderRun } from "../embeddings/minilmApi";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
+import { ArchiveNotice, archiveOffline } from "../../components/ArchiveNotice";
 import { readOnlyRunsQuery, runsQuery } from "../../api/queries";
 import type { RunInfo } from "../../api/types";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { inspectEncoderPath } from "../embeddings/scratchLinks";
+import { inspectEncoderPath, isEncoderRun } from "../embeddings";
 import { chooseRun, chooseStep, readParams, savedSteps } from "../explore/state";
-import { shortId } from "../runs/queries";
+import { shortId } from "../../api/runQueries";
 import { formatCount } from "../../components/format";
-import { kindsQuery } from "../train/queries";
+import { kindsQuery } from "../../api/trainQueries";
 import { ChatView } from "./ChatView";
 import { readChatHandoffKey, useChatHandoff } from "./chatHandoff";
 import { HistoricalChat, MissingChatHandoff } from "./HistoricalChat";

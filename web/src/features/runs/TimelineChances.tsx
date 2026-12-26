@@ -18,7 +18,7 @@ import { LineChart } from "../../components/LineChart";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { pieceName } from "../learning/TrainingExample";
-import { runPath } from "./queries";
+import { runPath } from "../../api/runQueries";
 import { framesInOrder, listSteps, type TimelineSource, type TimelineText, useTimeline } from "./timelineHelpers";
 
 export interface ChancesFrame {

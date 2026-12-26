@@ -135,7 +135,9 @@ queries: `--small` (40rem or narrower: rows and table cells stack), `--phone` (4
 narrower, the phone width above; `not (--phone)` is everything wider) and `--narrow`
 (60rem or narrower: two columns become one). A stylesheet imports that file and writes
 `@media (--phone)`. A width that only one layout needs stays written out in its own
-stylesheet and is listed in `web/src/app/breakpoints.test.ts`.
+stylesheet and is listed in `web/src/app/breakpoints.test.ts`. Scripts that need the
+phone width use `useNarrowScreen` (`web/src/components/useNarrowScreen.ts`), whose
+query the same test keeps equal to `--phone`.
 
 ## Elevation & Depth
 
@@ -148,6 +150,12 @@ something that floats over the page (an open help panel in the header, a pop-ove
 (token boxes, bars); `--radius-round` for dots and pills.
 
 ## Components
+
+A piece more than one screen uses lives in `web/src/components/`, and never imports a
+feature: a feature uses components, not the other way round (`docs/architecture.md`,
+"The web app's layers", and `web/src/importBoundaries.test.ts`). A piece one feature
+owns and another shows, such as a chat panel the microscope embeds, stays in its
+feature and is imported from that feature's `index.ts`.
 
 ### Buttons
 - **Secondary** `.button`: an outline on the panel. **Primary** `.button--primary`:

@@ -17,7 +17,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { VisualReading } from "../../components/VisualReading";
 import { formatCount } from "../../components/format";
-import { guideHref } from "../guides/guideSlugs";
+import { guideHref } from "../../content/guideSlugs";
 import { latestQuery, NOTHING_SAVED, type EvidenceSource } from "./patternEvidence";
 import { patterns, STATUS_LABELS, STATUS_MEANINGS, type Pattern, type PatternStatus } from "./patterns";
 

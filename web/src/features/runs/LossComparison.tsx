@@ -1,8 +1,8 @@
 import { Link } from "react-router";
 import type { RunEvalRow, RunStepRow } from "../../api/types";
 import { formatCount, formatProbability } from "../../components/format";
-import { guideHref } from "../guides/guideSlugs";
-import { formatLoss } from "./queries";
+import { guideHref } from "../../content/guideSlugs";
+import { formatLoss } from "../../api/runQueries";
 
 /**
  * What the run's loss measures, with its own numbers: the loss of a uniform guess over

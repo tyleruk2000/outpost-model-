@@ -1,5 +1,5 @@
 import type { Parent, Root, RootContent } from "mdast";
-import glossary from "../../../../docs/glossary.md?raw";
+import glossary from "../../../docs/glossary.md?raw";
 import { outlineHeadings } from "./guideHeadings";
 
 const aliases = new Map<string, string>();

@@ -18,7 +18,7 @@ import expectedTable from "./fixtures/expected-table.txt?raw";
 import { stepPath } from "./HubSteps";
 import { stepCommands } from "./commands";
 import { MEASURED, MEASUREMENT_FILE, REPRODUCED } from "./measured";
-import { CLIPSEG, type HubLessonStatus } from "./types";
+import { CLIPSEG, type HubLessonStatus } from "../../api/types/hubLesson";
 
 const toStep = (id: "card" | "run", text: string) => <Link to={stepPath(id)} state={{ focusStep: true }}>{text}</Link>;
 
