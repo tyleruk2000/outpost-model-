@@ -1,0 +1,332 @@
+{
+  "about": "The gateway lesson's worked example (docs/superpowers/specs/2026-12-26-gateway-lesson-design.md): the garden helper's question, its code check, the route, and the burst's different questions (48 + k plants, k = 1 to 12, each checked against half its plants).",
+  "body": {
+    "model": "qwen3:1.7b",
+    "stream": false,
+    "think": false,
+    "messages": [
+      {
+        "role": "system",
+        "content": "You help run a community garden. Answer in one sentence."
+      },
+      {
+        "role": "user",
+        "content": "Greenhouse A has 48 tomato plants and each needs 0.5 litres of water a day. How many litres is that a day?"
+      }
+    ],
+    "options": {
+      "num_ctx": 2048,
+      "num_predict": 64,
+      "seed": 1
+    }
+  },
+  "check": {
+    "number": 24
+  },
+  "route": {
+    "first": "qwen3:1.7b",
+    "fallback": "qwen3:0.6b"
+  },
+  "burst": [
+    {
+      "body": {
+        "model": "qwen3:1.7b",
+        "stream": false,
+        "think": false,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You help run a community garden. Answer in one sentence."
+          },
+          {
+            "role": "user",
+            "content": "Greenhouse A has 49 tomato plants and each needs 0.5 litres of water a day. How many litres is that a day?"
+          }
+        ],
+        "options": {
+          "num_ctx": 2048,
+          "num_predict": 64,
+          "seed": 1
+        }
+      },
+      "check": {
+        "number": 24.5
+      }
+    },
+    {
+      "body": {
+        "model": "qwen3:1.7b",
+        "stream": false,
+        "think": false,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You help run a community garden. Answer in one sentence."
+          },
+          {
+            "role": "user",
+            "content": "Greenhouse A has 50 tomato plants and each needs 0.5 litres of water a day. How many litres is that a day?"
+          }
+        ],
+        "options": {
+          "num_ctx": 2048,
+          "num_predict": 64,
+          "seed": 1
+        }
+      },
+      "check": {
+        "number": 25.0
+      }
+    },
+    {
+      "body": {
+        "model": "qwen3:1.7b",
+        "stream": false,
+        "think": false,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You help run a community garden. Answer in one sentence."
+          },
+          {
+            "role": "user",
+            "content": "Greenhouse A has 51 tomato plants and each needs 0.5 litres of water a day. How many litres is that a day?"
+          }
+        ],
+        "options": {
+          "num_ctx": 2048,
+          "num_predict": 64,
+          "seed": 1
+        }
+      },
+      "check": {
+        "number": 25.5
+      }
+    },
+    {
+      "body": {
+        "model": "qwen3:1.7b",
+        "stream": false,
+        "think": false,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You help run a community garden. Answer in one sentence."
+          },
+          {
+            "role": "user",
+            "content": "Greenhouse A has 52 tomato plants and each needs 0.5 litres of water a day. How many litres is that a day?"
+          }
+        ],
+        "options": {
+          "num_ctx": 2048,
+          "num_predict": 64,
+          "seed": 1
+        }
+      },
+      "check": {
+        "number": 26.0
+      }
+    },
+    {
+      "body": {
+        "model": "qwen3:1.7b",
+        "stream": false,
+        "think": false,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You help run a community garden. Answer in one sentence."
+          },
+          {
+            "role": "user",
+            "content": "Greenhouse A has 53 tomato plants and each needs 0.5 litres of water a day. How many litres is that a day?"
+          }
+        ],
+        "options": {
+          "num_ctx": 2048,
+          "num_predict": 64,
+          "seed": 1
+        }
+      },
+      "check": {
+        "number": 26.5
+      }
+    },
+    {
+      "body": {
+        "model": "qwen3:1.7b",
+        "stream": false,
+        "think": false,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You help run a community garden. Answer in one sentence."
+          },
+          {
+            "role": "user",
+            "content": "Greenhouse A has 54 tomato plants and each needs 0.5 litres of water a day. How many litres is that a day?"
+          }
+        ],
+        "options": {
+          "num_ctx": 2048,
+          "num_predict": 64,
+          "seed": 1
+        }
+      },
+      "check": {
+        "number": 27.0
+      }
+    },
+    {
+      "body": {
+        "model": "qwen3:1.7b",
+        "stream": false,
+        "think": false,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You help run a community garden. Answer in one sentence."
+          },
+          {
+            "role": "user",
+            "content": "Greenhouse A has 55 tomato plants and each needs 0.5 litres of water a day. How many litres is that a day?"
+          }
+        ],
+        "options": {
+          "num_ctx": 2048,
+          "num_predict": 64,
+          "seed": 1
+        }
+      },
+      "check": {
+        "number": 27.5
+      }
+    },
+    {
+      "body": {
+        "model": "qwen3:1.7b",
+        "stream": false,
+        "think": false,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You help run a community garden. Answer in one sentence."
+          },
+          {
+            "role": "user",
+            "content": "Greenhouse A has 56 tomato plants and each needs 0.5 litres of water a day. How many litres is that a day?"
+          }
+        ],
+        "options": {
+          "num_ctx": 2048,
+          "num_predict": 64,
+          "seed": 1
+        }
+      },
+      "check": {
+        "number": 28.0
+      }
+    },
+    {
+      "body": {
+        "model": "qwen3:1.7b",
+        "stream": false,
+        "think": false,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You help run a community garden. Answer in one sentence."
+          },
+          {
+            "role": "user",
+            "content": "Greenhouse A has 57 tomato plants and each needs 0.5 litres of water a day. How many litres is that a day?"
+          }
+        ],
+        "options": {
+          "num_ctx": 2048,
+          "num_predict": 64,
+          "seed": 1
+        }
+      },
+      "check": {
+        "number": 28.5
+      }
+    },
+    {
+      "body": {
+        "model": "qwen3:1.7b",
+        "stream": false,
+        "think": false,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You help run a community garden. Answer in one sentence."
+          },
+          {
+            "role": "user",
+            "content": "Greenhouse A has 58 tomato plants and each needs 0.5 litres of water a day. How many litres is that a day?"
+          }
+        ],
+        "options": {
+          "num_ctx": 2048,
+          "num_predict": 64,
+          "seed": 1
+        }
+      },
+      "check": {
+        "number": 29.0
+      }
+    },
+    {
+      "body": {
+        "model": "qwen3:1.7b",
+        "stream": false,
+        "think": false,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You help run a community garden. Answer in one sentence."
+          },
+          {
+            "role": "user",
+            "content": "Greenhouse A has 59 tomato plants and each needs 0.5 litres of water a day. How many litres is that a day?"
+          }
+        ],
+        "options": {
+          "num_ctx": 2048,
+          "num_predict": 64,
+          "seed": 1
+        }
+      },
+      "check": {
+        "number": 29.5
+      }
+    },
+    {
+      "body": {
+        "model": "qwen3:1.7b",
+        "stream": false,
+        "think": false,
+        "messages": [
+          {
+            "role": "system",
+            "content": "You help run a community garden. Answer in one sentence."
+          },
+          {
+            "role": "user",
+            "content": "Greenhouse A has 60 tomato plants and each needs 0.5 litres of water a day. How many litres is that a day?"
+          }
+        ],
+        "options": {
+          "num_ctx": 2048,
+          "num_predict": 64,
+          "seed": 1
+        }
+      },
+      "check": {
+        "number": 30.0
+      }
+    }
+  ]
+}
