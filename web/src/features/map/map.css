@@ -315,7 +315,7 @@
 }
 
 /* Beside a long list, the card stays in view while the list scrolls. */
-@media (min-width: 58.0625rem) {
+@media not (max-width: 58rem) {
   .pattern-card {
     position: sticky;
     inset-block-start: var(--space-5);
