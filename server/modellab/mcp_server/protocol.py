@@ -142,12 +142,18 @@ def _call(id, params: dict, records: Records) -> dict:
     return call_tool(name, arguments or {}, records)
 
 
+def _server(records: Records) -> tuple[dict, str]:
+    """The server info and instructions to send: the source's own (the practice records
+    name themselves as practice), otherwise the lab's."""
+    return getattr(records, "SERVER_INFO", SERVER_INFO), getattr(records, "INSTRUCTIONS", INSTRUCTIONS)
+
+
 def _answer(id, method: str, params: dict, era: str, records: Records) -> dict:
     """The result of one request with an id; raises `_RpcError` for an error answer."""
     if method == "ping":
         return {}
     if method == "server/discover":
-        return {"supportedVersions": list(VERSIONS), "capabilities": {"tools": {}}, "instructions": INSTRUCTIONS}
+        return {"supportedVersions": list(VERSIONS), "capabilities": {"tools": {}}, "instructions": _server(records)[1]}
     if method == "tools/list":
         return {"tools": DEFINITIONS}
     if method == "tools/call":
@@ -155,13 +161,14 @@ def _answer(id, method: str, params: dict, era: str, records: Records) -> dict:
     raise _RpcError(404 if era == "modern" else 200, id, METHOD_NOT_FOUND, f"Method not found: {_clean(method)}")
 
 
-def _initialize(id, params: dict) -> dict:
+def _initialize(id, params: dict, records: Records) -> dict:
     asked = params.get("protocolVersion")
     if not isinstance(asked, str):
         raise _RpcError(200, id, INVALID_PARAMS, "initialize needs a protocolVersion.")
     # The same version when it is one answered by initialize, otherwise the newest of those.
+    info, instructions = _server(records)
     return {"protocolVersion": asked if asked in LEGACY else LEGACY[0], "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": SERVER_INFO, "instructions": INSTRUCTIONS}
+            "serverInfo": info, "instructions": instructions}
 
 
 def _decode_name(value: str) -> str | None:
@@ -229,7 +236,7 @@ def _respond(headers: Mapping[str, str], body: bytes, records: Records) -> Reply
         raise _RpcError(400, id, INVALID_REQUEST, "params must be an object.")
 
     if method == "initialize":
-        return _done(id, _initialize(id, params), {})
+        return _done(id, _initialize(id, params, records), {})
     meta = params.get("_meta") if isinstance(params.get("_meta"), dict) else None
     header_version = headers.get("mcp-protocol-version")
     if not ((meta is not None and META_VERSION in meta) or header_version == MODERN):
@@ -249,7 +256,7 @@ def _respond(headers: Mapping[str, str], body: bytes, records: Records) -> Reply
     if version != MODERN:
         raise _RpcError(400, id, UNSUPPORTED_VERSION, "Unsupported protocol version",
                         {"supported": list(VERSIONS), "requested": _clean(version, 40)})
-    modern_fields = {"resultType": "complete", "_meta": {META_SERVER: SERVER_INFO}}
+    modern_fields = {"resultType": "complete", "_meta": {META_SERVER: _server(records)[0]}}
     return _done(id, _answer(id, method, params, "modern", records), modern_fields)
 
 

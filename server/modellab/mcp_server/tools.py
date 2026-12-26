@@ -20,6 +20,18 @@ INSTRUCTIONS = (
     "rather than guessing."
 )
 
+# The practice server, which the Agents lab calls in process over the authored practice
+# records, names itself as practice, so its answers cannot be taken for the person's own.
+PRACTICE_SERVER_INFO = {"name": "model-lab-practice", "title": "Model lab practice records",
+                        "version": SERVER_INFO["version"]}
+
+PRACTICE_INSTRUCTIONS = (
+    "This server answers from Model lab's practice records: authored runs and datasets for learning, "
+    "not the person's own runs or datasets. These tools only read: the settings and recorded losses of "
+    "the practice runs, and the sizes of the practice datasets. They never give the name of a private "
+    "dataset. When a tool says a record is not there, say so rather than guessing."
+)
+
 ANNOTATIONS = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
 
 _NO_ARGUMENTS = {"type": "object", "properties": {}, "additionalProperties": False}

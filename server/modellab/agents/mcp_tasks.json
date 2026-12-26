@@ -1,0 +1,35 @@
+{
+  "note": "Tasks for the MCP and code mode tab. Each answer is worked out by code from the records the server serves (mcp_runs.py), never typed here, so it cannot drift from them.",
+  "tasks": [
+    {
+      "id": "one-dataset",
+      "title": "One call answers it",
+      "question": "How many training characters does the dataset named \"Recipe cards\" hold?",
+      "answer": {"kind": "train_chars", "dataset": "Recipe cards"},
+      "needs": "One list_datasets call: the answer is in its reply.",
+      "fewest_calls": {"tool_loop": 2, "code_mode": 2},
+      "fewest_note": "Worked out from the task: one model call asks for list_datasets, a second answers.",
+      "why": "A task where code mode cannot save a model call, and its longer instructions cost prompt tokens."
+    },
+    {
+      "id": "best-run",
+      "title": "Several dependent calls, then a comparison",
+      "question": "Of the runs trained on \"Garden notes\", which has the lowest final validation loss, and what is it?",
+      "answer": {"kind": "lowest_final_val_loss", "dataset": "Garden notes"},
+      "needs": "list_datasets to find the dataset's id, list_runs to find its runs, then get_run for each of them, then a comparison.",
+      "fewest_calls": {"tool_loop": 3, "code_mode": 2},
+      "fewest_note": "Worked out from the task: the tool loop needs 3 model calls when a reply may ask for several tools at once (4 to 6 when it asks for one at a time); code mode needs 2, one to write the program and one to answer.",
+      "why": "list_runs gives no losses, so each run must be read on its own: the case where code mode can save model calls, and the get_run results never enter the model's input."
+    },
+    {
+      "id": "loss-drop",
+      "title": "One run, two numbers",
+      "question": "By how much did the validation loss of run-b fall from its first evaluation to its last?",
+      "answer": {"kind": "val_loss_drop", "run": "run-b"},
+      "needs": "One get_run call for run-b, then a subtraction.",
+      "fewest_calls": {"tool_loop": 2, "code_mode": 2},
+      "fewest_note": "Worked out from the task: one model call asks for get_run, a second answers.",
+      "why": "The id is in the question, so no list is needed; the model must subtract correctly."
+    }
+  ]
+}

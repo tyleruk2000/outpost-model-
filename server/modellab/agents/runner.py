@@ -29,6 +29,7 @@ END_REASONS = {
     "call_budget": "The run used every model call it was allowed before giving a final answer.",
     "context": "Ollama refused a request: it held more tokens than the context window.",
     "invalid_output": "The model's reply could not be read as the pattern requires.",
+    "mcp_unavailable": "The MCP server did not list its tools, so the model was not called.",
     "ollama_error": "Ollama returned an error.",
     "stopped": "The person pressed Stop.",
 }
@@ -129,9 +130,9 @@ class Run:
         return message
     # [/excerpt: agents_run_call]
 
-    def tool(self, call_number: int | None, role: str, name, arguments, source: str) -> dict:
+    def tool(self, call_number: int | None, role: str, name, arguments, source: str, backend=tools.GARDEN) -> dict:
         """Check and run one tool request; note whether the same request was made before in this role."""
-        outcome = tools.run_tool(name, arguments)
+        outcome = backend.run(name, arguments)
         with self.lock:
             earlier = [s for s in self.record["steps"] if s["kind"] == "tool" and s["role"] == role
                        and s["tool"] == name and s["arguments"] == arguments]
@@ -162,7 +163,7 @@ SYSTEM = ("You help run a community garden. Use the tools to look up facts and t
 
 
 # [excerpt: agents_tool_loop]
-def tool_loop(run: Run, question: str, role: str = "agent", system: str = SYSTEM) -> str:
+def tool_loop(run: Run, question: str, role: str = "agent", system: str = SYSTEM, backend=tools.GARDEN) -> str:
     """The tool-use loop: ask, run what the model requests, add the results, ask again.
 
     Each round sends the whole conversation so far: the instructions, the question,
@@ -171,7 +172,7 @@ def tool_loop(run: Run, question: str, role: str = "agent", system: str = SYSTEM
     has no tool request (its text is the answer) or the call budget is spent."""
     messages = [{"role": "system", "content": system}, {"role": "user", "content": question}]
     while True:
-        message = run.call(role, messages, tools.definitions())
+        message = run.call(role, messages, backend.definitions())
         requests = native_calls(message)
         if not requests:
             return message.get("content") or ""
@@ -179,7 +180,7 @@ def tool_loop(run: Run, question: str, role: str = "agent", system: str = SYSTEM
                          "tool_calls": message.get("tool_calls")})
         number = _last_call(run, role)
         for name, arguments in requests:
-            step = run.tool(number, role, name, arguments, "native")
+            step = run.tool(number, role, name, arguments, "native", backend)
             messages.append({"role": "tool", "tool_name": str(name), "content": step["content"]})
 # [/excerpt: agents_tool_loop]
 

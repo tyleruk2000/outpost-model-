@@ -9,7 +9,7 @@ import pytest
 
 from modellab.mcp_server import protocol, tools
 from modellab.mcp_server.protocol import MAX_BODY_BYTES, handle
-from modellab.mcp_server.records import PracticeRecords
+from modellab.mcp_server.records import LabRecords, PracticeRecords
 
 META = {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
 _next_id = iter(range(1, 10**6))
@@ -56,7 +56,7 @@ def test_tools_list_modern():
     body = json.loads(reply.body)
     assert reply.status == 200 and reply.headers["content-type"].startswith("application/json")
     assert body["result"]["resultType"] == "complete"
-    assert body["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "model-lab"
+    assert body["result"]["_meta"]["io.modelcontextprotocol/serverInfo"] == tools.PRACTICE_SERVER_INFO
     assert [t["name"] for t in body["result"]["tools"]] == ["list_runs", "get_run", "list_datasets", "get_dataset"]
     for tool in body["result"]["tools"]:
         assert set(tool) == {"name", "title", "description", "inputSchema", "outputSchema", "annotations"}
@@ -133,7 +133,7 @@ def test_legacy_initialize_is_stateless():
     reply = handle("POST", *legacy("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
                                                   "clientInfo": {"name": "t", "version": "1"}}), PracticeRecords())
     result = json.loads(reply.body)["result"]
-    assert result["protocolVersion"] == "2025-11-25" and result["serverInfo"]["name"] == "model-lab"
+    assert result["protocolVersion"] == "2025-11-25" and result["serverInfo"] == tools.PRACTICE_SERVER_INFO
     assert result["capabilities"] == {"tools": {"listChanged": False}} and result["instructions"]
     assert "mcp-session-id" not in {k.lower() for k in reply.headers}
     assert call(legacy("tools/list"))["result"]["tools"]
@@ -177,7 +177,26 @@ def test_ping_and_discover():
     assert call(modern("ping"))["result"]["resultType"] == "complete"
     discovered = call(modern("server/discover"))["result"]
     assert discovered["supportedVersions"] == ["2026-07-28", "2025-11-25"]
-    assert discovered["capabilities"] == {"tools": {}} and discovered["instructions"] == tools.INSTRUCTIONS
+    assert discovered["capabilities"] == {"tools": {}} and discovered["instructions"] == tools.PRACTICE_INSTRUCTIONS
+
+
+def test_the_practice_server_names_itself_as_practice_and_the_lab_server_is_unchanged(tmp_path):
+    # lab-lsz.7 phase 4: the practice records' answers must not be taken for the person's own.
+    practice, lab = PracticeRecords(), LabRecords(tmp_path)
+    assert tools.SERVER_INFO == {"name": "model-lab", "title": "Model lab", "version": tools.SERVER_INFO["version"]}
+    assert tools.PRACTICE_SERVER_INFO["name"] == "model-lab-practice"
+    assert "practice" in tools.PRACTICE_SERVER_INFO["title"].lower()
+    assert tools.PRACTICE_SERVER_INFO["version"] == tools.SERVER_INFO["version"]
+    assert "practice records" in tools.PRACTICE_INSTRUCTIONS and "not the person's" in tools.PRACTICE_INSTRUCTIONS
+    assert tools.INSTRUCTIONS.startswith("Model lab is a local app")
+    for records, info, instructions in ((practice, tools.PRACTICE_SERVER_INFO, tools.PRACTICE_INSTRUCTIONS),
+                                        (lab, tools.SERVER_INFO, tools.INSTRUCTIONS)):
+        listed = json.loads(handle("POST", *modern("tools/list"), records).body)["result"]
+        assert listed["_meta"]["io.modelcontextprotocol/serverInfo"] == info
+        assert json.loads(handle("POST", *modern("server/discover"), records).body)["result"]["instructions"] == instructions
+        started = json.loads(handle("POST", *legacy("initialize", {"protocolVersion": "2025-11-25", "capabilities": {}}),
+                                    records).body)["result"]
+        assert started["serverInfo"] == info and started["instructions"] == instructions
 
 
 def test_arguments_that_are_not_an_object_or_no_tool_name():

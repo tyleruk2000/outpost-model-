@@ -20,6 +20,8 @@ export const verdictWord: Record<Verdict, string> = {
   ran: "Ran", unknown_tool: "Refused: no such tool", bad_arguments: "Refused: wrong arguments",
   refused: "Refused: not permitted", tool_error: "Ran, tool reported an error",
   needs_approval: "Stopped: waits for your approval",
+  server_error: "Ran, the MCP server reported an error", protocol_error: "Refused by the MCP server",
+  bad_reply: "The MCP server’s reply was malformed or too large",
 };
 export const endWord: Record<EndReason, string> = {
   answer: "Gave an answer", call_budget: "Ran out of model calls", context: "Context too long",
@@ -28,7 +30,7 @@ export const endWord: Record<EndReason, string> = {
   approved: "You approved it; the line was written", interrupted: "Interrupted: can be resumed",
   journal_changed: "Refused: a step’s inputs changed",
   script_done: "Script finished", script_failed: "Script could not go on", order_approved: "You approved the order",
-  order_rejected: "You rejected the order",
+  order_rejected: "You rejected the order", mcp_unavailable: "The MCP server listed no tools",
 };
 
 /** Each kind of part in an agent's request: plain name, colour token and where it came from. */

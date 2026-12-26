@@ -19,6 +19,7 @@ import re
 from pathlib import Path
 from typing import Protocol
 
+from modellab.mcp_server.tools import PRACTICE_INSTRUCTIONS, PRACTICE_SERVER_INFO
 from modellab.paths import PACKAGE
 
 # The newest this many are listed; an evaluation history is thinned to at most this many.
@@ -177,6 +178,10 @@ class PracticeRecords:
 
     IDS = _PRACTICE_ID
     PATH = PACKAGE / "agents" / "fixtures" / "practice_records.json"
+    # The practice server names itself as practice (`protocol` reads these; a source
+    # without them is the lab's own server).
+    SERVER_INFO = PRACTICE_SERVER_INFO
+    INSTRUCTIONS = PRACTICE_INSTRUCTIONS
 
     def __init__(self) -> None:
         stored = json.loads(self.PATH.read_text(encoding="utf-8"))

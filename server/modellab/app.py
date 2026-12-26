@@ -46,6 +46,7 @@ from modellab.courses import agents as courses_agents
 from modellab.courses import routes as courses_routes
 from modellab.learn_lookup.runs import LearnLookupRuns
 from modellab.agents import routes as agents_routes
+from modellab.agents import mcp_routes as agents_mcp_routes
 from modellab.agents.service import AgentsLab
 from modellab.knowledge.service import KnowledgeService
 from modellab.knowledge.ollama import OllamaProvider
@@ -562,6 +563,7 @@ def _include_routers(app: FastAPI, web_dist: Path) -> None:
         recorder_routes.router,
         outpost_chat_routes.router,
         agents_routes.router,
+        agents_mcp_routes.router,
         coding_runner_router,
         mcp_calls.router,
         # The MCP server for other programs; it matches only while switched on.

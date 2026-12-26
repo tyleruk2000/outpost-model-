@@ -1,9 +1,11 @@
 [
   "/api/agents",
   "/api/agents/active",
+  "/api/agents/mcp",
   "/api/agents/runs/{run_id}",
   "/api/agents/runs/{run_id}/calls/{number}/context",
   "/api/agents/runs/{run_id}/calls/{number}/{side}",
+  "/api/agents/runs/{run_id}/mcp/{number}/{side}",
   "/api/agents/runs/{run_id}/note",
   "/api/agents/runs/{run_id}/notes",
   "/api/browse",
