@@ -32,6 +32,54 @@ records the answers; rows are added below as each is carried out.
 - **Table restyle:** keep.
 - **Next:** draft designs for lab-4gh.8, lab-4gh.9 and lab-4gh.10; start lab-ne4.
 
+### Carried out the same evening
+
+Each item was built by one Opus agent in a worktree and read by a second, which fixed
+what it found, unless a row says otherwise. Merge commits are on `main`.
+
+| Item | Merge | What changed | Left |
+|---|---|---|---|
+| lab-26g | d1fadd6e | After a restart, a run whose child's exit was confirmed but whose slot was held is saved as failed (`hub_run_slot_held`) with the owner's wording, and can be cleared. | The same case before a restart still says "may still be running" (lab-4dn). |
+| Debugger child that never starts | d1fadd6e | Every failure before the child reports ready returns `debugger_not_started` with its own message. Limits of 15, 3 and 4 minutes unchanged. | The continued-training proof shares the old codes (lab-6id). |
+| lab-ne4 | 03ce64f2 | The web import boundary list is keyed by importing file (208 cases, now 145) and can only shrink; ten listed narrow entries for microscope, runs and chat; `api` imports no other layer; the `runQueries` and `recordNames` cycle is broken. | Two more chunks fetched at start-up, about 0.5 kB; 39 build-moved areas in other features (lab-9qy). |
+| lab-o2c | 43f296d9 | Fleet protocol 2: a signed request names the identity of the machine it is for, so another machine holding the same key refuses it. Protocol 1 is refused with a plain message; no fallback. Design: `docs/superpowers/specs/2026-12-26-fleet-protocol-target-binding-design.md`. | Two machines made from one copied data folder share an identity. The add's first hello is unbound. Both labs must be updated before they talk again; keys and pins stay. |
+| lab-wxd | ac1b943b | GitHub runs the server suite with three workers. Measured there on a four-CPU runner, two whole runs each (run 51988525865, on a temporary branch, deleted): 2 workers 999 and 1,336 s; 3 workers 782 and 796 s; 4 workers 939 and 1,017 s. | Not read by a second agent: a one-line workflow change. |
+| lab-539 | f75637c5 | Three 2 December pins moved to today's files (none source-locked); the comparison recorded again with the same ranks, scores and metrics; the embeddings rerun confines file writes to its job folder on macOS (`_CONFINE_WRITES` on). The real confined rerun passed twice. | The profile does not stop POSIX shared memory or writes a macOS service makes when asked. Why the stage pin changed is only partly shown (lab-hy8). The bundled example is still the 2 December record (lab-x6v). Reports and the staged Outpost app are in `~/.modellab-owner-lab/minilm-export/development/`. |
+| GPT-2 exit grace | 15b4825b | `REAP_SECONDS` 2 to 5 in `examples/standard_tools/gpt2_product/supervision.py`; `gpt2_product` relocked, c1575a7d to 95ea89d3, the other seven locks unmoved; accepted again with batch 4's scripts (115 launches, 13 audit checks; report in `docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-26-exit-grace.md`). | The upgrade stage was not repeated (the 7 December older copy is gone). The reviewer audited the evidence but reran no stage. Lab shutdown joins a job for 3 s, shorter than the new wait (lab-c51, approved). |
+| Sleeping-agent recorded runs | d2c027bc | The recorded section is always shown, headed "Recorded on the owner's Mac"; its regions have their own names for screen readers. | Not measured at 390 px with several agents. |
+| Sleeping-agent worked example | none | Nine wordings tried on `qwen3:1.7b` and `qwen3:0.6b`; none passed, so nothing was committed. The 1.7b model asks for every tool in one reply, so it calculates before it sees what it looked up; the 0.6b model mostly writes tool calls as text. A neutral calculator example was copied too. Tries are in the session scratchpad, not kept. | lab-05p, approved: one tool call per reply. |
+| MCP lesson | df947709 | Code mode runs top-level `def`, `return` and calls to the program's own functions, with limits `call_depth` 20 and `call_nesting` 200 (worst stack measured 708 frames); the list tools' descriptions name their arguments; the 60 real runs made again. One arm passes (tool calls, one dataset, 1.7b: 5 of 5); every other arm 0 of 5 (before: 4 of 5 there, and code mode loss-drop 2 of 5). No request sent `limit`. In four runs the model wrote `def main():` and never called it. Child memory 82.9 MiB. | The subset paragraph of the prompt changed as well as the descriptions, so the runs cannot separate the two. lab-559, approved. Not run on Linux itself. |
+| Designs for lab-4gh.8, .9, .10 | 2b3745fb | `2026-12-26-gateway-lesson-design.md`, `2026-12-26-edge-inference-lesson-design.md`, `2026-12-26-train-here-run-there-design.md` in `docs/superpowers/specs/`, read by one reviewer against the code and corrected. | The reviewer's disagreements are for the builders: the edge lesson's phase order and its 60 s work limit; the train lesson's delete after a restart and its client with no overall limit. |
+| Ollama time limits (lab-zsv, checked) | 2b3745fb | `server/tests/test_ollama_silent_daemon.py`: against a daemon that takes the request and stays silent, every caller ends at its read wait (120 or 180 s), inside its overall limit, and reports "Ollama is not answering". | Headers sent a byte at a time outlast both limits (4.27 s against 3 s): a strict expected failure (lab-dte, approved). |
+
+### The owner's second set of answers, the same evening
+
+The owner asked for all remaining work to be done in a fresh session. Work these, each
+with a builder and a reviewer, merging to `main`, then the full gates, GitHub's run and
+the lab on 8321.
+
+- **Build all three designed lessons:** lab-4gh.8 (gateway), lab-4gh.9 (edge
+  inference), lab-4gh.10 (train here, run there), phase by phase as each design lists.
+- **Mistral 7B download (14.48 GB) for lab-4gh.10: approved, after its phase 3 is
+  merged, and only if at least 25 GiB of disk stays free.**
+- **Going online: agents may read public documentation** (Cloudflare, LiteLLM) to
+  check and date outside claims, sending nothing about the owner or the project. No
+  account, no token and no real deploy: that waits for the owner to be present.
+- **lab-c51, a source-locked edit, approved:** raise the 3 s job join in
+  `server/modellab/fine_tuning/gpt2_jobs.py` to 15 s; relock; fresh acceptance. The
+  approval covers that one wait and its comment.
+- **lab-05p:** the sleeping-agent loop takes one tool call per reply; record the
+  evidence and the worked example's pass rate again.
+- **lab-559:** a code-mode program that only defines functions and prints nothing is
+  reported back to the model; the prompt's first paragraph names the program's own
+  functions; the 60 runs made again.
+- **lab-hy8** (leave `.bin` shims out of the stage pin) and **lab-x6v** (replace the
+  bundled 2 December example with the confined record of 26 December).
+- **lab-6id, lab-4dn, lab-dte, lab-9qy:** the four smaller follow-ups.
+
+Real model runs by different agents must not overlap: the evening's agents took turns
+with a lock folder, and one waited about 90 minutes behind the GPT-2 acceptance.
+
 ## The run of 26 December 2026
 
 **What the owner asked.** Work every open ticket that needs no owner decision, hardware
