@@ -223,8 +223,9 @@ export function ActorTab({ overview, connection, model }: { overview: Overview; 
       <h2 id="ag-actor-make">3. Make an agent that sleeps</h2>
       <p>Making one writes its folder and <code>actor.json</code> (its name, the model chosen under Connect and that model’s digest). Nothing is sent to
         Ollama. The worked example below uses the name <code>{example?.actor ?? "greenhouse-keeper"}</code> and {example?.model ?? "qwen3:1.7b"}; a smaller model
-        may well fail at choosing tools, and the page shows that as it happens. Its message asks only for the memory and the reminder; the example
-        expects the agent to work out and post the litres itself when the reminder comes, and on the owner’s Mac neither qwen3:1.7b nor qwen3:0.6b did.</p>
+        may well fail at choosing tools, and the page shows that as it happens. Its message asks for the memory and for a timer whose note says to
+        look up the notes, work out the litres and post them; one tool runs per reply. On the owner’s Mac, by the code check, qwen3:1.7b passed in 1 of 5 runs
+        (that run never looked up the water per plant) and qwen3:0.6b in none.</p>
       {actors.isPending ? <Loading label="Reading the agents’ folders" />
         : actors.isError ? <ErrorState error={actors.error} retry={() => void actors.refetch()} />
           : <>

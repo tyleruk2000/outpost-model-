@@ -135,7 +135,7 @@ def test_a_death_after_any_write_carries_on_to_the_same_state(tmp_path, ollama, 
     writes, died, _ = run_example(fresh(root, 0), client, fake, monkeypatch)
     expected, expected_chats = snapshot(root / "data-0"), len(fake.chats)
     expected_steps = tool_steps(root / "data-0")
-    assert died is None and expected_chats == 6 and expected["pending"] == [] and len(expected["board"]) == 1
+    assert died is None and expected_chats == 8 and expected["pending"] == [] and len(expected["board"]) == 1
     assert actor_turn.check_example(root / "data-0", NAME)["passed"]
     assert writes > 20  # every one of them is interrupted below, both whole and torn
     k = 0

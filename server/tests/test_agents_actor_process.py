@@ -89,13 +89,13 @@ def test_the_worker_runs_one_wake_against_a_loopback_fake(data, loopback):
     assert report["outcome"] == "slept" and report["error"] is None and exits == [0]
     assert report["pid"] == pids[0]
     [turn] = report["turns"]
-    assert (turn["state"], turn["sent"], turn["replayed"]) == ("handled", 2, 0)
+    assert (turn["state"], turn["sent"], turn["replayed"]) == ("handled", 3, 0)
     measures = report["measures"]
     assert measures["first_request"] == "sent"
     numbers = {k: v for k, v in measures.items() if k != "first_request"}
     assert all(isinstance(v, (int, float)) and v >= 0 for v in numbers.values()), measures
     assert report["ready_cpu_s"] >= 0
-    assert len(fake.chats) == 2 and actor_state.pending(data, NAME) == []
+    assert len(fake.chats) == 3 and actor_state.pending(data, NAME) == []
     assert len(actor_state.read(data, NAME, "timers.json")) == 1
 
 
@@ -192,7 +192,7 @@ def test_a_wake_from_the_host_runs_in_its_own_process_and_holds_nothing_after(da
     assert host._held is None
     view = host.state(NAME)
     assert view["state"] == "asleep" and view["held"] is None and view["pending"] == []
-    assert view["totals"]["wakes"] == 1 and view["totals"]["calls_sent"] == 2 and view["totals"]["calls_replayed"] == 0
+    assert view["totals"]["wakes"] == 1 and view["totals"]["calls_sent"] == 3 and view["totals"]["calls_replayed"] == 0
 
 
 def test_asleep_holds_nothing_and_the_next_wake_reads_an_edit_made_on_disk(data, host, loopback):
@@ -212,7 +212,7 @@ def test_asleep_holds_nothing_and_the_next_wake_reads_an_edit_made_on_disk(data,
     assert "the shed key is under the blue pot" in fake.chats[-1]["messages"][0]["content"]
 
 
-@pytest.mark.parametrize("point, sent_before", [("call:1", 1), ("call:2", 2), ("effect_key", 3), ("effect_done", 3)])
+@pytest.mark.parametrize("point, sent_before", [("call:1", 1), ("call:2", 2), ("effect_key", 4), ("effect_done", 4)])
 def test_a_chosen_crash_kills_the_process_and_the_next_wake_carries_on(data, host, loopback, point, sent_before):
     fake, _url = loopback
     made(data)
@@ -232,8 +232,8 @@ def test_a_chosen_crash_kills_the_process_and_the_next_wake_carries_on(data, hos
     wake = finish(host)
     assert wake["outcome"] == "slept"
     [turn] = wake["report"]["turns"]
-    assert (turn["state"], turn["attempt"]) == ("handled", 2) and turn["sent"] + turn["replayed"] >= 4 - sent_before
-    assert len(fake.chats) == 4
+    assert (turn["state"], turn["attempt"]) == ("handled", 2) and turn["sent"] + turn["replayed"] >= 5 - sent_before
+    assert len(fake.chats) == 5
     assert actor_state.read(data, NAME, "board.txt") == [f"{BOARD_LINE}  [key {NAME}/1/t4]"]
     assert wake["report"]["measures"]["first_request"] == "replayed"
 
@@ -262,8 +262,8 @@ def test_stop_the_process_now_during_a_model_call_resends_that_call(data, host, 
     host.wake(NAME)
     wake = finish(host)
     [turn] = wake["report"]["turns"]
-    assert (turn["state"], turn["replayed"], turn["sent"]) == ("handled", 1, 3)
-    assert len(fake.chats) == 5  # call 2 twice: once killed while Ollama answered, once again
+    assert (turn["state"], turn["replayed"], turn["sent"]) == ("handled", 1, 4)
+    assert len(fake.chats) == 6  # call 2 twice: once killed while Ollama answered, once again
 
 
 def test_a_message_left_during_a_wake_after_its_last_mailbox_read_waits_for_the_next(data, host, loopback):

@@ -42,8 +42,11 @@ def _well_formed(entry: dict, prefix: str | None) -> bool:
     if not isinstance(step, str) or not isinstance(entry.get("inputs_sha256"), str) or not isinstance(entry.get("at"), str):
         return False
     if CALL_STEP.fullmatch(step):
+        # ``requests`` and ``not_run`` (one tool runs per reply) are absent from journals
+        # written before that rule.
         return entry.get("kind") == "call" and isinstance(entry.get("message"), dict) \
-            and isinstance(entry.get("usage"), dict) and type(entry.get("call_n")) is int
+            and isinstance(entry.get("usage"), dict) and type(entry.get("call_n")) is int \
+            and isinstance(entry.get("not_run", []), list)
     if not TOOL_STEP.fullmatch(step) or entry.get("kind") != "tool" or not isinstance(entry.get("verdict"), str) \
             or not isinstance(entry.get("content"), str):
         return False

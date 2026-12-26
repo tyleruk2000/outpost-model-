@@ -7,9 +7,10 @@ export type PatternId = "fixed" | "tool_loop" | "react" | "plan_execute";
 export type WorkflowId = "single" | "chain" | "routing" | "sections" | "votes" | "evaluator" | "approval" | "durable";
 export type RunKind = "pattern" | "team" | "workflow" | "browser" | "mcp";
 export type BrowserPattern = "script" | "agent";
-/** The last three are an MCP server's answers (`agents/mcp_tools.py`). */
+/** `server_error`, `protocol_error` and `bad_reply` are an MCP server's answers (`agents/mcp_tools.py`);
+ * `not_run` is the sleeping agent's: a request after the first in one reply (`agents/actor_turn.py`). */
 export type Verdict = "ran" | "unknown_tool" | "bad_arguments" | "refused" | "tool_error" | "needs_approval"
-  | "server_error" | "protocol_error" | "bad_reply";
+  | "server_error" | "protocol_error" | "bad_reply" | "not_run";
 export type EndReason = "answer" | "call_budget" | "context" | "invalid_output" | "ollama_error" | "stopped"
   | "gate" | "no_majority" | "rounds" | "rejected" | "approved" | "interrupted" | "journal_changed"
   | "script_done" | "script_failed" | "order_approved" | "order_rejected" | "mcp_unavailable" | "no_program";
