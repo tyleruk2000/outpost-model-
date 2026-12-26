@@ -585,3 +585,195 @@ def test_no_answer_through_the_route_holds_private_or_text_fields_and_nothing_is
         logged = log_of(client)
         assert MARK not in json.dumps([{k: v for k, v in e.items() if k != "arguments"} for e in logged])
         assert sum(MARK in (e["arguments"] or "") for e in logged) == 2
+
+
+# --- What a page in the person's browser can send (review, lab-lsz.7 phase 2) -----------------
+
+
+@pytest.mark.parametrize("headers", [
+    # What a form post or `fetch(..., {mode: "no-cors"})` may send: a body that is JSON
+    # under a simple content type, with or without the markers some browsers leave out.
+    [(b"content-type", b"text/plain;charset=UTF-8")],
+    [(b"content-type", b"text/plain;application/json")],
+    [(b"content-type", b"application/x-www-form-urlencoded")],
+    [(b"content-type", b"multipart/form-data; boundary=x")],
+    [],
+    [(b"content-type", b"text/plain"), (b"sec-fetch-site", b"cross-site")],
+    [JSON, (b"sec-fetch-site", b"same-origin")],
+    [JSON, (b"sec-fetch-site", b"")],
+    [JSON, (b"origin", b"null")],
+    [JSON, (b"Origin", b"http://testserver")],
+])
+def test_no_request_a_page_can_send_calls_a_tool(on, lab, headers):
+    status, _, body, taken = raw_request(lab.app, [*headers, *MODERN])
+    assert status in (403, 415) and taken == 0, body
+    assert all(entry["outcome"] in ("refused", "switched on") for entry in log_of(on))
+
+
+@pytest.mark.parametrize("host", ["evil.example", "evil.example:8321", "localhost.evil.example", "127.0.0.1.nip.io",
+                                  "0.0.0.0", "127.1", "2130706433", "localhost..", "127.0.0.1:"])
+def test_a_rebinding_host_is_refused_on_loopback(on, host):
+    assert on.post("/mcp", content=LIST_BODY, headers={**LIST_HEADERS, "Host": host}).status_code == 400
+
+
+@pytest.mark.parametrize("token", ["1", "0"])
+def test_a_rebinding_host_is_refused_in_network_mode_with_or_without_the_token(network, monkeypatch, token):  # noqa: F811
+    """Network mode widens the names the lab answers to only by the ones the operator gave
+    (MODELLAB_HOSTS) or the machine's own; a page whose name points at 127.0.0.1 is still
+    refused, so in network mode without a token a page on this computer cannot call either."""
+    monkeypatch.setenv("MODELLAB_REQUIRE_ACCESS_TOKEN", token)
+    _, data = network
+    with TestClient(create_app(data), base_url="http://lab.test", client=("127.0.0.1", 50126)) as client:
+        switch(client, True)
+        for host in ("evil.example", "evil.example:8321", "0.0.0.0"):
+            assert client.post("/mcp", content=LIST_BODY, headers={**LIST_HEADERS, "Host": host}).status_code == 400
+            assert client.put("/api/settings", json={"mcp_server": False}, headers={"Host": host}).status_code == 400
+        assert client.post("/mcp", content=LIST_BODY, headers=LIST_HEADERS).status_code == 200
+
+
+def test_no_request_a_page_can_send_switches_it_on(lab):
+    """`PUT /api/settings` needs a JSON body, so a page on another site must ask the browser
+    first (a preflight carrying its Origin, refused); a request that carries a foreign
+    Origin, a cross-site marker or another site's Host is refused before the route."""
+    client = local(lab.app)
+    on = json.dumps({"mcp_server": True})
+    for headers, content in (
+        ({"Content-Type": "application/json", "Origin": "http://evil.example"}, on),
+        ({"Content-Type": "application/json", "Origin": "null"}, on),
+        ({"Content-Type": "application/json", "Origin": "http://localhost:3000"}, on),
+        ({"Content-Type": "application/json", "Sec-Fetch-Site": "cross-site"}, on),
+        ({"Content-Type": "application/json", "Sec-Fetch-Site": "same-site"}, on),
+        ({"Content-Type": "application/json", "Host": "evil.example"}, on),
+        ({"Content-Type": "text/plain"}, on),
+        ({"Content-Type": "application/x-www-form-urlencoded"}, "mcp_server=true"),
+        ({"Content-Type": "multipart/form-data; boundary=x"}, on),
+        ({}, on),
+    ):
+        assert client.put("/api/settings", content=content, headers=headers).status_code in (400, 403, 422), headers
+    for method in ("POST", "PATCH", "GET"):
+        client.request(method, "/api/settings", content=on, headers={"Content-Type": "text/plain"})
+    client.post("/api/settings?_method=PUT", content=on,
+                headers={"Content-Type": "text/plain", "X-HTTP-Method-Override": "PUT"})
+    assert read_settings(lab.data_dir)["mcp_server"] is False
+    assert log_of(client) == []
+
+
+def test_a_change_made_with_the_archive_folder_is_logged_too(lab):
+    client = local(lab.app)
+    reply = client.put("/api/settings", json={"archive_dir": None, "mcp_server": True})
+    assert reply.status_code == 200 and reply.json()["mcp_server"] is True
+    assert [entry["outcome"] for entry in log_of(client)] == ["switched on"]
+
+
+# --- Who the caller is, and paths near /mcp (review) ------------------------------------------
+
+
+@pytest.mark.parametrize("peer", ["0.0.0.0", "::", "", "unix", "127.0.0.1%lo0", "::ffff:0:127.0.0.1", "fe80::1",
+                                  # Docker's bridge gateway: how a host-side program reaches a lab in a container.
+                                  "172.17.0.1", "192.168.65.1"])
+def test_a_peer_that_is_not_plainly_loopback_is_refused(on, lab, peer):
+    status, _, _, taken = raw_request(lab.app, [JSON, *MODERN], peer=peer)
+    assert status == 403 and taken == 0
+
+
+def _without_a_client(app, host=b"testserver"):
+    sent: dict = {}
+    scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "POST", "scheme": "http",
+             "path": "/mcp", "raw_path": b"/mcp", "query_string": b"", "root_path": "",
+             "headers": [(b"host", host), JSON, *MODERN], "client": None, "server": None}
+    given = []
+
+    async def receive():
+        if given:
+            return {"type": "http.disconnect"}
+        given.append(True)
+        return {"type": "http.request", "body": LIST_BODY, "more_body": False}
+
+    async def send(message):
+        if message["type"] == "http.response.start":
+            sent["status"] = message["status"]
+
+    asyncio.run(app(scope, receive, send))
+    return sent["status"]
+
+
+def test_a_request_with_no_peer_address_is_refused(on, lab):
+    assert _without_a_client(lab.app) == 403
+
+
+@pytest.mark.parametrize("token", ["1", "0"])
+def test_a_request_with_no_peer_address_is_refused_in_network_mode(network, monkeypatch, token):  # noqa: F811
+    monkeypatch.setattr(access, "DELAY_SECONDS", 0)
+    monkeypatch.setenv("MODELLAB_REQUIRE_ACCESS_TOKEN", token)
+    _, data = network
+    app = create_app(data)
+    with TestClient(app, base_url="http://lab.test", client=("127.0.0.1", 50127)) as client:
+        switch(client, True)
+    assert _without_a_client(app, b"lab.test") == (401 if token == "1" else 403)
+
+
+def test_the_bearer_token_is_read_strictly_and_never_logged(network, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(access, "DELAY_SECONDS", 0)
+    _, data = network
+    with remote(create_app(data)) as api:
+        token = token_of(data)
+        bearer = {"Authorization": "Bearer " + token}
+        api.put("/api/settings", json={"mcp_server": True}, headers=bearer)
+        for wrong in ("Bearer  " + token, " Bearer " + token, "Bearer\t" + token, "Bearer " + token + "x",
+                      "Bearer " + token[:-1], "Token " + token):
+            assert api.post("/mcp", content=LIST_BODY, headers={**LIST_HEADERS, "Authorization": wrong}
+                            ).status_code == 401, wrong
+        assert api.post(f"/mcp?access_token={token}&token={token}", content=LIST_BODY,
+                        headers=LIST_HEADERS).status_code == 401
+        assert api.post("/mcp", content=LIST_BODY, headers={**LIST_HEADERS, "Authorization": "bearer " + token}
+                        ).status_code == 200
+        assert token not in api.get("/api/mcp-server", headers=bearer).text
+
+
+NEAR = ["/mcp/", "//mcp", "/MCP", "/mcp;x", "/mcp.", "/mcp%2f", "/./mcp", "/mcp/."]
+
+
+@pytest.mark.parametrize("path", NEAR)
+def test_a_path_near_mcp_never_reaches_the_endpoint(on, lab, path):
+    # On, each is answered as the same path one letter off; none is read or logged.
+    near = raw_request(lab.app, [JSON, *MODERN], path=path)
+    other = raw_request(lab.app, [JSON, *MODERN], path=path.replace("mcp", "mcq").replace("MCP", "MCQ"))
+    assert near[0] == other[0] and near[2] == other[2] and near[3] == 0
+    assert [entry["outcome"] for entry in log_of(on)] == ["switched on"]
+
+
+def test_a_path_near_mcp_does_not_pass_the_token_check_in_network_mode(network, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(access, "DELAY_SECONDS", 0)
+    _, data = network
+    app = create_app(data)
+    with remote(app, "127.0.0.1") as here:
+        switch(here, True)
+    with remote(app) as api:
+        for path in NEAR:
+            reply = api.post(path, content=LIST_BODY, headers=LIST_HEADERS)
+            assert reply.status_code != 200 or "jsonrpc" not in reply.text, path
+        assert api.post("/%6dcp", content=LIST_BODY, headers=LIST_HEADERS).status_code == 401
+
+
+def test_off_every_header_but_the_date_is_that_of_a_missing_path(lab, tmp_path):
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("shell")
+    client = local(create_app(lab.data_dir, web_dist=dist, allowed_hosts=TEST_HOSTS))
+
+    def seen(path):
+        reply = client.post(path, content=LIST_BODY, headers=LIST_HEADERS)
+        return reply.status_code, sorted((k, v) for k, v in reply.headers.items() if k != "date"), reply.content
+
+    assert seen("/mcp") == seen("/mcq")
+
+
+def test_a_failing_call_gives_back_its_slot(on, lab, monkeypatch):
+    def broken(*args):
+        raise RuntimeError("the records could not be read")
+
+    monkeypatch.setattr(endpoint, "handle", broken)
+    client = TestClient(lab.app, client=("127.0.0.1", 50128), raise_server_exceptions=False)
+    for _ in range(endpoint.CONCURRENT + 2):
+        assert client.post("/mcp", content=LIST_BODY, headers=LIST_HEADERS).status_code == 500
+    assert endpoint._slots_for(lab.app).used == 0

@@ -141,26 +141,32 @@ def get_settings(request: Request) -> dict:
 @router.put("/api/settings")
 def put_settings(body: SettingsUpdate, request: Request) -> dict:
     """Change the settings the body names; returns every setting."""
-    from modellab.storage import archive_setting, transfer_lock
-
     data_dir = request.app.state.data_dir
     changes = body.model_dump(exclude_none=True)
-    if "archive_dir" in body.model_fields_set:
-        # Checking the disk and saving its identity must finish before a copy starts.
-        with transfer_lock:
-            changes.update(archive_setting(data_dir, body.archive_dir))
-            settings = update_settings(data_dir, changes)
-        # A disk that was absent at start-up may now hold an interrupted transfer.
-        request.app.state.storage.recover()
-        return _public(settings)
     if "mcp_server" not in changes:
-        return _public(update_settings(data_dir, changes))
+        return _public(_change(request, body, changes))
+    # The switch may come with any other change, the archive folder's included: logged either way.
     with _switching:
         was = read_settings(data_dir)["mcp_server"]
-        settings = update_settings(data_dir, changes)
+        settings = _change(request, body, changes)
     if settings["mcp_server"] != was:
         _log_switch(request, settings["mcp_server"])
     return _public(settings)
+
+
+def _change(request: Request, body: SettingsUpdate, changes: dict) -> dict:
+    from modellab.storage import archive_setting, transfer_lock
+
+    data_dir = request.app.state.data_dir
+    if "archive_dir" not in body.model_fields_set:
+        return update_settings(data_dir, changes)
+    # Checking the disk and saving its identity must finish before a copy starts.
+    with transfer_lock:
+        changes.update(archive_setting(data_dir, body.archive_dir))
+        settings = update_settings(data_dir, changes)
+    # A disk that was absent at start-up may now hold an interrupted transfer.
+    request.app.state.storage.recover()
+    return settings
 
 
 # A switch change and the log entry saying so are made one at a time, so two changes at
