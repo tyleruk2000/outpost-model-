@@ -59,7 +59,13 @@ def _clean(text: str, most: int = 80) -> str:
 
 
 def _reply(status: int, payload: dict | None = None, **headers: str) -> Reply:
-    body = b"" if payload is None else json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
+    body = b""
+    if payload is not None:
+        try:
+            body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
+        except UnicodeEncodeError:
+            # A caller's id can hold a lone surrogate, which UTF-8 cannot write: escape it.
+            body = json.dumps(payload, separators=(",", ":")).encode()
     base = {"cache-control": "no-store"}
     if payload is not None:
         base["content-type"] = _JSON
@@ -98,7 +104,11 @@ def call_tool(name: str, arguments: dict, records: Records) -> dict:
     """The MCP result of one tool call: structured content and the same JSON as text, or
     a tool execution error (`isError`) saying why in plain words. Never raises for a
     known tool; what a source raises is not quoted (it can hold paths)."""
-    tool = next(tool for tool in DEFINITIONS if tool["name"] == name)
+    tool = next((tool for tool in DEFINITIONS if tool["name"] == name), None)
+    if tool is None:
+        return _tool_error("There is no tool of that name. Use tools/list to see the tools.")
+    if not isinstance(arguments, dict):
+        return _tool_error("The arguments must be an object.")
     if problem := _check_arguments(tool, arguments):
         return _tool_error(problem)
     try:
@@ -213,7 +223,7 @@ def _respond(headers: Mapping[str, str], body: bytes, records: Records) -> Reply
     if not has_id:
         return _reply(202)  # a notification: nothing to answer
     if id is None:
-        raise _RpcError(400, None, INVALID_REQUEST, "The id must be a string or a number, not null.")
+        raise _RpcError(400, None, INVALID_REQUEST, "The id must be a string or a number.")
     params = message.get("params", {})
     if not isinstance(params, dict):
         raise _RpcError(400, id, INVALID_REQUEST, "params must be an object.")

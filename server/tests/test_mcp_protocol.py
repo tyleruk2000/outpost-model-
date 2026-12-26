@@ -288,3 +288,122 @@ def test_text_in_messages_is_cut_and_has_no_control_characters():
     reply = reply_of(modern("nope\x07" + "x" * 500))
     message = json.loads(reply.body)["error"]["message"]
     assert "\x07" not in message and len(message) < 200
+
+
+# Review (lab-lsz.7 phase 1): the handler as a parser of hostile input.
+
+
+@pytest.mark.parametrize("body", [
+    b'{"jsonrpc": "2.0", "id": "\\ud800", "method": "nope"}',  # a lone surrogate in the id, echoed in an error
+    b'{"jsonrpc": "2.0", "id": "\\udfff", "method": "ping"}',  # and in a result
+    b'{"jsonrpc": "2.0", "id": "\\ud800", "method": "tools/call", "params": {"name": "list_runs"}}',
+])
+def test_an_id_that_cannot_be_written_as_utf8_still_gets_a_json_rpc_answer(body):
+    reply = reply_of(raw(body))
+    message = json.loads(reply.body.decode("utf-8"))
+    assert message["jsonrpc"] == "2.0" and message["id"] == json.loads(body)["id"]
+
+
+@pytest.mark.parametrize("value", ["true", "false", "[]", "{}", "null", "1e400"])
+def test_an_id_that_is_not_a_string_or_a_number_is_named_as_such(value):
+    body = b'{"jsonrpc": "2.0", "id": ' + value.encode() + b', "method": "ping"}'
+    reply = reply_of(raw(body))
+    error = json.loads(reply.body)["error"]
+    assert reply.status == 400 and error["code"] == -32600 and json.loads(reply.body)["id"] is None
+    assert error["message"] == "The id must be a string or a number."
+
+
+def test_a_notification_is_never_answered_with_a_result_and_runs_nothing():
+    class Counting(PracticeRecords):
+        calls = 0
+
+        def runs(self):
+            Counting.calls += 1
+            return super().runs()
+
+    for body in [{"jsonrpc": "2.0", "method": "tools/call", "params": {"name": "list_runs", "arguments": {}}},
+                 {"jsonrpc": "2.0", "method": "tools/list"}, {"jsonrpc": "2.0", "method": "nope"}]:
+        reply = handle("POST", {"content-type": "application/json"}, json.dumps(body).encode(), Counting())
+        assert reply.status == 202 and reply.body == b""
+    assert Counting.calls == 0
+
+
+def _bodies(seed: int, count: int) -> list[bytes]:
+    """Hostile bodies: random envelopes over every JSON type, deep nesting, huge numbers,
+    duplicate keys, stray bytes and truncations, made from one seed so a failure repeats."""
+    import random
+
+    rng = random.Random(seed)
+    leaves = [None, True, False, 0, -1, 2**63, 1e308, -0.0, "", "x" * 300, "\ud800", "\x00", "../../etc",
+              "run-a", "0123456789ab", "tools/call", "2026-07-28", [], {}]
+
+    def value(depth=0):
+        roll = rng.random()
+        if depth > 3 or roll < 0.5:
+            return rng.choice(leaves)
+        if roll < 0.75:
+            return [value(depth + 1) for _ in range(rng.randrange(3))]
+        return {rng.choice(["name", "arguments", "_meta", "run_id", "id", "x"]): value(depth + 1)
+                for _ in range(rng.randrange(3))}
+
+    out = []
+    for _ in range(count):
+        message = {}
+        if rng.random() < 0.9:
+            message["jsonrpc"] = rng.choice(["2.0", "2.0", "1.0", 2, None])
+        if rng.random() < 0.8:
+            message["id"] = value(3) if rng.random() < 0.3 else rng.randrange(-5, 10**6)
+        message["method"] = rng.choice(["tools/call", "tools/list", "initialize", "ping", "server/discover",
+                                        "notifications/initialized", "nope", "", 3, None])
+        params = {}
+        if rng.random() < 0.6:
+            params["_meta"] = {**META} if rng.random() < 0.7 else value()
+        if rng.random() < 0.7:
+            params["name"] = rng.choice([*tools.NAMES, "drop", "", 1, None])
+        if rng.random() < 0.7:
+            params["arguments"] = rng.choice([{}, {"run_id": "run-a"}, {"dataset_id": "ds-diary"},
+                                              {"run_id": value()}, value()])
+        if rng.random() < 0.3:
+            params["protocolVersion"] = rng.choice(["2025-11-25", "2026-07-28", 1, None])
+        message["params"] = params if rng.random() < 0.9 else value()
+        text = json.dumps(message)
+        roll = rng.random()
+        if roll < 0.1:
+            text = text[: rng.randrange(len(text))]  # cut short
+        elif roll < 0.15:
+            text = text[:-1] + ', "id": "dup", "method": "tools/list"}'  # duplicate keys
+        elif roll < 0.2:
+            text = "[" * rng.randrange(1, 9000) + "1" + "]" * rng.randrange(9000)  # deep nesting
+        elif roll < 0.25:
+            text = '{"jsonrpc": "2.0", "id": ' + "9" * rng.randrange(10, 6000) + ', "method": "ping"}'
+        data = text.encode("utf-8", "surrogatepass")
+        if rng.random() < 0.05:
+            data = bytes(rng.randrange(256) for _ in range(rng.randrange(40)))
+        out.append(data)
+    return out
+
+
+def test_no_body_makes_the_handler_raise_and_every_reply_is_json_rpc_under_the_cap():
+    records = PracticeRecords()
+    for index, body in enumerate(_bodies(seed=7, count=600)):
+        name = ["list_runs", "get_run", "=?base64?bm9wZQ==?=", "", "\x00"][index % 5]
+        headers = {"Content-Type": "application/json", "mcp-protocol-version": ["2026-07-28", "2025-11-25", "x"][index % 3],
+                   "MCP-METHOD": "tools/call", "mcp-name": name}
+        reply = handle("POST", headers, body, records)
+        assert isinstance(reply, protocol.Reply) and len(reply.body) <= protocol.MAX_REPLY_BYTES
+        assert reply.headers["cache-control"] == "no-store"
+        if reply.status == 202:
+            assert reply.body == b""
+            continue
+        message = json.loads(reply.body.decode("utf-8"))
+        assert message["jsonrpc"] == "2.0" and ("result" in message) != ("error" in message)
+        if "error" in message:
+            assert type(message["error"]["code"]) is int and isinstance(message["error"]["message"], str)
+            assert "Traceback" not in reply.body.decode() and "/Users/" not in reply.body.decode()
+            assert reply.status != 500, body[:200]
+
+
+@pytest.mark.parametrize("name, arguments", [("drop_tables", {}), ("get_run", ["run-a"]), ("get_run", None)])
+def test_call_tool_called_directly_with_an_unknown_tool_or_arguments_not_an_object(name, arguments):
+    result = protocol.call_tool(name, arguments, PracticeRecords())
+    assert result["isError"] is True and "structuredContent" not in result
