@@ -10,7 +10,7 @@ import { formatCount, formatDate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { NewDatasetForm } from "./NewDatasetForm";
-import { datasetIsReady, datasetsQuery, datasetStateLabel, sourceDescription } from "../../api/datasetQueries";
+import { datasetIsReady, datasetsQuery, datasetStateClass, datasetStateLabel, sourceDescription } from "../../api/datasetQueries";
 import { TableScroll } from "../../components/TableScroll";
 
 export function DatasetList() {
@@ -82,7 +82,7 @@ export function DatasetList() {
                   <Link to={dataset.id} ref={dataset.id === madeId ? madeLink : undefined}>{dataset.name}</Link>
                   {dataset.private && <span className="dataset-private">Private</span>}
                 </th>
-                <td><span className={`status status--${dataset.status ?? "ready"}`}>{datasetStateLabel(dataset)}</span></td>
+                <td><span className={`status status--${datasetStateClass(dataset)}`}>{datasetStateLabel(dataset)}</span></td>
                 <td className="data-table__num">{datasetIsReady(dataset) ? formatCount(dataset.files.length) : "—"}</td>
                 <td className="data-table__num">{datasetIsReady(dataset) ? formatCount(dataset.train_chars) : "—"}</td>
                 <td className="data-table__num">{datasetIsReady(dataset) ? formatCount(dataset.val_chars) : "—"}</td>

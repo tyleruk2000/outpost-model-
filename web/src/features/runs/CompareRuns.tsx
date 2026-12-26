@@ -19,12 +19,13 @@ import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatBytes, formatCount } from "../../components/format";
 import { Page } from "../../components/Page";
+import { useRecordNames } from "../../components/recordNames";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { evaluateEncoderPath } from "../embeddings";
 import { kindsQuery } from "../../api/trainQueries";
-import { matchedLossWindows, parseCompareIds, runLabel, settingsDiff, trainedOnDiff } from "./compare";
+import { compareLabels, matchedLossWindows, parseCompareIds, settingsDiff, trainedOnDiff } from "./compare";
 import { formatSetting, LossChart, SampleSet, Section, useRunLosses } from "./compareParts";
 import { FleetComparisonView } from "./FleetComparison";
 import { formatLoss, isActive, runQuery, shortId } from "../../api/runQueries";
@@ -33,15 +34,15 @@ import { SavedModelComparison } from "./SavedModelComparison";
 
 const speeds = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
-function LossSection({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] }) {
-  return <LossChart labels={runs.map(runLabel)} keys={runs.map((run) => run.id)} losses={losses} comparable={matchedLossWindows(runs)} />;
+function LossSection({ runs, labels, losses }: { runs: RunInfo[]; labels: string[]; losses: RunLosses[] }) {
+  return <LossChart labels={labels} keys={runs.map((run) => run.id)} losses={losses} comparable={matchedLossWindows(runs)} />;
 }
 
-function Samples({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] }) {
-  return <SampleSet runs={runs.map((run) => ({ key: run.id, label: runLabel(run), href: `/runs/${run.id}#samples` }))} losses={losses} />;
+function Samples({ runs, labels, losses }: { runs: RunInfo[]; labels: string[]; losses: RunLosses[] }) {
+  return <SampleSet runs={runs.map((run, index) => ({ key: run.id, label: labels[index] as string, href: `/runs/${run.id}#samples` }))} losses={losses} />;
 }
 
-function FinalLosses({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] }) {
+function FinalLosses({ runs, labels, losses }: { runs: RunInfo[]; labels: string[]; losses: RunLosses[] }) {
   const after = (run: RunInfo) => (isActive(run) ? "when it ends" : "not recorded");
   return (
     <TableScroll label="Final losses and speed">
@@ -84,7 +85,7 @@ function FinalLosses({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] })
             return (
               <tr key={run.id}>
                 <th scope="row" className="data-table__mono">
-                  <Link to={`/runs/${run.id}`}>{runLabel(run)}</Link>
+                  <Link to={`/runs/${run.id}`}>{labels[index]}</Link>
                 </th>
                 <td>
                   <RunStatusWord status={run.status} />
@@ -109,7 +110,7 @@ function FinalLosses({ runs, losses }: { runs: RunInfo[]; losses: RunLosses[] })
   );
 }
 
-function SettingsThatDiffer({ runs, fields }: { runs: RunInfo[]; fields: SettingField[] }) {
+function SettingsThatDiffer({ runs, labels, fields }: { runs: RunInfo[]; labels: string[]; fields: SettingField[] }) {
   const defaults = Object.fromEntries(fields.map((field) => [field.name, field.default]));
   const settings = settingsDiff(runs, defaults);
   const data = trainedOnDiff(runs).rows;
@@ -123,9 +124,9 @@ function SettingsThatDiffer({ runs, fields }: { runs: RunInfo[]; fields: Setting
         <thead>
           <tr>
             <th scope="col">Setting</th>
-            {runs.map((run) => (
+            {runs.map((run, index) => (
               <th key={run.id} scope="col" className="data-table__mono">
-                {runLabel(run)}
+                {labels[index]}
               </th>
             ))}
           </tr>
@@ -195,6 +196,8 @@ export function CompareView({ ids, offerTerminalLesson = false }: CompareViewPro
 
 function CompareLosses({ ids, runs, fields }: { ids: string[]; runs: RunInfo[]; fields: SettingField[] | null }) {
   const lossQueries = useRunLosses(ids);
+  // The dataset and tokeniser lists only name the runs: until they arrive, or if they fail, runs are named by what their records hold.
+  const { shared, labels } = compareLabels(runs, useRecordNames());
   const warnings = trainedOnDiff(runs).warnings;
 
   const failedLosses = lossQueries.find((query) => query.isError && query.data === undefined);
@@ -207,15 +210,15 @@ function CompareLosses({ ids, runs, fields }: { ids: string[]; runs: RunInfo[]; 
       <Empty title="No evaluations yet" hint="The losses and samples appear here from each run's first evaluation." />
     ) : (
       <>
-        <LossSection runs={runs} losses={losses} />
+        <LossSection runs={runs} labels={labels} losses={losses} />
         <Section title="Final losses">
-          <FinalLosses runs={runs} losses={losses} />
+          <FinalLosses runs={runs} labels={labels} losses={losses} />
           <p className="run-chart__note">
             The latest evaluation of each run. Speed and peak memory are kept when a run ends; runs trained before the lab recorded them say so.
           </p>
         </Section>
         <Section title="Samples" id="compare-samples">
-          <Samples runs={runs} losses={losses} />
+          <Samples runs={runs} labels={labels} losses={losses} />
         </Section>
       </>
     );
@@ -223,6 +226,7 @@ function CompareLosses({ ids, runs, fields }: { ids: string[]; runs: RunInfo[]; 
 
   return (
     <div className="compare">
+      {shared !== null && <p className="section__note">Every run here trained on {shared}, so each is named by its short id.</p>}
       {warnings.length > 0 ? (
         <aside className="note compare-warnings" role="note" aria-label="Before you compare">
           <p className="compare-warnings__title">Before you compare</p>
@@ -237,7 +241,7 @@ function CompareLosses({ ids, runs, fields }: { ids: string[]; runs: RunInfo[]; 
       <ComparePhases runs={runs} />
       <section className="compare-section">
         <h2 className="section__title">Settings that differ</h2>
-        {fields === null ? <Loading label="Loading the setting names" /> : <SettingsThatDiffer runs={runs} fields={fields} />}
+        {fields === null ? <Loading label="Loading the setting names" /> : <SettingsThatDiffer runs={runs} labels={labels} fields={fields} />}
       </section>
     </div>
   );

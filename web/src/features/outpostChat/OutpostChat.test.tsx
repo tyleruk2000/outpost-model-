@@ -361,6 +361,27 @@ it("compare: each reply says, as computed, whether the bytes sent were the recor
   expect(within(table).getAllByText(/Bytes sent: not the recorded bytes apart from the model field/)).toHaveLength(1);
 });
 
+it("compare: a case or warm-up ended at the lab's time limit says what happened and what to do", async () => {
+  const overview = { sets: [{ id: "set1", name: "Desk", created_at: created, case_count: 2, graded_by_outpost_rule: 1, models: [] }],
+    runs: [{ id: "run1", set_id: "set1", set_name: "Desk", created_at: created, state: "complete", models: run.models }],
+    active: null, ollama_address: "http://127.0.0.1:11434", outpost_checkout: "/o" };
+  const slow = { code: "ollama_timeout", message: "Ollama did not finish this reply within 15 minutes, the lab's limit.",
+    hint: "Check that Ollama is still answering, or compare a smaller model. The bytes that arrived are saved with this comparison." };
+  const warm = { code: "ollama_timeout", message: "Ollama did not finish loading the model within 3 minutes, the lab's limit.",
+    hint: "Check that Ollama is still answering; the cases were sent without waiting longer." };
+  const ended = { ...run, warm_up: true,
+    models: run.models.map(m => ({ ...m, warm_up_result: { http_status: 200, total_ms: 180000, load_duration_ms: null, error: warm } })),
+    results: [{ ...run.results[0]!, state: "failed", error: slow, reply: null, outpost_grade: null },
+      { ...run.results[1]!, state: "failed", error: { code: "ollama_http", message: "Ollama answered HTTP 500.", hint: null }, reply: null, outpost_grade: null },
+      ...run.results.slice(2)] } as Run;
+  open({ [oc]: { body: overview }, [`${oc}/sets/set1`]: { body: caseSet }, [`${oc}/runs/run1`]: { body: ended } }, "/recorder?view=compare&set=set1&run=run1");
+  const table = await screen.findByRole("table", { name: "Replies by case and model" });
+  const [first, second] = within(table).getAllByRole("alert");
+  expect(first).toHaveTextContent(`${slow.message} ${slow.hint}`);
+  expect(second!.textContent).toBe("Ollama answered HTTP 500."); // no hint: the message alone, nothing after it
+  expect(screen.getAllByText(new RegExp(`${warm.message} ${warm.hint}`))).toHaveLength(2);
+});
+
 it("compare: a rule the lab cannot translate leaves the reply for the person, and says why", async () => {
   const overview = { sets: [{ id: "set1", name: "Desk", created_at: created, case_count: 2, graded_by_outpost_rule: 1, models: [] }],
     runs: [{ id: "run1", set_id: "set1", set_name: "Desk", created_at: created, state: "complete", models: run.models }],

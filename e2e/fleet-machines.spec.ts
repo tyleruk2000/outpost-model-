@@ -1,6 +1,7 @@
 import { createServer, type Server, type Socket } from "node:net";
 import { expect, type Page, test } from "@playwright/test";
 import { forgetMachinesAt, startMachineLab } from "./fleet-processes.mjs";
+import { ADD_ANSWER_MS, CHECK_ANSWER_MS } from "./helpers/fleet";
 import { noPageOverflow } from "./helpers/layout";
 
 // The Machines screen on the suite's own lab, as the control lab: the empty state at
@@ -107,7 +108,7 @@ test("adds a person can get wrong are refused in plain words, and the lab connec
   const closed = await listen(socket => socket.destroy());
   await close(closed.server);
   await add(page, "Desk", `http://127.0.0.1:${closed.port}`);
-  await expect(page.getByRole("alert")).toContainText("Nothing at that address accepted the connection", { timeout: 20_000 });
+  await expect(page.getByRole("alert")).toContainText("Nothing at that address accepted the connection", { timeout: ADD_ANSWER_MS });
 
   // Something that is not a lab: one connection, made only after the press.
   const other = await listen(socket => {
@@ -117,7 +118,7 @@ test("adds a person can get wrong are refused in plain words, and the lab connec
     await page.waitForTimeout(500);
     expect(other.connections()).toBe(0);
     await add(page, "Desk", `http://127.0.0.1:${other.port}`);
-    await expect(page.getByRole("alert")).toContainText("but not as a Model lab does", { timeout: 20_000 });
+    await expect(page.getByRole("alert")).toContainText("but not as a Model lab does", { timeout: ADD_ANSWER_MS });
     expect(other.connections()).toBe(1);
     await expect(page.getByLabel("Fleet key", { exact: true })).toHaveValue("");
     await noPageScroll(page, 390);
@@ -165,37 +166,37 @@ test("a real machine lab is added by keyboard with the key from its file, checke
     await page.keyboard.press("Enter");
 
     const heading = page.getByRole("heading", { level: 3, name: "Second lab" });
-    await expect(heading).toBeFocused({ timeout: 20_000 });
+    await expect(heading).toBeFocused({ timeout: ADD_ANSWER_MS });
     const card = page.getByRole("article", { name: "Second lab" });
     await expect(card.getByText(shortId!, { exact: true })).toBeVisible();
-    await expect(card.getByText("Reachable", { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(card.getByText("Reachable", { exact: true })).toBeVisible({ timeout: ADD_ANSWER_MS });
     await expect(page.getByText(/checks each machine when you open this screen, then every 10 seconds/)).toBeVisible();
 
     const check = card.getByRole("button", { name: "Check Second lab" });
     await check.focus();
     // A press during a timed check is ignored (one check at a time): wait for it to end.
-    await expect(check).not.toHaveAttribute("aria-disabled", "true");
+    await expect(check).not.toHaveAttribute("aria-disabled", "true", { timeout: CHECK_ANSWER_MS });
     await page.keyboard.press("Enter");
-    await expect(card.getByText("Checked Second lab: reachable.")).toBeAttached({ timeout: 20_000 });
+    await expect(card.getByText("Checked Second lab: reachable.")).toBeAttached({ timeout: CHECK_ANSWER_MS });
     await expect(check).toBeFocused();
 
     await machine.stop();
     // A press during a timed check is ignored (one check at a time): wait for it to end.
-    await expect(check).not.toHaveAttribute("aria-disabled", "true");
+    await expect(check).not.toHaveAttribute("aria-disabled", "true", { timeout: CHECK_ANSWER_MS });
     await page.keyboard.press("Enter");
-    await expect(card.getByText("Nothing at that address accepted the connection.")).toBeVisible({ timeout: 20_000 });
+    await expect(card.getByText("Nothing at that address accepted the connection.")).toBeVisible({ timeout: CHECK_ANSWER_MS });
     await expect(card.getByText(/^Last known, from /)).toBeVisible();
     await noPageScroll(page, 390);
 
     await machine.start();
     // A press during a timed check is ignored (one check at a time): wait for it to end.
-    await expect(check).not.toHaveAttribute("aria-disabled", "true");
+    await expect(check).not.toHaveAttribute("aria-disabled", "true", { timeout: CHECK_ANSWER_MS });
     await page.keyboard.press("Enter");
-    await expect(card.getByText("Checked Second lab: reachable.")).toBeAttached({ timeout: 20_000 });
+    await expect(card.getByText("Checked Second lab: reachable.")).toBeAttached({ timeout: CHECK_ANSWER_MS });
     await expect(card.getByText("Reachable", { exact: true })).toBeVisible();
 
     const remove = card.getByRole("button", { name: "Remove Second lab" });
-    await expect(remove).not.toHaveAttribute("aria-disabled", "true", { timeout: 20_000 });
+    await expect(remove).not.toHaveAttribute("aria-disabled", "true", { timeout: CHECK_ANSWER_MS });
     await remove.focus();
     await page.keyboard.press("Enter");
     const question = page.getByRole("region", { name: "Remove this machine?" });

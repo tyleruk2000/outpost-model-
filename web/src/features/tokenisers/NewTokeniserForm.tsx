@@ -11,7 +11,7 @@ import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TokenStrip } from "../../components/TokenStrip";
 import { ReadyDatasetOption, UnavailableDatasets } from "../../components/DatasetPickerOptions";
-import { datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
+import { datasetIsReady, datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
 import { BPE_VOCAB, WORD_VOCAB, createTokeniser, tokenisersQuery, typeLabel } from "../../api/tokeniserQueries";
 import { exampleNewText, exampleTokens } from "./methodExample";
 import { OtherTokenisers } from "./OtherTokenisers";
@@ -56,6 +56,13 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
   const unavailable = (datasets.data ?? []).filter((item) => !datasetIsUsable(item));
   // The chosen dataset if it exists, else the newest.
   const dataset = list.find((item) => item.id === chosenDataset) ?? list[0];
+  // The dataset the person came from, when it cannot be used: say so rather than silently choosing another.
+  const asked = datasetId ? unavailable.find((item) => item.id === datasetId) : undefined;
+  const askedReason = !asked ? "" : datasetIsReady(asked) ? "its source cannot be reached"
+    : asked.status === "building" ? "it is still building" : "its build failed";
+  // A link to a dataset that is not in the list at all (deleted, or a mistyped address).
+  const askedMissing = !!datasetId && datasets.isSuccess && !datasets.data.some((item) => item.id === datasetId);
+  const instead = dataset ? ` ${dataset.name} is chosen instead.` : unavailable.length > (asked ? 1 : 0) ? " No other dataset can be used now either." : "";
 
   const edited = () => {
     if (create.isError) create.reset();
@@ -72,9 +79,10 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
   if (datasets.isPending) datasetField = <Loading label="Loading datasets" />;
   else if (datasets.isError) datasetField = <ErrorState error={datasets.error} retry={() => void datasets.refetch()} />;
   else if (list.length === 0)
-    datasetField = (
+    // The note about the asked-for dataset already says no other can be used.
+    datasetField = asked || (askedMissing && unavailable.length) ? null : (
       <p className="note">
-        {unavailable.length ? "No dataset is ready to tokenise yet." : <>A tokeniser learns from a dataset, and there is none yet. <Link to="/datasets">Make a dataset first</Link>.</>}
+        {unavailable.length ? "No dataset can be used to make a tokeniser now." : <>A tokeniser learns from a dataset, and there is none yet. <Link to="/datasets">Make a dataset first</Link>.</>}
       </p>
     );
   else
@@ -126,6 +134,12 @@ export function NewTokeniserForm({ datasetId, onCreated, onCancel }: NewTokenise
         <h2 className="form-panel__title" id={titleId} ref={heading} tabIndex={-1}>
           New tokeniser
         </h2>
+        {asked && <p className="note" role="status">
+          {asked.name} cannot be used to make a tokeniser now: {askedReason}.{instead}
+        </p>}
+        {askedMissing && (dataset || unavailable.length > 0) && <p className="note" role="status">
+          The dataset in the link cannot be found.{instead}
+        </p>}
         {datasetField}
         <UnavailableDatasets items={unavailable} hasReady={list.length > 0} />
         <fieldset className="field">

@@ -296,7 +296,7 @@ function BrowserRun({ record, overview, onInspect, callN, stepN, onStep }: { rec
     {record.approval && <ApprovalPanel record={record} />}
     <Outcome record={record} names={names} />
     {record.ended_detail && record.ended !== "answer" && <p className="ag-note">{record.ended_detail}</p>}
-    {record.error && <p className="note">{record.error.message}</p>}
+    {record.error && <p className="note">{[record.error.message, record.error.hint].filter(Boolean).join(" ")}</p>}
     {record.pattern === "agent" && !steps.length && record.calls[0] && <p className="ag-step__head"><span className="ag-step__meta">The model answered on call 1 without asking for any action.</span>
       <button type="button" className="button button--small" data-no-explain="view" aria-label="Inspect the context of call 1" onClick={() => onInspect(1)}>Inspect context</button></p>}
     {callN && <section className="ag-block" aria-labelledby="br-context"><h4 id="br-context">What was in the context of call {callN}</h4>

@@ -99,7 +99,14 @@ class Run:
             entry = {"n": number, "role": role, "model": body["model"], "started_ms": self.clock(), "ended_ms": None,
                      "messages": len(messages), "tools": len(tool_list or []), "state": "sent"}
             self.record["calls"].append(entry)
-        result = self.client.chat(body)
+        try:
+            result = self.client.chat(body)
+        except Exception:
+            # No reply to keep (Ollama not answering, too slow, too large): the call ends
+            # failed, so it does not look still sent, and the run fails with the reason.
+            with self.lock:
+                entry.update(ended_ms=self.clock(), state="failed")
+            raise
         reply = result["reply"] or {}
         message = reply.get("message") if isinstance(reply.get("message"), dict) else {}
         with self.lock:
