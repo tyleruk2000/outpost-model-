@@ -27,7 +27,9 @@ export interface McpOverview {
   methods: Record<McpMethod, { title: string; short: string }>;
   system: string;
   verdicts: Record<Verdict, string>;
-  code_mode: { rules: string; subset: string; extraction: string; limits: Record<string, number> };
+  code_mode: { rules: string; subset: string; extraction: string; limits: Record<string, number>;
+    /** The operating system's limits on the program's process (`code_mode/host.py`); memory is set on Linux only. */
+    process: { cpu_seconds: number; memory_bytes: number } };
   limits: { repeats: number; budget: number; max_reply_bytes: number; max_result_chars: number };
   sources: Record<McpSource, boolean>;
 }

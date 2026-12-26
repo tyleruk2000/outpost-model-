@@ -41,21 +41,24 @@ export function CodeModeRun({ record, step, tools, reply, finished }: {
     </div>
     {reply != null && <details className="ag-block"><summary>The model’s reply that held {step.source == null ? "no program" : "it"} (model call {step.call})</summary>
       <pre className="ag-pre ag-pre--short" tabIndex={0} aria-label={`The reply of model call ${step.call}`}>{reply || "(empty)"}</pre></details>}
-    {step.source == null ? <p className="ag-step__body">The reply held {step.blocks ? `${step.blocks} fenced ${step.blocks === 1 ? "block" : "blocks"}, none of them a program by the rule below`
+    {step.source == null ? <p className="ag-step__body">The reply held {step.blocks ? `${step.blocks} fenced ${step.blocks === 1 ? "block" : "blocks"}, none of them a program by the extraction rule`
       : "no fenced block"}{step.unclosed ? ", and a fence opened and never closed" : ""}. As this was the first reply, the run ended: the lab’s interpreter ran nothing.</p>
       : <>
         <p className="ag-step__body">The program taken from the reply by the extraction rule ({lines(step.source)} lines){step.blocks > 1 ? `; the reply held ${step.blocks} fenced blocks and only this one was run` : ""}:</p>
         <Program step={step} />
       </>}
+    {record.code_mode?.extraction && <details className="ag-block"><summary>The extraction rule this run used</summary>
+      <p>{record.code_mode.extraction}</p></details>}
     {step.message && <div className="ag-stack">
-      <p className="ag-sub"><strong>The interpreter’s own words</strong>{step.line != null ? ` (line ${step.line})` : ""}</p>
+      <p className="ag-sub"><strong>{step.state === "crashed" ? "The host’s words" : "The interpreter’s own words"}</strong>{step.line != null ? ` (line ${step.line})` : ""}</p>
       <pre className="ag-pre ag-pre--short" tabIndex={0} aria-label={`How program ${step.round} ended`}>{step.message}</pre>
     </div>}
     {unfinished && <p className="note">{record.error ? [record.error.message, record.error.hint].filter(Boolean).join(" ") : "The run ended with a failure in the lab’s own code while this program ran."}
       {" "}Its record was left as it was when the failure happened.</p>}
     {step.source != null && step.state !== "refused" && <div className="ag-stack">
       <p className="ag-sub"><strong>What it printed</strong></p>
-      {step.printed ? <pre className="ag-pre ag-pre--short" tabIndex={0} aria-label={`What program ${step.round} printed`}>{step.printed}</pre>
+      {unfinished && !step.printed ? <p className="ag-note">Not recorded: the run failed before the program ended.</p>
+        : step.printed ? <pre className="ag-pre ag-pre--short" tabIndex={0} aria-label={`What program ${step.round} printed`}>{step.printed}</pre>
         : <p className="ag-note">Nothing.</p>}
     </div>}
     {step.source != null && <div className="ag-stack">
@@ -69,7 +72,8 @@ export function CodeModeRun({ record, step, tools, reply, finished }: {
     {step.source != null && <div className="ag-stack">
       <p className="ag-sub"><strong>What went back to the model</strong></p>
       {step.sent != null ? <pre className="ag-pre ag-pre--short" tabIndex={0} aria-label={`Sent to the model after program ${step.round}`}>{step.sent}</pre>
-        : <p className="ag-note">{step.state === "stopped" ? "Nothing: Stop was pressed, so no further message was sent." : "Nothing yet."}</p>}
+        : <p className="ag-note">{step.state === "stopped" ? "Nothing: Stop was pressed, so no further message was sent."
+          : unfinished ? "Nothing: the run failed before the program ended." : "Nothing yet."}</p>}
       {step.capped && <p className="ag-note">{cappedWords(step.capped)}</p>}
     </div>}
     {step.enforced && step.state !== "no_program" && step.state !== "refused" && <p className="ag-note">Operating-system limits the program’s process set:

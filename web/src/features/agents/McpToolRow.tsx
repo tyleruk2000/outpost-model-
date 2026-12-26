@@ -33,8 +33,10 @@ export function McpToolRow({ record, step }: { record: McpRecord; step: McpToolS
     {step.error && step.verdict !== "ran" && <p className="ag-step__body">{step.verdict === "server_error" ? "The server’s words: " : "The words: "}<q>{step.error}</q></p>}
     {entry && <SavedExchange runId={record.id} entry={entry} />}
     {program
-      ? <p className="ag-step__body">{step.verdict === "ran" ? <>Went to the program, not to the model: the server’s structured content (for a list tool, the one list inside it):{" "}
-        <code className="ag-wrap">{json(step.result)}</code></> : <>The program got the tool’s failure, in the words above, and the model never saw this result.</>}</p>
+      ? <p className="ag-step__body">{step.verdict === "ran" ? <>Went to the program, not straight to the model (the model sees only what the program prints): the server’s
+        structured content (for a list tool, the one list inside it):{" "}
+        <code className="ag-wrap">{json(step.result)}</code></> : <>The program got the tool’s failure, in the words above, and the program ended there. What the
+        model was told of it is under What went back to the model, in this program’s round.</>}</p>
       : <p className="ag-step__body">Sent back to the model: <code className="ag-wrap">{step.content}</code></p>}
     {step.capped && <p className="ag-note">{cappedWords(step.capped)}</p>}
   </li>;

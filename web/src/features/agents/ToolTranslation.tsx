@@ -11,8 +11,8 @@ import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { TableScroll } from "../../components/TableScroll";
 import { formatBytes } from "../../components/format";
 import type { McpListed, McpToolEntry } from "./mcpApi";
+import { QUOTED, quotedText } from "./mcpSources";
 
-const TOOLS_SPEC = "https://modelcontextprotocol.io/specification/2026-07-28/server/tools";
 
 /** The typed interface cut into one block per tool (the server joins them with two blank lines). */
 export function signatureBlocks(text: string | null): Map<string, string> {
@@ -50,6 +50,7 @@ export function ToolTranslation({ listed }: { listed: McpListed }) {
   const signatures = signatureBlocks(listed.interface);
   const tool = listed.tools.find(t => t.name === chosen) ?? listed.tools[0];
   const ollama = listed.ollama_tools.find(t => t.function.name === tool?.name);
+  const annotations = quotedText(QUOTED.annotations);
   return <div className="ag-stack">
     <TableScroll label="The tools as the server listed them">
       <table className="data-table teaching-table ag-table mcp-table--tools">
@@ -71,9 +72,8 @@ export function ToolTranslation({ listed }: { listed: McpListed }) {
       </table>
     </TableScroll>
     <p className="ag-note">Entry size is the entry written as compact JSON in UTF-8, worked out in this page from the reply. The annotations
-      (read-only, not destructive and so on) are what the server says about its own tools; the host here does not rely on them. The MCP
-      specification says clients “MUST consider tool annotations to be untrusted unless they come from trusted servers”
-      (<a href={TOOLS_SPEC}>MCP specification 2026-07-28, Tools</a>, as quoted in the lab’s design, read 26 December 2026).</p>
+      (read-only, not destructive and so on) are what the server says about its own tools; the host here does not rely on them.
+      {" "}{annotations.text} (<a href={QUOTED.annotations.href}>{QUOTED.annotations.label}</a>; {annotations.note}.)</p>
 
     <h3>The same tool, three ways</h3>
     <p>The tool loop sends each tool to Ollama as a <GlossaryTerm term="Tool definition">tool definition</GlossaryTerm>; code mode writes it as a

@@ -27,13 +27,13 @@ import { McpCompare } from "./McpCompare";
 import { McpDiagram } from "./McpDiagram";
 import { ExchangeText } from "./McpExchange";
 import { McpRun } from "./McpRun";
+import { QUOTED, quotedText } from "./mcpSources";
 import { DeleteRun, endWord, type RunSettings, SettingsFields } from "./shared";
 import { ToolTranslation } from "./ToolTranslation";
 import "./mcp.css";
 
 type Choice = McpMethod | "both";
 const CHOICES: Choice[] = ["tool_loop", "code_mode", "both"];
-const BLOG = "https://blog.cloudflare.com/code-mode/";
 
 /** The interpreter's limits as the overview names them, in plain words with their units. */
 const LIMIT_ROWS: [string, string, (n: number) => string][] = [
@@ -54,7 +54,7 @@ const LIMIT_ROWS: [string, string, (n: number) => string][] = [
 
 const sourceWords = (source: McpSource) => source === "lab" ? "this lab’s records" : "the practice records";
 
-function Purpose() {
+function Purpose({ o }: { o: McpOverview }) {
   return <section className="ag-panel" aria-labelledby="mcp-what">
     <h2 id="mcp-what">2. What MCP and code mode are for</h2>
     <p>Two kinds of developer meet this. One owns an application with useful records (a training lab, a shop, a notes app) and wants other programs,
@@ -78,22 +78,24 @@ function Purpose() {
         <thead><tr><th scope="col">Boundary</th><th scope="col">What crosses</th><th scope="col">What never crosses</th></tr></thead>
         <tbody>
           <tr><th scope="row">The records to the MCP server</th>
-            <td>Metadata and counts only: ids, statuses, step counts, numeric settings, recorded losses, character and file counts, and the names of
-              datasets that are not private. Each answer is built from a list of allowed fields.</td>
-            <td>Dataset text and previews, file paths, source folders and addresses, generated samples, prompts, error messages (they can hold paths),
-              and the name of a private dataset (sent as no name).</td></tr>
+            <td>Metadata and counts only: ids, kinds and statuses, step counts, a run’s numeric settings with its device and its tokeniser and dataset
+              ids, recorded losses, character, word, line and file counts, the kinds of source a dataset came from, and the names of datasets that are
+              not private. Each answer is built from a list of allowed fields.</td>
+            <td>Dataset text and previews, file paths, source folders and addresses, labels and Hub ids, the tallies of which words and characters a
+              dataset holds, generated samples, prompts, error messages (they can hold paths), and the name of a private dataset (sent as no name).</td></tr>
           <tr><th scope="row">The server to the client (this tab)</th>
-            <td>The reply’s JSON bytes, up to {formatCount(65536)} bytes read: each result as structured content and as the same JSON in a text block.
+            <td>The reply’s JSON bytes, up to {formatCount(o.limits.max_reply_bytes)} bytes read: each result as structured content and as the same JSON in a text block.
               Every request and reply is saved with the run.</td>
             <td>Nothing goes over a network: the client hands the request’s bytes to the handler in the same process.</td></tr>
           <tr><th scope="row">The host to the model, tool calls</th>
-            <td>The tools field (each tool’s name, description and input schema), then each result’s text, up to {formatCount(16000)} characters, in
+            <td>The tools field (each tool’s name, description and input schema), then each result’s text, up to {formatCount(o.limits.max_result_chars)} characters, in
               the next request.</td>
             <td>Each tool’s title, annotations and output schema.</td></tr>
           <tr><th scope="row">The host to the model, code mode</th>
             <td>The rules, the interpreter’s subset and the typed interface in the system message; then what the program printed, or how it ended, up to
-              {" "}{formatCount(16000)} characters.</td>
-            <td>The tool results themselves: they go to the program, not to the model.</td></tr>
+              {" "}{formatCount(o.limits.max_result_chars)} characters.</td>
+            <td>The tool results as the server sent them: they go to the program. The model sees a result only as far as the program prints it, or
+              in the words of a tool’s failure that ended the program.</td></tr>
           <tr><th scope="row">The model to the host</th>
             <td>Text only: a tool request, or a program in a fenced block.</td>
             <td>Anything that runs by itself: the host checks the tool’s name and arguments before any <code>tools/call</code>, and the program runs
@@ -151,8 +153,9 @@ export function McpTab({ overview, connection, model }: { overview: Overview; co
   const [params, setParams] = useSearchParams();
   const [source, setSource] = useState<McpSource>("practice");
   const [taskId, setTask] = useState("");
-  const [choice, setChoice] = useState<Choice>("both");
-  const [settings, setSettings] = useState<RunSettings>({ repeats: 3, num_ctx: 4096, budget: 6, overflow: "refuse" });
+  // One method and one run to start with: the cheapest thing to press. Both methods and more repeats are one click each.
+  const [choice, setChoice] = useState<Choice>("tool_loop");
+  const [settings, setSettings] = useState<RunSettings>({ repeats: 1, num_ctx: 4096, budget: 6, overflow: "refuse" });
   const list = useMutation({ mutationFn: listTools });
   const runId = params.get("run") ?? undefined;
   const callN = Number(params.get("call")) || undefined;
@@ -191,17 +194,17 @@ export function McpTab({ overview, connection, model }: { overview: Overview; co
     : !connection ? "Connect to the local Ollama first (above)." : !model ? "Choose an installed model first (above)."
       : !connection.local_only_attested ? LOCAL_ONLY_BLOCKED : !task ? "There is no task to run." : null;
   const runs = settings.repeats * (choice === "both" ? 2 : 1);
-  // StartBody (api.ts) predates code mode and the MCP source; the server's StartRequest takes both (agents/routes.py).
   const go = () => task && model && start.mutate({ kind: "mcp", task_id: task.id, pattern: choice, model: model.name, digest: model.digest,
-    repeats: settings.repeats, num_ctx: settings.num_ctx, budget: settings.budget, overflow: settings.overflow, source: chosenSource } as unknown as StartBody);
+    repeats: settings.repeats, num_ctx: settings.num_ctx, budget: settings.budget, overflow: settings.overflow, source: chosenSource } satisfies StartBody);
   const saved = overview.runs.filter(r => r.kind === "mcp");
   const opened = run.data && run.data.id === runId ? run.data as unknown as McpRecord : undefined;
   const listed: McpListed | undefined = list.data;
+  const codeMode = quotedText(QUOTED.codeMode);
   const announce = !active ? "" : mine ? "MCP runs started." : active.state === "complete" ? "MCP runs finished." : active.state === "stopped" ? "MCP runs stopped." : "MCP runs failed.";
 
   return <>
     <p className="visually-hidden" role="status" aria-live="polite">{announce}</p>
-    <Purpose />
+    <Purpose o={o} />
 
     <section className="ag-panel" aria-labelledby="mcp-server">
       <h2 id="mcp-server">3. Choose the server</h2>
@@ -218,9 +221,10 @@ export function McpTab({ overview, connection, model }: { overview: Overview; co
         ? <p><strong>Practice records</strong>: five authored training runs and three datasets, one of them private, written for this tab. These are
           not your runs. The server names itself <code>model-lab-practice</code>, “Model lab practice records”, so its answers cannot be taken for yours.</p>
         : <p><strong>This lab’s records</strong>: the lab’s own MCP server answers from your runs and datasets: their names (not a private dataset’s),
-          settings, recorded losses and counts, never their text, file paths, source addresses or generated samples. Nothing leaves this computer: the
-          answers go only into this run’s requests to the Ollama on this computer, and the run saves them in its folder. These calls are listed in the
-          server’s call log on Settings.</p>}
+          settings, recorded losses and counts, never their text, file paths, source addresses or generated samples. The answers are not sent over a
+          network by this tab: they go into this run’s requests to the Ollama at the lab’s loopback address, and the run saves them in its folder. The
+          lab talks only to the Ollama on this computer, but it cannot see whether that Ollama passes a prompt on; that is why runs wait until you have
+          said its cloud features are off. These calls are listed in the server’s call log on Settings.</p>}
       <p className={labOn ? "ag-note" : "note"}>The lab’s MCP server is switched <strong>{labOn ? "on" : "off"}</strong>.
         {labOn ? " This lab’s records can be used here." : " This lab’s records can be used only while it is on."}{" "}
         Its switch is on Settings: <Link to="/settings">MCP server for other programs</Link>.</p>
@@ -269,7 +273,8 @@ export function McpTab({ overview, connection, model }: { overview: Overview; co
         <p className="ag-note">Code mode, the start of the system message (then the subset and the typed interface):</p>
         <pre className="ag-pre ag-pre--short" tabIndex={0} aria-label="Code mode rules">{o.code_mode.rules}</pre>
       </details>
-      <p className="mcp-sends" id="mcp-sends">Pressing Run checks the model with the Ollama on this computer, then makes {runs} {runs === 1 ? "run" : "runs"}.
+      <p className="mcp-sends" id="mcp-sends">Pressing Run checks the model with the Ollama on this computer, then makes {runs} {runs === 1 ? "run" : "runs"}
+        {choice === "both" ? ` (${settings.repeats} by each method)` : ""}, one after another: at most {formatCount(runs * settings.budget)} model calls in all.
         Each run sends one <code>tools/list</code> to {sourceWords(chosenSource)}’ server inside the lab, up to {settings.budget} model calls
         to {model ? model.name : "the chosen model"}, and one <code>tools/call</code> for each tool request the host allows
         {choice !== "tool_loop" ? " (in code mode, each one made by the program in the lab’s interpreter)" : ""}. Each run is saved with every byte.</p>
@@ -310,7 +315,9 @@ export function McpTab({ overview, connection, model }: { overview: Overview; co
         the interpreter offering no way to name one. It is not Python itself, not an isolate and not a container: it walks the program’s parse tree and
         refuses anything outside the subset, naming the line.</p>
       <ul className="ag-list">
-        <li>macOS enforces no memory limit; on Linux the program’s process is also held to 512 MiB. On both, the operating system ends it after about 5 seconds of CPU time.</li>
+        <li>macOS enforces no memory limit, so the lab sets one only on Linux, where the program’s process is held
+          to {formatCount(o.code_mode.process.memory_bytes / 1024 / 1024)} MiB. Where the operating system allows it (macOS and Linux), it ends the process after
+          about {formatCount(o.code_mode.process.cpu_seconds)} seconds of CPU time. Each program’s record says which of the two were set.</li>
         <li>A tool call still running when Stop is pressed cannot be stopped: it finishes in the background and its result is thrown away.</li>
         <li>A lone surrogate (half of a character pair) from the program becomes “?”.</li>
       </ul>
@@ -328,8 +335,7 @@ export function McpTab({ overview, connection, model }: { overview: Overview; co
       </TableScroll>
       <p className="ag-note"><strong>What a real platform adds</strong> (from its documentation, not run here): a separate isolate per program with
         memory and CPU limits enforced by the runtime, credentials held by the host outside the sandbox, sign-in for many users and a policy for the
-        network. Cloudflare’s blog describes its code mode as: “Convert the MCP tools into a TypeScript API, and then ask an LLM to write code that
-        calls that API” (<a href={BLOG}>Cloudflare, Code Mode</a>, 26 September 2025, as quoted in the lab’s design, read 26 December 2026). The lab
+        network. {codeMode.text} (<a href={QUOTED.codeMode.href}>{QUOTED.codeMode.label}</a>, 26 September 2025; {codeMode.note}.) The lab
         has a parse-tree walker over a Python subset in one child process.</p>
     </section>
 

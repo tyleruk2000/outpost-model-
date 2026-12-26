@@ -97,7 +97,7 @@ it("keeps this lab's records disabled with the reason and a link to Settings whi
   expect(within(server).getByText(/These are\s+not your runs\./)).toBeVisible();
 });
 
-it("offers this lab's records while the switch is on and says what they expose and that nothing leaves this computer", async () => {
+it("offers this lab's records while the switch is on and says what they expose and where the answers go, no more surely than the lab knows", async () => {
   const sent: unknown[] = [];
   fakeFetch(routes({ [`${base}/mcp`]: { body: fixture.mcp_overview_lab_on },
     [`POST ${base}/mcp/list`]: init => { sent.push(JSON.parse(String(init?.body))); return { body: { ...fixture.list, source: "lab" } }; } }));
@@ -106,7 +106,10 @@ it("offers this lab's records while the switch is on and says what they expose a
   expect(lab).toBeEnabled();
   await userEvent.click(lab);
   expect(lab).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getByText(/Nothing leaves this computer/)).toBeVisible();
+  // The lab talks only to a loopback Ollama but cannot see whether it passes a prompt on (as OllamaLocalOnly says).
+  expect(screen.queryByText(/Nothing leaves this computer/)).toBeNull();
+  expect(screen.getByText(/the Ollama at the lab’s loopback address/)).toBeVisible();
+  expect(screen.getByText(/it cannot see whether that Ollama passes a prompt on/)).toBeVisible();
   expect(screen.getByText(/never their text, file paths, source addresses or generated samples/)).toBeVisible();
   expect(sent).toEqual([]);  // choosing sends nothing
   await userEvent.click(screen.getByRole("button", { name: "List the tools" }));
@@ -123,7 +126,9 @@ it("lists the tools: the exact bytes both ways, four tools, and what each become
   const tools = screen.getByRole("table", { name: /^The tools as the server listed them/ });
   expect(within(tools).getAllByRole("row").slice(1).map(row => within(row).getAllByRole("rowheader")[0]!.textContent))
     .toEqual(["list_runs", "get_run", "list_datasets", "get_dataset"]);
-  expect(screen.getByText(/MUST consider tool annotations to be untrusted unless they come from trusted servers/)).toBeVisible();
+  // The specification's words came through a summarising fetch: until they are checked on the page, the lab's own words, unquoted.
+  expect(screen.queryByText(/MUST consider tool annotations/)).toBeNull();
+  expect(screen.getByText(/tells clients to treat annotations as untrusted unless the server is one they trust/)).toBeVisible();
   // Where each field goes: inputSchema becomes parameters; title, annotations and outputSchema are not sent by the tool loop.
   const fields = screen.getByRole("table", { name: "Where each field of a listed tool goes" });
   expect(within(within(fields).getByRole("rowheader", { name: "inputSchema" }).closest("tr")!).getByText("function.parameters, unchanged")).toBeVisible();
@@ -154,7 +159,7 @@ it("says so when the server lists no tools, and shows a refused listing as an er
   expect(await screen.findByText("This lab's records are served only while the lab's MCP server is switched on.")).toBeVisible();
 });
 
-it("starts a batch of both methods with the chosen settings, and says beforehand what it will send", async () => {
+it("starts with one run by one method, and a batch of both methods says beforehand how many runs and model calls at most", async () => {
   const sent: unknown[] = [];
   fakeFetch(routes({ [`POST ${base}/connect`]: { body: connection() },
     [`POST ${base}/runs`]: init => { sent.push(JSON.parse(String(init?.body))); return { status: 202, body: { group: "g", kind: "mcp", task_id: "best-run",
@@ -163,10 +168,16 @@ it("starts a batch of both methods with the chosen settings, and says beforehand
   await userEvent.click(await screen.findByRole("button", { name: "Connect to local Ollama" }));
   fireEvent.change(await screen.findByRole("combobox", { name: "Model" }), { target: { value: `qwen3:0.6b@${"d".repeat(64)}` } });
   fireEvent.change(screen.getByRole("combobox", { name: "MCP task" }), { target: { value: "best-run" } });
-  fireEvent.change(screen.getByRole("spinbutton", { name: "Repeats" }), { target: { value: "1" } });
-  expect(screen.getByRole("button", { name: "Both" })).toHaveAttribute("aria-pressed", "true");
+  // The cheapest thing to press is the default: one run by tool calls.
+  expect(screen.getByRole("button", { name: "Tool calls" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("spinbutton", { name: "Repeats" })).toHaveValue(1);
   const sends = screen.getByText(/^Pressing Run checks the model/);
-  expect(sends).toHaveTextContent("makes 2 runs");
+  expect(sends).toHaveTextContent("makes 1 run, one after another: at most 6 model calls in all");
+  await userEvent.click(screen.getByRole("button", { name: "Both" }));
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Repeats" }), { target: { value: "3" } });
+  expect(sends).toHaveTextContent("makes 6 runs (3 by each method), one after another: at most 36 model calls in all");
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Repeats" }), { target: { value: "1" } });
+  expect(sends).toHaveTextContent("makes 2 runs (1 by each method)");
   expect(sends).toHaveTextContent("up to 6 model calls to qwen3:0.6b");
   expect(screen.getByRole("button", { name: "Run this MCP task" })).toHaveAccessibleDescription(/Pressing Run checks the model/);
   await userEvent.click(screen.getByRole("button", { name: "Run this MCP task" }));
@@ -285,7 +296,9 @@ it("shows each way a program can end as it happened: no program, a limit, a tool
   expect(screen.getByLabelText("How program 1 ended").textContent).toBe(
     "line 1: the tool get_run failed: No run has that id, or it could not be read. Use list_runs to see the ids.");
   expect(screen.getByText("Ran, the MCP server reported an error")).toHaveClass("ag-verdict--warn");
-  expect(screen.getByText("The program got the tool’s failure, in the words above, and the model never saw this result.")).toBeVisible();
+  // The failure's words do reach the model, as how the program ended.
+  expect(screen.getByText(/The program got the tool’s failure, in the words above, and the program ended there\./)).toBeVisible();
+  expect(screen.getByLabelText("Sent to the model after program 1")).toHaveTextContent("the tool get_run failed: No run has that id");
   view.unmount();
   open(runs.code_stopped!);
   expect(await screen.findByText("Stopped: Stop was pressed")).toBeVisible();
@@ -295,12 +308,20 @@ it("shows each way a program can end as it happened: no program, a limit, a tool
 
 it("draws a crash, a call left running after Stop, and a program step left running in a failed run without a spinner", async () => {
   // Changed by the test: the scripted fake cannot crash the child or leave a call running.
-  const crashed = changed(runs.code_limit!, r => { const p = r.steps.find(s => s.kind === "program") as { state: string; message: string; limit: string | null };
-    p.state = "crashed"; p.limit = null; p.message = "the program's process ended without a reply"; });
+  const crashed = changed(runs.code_limit!, r => { const p = r.steps.find(s => s.kind === "program") as { state: string; message: string; limit: string | null; line: number | null };
+    p.state = "crashed"; p.limit = null; p.line = null;
+    p.message = "The program's process ended without saying how the program ended."; });
   const unfinished = changed(runs.code_stopped!, r => { (r.steps.find(s => s.kind === "program") as { unfinished_calls: number }).unfinished_calls = 1; });
+  // As service.py leaves a run whose handler raised mid-program: the step as pattern.py first wrote it, nothing after it,
+  // no answer, check or totals, and service._error's words.
   const failed = changed(runs.code_best!, r => {
-    r.state = "failed"; r.ended = null; r.check = null; r.error = { code: "internal", message: "The lab's code failed during this run.", hint: null };
-    (r.steps.find(s => s.kind === "program") as { state: string }).state = "running"; });
+    r.state = "failed"; r.ended = null; r.ended_detail = null; r.check = null; r.answer = null; delete r.totals;
+    r.error = { code: "agents_failed", message: "The agent run could not finish.", hint: "Try again." };
+    const at = r.steps.findIndex(s => s.kind === "program");
+    const p = r.steps[at] as unknown as Record<string, unknown>;
+    r.steps[at] = { kind: "program", call: p.call, round: p.round, state: "running", source: p.source, blocks: p.blocks, unclosed: p.unclosed } as never;
+    r.steps = r.steps.slice(0, at + 1).concat(r.steps.slice(at + 1).filter(s => s.kind === "tool"));
+    r.calls = r.calls.filter(c => c.n <= (p.call as number)); });
   fakeFetch(routes({ [`${base}/runs/${crashed.id}`]: { body: crashed }, [`${base}/runs/${unfinished.id}`]: { body: unfinished },
     [`${base}/runs/${failed.id}`]: { body: failed } }));
   let view = open(crashed);
@@ -311,7 +332,9 @@ it("draws a crash, a call left running after Stop, and a program step left runni
   view.unmount();
   open(failed);
   expect(await screen.findByText("Did not finish: the run failed while it ran")).toBeVisible();
-  expect(screen.getAllByText(/The lab's code failed during this run\./).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/The agent run could not finish\./).length).toBeGreaterThan(0);
+  expect(screen.getByText("Nothing: the run failed before the program ended.")).toBeVisible();
+  expect(screen.queryByText("Nothing yet.")).toBeNull();
   expect(screen.queryByText("Running")).toBeNull();
   expect(resultSection().querySelector(".state--loading")).toBeNull();
 });
@@ -329,11 +352,13 @@ it("shows the tool loop's host refusals, the server's error words and a refusal 
   expect(screen.getAllByText("Not checked").length).toBeGreaterThan(0);
   view.unmount();
   // Changed by the test: a run whose server listed no tools.
-  const none = changed(runs.lab_refused!, r => { r.ended = "mcp_unavailable"; r.ended_detail = "The MCP server listed no tools. Its reply did not hold a list of tools the host can read.";
-    r.steps = []; r.calls = []; });
+  // As mcp_tools.discover leaves it: exchange 1 kept, no server named, no tools, no step or model call (END_REASONS words).
+  const none = changed(runs.lab_refused!, r => { r.ended = "mcp_unavailable";
+    r.ended_detail = "The MCP server did not list its tools, so the model was not called. Its reply did not hold a list of tools the host can read.";
+    r.steps = []; r.calls = []; r.answer = null; r.mcp = { ...r.mcp!, server: null, tools: [], exchanges: r.mcp!.exchanges.slice(0, 1) }; });
   fakeFetch(routes({ [`${base}/runs/${none.id}`]: { body: none } }));
   open(none);
-  expect(await screen.findAllByText(/The MCP server listed no tools/)).not.toHaveLength(0);
+  expect(await screen.findAllByText(/The MCP server did not list its tools, so the model was not called/)).not.toHaveLength(0);
 });
 
 it("says when a result was capped, in both shapes the record holds", async () => {
@@ -341,7 +366,10 @@ it("says when a result was capped, in both shapes the record holds", async () =>
   const capped = changed(runs.loop_best!, r => {
     const tools = r.steps.filter(s => s.kind === "tool") as { capped?: unknown; verdict: string }[];
     tools[0]!.capped = { text_chars: 20000, sent_chars: 16000, limit: 16000 };
-    tools[1]!.capped = { reply_bytes: 70000, limit: 65536 }; tools[1]!.verdict = "bad_reply"; });
+    // As mcp_tools.run writes a reply over the cap: bad_reply, the host's words, no result.
+    const words = "The MCP server's reply could not be read. The reply was 70000 bytes, more than the 65536 the client reads.";
+    Object.assign(tools[1]!, { capped: { reply_bytes: 70000, limit: 65536 }, verdict: "bad_reply", error: words, result: undefined,
+      content: JSON.stringify({ ok: false, error: words }) }); });
   fakeFetch(routes({ [`${base}/runs/${capped.id}`]: { body: capped } }));
   open(capped);
   expect(await screen.findByText("The text was 20,000 characters; the host sent only the first 16,000, with a note saying the rest was not sent.")).toBeVisible();
@@ -349,13 +377,18 @@ it("says when a result was capped, in both shapes the record holds", async () =>
 });
 
 it("describes the sandbox only as the lab's code makes it, with its limits and the extraction rule as the server states it", async () => {
-  fakeFetch(routes());
+  // The operating system's limits are the route's (code_mode/host.py), not typed into the page: other numbers here show it.
+  const process = { cpu_seconds: 7, memory_bytes: 256 * 1024 * 1024 };
+  fakeFetch(routes({ [`${base}/mcp`]: { body: { ...mcpOverview, code_mode: { ...mcpOverview.code_mode, process } } } }));
   draw();
   const sandbox = (await screen.findByRole("heading", { name: "8. Where a program runs: the lab’s interpreter" })).closest("section")!;
   expect(within(sandbox).getByText(/The program runs in the lab’s own interpreter for a small part of Python, in a separate process with step, size, time and tool-call limits\./)).toBeVisible();
   expect(within(sandbox).getByText(/nothing at the operating-system level stops it reading files/)).toBeVisible();
   expect(within(sandbox).getByText(/It is not Python itself, not an isolate and not a container/)).toBeVisible();
-  expect(within(sandbox).getByText(/macOS enforces no memory limit/)).toBeVisible();
+  expect(within(sandbox).getByText(/macOS enforces no memory limit/)).toHaveTextContent(/held\s+to 256 MiB.*about 7 seconds of CPU time/);
+  // Cloudflare's words came through a summarising fetch: not quoted until checked on the page (mcpSources.ts, verified: false).
+  expect(within(sandbox).queryByText(/Convert the MCP tools into a TypeScript API/)).toBeNull();
+  expect(within(sandbox).getByText(/the page has not yet been checked word for word/)).toBeVisible();
   fireEvent.click(within(sandbox).getByText("Which part of a reply is the program (the extraction rule)"));
   expect(within(sandbox).getByText(mcpOverview.code_mode.extraction)).toBeVisible();
   const limits = within(sandbox).getByRole("table", { name: /^The interpreter’s limits/ });

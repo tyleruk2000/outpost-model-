@@ -58,7 +58,7 @@ export function McpDiagram() {
           <tr><th scope="row">4. The host acts</th><td>Checks each request (a tool this server listed, arguments that fit its schema), then sends <code>tools/call</code>.</td>
             <td>Runs the program in the lab’s interpreter in a separate process. Each tool call the program makes gets the same checks and the same <code>tools/call</code>.</td></tr>
           <tr><th scope="row">5. What goes back to the model</th><td>Each tool result’s text, in the next request.</td>
-            <td>Only what the program printed, or why it stopped. The tool results go to the program, not to the model.</td></tr>
+            <td>Only what the program printed, or why it stopped. The tool results go to the program; the model sees them only as far as the program prints them.</td></tr>
           <tr><th scope="row">6. Until</th><td colSpan={2}>A reply with no tool request (tool calls) or no program after one was tried (code mode) is the answer; the call budget ends it otherwise. Code checks the answer.</td></tr>
         </tbody>
       </table>
