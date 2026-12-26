@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict
 from modellab.errors import LabError
 
 from . import mcp_runs, store, tools
+from .code_mode import host as code_mode_host
 from .code_mode import pattern as code_mode
 from .code_mode.interpreter import SUBSET, Limits
 from .mcp_client import MAX_REPLY_BYTES, call_log, switch_on
@@ -36,7 +37,11 @@ def overview(request: Request):
         "tasks": [{**t, "rule": mcp_runs.describe(t)} for t in mcp_runs.tasks()],
         "methods": mcp_runs.METHODS, "system": mcp_runs.SYSTEM, "verdicts": tools.VERDICTS,
         "code_mode": {"rules": code_mode.RULES, "subset": SUBSET, "extraction": code_mode.EXTRACTION,
-                      "limits": Limits().to_dict()},
+                      "limits": Limits().to_dict(),
+                      # The operating system's limits on the program's process (`code_mode/child.py`):
+                      # CPU everywhere it can be set; memory only on Linux (macOS does not enforce it).
+                      "process": {"cpu_seconds": code_mode_host.CPU_SECONDS,
+                                  "memory_bytes": code_mode_host.MEMORY_BYTES}},
         "limits": {"repeats": MAX_REPEATS, "budget": MAX_BUDGET, "max_reply_bytes": MAX_REPLY_BYTES,
                    "max_result_chars": MAX_RESULT_CHARS},
         "sources": {"practice": True, "lab": switch_on(request.app.state.data_dir)},

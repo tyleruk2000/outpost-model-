@@ -153,6 +153,10 @@
     "values_made": 4000000,
     "output_chars": 4000,
     "wall_seconds": 10.0
+   },
+   "process": {
+    "cpu_seconds": 5,
+    "memory_bytes": 536870912
    }
   },
   "limits": {
@@ -1054,6 +1058,10 @@
     "values_made": 4000000,
     "output_chars": 4000,
     "wall_seconds": 10.0
+   },
+   "process": {
+    "cpu_seconds": 5,
+    "memory_bytes": 536870912
    }
   },
   "limits": {
