@@ -1258,3 +1258,54 @@ the first build there with the fleet identity fix.
 minutes); web 3,512 passed, typecheck and build clean; end to end 211 passed, 10
 skipped; saved-file limits spec 1 passed; examples 629 passed, 9 skipped; all eight
 locks unchanged. No failure.
+
+**GitHub and the lab, 26 December, second push.** Run 51898202293 on 51ab565b: all
+three jobs green (server job 19 minutes). The lab on 8321 was idle and moved to
+`0.1.0+51ab565b3e07`.
+
+**The last refactoring merges, 26 December; each reviewed by a second agent.**
+- *lab-hhq.13* (d8948773): `app/breakpoints.css` names three widths (`--small` 40rem,
+  `--phone` 48rem, `--narrow` 60rem) as custom media, compiled by Vite's Lightning CSS
+  transformer (already a dependency); 46 queries use them and 33 local widths are frozen
+  in `breakpoints.test.ts`. Built CSS matched rule for rule; dark mode and the 768 px
+  boundary compared identical in Chromium; Safari and Firefox were not run. Ten feature
+  tables now use `.data-table`: **a visible change** (padding 4px 12px, a border, row
+  hover, lighter one-line headers, medium row headings; at 390 px the Thinking counts
+  table is 833 px tall, was 686, and Thinking's saved runs and one Agents table scroll
+  inside their box). The review fixed a byte-table heading cut off at 390 px and
+  selected rows losing their look under hover. Before-and-after pictures for the owner:
+  `~/.modellab-owner-lab/table-pictures-2026-12-26/`. Not done, and ticketed: shared
+  selected states, the confirmation blocks, four unclassed tables.
+- *lab-hhq.15 and the web half of lab-hhq.24* (1394c1f8, 00786585): run, dataset,
+  tokeniser and train queries, the access session, guide links, the glossary linker, the
+  resources catalogue and `ArchiveNotice` moved into `api/`, `content/` and
+  `components/`; no shared layer's product code imports a feature (was 9 files);
+  feature-to-feature imports 446 to 229; 26 narrow feature indexes;
+  `importBoundaries.test.ts` lists 126 cases by importing area and imported file (a new
+  file in a listed area is not caught; ticketed). `api/types.ts` is `api/types/*.ts`
+  behind an index, text identical. All 393 query keys and invalidations unchanged; every
+  module in the chunk it was in; Explore and the microscope fetch one more 37-byte
+  file. The six long components were left: each keeps one body of state.
+- **Refactoring is finished:** every lab-hhq ticket is closed except lab-hhq.5, skipped
+  by the owner's decision of 22 December.
+
+**Gates on the Mac, 26 December, at 00786585.** Server 8,593 passed, 45 skipped; web
+3,521 passed, typecheck and build clean; end to end 211 passed, 10 skipped; saved-file
+limits spec 1 passed; examples 629 passed, 9 skipped; all eight locks unchanged.
+
+**Waiting for the owner, 26 December.**
+- Look at the table pictures: keep the restyle, add a compact density for the small
+  teaching tables, or revert 85d6fe9f with its two fixes.
+- Remake own-Qwen practice labs (revisions moved on 25 December); chat comparisons
+  saved before 25 December no longer read and the device check must be run again; a
+  GPT-2 activation must name c1575a7d….
+- The five design drafts of 25 December await decisions; nothing is built.
+- Smaller questions: wording for a Hub lesson whose exit was confirmed but whose slot
+  release was refused; whether a lone surrogate in a model's reply should read as
+  U+FFFD (as built) or be refused; an overall time limit for Outpost chat replay and
+  the agents client; the stricter five-minute load gate as standard for acceptance;
+  whether to split `datasets/builds.py` (recommended: leave).
+- Unreviewed by a second agent: lab-hhq.23 and lab-hhq.17 (a2a3650f), the focus keeper
+  in `web/src/test/setup.ts` (632ecc1b), the two stale doc lines (e40d24a3), 352fd86e,
+  the 20 s limit on the walkthrough test, the five design drafts, and the wording
+  correction in 00786585.
