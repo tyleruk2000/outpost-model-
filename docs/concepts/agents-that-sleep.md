@@ -265,8 +265,9 @@ None of these is in the lab, and none was measured here:
 
 **Agents lab → An agent that sleeps**:
 
-1. With no agent made yet, read **Recorded on the Mac**: the runs above, from
-   `actorEvidence.json`, with each figure labelled.
+1. Read **Recorded on the owner's Mac**: the runs above, from `actorEvidence.json`, with
+   each figure labelled. It is its own section and stays on the tab after you make an
+   agent; the agents named in it are the recorded ones, not yours.
 2. **Connect to local Ollama**, choose `qwen3:1.7b` (or another installed model), keep the
    name `greenhouse-keeper` and press **Create**. Nothing is sent.
 3. Send the worked example's message with **Send and wake** and watch the state folder,

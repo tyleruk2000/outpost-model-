@@ -87,7 +87,7 @@ test("make an agent, leave a message, wake it, deliver its timer into a real cra
   await expect(page.getByRole("img", { name: /the agent is a folder of files and no process/ })).toBeAttached();
   await expect(page.getByText("No agents yet: make one").first()).toBeVisible();
   // With no agent yet, the real runs recorded on the Mac (actorEvidence.json), at both widths and in both themes.
-  await expect(page.getByRole("heading", { name: "Recorded on the Mac" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recorded on the owner’s Mac" })).toBeVisible();
   await expect(page.getByText("qwen3:1.7b: the worked example’s code check did not pass (run when the example ended)")).toBeVisible();
   await expect(page.getByRole("table", { name: /The Ollama runner’s processor time/ })).toBeVisible();
   expect(state.sent).toEqual([]);
@@ -107,6 +107,15 @@ test("make an agent, leave a message, wake it, deliver its timer into a real cra
   await expect(page.getByText(/with wake false: message 000001 was written to the mailbox\. Nothing was sent to Ollama\./)).toBeVisible();
   await expect(page.getByLabel("The wake")).toBeFocused();
   expect(state.real).toEqual([`POST ${actors}`, `POST ${actors}/greenhouse-keeper/messages`]);
+  // The recorded runs stay, in their own section, once the person has an agent; the link beside the list reaches them by keyboard.
+  const recorded = page.getByRole("region", { name: "Recorded on the owner’s Mac" });
+  await expect(recorded.getByText("qwen3:1.7b: the worked example’s code check did not pass (run when the example ended)")).toBeVisible();
+  await expect(recorded.getByText(/not agents in this lab, even where a name is the same/)).toBeVisible();
+  const toRecorded = page.getByRole("region", { name: "3. Make an agent that sleeps" }).getByRole("link", { name: "Recorded on the owner’s Mac" });
+  await toRecorded.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#ag-actor-recorded$/);
+  await expect(recorded.getByRole("heading", { name: "Recorded on the owner’s Mac" })).toBeInViewport();
   await fits(page);
 
   // From here the server's states for the scripted fake are served: no wake reaches the real server.
