@@ -202,6 +202,71 @@ def test_the_round_trip_fails_when_the_exported_numbers_are_not_the_lab_s():
     assert {(layer["layer"], layer["module"]) for layer in trip["failing"]} == {(0, "v_proj"), (1, "v_proj")}
 
 
+def _exported(lab):
+    return {name: ("F16", shape, peft_format.float32_to_float16(data)) for name, (_, shape, data) in lab.items()}
+
+
+def _transposed(entry):
+    dtype, shape, data = entry
+    matrix = torch.frombuffer(bytearray(data), dtype=torch.float16).reshape(shape)
+    return dtype, shape[::-1], matrix.T.contiguous().numpy().tobytes()
+
+
+def _scrambled(entry):
+    """The numbers transposed but the recorded shape kept, as a writer that forgot to transpose back."""
+    dtype, shape, data = _transposed(entry)
+    return dtype, shape[::-1], data
+
+
+STEM = "base_model.model.model.layers.0.self_attn.q_proj"
+
+
+@pytest.mark.parametrize("fault", ["swap_a_and_b", "transposed_a", "transposed_b", "scrambled_a", "missing_b"])
+def test_the_round_trip_fails_rather_than_breaks_for_a_wrongly_written_layer(fault):
+    """Each fault a writer could make on one layer, on a square layer (q_proj: inputs equal
+    outputs) where shapes alone could hide a swap. The round trip must say it does not hold,
+    for that layer, and not raise."""
+    lab = {peft_format.exported_name(name): value for name, value in lab_tensors().items()}
+    wrong = _exported(lab)
+    a, b = f"{STEM}.lora_A.weight", f"{STEM}.lora_B.weight"
+    if fault == "swap_a_and_b":
+        wrong[a], wrong[b] = wrong[b], wrong[a]
+    elif fault == "transposed_a":
+        wrong[a] = _transposed(wrong[a])
+    elif fault == "transposed_b":
+        wrong[b] = _transposed(wrong[b])
+    elif fault == "scrambled_a":
+        wrong[a] = _scrambled(wrong[a])
+    else:
+        del wrong[b]
+    trip = roundtrip.compare(lab, wrong, scale=2.0)
+    assert trip["holds"] is False
+    assert {(layer["layer"], layer["module"]) for layer in trip["failing"]} == {(0, "q_proj")}
+    json.dumps(trip, allow_nan=False)
+
+
+def test_the_round_trip_fails_when_the_exported_scale_is_not_the_lab_s():
+    """The exported side is applied with alpha / r as the written config says, the lab's side
+    with the lab's own recipe, so a config that misstates alpha or r fails."""
+    lab = {peft_format.exported_name(name): value for name, value in lab_tensors().items()}
+    assert roundtrip.compare(lab, _exported(lab), scale=2.0, exported_scale=2.0)["holds"] is True
+    assert roundtrip.compare(lab, _exported(lab), scale=2.0, exported_scale=4.0)["holds"] is False
+    # alpha and r written the wrong way round (8 / 16 for 16 / 8). A scale wrong by a share
+    # near float16's own rounding (2^-11) is within the bound and is not caught.
+    assert roundtrip.compare(lab, _exported(lab), scale=2.0, exported_scale=0.5)["holds"] is False
+
+
+def test_an_export_whose_config_misstates_alpha_is_refused(tmp_path, monkeypatch):
+    """The config is written as planned (so the read-back check of the config passes), but the
+    plan itself states a different alpha from the lab's: only the round trip can catch that."""
+    real = peft_format.adapter_config
+    monkeypatch.setattr(peft_format, "adapter_config", lambda **fields: {**real(**fields), "lora_alpha": fields["rank"]})
+    with pytest.raises(export.ExportRefused) as refused:
+        export.export(tmp_path, adapter(), RULES, now=NOW)
+    assert {check["id"] for check in refused.value.checks if check["outcome"] == "fail"} == {"round_trip"}
+    assert list(exports_folder(tmp_path).iterdir()) == []
+
+
 @pytest.mark.parametrize("change, failing", [
     (dict(base="Qwen3-0.6B", base_repository="Qwen/Qwen3-0.6B"), {"base", "model_type"}),
     (dict(rank=33, tensors=lab_tensors(rank=33)), {"rank"}),

@@ -274,11 +274,15 @@ def _after(root: Folder, staging: str, planned_files: dict, config: dict, conver
                          else "could not be read", "pass" if config_ok else "fail",
                          "As planned: an allowed model_type, a rank within the limit, an accepted base",
                          ["lora_model_type", "lora_rank"]))
-    if same:
+    readable_scale = isinstance(written_config, dict) and type(written_config.get("r")) is int \
+        and written_config["r"] > 0 and type(written_config.get("lora_alpha")) in (int, float)
+    if same and readable_scale:
         lab = {peft_format.exported_name(name): value for name, value in adapter.tensors.items()}
-        trip = roundtrip.compare(lab, tensors, scale=adapter.alpha / adapter.rank)
+        # The lab's side from the lab's own recipe; the exported side as the written config states it.
+        trip = roundtrip.compare(lab, tensors, scale=adapter.alpha / adapter.rank,
+                                 exported_scale=written_config["lora_alpha"] / written_config["r"])
     else:
-        trip = dict(holds=False, not_run="The file read back is not what was planned, so the round trip was not run.")
+        trip = dict(holds=False, not_run="The files read back are not what was planned, so the round trip was not run.")
     checks.append(_check("round_trip", "Round trip", f"largest difference {trip.get('largest_difference', 0):.3g}, "
                          f"tolerance up to {trip.get('largest_bound', 0):.3g}" if same else "not run",
                          "pass" if trip["holds"] else "fail",
