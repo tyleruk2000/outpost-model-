@@ -38,9 +38,10 @@ def is_v1_evidence(record) -> bool:
             and all(split_record(split) for split in record["splits"].values()))
 
 
-def token_id_sha256(chunks) -> str:
-    """SHA-256 over ordered unsigned little-endian 32-bit IDs, regardless of shard layout."""
-    return _id_digest(chunks)
+def token_id_sha256(chunks, *, split_name=None, vocab_size=None) -> str:
+    """SHA-256 over ordered unsigned little-endian 32-bit IDs, regardless of shard layout.
+    With `split_name` and `vocab_size`, an ID outside the vocabulary is refused for that split."""
+    return _id_digest(chunks, split_name=split_name, vocab_size=vocab_size)
 
 
 def _id_digest(chunks, *, split_name=None, vocab_size=None) -> str:

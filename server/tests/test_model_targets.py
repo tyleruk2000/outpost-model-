@@ -599,7 +599,7 @@ def test_expanded_column_bound_does_not_rely_on_the_group_total(monkeypatch):
     from modellab.errors import LabError
     from modellab.inspect import model_target_text
 
-    names = records._schema().names
+    names = records.record_schema().names
     metadata = SimpleNamespace(num_rows=1, num_columns=len(names), num_row_groups=1)
     group = SimpleNamespace(num_rows=1, num_columns=len(names), total_byte_size=8)
     group.column = lambda index: SimpleNamespace(total_uncompressed_size=32 if names[index] == "text" else 8)

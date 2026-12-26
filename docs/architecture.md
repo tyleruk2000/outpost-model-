@@ -407,7 +407,7 @@ knowledge-base snapshot with the knowledge-base lab's own `rank_bm25`, word by w
 (`rank_dense`, holding the one encoder-inspection slot) beside BM25; both refuse a private
 snapshot or encoder unless `confirm_private` is a real `true`, and save nothing.
 `POST /api/courses/agent-loop` reads a saved browser-agent run step by step and rebuilds the
-messages the agent loop sends after each action with `browser_runs._messages_to_send`,
+messages the agent loop sends after each action with `browser_runs.messages_to_send`,
 measuring them with every page and with only the latest page; it reads the record only.
 `POST /api/courses/agent-try` sends at most 12 actions through `agents.browser.Browser.act`
 on a fresh copy of the shop that lives only in the request, stops at Confirm order (never
@@ -688,7 +688,7 @@ above). An own example set (`qwen-example-set`: `qwen-examples/examples_<32 hex>
 refused while an own-examples preparation, training run or comparison names its
 `examples_revision` (an unreadable record counts), and while a read of that set is open
 (`qwen_data.reading`; a read of another set does not count); reads open the files under
-`qwen_data._LOCK`, which the deletion holds, so a read that starts during a removal waits
+`qwen_data.DATA_LOCK`, which the deletion holds, so a read that starts during a removal waits
 and then finds the set gone.
 
 Runs, their snapshots and recorder captures moved onto the helper on 18 December 2026
@@ -782,6 +782,19 @@ it starts nothing and does not import the app.
   must not change. `file_sha256` hashes a file. Code under a source lock keeps its own
   copy until it is accepted again; a few older records hash JSON with the default spacing
   (a dataset's fingerprint, retention records) and keep it for the same reason.
+- **One place that knows where the lab's folders are.** The server runs from a folder
+  holding `server/modellab/` beside `runtime/`, `examples/` and `web/`: a checkout, a copy
+  unpacked with `git archive`, or `/app` in the container. `modellab/paths.py` works out
+  `PACKAGE`, `SERVER` and `REPOSITORY` once, from its own resolved file, and every module
+  that reads those folders starts from them (`tests/test_repository_paths.py` pins what each
+  resolves to, in a checkout and in a copy placed elsewhere). Source-locked modules keep
+  their own computation of the same folder, and the scripts in `scripts/` find `server/`
+  themselves to make the package importable.
+- **Public names between modules.** A module uses another module's names only if they have
+  no leading underscore; `tests/test_private_imports.py` lists the exceptions left (in
+  source-locked files, in the retention modules due to be renamed, `hardware._disk_free`, which
+  the locked training worker calls by that name, and helpers shared by
+  modules of one package) and fails on a new one.
 - **One run at a time, and a queue.** Training uses all of a laptop's CPU or GPU; two
   runs would each go at half speed and make timings meaningless. A run started (or
   carried on) while another trains waits as `queued`, and the next queued run starts

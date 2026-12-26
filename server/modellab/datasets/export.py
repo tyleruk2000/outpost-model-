@@ -182,20 +182,20 @@ def _write_split(root, info, folder, short, fallback):
                     raise _damaged()
                 if writer is None:
                     path = directory / f".{name}-{len(shards):05d}"
-                    writer = pq.ParquetWriter(path, records._schema(), compression="zstd")
+                    writer = pq.ParquetWriter(path, records.record_schema(), compression="zstd")
                     shards.append(path)
                 pending.append(row)
                 held += len(text)
                 rows += 1
                 if held >= records.ROW_GROUP_CHARS or len(pending) >= 2048:
-                    writer.write_table(pa.Table.from_pylist(pending, schema=records._schema()))
+                    writer.write_table(pa.Table.from_pylist(pending, schema=records.record_schema()))
                     shard_bytes += held
                     pending, held = [], 0
                     if shard_bytes >= SHARD_BYTES:
                         writer.close()
                         writer, shard_bytes = None, 0
             if pending:
-                writer.write_table(pa.Table.from_pylist(pending, schema=records._schema()))
+                writer.write_table(pa.Table.from_pylist(pending, schema=records.record_schema()))
     finally:
         if writer is not None:
             writer.close()

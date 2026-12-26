@@ -124,7 +124,7 @@ def largest_gradient(model: nn.Module) -> tuple[str, list[int]]:
     return best[1], best[2]
 
 
-def _check_weight(model: GPT, weight: WeightChoice) -> None:
+def check_weight(model: GPT, weight: WeightChoice) -> None:
     """Raise `bad_weight` unless `weight` is "largest" or names one of the weights of
     `model` (which may be a shapes-only model on the "meta" device)."""
     if weight == "largest":
@@ -146,7 +146,7 @@ def _check_weight(model: GPT, weight: WeightChoice) -> None:
         )
 
 
-def _ability(run: RunInfo) -> None:
+def require_one_step(run: RunInfo) -> None:
     """Raise `ability_unavailable` unless the run's kind offers this view (only the
     hand-written GPT does: the step follows its own training loop)."""
     kind = registry.get(run.kind)
@@ -540,7 +540,7 @@ def one_step(
     store = RunStore(data_dir)
     store.require_local(run_id)
     run = store.get(run_id, measure=False)
-    _ability(run)
+    require_one_step(run)
     if step is not None:
         require_full_checkpoint(run, step)  # a snapshot has no optimiser state to step with
     inputs = _inputs(data_dir, run)
@@ -549,7 +549,7 @@ def one_step(
     # The model's shapes alone (no numbers, no random draws), to check the request first.
     with torch.device("meta"):
         shapes = GPT(model_config(config, inputs.tokeniser.vocab_size))
-    _check_weight(shapes, weight)
+    check_weight(shapes, weight)
 
     key = (str(data_dir), run_id, step, seed)
     with _step_lock:

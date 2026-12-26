@@ -308,7 +308,7 @@ def _kill_creating_stage_marker(data):
         with path.open(name, "xb"):
             os._exit(78)
 
-    storage._create_marker = interrupt
+    storage.create_marker = interrupt
     transfer(data, "archive")
 
 

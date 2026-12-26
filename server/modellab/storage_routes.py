@@ -25,7 +25,7 @@ _ITEM_ID = re.compile(r"[0-9a-f]{12}")
 _METADATA = {"run": "config.json", "dataset": "info.json", "tokeniser": "info.json", "upload": UPLOAD_INFO}
 
 
-def _item_folder(data_dir: Path, kind: str, item_id: str) -> Path:
+def item_folder(data_dir: Path, kind: str, item_id: str) -> Path:
     """Only a lab id under its own local folder, with its own plain metadata file."""
     root = data_dir / (kind + "s")
     directory = root / item_id
@@ -77,7 +77,7 @@ def saved_steps_privacy(kind: str, config: dict) -> dict:
 
 
 def _storage_item(state, kind: str, item_id: str) -> dict:
-    directory = _item_folder(state.data_dir, kind, item_id)
+    directory = item_folder(state.data_dir, kind, item_id)
     if kind == "run":
         try:
             run = state.worker.store.get(item_id)

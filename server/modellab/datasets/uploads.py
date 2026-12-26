@@ -22,7 +22,7 @@ from modellab.errors import LabError
 
 UPLOAD_KEEP = timedelta(hours=24)
 UPLOAD_INFO = ".upload.json"  # an upload's description, beside the file
-_ID_PATTERN = re.compile(r"[0-9a-f]{12}")
+UPLOAD_ID = re.compile(r"[0-9a-f]{12}")
 
 
 # ---------------------------------------------------------------- uploads
@@ -187,7 +187,7 @@ async def receive_upload(
 def _upload_dir(data_dir: Path, upload_id: str) -> Path:
     """The folder of an existing upload; ids that are not ours never reach the filesystem."""
     path = _uploads_dir(data_dir) / upload_id
-    if not _ID_PATTERN.fullmatch(upload_id) or not (path / UPLOAD_INFO).is_file():
+    if not UPLOAD_ID.fullmatch(upload_id) or not (path / UPLOAD_INFO).is_file():
         raise LabError(
             "upload_not_found",
             f"There is no upload with the id {upload_id!r}.",
@@ -232,9 +232,9 @@ def clear_stale_uploads(data_dir: Path, now: datetime | None = None) -> list[str
     for path in uploads.iterdir():
         if not path.is_dir() or path.is_symlink():
             continue
-        if path.name.startswith(".staging-") and _ID_PATTERN.fullmatch(path.name.removeprefix(".staging-")):
+        if path.name.startswith(".staging-") and UPLOAD_ID.fullmatch(path.name.removeprefix(".staging-")):
             stale = True
-        elif _ID_PATTERN.fullmatch(path.name):
+        elif UPLOAD_ID.fullmatch(path.name):
             try:
                 info = json.loads((path / UPLOAD_INFO).read_text(encoding="utf-8"))
                 stale = now - datetime.fromisoformat(info["last_used_at"]) > UPLOAD_KEEP

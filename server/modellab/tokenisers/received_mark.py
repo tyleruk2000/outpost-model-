@@ -28,7 +28,7 @@ import json
 import re
 from pathlib import Path
 
-from modellab.datasets.received_mark import _UNREADABLE, _read
+from modellab.datasets.received_mark import UNREADABLE, read_bounded
 from modellab.downloads.safefs import Folder
 
 MARK_FILE = "received.json"
@@ -57,7 +57,7 @@ def encoded(mark: dict) -> bytes:
 
 
 def _stored(data_dir: Path, tokeniser_id: str):
-    """The bytes of `received.json` as `_read` gives them (None if there is none)."""
+    """The bytes of `received.json` as `read_bounded` gives them (None if there is none)."""
     from modellab import retention_runtime
 
     if _ID.fullmatch(tokeniser_id) is None:
@@ -69,7 +69,7 @@ def _stored(data_dir: Path, tokeniser_id: str):
         else:
             opened = Folder.registered(folder)
         with opened as held:
-            return _read(held, MARK_FILE, MARK_LIMIT)
+            return read_bounded(held, MARK_FILE, MARK_LIMIT)
     except FileNotFoundError:
         return None
     except OSError:
@@ -78,7 +78,7 @@ def _stored(data_dir: Path, tokeniser_id: str):
             # deletion refuse it as not ours), and a received tokeniser's folder is one
             # this lab has just made and renamed into place: no control lab sent it.
             return None
-        return _UNREADABLE
+        return UNREADABLE
 
 
 def state(data_dir: Path, tokeniser_id: str) -> tuple[bool, dict | None]:
@@ -91,7 +91,7 @@ def state(data_dir: Path, tokeniser_id: str) -> tuple[bool, dict | None]:
     raw = _stored(data_dir, tokeniser_id)
     if raw is None:
         return False, None
-    if raw is _UNREADABLE:
+    if raw is UNREADABLE:
         return True, None
     try:
         mark = json.loads(raw)

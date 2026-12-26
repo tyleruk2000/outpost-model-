@@ -252,7 +252,8 @@ def _read_errors():
                        "Choose a healthy model, or delete the damaged record and fit again.", 409) from exc
 
 
-def _filename(model_id):
+def model_filename(model_id):
+    """The file name of a saved n-gram model; `ngram_not_found` for an id that is not one."""
     if not isinstance(model_id, str) or not MODEL_ID.fullmatch(model_id):
         raise LabError("ngram_not_found", "Invalid saved model ID.", "Choose a model from the list.", 404)
     return model_id + ".json"
@@ -265,7 +266,7 @@ def collection(data_dir, create=False):
 
 
 def read_model(data_dir, model_id, *, check_stop=lambda: None):
-    name = _filename(model_id)
+    name = model_filename(model_id)
     with _read_errors(), collection(data_dir) as folder, folder.open(name, "rb") as file:
         return _decode(file, os.fstat(file.fileno()).st_size, model_id, check_stop=check_stop)
 
@@ -298,7 +299,7 @@ def save_artifact(path: Path, baseline: SavedBaseline) -> None:
 
 
 def export(data_dir, model_id):
-    name = _filename(model_id)
+    name = model_filename(model_id)
     with _read_errors(), collection(data_dir) as folder, folder.open(name, "rb") as file:
         size = os.fstat(file.fileno()).st_size
         _check(0 < size <= limits.MAX_ARTIFACT_BYTES, "Invalid count file size.")
@@ -320,7 +321,7 @@ def _metadata(folder, name, model_id, cache):
 
 
 def metadata(data_dir, model_id, cache):
-    name = _filename(model_id)
+    name = model_filename(model_id)
     with _read_errors(), collection(data_dir) as folder:
         return _metadata(folder, name, model_id, cache)
 
@@ -346,7 +347,7 @@ def list_models(data_dir, cache):
 
 
 def delete(data_dir, model_id):
-    name = _filename(model_id)
+    name = model_filename(model_id)
     with _read_errors(), collection(data_dir) as folder:
         if folder.lstat(name) is None:
             raise FileNotFoundError(name)

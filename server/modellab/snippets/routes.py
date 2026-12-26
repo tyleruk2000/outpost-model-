@@ -335,7 +335,7 @@ def _timeline_steps(run: RunInfo, steps: list[int] | None) -> list[int]:
 def _fill_one_step(data_dir: Path, run: RunInfo, body: SnippetRequest, common: dict) -> Filled:
     """One step from a full checkpoint or fresh weights, on the run's batches or a seed's."""
     RunStore(data_dir).require_local(run.id)
-    stepping._ability(run)
+    stepping.require_one_step(run)
     checkpoint = trainer_checkpoint(run, body.step)
     config = run.config
     tokeniser = load_tokeniser(data_dir, config["tokeniser_id"])
@@ -345,7 +345,7 @@ def _fill_one_step(data_dir: Path, run: RunInfo, body: SnippetRequest, common: d
         weight = body.weight.model_dump()
         # The model's shapes alone, to check the weight is one of its own.
         with torch.device("meta"):
-            stepping._check_weight(GPT(gpt_config), weight)
+            stepping.check_weight(GPT(gpt_config), weight)
     return Filled(
         **common,
         step=0 if checkpoint is None else checkpoint,

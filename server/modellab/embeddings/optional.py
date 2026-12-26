@@ -13,14 +13,14 @@ from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore, Condition, Event, Lock
 from time import monotonic, sleep
 
-from modellab import retention_host
+from modellab import paths, retention_host
 from modellab.child_exchange import THREAD_LIMITS
 from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
 from modellab.knowledge.minilm_protocol import LICENCE, PACKAGE_VERSIONS, REPOSITORY, REVISION, TOTAL_ASSET_BYTES
 from modellab.minilm_session_protocol import MAX_FRAME, FrameError, check_reply, decode_frame, encode_frame, make_request
 
-_EXAMPLE = Path(__file__).resolve().parents[3] / "examples" / "embeddings" / "minilm"
+_EXAMPLE = paths.REPOSITORY / "examples" / "embeddings" / "minilm"
 _WORKER = _EXAMPLE / "session.py"
 _BASE = f"all-minilm-l6-v2-{REVISION}"
 _WEIGHTS_SHA256 = "53aa51172d142c89d9012cce15ae4d6cc0ca6895895114379cacb4fab128d9db"

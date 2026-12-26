@@ -14,9 +14,10 @@ from modellab import storage
 from modellab.downloads.safefs import Folder
 from modellab.embeddings.optional import MiniLMExportSession
 from modellab.errors import LabError
+from modellab.paths import REPOSITORY
 
 router = APIRouter(prefix="/api/embeddings/development")
-_ROOT = Path(__file__).resolve().parents[3]
+_ROOT = REPOSITORY
 _EXAMPLE = _ROOT / "examples" / "embeddings" / "evaluate.py"
 _PROFILE = _ROOT / "runtime" / "embeddings" / "offline.sb"
 _FILE = "development-report.json"

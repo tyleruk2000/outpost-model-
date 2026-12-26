@@ -19,7 +19,7 @@ from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
 from modellab.path_policy import check_allowed, configure_policy, confined_path
 from modellab.settings import read_settings, sync_registry_directory, update_settings
-from modellab.storage import _create_marker, _marker, transfer_lock
+from modellab.storage import create_marker, read_marker, transfer_lock
 
 router = APIRouter()
 BENCHMARK_BYTES = 256_000_000
@@ -142,7 +142,7 @@ def _provision(data_dir, parent, entry):
         stage = ".modellab-setup-" + entry["stage"]
         if parent.lstat(stage) is not None:
             with parent.folder(stage) as existing:
-                marked = _marker(existing, _MARKER) == owner
+                marked = read_marker(existing, _MARKER) == owner
             if not marked:
                 # A crash before the marker leaves no proof the directory is ours.
                 # Leave its contents alone and record a fresh stage.
@@ -151,13 +151,13 @@ def _provision(data_dir, parent, entry):
         if parent.lstat(stage) is None:
             parent.mkdir(stage)
             with parent.folder(stage) as fresh:
-                _create_marker(fresh, _MARKER, owner)
+                create_marker(fresh, _MARKER, owner)
         with parent.folder(stage) as ready:
-            if _marker(ready, _MARKER) != owner:
+            if read_marker(ready, _MARKER) != owner:
                 raise _offline(entry)
             parent.rename_exclusive(stage, parent, final)
     with parent.folder(final) as published:
-        if _marker(published, _MARKER) != owner:
+        if read_marker(published, _MARKER) != owner:
             raise _offline(entry)
     parent.fsync(strict=True)
     remember(provisioned=True)
@@ -194,7 +194,7 @@ def owned_folder(data_dir, location_id, collection, *parts, create=False, regist
                 directory = stack.enter_context(parent.folder(name))
             except OSError as exc:
                 raise _offline(entry) from exc
-            if _marker(directory, _MARKER) != entry.get("owner", location_id):
+            if read_marker(directory, _MARKER) != entry.get("owner", location_id):
                 raise _offline(entry)
             try:
                 for part in (collection, *parts):
@@ -487,7 +487,7 @@ def _owned_preview(data, lid):
             raise LabError("location_not_ours", f"{name} on {entry['name']} is not a folder the lab made (it is a link or a file).",
                            "The lab removes only a folder it made and marked. Check the folder yourself.", 409) from None
         with owned_folder as owned:
-            if not entry.get("owner") or _marker(owned, _MARKER) != entry["owner"]:
+            if not entry.get("owner") or read_marker(owned, _MARKER) != entry["owner"]:
                 raise LabError("location_not_ours", f"The folder {name} on {entry['name']} does not carry this lab's mark.",
                                "The lab removes only a folder it made and marked. Check the folder yourself.", 409)
             for item in sorted(owned.names()):

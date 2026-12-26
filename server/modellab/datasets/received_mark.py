@@ -43,7 +43,7 @@ KEYS = ("controller", "controller_name", "at", "train", "validation")
 _ID = re.compile(r"[0-9a-f]{12}")
 _IDENTITY = re.compile(r"[0-9a-f]{32}")
 _HASH = re.compile(r"[0-9a-f]{64}")
-_UNREADABLE = object()
+UNREADABLE = object()
 
 
 def valid(mark: object) -> bool:
@@ -64,8 +64,8 @@ def write_mark(directory: Path, mark: dict) -> None:
                      strict=True)
 
 
-def _read(folder, name: str, limit: int):
-    """The file `name`'s bytes, None if there is none, `_UNREADABLE` if it is too large
+def read_bounded(folder, name: str, limit: int):
+    """The file `name`'s bytes, None if there is none, `UNREADABLE` if it is too large
     or not a plain file."""
     from modellab import retention_runtime
 
@@ -75,17 +75,17 @@ def _read(folder, name: str, limit: int):
         if isinstance(folder, Folder):
             with folder.open(name, "rb") as stream:
                 if os.fstat(stream.fileno()).st_size > limit:
-                    return _UNREADABLE
+                    return UNREADABLE
                 return stream.read(limit + 1)
         return retention_runtime.read_bytes(folder, name, limit)
     except FileNotFoundError:
         return None
     except (OSError, ValueError):
-        return _UNREADABLE
+        return UNREADABLE
 
 
 def _stored(data_dir: Path, dataset_id: str):
-    """The bytes of `received.json` as `_read` gives them (None if there is none)."""
+    """The bytes of `received.json` as `read_bounded` gives them (None if there is none)."""
     from modellab import retention_runtime
 
     if _ID.fullmatch(dataset_id) is None:
@@ -97,7 +97,7 @@ def _stored(data_dir: Path, dataset_id: str):
         else:
             opened = Folder.registered(folder)
         with opened as held:
-            return _read(held, MARK_FILE, MARK_LIMIT)
+            return read_bounded(held, MARK_FILE, MARK_LIMIT)
     except FileNotFoundError:
         return None
     except OSError:
@@ -106,7 +106,7 @@ def _stored(data_dir: Path, dataset_id: str):
             # refuses it as not ours), and the fleet's build writes its mark only into a
             # folder it has just made: no control lab sent it.
             return None
-        return _UNREADABLE
+        return UNREADABLE
 
 
 def state(data_dir: Path, dataset_id: str) -> tuple[bool, dict | None]:
@@ -119,7 +119,7 @@ def state(data_dir: Path, dataset_id: str) -> tuple[bool, dict | None]:
     raw = _stored(data_dir, dataset_id)
     if raw is None:
         return False, None
-    if raw is _UNREADABLE:
+    if raw is UNREADABLE:
         return True, None
     try:
         mark = json.loads(raw)

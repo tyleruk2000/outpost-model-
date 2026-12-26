@@ -120,7 +120,9 @@ def _recheck(data_dir: Path, pair: tuple[tuple[str, str, CatalogueReceipt], ...]
         raise _changed(side) from error
 
 
-def _encode(ready: ReadyTokeniser, text: str) -> Arm:
+def encode_arm(ready: ReadyTokeniser, text: str) -> Arm:
+    """One side of a comparison of `text`: the tokeniser's tokens with their byte spans,
+    where its unknown token stands, and the text decoded again."""
     tokeniser = ready.tokeniser
     if isinstance(tokeniser, WordTokeniser):
         encoded = ((id_, text[start:end].encode("utf-8")) for id_, start, end in tokeniser.encode_spans(text))
@@ -166,8 +168,8 @@ def _compare(data_dir: Path, body: CompareRequest) -> Comparison:
         raise _text_too_large()
     ready_a, receipt_a = _pin(data_dir, body.a, "A")
     ready_b, receipt_b = _pin(data_dir, body.b, "B")
-    a = _encode(ready_a, body.text)
-    b = _encode(ready_b, body.text)
+    a = encode_arm(ready_a, body.text)
+    b = encode_arm(ready_b, body.text)
     _recheck(data_dir, (("A", ready_a.id, receipt_a), ("B", ready_b.id, receipt_b)))
     return Comparison(input=Input(code_points=len(body.text), utf8_bytes=len(submitted),
                                   sha256=hashlib.sha256(submitted).hexdigest()), a=a, b=b)

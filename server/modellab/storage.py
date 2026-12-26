@@ -84,7 +84,9 @@ def _read_object(folder: Folder, name: str, short: bool = False, *, limit: int |
     return record
 
 
-def _marker(folder: Folder, name: str) -> str | None:
+def read_marker(folder: Folder, name: str) -> str | None:
+    """The id in the marker file `name` in `folder`, or None if there is none, or it cannot
+    be read, or it is not an id."""
     try:
         record = _read_object(folder, name, short=True)
         value = record.get("id") if record else None
@@ -93,7 +95,8 @@ def _marker(folder: Folder, name: str) -> str | None:
         return None
 
 
-def _create_marker(folder: Folder, name: str, value: str) -> None:
+def create_marker(folder: Folder, name: str, value: str) -> None:
+    """Write the marker `name` holding `value` in `folder`, flushed, without replacing one there."""
     # Flush every byte before the marker becomes visible. An interrupted first
     # choice of an archive cannot leave a partial final marker or overwrite another.
     temporary = f".marker-{value}.tmp"
@@ -134,7 +137,7 @@ def _archive_root(data_dir: Path, archive_id: str, *, registry=None) -> Folder:
         root = Folder.anchored(path)
     except (OSError, RuntimeError, ValueError) as exc:
         raise _disconnected() from exc
-    if _marker(root, _MARKER) != archive_id:
+    if read_marker(root, _MARKER) != archive_id:
         root.close()
         raise _disconnected()
     return root
@@ -197,7 +200,7 @@ def archive_setting(data_dir: Path, path: str | None) -> dict:
         if not _separate(location, data_dir):
             raise ValueError("Choose a separate folder outside the data folder, which does not contain it.")
         with Folder.anchored(location) as root:
-            marker = _marker(root, _MARKER)
+            marker = read_marker(root, _MARKER)
             previous = _settings(data_dir)
             if str(location) == previous.get("archive_dir") and (not marker or marker != previous.get("archive_id")):
                 raise _disconnected()
@@ -210,13 +213,13 @@ def archive_setting(data_dir: Path, path: str | None) -> dict:
                 if root.lstat(_MARKER) is not None:
                     raise ValueError("The archive marker could not be read.")
                 marker = uuid.uuid4().hex
-                _create_marker(root, _MARKER, marker)
+                create_marker(root, _MARKER, marker)
             else:
                 # A previous attempt may have reached the rename but failed to flush
                 # its directory. Make that publication durable before saving its ID.
                 root.fsync(strict=True)
             with Folder.anchored(location) as current:
-                if not os.path.samestat(root.stat(), current.stat()) or _marker(current, _MARKER) != marker:
+                if not os.path.samestat(root.stat(), current.stat()) or read_marker(current, _MARKER) != marker:
                     raise _disconnected()
         return {"archive_dir": str(location), "archive_id": marker}
     except (OSError, RuntimeError, ValueError) as exc:
@@ -358,7 +361,7 @@ def _archive(run: Path, state: dict, create: bool = False):
 
 
 def _owned(folder: Folder, owner: str) -> None:
-    if _marker(folder, _OWNER) != owner:
+    if read_marker(folder, _OWNER) != owner:
         raise _problem(f"The archive transfer does not own the folder {folder.path}.")
 
 
@@ -576,7 +579,7 @@ def _discard_stage(parent: Folder, name: str, owner: str, state: dict, files: di
         return False
     with parent.folder(name) as stage:
         ident = stage.stat()
-        if _marker(stage, _OWNER) != owner:
+        if read_marker(stage, _OWNER) != owner:
             # A crash while creating a marker can leave only its temporary file.
             # Only a directory claimed by this journal may be cleaned that way.
             if state.get("stage_identity") != [ident.st_dev, ident.st_ino]:
@@ -686,7 +689,7 @@ def _finish(run: Path, state: dict) -> None:
                 removed = False
                 if entry is not None and stat.S_ISDIR(entry.st_mode):
                     with disk.runs.folder(run.name) as remote:
-                        ours = _marker(remote, _OWNER) == state["owner"]
+                        ours = read_marker(remote, _OWNER) == state["owner"]
                     if ours:
                         removed = _discard_stage(disk.runs, run.name, state["owner"], state,
                                                  files or _inventory(local), journal=local)
@@ -931,7 +934,7 @@ class StorageService:
             identity = stage.stat()
             state = {**state, "files": files, "stage_identity": [identity.st_dev, identity.st_ino]}
             _write_state(local, state)
-            _create_marker(stage, _OWNER, state["owner"] if archive else state["token"])
+            create_marker(stage, _OWNER, state["owner"] if archive else state["token"])
 
             # [excerpt: archive_run]
             # Write into a temporary folder on the destination disk. The old location

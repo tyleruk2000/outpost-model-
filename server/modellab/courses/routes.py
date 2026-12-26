@@ -14,7 +14,7 @@ from modellab.chat.routes import GenerateOptions, Message, check_conversation, p
 from modellab.datasets.provenance import require_private_training_confirmation
 from modellab.knowledge.dense import rank_dense
 from modellab.knowledge.lexical import B, K1, rank_bm25
-from modellab.knowledge.retrieval import _encoder_source
+from modellab.knowledge.retrieval import encoder_source
 from modellab.model.encoder import CONTEXT, WIDTH
 from modellab.training.embedding_saved import read_embedding_step
 from modellab.knowledge.source import private_confirmation
@@ -186,12 +186,12 @@ def rag_input(body: RagRequest, request: Request) -> dict:
     from types import SimpleNamespace
 
     from modellab.knowledge.prompts import assemble_text
-    from modellab.knowledge.workflow import _selection
+    from modellab.knowledge.workflow import checked_selection
 
     service = request.app.state.knowledge
     search = service.store.load("searches", body.search_id)
     kept = tuple(search.selected_chunk_ids)[:10]
-    _, snapshot, chunks = _selection(service, SimpleNamespace(search_id=body.search_id, selected_chunk_ids=kept, confirm_private=body.confirm_private))
+    _, snapshot, chunks = checked_selection(service, SimpleNamespace(search_id=body.search_id, selected_chunk_ids=kept, confirm_private=body.confirm_private))
     text, segments = assemble_text(search.question, chunks)
     positions = {chunk.id: place for place, chunk in enumerate(snapshot.chunks, 1)}
     return {"search_id": search.id, "question": search.question, "dataset": snapshot.dataset.name,
@@ -270,7 +270,7 @@ def meaning_scores(body: MeaningScoresRequest, request: Request) -> dict:
         raise LabError("embedding_inspect_busy", "An encoder inspection is already running.",
                        "Wait for that calculation to finish and try again.", 409)
     try:
-        store, run, version = _encoder_source(data_dir, body.run_id, body.step, body.confirm_private)
+        store, run, version = encoder_source(data_dir, body.run_id, body.step, body.confirm_private)
         encoder = read_embedding_step(store, run, body.step, expected_version=version)
         _, dense = rank_dense(encoder.state.model, encoder.inputs.data.tokeniser, snapshot.chunks, body.query, lambda: None, lambda *_: None)
     finally:

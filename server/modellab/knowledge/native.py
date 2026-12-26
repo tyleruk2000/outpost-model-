@@ -8,9 +8,9 @@ import torch
 from modellab.errors import LabError
 from modellab.generation_limits import KNOWLEDGE_NATIVE_NEW_TOKENS
 from modellab.inspect import checkpoint
-from modellab.inspect.model_prompt_forward import _check_model, forward_macs, materialise_eval
+from modellab.inspect.model_prompt_forward import check_model_limits, forward_macs, materialise_eval
 from modellab.model.sampling import generate
-from modellab.tokenisers.compare import _encode
+from modellab.tokenisers.compare import encode_arm
 from modellab.knowledge.generation_types import GenerationSettings, NativeModel
 from modellab.knowledge.prompts import assemble_text, digest, marker_check
 
@@ -45,7 +45,7 @@ def _arm(name, question, chunks, ready, capacity, output, policy):
         raise _problem("knowledge_prompt_limit", "The assembled input exceeds 64 KiB.")
     ids = frozen.encode(text)
     unknown = getattr(frozen, "unknown_id", None)
-    aligned = _encode(ready, text)
+    aligned = encode_arm(ready, text)
     pieces = aligned["pieces"]
     window_start = max(0, len(ids) - capacity)
     passage_windows = []
@@ -87,7 +87,7 @@ def _arm(name, question, chunks, ready, capacity, output, policy):
 
 
 def _prepare(manifest, frozen, model, question, chunks, settings, policy, mode, policy_fallback=False):
-    _check_model(manifest)
+    check_model_limits(manifest)
     capacity = manifest.architecture.block_size
     if not 1 <= capacity <= 4096:
         raise _problem("knowledge_context_limit", "This lab can inspect native contexts up to 4,096 tokens.")

@@ -118,7 +118,7 @@ def initialise(run, location_id):
     with storage.transfer_lock, locations.owned_folder(data, location_id, "runs", create=True) as runs:
         runs.mkdir(run.name)
         with runs.folder(run.name) as placed:
-            storage._create_marker(placed, _OWNER, owner)
+            storage.create_marker(placed, _OWNER, owner)
             for kind in _KINDS:
                 placed.mkdir(kind)
             placed.fsync(strict=True)
@@ -132,7 +132,7 @@ def root(run, record, *, registry=None):
     """Pin both the location's identity and this run's own marker for each operation."""
     try:
         with locations.owned_folder(run.parent.parent, record["location_id"], "runs", run.name, registry=registry) as folder:
-            if storage._marker(folder, _OWNER) != record["owner"]:
+            if storage.read_marker(folder, _OWNER) != record["owner"]:
                 raise _problem()
             yield folder
     except (OSError, ValueError) as exc:

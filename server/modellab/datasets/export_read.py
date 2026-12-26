@@ -45,7 +45,7 @@ def checked_parquet(file, row_budget, *, size=None, preflight=None):
     if "arrow_extensions_enabled" in inspect.signature(pq.ParquetFile).parameters:
         options["arrow_extensions_enabled"] = False
     parquet = pq.ParquetFile(file, **options)
-    if parquet.metadata.num_rows > row_budget or not parquet.schema_arrow.equals(records._schema()):
+    if parquet.metadata.num_rows > row_budget or not parquet.schema_arrow.equals(records.record_schema()):
         raise _invalid()
     if preflight is None:
         _check_parts(parquet.metadata, None)

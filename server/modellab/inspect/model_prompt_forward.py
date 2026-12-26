@@ -100,7 +100,9 @@ def generation_macs(build: Architecture, input_length: int, steps: int, *, use_c
     return sum(step_macs(build, input_length, steps, use_cache=use_cache))
 
 
-def _check_model(manifest: Manifest) -> None:
+def check_model_limits(manifest: Manifest) -> None:
+    """Refuse a saved model larger than a prompt may read: its file, parameters, vocabulary,
+    layers, heads or features."""
     a = manifest.architecture
     for name, size, limit in (
         ("saved file bytes", manifest.file_bytes, MAX_ARCHIVE_BYTES),
@@ -331,7 +333,7 @@ class PromptCalculation:
         expected = self._sources[index]
         if (manifest.run_id, manifest.step, manifest.revision) != (expected.run_id, expected.step, expected.expected_revision):
             raise _source_incomplete()
-        _check_model(manifest)
+        check_model_limits(manifest)
         source = EvidenceSource(manifest.run_id, manifest.step, manifest.revision, manifest.format,
                                 manifest.architecture, manifest.tokeniser)
         if index:

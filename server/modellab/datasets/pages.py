@@ -10,7 +10,7 @@ from pathlib import Path
 from modellab.datasets import builds, records
 from modellab.datasets.export_read import record_groups
 from modellab.datasets.linked import version
-from modellab.datasets.store import _dataset_folder, get_dataset, split_source
+from modellab.datasets.store import open_dataset_folder, get_dataset, split_source
 from modellab.errors import LabError
 
 PAGE_CHARS = 512
@@ -115,7 +115,7 @@ def _records(data, source, position, *, with_origin=False):
 
 def _worker(manifest, out, progress, *, source, position, start, with_origin=False):
     try:
-        with _dataset_folder(Path(source["directory"])) as folder:
+        with open_dataset_folder(Path(source["directory"])) as folder:
             if source["files"] is None:
                 with folder.open(f"{source['split']}.txt", "rb") as file:
                     text, following = _legacy(file, position)

@@ -150,8 +150,8 @@ class SourceVersions:
     def recheck(self, data_dir, dataset) -> None:
         """Confirm that the current filenames still identify the descriptors used in the scan."""
         if self.directories:
-            directory = datasets._datasets_dir(data_dir) / dataset.id
-            with datasets._dataset_folder(directory) as folder:
+            directory = datasets.datasets_dir(data_dir) / dataset.id
+            with datasets.open_dataset_folder(directory) as folder:
                 self._verify_folder(folder, "dataset")
                 if "data" in self.directories:
                     with folder.folder(records.DATA_FOLDER) as data:
@@ -230,7 +230,7 @@ def _pieces(data_dir, dataset, budget, versions):
         return
     source = datasets.split_source(data_dir, dataset, "train", stored=True)
     directory = Path(source["directory"])
-    with datasets._dataset_folder(directory) as folder:
+    with datasets.open_dataset_folder(directory) as folder:
         versions.directories["dataset"] = _directory_identity(folder)
         if source["files"] is None:
             with folder.open("train.txt", "rb") as raw, _guard_file(folder, "dataset", "train.txt", raw, budget, versions):
@@ -491,7 +491,7 @@ def verify(data_dir: Path, tokeniser_id: str, revision: str, confirm_private: bo
         with datasets.using_dataset(data_dir, record.dataset_id, max_metadata_bytes=MAX_DATASET_METADATA,
                                     verify_linked=False) as dataset:
             _confirm(dataset.private, confirm_private)
-            metadata = datasets._read_bounded_metadata(data_dir, dataset.id, MAX_DATASET_METADATA)
+            metadata = datasets.read_bounded_metadata(data_dir, dataset.id, MAX_DATASET_METADATA)
             if datasets.DatasetInfo(**json.loads(metadata)) != dataset:
                 return _unverified("dataset_changed_during_check", record)
             checked = builds.read_split_in_child(_verify_in_child, {
@@ -499,7 +499,7 @@ def verify(data_dir: Path, tokeniser_id: str, revision: str, confirm_private: bo
                 "cap": record.config.max_code_points,
             }, busy_code="fit_reader_busy")
             SourceVersions(**checked["versions"]).recheck(data_dir, dataset)
-            if datasets._read_bounded_metadata(data_dir, dataset.id, MAX_DATASET_METADATA) != metadata:
+            if datasets.read_bounded_metadata(data_dir, dataset.id, MAX_DATASET_METADATA) != metadata:
                 return _unverified("dataset_changed_during_check", record)
         if _catalogue_files(data_dir, tokeniser_id, MAX_TOKENISER_BYTES)[2] != saved:
             return _unverified("rules_changed")

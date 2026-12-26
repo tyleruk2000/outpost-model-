@@ -138,7 +138,7 @@ class TooLarge(LabError):
 _REDIRECTS = {301, 302, 303, 307, 308}
 
 
-def _fetch_failed(url: str, reason: str, hint: str | None = None, retryable: bool = False) -> LabError:
+def fetch_failed(url: str, reason: str, hint: str | None = None, retryable: bool = False) -> LabError:
     """`fetch_failed` naming the address and the reason. `retryable` marks a failure that
     trying again later may cure (no connection, a stall, a dropped connection), as a
     download does by itself; a refusal (an address that is not public, a redirect from
@@ -220,13 +220,13 @@ def check_url(
         parts = urlsplit(url.strip())
         port = parts.port
     except ValueError:
-        raise _fetch_failed(asked, f"{via}that is not a web address", "Give an address starting with http:// or https://.") from None
+        raise fetch_failed(asked, f"{via}that is not a web address", "Give an address starting with http:// or https://.") from None
     if parts.scheme not in ("http", "https"):
-        raise _fetch_failed(asked, f"{via}only http and https addresses can be fetched", "Give an address starting with http:// or https://.")
+        raise fetch_failed(asked, f"{via}only http and https addresses can be fetched", "Give an address starting with http:// or https://.")
     if not parts.hostname:
-        raise _fetch_failed(asked, f"{via}the address names no server", "Give an address such as https://example.org/page.")
+        raise fetch_failed(asked, f"{via}the address names no server", "Give an address such as https://example.org/page.")
     if parts.username is not None or parts.password is not None:
-        raise _fetch_failed(asked, f"{via}addresses with a user name or password are not fetched", "Give the address without the part before @.")
+        raise fetch_failed(asked, f"{via}addresses with a user name or password are not fetched", "Give the address without the part before @.")
     host = parts.hostname
     port = port or (443 if parts.scheme == "https" else 80)
     path = quote(parts.path or "/", safe="/%:@!$&'()*+,;=-._~")
@@ -240,7 +240,7 @@ def check_url(
 
     def check(address: str) -> None:
         if not _is_public(address) and (address, port) not in ALLOWED_PRIVATE_ENDPOINTS:
-            raise _fetch_failed(asked, f"{via}{host} is at {address}, which is not a public internet address", refused_hint)
+            raise fetch_failed(asked, f"{via}{host} is at {address}, which is not a public internet address", refused_hint)
 
     try:
         literal = ipaddress.ip_address(host.split("%", 1)[0])
@@ -254,7 +254,7 @@ def check_url(
     try:
         addresses = lookup(host, port)
     except (socket.gaierror, UnicodeError) as error:
-        raise _fetch_failed(asked, f"{via}the name {host} could not be found ({error})", retryable=True) from None
+        raise fetch_failed(asked, f"{via}the name {host} could not be found ({error})", retryable=True) from None
     # Every address must pass, not just one: the connection could go to any of them.
     for address in addresses:
         check(address)
@@ -377,7 +377,7 @@ class _Watchdog:
         if not result:
             if self.reason == "stopped":
                 raise FetchStopped
-            raise _fetch_failed(
+            raise fetch_failed(
                 self.asked,
                 f"looking up the name {host} took longer than {self.rules.first_byte_seconds:g} seconds",
                 TIME_HINT,
@@ -392,7 +392,7 @@ class _Watchdog:
         if self.reason == "stopped":
             raise FetchStopped
         if self.reason is not None:
-            raise _fetch_failed(self.asked, self.reason, TIME_HINT, retryable=True)
+            raise fetch_failed(self.asked, self.reason, TIME_HINT, retryable=True)
 
     def close(self) -> None:
         self.done.set()
@@ -504,29 +504,29 @@ def _connect(url: str, watchdog: _Watchdog, headers: dict[str, str] | None = Non
             raise
         except TimeoutError:
             watchdog.end_if_ended()
-            raise _fetch_failed(
+            raise fetch_failed(
                 url, f"nothing of the file arrived within {watchdog.rules.first_byte_seconds:g} seconds", TIME_HINT, retryable=True
             ) from None
         except ssl.SSLCertVerificationError as error:
-            raise _fetch_failed(url, f"the server's certificate could not be checked ({error.verify_message})") from None
+            raise fetch_failed(url, f"the server's certificate could not be checked ({error.verify_message})") from None
         except ssl.SSLError as error:
             watchdog.end_if_ended()
-            raise _fetch_failed(url, f"the secure connection failed ({error.reason or error})", retryable=True) from None
+            raise fetch_failed(url, f"the secure connection failed ({error.reason or error})", retryable=True) from None
         except http.client.HTTPException as error:
             watchdog.end_if_ended()
-            raise _fetch_failed(url, f"the server's answer was not valid HTTP ({type(error).__name__})", retryable=True) from None
+            raise fetch_failed(url, f"the server's answer was not valid HTTP ({type(error).__name__})", retryable=True) from None
         except OSError as error:
             watchdog.end_if_ended()
-            raise _fetch_failed(url, f"could not connect to {target.host} ({error.strerror or error})", retryable=True) from None
+            raise fetch_failed(url, f"could not connect to {target.host} ({error.strerror or error})", retryable=True) from None
         if response.status not in _REDIRECTS or not follow_redirects:
             return connection, response, current
         try:
             location = response.getheader("Location")
             if not location:
-                raise _fetch_failed(url, f"the server answered {response.status} but said nowhere to go")
+                raise fetch_failed(url, f"the server answered {response.status} but said nowhere to go")
             following = urljoin(current, location.strip())
             if urlsplit(current).scheme == "https" and urlsplit(following).scheme == "http":
-                raise _fetch_failed(
+                raise fetch_failed(
                     url,
                     f"it redirected from https to {following}, which is not private (http)",
                     "Give the http address yourself if you mean to fetch it without https.",
@@ -534,7 +534,7 @@ def _connect(url: str, watchdog: _Watchdog, headers: dict[str, str] | None = Non
         finally:
             connection.close()
         current = following
-    raise _fetch_failed(url, f"it redirected more than {MAX_REDIRECTS} times")
+    raise fetch_failed(url, f"it redirected more than {MAX_REDIRECTS} times")
 
 
 def _fetch(url: str, watchdog: _Watchdog, on_progress, max_bytes: int) -> Fetched:
@@ -543,13 +543,13 @@ def _fetch(url: str, watchdog: _Watchdog, on_progress, max_bytes: int) -> Fetche
         if response.status != 200:
             raise ServerAnswered(
                 response.status,
-                _fetch_failed(url, f"the server answered {response.status} {response.reason}".rstrip()),
+                fetch_failed(url, f"the server answered {response.status} {response.reason}".rstrip()),
                 _read_some(connection, response, watchdog),
                 response.getheader("Retry-After"),
             )
         encoding = (response.getheader("Content-Encoding") or "identity").strip().lower()
         if encoding != "identity":
-            raise _fetch_failed(url, f"the server sent it compressed ({encoding}), which the lab does not unpack")
+            raise fetch_failed(url, f"the server sent it compressed ({encoding}), which the lab does not unpack")
         media_type, _, parameters = (response.getheader("Content-Type") or "").partition(";")
         charset = re.search(r"charset\s*=\s*\"?([\w.:-]+)", parameters, re.IGNORECASE)
         data = _read_capped(connection, response, watchdog, url, on_progress, max_bytes)
@@ -563,10 +563,10 @@ def _fetch(url: str, watchdog: _Watchdog, on_progress, max_bytes: int) -> Fetche
         )
     except TimeoutError:
         watchdog.end_if_ended()
-        raise _fetch_failed(url, "the server stopped sending", TIME_HINT, retryable=True) from None
+        raise fetch_failed(url, "the server stopped sending", TIME_HINT, retryable=True) from None
     except (http.client.HTTPException, OSError) as error:
         watchdog.end_if_ended()
-        raise _fetch_failed(url, f"the connection broke while reading ({type(error).__name__})", retryable=True) from None
+        raise fetch_failed(url, f"the connection broke while reading ({type(error).__name__})", retryable=True) from None
     finally:
         connection.close()
 
@@ -624,10 +624,10 @@ class Stream:
             self._watchdog.end_if_ended()
         except TimeoutError:
             self._watchdog.end_if_ended()
-            raise _fetch_failed(self.url, "the server stopped sending", TIME_HINT, retryable=True) from None
+            raise fetch_failed(self.url, "the server stopped sending", TIME_HINT, retryable=True) from None
         except (http.client.HTTPException, OSError) as error:
             self._watchdog.end_if_ended()
-            raise _fetch_failed(self.url, f"the connection broke while reading ({type(error).__name__})", retryable=True) from None
+            raise fetch_failed(self.url, f"the connection broke while reading ({type(error).__name__})", retryable=True) from None
 
     @contextlib.contextmanager
     def held(self):
@@ -700,7 +700,7 @@ def _read_capped(connection, response, watchdog: _Watchdog, asked: str, on_progr
     total = response.length  # None when the server does not say
     too_large = f"it is larger than the limit of {max_bytes / 1_000_000:g} MB"
     if total is not None and total > max_bytes:
-        raise TooLarge(total, _fetch_failed(asked, too_large, "Download a smaller file, or split it and upload the parts."))
+        raise TooLarge(total, fetch_failed(asked, too_large, "Download a smaller file, or split it and upload the parts."))
     received = bytearray()
     while True:
         watchdog.end_if_ended()
@@ -715,7 +715,7 @@ def _read_capped(connection, response, watchdog: _Watchdog, asked: str, on_progr
         received += chunk
         watchdog.arrived(len(received))
         if len(received) > max_bytes:
-            raise TooLarge(None, _fetch_failed(asked, too_large, "Download a smaller file, or split it and upload the parts."))
+            raise TooLarge(None, fetch_failed(asked, too_large, "Download a smaller file, or split it and upload the parts."))
         if on_progress is not None:
             on_progress(len(received), total)
     # A connection the watchdog shut looks like the end of the file: it is not.
@@ -780,7 +780,7 @@ def fetched_text(fetched: Fetched) -> str:
         return extract(fetched.data, fetched_kind(fetched), fetched_encoding(fetched))
     except Unreadable as error:
         what = f" (the server called it {fetched.content_type})" if fetched.content_type else ""
-        raise _fetch_failed(
+        raise fetch_failed(
             fetched.url,
             f"what came back{what} gave no text: {str(error).rstrip('.')}",
             "The lab reads plain text, Markdown, HTML and PDF. Check the address leads to one of those.",

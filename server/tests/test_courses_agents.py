@@ -45,19 +45,19 @@ def test_agent_loop_reads_a_script_run_step_by_step_with_what_each_request_would
     assert data["steps"][1]["page"]["address"] == "/seeds"
     assert [e["number"] for e in data["steps"][1]["page"]["elements"] if e.get("number")] == list(range(1, 10))
 
-    # What the agent loop sends, rebuilt as `browser_runs.agent` builds it and measured with its own `_messages_to_send`.
+    # What the agent loop sends, rebuilt as `browser_runs.agent` builds it and measured with its own `messages_to_send`.
     first = f"Task: {record['task']['goal']}\n\nThe browser shows:\n"
     messages = [{"role": "system", "content": browser_runs.system_prompt(True)},
                 {"role": "user", "content": first + pages[0]["observation"], "_page": first}]
-    every, latest = [sent_text(browser_runs._messages_to_send(messages, "all"))], [sent_text(browser_runs._messages_to_send(messages, "last"))]
+    every, latest = [sent_text(browser_runs.messages_to_send(messages, "all"))], [sent_text(browser_runs.messages_to_send(messages, "last"))]
     for step in actions:
         messages.append({"role": "assistant", "content": "", "tool_calls": []})
         reply = {"role": "tool", "tool_name": step["tool"], "content": step["content"]}
         if step["verdict"] == "ran":
             reply["_page"] = step["detail"] + "\n\n"
         messages.append(reply)
-        every.append(sent_text(browser_runs._messages_to_send(messages, "all")))
-        latest.append(sent_text(browser_runs._messages_to_send(messages, "last")))
+        every.append(sent_text(browser_runs.messages_to_send(messages, "all")))
+        latest.append(sent_text(browser_runs.messages_to_send(messages, "last")))
     assert data["sizes"] == {"every_page": every, "latest_page": latest}
     assert every[0] == latest[0] and every[-1] > latest[-1] and every == sorted(every)
     assert data["calls"] == [] and data["keep"] is None

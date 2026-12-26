@@ -29,7 +29,7 @@ def _budget(detail):
                     "Choose a smaller verified GPT or score the N-gram model on its own.", 413)
 
 
-def _batches(config, history_limit, count):
+def evaluation_batches(config, history_limit, count):
     """Bound every window in a batch at its longest length, including the last batch."""
     first = 1
     while first <= count:
@@ -58,7 +58,7 @@ def _check_work(config, short, count):
     per_token = config.n_layer * (12 if config.use_mlp else 4) * c * c + c * config.vocab_size
     total = 0
     for limit in (short, config.block_size):
-        for batch in _batches(config, limit, count):
+        for batch in evaluation_batches(config, limit, count):
             for index in batch:
                 length = min(index, limit)
                 total += length * (per_token + 2 * config.n_layer * c * length)
@@ -92,7 +92,7 @@ def _admit_saved(config, model, count):
 def score_gpt_targets(gpt, ids: list[int], history: int, *, check_stop, progress=lambda _: None):
     """Measure each next ID from bounded batches of its actual preceding IDs."""
     losses = []
-    for batch in _batches(gpt.model.config, history, len(ids) - 1):
+    for batch in evaluation_batches(gpt.model.config, history, len(ids) - 1):
         check_stop()
         windows = [ids[max(0, i - history):i] for i in batch]
         logits = gpt.forward_logits_batch(windows, bounded_cpu=True)

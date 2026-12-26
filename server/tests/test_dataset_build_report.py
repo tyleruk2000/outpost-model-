@@ -246,7 +246,7 @@ def test_cancelled_attempt_report_cannot_replace_the_later_retry(lab, monkeypatc
     dataset = _post(lab)
     try:
         assert held.wait(5)
-        with builds._builds_lock:
+        with builds.builds_lock:
             thread = builds._builds[dataset["id"]].thread
         inactive = lab.client.post(f"/api/datasets/{dataset['id']}/cancel").json()
         stopped = inactive["build_report"]
@@ -307,7 +307,7 @@ def test_cancel_then_delete_ignores_a_late_reader(lab, monkeypatch):
     identifier = dataset["id"]
     try:
         assert held.wait(5)
-        with builds._builds_lock:
+        with builds.builds_lock:
             thread = builds._builds[identifier].thread
         assert lab.client.post(f"/api/datasets/{identifier}/cancel").json()["build_report"]["outcome"] == "cancelled"
         assert delete_item(lab.client, "dataset", identifier).status_code == 200
@@ -339,7 +339,7 @@ def test_renamed_dataset_folder_never_receives_the_old_attempts_report(lab, monk
     original_directory = directory.with_name("retained-original")
     try:
         assert held.wait(5)
-        with builds._builds_lock:
+        with builds.builds_lock:
             thread = builds._builds[dataset["id"]].thread
         directory.rename(original_directory)
         directory.mkdir()

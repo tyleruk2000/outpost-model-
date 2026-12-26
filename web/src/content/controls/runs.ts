@@ -619,7 +619,7 @@ export const runsControls = {
     range: "Every tensor of the model. A name the model lacks is refused (bad_weight).",
     term: "Tensor",
     notMeasured: "A choice of tensor, not an amount.",
-    source: "web/src/features/runs/OneStepStages.tsx WeightPicker; server/modellab/training/one_step.py _check_weight",
+    source: "web/src/features/runs/OneStepStages.tsx WeightPicker; server/modellab/training/one_step.py check_weight",
   },
   "runs.one_step.index": {
     kind: "setting",
@@ -635,7 +635,7 @@ export const runsControls = {
     range: "0 to that dimension's size − 1, shown beside each box. Show this weight stays unavailable until every index is in range; the server refuses one out of range (bad_weight).",
     term: "Tensor shape",
     notMeasured: "A choice of position, not an amount.",
-    source: "web/src/features/runs/OneStepStages.tsx WeightPicker; server/modellab/training/one_step.py _check_weight",
+    source: "web/src/features/runs/OneStepStages.tsx WeightPicker; server/modellab/training/one_step.py check_weight",
   },
   "runs.one_step.show_weight": {
     kind: "action",

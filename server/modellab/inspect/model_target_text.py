@@ -94,7 +94,7 @@ def admit_dataset(info, split):
 def _legacy_pieces(source, *, versions=None):
     # This is the same retained text as store.iter_source. Check its size before
     # decoding and preserve CR/LF with the native prepared split's text policy.
-    with store._dataset_folder(Path(source["directory"])) as folder:
+    with store.open_dataset_folder(Path(source["directory"])) as folder:
         leaf = f"{source['split']}.txt"
         with folder.open(leaf, "rb") as raw:
             before = os.fstat(raw.fileno())
@@ -128,10 +128,10 @@ def _captured_file(folder, leaf, entry, versions):
 
 def _admit_parquet(metadata, *, expected_rows):
     """Check native counts and decoded sizes before asking Arrow for values."""
-    if (metadata.num_rows != expected_rows or metadata.num_columns != len(records._schema())
+    if (metadata.num_rows != expected_rows or metadata.num_columns != len(records.record_schema())
             or not 0 < metadata.num_row_groups <= metadata.num_rows):
         raise unavailable()
-    selected = tuple(index for index, name in enumerate(records._schema().names) if name in PARQUET_COLUMNS)
+    selected = tuple(index for index, name in enumerate(records.record_schema().names) if name in PARQUET_COLUMNS)
     rows = 0
     for index in range(metadata.num_row_groups):
         group = metadata.row_group(index)
@@ -157,7 +157,7 @@ def _record_pieces(source, *, versions=None):
     split = source["split"]
     synthetic_document = f"{split}.txt" if source.get("converted") else None
 
-    with store._dataset_folder(Path(source["directory"])) as folder, folder.folder(records.DATA_FOLDER) as data:
+    with store.open_dataset_folder(Path(source["directory"])) as folder, folder.folder(records.DATA_FOLDER) as data:
         for index, entry in enumerate(files):
             leaf = f"{records.FILE_SPLITS[split]}-{index:05d}-of-{len(files):05d}.parquet"
             if entry["path"] != f"{records.DATA_FOLDER}/{leaf}":
@@ -247,7 +247,7 @@ def _prepared_claim(source, versions):
 
     def check() -> None:
         try:
-            with store._dataset_folder(directory) as folder:
+            with store.open_dataset_folder(directory) as folder:
                 if records_folder is None:
                     check_folder(folder)
                 else:
@@ -306,7 +306,7 @@ def retained_original(data_dir, info, prepared: PreparedText) -> RetainedText | 
     name = sources.safe_file_name(source["label"], "pasted")
     leaf = f"{index + 1}-{name}" + ("" if name.endswith(".txt") else ".txt")
     try:
-        with store._dataset_folder(store.dataset_dir(data_dir, info.id)) as folder, folder.folder("sources") as copies:
+        with store.open_dataset_folder(store.dataset_dir(data_dir, info.id)) as folder, folder.folder("sources") as copies:
             with copies.open(leaf, "rb") as raw:
                 before = os.fstat(raw.fileno())
                 if before.st_size > MAX_TEXT_BYTES:

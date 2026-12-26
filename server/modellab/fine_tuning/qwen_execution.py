@@ -17,8 +17,9 @@ from .gpt2_assets import HeldDirectory,stamp
 from .qwen_contracts import canonical,digest
 from .qwen_constructor import OperationBinding,ROLES
 from .qwen_ledger_io import require,decode
+from modellab.paths import REPOSITORY
 
-ROOT=Path(__file__).resolve().parents[3]
+ROOT=REPOSITORY
 ASSET='78c18f2779924e2f9427fd085d00022d91d7865a660777f35a047de7069cfd8f'
 IDENTITIES=frozenset(('source_revision','runtime_revision','guard_revision','asset_revision'))
 # What the identity binds (review S5): code that runs because of this

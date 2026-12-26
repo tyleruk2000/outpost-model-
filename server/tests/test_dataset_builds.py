@@ -210,7 +210,7 @@ def test_a_cancelled_build_that_fails_later_does_not_overwrite_its_retry(lab, tm
     made = create_dataset(lab.data_dir, "d", str(make_source(tmp_path, {"doc.pdf": make_pdf("B's words")})))
     while not calls:
         time.sleep(0.01)
-    with builds._builds_lock:
+    with builds.builds_lock:
         build_a = builds._builds.pop(made.id)  # as if A had just left the register
     builds.cancel_dataset(lab.data_dir, made.id)
     assert not build_a.stop.is_set()  # the cancel found no build to stop

@@ -18,8 +18,9 @@ import sys
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import suppress
 from math import isfinite
-from pathlib import Path
 from time import monotonic, sleep
+
+from modellab.paths import SERVER
 
 # One thread for every numerical library a helper may load, so a helper never
 # competes with training for cores. VECLIB covers Apple's Accelerate on a Mac.
@@ -29,7 +30,7 @@ THREAD_LIMITS: Mapping[str, str] = {
 POLL_SECONDS = 0.05
 CHUNK_BYTES = 64 * 1024
 GRACE_SECONDS = 0.25
-SERVER_ROOT = Path(__file__).resolve().parents[1]
+SERVER_ROOT = SERVER
 
 # The kinds of failure passed to a caller's `errors` mapping.
 START, IO, TIMEOUT, BUDGET, EXIT = "start", "io", "timeout", "budget", "exit"

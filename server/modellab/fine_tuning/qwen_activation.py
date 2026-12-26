@@ -30,7 +30,9 @@ import os
 from pathlib import Path
 import platform
 
-ROOT = Path(__file__).resolve().parents[3]
+from modellab.paths import REPOSITORY
+
+ROOT = REPOSITORY
 FLAG = 'MODELLAB_QWEN_PREPARATION'
 SANDBOX_EXEC = Path('/usr/bin/sandbox-exec')
 ENVIRONMENT = ROOT / 'examples' / 'standard_tools' / '.venv'

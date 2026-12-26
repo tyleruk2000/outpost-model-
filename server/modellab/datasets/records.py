@@ -189,7 +189,8 @@ def fingerprint(text_hashes: dict[str, str], cleaning: list[dict], split_rule: d
     return hashlib.sha256(json.dumps(content, sort_keys=True).encode("utf-8")).hexdigest()
 
 
-def _schema():
+def record_schema():
+    """The Parquet schema of a dataset's records."""
     import pyarrow
 
     # [excerpt: dataset_record]
@@ -301,10 +302,10 @@ class SplitWriter:
             # Dictionaries suit repeated source labels. A dictionary and min/max
             # strings for passage text duplicate the longest passages in memory.
             self._writer = pyarrow.parquet.ParquetWriter(
-                path, _schema(), use_dictionary=["source", "doc", "doc_index"],
+                path, record_schema(), use_dictionary=["source", "doc", "doc_index"],
                 write_statistics=["source", "doc", "doc_index", "position", "chars"],
             )
-        table = pyarrow.table(self._columns, schema=_schema())
+        table = pyarrow.table(self._columns, schema=record_schema())
         self._writer.write_table(table)
         self._file_rows[-1] += table.num_rows
         self._file_text += self._buffered

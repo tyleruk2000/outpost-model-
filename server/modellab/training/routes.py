@@ -319,10 +319,8 @@ def carry_on(run_id: str, request: Request, body: Any = Body(default=None)) -> d
         return asdict(service(request).continue_run(run_id,product))
     try:body=CarryOn.model_validate(body) if body is not None else None
     except ValidationError as error:
-        from modellab.errors import _field_name
-        problems = "; ".join(f"{_field_name(item['loc'])}: {item['msg']}" for item in error.errors())
-        raise LabError("invalid_request", f"The request was not valid ({problems}).",
-                       "Correct the fields named and try again.", status=422) from error
+        from modellab.errors import invalid_request
+        raise invalid_request(error.errors()) from error
     _worker(request).start(run_id, resume=True, step=body.step if body else None,
                            confirm_private=body.confirm_private if body else False)
     return _run(request, run_id)

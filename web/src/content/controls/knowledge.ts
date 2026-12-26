@@ -227,7 +227,7 @@ export const knowledgeControls = {
     range: "Ranked passages of this search only, at most 10; further boxes are disabled at 10, and the server refuses more (server/modellab/knowledge/generation_types.py PromptRequest). A small lab GPT may still leave chosen passages out to fit its context.",
     term: "Retrieval-augmented generation",
     notMeasured: NOT_VARIED,
-    source: "web/src/features/knowledge/RetrievalEvidence.tsx; server/modellab/knowledge/workflow.py _selection",
+    source: "web/src/features/knowledge/RetrievalEvidence.tsx; server/modellab/knowledge/workflow.py checked_selection",
   },
   "knowledge.search.vector_coordinate": {
     kind: "setting",
@@ -558,7 +558,7 @@ export const knowledgeControls = {
     range: "It no longer counts after the search, model or provider changes.",
     term: "Ollama",
     notMeasured: "An agreement, not an amount.",
-    source: "web/src/features/knowledge/Context.tsx; server/modellab/knowledge/workflow.py _selection",
+    source: "web/src/features/knowledge/Context.tsx; server/modellab/knowledge/workflow.py checked_selection",
   },
   "knowledge.input.consent_private": {
     kind: "setting",
@@ -570,7 +570,7 @@ export const knowledgeControls = {
     range: "Shown when the snapshot, search or pinned model is private. It no longer counts after the search or model changes.",
     term: "Private dataset",
     notMeasured: "An agreement, not an amount.",
-    source: "web/src/features/knowledge/Context.tsx; server/modellab/knowledge/workflow.py _selection",
+    source: "web/src/features/knowledge/Context.tsx; server/modellab/knowledge/workflow.py checked_selection",
   },
   "knowledge.input.preview": {
     kind: "action",

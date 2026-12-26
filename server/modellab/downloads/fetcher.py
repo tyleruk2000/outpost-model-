@@ -365,7 +365,7 @@ def probe(url: str, rules: fe.TimeRules | None = None) -> dict:
         else:
             raise fe.ServerAnswered(
                 answer.status,
-                fe._fetch_failed(url, f"the server answered {answer.status} {answer.reason}".rstrip()),
+                fe.fetch_failed(url, f"the server answered {answer.status} {answer.reason}".rstrip()),
                 answer.body_start(),
                 answer.headers.get("retry-after"),
             )

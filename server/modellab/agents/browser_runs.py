@@ -218,6 +218,11 @@ def _messages_to_send(messages: list[dict], keep: str) -> list[dict]:
     return out
 
 
+# The loop calls it by its private name, which the browser_loop excerpt shows; the
+# Courses lesson measures the same messages through this public one.
+messages_to_send = _messages_to_send
+
+
 # [excerpt: browser_loop]
 def agent(run: Run, session: Session, task: dict) -> str:
     """The observe-act loop: send the goal and the page; do the one action the model asks for; repeat.
