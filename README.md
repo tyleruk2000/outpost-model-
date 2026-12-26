@@ -1323,6 +1323,9 @@ See the [reference guide](docs/resources.md#visual-learning-library).
    25 December 2026. See `reacceptance-2026-12-25-batch-4.md` in
    `docs/superpowers/handoff/2026-12-03-local-gpt2/` for the checks and their limits,
    and its independent review in `reacceptance-2026-12-25-batch-4-independent-review.md`.
+   The 5-second exit wait of 26 December made the current identity `95ea89d3…`; its
+   run (`reacceptance-2026-12-26-exit-grace.md`) passed without the older-copy stage
+   and has not yet been independently reviewed.
    Local GPT-2 fine-tuning stays off until the owner activates it.
    GPT-2 copies made by the older code can no longer be opened and
    can be deleted from the fine-tune page or Storage. **Own chat examples for Qwen**

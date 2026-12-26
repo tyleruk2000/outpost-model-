@@ -1236,7 +1236,9 @@ collected is unknown, because its process ID may now belong to another process, 
 nothing is signalled and the job fails closed and keeps its custody. On every path,
 including a clean close, it then sends SIGKILL to the child's process group and to
 every recorded descendant, and collects the child only once none of them is alive;
-if that cannot be confirmed within two seconds the job is reported as unconfirmed
+if that cannot be confirmed within two seconds (five for the GPT-2 product, whose
+child took up to 3.5 seconds to exit on a heavily loaded Mac on 26 December 2026)
+the job is reported as unconfirmed
 and keeps its custody. Descendants (process ID and start time) are recorded by each
 watchdog sample, every 125 ms, and again by teardown, just before it signals and on
 each pass of its wait.

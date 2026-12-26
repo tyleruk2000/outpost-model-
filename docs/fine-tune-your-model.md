@@ -122,6 +122,11 @@ Local GPT-2 fine-tuning stays off until the owner activates it. On 25 December
 The acceptance report (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-batch-4.md`)
 and its independent review (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-batch-4-independent-review.md`)
 explain what was measured on the authored models.
+On 26 December 2026 the GPT-2 product's exit wait went from 2 to 5 seconds, which
+made the current source identity
+`95ea89d35591cc7cbeec77aa37ebfa5597446c9c42db0ecefabc0c5fcc103a91`. Its acceptance
+run (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-26-exit-grace.md`)
+passed without the older-copy stage and has not yet had an independent review.
 The earlier reports of 25 December, of 22 December and before cover older code. Model execution remains
 unavailable without an approval matching the installed execution code, runtime,
 policy and guard in the reviewed environment. A GPT-2 copy admitted by the older code
@@ -338,7 +343,9 @@ passed for one source identity. For `c1575a7d…` use
 `reacceptance-2026-12-25-batch-4.md` and `reacceptance-2026-12-25-batch-4-independent-review.md`
 in `docs/superpowers/handoff/2026-12-03-local-gpt2/`. The reports from 6, 7 and 22 December and
 `reacceptance-2026-12-25.md` name earlier source identities and cannot be used for
-this receipt.
+this receipt. The current code is `95ea89d3…`, not `c1575a7d…`: its report,
+`reacceptance-2026-12-26-exit-grace.md`, needs an independent review before it can
+be used, and `c1575a7d…` can be installed only from a commit before b3460a5d.
 
 1. Unpack the accepted commit into a folder that survives a restart and has no
    symbolic link anywhere in its path (not `/tmp` or `/private/tmp`):
