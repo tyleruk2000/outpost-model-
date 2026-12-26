@@ -30,7 +30,7 @@ import { decodeScores, GRID, statisticsAt } from "./maskMaths";
 import { deadlineNote, runExpectations } from "./measured";
 import { Attribution, type OwnPicture, PictureChooser, type PictureChoice, readPicture } from "./PictureChooser";
 import { useClearRun, useLatestRun, useRunEvents, useRunPicture, useStartRun, useStopRun } from "./queries";
-import type { HubLessonStatus, RunResult, RunSummary } from "./types";
+import type { HubLessonStatus, RunResult, RunSummary } from "../../api/hubLessonTypes";
 
 /** The recorded result and its 1.5 MB of scores, loaded only when the person opens it. */
 const RecordedExample = lazy(() => import("./RecordedExample"));

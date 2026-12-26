@@ -6,7 +6,7 @@
  * request may leave out are optional.
  */
 
-import type { HubLessonEvent } from "../features/hubLesson/types";
+import type { HubLessonEvent } from "./hubLessonTypes";
 
 // ---------------------------------------------------------------- errors
 

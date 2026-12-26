@@ -21,7 +21,7 @@ import { LESSON_PATH, STEPS, StepFrame, StepIndex, stepPath, type StepId } from 
 import { KindsStep } from "./KindsStep";
 import { useHubLesson, useLatestRun } from "./queries";
 import { RunStep, runTensors, runTime } from "./RunStep";
-import type { HubLessonStatus } from "./types";
+import type { HubLessonStatus } from "../../api/hubLessonTypes";
 import { YourselfStep } from "./YourselfStep";
 import "./hubLesson.css";
 

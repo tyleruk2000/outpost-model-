@@ -8,7 +8,7 @@ import { Link } from "react-router";
 import { TableScroll } from "../../components/TableScroll";
 import { modelSize, recordedDate } from "./format";
 import { stepPath } from "./HubSteps";
-import type { HubLessonStatus, TourModel } from "./types";
+import type { HubLessonStatus, TourModel } from "../../api/hubLessonTypes";
 
 /** What goes in and what comes out, per kind, and the screen of each kind the lab runs. */
 const KINDS: Record<string, { io: string; screen?: { label: string; href: string }; why?: string }> = {
