@@ -9,7 +9,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from modellab.agents import actor_state
+from modellab.agents import actor_state, durable, store
+from modellab.agents.actor_journal import TurnJournal
 from modellab.errors import LabError
 
 NAME = "greenhouse-keeper"
@@ -160,3 +161,66 @@ def test_deliver_puts_one_message_per_due_timer_oldest_first_and_records_it(data
     assert first["text"] == "water"
     assert [d["timer"] for d in actor_state.read(data, NAME, "deliveries.json")] == [f"{NAME}/1/t1", f"{NAME}/1/t2"]
     assert actor_state.deliver(data, NAME, later) == []
+
+
+# ---- the turn journal ----
+
+
+def journal_run(data):
+    run_id = "b" * 32
+    store.save_record(data, {"id": run_id, "calls": [], "steps": []})
+    return run_id
+
+
+def call_entry(k, content="hello"):
+    return {"step": f"c{k}", "kind": "call", "inputs_sha256": "0" * 64, "message": {"role": "assistant", "content": content},
+            "usage": {"prompt_eval_count": 100, "eval_count": 10}, "call_n": k, "at": T0.isoformat()}
+
+
+def tool_entry(k, key=None, state=None):
+    return {"step": f"t{k}", "kind": "tool", "inputs_sha256": "1" * 64, "verdict": "ran", "content": '{"ok": true}',
+            "key": key, "state": state, "at": T0.isoformat()}
+
+
+def test_turn_journal_round_trips_and_refuses_damage(data):
+    run_id = journal_run(data)
+    assert TurnJournal.load(data, run_id).entries == []
+    journal = TurnJournal.load(data, run_id)
+    journal.put(call_entry(1))
+    journal.put(tool_entry(1, f"{NAME}/1/t1", "intent"))
+    journal.put(tool_entry(1, f"{NAME}/1/t1", "done"))
+    again = TurnJournal.load(data, run_id)
+    assert again.find("c1")["message"] == {"role": "assistant", "content": "hello"}
+    assert again.find("t1")["state"] == "done" and len(again.entries) == 2 and again.find("c2") is None
+    assert again.replayed == []
+    path = data / "agents" / "runs" / run_id / "journal.json"
+    raw = path.read_text()
+    path.write_text(raw.replace("hello", "hellp"))
+    raises("agents_journal_damaged", 409, TurnJournal.load, data, run_id)
+    path.write_text(raw.replace(run_id, "c" * 32))
+    raises("agents_journal_damaged", 409, TurnJournal.load, data, run_id)
+    path.write_text(raw)
+    fresh = TurnJournal.load(data, run_id)
+    for k in range(2, 40):
+        fresh.put(call_entry(k))
+    assert len(fresh.entries) == 40
+    raises("agents_journal_large", 413, fresh.put, call_entry(41))
+    assert len(TurnJournal.load(data, run_id).entries) == 40
+    path.write_text(raw)
+    raises("agents_journal_large", 413, TurnJournal.load(data, run_id).put, call_entry(2, "x" * 140_000))
+    assert len(TurnJournal.load(data, run_id).entries) == 2
+
+
+@pytest.mark.parametrize("bad", [
+    {"step": "c1", "kind": "tool"},
+    {"step": "x1"},
+    {"call_n": "1"},
+    {"message": "text"},
+    {"step": "t1", "kind": "tool", "verdict": "ran", "content": "x", "key": "someone-else/1/t2", "state": "done"},
+    {"step": "t1", "kind": "tool", "verdict": "ran", "content": "x", "key": None, "state": "waiting"},
+])
+def test_a_malformed_journal_entry_is_damage(data, bad):
+    run_id = journal_run(data)
+    entry = durable._sealed({**call_entry(1), **bad})
+    (data / "agents" / "runs" / run_id / "journal.json").write_text(json.dumps({"version": 1, "run": run_id, "entries": [entry]}))
+    raises("agents_journal_damaged", 409, TurnJournal.load, data, run_id)
