@@ -340,11 +340,11 @@ for the next bytes and 180 s in all, with 2 MiB per reply; the replay (`REPLAY`)
 120 s for the next bytes and 15 minutes in all (Stop ends it sooner) and keeps up to
 8 MiB; its warm-up (`WARM_UP`) is read as it arrives, at most 64 KiB and 3 minutes;
 the agents lab (`AGENTS`) sends with `stream: false` and so waits up to 180 s for the
-first byte, 4 minutes in all, with 2 MiB. The synchronous clients check the overall
-limit once the headers have arrived and after each piece of the body, so a daemon that
-sends a reply byte just inside each read wait is cut off within one read wait of the
-limit; writing the request and reading the headers are bounded only by the waits for
-each socket operation. The knowledge provider reads the local-only statement when the
+first byte, 4 minutes in all, with 2 MiB. On the synchronous clients every socket wait
+(the connect, each write, each read) is cut to the time left before the overall limit,
+so the limit ends a request whatever the daemon does (silent, headers or body a byte at
+a time, a request it never reads), with the caller's time-limit message; a read wait
+that ends first is reported as "Ollama is not answering". The knowledge provider reads the local-only statement when the
 lab starts; the replay and the agents lab read it on each request.
 
 The API prefix is `/api/knowledge`.
