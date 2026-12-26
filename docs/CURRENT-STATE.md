@@ -372,6 +372,16 @@ review (records in the ledger):
   comparison is not asked for again. Where the text means the one id a tokeniser gives to
   anything outside its vocabulary it says "unknown token", the glossary's term, except
   the Character tokeniser's "Unknown character".
+  On 26 December two states left by the pass of 21 December were checked in a browser
+  at 390 px and by keyboard (`e2e/beginner-state-audit.spec.ts`). A building dataset's
+  progress names what the server counts at each stage, not "Bytes read" (seen: bytes
+  downloaded, rows decoded, files read; pages and documents read were not
+  seen); the page was shown as
+  building and the progress events were stand-ins, so no real download was watched. A
+  dataset read in place whose folder is gone shows "Source unavailable" in the warning
+  colour, offers no Make a tokeniser, and the tokeniser form opened from it names it and
+  says its source cannot be reached instead of choosing another dataset without a word;
+  once the folder is back, the dataset offers a tokeniser again.
 - **Model-inspection screens** (run page, Timeline, Microscope, Explore, Chat, Train,
   Runs): 25 states observed, 16 met as found; the findings were fixed in two passes and reviewed
   by a second agent on 19 December. Not reached: a queued run on screen, a failed run,
