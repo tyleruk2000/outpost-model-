@@ -122,6 +122,7 @@
   "/api/recorder/sessions/{sid}/exchanges/{eid}/{kind}",
   "/api/recorder/sessions/{sid}/export",
   "/api/recorder/sessions/{sid}/turns/{tid}/result",
+  "/api/remote-run/adapters",
   "/api/roots",
   "/api/runs",
   "/api/runs/{run_id}",

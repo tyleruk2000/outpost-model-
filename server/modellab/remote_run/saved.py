@@ -1,0 +1,60 @@
+"""The person's saved adapters, by the kind of run that made them, each assessed by its
+kind's recipe. Lists only identities and step numbers: no file is opened, no example text
+or run name is read, and one store that cannot be read does not hide the others."""
+from dataclasses import replace
+import logging
+
+from modellab.model_tree import build as model_tree
+
+from . import eligibility, lab_adapters
+from .rules import Rules, load
+
+log = logging.getLogger(__name__)
+UNREADABLE_RUNS = "The saved runs could not be read."
+UNREADABLE_TREES = "The saved model trees could not be read."
+UNREADABLE_QWEN = "The saved own-example runs could not be read."
+
+
+def _source(source_id, read, error):
+    kind = next(item for item in lab_adapters.lab_kinds() if item["id"] == source_id)
+    try:
+        adapters, message = read(), None
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as failure:
+        log.warning("remote-run: %s listing failed: %s", source_id, type(failure).__name__)
+        adapters, message = [], error
+    return dict(id=source_id, name=kind["name"], made_in=kind["made_in"], link=kind["link"],
+                error=message, adapters=adapters)
+
+
+def saved_adapters(runs, data_dir, *, qwen, rules: Rules | None = None) -> list[dict]:
+    """`runs` and `qwen` are callables, so a failure in one is reported for that store only."""
+    rules = rules or load()
+
+    def from_runs(kind, facts):
+        return [dict(id=run.id, steps=list(run.checkpoints), rank=None, link=f"/runs/{run.id}",
+                     assessment=eligibility.assess(facts, rules))
+                for run in runs() if run.kind == kind and not run.archived and run.checkpoints]
+
+    def trees():
+        found = []
+        for tree in model_tree.list_trees(data_dir):
+            rank = tree["rank"]
+            if type(rank) is not int:
+                # Left out, as `list_trees` leaves out a damaged tree, so it hides no other tree.
+                continue
+            facts = replace(lab_adapters.MODEL_TREE_RECIPE, rank=(rank,))
+            found.append(dict(id=tree["id"], steps=[], rank=rank, link="/model-tree",
+                              assessment=eligibility.assess(facts, rules)))
+        return found
+
+    def own_qwen():
+        return [dict(id=item["operation_id"], steps=sorted(int(step) for step in item["saves"]), rank=None,
+                     link="/train/fine-tune?origin=qwen", assessment=eligibility.assess(lab_adapters.QWEN_RECIPE, rules))
+                for item in qwen() if item["state"] == "completed" and item["saves"]]
+
+    return [
+        _source("chat_lesson", lambda: from_runs("chat_tuning", lab_adapters.QWEN_RECIPE), UNREADABLE_RUNS),
+        _source("own_qwen", own_qwen, UNREADABLE_QWEN),
+        _source("gpt2", lambda: from_runs("gpt2_lora", lab_adapters.GPT2_RECIPE), UNREADABLE_RUNS),
+        _source("model_tree", trees, UNREADABLE_TREES),
+    ]

@@ -1,0 +1,74 @@
+/**
+ * Train → Run elsewhere (lab-4gh.10, phase 1) through the real server: the answer comes
+ * first, every check opens by keyboard, the page has no sideways scroll at 390 px in
+ * either theme, and nothing is sent anywhere: the page asks for nothing from another
+ * origin (not even an attempt the content security policy blocks) and makes no write.
+ * That the server's route connects to nothing is checked in server/tests/test_remote_run_*.py.
+ */
+import { expect, test, type Page } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
+
+async function tabTo(page: Page, name: string) {
+  for (let presses = 0; presses < 80; presses++) {
+    await page.keyboard.press("Tab");
+    const focused = await page.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
+    if (focused === name) return;
+  }
+  throw new Error(`Tab never reached "${name}"`);
+}
+
+test("says first that nothing the lab trains can run there, by keyboard, at both widths and themes", async ({ page, baseURL }, info) => {
+  const outward: string[] = [];
+  const writes: string[] = [];
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  // The lab's content security policy blocks a request to another origin before it reaches
+  // page.route, so a blocked attempt is caught here instead: as a request the browser saw,
+  // and as the policy's own violation report.
+  page.on("request", request => {
+    if (new URL(request.url()).origin !== new URL(baseURL!).origin) outward.push(request.url());
+  });
+  await page.addInitScript(() => document.addEventListener("securitypolicyviolation", event => {
+    console.error(`blocked by the content security policy: ${event.blockedURI}`);
+  }));
+  page.on("console", message => {
+    if (message.type() === "error" && /content security policy/i.test(message.text())) outward.push(message.text());
+  });
+  await page.route("**/*", async route => {
+    const request = route.request();
+    if (new URL(request.url()).origin !== new URL(baseURL!).origin) {
+      outward.push(request.url());
+      return route.abort();
+    }
+    if (!["GET", "HEAD"].includes(request.method())) {
+      writes.push(request.method() + " " + new URL(request.url()).pathname);
+      return route.abort();
+    }
+    return route.continue();
+  });
+  await page.goto("/train/run-elsewhere");
+  await expect(page).toHaveTitle("Run an adapter elsewhere · Model lab");
+  await expect(page.getByText("Nothing this lab trains today can run on Workers AI.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Run elsewhere", exact: true })).toHaveAttribute("aria-current", "page");
+  const kinds = page.getByRole("table", { name: "The lab's adapters against Workers AI's rules" });
+  await expect(kinds.getByRole("row")).toHaveCount(5);
+  await expect(kinds.getByText("Cannot run there: wrong base")).toHaveCount(4);
+  await expect(page.getByText("No saved adapters yet", { exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "Run elsewhere", exact: true }).focus();
+  await tabTo(page, "Every check for the chat lesson adapter");
+  await page.keyboard.press("Enter");
+  const checks = page.getByRole("table", { name: "Checks for Chat lesson adapter" });
+  await expect(checks.getByRole("row", { name: /Accepted base/ })).toContainText("Does not meet the rule");
+  await expect(checks.getByRole("row", { name: /File size/ })).toContainText("4,587,520 bytes of numbers (worked out)");
+
+  for (const width of [1440, 390]) for (const theme of ["Light", "Dark"]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.getByRole("button", { name: theme, exact: true }).press("Enter");
+    await noPageOverflow(page, width, `${width} px, ${theme}`);
+    await page.screenshot({ path: info.outputPath(`run-elsewhere-${width}-${theme}.png`), fullPage: true });
+  }
+  expect(outward).toEqual([]);
+  expect(writes).toEqual([]);
+  expect(errors).toEqual([]);
+});

@@ -29,11 +29,13 @@ import "./train.css";
 import { FineTuning } from "../fineTuning";
 
 const ChatTuning = lazy(() => import("../tuning/ChatTuning"));
+const RunElsewhere = lazy(() => import("../remoteRun"));
 
 /**
  * In learner order: the short experiment first (fixed settings, done in seconds), then a
- * run of your own, the guided comparisons, and the two fine-tunes, the chat model's
- * (which needs a 1.5 GB download) last.
+ * run of your own, the guided comparisons, the two fine-tunes, the chat model's
+ * (which needs a 1.5 GB download) after the other, and last whether an adapter could
+ * run on another provider's machines.
  */
 function Tabs() {
   return (
@@ -49,6 +51,7 @@ function Tabs() {
       </NavLink>
       <NavLink className="train-tabs__tab" to="/train/fine-tune">Fine-tune a saved model</NavLink>
       <NavLink className="train-tabs__tab" to="/train/chat-tuning">Fine-tune a chat model</NavLink>
+      <NavLink className="train-tabs__tab" to="/train/run-elsewhere">Run elsewhere</NavLink>
     </nav>
   );
 }
@@ -58,6 +61,7 @@ export function TrainScreen() {
   return <Routes>
     <Route path="chat-tuning" element={<Suspense fallback={<Loading label="Loading the chat model lesson" />}><ChatTuning navigation={<Tabs />} /></Suspense>} />
     <Route path="fine-tune" element={<FineTuning navigation={<Tabs />} />} />
+    <Route path="run-elsewhere" element={<Suspense fallback={<Loading label="Loading Run elsewhere" />}><RunElsewhere navigation={<Tabs />} /></Suspense>} />
     <Route path="lesson" element={
       <Page title="Watch training change a model" lede="Train one small model and compare its actual starting numbers with what it saves later.">
         <Tabs />

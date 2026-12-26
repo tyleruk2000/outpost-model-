@@ -1,0 +1,642 @@
+{
+ "version": 1,
+ "provider": "Cloudflare Workers AI",
+ "read": "2026-12-26",
+ "due": "2027-03-26",
+ "how_read": "Each page was read once on 26 December 2026 as Cloudflare serves it in Markdown (the page address followed by index.md; the model schemas as the JSON files the model page links to), with a plain GET that sent nothing about this lab, its owner or the machine. Each quotation is copied word for word, Markdown marks included, and was checked against the saved page before this file was written. Nothing reads these pages again: the lab and its tests read only this file.",
+ "pages": {
+  "loras": {
+   "address": "https://developers.cloudflare.com/workers-ai/features/fine-tunes/loras/",
+   "title": "Using LoRA adapters",
+   "date_modified": "2026-12-08"
+  },
+  "rest_api": {
+   "address": "https://developers.cloudflare.com/workers-ai/get-started/rest-api/",
+   "title": "REST API",
+   "date_modified": "2026-12-24"
+  },
+  "pricing": {
+   "address": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+   "title": "Pricing",
+   "date_modified": "2026-12-23"
+  },
+  "limits": {
+   "address": "https://developers.cloudflare.com/workers-ai/platform/limits/",
+   "title": "Limits",
+   "date_modified": "2026-12-11"
+  },
+  "autotrain": {
+   "address": "https://developers.cloudflare.com/workers-ai/guides/tutorials/fine-tune-models-with-autotrain/",
+   "title": "Fine Tune Models With AutoTrain from HuggingFace",
+   "date_modified": "2026-12-08"
+  },
+  "changelog_2025_04_11": {
+   "address": "https://developers.cloudflare.com/changelog/post/2025-04-11-new-models-faster-inference/",
+   "title": "Workers AI for Developer Week - faster inference, new models, async batch API, expanded LoRA support",
+   "date_modified": "2025-04-11"
+  },
+  "model_mistral_lora": {
+   "address": "https://developers.cloudflare.com/workers-ai/models/mistral-7b-instruct-v0.2-lora/",
+   "title": "mistral-7b-instruct-v0.2-lora",
+   "date_modified": null
+  },
+  "model_mistral_lora_input": {
+   "address": "https://developers.cloudflare.com/workers-ai/models/mistral-7b-instruct-v0.2-lora/sync-input.json",
+   "title": "SynchronousInput",
+   "date_modified": null
+  },
+  "model_mistral_lora_output": {
+   "address": "https://developers.cloudflare.com/workers-ai/models/mistral-7b-instruct-v0.2-lora/sync-output.json",
+   "title": "SynchronousOutput",
+   "date_modified": null
+  },
+  "model_qwen_coder": {
+   "address": "https://developers.cloudflare.com/workers-ai/models/qwen2.5-coder-32b-instruct/",
+   "title": "qwen2.5-coder-32b-instruct",
+   "date_modified": null
+  },
+  "model_llama_vision": {
+   "address": "https://developers.cloudflare.com/workers-ai/models/llama-3.2-11b-vision-instruct/",
+   "title": "llama-3.2-11b-vision-instruct",
+   "date_modified": null
+  },
+  "model_llama_guard": {
+   "address": "https://developers.cloudflare.com/workers-ai/models/llama-guard-3-8b/",
+   "title": "llama-guard-3-8b",
+   "date_modified": null
+  },
+  "api_create": {
+   "address": "https://developers.cloudflare.com/api/ai/finetunes/methods/create/",
+   "title": "Create a new Finetune",
+   "date_modified": null
+  },
+  "api_asset_upload": {
+   "address": "https://developers.cloudflare.com/api/ai/finetunes/assets/methods/create/",
+   "title": "Upload a Finetune Asset",
+   "date_modified": null
+  },
+  "api_delete": {
+   "address": "https://developers.cloudflare.com/api/ai/finetunes/methods/delete/",
+   "title": "Delete a Finetune",
+   "date_modified": null
+  }
+ },
+ "facts": [
+  {
+   "id": "lora_beta_free",
+   "topic": "pricing",
+   "page": "loras",
+   "quote": "This feature is in open beta and free during this period."
+  },
+  {
+   "id": "lora_models",
+   "topic": "bases",
+   "page": "loras",
+   "quote": "We only support LoRAs for a [variety of models](https://developers.cloudflare.com/workers-ai/models/?capabilities=LoRA) (must not be quantized)"
+  },
+  {
+   "id": "lora_rank",
+   "topic": "limits",
+   "page": "loras",
+   "quote": "Adapter must be trained with rank `r <=8` as well as larger ranks if up to 32. You can check the rank of a pre-trained LoRA adapter through the adapter's `config.json` file"
+  },
+  {
+   "id": "lora_rank_changelog",
+   "topic": "limits",
+   "page": "changelog_2025_04_11",
+   "quote": "We’ve upgraded our LoRA experience to include 8 newer models, and can support ranks of up to 32 with a 300MB safetensors file limit (previously limited to rank of 8 and 100MB safetensors)"
+  },
+  {
+   "id": "lora_file_size",
+   "topic": "limits",
+   "page": "loras",
+   "quote": "LoRA adapter file must be < 300MB"
+  },
+  {
+   "id": "lora_file_names",
+   "topic": "files",
+   "page": "loras",
+   "quote": "LoRA adapter files must be named `adapter_config.json` and `adapter_model.safetensors` exactly"
+  },
+  {
+   "id": "lora_file_types",
+   "topic": "files",
+   "page": "loras",
+   "quote": "You should have a `adapter_model.safetensors` file with model weights and `adapter_config.json` with your config information. *Note that we only accept adapter files in these types.*"
+  },
+  {
+   "id": "lora_adapter_count",
+   "topic": "limits",
+   "page": "loras",
+   "quote": "You can test up to 100 LoRA adapters per account"
+  },
+  {
+   "id": "lora_no_edit",
+   "topic": "files",
+   "page": "loras",
+   "quote": "Right now, you can't edit a fine tune's asset files after you upload it. We will support this soon, but for now you will need to create a new fine tune and upload files again if you would like to use a new LoRA."
+  },
+  {
+   "id": "lora_model_type",
+   "topic": "config",
+   "page": "loras",
+   "quote": "Before you upload your LoRA adapter, you'll need to edit your `adapter_config.json` file to include `model_type` as one of `mistral`, `gemma` or `llama` like below."
+  },
+  {
+   "id": "lora_config_example",
+   "topic": "config",
+   "page": "loras",
+   "quote": "  \"target_modules\": [\n    \"q_proj\",\n    \"v_proj\"\n  ],\n  \"task_type\": \"CAUSAL_LM\",\n  \"model_type\": \"mistral\","
+  },
+  {
+   "id": "autotrain_model_type",
+   "topic": "config",
+   "page": "autotrain",
+   "quote": "Where `model_type` is the architecture. Current valid values are `mistral`, `gemma`, and `llama`."
+  },
+  {
+   "id": "autotrain_bases",
+   "topic": "bases",
+   "page": "autotrain",
+   "quote": "- **model\\_name**: Choose from one of the official HuggingFace base models that we support:\n  - `mistralai/Mistral-7B-Instruct-v0.2`\n  - `google/gemma-2b-it`\n  - `google/gemma-7b-it`\n  - `meta-llama/llama-2-7b-chat-hf`"
+  },
+  {
+   "id": "autotrain_settings",
+   "topic": "limits",
+   "page": "autotrain",
+   "quote": "- **quantization**: Change the drop down to `none`\n- **lora-r**: Change the value to `8`"
+  },
+  {
+   "id": "rest_token_edit",
+   "topic": "authentication",
+   "page": "loras",
+   "quote": "You will need a Cloudflare API Token with `Workers AI: Edit` permissions to make calls to our REST API, which you can generate via the Cloudflare Dashboard."
+  },
+  {
+   "id": "rest_token_custom",
+   "topic": "authentication",
+   "page": "rest_api",
+   "quote": "that token will need permissions for both `Workers AI - Read` and `Workers AI - Edit`."
+  },
+  {
+   "id": "rest_account_id",
+   "topic": "authentication",
+   "page": "rest_api",
+   "quote": "For **Get Account ID**, copy the value for **Account ID**. Save that value for future use."
+  },
+  {
+   "id": "rest_create",
+   "topic": "requests",
+   "page": "loras",
+   "quote": "curl \"https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/ai/finetunes\" \\\n\t--request POST \\\n\t--header \"Authorization: Bearer $CLOUDFLARE_API_TOKEN\" \\\n\t--json '{\n\t\t\"model\": \"SUPPORTED_MODEL_NAME\",\n\t\t\"name\": \"FINETUNE_NAME\",\n\t\t\"description\": \"OPTIONAL_DESCRIPTION\"\n\t}'"
+  },
+  {
+   "id": "rest_upload_each",
+   "topic": "requests",
+   "page": "loras",
+   "quote": "You have to call the upload endpoint each time you want to upload a new file, so you usually run this once for `adapter_model.safetensors` and once for `adapter_config.json`."
+  },
+  {
+   "id": "rest_upload_name_or_id",
+   "topic": "requests",
+   "page": "loras",
+   "quote": "You can either use the finetune `name` or `id` that you used when you created the fine tune."
+  },
+  {
+   "id": "rest_upload",
+   "topic": "requests",
+   "page": "loras",
+   "quote": "curl -X POST https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/finetunes/{FINETUNE_ID}/finetune-assets/ \\\n    -H 'Authorization: Bearer {API_TOKEN}' \\\n    -H 'Content-Type: multipart/form-data' \\\n    -F 'file_name=adapter_model.safetensors' \\\n    -F 'file=@{PATH/TO/adapter_model.safetensors}'"
+  },
+  {
+   "id": "rest_list",
+   "topic": "requests",
+   "page": "loras",
+   "quote": "curl \"https://api.cloudflare.com/client/v4/accounts/$ACCOUNT_ID/ai/finetunes\" \\\n\t--request GET \\\n\t--header \"Authorization: Bearer $CLOUDFLARE_API_TOKEN\""
+  },
+  {
+   "id": "cli_delete",
+   "topic": "requests",
+   "page": "loras",
+   "quote": "To remove a fine-tune when you no longer need it, run `cf ai finetunes delete <FINETUNE_ID>`."
+  },
+  {
+   "id": "run_template",
+   "topic": "calling",
+   "page": "loras",
+   "quote": "You should use the chat template that your LoRA was trained on, but you can try running it with `raw: true` and the messages template like below."
+  },
+  {
+   "id": "run_rest",
+   "topic": "calling",
+   "page": "loras",
+   "quote": "curl https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/run/@cf/mistral/mistral-7b-instruct-v0.2-lora \\\n  -H 'Authorization: Bearer {API_TOKEN}' \\\n  -d '{\n    \"messages\": [{\"role\": \"user\", \"content\": \"Hello world\"}],\n    \"raw\": \"true\",\n    \"lora\": \"00000000-0000-0000-0000-000000000\"\n  }'"
+  },
+  {
+   "id": "api_create_body",
+   "topic": "requests",
+   "page": "api_create",
+   "quote": "- `model` (`workers-ai-create-finetune.model`; string, required)\n- `name` (`workers-ai-create-finetune.name`; string, required)\n- `description` (`workers-ai-create-finetune.description`; string, optional)"
+  },
+  {
+   "id": "api_create_permissions",
+   "topic": "authentication",
+   "page": "api_create",
+   "quote": "Accepted token permissions (at least one required): `AI Search Index Engine`, `Auto Rag Write Run Engine`, `Workers AI Write`."
+  },
+  {
+   "id": "api_upload_file_name",
+   "topic": "requests",
+   "page": "api_asset_upload",
+   "quote": "- `file_name` (`workers-ai-upload-finetune-asset.file_name`; string, required) — Name of the file (adapter_config.json or adapter_model.safetensors)."
+  },
+  {
+   "id": "api_delete",
+   "topic": "requests",
+   "page": "api_delete",
+   "quote": "`DELETE /accounts/{account_id}/ai/finetunes/{finetune_id}`"
+  },
+  {
+   "id": "api_delete_effect",
+   "topic": "requests",
+   "page": "api_delete",
+   "quote": "Delete a finetune. Any in-flight requests referencing the lora will fail after the files are deleted."
+  },
+  {
+   "id": "api_delete_auth",
+   "topic": "authentication",
+   "page": "api_delete",
+   "quote": "- `api_token`, http bearer, header `Authorization`"
+  },
+  {
+   "id": "mistral_id",
+   "topic": "bases",
+   "page": "model_mistral_lora",
+   "quote": "`@cf/mistral/mistral-7b-instruct-v0.2-lora`"
+  },
+  {
+   "id": "mistral_lora_yes",
+   "topic": "bases",
+   "page": "model_mistral_lora",
+   "quote": "| LoRA | Yes |"
+  },
+  {
+   "id": "mistral_description",
+   "topic": "bases",
+   "page": "model_mistral_lora",
+   "quote": "The Mistral-7B-Instruct-v0.2 Large Language Model (LLM) is an instruct fine-tuned version of the Mistral-7B-v0.2."
+  },
+  {
+   "id": "mistral_context",
+   "topic": "limits",
+   "page": "model_mistral_lora",
+   "quote": "| Context Window [↗](https://developers.cloudflare.com/workers-ai/platform/glossary/) | 15,000 tokens |"
+  },
+  {
+   "id": "mistral_input_required",
+   "topic": "calling",
+   "page": "model_mistral_lora_input",
+   "quote": "\"required\":[\"prompt\"]"
+  },
+  {
+   "id": "mistral_input_lora",
+   "topic": "calling",
+   "page": "model_mistral_lora_input",
+   "quote": "\"lora\":{\"type\":\"string\",\"description\":\"Name of the LoRA (Low-Rank Adaptation) model to fine-tune the base model.\"}"
+  },
+  {
+   "id": "mistral_input_raw",
+   "topic": "calling",
+   "page": "model_mistral_lora_input",
+   "quote": "\"raw\":{\"type\":\"boolean\",\"default\":false,\"description\":\"If true, a chat template is not applied and you must adhere to the specific model's expected formatting.\"}"
+  },
+  {
+   "id": "mistral_input_stream",
+   "topic": "calling",
+   "page": "model_mistral_lora_input",
+   "quote": "\"stream\":{\"type\":\"boolean\",\"default\":false,\"description\":\"If true, the response will be streamed back incrementally using SSE, Server Sent Events.\"}"
+  },
+  {
+   "id": "mistral_input_max_tokens",
+   "topic": "calling",
+   "page": "model_mistral_lora_input",
+   "quote": "\"max_tokens\":{\"type\":\"integer\",\"default\":256,\"description\":\"The maximum number of tokens to generate in the response.\"}"
+  },
+  {
+   "id": "mistral_input_seed",
+   "topic": "calling",
+   "page": "model_mistral_lora_input",
+   "quote": "\"seed\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":9999999999,\"description\":\"Random seed for reproducibility of the generation.\"}"
+  },
+  {
+   "id": "mistral_output_usage",
+   "topic": "calling",
+   "page": "model_mistral_lora_output",
+   "quote": "\"usage\":{\"type\":\"object\",\"description\":\"Usage statistics for the inference request\",\"properties\":{\"prompt_tokens\":{\"type\":\"number\",\"description\":\"Total number of tokens in input\",\"default\":0},\"completion_tokens\":{\"type\":\"number\",\"description\":\"Total number of tokens in output\",\"default\":0},\"total_tokens\":{\"type\":\"number\",\"description\":\"Total number of input and output tokens\",\"default\":0}}}"
+  },
+  {
+   "id": "qwen_coder_id",
+   "topic": "bases",
+   "page": "model_qwen_coder",
+   "quote": "`@cf/qwen/qwen2.5-coder-32b-instruct`"
+  },
+  {
+   "id": "qwen_coder_lora_yes",
+   "topic": "bases",
+   "page": "model_qwen_coder",
+   "quote": "| LoRA | Yes |"
+  },
+  {
+   "id": "qwen_coder_price",
+   "topic": "pricing",
+   "page": "model_qwen_coder",
+   "quote": "| Unit Pricing | $0.66 per M input tokens, $1.00 per M output tokens |"
+  },
+  {
+   "id": "llama_vision_id",
+   "topic": "bases",
+   "page": "model_llama_vision",
+   "quote": "`@cf/meta/llama-3.2-11b-vision-instruct`"
+  },
+  {
+   "id": "llama_vision_lora_yes",
+   "topic": "bases",
+   "page": "model_llama_vision",
+   "quote": "| LoRA | Yes |"
+  },
+  {
+   "id": "llama_vision_price",
+   "topic": "pricing",
+   "page": "model_llama_vision",
+   "quote": "| Unit Pricing | $0.0485 per M input tokens, $0.676 per M output tokens |"
+  },
+  {
+   "id": "llama_guard_id",
+   "topic": "bases",
+   "page": "model_llama_guard",
+   "quote": "`@cf/meta/llama-guard-3-8b`"
+  },
+  {
+   "id": "llama_guard_lora_yes",
+   "topic": "bases",
+   "page": "model_llama_guard",
+   "quote": "| LoRA | Yes |"
+  },
+  {
+   "id": "llama_guard_price",
+   "topic": "pricing",
+   "page": "model_llama_guard",
+   "quote": "| Unit Pricing | $0.484 per M input tokens, $0.03 per M output tokens |"
+  },
+  {
+   "id": "pricing_rate",
+   "topic": "pricing",
+   "page": "pricing",
+   "quote": "Workers AI is included in both the [Free and Paid Workers plans](https://developers.cloudflare.com/workers/platform/pricing/) and is priced at **$0.011 per 1,000 Neurons**."
+  },
+  {
+   "id": "pricing_free",
+   "topic": "pricing",
+   "page": "pricing",
+   "quote": "Our free allocation allows anyone to use a total of **10,000 Neurons per day at no charge**. To use more than 10,000 Neurons per day, you need to sign up for the [Workers Paid plan](https://developers.cloudflare.com/workers/platform/pricing/#workers). On Workers Paid, you will be charged at $0.011 / 1,000 Neurons for any usage above the free allocation of 10,000 Neurons per day."
+  },
+  {
+   "id": "pricing_plans",
+   "topic": "pricing",
+   "page": "pricing",
+   "quote": "| Workers Free | 10,000 Neurons per day | N/A - Upgrade to Workers Paid |\n| Workers Paid | 10,000 Neurons per day | $0.011 / 1,000 Neurons |"
+  },
+  {
+   "id": "pricing_neurons",
+   "topic": "pricing",
+   "page": "pricing",
+   "quote": "Neurons are our way of measuring AI outputs across different models, representing the GPU compute needed to perform your request."
+  },
+  {
+   "id": "limits_text_generation",
+   "topic": "limits",
+   "page": "limits",
+   "quote": "- 300 requests per minute, unless the model requires the Workers Paid plan"
+  }
+ ],
+ "catalogue_survey": {
+  "address": "https://developers.cloudflare.com/workers-ai/models/",
+  "pages_read": 53,
+  "rule": "A model counts as accepting adapters only when its own page shows the row \"| LoRA | Yes |\".",
+  "pages_with_lora_row": [
+   "https://developers.cloudflare.com/workers-ai/models/llama-3.2-11b-vision-instruct/",
+   "https://developers.cloudflare.com/workers-ai/models/llama-guard-3-8b/",
+   "https://developers.cloudflare.com/workers-ai/models/mistral-7b-instruct-v0.2-lora/",
+   "https://developers.cloudflare.com/workers-ai/models/qwen2.5-coder-32b-instruct/"
+  ],
+  "note": "Several other model pages list a `lora` input without that row; they are not counted. The addresses of the older Gemma LoRA models and Gemma 3 12B redirect to the catalogue with \"?unavailable=\" (seen 26 December 2026)."
+ },
+ "accepted_bases": [
+  {
+   "model_id": "@cf/mistral/mistral-7b-instruct-v0.2-lora",
+   "name": "Mistral 7B Instruct v0.2",
+   "facts": [
+    "mistral_id",
+    "mistral_lora_yes",
+    "mistral_description"
+   ],
+   "lora_input": true,
+   "upstream": "mistralai/Mistral-7B-Instruct-v0.2",
+   "upstream_facts": [
+    "autotrain_bases"
+   ],
+   "upstream_revision": null,
+   "model_type": "mistral",
+   "model_type_facts": [
+    "lora_config_example"
+   ],
+   "price_facts": []
+  },
+  {
+   "model_id": "@cf/qwen/qwen2.5-coder-32b-instruct",
+   "name": "Qwen 2.5 Coder 32B Instruct",
+   "facts": [
+    "qwen_coder_id",
+    "qwen_coder_lora_yes"
+   ],
+   "lora_input": true,
+   "upstream": null,
+   "upstream_facts": [],
+   "upstream_revision": null,
+   "model_type": null,
+   "model_type_facts": [],
+   "price_facts": [
+    "qwen_coder_price"
+   ]
+  },
+  {
+   "model_id": "@cf/meta/llama-3.2-11b-vision-instruct",
+   "name": "Llama 3.2 11B Vision Instruct",
+   "facts": [
+    "llama_vision_id",
+    "llama_vision_lora_yes"
+   ],
+   "lora_input": true,
+   "upstream": null,
+   "upstream_facts": [],
+   "upstream_revision": null,
+   "model_type": null,
+   "model_type_facts": [],
+   "price_facts": [
+    "llama_vision_price"
+   ]
+  },
+  {
+   "model_id": "@cf/meta/llama-guard-3-8b",
+   "name": "Llama Guard 3 8B",
+   "facts": [
+    "llama_guard_id",
+    "llama_guard_lora_yes"
+   ],
+   "lora_input": false,
+   "upstream": null,
+   "upstream_facts": [],
+   "upstream_revision": null,
+   "model_type": null,
+   "model_type_facts": [],
+   "price_facts": [
+    "llama_guard_price"
+   ]
+  }
+ ],
+ "values": {
+  "max_rank": {
+   "value": 32,
+   "facts": [
+    "lora_rank",
+    "lora_rank_changelog"
+   ],
+   "contains": [
+    "32"
+   ]
+  },
+  "max_file_bytes_exclusive": {
+   "value": 300000000,
+   "facts": [
+    "lora_file_size"
+   ],
+   "contains": [
+    "< 300MB"
+   ],
+   "note": "The page does not say whether MB means 10^6 or 2^20 bytes; the lab uses the smaller reading, 300,000,000 bytes."
+  },
+  "file_names": {
+   "value": [
+    "adapter_config.json",
+    "adapter_model.safetensors"
+   ],
+   "facts": [
+    "lora_file_names"
+   ],
+   "contains": [
+    "`adapter_config.json`",
+    "`adapter_model.safetensors`"
+   ]
+  },
+  "model_types": {
+   "value": [
+    "mistral",
+    "gemma",
+    "llama"
+   ],
+   "facts": [
+    "lora_model_type",
+    "autotrain_model_type"
+   ],
+   "contains": [
+    "`mistral`",
+    "`gemma`",
+    "`llama`"
+   ]
+  },
+  "max_adapters": {
+   "value": 100,
+   "facts": [
+    "lora_adapter_count"
+   ],
+   "contains": [
+    "100 LoRA adapters"
+   ]
+  },
+  "free_neurons_per_day": {
+   "value": 10000,
+   "facts": [
+    "pricing_free"
+   ],
+   "contains": [
+    "10,000 Neurons per day"
+   ]
+  },
+  "usd_per_1000_neurons": {
+   "value": "0.011",
+   "facts": [
+    "pricing_rate"
+   ],
+   "contains": [
+    "$0.011 per 1,000 Neurons"
+   ]
+  },
+  "api_base": {
+   "value": "https://api.cloudflare.com/client/v4/",
+   "facts": [
+    "rest_create",
+    "api_delete_effect"
+   ],
+   "contains": [
+    "https://api.cloudflare.com/client/v4/"
+   ]
+  }
+ },
+ "not_checked": [
+  {
+   "id": "tensor_names_and_type",
+   "what": "The tensor names and the number type Cloudflare expects inside adapter_model.safetensors.",
+   "why": "No page read on 26 December 2026 states them; the documentation's own search found nothing for them."
+  },
+  {
+   "id": "upstream_revision",
+   "what": "Which revision of mistralai/Mistral-7B-Instruct-v0.2 Cloudflare serves, and the upstream weights of the other three accepted models.",
+   "why": "The AutoTrain tutorial names the Hugging Face repository for Mistral; no page names a revision, and the other model pages name no repository."
+  },
+  {
+   "id": "adapter_billing",
+   "what": "Whether requests that use an adapter are counted in Neurons.",
+   "why": "The LoRA page says the feature is free during the open beta; the pricing page has no row for the Mistral LoRA model and says nothing about adapters."
+  },
+  {
+   "id": "free_plan_over_allowance",
+   "what": "What happens on Workers Free past 10,000 Neurons in a day (refused, or something else).",
+   "why": "The pricing table says \"N/A - Upgrade to Workers Paid\" and nothing more."
+  },
+  {
+   "id": "model_type_for_other_bases",
+   "what": "Which model_type an adapter for each accepted base other than Mistral needs.",
+   "why": "The LoRA page and the tutorial name mistral, gemma and llama as the values without saying which model takes which; the example shows mistral. The Qwen 2.5 Coder page shows the LoRA row, though none of the three values names Qwen."
+  },
+  {
+   "id": "megabyte_unit",
+   "what": "Whether 300MB means 300,000,000 or 314,572,800 bytes.",
+   "why": "Not stated; the lab uses the smaller."
+  },
+  {
+   "id": "prompt_or_messages",
+   "what": "Whether a run with raw true takes prompt or messages.",
+   "why": "The LoRA page's examples send messages with raw; the model's input schema, as read, requires prompt."
+  },
+  {
+   "id": "fine_tune_name_rules",
+   "what": "Which characters and length a fine-tune name may have.",
+   "why": "The create endpoint lists name as a required string and nothing more."
+  },
+  {
+   "id": "lora_rate_limits",
+   "what": "Any rate limit specific to adapters or fine-tunes.",
+   "why": "The limits page gives 300 requests a minute for text generation and nothing specific to adapters."
+  }
+ ]
+}

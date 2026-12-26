@@ -11,6 +11,77 @@ with quotations, not the page as served; each is marked in the table below, and 
 re-reads every one, verbatim, before it reaches a page. Nothing about this project, its
 owner or this machine was sent in any request; the searches used generic terms only.
 
+## Settled by the builder, 26 December 2026
+
+The reviewer left three points to the builder of phase 1. They are settled here and the
+rest of this design is read with them.
+
+**(a) The rules are read once and kept in the repository; nothing is read at build or run
+time.** Phase 1 no longer "re-reads every page" as part of building or running anything.
+The builder read each Cloudflare page once, on 26 December 2026, as served (the page
+address with `index.md`, which Cloudflare's documentation serves as Markdown), with a
+plain GET that sent nothing about this project. Every fact the lab relies on is copied
+word for word into one small file, `server/modellab/remote_run/workers_ai_rules.json`:
+for each fact the quotation, the page's address, the page's own `dateModified` where it
+has one, and the date it was read. Each machine value the code uses (the largest rank,
+the file size limit, the two file names, the allowed `model_type` values, the accepted
+model IDs, the adapter count) names the fact it rests on, and a test checks that the
+quotation holds the value. What could not be read or is not stated is listed in the same
+file under `not_checked`, with why; nothing is filled in from memory. The product and
+every test read only this file, offline. The file has a due date (read date plus 90 days
+**(call)**); after it the screen says the record is due for a fresh check, and it still
+works. Refreshing it is a deliberate act by a person or an agent allowed to read the
+pages, in its own commit, never a step of the build, a test or the server.
+
+**(b) Deleting what was deployed, after a restart, without keeping the token.** A deploy
+record keeps the fine-tune's **name** in full (the lab makes it, `modellab-<run>-step-<n>`;
+it holds no secret), the fine-tune's id as a SHA-256 with its last four characters, and
+the account ID as a SHA-256 only. It never holds the token. **Delete on Workers AI**
+asks for the account ID and a token again, then: (1) checks the typed account ID hashes
+to the recorded one, and refuses before any request if not; (2) on the press, lists the
+account's fine-tunes (`GET .../ai/finetunes`), finds the one with the recorded name, and
+refuses unless its id hashes to the recorded id; (3) sends `DELETE
+/accounts/{account_id}/ai/finetunes/{finetune_id}`, the endpoint the API reference
+documents (read 26 December 2026, recorded in the rules file). So a restart loses
+nothing a deletion needs. If the fine-tune is no longer listed, the record says it was
+not found and offers to forget the record. The page always shows the equivalent `cf ai
+finetunes delete <FINETUNE_ID>` command and the dashboard route as text. Deleting an
+export locally (Storage) keeps its deploy record until the fine-tune is deleted or the
+person chooses to forget it, and Storage says so.
+
+**(c) An overall time limit for every request and every action.** `cloudflare.py` keeps
+httpx's per-operation limits (connect 10 s, read, write and pool 30 s each) and adds an
+overall deadline that httpx does not have: 120 s for each request, from just before it
+is sent to the end of the reply, and 300 s for a whole action (a deploy's three
+requests, or a delete's two) **(call)**. The lab enforces them itself: the upload body is
+sent from a generator that checks the deadline between chunks, and the reply is read
+in chunks that check the deadline and the byte cap, so a slow trickle cannot hold the
+request open. Passing a deadline closes the client and ends the action; the result says
+which request was under way, that it may already have reached Cloudflare, and what was
+already created on the account and how to delete it. Nothing retries by itself.
+
+**Also decided for phase 1.** The screen is **Train → Run elsewhere**
+(`/train/run-elsewhere`), a sixth Train tab, as decision 4 recommends. The eligibility
+check in phase 1 assesses each saved adapter by the fixed recipe of the kind of run that
+made it (rank, target layers, number type, worked-out size), which each kind's own
+saved-file checks already enforce; it does not open the saved files. Phase 2's export
+reads the file's header when it actually reads the file. The check needs only the base to
+refuse, and says so first; the shape checks are still shown, so a person sees that the
+Qwen adapter's shape would fit and only its base does not.
+
+**What the record of 26 December 2026 changed in the table below.** The table was made
+from a summarising tool; the rules file supersedes it, and where they differ the file is
+right. Read as served: the REST delete endpoint is documented; the Mistral LoRA model's
+input schema lists `stream`, and its output schema gives `usage` as `prompt_tokens`,
+`completion_tokens` and `total_tokens`; of the 53 model pages in the catalogue, four show
+"LoRA | Yes" (`@cf/mistral/mistral-7b-instruct-v0.2-lora`,
+`@cf/qwen/qwen2.5-coder-32b-instruct`, `@cf/meta/llama-3.2-11b-vision-instruct`,
+`@cf/meta/llama-guard-3-8b`); several other pages list a `lora` input without that row,
+and the rules file counts only the row; the AutoTrain tutorial names
+`mistralai/Mistral-7B-Instruct-v0.2` as the Hugging Face base for Mistral (no revision);
+the page's example requests now use `messages`, while the model's input schema requires
+`prompt`.
+
 ## The short answer first
 
 **Nothing the lab trains today can run on Workers AI.** The lab makes LoRA adapters for
@@ -122,7 +193,7 @@ own saved adapters. It answers one question per saved adapter, with every reason
 The page says plainly, in the first lines: "Your adapters were trained on Qwen3-0.6B.
 Workers AI does not offer that model, so it cannot apply them. An adapter only works on
 the exact model it was trained on." The accepted list is a dated record in the lab
-(`remote_run/providers.json`, below), not fetched: the page says "list read 26 December
+(`remote_run/workers_ai_rules.json`, below), not fetched: the page says "list read 26 December
 2026 from Cloudflare's documentation" and shows when it is due for a fresh check.
 
 **Worked size of the Mistral adapter** (worked out from the published `config.json`, not
@@ -276,9 +347,9 @@ adapter the button is absent and the reason is shown instead.
   the run's own data **(call)**, `max_tokens` and `seed` fixed and shown. **Run here**
   needs no account. **Run on Workers AI** connects out. The result table is described
   under "What is measured".
-- **Delete on Workers AI**: removes the fine-tune from the account (endpoint to be
-  checked in phase 1; if Cloudflare has no REST delete, the button is replaced by the
-  `cf ai finetunes delete` command as text).
+- **Delete on Workers AI**: removes the fine-tune from the account by the documented
+  `DELETE .../ai/finetunes/{finetune_id}`, found again by its recorded name after a
+  restart (settled point (b)); the `cf ai finetunes delete` command is shown as text too.
 
 States for part 4: no export yet (the plan button is disabled, with why); plan shown;
 deploying (progress, Stop does not unsend a request already sent, and says so); deployed;
@@ -356,7 +427,7 @@ fine-tune UUID.
 
 ### Server (all new files)
 
-- `server/modellab/remote_run/providers.json`: the dated record of what was read from
+- `server/modellab/remote_run/workers_ai_rules.json`: the dated record of what was read from
   Cloudflare: accepted bases (id, upstream name, `model_type`, the source page and the
   read date), the rank and size limits, the required file names and config fields, the
   published rate if any. The page reads it; nothing is fetched.
@@ -380,7 +451,7 @@ fine-tune UUID.
   no network; its SHA-256 is over its canonical JSON with the token excluded.
 - `remote_run/cloudflare.py`: the only module that connects out. An `httpx.Client` made
   per action with a fixed base `https://api.cloudflare.com/client/v4/`, no redirects
-  followed, a connect and read time limit, a cap on reply bytes, no proxy from the
+  followed, per-operation time limits and an overall deadline per request and per action (settled point (c)), a cap on reply bytes, no proxy from the
   environment (`trust_env=False`), and the transport passed in (tests pass
   `httpx.MockTransport`). Every exception and every reply body passes through one
   `redact()` that replaces the token, the account ID and the fine-tune ID before it
@@ -420,7 +491,7 @@ fine-tune UUID.
   each check with value and outcome, round-trip receipt, both files' sizes and SHA-256).
 - `deploys/<id>.json` (`version`, export id, the plan's SHA-256, the account ID as a
   SHA-256 only, each request's method, path with `<account>` placeholder, status, time
-  in milliseconds, the fine-tune name, the fine-tune id as a SHA-256 plus its last four
+  in milliseconds, the fine-tune name in full (settled point (b)), the fine-tune id as a SHA-256 plus its last four
   characters for display, created and deleted times). Never the token.
 - `compares/<id>.json`: the table above, the prompt, the replies, the settings.
 - All written whole with the lab's durable write, as the agents lab does.
@@ -504,7 +575,7 @@ only on the base it was trained on.
 - **Disk.** 45 GiB free on 26 December; the download takes 14.48 GB and the export a few
   more MB. The download's plan shows the space left after it.
 - **The service changes.** The LoRA feature is in beta; models have come and gone since
-  2025 (the Gemma LoRA pages are gone). `providers.json` has a read date and due date;
+  2025 (the Gemma LoRA pages are gone). `workers_ai_rules.json` has a read date and due date;
   the page says when it is due.
 - **Spending.** On the Workers Paid plan, usage beyond the free allowance is charged.
   Decision 2 keeps the owner on an account where it cannot be.
@@ -518,10 +589,11 @@ Each small enough to build and review on its own (S about a day of agent work, M
 to three). Phases 1 to 5 need no Cloudflare account; phase 4 needs the owner's approval
 of one download.
 
-1. **Rules record and eligibility** (S to M). Re-read every Cloudflare page above
-   verbatim, fill `providers.json` with quotations and dates, the eligibility check, `GET
-   /api/remote-run/adapters`, part 2 of the screen, the glossary entries. Shows today's
-   honest result: every saved adapter "cannot run there", with why.
+1. **Rules record and eligibility** (S to M). Read every Cloudflare page above once,
+   as served, and record the facts word for word in `workers_ai_rules.json` (settled
+   point (a)); the eligibility check, `GET /api/remote-run/adapters`, part 2 of the
+   screen, the glossary entries. Shows today's honest result: every saved adapter
+   "cannot run there", with why.
 2. **Export and its checks** (M). `export.py`, the safetensors writer, the round trip in
    the standard-tools environment on the tiny random Mistral, the export routes and part
    3, Storage's new kind. Tested on fixtures only.
