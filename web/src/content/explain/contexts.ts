@@ -845,6 +845,26 @@ export const excerptContexts = {
     next: "The numbers are turned back into approximate weights and the held-back loss is measured.",
     example: "Worked example: the row [−0.3, 0, 0.45] in 8 bits has scale 0.75 ÷ 255 ≈ 0.00294 and zero point 102; 0.45 is stored as 255 and comes back as (255 − 102) × 0.00294 ≈ 0.45.",
   },
+  mcp_handle: {
+    title: "Answer one MCP request without a network",
+    trigger: "An MCP request reaches the lab's MCP server.",
+    location: "MCP server on the Python server",
+    input: "The HTTP method, the request's headers and its body bytes, and the records to answer from: the lab's own or the practice records.",
+    operation: "Python refuses anything but POST, parses one JSON-RPC message, tells the 2026-07-28 revision (version in _meta, headers checked against the body) from 2025-11-25 (opened with initialize), then answers ping, server/discover, tools/list or tools/call. Every error is a JSON-RPC error; nothing is kept between requests.",
+    output: "An HTTP status, headers that say no-store, and the reply's JSON bytes.",
+    next: "The caller sends the bytes back unchanged.",
+    example: "tools/call for get_run with run_id run-a on the practice records gives its three evaluations, as structured content and as the same JSON in a text block.",
+  },
+  mcp_records_projection: {
+    title: "Choose what of a run or dataset a tool may return",
+    trigger: "An MCP tool reads a run or a dataset.",
+    location: "MCP server on the Python server",
+    input: "A stored run with its metric rows, or a dataset's manifest.",
+    operation: "Python builds a new record from a list of allowed fields, checking each one's type; anything not on the list is dropped. A private dataset's name becomes null. Text, previews, paths, addresses, samples, prompts and error messages are never on the list.",
+    output: "Ids, statuses, counts, numeric settings and losses.",
+    next: "The tool returns the record as structured content and as JSON text.",
+    example: "A run's sample prompt and evaluation samples are left out; its losses at each evaluation are kept, thinned to at most 100.",
+  },
 } satisfies Record<ExcerptName, ExcerptContext>;
 
 export const excerptTopicNotes: Partial<Record<ExplainTopic, string>> = {
