@@ -107,7 +107,9 @@ export type ExcerptName =
   | "durable_effect"
   | "durable_resume"
   | "mcp_handle"
-  | "mcp_records_projection";
+  | "mcp_records_projection"
+  | "actor_turn_effect"
+  | "actor_wake";
 
 /** `POST /api/inspect/trace` body: `inspect/routes.py` `TraceRequest`. */
 export interface TraceRequest {

@@ -1,0 +1,10 @@
+{
+  "about": "The worked example for An agent that sleeps, and the code check run on the actor's files after it. The message is authored; the model's words are its own.",
+  "actor": "greenhouse-keeper",
+  "model": "qwen3:1.7b",
+  "message": "Greenhouse A's tomatoes were just planted. Remember that, and remind me in 2 minutes to water them.",
+  "timer_note_contains": "water",
+  "board": {"contains": ["24", "greenhouse a"], "lines_in_wake": 1},
+  "memory_contains": "tomato",
+  "timers_set": 1
+}
