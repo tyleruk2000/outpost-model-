@@ -79,7 +79,8 @@ function HowItIsProtected() {
         the last 660 seconds, so a recorded request cannot be sent again while the machine keeps running:
         a <GlossaryTerm term="Replay attack">replay</GlossaryTerm>.
         Its answer is signed too, and this lab checks that it came from the <GlossaryTerm term="Machine identity">machine
-        identity</GlossaryTerm> it pinned when the machine was added. Two labs work together only when their <GlossaryTerm
+        identity</GlossaryTerm> it pinned when the machine was added. Every request after the add also names that
+        identity, so another machine that holds the same key refuses it. Two labs work together only when their <GlossaryTerm
         term="Fleet protocol version">fleet protocol version</GlossaryTerm> is the same; their <GlossaryTerm
         term="Lab version">lab version</GlossaryTerm> may differ.
       </p>

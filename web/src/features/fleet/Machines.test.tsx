@@ -91,6 +91,15 @@ describe("Machines: the guide", () => {
     expect(within(intro).getByRole("link", { name: "A fleet of machines" })).toHaveAttribute("href", GUIDE);
   });
 
+  it("how a check is protected says a request names the machine it is for (fleet protocol 2)", async () => {
+    lab({ [LIST]: { body: [] } });
+    renderWithApp(<Machines />);
+    await screen.findByRole("heading", { name: "What a fleet is for" });
+    const details = screen.getByText("How a check is protected").closest("details")!;
+    expect(details).toHaveTextContent(
+      "Every request after the add also names that identity, so another machine that holds the same key refuses it.");
+  });
+
   it("the purpose text links the fleet guide beside the list of machines", async () => {
     hidePage();
     lab({ [LIST]: { body: [machineView()] } });
