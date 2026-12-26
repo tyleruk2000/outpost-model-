@@ -5,7 +5,10 @@ break another only when that path runs. A module that another module needs gives
 public name (lab-hhq.16). This test reads every module under `modellab/` and finds each
 reference to another `modellab` module's underscore name: `from modellab.x import _y`
 (also relative), and `x._y` where `x` is a `modellab` module imported by that name in the
-same function or at the top of the file. Every reference found must be on the list below,
+same function or at the top of the file. It does not see a full dotted name
+(`import modellab.x` then `modellab.x._y`), `getattr(x, "_y")`, a name given as a string
+(`monkeypatch.setattr`, `importlib`), or underscore attributes of objects; none of these
+reach another module's private name in `modellab/` today. Every reference found must be on the list below,
 and every entry on the list must still be found, so the list can only shrink.
 
 The list holds only what was left on purpose, in five groups:
