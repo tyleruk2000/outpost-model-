@@ -290,7 +290,15 @@ well, and is then the page: no more than it could already do with the lab's own 
 records `from`, "this computer" (a loopback address) or "network", as the lab's MCP server and
 chat API do. Only the burst experiment takes permits; the cache, fallback and time-limit
 experiments pass `limit: False` (their lines' `bucket` is null), so the rate limit never hides
-what they measure, and the burst's caller starts with a full bucket each time.
+what they measure, and the burst's caller starts with a full bucket each time. **Review of
+phase 2:** the buckets of `page`, `experiment` and `burst` are kept outside the 16-caller
+bound, so a program that invents a name per request cannot leave the page or the burst
+without a bucket; the front door takes `content-type: application/json` only (415
+`gateway_content_type` otherwise, logged as `refused_request`), as the Agents lab's routes
+read their bodies, so a form on another site cannot post to it; a routed model's name must be
+printable ASCII with no space, since it goes back in `x-gateway-model`; and the settings and
+the cache cannot be changed while the gateway's records are being deleted (409
+`gateway_paused`).
 
 ## Time limits and fallback
 
@@ -570,7 +578,8 @@ Connect panel at the top of the Agents lab gives the models.
    and each outside gateway read (decision 8). Each outside cell is a dated quotation with
    its link, or "not stated in the pages read". Before the last phase checks them, the
    column is not shown.
-9. **Try it from a terminal.** A curl command with `x-gateway-caller: my-script` and
+9. **Try it from a terminal.** A curl command with `x-gateway-caller: my-script`,
+   `content-type: application/json` (the front door refuses any other, review of phase 2) and
    `-w '%{time_total}'`, and what the reply's `x-gateway-*` headers mean.
 
 **Reply headers** on every front-door answer: `x-gateway-request` (the log id),
