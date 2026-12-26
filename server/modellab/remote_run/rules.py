@@ -6,8 +6,8 @@ lab fetches it again. `load` refuses a record whose values (and accepted bases' 
 are not written in the quotations they name, so changing a value or a quotation alone is
 refused. Changing both together is not caught here: only rereading the page catches that.
 Each page also names the saved copy its quotations were checked against (file, SHA-256,
-bytes); the copies are kept outside the repository, and one opt-in test
-(`MODELLAB_CLOUDFLARE_EVIDENCE`) checks them where they are.
+bytes); the copies are kept outside the repository, and one opt-in test in
+`tests/test_remote_run_rules.py` checks them where they are.
 """
 from dataclasses import dataclass
 from datetime import date

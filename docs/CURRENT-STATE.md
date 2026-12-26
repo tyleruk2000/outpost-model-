@@ -249,8 +249,9 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   and `adapter_model.safetensors` in float16, in `remote-run/exports/<id>/files` in the
   data folder, every rule checked before writing and again on the files read back, with a
   round trip of each adapted layer within a bound worked out from float16 rounding. The
-  tensor names follow PEFT's own files and are labelled as not verified against
-  Cloudflare. No Export button is offered today, because no adapter the lab trains meets
+  tensor names and float16 follow PEFT's own files and are labelled as not verified
+  against Cloudflare, whose pages do not state them; an export holds the adapter's
+  numbers, learnt from the text it was trained on. No Export button is offered today, because no adapter the lab trains meets
   the base rule, and the export route refuses every kind the lab trains before reading a
   file; saved exports (at most 20 and 1 GB) are listed there and deleted in Storage.
   Nothing on the tab connects out: the lab never fetches Cloudflare's pages, and it has
