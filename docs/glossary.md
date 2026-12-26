@@ -172,6 +172,10 @@ Writing numbers with only the digits 0 and 1. Each position has a value twice th
 one to its right. For example, binary `01101000` is decimal 104. Showing a byte
 in binary changes how its value is written, not the text or the tokeniser.
 
+### Bindings
+
+The only names a [code mode](#code-mode) program can use to reach the outside: one function per tool the run was offered. In the lab each binding sends its call through the same host checks and MCP client as a tool request, and hands the program what the tool returned; a list tool's single list comes back as that list (`server/modellab/agents/code_mode/interface.py`). See [agents and MCP](concepts/agents-and-mcp.md).
+
 ### Bit (bits)
 
 A unit of information: the answer to one yes-or-no question. Surprise is measured in
@@ -919,9 +923,17 @@ does not: it gives one grid of scores for each phrase.
 
 Further training on examples that pair a request with a desired response, so a model practises following that kind of instruction. Plain next-token training on documents is a different data setup. The standalone LoRA example trains on local text and does not itself provide an instruction dataset. See [standard tools](standard-tools.md).
 
+### Isolate
+
+A separate instance of a JavaScript engine such as V8, with its own memory, in which a platform can run one program apart from others. Cloudflare's documentation describes running code-mode programs in such isolated workers (<https://developers.cloudflare.com/agents/api-reference/codemode/>, read by the design on 26 December 2026, not checked word for word). The lab's interpreter is not an isolate. See [agents and MCP](concepts/agents-and-mcp.md).
+
 ### JSON lines (JSONL)
 
 A text file with a separate JSON value on each line. The lab reads lines containing objects and takes the text field you select.
+
+### JSON-RPC
+
+A small format for calling a function in another program with JSON: each request names a `method`, carries `params` and an `id`, and the reply carries the same `id` with a `result` or an `error` that has a number `code`. MCP's messages are JSON-RPC 2.0. The lab's MCP server reads and writes them in `server/modellab/mcp_server/protocol.py`. See [agents and MCP](concepts/agents-and-mcp.md).
 
 ### Key
 
@@ -949,6 +961,10 @@ stores these calculations so they can be reused without recomputing them."
 1,024 bytes. Sizes the lab works out in powers of two, such as an adapter's or a
 quantised copy's bytes on the Model tree, are written in KiB. A decimal kilobyte
 (kB) is 1,000 bytes; check the unit when comparing values.
+
+### Lab's interpreter (the lab's interpreter)
+
+The lab's own code that runs a [code mode](#code-mode) program: it reads the program with Python's parser and walks the tree itself, accepting only a small part of Python, in a separate process with step, size, time and tool-call limits. It can use only the tools it was offered and a few built-ins; nothing at the operating-system level stops it reading files, so that rests on the interpreter offering no way to name one. It is not Python itself and not an [isolate](#isolate) (`server/modellab/agents/code_mode/interpreter.py`). See [agents and MCP](concepts/agents-and-mcp.md).
 
 ### Lakeflow Jobs
 
@@ -1072,6 +1088,12 @@ above a threshold the person chooses (`examples/hub_models/clipseg_segment.py`, 
 
 A protocol through which an application (an MCP client) can list the tools a server offers and call them. Tool results can be supplied to a model as input; calling a tool does not train the model. See [the learning path](learning-path.md).
 Source: the Model Context Protocol specification, Tools (<https://modelcontextprotocol.io/specification/2025-06-18/server/tools>, read 18 December 2026): "To discover available tools, clients send a `tools/list` request"; "To invoke a tool, clients send a `tools/call` request". Its introduction (<https://modelcontextprotocol.io/docs/getting-started/intro>, read 6 December 2026 and again on 18 December 2026): "MCP (Model Context Protocol) is an open-source standard for connecting AI applications to external systems." See [what runs this in real work](concepts/what-runs-this-in-real-work.md#6-the-tool-protocol-mcp).
+
+In the lab: the Agents lab's **MCP and code mode** tab is an MCP client, and the lab serves its own runs and datasets as an [MCP server](#mcp-server) at `/mcp` while that is switched on in Settings. See [agents and MCP](concepts/agents-and-mcp.md).
+
+### MCP client
+
+The program that connects to an [MCP server](#mcp-server), asks for its tools (`tools/list`) and calls them (`tools/call`) on behalf of an application or an agent. The Agents lab's **MCP and code mode** tab has one; it reaches the lab's MCP handler inside the lab's process and never opens a network connection (`server/modellab/agents/mcp_client.py`). See [agents and MCP](concepts/agents-and-mcp.md).
 
 ### MCP server
 
@@ -1286,6 +1308,10 @@ where OpenAI's accepts 0 to 2. Source: OpenAI API reference, Chat Completions
 
 Arranging the steps that answer a request. For example, a program might find passages, build a prompt from them and then ask a model to write a reply.
 
+### Output schema (`outputSchema`)
+
+A JSON Schema in an MCP tool's listing that says the shape of the [structured content](#structured-content-structuredcontent) the tool returns. The lab's four MCP tools each have one; the tool loop does not send it to the model, and code mode writes it into the [typed interface](#typed-interface) as what each function returns (`server/modellab/mcp_server/tools.py`). See [agents and MCP](concepts/agents-and-mcp.md).
+
 ### Overfitting
 
 Learning the training text by heart: training loss keeps falling while validation loss
@@ -1383,6 +1409,10 @@ instance segmentation predictions with bounding boxes and masks" (transformers v
 `models/sam3/processing_sam3.py` line 603). CLIPSeg's library example has none: it stops
 at the logits, and the lab adds a sigmoid and a [mask threshold](#mask-threshold).
 
+### Practice records
+
+The authored training runs and datasets (five runs, three datasets, one of them private) that the Agents lab's **MCP and code mode** tab serves by default, from `server/modellab/agents/fixtures/practice_records.json`. They are not your runs: their server names itself `model-lab-practice`. See [agents and MCP](concepts/agents-and-mcp.md).
+
 ### Preset
 
 A starting point for the model's shape and learning rate: Tiny, Small or Medium. Every
@@ -1449,6 +1479,10 @@ A workflow that "decomposes a task into a sequence of steps, where each LLM call
 ### Prompt injection (indirect prompt injection)
 
 Text that changes a model's behaviour in ways its developer did not intend. In the indirect kind, the text arrives from an outside source the model reads, such as a file or web page returned by a tool. OWASP Top 10 for LLM Applications, LLM01 (https://genai.owasp.org/llmrisk/llm01-prompt-injection/). See the [agents lab](concepts/agents.md).
+
+### Protocol error (JSON-RPC error)
+
+An MCP answer that is a [JSON-RPC](#json-rpc) error rather than a result: the request itself could not be handled (an unknown method or tool, wrong parameters, a header that does not match the body). In a run of the Agents lab such a step's verdict is `protocol_error`. Compare a [tool execution error](#tool-execution-error-iserror). See [agents and MCP](concepts/agents-and-mcp.md).
 
 ### Provider SDK (SDK, software development kit)
 
@@ -1690,10 +1724,18 @@ usually makes its own splits by holding back the last tenth of each document’s
 characters, rounded down; the rows of a Hub split are held back whole (the row rule).
 Reading back an export can preserve existing splits.
 
+### Stateless MCP (MCP revision 2026-07-28)
+
+MCP as its 2026-07-28 revision is served by the lab: each request carries the protocol version and the client's capabilities in its `_meta` field, so there is no `initialize` handshake and no session to keep. The lab's MCP server also answers the earlier revision 2025-11-25 through `initialize`, still with no session (`server/modellab/mcp_server/protocol.py`). See [agents and MCP](concepts/agents-and-mcp.md).
+
 ### Step
 
 One turn of a loop: in training, one batch and one optimiser update; in generation, one
 new token. See [loss and gradients](concepts/loss-and-gradients.md).
+
+### Structured content (`structuredContent`)
+
+The part of an MCP tool's result that is data (a JSON object) rather than text for a person or a model. The lab's MCP tools return it, matching each tool's [output schema](#output-schema-outputschema), and the same JSON as a text block; the tool loop sends the text to the model and code mode hands the data to the program. See [agents and MCP](concepts/agents-and-mcp.md).
 
 ### Structured output (format schema)
 
@@ -1925,6 +1967,14 @@ One file in a sequence of files containing token IDs. A shard uses a fixed numbe
 
 *(setting)* What cuts text into tokens and gives each an id, and turns ids back into
 text. See [tokens](concepts/tokens.md).
+
+### Tool discovery (`tools/list`)
+
+An MCP client asking a server which tools it offers, with a `tools/list` request; the reply gives each tool's name, description, input schema and, optionally, title, [output schema](#output-schema-outputschema) and annotations. Every MCP run in the Agents lab starts with it, and the tab shows its exact bytes. See [agents and MCP](concepts/agents-and-mcp.md).
+
+### Tool execution error (`isError`)
+
+An MCP tool result marked `isError: true`: the request was valid, but the tool could not do it (for example, no run has that id). The text says why, so a model can try again. In a run of the Agents lab such a step's verdict is `server_error`. Compare a [protocol error](#protocol-error-json-rpc-error). See [agents and MCP](concepts/agents-and-mcp.md).
 
 ### Tool-use loop (agent loop)
 

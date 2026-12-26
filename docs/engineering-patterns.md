@@ -361,6 +361,26 @@ The Map measures nothing itself. Every number comes from the linked screen's cod
 - Measures: Saves every page the model was shown, each action with the host’s verdict, each call’s request, reply, tokens and time, the shop’s state after every action, whether the run followed the injected instruction, and the check on the shop’s final state.
 - In the lab: A simulated browser of under 500 lines over a 15-page shop the lab’s authors wrote, with no network; a real browser agent drives a real browser over real, far longer pages.
 
+### Tool server over MCP
+
+**Runs here.** Offer an application’s records to other programs as tools they can list and call through the Model Context Protocol.
+
+- Real-world name: MCP server.
+- Where: Settings → MCP server for other programs (`/settings`); Agents lab → MCP and code mode (`/agents/mcp`).
+- Needs: Nothing for the practice records. A program calling /mcp needs the switch on in Settings; a run with a model needs Ollama with an installed model.
+- Measures: Every call to /mcp since the lab started, with its outcome: answered, or refused and why, with its size and time.
+- In the lab: Four read-only tools over this lab’s runs and datasets, off by default, for programs on this computer (and, in network mode, others with the access token); no resources, prompts, OAuth sign-in or many tenants.
+
+### Code mode
+
+**Runs here.** Give a model the tools as functions, let it write one short program that calls them, run the program in a sandbox, and send back only what it printed.
+
+- Real-world name: Code mode.
+- Where: Agents lab → MCP and code mode (`/agents/mcp`).
+- Needs: Ollama with an installed model, for a run. Saved runs need nothing.
+- Measures: Model calls, MCP calls, prompt and output tokens, wall time and passes, against the tool loop on three tasks, with each program’s state (ran, refused, limit or error).
+- In the lab: The lab’s own interpreter for a Python subset in a child process; a platform such as Cloudflare’s runs programs in V8 isolates.
+
 ### Guardrails
 
 **Not in the lab yet.** Check what goes into a model and what comes out, and stop anything that breaks a rule.
