@@ -411,7 +411,10 @@ class JobService:
                 job.stop.set()
         for job in jobs:
             if job.thread:
-                job.thread.join(timeout=3)
+                # 15 s: the GPT-2 product supervisor's three 5 s exit waits
+                # (REAP_SECONDS, since 26 December 2026), so a clean exit is not
+                # reported unconfirmed.
+                job.thread.join(timeout=15)
                 if job.thread.is_alive() or job.custody is not None or job.lease_context is not None:
                     raise RuntimeError('GPT-2 job exit is unconfirmed')
             if job.pending_custody is not None and not job.pending_custody.finished.is_set():
