@@ -26,8 +26,8 @@ describe("the process line", () => {
   it("names the process of an awake agent and how long it has been awake, from the server's own clock", () => {
     const awake = view("awake");
     renderWithApp(<ProcessLine view={awake} />);
-    // held.started_at 10:42:41.299, now 10:42:41.613: 0.3 s.
-    expect(screen.getByText("Held by a process: process 46643, awake for 0.3 s")).toBeVisible();
+    // held.started_at 22:22:28.070, now 22:22:28.606: 0.5 s.
+    expect(screen.getByText("Held by a process: process 76637, awake for 0.5 s")).toBeVisible();
   });
 
   it("says another process holds a locked agent, and names it", () => {
@@ -45,7 +45,7 @@ describe("the files", () => {
     expect(within(memory).getByText("127")).toBeVisible();
     expect(within(memory).getByText(after.files.find(f => f.name === "memory.json")!.sha256!.slice(0, 12))).toBeVisible();
     expect(within(within(table).getByRole("row", { name: /board\.txt/ })).getByText("Not written yet")).toBeVisible();
-    expect(screen.getByRole("table", { name: /\(2\.0 kB in all\)/ })).toBeVisible();
+    expect(screen.getByRole("table", { name: /\(2\.3 kB in all\)/ })).toBeVisible();
   });
 
   it("reads a file from disk on request, says how, and gives focus back when it is hidden", async () => {
@@ -107,9 +107,9 @@ describe("the mailbox and the timers", () => {
     expect(screen.getByText(/^Waiting: due in 2\.0 min$/)).toBeVisible();
     unmount();
     renderWithApp(<TimersTable view={view("timer_due")} />);
-    expect(screen.getByText(/^Due for 0\.5 s: waiting for you to deliver it$/)).toBeVisible();
+    expect(screen.getByText(/^Due for 0\.6 s: waiting for you to deliver it$/)).toBeVisible();
     renderWithApp(<TimersTable view={view("carried_on")} />);
-    expect(screen.getByText(/0\.5 s after it was due \(measured\), as message 000002$/)).toBeVisible();
+    expect(screen.getByText(/0\.6 s after it was due \(measured\), as message 000002$/)).toBeVisible();
   });
 
   it("says when no timer is set", () => {

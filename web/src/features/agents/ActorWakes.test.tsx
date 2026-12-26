@@ -34,16 +34,16 @@ describe("the measurements of each wake", () => {
     renderWithApp(<ActorWakes view={view("carried_on")} />);
     const row = wakeRow(1);
     expect(within(row).getByText("Wake the agent (or Wake to carry on)")).toBeVisible();
-    expect(within(row).getByText("284.6 ms")).toBeVisible();
-    expect(within(row).getByText("8.2 ms")).toBeVisible();
+    expect(within(row).getByText("496 ms")).toBeVisible();
+    expect(within(row).getByText("34.2 ms")).toBeVisible();
     expect(within(row).getByText("first request sent")).toBeVisible();
-    expect(within(row).getByText("0.467 s")).toBeVisible();
-    expect(within(row).getByText("0.271 s")).toBeVisible();
-    // 0.271 s of 465.5 ms: 58%. 59,899,904 bytes is 57.1 MiB. 644 bytes at the start; 2 sent, 0 replayed.
-    expect(within(row).getByText("58%")).toBeVisible();
-    expect(within(row).getByText("57.1 MiB")).toBeVisible();
-    expect(within(row).getByText("644 bytes")).toBeVisible();
-    expect(within(row).getByText("2, 0")).toBeVisible();
+    expect(within(row).getByText("0.947 s")).toBeVisible();
+    expect(within(row).getByText("0.34 s")).toBeVisible();
+    // 0.3402 s of 945.9 ms: 36%. 63,717,376 bytes is 60.8 MiB. 790 bytes at the start; 3 sent, 0 replayed.
+    expect(within(row).getByText("36%")).toBeVisible();
+    expect(within(row).getByText("60.8 MiB")).toBeVisible();
+    expect(within(row).getByText("790 bytes")).toBeVisible();
+    expect(within(row).getByText("3, 0")).toBeVisible();
   });
 
   it("says what is not known of the killed wake, and names its signal and the crash point chosen, not that it died there", () => {
@@ -51,14 +51,14 @@ describe("the measurements of each wake", () => {
     const row = wakeRow(2);
     expect(within(row).getByText("Ended by signal 9 (SIGKILL). You chose the crash point “After the line is written, before the journal records it”")).toBeVisible();
     expect(within(row).getAllByText(KILLED).length).toBeGreaterThanOrEqual(4);
-    expect(within(row).getByText("0.275 s")).toBeVisible();
+    expect(within(row).getByText("0.653 s")).toBeVisible();
   });
 
   it("shows the resumed wake's first request replayed from the journal", () => {
     renderWithApp(<ActorWakes view={view("carried_on")} />);
     const row = wakeRow(3);
     expect(within(row).getByText("first request replayed from the journal")).toBeVisible();
-    expect(within(row).getByText("1, 3")).toBeVisible();
+    expect(within(row).getByText("1, 4")).toBeVisible();
   });
 
   it("names a stop's signal", () => {
@@ -72,16 +72,16 @@ describe("the totals", () => {
     renderWithApp(<ActorWakes view={view("carried_on")} />);
     const totals = screen.getByRole("heading", { name: "Totals over the agent’s life" }).nextElementSibling as HTMLElement;
     const value = (name: RegExp) => within(totals).getByText(name).nextElementSibling?.textContent;
-    expect(value(/^Awake/)).toBe("1.044 s");
-    expect(value(/^Asleep/)).toBe("120.555 s");
-    expect(value(/^Processor time, 2 of 3 wakes/)).toBe("0.513 s");
-    // 0.5125 s over 465.5 + 301.0 ms = 66.86%.
-    expect(value(/^Processor ÷ wall time, those wakes/)).toBe("67%");
-    expect(value(/^Model calls sent/)).toBe("6");
-    expect(value(/^Replayed from a journal/)).toBe("3");
-    expect(value(/^Tokens read, written/)).toBe("600, 60");
-    // The pricing page's examples: seconds * 128 MB / 1 GB, so 1.044 s × 0.128 = 0.133632 GB-s. Labelled worked out, with no price.
-    expect(document.querySelector(".ag-actor-gbs")?.textContent).toMatch(/1\.044 s awake × 128 MB \/ 1 GB = 0\.134 GB-s, beside 0\.513 s of processor time/);
+    expect(value(/^Awake/)).toBe("2.152 s");
+    expect(value(/^Asleep/)).toBe("120.809 s");
+    expect(value(/^Processor time, 2 of 3 wakes/)).toBe("0.654 s");
+    // 0.6543 s over 945.9 + 550.8 ms = 43.7%.
+    expect(value(/^Processor ÷ wall time, those wakes/)).toBe("44%");
+    expect(value(/^Model calls sent/)).toBe("8");
+    expect(value(/^Replayed from a journal/)).toBe("4");
+    expect(value(/^Tokens read, written/)).toBe("800, 80");
+    // The pricing page's examples: seconds * 128 MB / 1 GB, so 2.152 s × 0.128 = 0.275456 GB-s. Labelled worked out, with no price.
+    expect(document.querySelector(".ag-actor-gbs")?.textContent).toMatch(/2\.152 s awake × 128 MB \/ 1 GB = 0\.275 GB-s, beside 0\.654 s of processor time/);
     expect(screen.getByText(/Duration as Cloudflare’s Durable Objects pricing page counts it/).textContent).toMatch(/worked out/);
     const basis = screen.getByText(/Worked out the way the/);
     expect(basis.textContent).toContain("“1,000,000 seconds * 128 MB / 1 GB = 128,000 GB-s.”");
@@ -93,7 +93,7 @@ describe("the totals", () => {
 
   it("draws awake against asleep and gives the same intervals as a table", () => {
     renderWithApp(<ActorWakes view={view("carried_on")} />);
-    expect(screen.getByRole("img", { name: "Awake 0.86% of the time, asleep 99.1%." })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Awake 1.8% of the time, asleep 98.2%." })).toBeInTheDocument();
     fireEvent.click(screen.getByText("The same intervals as a table"));
     const rows = within(screen.getByRole("table", { name: /Each interval since the agent was made/ })).getAllByRole("row").slice(1);
     expect(rows.map(r => r.querySelector("th")?.textContent)).toEqual(["Asleep: no process", "Awake: wake 1", "Asleep: no process", "Awake: wake 2",
@@ -103,12 +103,12 @@ describe("the totals", () => {
   it("says a wake with no recorded end is left out of both", () => {
     const crashed = view("crashed");
     renderWithApp(<ActorWakes view={{ ...crashed, wakes: crashed.wakes.map(w => w.n === 2 ? { ...w, ended_at: null, outcome: "ended_with_lab" as const } : w),
-      totals: { ...crashed.totals, end_unknown: 1, awake_s: 0.467, unknown_s: 0.286, asleep_s: 120.522 } }} />);
+      totals: { ...crashed.totals, end_unknown: 1, awake_s: 0.947, unknown_s: 0.666, asleep_s: 120.665 } }} />);
     expect(screen.getByText(/One wake has no recorded end/)).toBeVisible();
     const totals = screen.getByRole("heading", { name: "Totals over the agent’s life" }).nextElementSibling as HTMLElement;
     const value = (name: RegExp) => within(totals).getByText(name).nextElementSibling?.textContent;
-    expect(value(/^Asleep/)).toBe("120.522 s");
-    expect(value(/^Not known: a wake with no recorded end/)).toBe("0.286 s");
+    expect(value(/^Asleep/)).toBe("120.665 s");
+    expect(value(/^Not known: a wake with no recorded end/)).toBe("0.666 s");
     expect(screen.getByText("Ended when the lab stopped: when its process ended is not known")).toBeVisible();
   });
 });
