@@ -14,6 +14,7 @@ import { connect, useOverview } from "./api";
 import { PatternsTab } from "./PatternsTab";
 import { BrowserTab } from "./BrowserTab";
 import { ActorTab } from "./ActorTab";
+import { McpTab } from "./McpTab";
 import { ConnectPanel } from "./shared";
 import { TeamTab } from "./TeamTab";
 import { WorkflowsTab } from "./WorkflowsTab";
@@ -44,13 +45,14 @@ export function AgentsLab() {
   const flows = pathname.startsWith("/agents/workflows");
   const browsing = pathname.startsWith("/agents/browser");
   const sleeping = pathname.startsWith("/agents/actor");
+  const mcpTab = pathname.startsWith("/agents/mcp");
   const model = link.data?.models.find(m => `${m.name}@${m.digest}` === modelKey);
   const running = !!overview.data?.active && ["running", "stopping"].includes(overview.data.active.state);
   return <Page title="Agents lab"
     lede={<>An agent is ordinary code that calls a <GlossaryTerm term="Language model">language model</GlossaryTerm> again and again and runs the tools the model asks for. Watch every request, tool call and result, and measure how often each way of doing it works.</>}
     actions={<Link className="button button--small" to={agentsGuide}>Agents lab guide</Link>}>
     {/* Shown once, on the first tab; the other tabs link back to it rather than repeat it. */}
-    {team || flows || browsing || sleeping ? <p className="ag-note"><Link to="/agents">What agents are for and the loop they share</Link> are on
+    {team || flows || browsing || sleeping || mcpTab ? <p className="ag-note"><Link to="/agents">What agents are for and the loop they share</Link> are on
       Patterns and context.</p> :
     <section className="ag-panel ag-intro" aria-labelledby="ag-intro">
       <h2 id="ag-intro">What this is for</h2>
@@ -63,11 +65,12 @@ export function AgentsLab() {
         shows those failures as they happened, because they are what agent code has to handle.</p>
     </section>}
     <nav className="ag-tabs" aria-label="Agents lab views">
-      <Link className="button" to="/agents" aria-current={!team && !flows && !browsing && !sleeping ? "page" : undefined}>Patterns and context</Link>
+      <Link className="button" to="/agents" aria-current={!team && !flows && !browsing && !sleeping && !mcpTab ? "page" : undefined}>Patterns and context</Link>
       <Link className="button" to="/agents/team" aria-current={team ? "page" : undefined}>Planner, workers and judge</Link>
       <Link className="button" to="/agents/workflows" aria-current={flows ? "page" : undefined}>Workflows</Link>
       <Link className="button" to="/agents/browser" aria-current={browsing ? "page" : undefined}>Browser agent</Link>
       <Link className="button" to="/agents/actor" aria-current={sleeping ? "page" : undefined}>An agent that sleeps</Link>
+      <Link className="button" to="/agents/mcp" aria-current={mcpTab ? "page" : undefined}>MCP and code mode</Link>
     </nav>
     {overview.isPending ? <Loading label="Opening the agents lab" />
       : overview.isError ? <ErrorState error={overview.error} retry={() => void overview.refetch()} />
@@ -78,6 +81,7 @@ export function AgentsLab() {
             : flows ? <WorkflowsTab overview={overview.data} connection={link.data} model={model} />
               : browsing ? <BrowserTab overview={overview.data} connection={link.data} model={model} />
               : sleeping ? <ActorTab overview={overview.data} connection={link.data} model={model} />
+              : mcpTab ? <McpTab overview={overview.data} connection={link.data} model={model} />
               : <PatternsTab overview={overview.data} connection={link.data} model={model} />}
         </>}
   </Page>;

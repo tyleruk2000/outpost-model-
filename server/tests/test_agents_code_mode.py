@@ -517,6 +517,8 @@ def test_the_tabs_overview_and_tool_list_show_code_mode_without_sending_anything
     assert list(overview["methods"]) == ["tool_loop", "code_mode"]
     assert overview["code_mode"]["subset"] == interpreter.SUBSET and overview["code_mode"]["extraction"] == pattern.EXTRACTION
     assert overview["code_mode"]["limits"]["steps"] == 20000
+    # The operating system's limits come from the host, so the page never types them by hand.
+    assert overview["code_mode"]["process"] == {"cpu_seconds": host.CPU_SECONDS, "memory_bytes": host.MEMORY_BYTES}
     listed = lab.client.post("/api/agents/mcp/list", json={"source": "practice"}).json()
     assert listed["interface"] == interface.typed_interface(mcp_tools_list.DEFINITIONS)
     assert fake.requests == []
