@@ -73,7 +73,7 @@ function CountResult({ result, model }: { result: Inspection; model: Model }) {
         why: "This turns the counts into chances that add up to 100% across the vocabulary." },
     ]} />
     <TableScroll label="Selected count and chance">
-      <table><caption>Selected count and chance</caption>
+      <table className="data-table teaching-table"><caption>Selected count and chance</caption>
         <thead><tr><th scope="col">History IDs</th><th scope="col">Candidate</th><th scope="col">Count</th><th scope="col">Row total</th><th scope="col">Chance</th></tr></thead>
         <tbody><tr><td>{history}</td><td>{token} (ID {candidate.id})</td><td>{candidate.count}</td><td>{result.row_total}</td>
           <td>{numerator} / {result.denominator} ≈ {percentage(candidate.probability)}</td></tr></tbody>
