@@ -108,6 +108,25 @@ it("says sizes stay in bytes when the model's tokeniser is not available", async
   expect(screen.getAllByText("Not counted").length).toBeGreaterThan(0);
 });
 
+it("says when a character in the request could not be shown, and only then (lab-xyv)", async () => {
+  const routes = (view: object) => ({ [`${oc}/context/s1/${eid}`]: { body: view },
+    [`${rec}/sessions/s1/exchanges/${eid}/request`]: { body: body("{}") }, [`${rec}/sessions/s1/exchanges/${eid}/response`]: { body: body("{}") } });
+  open(routes({ ...contextFixture, replaced_characters: 2 }), "/recorder?session=s1&turn=desk&stage=context");
+  const note = await screen.findByRole("note");
+  expect(note).toHaveTextContent("2 characters in this request could not be shown");
+  expect(note).toHaveTextContent("each is half of a character pair with no partner (written \\ud800 or similar), which UTF-8 text cannot hold.");
+  expect(note).toHaveTextContent("shown as �, the replacement character");
+  expect(note).toHaveTextContent("The recorded request keeps its bytes exactly as they were sent.");
+});
+
+it("shows no replaced-character note for a request without one", async () => {
+  open({ [`${oc}/context/s1/${eid}`]: { body: { ...contextFixture, replaced_characters: 0 } },
+    [`${rec}/sessions/s1/exchanges/${eid}/request`]: { body: body("{}") }, [`${rec}/sessions/s1/exchanges/${eid}/response`]: { body: body("{}") } },
+  "/recorder?session=s1&turn=desk&stage=context");
+  await screen.findByText("Reported by Ollama", { exact: false });
+  expect(screen.queryByText(/could not be shown/)).toBeNull();
+});
+
 it("compare: empty with no captures, and the overview's error can be retried", async () => {
   let fail = true;
   fakeFetch({ [rec]: { body: { ...status, history: [] } },
@@ -380,6 +399,31 @@ it("compare: a case or warm-up ended at the lab's time limit says what happened 
   expect(first).toHaveTextContent(`${slow.message} ${slow.hint}`);
   expect(second!.textContent).toBe("Ollama answered HTTP 500."); // no hint: the message alone, nothing after it
   expect(screen.getAllByText(new RegExp(`${warm.message} ${warm.hint}`))).toHaveLength(2);
+});
+
+it("compare: a comparison the lab stopped during reads as interrupted, keeps its replies, stops asking and can be deleted (lab-xyv)", async () => {
+  const overview = { sets: [{ id: "set1", name: "Desk", created_at: created, case_count: 2, graded_by_outpost_rule: 1, models: [] }],
+    runs: [{ id: "run1", set_id: "set1", set_name: "Desk", created_at: created, state: "interrupted", models: run.models }],
+    active: null, ollama_address: "http://127.0.0.1:11434", outpost_checkout: "/o" };
+  const interrupted = { ...run, state: "interrupted", results: run.results.slice(0, 1),
+    error: { code: "outpost_chat_interrupted", message: "The lab stopped while this comparison was running. Replies saved before that are kept.",
+      hint: "To replay every case, start a new comparison from the case set." } } as Run;
+  const requests = open({ [oc]: { body: overview }, [`${oc}/sets/set1`]: { body: caseSet }, [`${oc}/runs/run1`]: { body: interrupted } },
+    "/recorder?view=compare&set=set1&run=run1");
+  const table = await screen.findByRole("table", { name: "Replies by case and model" });
+  expect(screen.getByText(/State: interrupted\./)).toBeVisible();
+  expect(screen.getByText(/^The lab stopped while this comparison was running/)).toHaveTextContent(
+    "Replies saved before that are kept. To replay every case, start a new comparison from the case set.");
+  expect(within(table).getByText("It opens at 16:30 [1].")).toBeVisible();
+  expect(within(table).getAllByText("Not run")).toHaveLength(3);
+  expect(screen.queryByRole("button", { name: "Stop comparison" })).toBeNull();
+  const preview = screen.getByRole("button", { name: "Preview deleting this comparison" });
+  preview.focus();
+  expect(preview).toHaveFocus();
+  expect(screen.getByRole("heading", { name: "A gap worth taking further" })).toBeVisible();
+  // Not running, so the screen does not ask again every second.
+  await new Promise(resolve => setTimeout(resolve, 1300));
+  expect(requests.mock.calls.filter(([url]) => url === `${oc}/runs/run1`)).toHaveLength(1);
 });
 
 it("compare: a rule the lab cannot translate leaves the reply for the person, and says why", async () => {

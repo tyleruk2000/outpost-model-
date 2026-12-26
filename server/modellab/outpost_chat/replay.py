@@ -9,6 +9,7 @@ Tool rounds are not run again: a replay is one request and its reply.
 
 import base64
 import json
+import logging
 import re
 import os
 import threading
@@ -26,11 +27,32 @@ from . import store
 from .context import OUTPOST_REVISION, describe, split
 from .outpost_eval import Untranslatable, given_passages, judge, read_questions
 
+logger = logging.getLogger(__name__)
+
 MAX_REQUEST_BYTES = 4 * 1024 * 1024
 # The reply budgets and the time limits are the transport's (``ollama_transport.REPLAY``
 # for each case, ``WARM_UP`` for the warm-up).
 UNSAVED = {"code": "outpost_chat_unsaved", "message": "The lab could not save this comparison, so it stopped. Replies saved before that are kept.",
            "hint": "Check the free space and permissions of the lab's data folder, then start the comparison again."}
+
+# A comparison saved as running that no run in this lab is behind: the lab process that ran
+# it stopped (closed, killed or crashed) before it finished (lab-xyv).
+INTERRUPTED = {"code": "outpost_chat_interrupted",
+               "message": "The lab stopped while this comparison was running. Replies saved before that are kept.",
+               "hint": "To replay every case, start a new comparison from the case set."}
+
+
+def too_large() -> dict:
+    """Why a comparison stopped when its record outgrew ``store.MAX_RECORD_BYTES``. The
+    record keeps each reply's text, thinking and tool calls; the exact bytes are kept
+    beside it, so they do not count towards the limit."""
+    limit = store.MAX_RECORD_BYTES
+    size = f"{limit // 2**20} MiB" if limit % 2**20 == 0 else f"{limit:,} bytes"
+    return {"code": "outpost_chat_too_large",
+            "message": f"This comparison's record grew larger than the lab keeps ({size}), so it stopped. Replies saved before that are kept.",
+            "hint": "The record holds every reply's text and thinking. Start a comparison with fewer cases or fewer models."}
+
+
 VERDICT_GRADES = {"correct": "right", "correct-uncited": "right", "missed": "wrong", "not-retrieved": "wrong",
                   "wrong": "wrong", "refused": "declined", "made-up": "wrong", "failed": None}
 
@@ -101,6 +123,17 @@ def read_stream(lines, clock):
 # [/excerpt: outpost_replay]
 
 
+def lone_surrogates(value) -> int:
+    """How many lone surrogates a parsed request holds, in its keys and string values."""
+    if isinstance(value, str):
+        return len(_LONE_SURROGATE.findall(value))
+    if isinstance(value, list):
+        return sum(lone_surrogates(item) for item in value)
+    if isinstance(value, dict):
+        return sum(lone_surrogates(key) + lone_surrogates(item) for key, item in value.items())
+    return 0
+
+
 class OutpostChat:
     """Case sets and one background comparison at a time."""
 
@@ -115,6 +148,9 @@ class OutpostChat:
         self._custody = threading.Lock()
         self._active = None
         self._stop = threading.Event()
+        # How each comparison this lab ran ended ({id: {"state", "error"}}), so a record whose
+        # final save failed is never shown as running, even after a later comparison starts.
+        self._ended: dict[str, dict] = {}
 
     # ---- addresses and discovery ----
 
@@ -176,9 +212,15 @@ class OutpostChat:
         except ValueError:
             raise LabError("outpost_chat_unreadable", "This saved request is not a complete chat request.",
                            "A partial capture can stop partway through the body. Read the raw bytes instead.", 422) from None
+        # A lone surrogate escape ("\ud800") reads as U+FFFD for display, as a reply does
+        # (lab-xyv): no UTF-8 text, so no JSON reply, can hold it. The count tells the page to
+        # say so; the size and SHA-256 below are still the saved bytes'.
+        replaced = lone_surrogates(body)
+        body = whole_characters(body)
         described = describe(body, capture["metadata"].get("source_revision", ""), self.model_root, exchange.get("usage"),
                              capture["metadata"].get("model_digest"))
-        described.update(request_bytes=len(raw), request_sha256=store.sha256(raw), exchange_state=exchange["state"],
+        described.update(request_bytes=len(raw), request_sha256=store.sha256(raw), replaced_characters=replaced,
+                         exchange_state=exchange["state"],
                          stop_reason=exchange.get("stop_reason"), truncate=body.get("truncate"), shift=body.get("shift"),
                          source_revision=capture["metadata"].get("source_revision"),
                          recorded_digest=capture["metadata"].get("model_digest"))
@@ -211,6 +253,9 @@ class OutpostChat:
             except (ValueError, AssertionError, AttributeError):
                 skipped.append({"session_id": sid, "turn_id": tid, "reason": "The saved request is not a complete chat request."})
                 continue
+            # The summary of its settings reads a lone surrogate escape as U+FFFD, so the set
+            # can be saved and shown (lab-xyv); request_base64 keeps the exact bytes.
+            body = whole_characters(body)
             rule = by_text.get(turn["question"].strip())
             revision = capture["metadata"].get("source_revision", "")
             parts = split(body, revision)["parts"]
@@ -254,8 +299,51 @@ class OutpostChat:
                 record = store.load_run(self.data_dir, name)
             except LabError:
                 continue
-            found.append({k: record[k] for k in ("id", "set_id", "set_name", "created_at", "state", "models")})
+            shown = self.shown(record)
+            found.append({k: shown[k] for k in ("id", "set_id", "set_name", "created_at", "state", "models")})
         return sorted(found, key=lambda s: s["created_at"], reverse=True)
+
+    # ---- comparisons saved as running ----
+
+    def shown(self, record: dict) -> dict:
+        """The saved record as it should read now. One saved as "running" is running only while
+        this lab runs it: if this lab ran it and it ended without saving that, it reads as it
+        ended; if no run in this lab was behind it, it reads as interrupted (not saved here;
+        ``settle_left_running`` saves it when the lab starts)."""
+        if record.get("state") != "running":
+            return record
+        with self._lock:
+            # ``start`` registers a comparison before its first save and ``_run`` records how
+            # it ended before letting go, so a record read as running that is neither active
+            # nor ended here was left by another lab process.
+            active = self._active
+            if active and active["id"] == record.get("id") and active["state"] in ("running", "stopping"):
+                return record
+            ended = self._ended.get(record.get("id"))
+        return {**record, **(ended or {"state": "interrupted", "error": INTERRUPTED})}
+
+    def settle_left_running(self) -> list[str]:
+        """Save as interrupted every comparison saved as running that this lab is not running:
+        the lab process that ran it stopped. Called when the lab starts. Only ``state`` and
+        ``error`` change; the saved replies are kept. Returns the ids settled."""
+        settled = []
+        with self._custody:  # no comparison starts, no grade is saved and nothing is deleted meanwhile
+            for name in store.names(self.data_dir, "runs"):
+                try:
+                    record = store.load_run(self.data_dir, name)
+                except LabError:
+                    continue
+                shown = self.shown(record)
+                if shown["state"] != "interrupted" or record.get("state") != "running":
+                    continue
+                record.pop("person_grades", None)
+                try:
+                    store.save_run(self.data_dir, {**record, "state": "interrupted", "error": INTERRUPTED})
+                except Exception:  # noqa: BLE001 - reading it still says interrupted (``shown``)
+                    logger.warning("Could not save Outpost chat comparison %s as interrupted", name, exc_info=True)
+                    continue
+                settled.append(name)
+        return settled
 
     # ---- comparison ----
 
@@ -336,6 +424,7 @@ class OutpostChat:
             # Whatever happened above, the comparison is no longer running (lab-bl5).
             with self._lock:
                 self._active.update(state=record["state"], error=record["error"])
+                self._ended[record["id"]] = {"state": record["state"], "error": record["error"]}
 
     def _settle(self, record):
         """Save the finished record. If it cannot be written, mark the record as last saved
@@ -343,13 +432,16 @@ class OutpostChat:
         try:
             store.save_run(self.data_dir, record)
             return
+        except LabError as error:
+            # Refused for its size is not a write failure: say what was too large (lab-xyv).
+            failure = too_large() if error.code == "outpost_chat_large" else UNSAVED
         except Exception:  # noqa: BLE001 - any failure to write is stated, not raised
-            pass
-        record.update(state="failed", error=UNSAVED)
+            failure = UNSAVED
+        record.update(state="failed", error=failure)
         try:
             last = store.load_run(self.data_dir, record["id"])
             last.pop("person_grades", None)
-            store.save_run(self.data_dir, {**last, "state": "failed", "error": UNSAVED})
+            store.save_run(self.data_dir, {**last, "state": "failed", "error": failure})
         except Exception:  # noqa: BLE001 - the service's own state still says it failed
             pass
 
