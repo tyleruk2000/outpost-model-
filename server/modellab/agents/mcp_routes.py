@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict
 
 from . import mcp_runs, store, tools
 from .mcp_client import MAX_REPLY_BYTES, switch_on
+from .mcp_tools import MAX_RESULT_CHARS
 from .service import MAX_BUDGET, MAX_REPEATS
 
 router = APIRouter(prefix="/api/agents")
@@ -30,7 +31,8 @@ def overview(request: Request):
     return {
         "tasks": [{**t, "rule": mcp_runs.describe(t)} for t in mcp_runs.tasks()],
         "methods": mcp_runs.METHODS, "system": mcp_runs.SYSTEM, "verdicts": tools.VERDICTS,
-        "limits": {"repeats": MAX_REPEATS, "budget": MAX_BUDGET, "max_reply_bytes": MAX_REPLY_BYTES},
+        "limits": {"repeats": MAX_REPEATS, "budget": MAX_BUDGET, "max_reply_bytes": MAX_REPLY_BYTES,
+                   "max_result_chars": MAX_RESULT_CHARS},
         "sources": {"practice": True, "lab": switch_on(request.app.state.data_dir)},
     }
 

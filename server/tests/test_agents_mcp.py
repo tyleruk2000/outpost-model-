@@ -369,3 +369,153 @@ def test_the_task_checks_are_worked_out_from_the_practice_records_file():
     assert worked["best-run"][0] == {"number": 2.31, "text": ["run-a"]}
     assert worked["loss-drop"][0] == {"number": 0.4}
     assert all(t["fewest_calls"].keys() == {"tool_loop", "code_mode"} for t in mcp_runs.tasks())
+
+
+# ---- review (lab-lsz.7 phase 4): the cap on text sent to the model, the host's checks, routes, privacy ----
+
+def _replying(monkeypatch, *, listed=None, text=None):
+    """The real handler, except that `tools/list` lists only the tools named in ``listed``
+    and `tools/call` answers ``text`` as a tool result; every request it sees is kept."""
+    real, seen = protocol.handle, []
+
+    def handler(method, headers, body, records):
+        answer = real(method, headers, body, records)
+        if headers.get("mcp-method") == "tools/list" and listed is not None:
+            message = json.loads(answer.body)
+            message["result"]["tools"] = [t for t in message["result"]["tools"] if t["name"] in listed]
+            answer = protocol.Reply(answer.status, answer.headers, json.dumps(message).encode())
+        elif headers.get("mcp-method") == "tools/call" and text is not None:
+            message = {"jsonrpc": "2.0", "id": json.loads(body)["id"],
+                       "result": {"content": [{"type": "text", "text": text}], "structuredContent": {"runs": []},
+                                  "isError": False}}
+            answer = protocol.Reply(200, {}, json.dumps(message).encode())
+        seen.append((headers.get("mcp-method"), body, answer.body))
+        return answer
+    monkeypatch.setattr(mcp_client, "handle", handler)
+    return seen
+
+
+def test_a_long_tool_result_is_cut_for_the_model_and_the_cut_is_recorded(agents, monkeypatch):
+    from modellab.agents.mcp_tools import MAX_RESULT_CHARS
+
+    lab, fake = agents
+    long = "y" * (MAX_RESULT_CHARS + 4_000)
+    _replying(monkeypatch, text=long)
+    fake.script = script([("list_runs", {})], "I read the start of it.")
+    _, [run] = start(lab)
+    [step] = tool_steps(run)
+    assert step["verdict"] == "ran" and step["capped"] == {"text_chars": len(long), "sent_chars": MAX_RESULT_CHARS,
+                                                           "limit": MAX_RESULT_CHARS}
+    sent = fake.chats[1]["messages"][-1]["content"]
+    assert sent == step["content"] and sent.startswith("y" * MAX_RESULT_CHARS) and "y" * (MAX_RESULT_CHARS + 1) not in sent
+    assert sent.endswith(f"only the first 16,000 of this result's {len(long):,} characters; the rest was not sent.]")
+    # The reply the server sent is still saved whole.
+    assert long in json.loads(mcp_bytes(lab, run["id"], 2, "response"))["result"]["content"][0]["text"]
+    assert lab.client.get("/api/agents/mcp").json()["limits"]["max_result_chars"] == MAX_RESULT_CHARS
+
+
+def test_a_fifty_run_list_of_a_labs_records_is_sent_to_the_model_whole(tmp_path):
+    from modellab.agents.mcp_tools import MAX_RESULT_CHARS
+    from modellab.mcp_server.records import LabRecords
+    from modellab.training.runs import RunStore
+
+    store = RunStore(tmp_path)
+    for i in range(60):
+        run = store.create("gpt", {"dataset_id": "0123456789ab", "tokeniser_id": "abcdefabcdef", "steps": 5000})
+        store.set_status(run.id, "finished")
+    answer = protocol.call_tool("list_runs", {}, LabRecords(tmp_path))
+    text = answer["content"][0]["text"]
+    assert len(answer["structuredContent"]["runs"]) == 50
+    assert len(text) < MAX_RESULT_CHARS, len(text)
+
+
+def test_a_tool_the_server_did_not_list_in_this_run_is_refused_before_any_call(agents, monkeypatch):
+    lab, fake = agents
+    seen = _replying(monkeypatch, listed={"list_runs"})
+    # get_run is a real tool of this server, listed in other runs, but not in this one's tools/list.
+    fake.script = script([("get_run", {"run_id": "run-b"})], "I cannot read run-b.")
+    _, [run] = start(lab, task_id="loss-drop")
+    [step] = tool_steps(run)
+    assert step["verdict"] == "unknown_tool" and step["mcp"] is None
+    assert "The tools it listed are: list_runs." in step["error"]
+    assert [m for m, _, _ in seen] == ["tools/list"] and run["mcp"]["tools"] == ["list_runs"]
+    assert [t["function"]["name"] for t in fake.chats[0]["tools"]] == ["list_runs"]
+    assert not run["check"]["passed"]
+
+
+@pytest.mark.parametrize("kind, value, ok", [
+    ("integer", 3, True), ("integer", "3", False), ("integer", 3.0, False), ("integer", True, False),
+    ("number", 2.5, True), ("number", 2, True), ("number", "2.5", False), ("number", False, False),
+    ("boolean", True, True), ("boolean", 1, False), ("string", "x", True), ("string", 1, False),
+])
+def test_argument_types_are_strict_with_no_conversion(kind, value, ok):
+    tool = {"name": "t", "inputSchema": {"type": "object", "properties": {"a": {"type": kind}}, "required": ["a"]}}
+    assert (check_arguments(tool, {"a": value}) is None) is ok
+
+
+def test_the_mcp_bytes_route_checks_the_run_number_and_side_before_any_path(agents):
+    lab, fake = agents
+    fake.script = script([("list_datasets", {})], "30900")
+    _, [run] = start(lab)
+    fake.script = lambda body: reply("84")
+    _, [garden] = start_garden(lab)
+    base = f"/api/agents/runs/{run['id']}/mcp"
+    for path, status in [(f"{base}/0/request", 404), (f"{base}/-1/request", 404), (f"{base}/1000/request", 404),
+                         (f"{base}/{10**30}/request", 404), (f"{base}/3/request", 404),
+                         (f"{base}/1/..%2F..%2Frecord", 404), (f"{base}/1/record", 422), (f"{base}/x/request", 422),
+                         ("/api/agents/runs/..%2F..%2Fsettings/mcp/1/request", 404),
+                         (f"/api/agents/runs/{'0' * 32}/mcp/1/request", 404),
+                         (f"/api/agents/runs/{garden['id']}/mcp/1/request", 404)]:
+        assert lab.client.get(path).status_code == status, path
+    assert lab.client.get(f"{base}/1/request").status_code == 200
+
+
+def start_garden(lab):
+    from test_agents import start as garden_start
+    return garden_start(lab)
+
+
+def test_a_run_on_this_labs_records_saves_only_what_the_allow_list_lets_out(agents, monkeypatch, tmp_path):
+    from modellab.mcp_server.records import LabRecords
+    from test_mcp_records import MARK, _marked_lab
+
+    lab, fake = agents
+    (tmp_path / "marked").mkdir()
+    marked, run_ids, dataset_ids = _marked_lab(tmp_path / "marked")
+    monkeypatch.setattr(mcp_client, "LabRecords", lambda data_dir: LabRecords(marked))
+    monkeypatch.setattr(mcp_runs, "LabRecords", lambda data_dir: LabRecords(marked))
+    monkeypatch.setattr(mcp_client, "_call_log", lambda: None)
+    switch(lab, monkeypatch, True)
+    seen = _replying(monkeypatch)
+    fake.script = script([("list_runs", {}), ("list_datasets", {})],
+                         [("get_run", {"run_id": i}) for i in run_ids] + [("get_dataset", {"dataset_id": i}) for i in dataset_ids],
+                         "That is all I found.")
+    _, [run] = start(lab, source="lab")
+    assert [s["verdict"] for s in tool_steps(run)] == ["ran"] * 6, [s.get("error") for s in tool_steps(run)]
+    # The saved bytes are exactly those exchanged, in order.
+    folder = lab.data_dir / "agents" / "runs" / run["id"]
+    for n, (_, request, response) in enumerate(seen, start=1):
+        assert (folder / "calls" / f"{n:03d}-mcp-request.json").read_bytes() == request
+        assert (folder / "calls" / f"{n:03d}-mcp-response.json").read_bytes() == response
+        assert hashlib.sha256(response).hexdigest() == run["mcp"]["exchanges"][n - 1]["response_sha256"]
+    everything = b"".join(p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file())
+    assert MARK.encode() not in everything and MARK.lower().encode() not in everything.lower()
+    assert run["holds_lab_records"] is True
+    # The deletion preview lists the run's folder with every file in it, and says what it holds.
+    preview = lab.client.get(f"/api/deletions/agent-run/{run['id']}").json()
+    assert "your records" in preview["items"][0]["name"]
+    files = [p for p in folder.rglob("*") if p.is_file()]
+    assert preview["files"] == len(files) and preview["bytes"] == sum(p.stat().st_size for p in files)
+
+
+def test_the_context_view_of_an_mcp_run_agrees_with_ollamas_count(agents):
+    lab, fake = agents
+    fake.script = script([("list_datasets", {})], "30900")
+    _, [run] = start(lab)
+    view = lab.client.get(f"/api/agents/runs/{run['id']}/calls/2/context").json()
+    sent = json.loads(lab.client.get(f"/api/agents/runs/{run['id']}/calls/2/request").content)
+    definitions = [p for p in view["parts"] if p["kind"] == "tool_definition"]
+    assert [d["text"] for d in definitions] == [json.dumps(t, ensure_ascii=False) for t in sent["tools"]] or \
+        all(t["function"]["name"] in d["text"] for d, t in zip(definitions, sent["tools"], strict=True))
+    assert view["reported"]["prompt_eval_count"] == 100
+    assert view["tools_derived_tokens"] == 100 - view["lab_outside_tools"]

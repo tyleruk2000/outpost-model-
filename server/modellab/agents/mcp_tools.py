@@ -8,7 +8,8 @@ server, as it checks the garden tools: the name must be one the server listed in
 run, and the arguments must fit that tool's listed `inputSchema` (strictly: no field it
 does not name, every field it needs, each of the type it says). Only then is
 `tools/call` sent. What goes back to the model is the text content the server sent,
-exactly; a refusal or an error is sent back in words, as the garden host does.
+exactly, up to `MAX_RESULT_CHARS` characters (past that, its start and a note saying
+so); a refusal or an error is sent back in words, as the garden host does.
 
 Every exchange's exact request and reply bytes are saved with the run (``store.save_mcp``),
 with their sizes and SHA-256 in the record, and each tool step names its exchange.
@@ -19,6 +20,15 @@ import json
 from . import store
 from .mcp_client import MAX_REPLY_BYTES
 from .runner import END_REASONS, Ended
+
+# The most of one tool result's text the host sends to the model. The design caps a reply
+# at 64 KiB and says nothing of the model's side; a whole 64 KiB result would fill a small
+# model's context window many times over. 16,000 characters keeps whole a 50-run
+# `list_runs` answer of this lab's records (9,410 characters, measured on 26 December 2026
+# with 32-character run ids; a test keeps it under the cap) and a 100-evaluation `get_run`
+# (6,320). When the cap bites, the step records it (``capped``)
+# and the model is told in words that the rest was not sent.
+MAX_RESULT_CHARS = 16_000
 
 # JSON Schema types a listed argument may have, and the Python values each accepts.
 _TYPES = {
@@ -152,7 +162,23 @@ class McpTools:
                 # The cap bit: the reply was not read, so nothing of it reached the model.
                 outcome["capped"] = {"reply_bytes": len(exchange["response"]), "limit": MAX_REPLY_BYTES}
             return outcome
+        sent, capped = _capped(text)
         if result.get("isError") is True:
             # The server's own words, as it sent them: a tool execution error the model can act on.
-            return {"verdict": "server_error", "error": text, "content": text, "mcp": number}
-        return {"verdict": "ran", "result": result.get("structuredContent"), "content": text, "mcp": number}
+            outcome = {"verdict": "server_error", "error": text, "content": sent, "mcp": number}
+        else:
+            outcome = {"verdict": "ran", "result": result.get("structuredContent"), "content": sent, "mcp": number}
+        if capped is not None:
+            outcome["capped"] = capped
+        return outcome
+
+
+def _capped(text: str) -> tuple[str, dict | None]:
+    """The text sent to the model: whole, or its first `MAX_RESULT_CHARS` characters and a
+    note saying the rest was not sent, with what the step records of the cut."""
+    if len(text) <= MAX_RESULT_CHARS:
+        return text, None
+    note = (f"\n[The host sent only the first {MAX_RESULT_CHARS:,} of this result's {len(text):,} characters; "
+            "the rest was not sent.]")
+    return text[:MAX_RESULT_CHARS] + note, {"text_chars": len(text), "sent_chars": MAX_RESULT_CHARS,
+                                            "limit": MAX_RESULT_CHARS}

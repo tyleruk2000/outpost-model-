@@ -40,7 +40,10 @@ def switch_on(data_dir: Path) -> bool:
     default off). Read from `<data>/settings.json` every time."""
     from modellab.settings import read_settings
 
-    return read_settings(Path(data_dir)).get("mcp_server") is True
+    try:
+        return read_settings(Path(data_dir)).get("mcp_server") is True
+    except Exception:  # noqa: BLE001 - a setting that cannot be read is the default, off (as the /mcp route reads it)
+        return False
 
 
 def _call_log() -> Callable[[dict], None] | None:
