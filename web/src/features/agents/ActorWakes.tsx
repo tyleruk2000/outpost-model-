@@ -26,7 +26,7 @@ function Label({ kind }: { kind: keyof typeof LABEL }) {
 }
 
 /** The share of the agent's life it was awake and asleep, drawn to scale, with the same intervals as a table. */
-function AwakeAsleep({ view }: { view: ActorView }) {
+function AwakeAsleep({ view, where }: { view: ActorView; where: string }) {
   const totals = wakeTotals(view);
   const intervals = sleepIntervals(view);
   const life = totals.awake_s + totals.asleep_s + totals.unknown_s;
@@ -53,7 +53,7 @@ function AwakeAsleep({ view }: { view: ActorView }) {
       started and found its process gone (or the next wake, or now), is left out of both awake and asleep.</p>}
     <details className="ag-block">
       <summary>The same intervals as a table</summary>
-      <TableScroll label="Awake and asleep, interval by interval">
+      <TableScroll label={`Awake and asleep, interval by interval${where}`}>
         <table className="data-table teaching-table ag-table">
           <caption>Each interval since the agent was made (server’s clock, UTC; worked out)</caption>
           <thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">State</th><th scope="col">Seconds</th></tr></thead>
@@ -69,11 +69,13 @@ function AwakeAsleep({ view }: { view: ActorView }) {
 /** `recorded`: the view is a saved recording (actorEvidence.json), so its crash points were chosen by whoever ran it, not by the reader. */
 export function ActorWakes({ view, recorded = false }: { view: ActorView; recorded?: boolean }) {
   if (!view.wakes.length) return <Empty title="No wakes yet" hint="The agent has not been woken. Send a message and wake it to see its first wake measured here." />;
+  // The recorded wakes sit on the same tab as the person's own: their regions are named apart.
+  const where = recorded ? " on the owner’s Mac" : "";
   const rows = wakeRows(view);
   const totals = wakeTotals(view);
   const t = view.totals;
   return <div className="ag-stack">
-    <TableScroll label="Each wake, measured">
+    <TableScroll label={`Each wake, measured${where}`}>
       <table className="data-table teaching-table ag-table ag-actor-wakes">
         <caption>Each wake: one process’s life, from start to exit</caption>
         <thead><tr>
@@ -140,7 +142,7 @@ export function ActorWakes({ view, recorded = false }: { view: ActorView; record
     </dl>
     <p className="ag-note">Calls and <GlossaryTerm term="Token">tokens</GlossaryTerm> are counted from every turn’s saved record, so they include the calls a killed wake had saved before it was killed; a killed wake’s
       processor time is not known and is left out of the processor total.</p>
-    <AwakeAsleep view={view} />
+    <AwakeAsleep view={view} where={where} />
     <p className="ag-actor-gbs"><strong>Duration as Cloudflare’s Durable Objects pricing page counts it (<Label kind="worked" />):</strong>{" "}
       {secs(totals.awake_s)} awake × 128 MB / 1 GB = {formatNumber(gbSeconds(totals.awake_s), { digits: 3, minDigits: 3 })}{" "}
       <GlossaryTerm term="GB-second">GB-s</GlossaryTerm>, beside {secs(totals.cpu_s)} of processor time.</p>

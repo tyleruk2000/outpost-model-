@@ -1,6 +1,6 @@
 /**
- * Recorded on the Mac: what the real runs of 26 December 2026 did, shown while this lab has
- * no agent of its own. Everything comes from actorEvidence.json, which was built from the
+ * Recorded on the owner's Mac: what the real runs of 26 December 2026 did, shown in its own
+ * section whether or not this lab has agents of its own. Everything comes from actorEvidence.json, which was built from the
  * lab's own replies saved during those runs (its `about` says how); the words the models
  * wrote are theirs, the failures are as they happened, and the figures carry the same
  * labels as a live agent's.
@@ -81,9 +81,11 @@ export function ActorRecorded() {
   const big = actors["greenhouse-keeper"], small = actors["greenhouse-small"];
   const samples = kill.runner_samples.map(s => ({ t: s.t_s, cpu: cpuSeconds(s.runner_cputime) }));
   return <div className="ag-stack">
-    <p>Before you make an agent of your own: what happened when the worked example was run on the owner’s Mac ({about.machine}) on {about.date}, against
+    <p>What happened when the worked example was run on the owner’s Mac ({about.machine}) on {about.date}, against
       the real Ollama {about.ollama.version} with {about.models.map(m => m.name).join(" and ")}. Every figure below is copied from the lab’s own replies saved
       during those runs. {about.busy}</p>
+    <p className="note" role="note">The agents named in this section are the recorded ones, not agents in this lab, even where a name is the same as one of
+      yours. Nothing here changes when you make, wake or delete an agent.</p>
 
     <h3>The worked example: neither model passed</h3>
     <p>The message asks only for the memory and the reminder. It does not ask for the look-up, the sum or the board line: the example expects the agent

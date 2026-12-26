@@ -255,6 +255,8 @@ export function ActorTab({ overview, connection, model }: { overview: Overview; 
             {create.isPending && <Loading label="Making the agent’s folder" />}
             {create.isError && <ErrorState error={create.error} />}
           </>}
+      <p className="ag-note">What happened when the worked example was run for real is kept apart from your agents, further down, in{" "}
+        <a href="#ag-actor-recorded">Recorded on the owner’s Mac</a>.</p>
       <DeleteActor name={selected && view ? selected : undefined} onGone={() => set({ actor: null, turn: null, call: null })} />
     </section>
 
@@ -365,10 +367,10 @@ export function ActorTab({ overview, connection, model }: { overview: Overview; 
           </section>
         </>}
 
-    {actors.data && !list.length && <section className="ag-panel" aria-labelledby="ag-actor-recorded">
-      <h2 id="ag-actor-recorded">Recorded on the Mac</h2>
+    <section className="ag-panel" aria-labelledby="ag-actor-recorded">
+      <h2 id="ag-actor-recorded" tabIndex={-1}>Recorded on the owner’s Mac</h2>
       <ActorRecorded />
-    </section>}
+    </section>
 
     <section className="ag-panel" aria-labelledby="ag-actor-elsewhere">
       <h2 id="ag-actor-elsewhere">9. The same shape elsewhere</h2>
