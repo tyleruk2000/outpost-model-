@@ -17,9 +17,10 @@ from modellab.embeddings.minilm_routes import SavedSelection, SavedStep, _export
 from modellab.embeddings.optional import MiniLMExportSession
 from modellab.errors import LabError
 from modellab.minilm_session_protocol import decode_object
+from modellab.paths import REPOSITORY
 
 router = APIRouter(prefix="/api/embeddings/minilm/onnx")
-_REPO = Path(__file__).resolve().parents[3]
+_REPO = REPOSITORY
 _OPTIONAL = _REPO / "examples" / "embeddings" / "minilm"
 _RUNTIME = _REPO / "runtime" / "embeddings"
 _SANDBOX = Path("/usr/bin/sandbox-exec")

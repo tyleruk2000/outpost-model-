@@ -22,6 +22,9 @@ REPOSITORY = Path(__file__).resolve().parents[2]
 # (module, attribute, path under the repository it must name). The source-locked modules
 # keep their own computation; they are listed so the one helper is seen to agree with them.
 PINNED = (
+    ("modellab.paths", "PACKAGE", "server/modellab"),
+    ("modellab.paths", "SERVER", "server"),
+    ("modellab.paths", "REPOSITORY", "."),
     ("modellab.config", "REPO_ROOT", "."),
     ("modellab.config", "WEB_DIST", "web/dist"),
     ("modellab.child_exchange", "SERVER_ROOT", "server"),
@@ -176,3 +179,30 @@ def test_a_copy_reached_through_a_link_names_the_real_folder(tmp_path):
     found = _probe(tmp_path / "link" / "server")
     found.pop("modellab"), found.pop("default_data_dir")
     assert found == _expected(lab)
+
+
+# Modules that still work out a folder outside their own from their own file: the
+# source-locked ones, unchanged. (`knowledge/minilm_worker.py` also does, from a resolved
+# `here`: the pinned MiniLM interpreter runs it in isolated mode before `modellab` can be
+# imported.)
+OWN_COMPUTATION = {
+    "fine_tuning/gpt2_assets.py",
+    "fine_tuning/gpt2_checkpoint.py",
+    "fine_tuning/gpt2_preparation.py",
+    "tuning/chat_device_probe.py",
+    "tuning/chat_evaluation.py",
+    "tuning/chat_process.py",
+}
+
+
+def test_only_the_helper_counts_folders_up_from_its_own_file():
+    """A module reaches `runtime/`, `examples/` or `web/` from `modellab.paths`, not from
+    `Path(__file__).parents[n]` or `.parent.parent`; a file beside its module
+    (`Path(__file__).with_name(...)`) is its own and stays as it is."""
+    import re
+
+    package = REPOSITORY / "server" / "modellab"
+    upward = re.compile(r"Path\(__file__\)(?:\.resolve\(\))?\.(?:parents\[|parent\.parent)")
+    found = {path.relative_to(package).as_posix() for path in package.rglob("*.py")
+             if upward.search(path.read_text(encoding="utf-8"))}
+    assert found == OWN_COMPUTATION

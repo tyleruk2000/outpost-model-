@@ -170,8 +170,8 @@ def _gpt2_copy_record(data_dir: Path, asset_id: str) -> dict:
 def current_gpt2_source_revision() -> str | None:
     """The identity of the GPT-2 code the lab has now (runtime/gpt2_product/source-hashes.json)."""
     from modellab.fine_tuning.gpt2_assets import digest
+    from modellab.paths import REPOSITORY as root
 
-    root = Path(__file__).resolve().parents[2]
     try:
         return digest(_read_json(root / "runtime" / "gpt2_product" / "source-hashes.json"))
     except (OSError, ValueError):

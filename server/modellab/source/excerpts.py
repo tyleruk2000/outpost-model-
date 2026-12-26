@@ -25,9 +25,10 @@ from functools import cache
 from pathlib import Path
 
 from modellab.errors import LabError
+from modellab.paths import PACKAGE, REPOSITORY
 
-PACKAGE_DIR = Path(__file__).resolve().parent.parent  # server/modellab
-REPO_ROOT = PACKAGE_DIR.parent.parent
+PACKAGE_DIR = PACKAGE  # server/modellab
+REPO_ROOT = REPOSITORY
 
 # A short title for each excerpt, as a screen heads it. Every name here is one the web
 # app or the docs may ask for, so each must have a region (a test checks it).

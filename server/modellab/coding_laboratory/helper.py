@@ -10,6 +10,8 @@ import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from modellab.paths import REPOSITORY
+
 from .commands import fields, one
 from .launcher import supervised
 
@@ -136,7 +138,7 @@ def application(port: int, secret: str, dist: Path, owner=None, private=False, m
 
 
 def main():
-    dist = Path(__file__).resolve().parents[3] / "web/dist"
+    dist = REPOSITORY / "web/dist"
     private = len(sys.argv) == 2
     if not private and not (dist / "coding-lab.html").is_file():
         raise SystemExit("Build the web editor first: cd web && pnpm build")

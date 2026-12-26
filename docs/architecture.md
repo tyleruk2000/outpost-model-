@@ -782,6 +782,18 @@ it starts nothing and does not import the app.
   must not change. `file_sha256` hashes a file. Code under a source lock keeps its own
   copy until it is accepted again; a few older records hash JSON with the default spacing
   (a dataset's fingerprint, retention records) and keep it for the same reason.
+- **One place that knows where the lab's folders are.** The server runs from a folder
+  holding `server/modellab/` beside `runtime/`, `examples/` and `web/`: a checkout, a copy
+  unpacked with `git archive`, or `/app` in the container. `modellab/paths.py` works out
+  `PACKAGE`, `SERVER` and `REPOSITORY` once, from its own resolved file, and every module
+  that reads those folders starts from them (`tests/test_repository_paths.py` pins what each
+  resolves to, in a checkout and in a copy placed elsewhere). Source-locked modules keep
+  their own computation of the same folder, and the scripts in `scripts/` find `server/`
+  themselves to make the package importable.
+- **Public names between modules.** A module uses another module's names only if they have
+  no leading underscore; `tests/test_private_imports.py` lists the exceptions left (in
+  source-locked files, in the retention modules due to be renamed, and helpers shared by
+  modules of one package) and fails on a new one.
 - **One run at a time, and a queue.** Training uses all of a laptop's CPU or GPU; two
   runs would each go at half speed and make timings meaningless. A run started (or
   carried on) while another trains waits as `queued`, and the next queued run starts

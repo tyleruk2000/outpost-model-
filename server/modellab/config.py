@@ -9,8 +9,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from modellab.errors import LabError
+from modellab.paths import REPOSITORY
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = REPOSITORY
 HOST = "127.0.0.1"
 PORT = 8321
 # The built web app the server hands to the browser (`cd web && pnpm build` makes it).

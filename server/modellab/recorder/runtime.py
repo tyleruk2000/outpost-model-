@@ -18,10 +18,12 @@ import uuid
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from modellab.paths import REPOSITORY
+
 from .capture import ID, CaptureStore
 from .worker import LIMIT, MODEL, encode, validate, validate_control
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = REPOSITORY
 ASSETS = REPO / "runtime" / "recorder"
 REVISION = "2ff2e7f16f9c621bedce2c154d15fdc171b2ce92"
 LABEL = "io.modellab.recorder."
