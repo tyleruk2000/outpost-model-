@@ -688,7 +688,7 @@ above). An own example set (`qwen-example-set`: `qwen-examples/examples_<32 hex>
 refused while an own-examples preparation, training run or comparison names its
 `examples_revision` (an unreadable record counts), and while a read of that set is open
 (`qwen_data.reading`; a read of another set does not count); reads open the files under
-`qwen_data._LOCK`, which the deletion holds, so a read that starts during a removal waits
+`qwen_data.DATA_LOCK`, which the deletion holds, so a read that starts during a removal waits
 and then finds the set gone.
 
 Runs, their snapshots and recorder captures moved onto the helper on 18 December 2026
