@@ -12,9 +12,9 @@ from itertools import combinations, product
 import pytest
 
 from modellab.errors import LabError
-from modellab.training import retention_check, retention_confirmation, retention_continue, retention_retire
-from modellab.training.checkpoint_retention import LimitingPolicy, plan_retention, read_policy
-from modellab.training.retention_preview import newest_save
+from modellab.training.retention import check as retention_check, confirmation as retention_confirmation, continuation as retention_continuation, retire as retention_retire
+from modellab.training.retention.plan import LimitingPolicy, plan_retention, read_policy
+from modellab.training.retention.preview import newest_save
 from test_checkpoint_retention_plan import dispositions, inventory, policy, pruned, save
 from test_retention_check import post, removals, stopped  # noqa: F401
 from test_retention_preview import LIMIT, managed_root  # noqa: F401
@@ -60,14 +60,14 @@ def test_a_policy_file_asking_to_drop_the_starting_save_still_loads_and_keeps_it
 def final_proof(proof):
     """The same proof as if its checkpoint were the last save: nothing left to train."""
     final = replace(proof, next_update=None)
-    retention_continue._issued.add(final)
+    retention_continuation._issued.add(final)
     return final
 
 
 def test_a_check_that_proves_a_final_save_is_refused_and_holds_nothing(stopped, monkeypatch):
     lab, _, owner, run_id = stopped
-    real = retention_continue.verify
-    monkeypatch.setattr(retention_continue, "verify", lambda *args, **kwargs: final_proof(real(*args, **kwargs)))
+    real = retention_continuation.verify
+    monkeypatch.setattr(retention_continuation, "verify", lambda *args, **kwargs: final_proof(real(*args, **kwargs)))
     response = post(lab, run_id, "check", {})
     assert response.status_code == 409 and response.json()["error"]["code"] == "retention_run_finished"
     host = lab.app.state.worker._host

@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from conftest import running_lab
-from modellab import retention_admission, retention_host
+from modellab.catalogue import admission as catalogue_admission, owner as catalogue_owner
 from modellab.errors import LabError
 from modellab.inspect.checkpoint import Source, StateRequest, observe
 from modellab.training.runs import RunStore
@@ -59,8 +59,8 @@ def test_managed_inspection_cannot_choose_receipts_from_a_busy_replacement(manag
     replacement = data.with_name("replacement")
     shutil.copytree(data, replacement, ignore=shutil.ignore_patterns(".retention-*"))
     (replacement / "runs" / run_id / "snapshots" / snapshot.name).unlink()
-    retention_admission.enrol(replacement)
-    host = retention_host.elect(data)
+    catalogue_admission.enrol(replacement)
+    host = catalogue_owner.elect(data)
     assert host is not None
     original = store._info
 
@@ -75,7 +75,7 @@ def test_managed_inspection_cannot_choose_receipts_from_a_busy_replacement(manag
 
     monkeypatch.setattr(store, "_info", changed_inventory)
     try:
-        with host.active(), retention_admission.owner(replacement) as owner, owner.exclusive():
+        with host.active(), catalogue_admission.owner(replacement) as owner, owner.exclusive():
             assert store.get_for_inspection(run_id).snapshots == [12]
     finally:
         host.close()
@@ -109,10 +109,10 @@ def test_retirement_is_refused_before_changing_a_run_with_an_active_reader(manag
 def test_independent_reader_prevents_manual_snapshot_retirement(managed_saves):
     store, run_id, snapshot = managed_saves
     data = store.root.parent
-    host = retention_host.elect(data)
+    host = catalogue_owner.elect(data)
     assert host is not None
     try:
-        with host.active(), retention_admission.reader(data):
+        with host.active(), catalogue_admission.reader(data):
             with pytest.raises(LabError) as blocked:
                 store.delete_snapshots(run_id)
             assert blocked.value.code == "retention_busy"
@@ -335,7 +335,7 @@ def test_browser_protection_is_tab_bound_and_defers_automatic_retirement(managed
 
 def test_browser_renewal_only_reads_descriptors_and_stops_at_the_engagement_limit(managed_saves, monkeypatch):
     from modellab.inspect import checkpoint
-    from modellab.training import retention_browser
+    from modellab.training.retention import browser as retention_browser
 
     store, run_id, snapshot = managed_saves
     tab = "a" * 32
@@ -364,7 +364,7 @@ def test_browser_renewal_only_reads_descriptors_and_stops_at_the_engagement_limi
 
 
 def test_browser_capacity_does_not_evict_the_other_tab(managed_saves, monkeypatch):
-    from modellab.training import retention_browser
+    from modellab.training.retention import browser as retention_browser
 
     store, run_id, _ = managed_saves
     tabs = ("a" * 32, "b" * 32)
@@ -410,13 +410,13 @@ def test_archive_construction_failure_releases_the_external_reader_fence(managed
             with pytest.raises(LabError) as failed:
                 lab.app.state.storage.start(run_id, "archive")
         assert failed.value.code == "archive_files"
-        with retention_admission.reader(root):
+        with catalogue_admission.reader(root):
             pass
         assert snapshot.exists()
 
 
 def test_explicit_reset_releases_only_its_disposable_catalogue_browser_records(managed_saves):
-    from modellab.training import retention_browser
+    from modellab.training.retention import browser as retention_browser
 
     store, run_id, _ = managed_saves
     tab = "a" * 32

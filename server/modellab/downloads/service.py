@@ -61,7 +61,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from modellab import hardware
-from modellab import retention_host
+from modellab.catalogue import owner as catalogue_owner
 from modellab.datasets import fetch as fe
 from modellab.datasets.sources import max_dataset_bytes, safe_file_name
 from modellab.downloads import fetcher
@@ -193,7 +193,7 @@ class DownloadService(DownloadRecords):
             free_bytes or hardware._disk_free,
         )
         self._claims: dict[str, int] = {}
-        self._host = retention_host.current(data_dir)
+        self._host = catalogue_owner.current(data_dir)
         self._closed = False
         self._thread: threading.Thread | None = None
         self.limiter = RateLimiter(self.settings["rate_limit_bytes_per_second"])
@@ -753,7 +753,7 @@ class DownloadService(DownloadRecords):
         worker.thread = threading.Thread(target=self._work, args=(record["id"], worker), name=f"download-{record['id']}", daemon=True)
         self._workers[record["id"]] = worker
         try:
-            retention_host.start_thread(worker.thread, host=self._host)
+            catalogue_owner.start_thread(worker.thread, host=self._host)
         except BaseException:
             self._workers.pop(record["id"], None)
             raise

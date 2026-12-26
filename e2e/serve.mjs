@@ -17,7 +17,7 @@ const dataDir = assertDisposableDataDir(process.env.MODELLAB_DATA);
 e2ePort(process.env.PORT, () => { throw new Error("PORT is empty: the suite's server needs the spare port playwright.config.ts chose."); }, "PORT");
 if (process.env.MODELLAB_E2E_RETENTION === "1") {
   execFileSync("../server/.venv/bin/python", ["-c",
-    "from pathlib import Path; from modellab.retention_admission import enrol; import sys; enrol(Path(sys.argv[1]))",
+    "from pathlib import Path; from modellab.catalogue.admission import enrol; import sys; enrol(Path(sys.argv[1]))",
     dataDir], { stdio: "inherit" });
 }
 const server = spawn("../server/.venv/bin/python", ["-m", "modellab"], { stdio: "inherit" });

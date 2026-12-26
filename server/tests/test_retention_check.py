@@ -7,7 +7,7 @@ import torch
 from modellab import config as config_module
 from modellab.errors import LabError
 from modellab.kinds.gpt_kind import GPTKind
-from modellab.training import retention_check, retention_continue, retention_eligibility, retention_retire
+from modellab.training.retention import check as retention_check, continuation as retention_continuation, eligibility as retention_eligibility, retire as retention_retire
 from modellab.training.runs import RunStore
 from test_retention_full import stopped_with_older_full
 from test_retention_independent_review import fail_tokeniser
@@ -77,8 +77,8 @@ def test_a_proof_that_lapses_before_apply_removes_nothing(stopped, monkeypatch, 
     key = post(lab, run_id, "check", {}).json()["check"]
     token = post(lab, run_id, "propose", {"policy": LIMIT, "check": key}).json()["token"]
     if change == "proof_expired":
-        later = retention_continue.monotonic() + 1000
-        monkeypatch.setattr(retention_continue, "monotonic", lambda: later)
+        later = retention_continuation.monotonic() + 1000
+        monkeypatch.setattr(retention_continuation, "monotonic", lambda: later)
     else:
         fail_tokeniser(lab.data_dir, config)
     before = tree(owner)
@@ -108,7 +108,7 @@ def no_proof(*args, **kwargs):
 def test_a_finished_run_keeps_its_full_checkpoints(managed_root, monkeypatch):
     with running_lab(managed_root) as lab:
         run_id = native(lab)
-        monkeypatch.setattr(retention_continue, "verify", no_proof)
+        monkeypatch.setattr(retention_continuation, "verify", no_proof)
         response = post(lab, run_id, "check", {})
         assert response.status_code == 409 and response.json()["error"]["code"] == "retention_run_finished"
 
@@ -116,7 +116,7 @@ def test_a_finished_run_keeps_its_full_checkpoints(managed_root, monkeypatch):
 def test_an_accelerator_run_keeps_its_full_checkpoints(stopped, monkeypatch):
     lab, config, owner, run_id = stopped
     assert retention_check._device(lab.data_dir, config) == "cpu"
-    monkeypatch.setattr(retention_continue, "verify", no_proof)
+    monkeypatch.setattr(retention_continuation, "verify", no_proof)
     monkeypatch.setattr(retention_check, "_device", lambda data_dir, config: "mps")
     response = post(lab, run_id, "check", {})
     assert response.status_code == 409 and response.json()["error"]["code"] == "retention_needs_accelerator"
@@ -131,7 +131,7 @@ def test_a_newest_full_checkpoint_the_lab_did_not_record_is_refused_with_a_true_
     data = newest.read_bytes()
     newest.unlink()
     newest.write_bytes(data)
-    monkeypatch.setattr(retention_continue, "verify", no_proof)
+    monkeypatch.setattr(retention_continuation, "verify", no_proof)
     before = tree(owner)
     response = post(lab, run_id, "check", {})
     assert response.status_code == 409 and response.json()["error"]["code"] == "retention_no_full_checkpoint"
@@ -182,7 +182,7 @@ def test_an_auto_run_that_trained_on_mps_is_refused_on_a_cpu_only_machine(stoppe
     monkeypatch.setattr(retention_check, "_device",
                         lambda data_dir, config: real(data_dir, {**config, "device": "auto", "dropout": 0.0}))
     assert retention_check._device(lab.data_dir, {}) == "cpu"
-    monkeypatch.setattr(retention_continue, "verify", no_proof)
+    monkeypatch.setattr(retention_continuation, "verify", no_proof)
     response = post(lab, run_id, "check", {})
     assert response.status_code == 409 and response.json()["error"]["code"] == "retention_needs_accelerator"
 
@@ -195,7 +195,7 @@ def test_a_run_with_no_recorded_training_device_is_refused(stopped_local, monkey
     else:
         summary = json.loads((local / "status.json").read_text())["hardware_summary"]
         recorded(local, hardware_summary={**summary, "device": "unknown"}, hardware_device=None)
-    monkeypatch.setattr(retention_continue, "verify", no_proof)
+    monkeypatch.setattr(retention_continuation, "verify", no_proof)
     response = post(lab, run_id, "check", {})
     assert response.status_code == 409 and response.json()["error"]["code"] == "retention_needs_accelerator"
 
@@ -206,7 +206,7 @@ def test_an_earlier_accelerator_segment_is_refused(stopped_local, monkeypatch):
     with open(local / "hardware.jsonl", "a") as file:
         file.write(json.dumps({"type": "run.hardware", "run_id": run_id, "step": 1, "session": "earlier",
                                "gpu": {"kind": "mps", "allocated_bytes": 1}}) + "\n")
-    monkeypatch.setattr(retention_continue, "verify", no_proof)
+    monkeypatch.setattr(retention_continuation, "verify", no_proof)
     response = post(lab, run_id, "check", {})
     assert response.status_code == 409 and response.json()["error"]["code"] == "retention_needs_accelerator"
 
@@ -216,7 +216,7 @@ def test_the_proof_itself_refuses_a_recorded_accelerator(stopped_local, monkeypa
     real = RunStore.hardware_session
     monkeypatch.setattr(RunStore, "hardware_session", lambda self, run: (real(self, run)[0], "mps"))
     with lab.app.state.worker._host.active(), pytest.raises(LabError) as problem:
-        retention_continue.verify(lab.data_dir, newest)
+        retention_continuation.verify(lab.data_dir, newest)
     assert problem.value.code == "retention_continuation_unverified"
 
 

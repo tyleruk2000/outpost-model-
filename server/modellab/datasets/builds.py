@@ -61,7 +61,7 @@ from urllib.parse import urlsplit
 from pydantic import TypeAdapter
 
 from modellab import hardware
-from modellab import retention_host
+from modellab.catalogue import owner as catalogue_owner
 from modellab.datasets import build_process
 from modellab.datasets.build_report import Collector, interrupted_report
 from modellab.datasets import extract as ex
@@ -1021,7 +1021,7 @@ def _read_in_child(
             except ProcessLookupError:
                 pass
         process.join(2)
-        retention_host.retain_child(process)
+        catalogue_owner.retain_child(process)
         queue.close()
         if child is not None:
             report.detach(child)
@@ -1533,7 +1533,7 @@ def _start(data_dir: Path, info: DatasetInfo, sources: list, bus, cleaning: list
         if info.processor == "spark":
             _spark_builds[id(build)] = build
         try:
-            retention_host.start_thread(build.thread, host=retention_host.current(data_dir))
+            catalogue_owner.start_thread(build.thread, host=catalogue_owner.current(data_dir))
         except BaseException:
             _builds.pop(info.id, None)
             _spark_builds.pop(id(build), None)

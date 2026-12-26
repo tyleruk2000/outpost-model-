@@ -4,9 +4,9 @@ from contextlib import contextmanager
 import pytest
 
 from modellab.errors import LabError
-from modellab.training import retention_sources
-from modellab.training.checkpoint_retention import LimitingPolicy
-from modellab.training.retention_publication import registered_local
+from modellab.training.retention import sources as retention_sources
+from modellab.training.retention.plan import LimitingPolicy
+from modellab.training.retention.publication import registered_local
 from test_retention_preview import LIMIT, managed_root, native, running_lab, tree  # noqa: F401
 
 POLICY = LimitingPolicy.model_validate(LIMIT)
@@ -22,7 +22,7 @@ def active_run(root):
 
 
 def test_single_use_current_confirmation_only_discloses_the_exact_versions(managed_root):
-    from modellab.training import retention_confirmation
+    from modellab.training.retention import confirmation as retention_confirmation
 
     with active_run(managed_root) as run_id:
         before = tree(managed_root)
@@ -43,7 +43,7 @@ def test_single_use_current_confirmation_only_discloses_the_exact_versions(manag
 
 @pytest.mark.parametrize("change", ["config", "snapshot", "protection", "policy"])
 def test_confirmation_refuses_changes_without_authorising_a_broader_set(managed_root, change):
-    from modellab.training import retention_confirmation
+    from modellab.training.retention import confirmation as retention_confirmation
 
     with active_run(managed_root) as run_id:
         _, token = retention_confirmation.propose(managed_root, run_id, POLICY)
@@ -69,7 +69,7 @@ def test_confirmation_refuses_changes_without_authorising_a_broader_set(managed_
 
 
 def test_capacity_and_expiry_do_not_grant_old_tokens(managed_root, monkeypatch):
-    from modellab.training import retention_confirmation
+    from modellab.training.retention import confirmation as retention_confirmation
 
     with active_run(managed_root) as run_id:
         now = 25
@@ -88,15 +88,15 @@ def test_capacity_and_expiry_do_not_grant_old_tokens(managed_root, monkeypatch):
 
 
 def test_a_busy_attempt_consumes_its_token_and_a_wrong_run_attempt_does_not(managed_root):
-    from modellab import retention_admission
-    from modellab.training import retention_confirmation
+    from modellab.catalogue import admission as catalogue_admission
+    from modellab.training.retention import confirmation as retention_confirmation
 
     with active_run(managed_root) as run_id:
         before = tree(managed_root)
         _, busy = retention_confirmation.propose(managed_root, run_id, POLICY)
         _, wrong = retention_confirmation.propose(managed_root, run_id, POLICY)
         _, untouched = retention_confirmation.propose(managed_root, run_id, POLICY)
-        with retention_admission.reader(managed_root), pytest.raises(LabError) as problem:
+        with catalogue_admission.reader(managed_root), pytest.raises(LabError) as problem:
             with retention_confirmation.claim(managed_root, run_id, busy):
                 pytest.fail("An independent reader must hold retirement back")
         assert problem.value.code == "retention_busy"

@@ -9,7 +9,7 @@ import pytest
 from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
 from modellab.training.loop import step_file_version
-from modellab.training.retention_staging import Stage
+from modellab.training.retention.staging import Stage
 from test_retention_preview import managed_root, native, running_lab  # noqa: F401
 
 

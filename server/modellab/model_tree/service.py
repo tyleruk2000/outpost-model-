@@ -4,7 +4,7 @@ import threading
 import time
 from pathlib import Path
 
-from modellab import retention_host
+from modellab.catalogue import owner as catalogue_owner
 from modellab.errors import LabError
 from modellab.model_tree import build
 from modellab.ngram.core import FitCancelled
@@ -17,7 +17,7 @@ class ModelTreeService:
     def __init__(self, data_dir):
         """Serve the lab in `data_dir`; nothing runs until a tree is grown."""
         self.data_dir = Path(data_dir)
-        self._host = retention_host.current()
+        self._host = catalogue_owner.current()
         self.lock = threading.Lock()
         self.job = None
         self.worker = None
@@ -38,7 +38,7 @@ class ModelTreeService:
             thread = threading.Thread(target=self._run, args=(job, body), name="model-tree-grow", daemon=True)
             self.job, self.worker = job, thread
             try:
-                retention_host.start_thread(thread, host=self._host or retention_host.current())
+                catalogue_owner.start_thread(thread, host=self._host or catalogue_owner.current())
             except BaseException:
                 self.job = self.worker = None
                 raise

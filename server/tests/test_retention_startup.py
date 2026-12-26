@@ -4,7 +4,7 @@ import hashlib
 
 import pytest
 
-from modellab.training import retention_apply, retention_confirmation, retention_retire, retention_staging
+from modellab.training.retention import apply as retention_apply, confirmation as retention_confirmation, retire as retention_retire, staging as retention_staging
 from test_retention_apply import POLICY, finished_run
 from test_retention_full import stopped_with_older_full
 from test_retention_preview import LIMIT, managed_root, running_lab  # noqa: F401

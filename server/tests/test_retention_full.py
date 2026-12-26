@@ -8,10 +8,11 @@ import pytest
 
 from modellab import storage
 from modellab.errors import LabError
-from modellab.training import placed_weights, retention_browser, retention_continue, retention_retire, retention_sources
-from modellab.training.checkpoint_retention import LimitingPolicy, SaveIdentity
+from modellab.training import placed_weights
+from modellab.training.retention import browser as retention_browser, continuation as retention_continuation, retire as retention_retire, sources as retention_sources
+from modellab.training.retention.plan import LimitingPolicy, SaveIdentity
 from modellab.training.loop import step_file_version
-from modellab.training.retention_staging import Stage
+from modellab.training.retention.staging import Stage
 from test_initial_checkpoint import small_config
 from test_retention_preview import location, managed_root, running_lab  # noqa: F401
 from test_runs_api import start, wait_for_status
@@ -88,7 +89,7 @@ def test_full_stage_refuses_missing_proof_and_recovers_only_with_current_proof(
         latest_path = owner / "checkpoints" / "step_4.pt"
         snap_path = owner / "snapshots" / "step_3.pt"
         with worker._host.active():
-            proof = retention_continue.verify(managed_root, newest)
+            proof = retention_continuation.verify(managed_root, newest)
             approval = approve_full(worker, local, old, newest)
             with pytest.raises(LabError):
                 retire_with_worker_guard(worker, approval, None)

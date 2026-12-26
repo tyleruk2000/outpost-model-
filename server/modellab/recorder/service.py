@@ -16,7 +16,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 
-from modellab import retention_host
+from modellab.catalogue import owner as catalogue_owner
 from modellab.errors import LabError
 from .capture import CaptureStore, FREE_RESERVE_BYTES, ID, MAX_MANIFEST_BYTES, read_metadata
 from . import model_assets
@@ -125,7 +125,7 @@ class _ExportWriter:
 class RecorderService:
     def __init__(self, data_dir, bus):
         self.data_dir, self.bus = Path(data_dir), bus
-        self._host = retention_host.current()
+        self._host = catalogue_owner.current()
         self.runtime = DockerRuntime(self.data_dir / "recorder", capture_root=self.data_dir / "captures")
         self._lock = threading.RLock()
         self._owner = None
@@ -445,7 +445,7 @@ class RecorderService:
             result = dict(op)
             self._publish()
             try:
-                retention_host.start_thread(self._thread, host=self._host or retention_host.current())
+                catalogue_owner.start_thread(self._thread, host=self._host or catalogue_owner.current())
             except (RuntimeError, LabError) as error:
                 op.update(state="failed", finished_at=_now(), error=str(error))
                 self._publish()
@@ -832,5 +832,5 @@ class RecorderService:
             cleanup = threading.Thread(target=self._shutdown_owned, args=(worker,),
                                        name="recorder-shutdown", daemon=False)
             self._thread = cleanup
-            retention_host.start_thread(cleanup, host=self._host or retention_host.current())
+            catalogue_owner.start_thread(cleanup, host=self._host or catalogue_owner.current())
         cleanup.join(SHUTDOWN_SECONDS)

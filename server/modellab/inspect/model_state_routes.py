@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
-from modellab.retention_host import run_in_threadpool
+from modellab.catalogue.owner import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.requests import ClientDisconnect
 
@@ -12,7 +12,7 @@ from modellab.errors import LabError
 from modellab.inspect.checkpoint import Manifest, Source, StateRequest, admission, verify_browser_source
 from modellab.inspect.checkpoint_frames import MAX_FRAMES_REQUEST_BYTES, Frames, FramesRequest, SavedFormat, inventory
 
-from modellab.training import retention_browser
+from modellab.training.retention import browser as retention_browser
 
 
 class ModelStateRoute(APIRoute):

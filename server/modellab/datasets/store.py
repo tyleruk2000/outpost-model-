@@ -31,7 +31,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from modellab import retention_host
+from modellab.catalogue import owner as catalogue_owner
 from modellab.datasets import records
 from modellab.downloads.safefs import Folder, UnsafeFile
 from modellab.errors import LabError
@@ -270,14 +270,14 @@ def read_bounded_metadata(data_dir: Path, dataset_id: str, max_bytes: int) -> by
 
 def read_dataset(data_dir: Path, dataset_id: str, *, max_metadata_bytes: int | None = None) -> DatasetInfo:
     """Read the catalogue record, optionally capping bytes on a regular descriptor before JSON parsing."""
-    from modellab import retention_runtime
+    from modellab.catalogue import runtime as catalogue_runtime
 
-    if retention_runtime.reading(data_dir):
+    if catalogue_runtime.reading(data_dir):
         if not _ID_PATTERN.fullmatch(dataset_id):
             raise _dataset_not_found(dataset_id)
         try:
-            with retention_runtime.reader_folder(data_dir, "datasets", dataset_id) as folder:
-                raw = retention_runtime.read_bytes(folder, "info.json", max_metadata_bytes)
+            with catalogue_runtime.reader_folder(data_dir, "datasets", dataset_id) as folder:
+                raw = catalogue_runtime.read_bytes(folder, "info.json", max_metadata_bytes)
             return DatasetInfo(**json.loads(raw.decode("utf-8")))
         except FileNotFoundError as error:
             raise _dataset_not_found(dataset_id) from error
@@ -548,7 +548,7 @@ def split_text_sha256(data_dir: Path, info: DatasetInfo, split: Literal["train",
     """The SHA-256 of a ready dataset's split text, from its manifest (records) or its text file."""
     if info.format_version >= 2:
         return info.splits[records.FILE_SPLITS[split]]["text_sha256"]
-    from modellab.retention_runtime import reader_folder
+    from modellab.catalogue.runtime import reader_folder
 
     with reader_folder(data_dir, "datasets", info.id) as folder:
         if folder is not None:
@@ -771,7 +771,7 @@ def convert_dataset(data_dir: Path, dataset_id: str, bus=None) -> tuple[DatasetI
     thread = threading.Thread(target=_convert_in_background, args=(data_dir, info, directory, bus, key),
                               name=f"convert-{dataset_id}", daemon=True)
     try:
-        retention_host.start_thread(thread, host=retention_host.current(data_dir))
+        catalogue_owner.start_thread(thread, host=catalogue_owner.current(data_dir))
     except BaseException:
         with _converting_lock:
             _converting.discard(key)

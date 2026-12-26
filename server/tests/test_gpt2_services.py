@@ -225,10 +225,10 @@ def test_scan_blocks_reset_at_actual_app_barrier(lab, tmp_path, monkeypatch):
 def test_thread_registration_refusal_leaves_no_unjoinable_owner(tmp_path, monkeypatch):
     configured(tmp_path, monkeypatch)
     assets, jobs, worker = opened(tmp_path)
-    from modellab import retention_host
+    from modellab.catalogue import owner as catalogue_owner
     def refuse(thread, **kwargs):
         raise RuntimeError('Host is quiescing')
-    monkeypatch.setattr(retention_host, 'start_thread', refuse)
+    monkeypatch.setattr(catalogue_owner, 'start_thread', refuse)
     req = c.ScanRequest(source_id='local', expected_config_revision=assets.sources()[0].config_revision, operation_id=str(uuid4()))
     with pytest.raises(RuntimeError, match='quiescing'):
         jobs.submit('scan', req)
@@ -265,25 +265,25 @@ def test_current_factory_verifier_accepts_only_held_heavy_lease(tmp_path):
 
 
 def test_production_job_thread_holds_existing_host_until_return(tmp_path, monkeypatch):
-    from modellab import retention_host, retention_admission
+    from modellab.catalogue import owner as catalogue_owner, admission as catalogue_admission
     from modellab.fine_tuning.gpt2_services import open_services
     from modellab.downloads.safefs import Folder
     configured(tmp_path, monkeypatch)
     data = (tmp_path / 'managed').resolve(); data.mkdir()
     with Folder.anchored(data) as folder:
         try:
-            retention_admission._require_local(folder)
-        except retention_admission.AdmissionUnavailable:
+            catalogue_admission.require_local(folder)
+        except catalogue_admission.AdmissionUnavailable:
             pytest.skip('A known local filesystem is required')
-    retention_admission.enrol(data)
-    host = retention_host.elect(data)
+    catalogue_admission.enrol(data)
+    host = catalogue_owner.elect(data)
     worker = TrainingWorker(data, EventBus(), RunStore(data))
     assets, jobs = open_services(data, worker, worker.bus, host=host)
     entered, release = threading.Event(), threading.Event()
     original = assets.scan_source
     observed = []
     def held(*args):
-        observed.append(retention_host.current(data))
+        observed.append(catalogue_owner.current(data))
         entered.set(); assert release.wait(5)
         return original(*args)
     monkeypatch.setattr(assets, 'scan_source', held)

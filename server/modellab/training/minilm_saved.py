@@ -11,7 +11,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from modellab import retention_runtime, storage
+from modellab import storage
+from modellab.catalogue import runtime as catalogue_runtime
 from modellab.downloads.safefs import CompletedFile, Folder
 from modellab.embeddings.corpus import MAX_JUDGEMENTS, MAX_PASSAGES, MAX_QUERIES, canonical
 from modellab.embeddings.evaluation import MEASURED_SPLITS
@@ -174,7 +175,7 @@ def _read_member(folder: Folder, name: str, limit: int) -> bytes:
 @contextmanager
 def _folder(directory: Path):
     data_dir = directory.parent.parent
-    with retention_runtime.reader_folder(data_dir, "runs", directory.name) as held:
+    with catalogue_runtime.reader_folder(data_dir, "runs", directory.name) as held:
         if held is not None:
             yield held
         else:

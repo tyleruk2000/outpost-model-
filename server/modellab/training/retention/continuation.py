@@ -11,13 +11,14 @@ from weakref import WeakKeyDictionary, WeakSet
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from modellab import child_exchange, retention_host, retention_runtime, storage
+from modellab import child_exchange, storage
+from modellab.catalogue import owner as catalogue_owner, runtime as catalogue_runtime
 from modellab.errors import LabError
 from modellab.inspect import checkpoint
 from modellab.inspect.model_debugger_protocol import LENGTHS, exchange_failure
 from modellab.inspect.model_targets import BatchRequest, _next_plan, _next_starts, open_verified_input
-from modellab.training.checkpoint_retention import SaveIdentity
-from modellab.training import retention_eligibility, retention_sources
+from modellab.training.retention.plan import SaveIdentity
+from modellab.training.retention import eligibility as retention_eligibility, sources as retention_sources
 from modellab.training.lesson import is_training_lesson
 from modellab.tokenisers.store import TokeniserInfo
 from modellab.training.loop import get_batch, step_file_version, verify_step_inputs
@@ -39,7 +40,7 @@ STARTUP_SECONDS = 120
 # What the child writes once it has started, before it reads its input.
 READY = b"R"
 PROOF_SECONDS = 60
-_WORKER = "modellab.training.retention_continue_worker"
+_WORKER = "modellab.training.retention.continuation_worker"
 _Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 _Id = Annotated[int, Field(ge=0, lt=8192)]
 _Row = Annotated[tuple[_Id, ...], Field(min_length=1, max_length=1024)]
@@ -153,19 +154,19 @@ def _tokeniser_state(data_dir, inputs):
             raise unavailable()
         return tuple(step_file_version(node) for node in nodes)
 
-    with retention_runtime.source_folder(data_dir, *parts) as folder:
+    with catalogue_runtime.source_folder(data_dir, *parts) as folder:
         if folder is None:
             raise unavailable()
         original = folder.stat()
         versions = versions_in(folder)
-        info = TokeniserInfo(**retention_runtime.read_record(folder, "info.json", 256 * 1024))
-        raw = retention_runtime.read_bytes(folder, "tokeniser.json", 4 * 1024**2)
+        info = TokeniserInfo(**catalogue_runtime.read_record(folder, "info.json", 256 * 1024))
+        raw = catalogue_runtime.read_bytes(folder, "tokeniser.json", 4 * 1024**2)
         tokeniser = inputs.tokeniser.tokeniser
         if (info.id != inputs.tokeniser.id or info.status != "ready" or info.type != tokeniser.type
                 or type(info.vocab_size) is not int or info.vocab_size != tokeniser.vocab_size
                 or hashlib.sha256(raw).hexdigest() != inputs.tokeniser.sha256):
             raise unavailable()
-        with retention_runtime.source_folder(data_dir, *parts) as current:
+        with catalogue_runtime.source_folder(data_dir, *parts) as current:
             if (current is None or not os.path.samestat(original, current.stat())
                     or versions_in(current) != versions):
                 raise unavailable()
@@ -268,7 +269,7 @@ def _observe(data_dir, source, host, confirm_private, check_stop):
         claim = checkpoint._claim_check(store, selected)
 
         def recheck():
-            if retention_host.current(data_dir) is not host:
+            if catalogue_owner.current(data_dir) is not host:
                 raise unavailable()
             check_time()
             check_train()
@@ -314,7 +315,7 @@ def own_ledger(host, source: SaveIdentity):
 
 def verify(data_dir, source: SaveIdentity, *, confirm_private: bool = False, check_stop=lambda: None) -> ContinuationProof:
     """Verify one exact latest full save in a fresh CPU process with no writes."""
-    host = retention_host.current(data_dir)
+    host = catalogue_owner.current(data_dir)
     if host is None or source.format != "checkpoint" or source.version is None:
         raise unavailable()
     with _guard:

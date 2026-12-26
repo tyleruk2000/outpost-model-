@@ -10,10 +10,11 @@ import uuid
 from contextlib import ExitStack, contextmanager, nullcontext, suppress
 from pathlib import Path
 
-from modellab import retention_admission, storage
+from modellab import storage
+from modellab.catalogue import admission as catalogue_admission
 from modellab.downloads.safefs import BY_DESCRIPTOR, Folder, UnsafeFile
 from modellab.errors import LabError
-from modellab.training.checkpoint_retention import SaveIdentity
+from modellab.training.retention.plan import SaveIdentity
 from modellab.training.lesson import is_training_lesson
 
 _METADATA = ".checkpoint-retention"
@@ -62,8 +63,8 @@ def supported(run: Path) -> bool:
         return False
     with Folder.anchored(_catalogue(run)) as root:
         try:
-            retention_admission._require_local(root)
-        except retention_admission.AdmissionUnavailable:
+            catalogue_admission.require_local(root)
+        except catalogue_admission.AdmissionUnavailable:
             return False
     return True
 
@@ -74,7 +75,9 @@ def _same_device(folders):
         raise UnsafeFile("Checkpoint storage crosses a filesystem boundary")
 
 
-def _read_unchanged(folder, name, limit):
+def read_unchanged(folder, name, limit):
+    """The JSON in `name` in `folder` (at most `limit` bytes, no repeated field) and its file
+    version, refused if the file changed, was replaced or has a second link while it was read."""
     with folder.open(name, "rb") as stream:
         node = os.fstat(stream.fileno())
         if node.st_size > limit:
@@ -104,7 +107,7 @@ def _require_entry(folder, name, stream, version):
 
 
 def _require_config(local):
-    record, version = _read_unchanged(local, "config.json", 4 * 1024**2)
+    record, version = read_unchanged(local, "config.json", 4 * 1024**2)
     config = record["config"]
     if (record["id"] != local.path.name or record["kind"] != "gpt" or is_training_lesson(config) or "tiny_laboratory" in config
             or config.get("checkpoint_location_id", "local") != "local"):
@@ -116,7 +119,7 @@ def _require_config(local):
 def _folders(run, format, *, create=False, require_capability=True):
     with (Folder.anchored(_catalogue(run)) as root, root.folder("runs") as runs, runs.folder(run.name) as local):
         if require_capability:
-            retention_admission._require_local(root)
+            catalogue_admission.require_local(root)
         _same_device((root, runs, local))
         config = _require_config(local)
         with local.folder(_FORMATS[format], create=create) as payload:
@@ -131,7 +134,7 @@ def _sync_directory(folder):
 
 
 def _read(folder, name):
-    return _read_unchanged(folder, name, 2048)[0]
+    return read_unchanged(folder, name, 2048)[0]
 
 
 def _same(left, right):
@@ -227,7 +230,7 @@ def observe_local_batch(local, payload, format, versions):
                         and all(os.path.samestat(a.stat(), b.stat()) for a, b in zip(folders, current, strict=True))
                         and current_config == config):
                     return found
-    except (retention_admission.AdmissionUnavailable, LabError, OSError, ValueError, KeyError, TypeError, RecursionError):
+    except (catalogue_admission.AdmissionUnavailable, LabError, OSError, ValueError, KeyError, TypeError, RecursionError):
         pass
     return set()
 
@@ -254,7 +257,7 @@ def registered_local(run: Path, format: str, step: int) -> SaveIdentity | None:
                             and latest.lstat(f"{format}-{step}.pending") is None):
                         _require_entry(payload, f"step_{step}.pt", file, identity.version)
                         return identity
-    except (retention_admission.AdmissionUnavailable, LabError, OSError, ValueError, KeyError, TypeError, RecursionError):
+    except (catalogue_admission.AdmissionUnavailable, LabError, OSError, ValueError, KeyError, TypeError, RecursionError):
         pass
     return None
 
@@ -293,7 +296,7 @@ def pending_registrations(run: Path) -> tuple[tuple[str, int], ...]:
                     match = re.fullmatch(r"(checkpoint|snapshot)-(0|[1-9][0-9]{0,11})\.pending", entry.name)
                     if match:
                         found.append((match[1], int(match[2])))
-    except (retention_admission.AdmissionUnavailable, LabError, OSError, ValueError):
+    except (catalogue_admission.AdmissionUnavailable, LabError, OSError, ValueError):
         return ()
     return tuple(sorted(found))
 
@@ -304,13 +307,13 @@ def reconcile_local(run: Path, format: str, step: int) -> SaveIdentity | None:
     It takes its own exclusive admission, which a running lab already holds, so it
     works only with the lab stopped. The running lab uses `reconcile_held`."""
     _validate(run, format, step)
-    with retention_admission.owner(_catalogue(run)) as owner, owner.exclusive():
+    with catalogue_admission.owner(_catalogue(run)) as owner, owner.exclusive():
         return _reconcile(run, format, step)
 
 
 def reconcile_held(host, run: Path, format: str, step: int) -> SaveIdentity | None:
     """`reconcile_local` for a running lab: the same settlement under the lab's own
-    managed Host (`retention_host`) exclusive admission instead of a new owner, which a
+    managed Host (`catalogue.owner`) exclusive admission instead of a new owner, which a
     running lab already holds. Used by "Finish the save records" (lab-hhq.17)."""
     _validate(run, format, step)
     with host.exclusive():
@@ -457,7 +460,7 @@ def publish_local(run: Path, format: str, step: int, writer, *, expected: SaveId
                 written = _version(os.fstat(stream.fileno()))
                 _require_entry(staging, temporary, stream, written)
                 if expected is not None:
-                    status, _ = _read_unchanged(local, "status.json", 256 * 1024)
+                    status, _ = read_unchanged(local, "status.json", 256 * 1024)
                     if (status.get("status") != "finished" or managed(run)
                             or registered_local(run, format, step) != expected):
                         raise UnsafeFile("The requested rerun no longer identifies the previous save")

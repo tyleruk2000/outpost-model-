@@ -13,7 +13,8 @@ from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore, Condition, Event, Lock
 from time import monotonic, sleep
 
-from modellab import paths, retention_host
+from modellab import paths
+from modellab.catalogue import owner as catalogue_owner
 from modellab.child_exchange import THREAD_LIMITS
 from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
@@ -180,7 +181,7 @@ class MiniLMSession:
         self._job = self._process = None
         self._host_work = None
         try:
-            if host := retention_host.current(self.data_dir):
+            if host := catalogue_owner.current(self.data_dir):
                 self._host_work = host.reserve()
             with _ACTIVITY:
                 if self.data_dir in _STOPPING:

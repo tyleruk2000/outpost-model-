@@ -21,8 +21,8 @@ from pathlib import Path
 import pytest
 
 from conftest import running_lab
-from modellab import retention_admission
-from modellab.training import retention_apply, retention_confirmation, retention_retire
+from modellab.catalogue import admission as catalogue_admission
+from modellab.training.retention import apply as retention_apply, confirmation as retention_confirmation, retire as retention_retire
 from test_retention_apply import POLICY
 from test_retention_preview import managed_root, native  # noqa: F401
 
@@ -33,7 +33,7 @@ import os, signal, sys
 from pathlib import Path
 root, run_id, where, name, when = sys.argv[1:6]
 from conftest import running_lab
-from modellab.training import retention_apply, retention_confirmation, retention_policy, retention_retire, retention_staging
+from modellab.training.retention import apply as retention_apply, confirmation as retention_confirmation, policy as retention_policy, retire as retention_retire, staging as retention_staging
 from test_retention_apply import POLICY
 target = {"retire": retention_retire, "stage": retention_staging.Stage, "policy": retention_policy}[where]
 real = getattr(target, name)
@@ -106,7 +106,7 @@ def test_sigkill_at_each_boundary_then_start_up_leaves_one_file_gone_or_none(man
         else:
             assert left == set()
     # The killed process's hold on the data folder is gone: the folder can be owned again.
-    with retention_admission.owner(managed_root):
+    with catalogue_admission.owner(managed_root):
         pass
 
 
@@ -115,8 +115,8 @@ import os, signal, sys
 from pathlib import Path
 root, run_id = sys.argv[1:3]
 from conftest import running_lab
-from modellab.training import retention_apply, retention_check, retention_confirmation, retention_retire
-from modellab.training.checkpoint_retention import LimitingPolicy
+from modellab.training.retention import apply as retention_apply, check as retention_check, confirmation as retention_confirmation, retire as retention_retire
+from modellab.training.retention.plan import LimitingPolicy
 from test_retention_preview import LIMIT
 real = retention_retire._write_intent
 
@@ -158,7 +158,7 @@ def test_sigkill_after_a_full_checkpoint_intent_keeps_the_file_until_the_person_
         settled = client.post(f"/api/runs/{run_id}/retention/settle", json={"check": key})
         assert settled.status_code == 200 and settled.json() == {"settled": True, "restored": False}
         assert not full.exists() and (owner / "checkpoints" / "step_4.pt").is_file()
-    with retention_admission.owner(managed_root):
+    with catalogue_admission.owner(managed_root):
         pass
 
 
@@ -167,8 +167,8 @@ import os, signal, sys
 from pathlib import Path
 root, run_id, name = sys.argv[1:4]
 from conftest import running_lab
-from modellab.training import retention_apply, retention_check, retention_confirmation, retention_staging
-from modellab.training.checkpoint_retention import LimitingPolicy
+from modellab.training.retention import apply as retention_apply, check as retention_check, confirmation as retention_confirmation, staging as retention_staging
+from modellab.training.retention.plan import LimitingPolicy
 from test_retention_preview import LIMIT
 real = getattr(retention_staging.Stage, name)
 
@@ -201,7 +201,7 @@ def test_sigkill_inside_a_full_checkpoint_removal_never_finishes_it_at_start_up(
     removes nothing; the file is back (move not yet recorded), set aside (recorded) or already gone
     (unlinked), every other saved file is byte for byte as it was, and the person finishes it."""
     from test_retention_full import stopped_with_older_full
-    from modellab.training import retention_continue
+    from modellab.training.retention import continuation as retention_continuation
 
     with stopped_with_older_full(managed_root, tmp_path, monkeypatch, "local") as (lab, config, local, owner, old, newest, snap):
         run_id = old.run_id
@@ -214,8 +214,8 @@ def test_sigkill_inside_a_full_checkpoint_removal_never_finishes_it_at_start_up(
     assert child.returncode == -signal.SIGKILL, child.stderr[-2000:]
     killed = digests(owner)
     with monkeypatch.context() as start_up:
-        start_up.setattr(retention_continue, "verify", no_proof_at_start_up)
-        start_up.setattr(retention_continue, "_exchange", no_proof_at_start_up)
+        start_up.setattr(retention_continuation, "verify", no_proof_at_start_up)
+        start_up.setattr(retention_continuation, "_exchange", no_proof_at_start_up)
         restarted = running_lab(managed_root)
         lab = restarted.__enter__()
     try:
@@ -249,5 +249,5 @@ def test_sigkill_inside_a_full_checkpoint_removal_never_finishes_it_at_start_up(
         assert list(owner.glob(".retire-*")) == [] and (owner / "checkpoints" / "step_4.pt").is_file()
     finally:
         restarted.__exit__(None, None, None)
-    with retention_admission.owner(managed_root):
+    with catalogue_admission.owner(managed_root):
         pass

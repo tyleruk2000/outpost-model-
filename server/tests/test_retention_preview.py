@@ -9,7 +9,8 @@ import torch
 
 from conftest import TINY_RUN_CONFIG, running_lab, train_to_completion
 from modellab.downloads.safefs import Folder
-from modellab.training import placed_weights, retention_browser, retention_preview
+from modellab.training import placed_weights
+from modellab.training.retention import browser as retention_browser, preview as retention_preview
 from test_data_locations import location
 from test_retention_host import root as managed_root  # noqa: F401
 from test_storage_runs import transfer
@@ -317,14 +318,14 @@ def test_passive_preview_never_verifies_continuation_so_full_choices_change_noth
     # The preview has no continuation proof (it runs no model and writes nothing),
     # so every full checkpoint stays protected whatever the initial and final
     # choices say. Only the later confirmed apply may supply a verified keeper.
-    from modellab.training import retention_continue
+    from modellab.training.retention import continuation as retention_continuation
 
     def no_proof(*args, **kwargs):
         pytest.fail("A passive preview attempted a continuation proof.")
 
     with running_lab(managed_root) as lab:
         run = native(lab)
-        monkeypatch.setattr(retention_continue, "verify", no_proof)
+        monkeypatch.setattr(retention_continuation, "verify", no_proof)
         results = []
         for keep_initial in (True, False):
             for keep_final in (True, False):

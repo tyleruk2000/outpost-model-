@@ -5,7 +5,7 @@ Admission order, each step durable or owned before the next:
 1. Hold a distinct non-heavy examples reader and derive the strict request.
 2. Issue the scheduler's pending ticket, then keep a strong job entry.
 3. Publish operation.json and queued.json together, then start the job thread
-   through the retention host so the host owns the thread until it returns.
+   through `catalogue.owner` so the host owns the thread until it returns.
 4. On the thread: take the heavy prepare lease (the shared prior-job guard
    runs first), bind the operation, close the admission, then register the
    composite owner and run the supplied body inside it.
@@ -26,7 +26,7 @@ import stat
 import threading
 from uuid import UUID, uuid4
 
-from modellab import retention_host
+from modellab.catalogue import owner as catalogue_owner
 from . import qwen_admission as admission
 from . import qwen_archive as archive
 from . import qwen_constructor as contracts
@@ -284,7 +284,7 @@ class PreparationJobs:
             admission.publish_operation(self.worker.data_dir, job.operation)
             job.thread = threading.Thread(target=self._run, args=(job, owned), daemon=True,
                                           name='qwen-examples-' + self.spec['ticket'] + '-' + operation_id[:8])
-            retention_host.start_thread(job.thread, host=self.host)
+            catalogue_owner.start_thread(job.thread, host=self.host)
             return job
         except BaseException:
             if job.thread is None or job.thread.ident is None:

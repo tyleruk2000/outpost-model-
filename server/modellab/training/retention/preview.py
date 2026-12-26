@@ -11,15 +11,17 @@ from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict
 
-from modellab import retention_host, retention_runtime, storage
+from modellab import storage
+from modellab.catalogue import owner as catalogue_owner, runtime as catalogue_runtime
 from modellab.datasets.input_evidence import is_v1_evidence
 from modellab.downloads.safefs import Folder
 from modellab.errors import LabError
 from modellab.inspect.checkpoint import _architecture
 from modellab.kinds.gpt_kind import GPTKind
 from modellab.settings import SETTINGS_FILE, read_settings
-from modellab.training import placed_weights, retention_browser, retention_publication, retention_sources
-from modellab.training.checkpoint_retention import Inventory, Policy, Save, SaveIdentity, plan_retention, read_policy
+from modellab.training import placed_weights
+from modellab.training.retention import browser as retention_browser, publication as retention_publication, sources as retention_sources
+from modellab.training.retention.plan import Inventory, Policy, Save, SaveIdentity, plan_retention, read_policy
 from modellab.training.lesson import is_training_lesson
 from modellab.training.loop import step_file_version
 from modellab.training.runs import RunStatus, _inspect_metadata, _status_lock
@@ -129,7 +131,7 @@ def _node_version(node):
 
 @contextmanager
 def _catalogue(data_dir):
-    with retention_runtime.source_folder(data_dir) as opened:
+    with catalogue_runtime.source_folder(data_dir) as opened:
         if opened is not None:
             yield opened
         else:
@@ -340,7 +342,7 @@ def _archived(local, record, registry, scan_limit, held, checks):
 def _policy(local):
     """The policy's status, its value (None when suspended) and the SHA-256 of its bytes (None when absent)."""
     try:
-        raw = retention_runtime.read_bytes(local, _POLICY, 4096)
+        raw = catalogue_runtime.read_bytes(local, _POLICY, 4096)
     except FileNotFoundError:
         return "keep_all_default", read_policy(None), None
     except (OSError, ValueError):
@@ -361,10 +363,10 @@ def _estimate(catalogue, config):
         return None
     try:
         with catalogue.folder("tokenisers") as collection, collection.folder(tokeniser) as folder:
-            record = retention_runtime.read_record(folder, "info.json", 256 * 1024)
+            record = catalogue_runtime.read_record(folder, "info.json", 256 * 1024)
             if (not isinstance(record, dict) or record.get("id") != tokeniser or record.get("status") != "ready"):
                 return None
-            raw = retention_runtime.read_bytes(folder, "tokeniser.json", 4 * 1024**2)
+            raw = catalogue_runtime.read_bytes(folder, "tokeniser.json", 4 * 1024**2)
             if hashlib.sha256(raw).hexdigest() != evidence.get("tokeniser_sha256"):
                 return None
             vocab = record["vocab_size"]
@@ -448,11 +450,11 @@ def observe(data_dir, run_id: str) -> ObservedInventory:
     not_found = LabError("run_not_found", "There is no run with this id.", "Choose a run from Storage.", status=404)
     if not _RUN.fullmatch(run_id):
         raise not_found
-    with retention_runtime.external_read(data_dir, host_owned=True), storage.transfer_lock, _catalogue(data_dir) as catalogue:
+    with catalogue_runtime.external_read(data_dir, host_owned=True), storage.transfer_lock, _catalogue(data_dir) as catalogue:
         def reopen():
-            return retention_runtime.source_folder(data_dir, "runs", run_id) if managed else Folder.anchored(run_path)
+            return catalogue_runtime.source_folder(data_dir, "runs", run_id) if managed else Folder.anchored(run_path)
 
-        managed = retention_host.current(data_dir) is not None or retention_runtime.reading(data_dir)
+        managed = catalogue_owner.current(data_dir) is not None or catalogue_runtime.reading(data_dir)
         run_path = catalogue.path / "runs" / run_id
         with ExitStack() as held:
             try:

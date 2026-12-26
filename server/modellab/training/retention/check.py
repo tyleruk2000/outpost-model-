@@ -3,7 +3,7 @@
 A preview never runs a model. Only this action proves, in a fresh CPU process, that
 the run's latest full checkpoint can continue training exactly; only then may a
 proposal mark an older full checkpoint for removal. The proof is held here, in
-memory, for its own lifetime (`retention_continue.PROOF_SECONDS`), bound to its
+memory, for its own lifetime (`retention_continuation.PROOF_SECONDS`), bound to its
 managed Host and run, and is lost at restart. Eligibility (D3, D5) is decided in
 `retention_eligibility` before any model is run.
 """
@@ -13,11 +13,11 @@ from dataclasses import dataclass
 from time import monotonic
 from weakref import WeakKeyDictionary
 
-from modellab import retention_host, retention_runtime
+from modellab.catalogue import owner as catalogue_owner, runtime as catalogue_runtime
 from modellab.errors import LabError
 from modellab.kinds.gpt_kind import GPTKind
-from modellab.training import retention_continue, retention_eligibility, retention_policy, retention_preview
-from modellab.training.checkpoint_retention import SaveIdentity
+from modellab.training.retention import continuation as retention_continuation, eligibility as retention_eligibility, policy as retention_policy, preview as retention_preview
+from modellab.training.retention.plan import SaveIdentity
 
 MAX_CHECKS = 8
 _TOKEN_BYTES = 24
@@ -28,7 +28,7 @@ _lock = threading.Lock()
 @dataclass(frozen=True)
 class _Held:
     run_id: str
-    proof: retention_continue.ContinuationProof
+    proof: retention_continuation.ContinuationProof
 
 
 @dataclass(frozen=True)
@@ -52,7 +52,7 @@ def _capacity():
 
 
 def _host(data_dir):
-    host = retention_host.current(data_dir)
+    host = catalogue_owner.current(data_dir)
     if host is None:
         raise retention_eligibility.refused("retention_not_enrolled")
     host.verify()
@@ -75,9 +75,9 @@ def _device(data_dir, config) -> str | None:
     tokeniser = config.get("tokeniser_id")
     try:
         if isinstance(tokeniser, str):
-            with retention_runtime.source_folder(data_dir, "tokenisers", tokeniser) as folder:
+            with catalogue_runtime.source_folder(data_dir, "tokenisers", tokeniser) as folder:
                 if folder is not None:
-                    vocab = retention_runtime.read_record(folder, "info.json", 256 * 1024).get("vocab_size")
+                    vocab = catalogue_runtime.read_record(folder, "info.json", 256 * 1024).get("vocab_size")
         parameters = GPTKind().parameter_count(config, vocab if type(vocab) is int else None)
         return resolve_device(config, parameters)
     except (LabError, OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):
@@ -114,7 +114,7 @@ def check(worker, run_id: str, *, confirm_private: bool = False) -> Checked:
     source = keeper(observed.inventory)
     if source is None:
         raise retention_eligibility.refused("retention_no_full_checkpoint")
-    proof = retention_continue.verify(data_dir, source, confirm_private=confirm_private)
+    proof = retention_continuation.verify(data_dir, source, confirm_private=confirm_private)
     if proof.next_update is None:
         # A final save has no next update to prove, so it never authorises an older removal (D3).
         raise retention_eligibility.refused("retention_run_finished")
@@ -128,7 +128,7 @@ def check(worker, run_id: str, *, confirm_private: bool = False) -> Checked:
         return Checked(key, source.step, max(0, int(proof.expires - now)))
 
 
-def held(data_dir, run_id: str, key: str) -> retention_continue.ContinuationProof:
+def held(data_dir, run_id: str, key: str) -> retention_continuation.ContinuationProof:
     """The unexpired proof issued under `key` for this run on this Host."""
     host = _host(data_dir)
     with _lock:

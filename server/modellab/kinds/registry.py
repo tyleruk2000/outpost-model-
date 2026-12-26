@@ -13,7 +13,8 @@ from collections.abc import Callable
 from contextlib import ExitStack
 from pathlib import Path
 
-from modellab import retention_host, retention_runtime, storage
+from modellab import storage
+from modellab.catalogue import owner as catalogue_owner, runtime as catalogue_runtime
 from modellab.config import pick_device
 from modellab.errors import LabError
 from modellab.kinds.base import ModelAdapter, ModelKind
@@ -140,7 +141,7 @@ def _verify_managed_load(store, run, step, saved, version, catalogue, adapter, o
 
     current_run = store.get_for_inspection(run.id)
     with store.open_step(current_run, step, **options) as current:
-        if (current_run.kind != run.kind or retention_runtime.source_identity(store.root.parent) != catalogue
+        if (current_run.kind != run.kind or catalogue_runtime.source_identity(store.root.parent) != catalogue
                 or current.path != saved.path
                 or step_file_version(current.stat()) != version
                 or step_file_version(saved.stat()) != version
@@ -163,9 +164,9 @@ def read_step(store: RunStore, run: RunInfo, step: int, device: str, *, cached=F
         require_privacy(run, False)
         cached = False
     data_dir = store.root.parent
-    catalogue = retention_runtime.reader_identity(data_dir)
+    catalogue = catalogue_runtime.reader_identity(data_dir)
     if catalogue is None and kind.id == "gpt":
-        catalogue = retention_runtime.source_identity(data_dir)
+        catalogue = catalogue_runtime.source_identity(data_dir)
     options = {"require_settled": require_settled}
     if format is not None:
         options["format"] = format
@@ -228,7 +229,7 @@ def load_adapter(data_dir: Path, run_id: str, step: int | None, device: str | No
     without reloading. A hosted caller may opt into its already admitted operation
     with `host_owned`. Without that exact active host, ordinary external admission applies.
     """
-    with retention_runtime.external_read(data_dir, host_owned=host_owned):
+    with catalogue_runtime.external_read(data_dir, host_owned=host_owned):
         return _load_adapter(data_dir, run_id, step, device, on_cache=on_cache, format=format)
 
 
@@ -237,7 +238,7 @@ def _load_adapter(data_dir, run_id, step, device, *, on_cache, format):
     device = pick_device(None if device in (None, "auto") else device)
     store = RunStore(data_dir)
     # Only the steps are needed, not what the folder holds on disk.
-    run = (store.get_for_inspection(run_id) if retention_host.current(data_dir) is not None
+    run = (store.get_for_inspection(run_id) if catalogue_owner.current(data_dir) is not None
            else store.get(run_id, measure=False))
     # Exploring needs only the weights, which a snapshot holds as well as a checkpoint.
     available = {"checkpoint": run.checkpoints, "snapshot": run.snapshots}.get(format, run.steps_available)

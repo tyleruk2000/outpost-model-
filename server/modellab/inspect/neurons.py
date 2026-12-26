@@ -59,7 +59,7 @@ from pathlib import Path
 import torch
 from torch import Tensor
 
-from modellab import retention_host
+from modellab.catalogue import owner as catalogue_owner
 from modellab.datasets.encoded import EncodeStopped, token_source
 from modellab.datasets.shards import TokenSource
 from modellab.datasets.store import get_dataset
@@ -495,7 +495,7 @@ def build(data_dir: Path, bus: Publisher, run_id: str, step: int | None) -> dict
                 daemon=True,
             )
             try:
-                retention_host.start_thread(job.thread, host=retention_host.current(data_dir))
+                catalogue_owner.start_thread(job.thread, host=catalogue_owner.current(data_dir))
             except Exception as error:
                 raise LabError("neurons_start_failed", "The lab could not start the neuron index worker.",
                                "Check that the machine can start another thread, then try building again.", status=503) from error

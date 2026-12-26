@@ -9,7 +9,7 @@ from fastapi import APIRouter, Request
 
 from modellab.fine_tuning import native
 from modellab.inspect.model_state_routes import ModelStateRoute
-from modellab.retention_host import run_in_threadpool
+from modellab.catalogue.owner import run_in_threadpool
 
 router = APIRouter(prefix="/api/fine-tuning/native", route_class=ModelStateRoute)
 

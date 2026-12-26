@@ -395,14 +395,14 @@ class HardwareSampler:
 
     def start(self) -> None:
         """Start sampling on a daemon thread (it never keeps the process alive)."""
-        from modellab import retention_host
+        from modellab.catalogue import owner as catalogue_owner
 
         with self._lock:
             if self._thread is not None or self._stopping.is_set():
                 return
             self._thread = threading.Thread(target=self._run, name=f"hardware-{self.run_id}", daemon=True)
             try:
-                retention_host.start_thread(self._thread)
+                catalogue_owner.start_thread(self._thread)
             except BaseException:
                 self._thread = None
                 raise

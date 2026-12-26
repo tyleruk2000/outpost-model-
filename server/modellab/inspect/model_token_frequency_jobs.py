@@ -7,7 +7,7 @@ from threading import Event, Lock, Thread, Timer
 from time import monotonic
 from typing import Protocol, TypeVar
 
-from modellab import retention_host
+from modellab.catalogue import owner as catalogue_owner
 from modellab.datasets.input_evidence import mismatch
 from modellab.errors import LabError
 from modellab.inspect.model_debugger_jobs import _problem as _protected_input_problem
@@ -158,7 +158,7 @@ class FrequencyJobs:
     def __init__(self, admit: Admission, *, protect=lambda _: nullcontext(), ttl: float = 300, deadline: float = 30):
         self._admit = admit
         self._protect = protect
-        self._host = retention_host.current()
+        self._host = catalogue_owner.current()
         self._ttl = ttl
         self._deadline = deadline
         self._lock = Lock()
@@ -190,7 +190,7 @@ class FrequencyJobs:
                 job.worker = worker
                 self._job = job
                 try:
-                    retention_host.start_thread(worker, host=self._host or retention_host.current())
+                    catalogue_owner.start_thread(worker, host=self._host or catalogue_owner.current())
                 except (RuntimeError, LabError) as error:
                     self._job = prior
                     lease.close()

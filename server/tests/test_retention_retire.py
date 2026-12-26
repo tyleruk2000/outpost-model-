@@ -7,10 +7,11 @@ from contextlib import contextmanager
 
 import pytest
 
-from modellab import retention_admission, retention_host
+from modellab.catalogue import admission as catalogue_admission, owner as catalogue_owner
 from modellab.errors import LabError
-from modellab.training import placed_weights, retention_browser, retention_publication, retention_sources, retention_retire, retention_staging
-from modellab.training.checkpoint_retention import SaveIdentity
+from modellab.training import placed_weights
+from modellab.training.retention import browser as retention_browser, publication as retention_publication, sources as retention_sources, retire as retention_retire, staging as retention_staging
+from modellab.training.retention.plan import SaveIdentity
 from modellab.training.loop import step_file_version
 from test_retention_preview import LIMIT, location, managed_root, native, running_lab, tree  # noqa: F401
 
@@ -49,7 +50,7 @@ def example(root, tmp_path, mode):
 
 
 def authority(one):
-    from modellab.training.retention_retire import Approval
+    from modellab.training.retention.retire import Approval
 
     return Approval(source=one["source"], published=one["published"], policy_sha256=one["policy_sha256"],
                     operation_generation=one["operation_generation"], browser_generation=one["browser_generation"])
@@ -57,7 +58,7 @@ def authority(one):
 
 @pytest.mark.parametrize("mode", ["local", "named"])
 def test_retire_registered_snapshot_and_only_its_ownership(managed_root, tmp_path, mode):
-    from modellab.training import retention_retire
+    from modellab.training.retention import retire as retention_retire
 
     with example(managed_root, tmp_path, mode) as one:
         newest = one["checkpoint"].read_bytes()
@@ -77,12 +78,12 @@ def test_retire_registered_snapshot_and_only_its_ownership(managed_root, tmp_pat
 
 
 def test_refuses_changed_policy_or_external_reader_before_staging(managed_root, tmp_path):
-    from modellab.training import retention_retire
+    from modellab.training.retention import retire as retention_retire
 
     with example(managed_root, tmp_path, "local") as one:
         approval = authority(one)
         before = tree(managed_root)
-        with retention_admission.reader(managed_root), pytest.raises(LabError, match="busy"):
+        with catalogue_admission.reader(managed_root), pytest.raises(LabError, match="busy"):
             retention_retire.retire_snapshot(managed_root, approval)
         assert tree(managed_root) == before
         one["policy"].write_bytes(b'{"version":1,"mode":"keep_all"}')
@@ -95,7 +96,7 @@ def test_refuses_changed_policy_or_external_reader_before_staging(managed_root, 
 @pytest.mark.parametrize("mode", ["local", "named"])
 @pytest.mark.parametrize("after_unlink", [False, True])
 def test_fresh_owner_reconciles_only_its_durable_exact_stage(managed_root, tmp_path, monkeypatch, mode, after_unlink):
-    from modellab.training import retention_retire, retention_staging
+    from modellab.training.retention import retire as retention_retire, staging as retention_staging
 
     with example(managed_root, tmp_path, mode) as one:
         approval = authority(one)
@@ -118,7 +119,7 @@ def test_fresh_owner_reconciles_only_its_durable_exact_stage(managed_root, tmp_p
         else:
             assert (stage / "weights").stat().st_ino == one["source"].version[1]
         assert one["checkpoint"].is_file()
-    host = retention_host.elect(managed_root)
+    host = catalogue_owner.elect(managed_root)
     try:
         with host.active():
             assert retention_retire.recover(managed_root)
@@ -132,7 +133,7 @@ def test_fresh_owner_reconciles_only_its_durable_exact_stage(managed_root, tmp_p
 
 @pytest.mark.parametrize("mode", ["local", "named"])
 def test_unsealed_staged_bytes_are_put_back_under_a_fresh_owner(managed_root, tmp_path, monkeypatch, mode):
-    from modellab.training import retention_retire, retention_staging
+    from modellab.training.retention import retire as retention_retire, staging as retention_staging
 
     with example(managed_root, tmp_path, mode) as one:
         with monkeypatch.context() as failure:
@@ -146,7 +147,7 @@ def test_unsealed_staged_bytes_are_put_back_under_a_fresh_owner(managed_root, tm
         assert (stage / "weights").stat().st_ino == one["source"].version[1]
         assert not (stage / "staged.json").exists()
 
-    host = retention_host.elect(managed_root)
+    host = catalogue_owner.elect(managed_root)
     try:
         with host.active():
             # Without a receipt the move cannot be proved for removal, so the exact file goes back.
@@ -160,7 +161,7 @@ def test_unsealed_staged_bytes_are_put_back_under_a_fresh_owner(managed_root, tm
 
 
 def test_late_named_detach_preserves_the_proven_stage(managed_root, tmp_path, monkeypatch):
-    from modellab.training import retention_retire
+    from modellab.training.retention import retire as retention_retire
 
     with example(managed_root, tmp_path, "named") as one:
         drive = tmp_path / "weights"
@@ -189,7 +190,7 @@ def test_late_named_detach_preserves_the_proven_stage(managed_root, tmp_path, mo
 
 @pytest.mark.parametrize("mode", ["local", "named"])
 def test_old_claim_cannot_adopt_a_slot_replacement(managed_root, tmp_path, mode):
-    from modellab.training import retention_retire
+    from modellab.training.retention import retire as retention_retire
 
     with example(managed_root, tmp_path, mode) as one:
         approval = authority(one)
@@ -207,7 +208,7 @@ def test_old_claim_cannot_adopt_a_slot_replacement(managed_root, tmp_path, mode)
 def test_live_protection_and_durable_intent_failure_cannot_move_a_save(managed_root, tmp_path, monkeypatch):
     import errno
 
-    from modellab.training import retention_retire
+    from modellab.training.retention import retire as retention_retire
 
     with example(managed_root, tmp_path, "local") as one:
         approval = authority(one)
@@ -288,7 +289,7 @@ def test_fresh_host_recovery_after_an_earlier_operation_finished(managed_root, t
             assert problem.value.code == 'retention_write_failed'
         stage, = one['owner'].glob('.retire-*')
         assert (stage / 'weights').is_file() and (stage / 'staged.json').is_file()
-    host = retention_host.elect(managed_root)
+    host = catalogue_owner.elect(managed_root)
     try:
         with host.active():
             assert retention_sources.protected(managed_root, one['source'].run_id) == (0, frozenset())

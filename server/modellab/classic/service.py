@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from modellab import retention_host
+from modellab.catalogue import owner as catalogue_owner
 from modellab.classic import boosting, kmeans, linear, logistic, scoring, table, tree
 from modellab.datasets import encoded
 from modellab.errors import LabError
@@ -52,7 +52,7 @@ class ClassicService:
     def __init__(self, data_dir):
         """Serve the lab in `data_dir`; nothing runs until a job is started."""
         self.data_dir = Path(data_dir)
-        self._host = retention_host.current()
+        self._host = catalogue_owner.current()
         self.lock = threading.Lock()
         self.job = None
         self.worker = None
@@ -72,7 +72,7 @@ class ClassicService:
             thread = threading.Thread(target=self._run, args=(job, work), name="classic-" + stage, daemon=True)
             self.job, self.worker = job, thread
             try:
-                retention_host.start_thread(thread, host=self._host or retention_host.current())
+                catalogue_owner.start_thread(thread, host=self._host or catalogue_owner.current())
             except BaseException:
                 self.job = self.worker = None
                 raise

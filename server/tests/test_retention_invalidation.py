@@ -8,12 +8,13 @@ from threading import Thread
 
 import pytest
 
-from modellab import retention_host, storage
+from modellab import storage
+from modellab.catalogue import owner as catalogue_owner
 from modellab.chat.inspector import revision
 from modellab.errors import LabError
 from modellab.kinds import registry
-from modellab.training import retention_apply, retention_browser, retention_confirmation
-from modellab.training.retention_publication import registered_local
+from modellab.training.retention import apply as retention_apply, browser as retention_browser, confirmation as retention_confirmation
+from modellab.training.retention.publication import registered_local
 from modellab.training.runs import RunStore
 from test_retention_apply import POLICY, finished_run
 from test_retention_preview import managed_root  # noqa: F401
@@ -62,7 +63,7 @@ def test_every_reader_that_keeps_saved_state_forgets_it_with_the_adapters():
 
 
 def test_nothing_removed_announces_nothing(managed_root, tmp_path):
-    from modellab.training.checkpoint_retention import KeepAllPolicy
+    from modellab.training.retention.plan import KeepAllPolicy
 
     with finished_run(managed_root, tmp_path) as (lab, worker, run_id, local, owner):
         events = []
@@ -82,7 +83,7 @@ def recorded_revision(root, run_id, step):
                                                         format="snapshot"))
 
     thread = Thread(target=read)
-    retention_host.start_thread(thread)
+    catalogue_owner.start_thread(thread)
     thread.join()
     return found["revision"]
 

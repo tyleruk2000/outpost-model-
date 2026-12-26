@@ -106,20 +106,20 @@ STARTED = "import sys; sys.stdout.buffer.write(b'R'); sys.stdout.buffer.flush();
 
 
 def retention(**options):
-    from modellab.training import retention_continue
-    return retention_continue._exchange(b"{}", b"zip", lambda: None, options.pop("timeout", 5.0),
-                                        worker=retention_continue._WORKER,
-                                        max_output=retention_continue.MAX_RESPONSE_BYTES,
+    from modellab.training.retention import continuation as retention_continuation
+    return retention_continuation._exchange(b"{}", b"zip", lambda: None, options.pop("timeout", 5.0),
+                                        worker=retention_continuation._WORKER,
+                                        max_output=retention_continuation.MAX_RESPONSE_BYTES,
                                         startup=options.pop("startup", 10.0), **options)
 
 
 def test_retention_uses_the_same_framing_and_its_own_worker(substitute):
     from modellab.inspect.model_debugger_protocol import LENGTHS
-    from modellab.training import retention_continue
-    assert retention_continue.READY == b"R"
+    from modellab.training.retention import continuation as retention_continuation
+    assert retention_continuation.READY == b"R"
     launched = substitute(STARTED + ECHO)
     assert retention() == LENGTHS.pack(2, 3) + b"{}zip"
-    assert launched[0][0][-1] == "modellab.training.retention_continue_worker"
+    assert launched[0][0][-1] == "modellab.training.retention.continuation_worker"
     assert THREADS.items() <= launched[0][1]["env"].items()
     assert_reaped(launched)
 

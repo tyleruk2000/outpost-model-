@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 import pytest
 
 from conftest import running_lab
-from modellab import retention_admission
+from modellab.catalogue import admission as catalogue_admission
 from modellab.errors import LabError
 from modellab.kinds import registry
 from modellab.lab import open_lab
@@ -29,22 +29,22 @@ def managed_run(tmp_path, request):
         root.mkdir()
         with Folder.anchored(root) as opened:
             try:
-                retention_admission._require_local(opened)
-            except retention_admission.AdmissionUnavailable:
+                catalogue_admission.require_local(opened)
+            except catalogue_admission.AdmissionUnavailable:
                 pytest.skip("A known local filesystem is needed for managed admission")
         with running_lab(root) as app:
             named = getattr(request, "param", False)
             options = {"token_location_id": add(app, directory / "tokens")} if named else {}
             run_id = start(app, small_config(app, **options))["id"]
             wait_for_status(app.client, run_id, "finished")
-        retention_admission.enrol(root)
+        catalogue_admission.enrol(root)
         yield root, run_id
 
 
 def test_busy_external_operations_refuse_before_selecting(managed_run):
     root, rid = managed_run
     lab = open_lab(root)
-    with retention_admission.owner(root) as owner, owner.exclusive():
+    with catalogue_admission.owner(root) as owner, owner.exclusive():
         for call in [lab.runs, lambda: lab.load(rid), lambda: lab.trainer(rid, 2),
                      lambda: lab.text(rid), lambda: lab.load_embedding(rid),
                      lambda: lab.evaluation(rid), lambda: registry.load_adapter(root, rid, 2)]:
@@ -60,9 +60,9 @@ def test_external_load_holds_through_the_actual_kind_read(managed_run, monkeypat
     original = kind.load
     observed = []
 
-    with retention_admission.owner(root) as owner:
+    with catalogue_admission.owner(root) as owner:
         def hold(*args, **kwargs):
-            with pytest.raises(retention_admission.AdmissionBusy):
+            with pytest.raises(catalogue_admission.AdmissionBusy):
                 owner.exclusive()
             observed.append(True)
             return original(*args, **kwargs)
@@ -79,11 +79,11 @@ def test_trainer_holds_mapped_tokens_and_returns_an_independent_read(managed_run
 
     root, rid = managed_run
     monkeypatch.setattr(shards, "MAP_ABOVE_BYTES", 0)
-    with retention_admission.owner(root) as owner:
+    with catalogue_admission.owner(root) as owner:
         trainer = open_lab(root).trainer(rid, 2)
         assert trainer.train_ids.mapped
         view = trainer.train_ids.read(0, 4)
-        with pytest.raises(retention_admission.AdmissionBusy):
+        with pytest.raises(catalogue_admission.AdmissionBusy):
             owner.exclusive()
         trainer.train_ids.close()
         with owner.exclusive():
@@ -115,7 +115,7 @@ except LabError as error:
 """
     command = [sys.executable, "-c", program, str(root), rid]
     environment = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
-    with retention_admission.owner(root) as owner:
+    with catalogue_admission.owner(root) as owner:
         with owner.exclusive():
             busy = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=25, check=True)
         ready = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=25, check=True)
@@ -177,14 +177,14 @@ def test_external_prepared_read_keeps_manifest_when_text_matches(managed_run, op
 
 
 def test_nested_scope_refuses_a_busy_replacement_at_the_same_name(managed_run):
-    from modellab import retention_runtime
+    from modellab.catalogue import runtime as catalogue_runtime
 
     root, _ = managed_run
     replacement = root.with_name("replacement")
     replacement.mkdir()
-    retention_admission.enrol(replacement)
+    catalogue_admission.enrol(replacement)
     previous = root.with_name("previous")
-    with retention_runtime.external_read(root), retention_admission.owner(replacement) as owner, owner.exclusive():
+    with catalogue_runtime.external_read(root), catalogue_admission.owner(replacement) as owner, owner.exclusive():
         root.rename(previous)
         replacement.rename(root)
         try:
@@ -258,7 +258,7 @@ def test_escaped_token_view_is_safe_in_child_after_parent_releases_source(manage
         source.close()
         del view
         gc.collect()
-        with retention_admission.owner(root) as owner, owner.exclusive():
+        with catalogue_admission.owner(root) as owner, owner.exclusive():
             os.write(start_write, b"1")
             assert select.select([result_read], [], [], 10)[0], "child did not report"
             assert os.read(result_read, 8) == b"safe"
@@ -283,7 +283,7 @@ def test_failed_external_trainer_releases_lease_even_with_retained_traceback(man
     monkeypatch.setattr(loop, "restore_checkpoint", damaged)
     with pytest.raises(LabError) as retained:
         open_lab(root).trainer(rid, 2)
-    with retention_admission.owner(root) as owner, owner.exclusive():
+    with catalogue_admission.owner(root) as owner, owner.exclusive():
         assert retained.value.code == "checkpoint_unreadable" and retained.value.__traceback__ is not None
 
 
@@ -323,7 +323,7 @@ def test_managed_list_cannot_return_a_transient_replacement_catalogue(managed_ru
     replacement = root.with_name("busy-replacement")
     replacement.mkdir()
     other = RunStore(replacement).create("gpt", {"steps": 0})
-    retention_admission.enrol(replacement)
+    catalogue_admission.enrol(replacement)
     original_list = RunStore.list
     original_names = Folder.names
 
@@ -341,7 +341,7 @@ def test_managed_list_cannot_return_a_transient_replacement_catalogue(managed_ru
             return switched(original_names, folder)
         return original_names(folder)
 
-    with retention_admission.owner(replacement) as owner, owner.exclusive():
+    with catalogue_admission.owner(replacement) as owner, owner.exclusive():
         if boundary == "list":
             monkeypatch.setattr(RunStore, "list", lambda *args, **kwargs: switched(original_list, *args, **kwargs))
         else:
@@ -372,7 +372,7 @@ def test_managed_trainer_refuses_a_checkpoint_changed_during_decode(managed_run,
             changes.append(True)
         return result
 
-    with retention_admission.owner(root) as owner:
+    with catalogue_admission.owner(root) as owner:
         monkeypatch.setattr(torch, "load", change_after_decode)
         with pytest.raises(LabError):
             open_lab(root).trainer(rid, 2)
@@ -396,7 +396,7 @@ def test_managed_text_cannot_return_tokens_from_a_transient_replacement(managed_
     changed_shard = replacement / original_shard.relative_to(root)
     raw = changed_shard.read_bytes()
     changed_shard.write_bytes(marker.to_bytes(2, "little") + raw[2:])
-    retention_admission.enrol(replacement)
+    catalogue_admission.enrol(replacement)
     remembered = root.with_name("original-tokens")
     open_source = getattr(encoded, boundary)
 
@@ -409,7 +409,7 @@ def test_managed_text_cannot_return_tokens_from_a_transient_replacement(managed_
             root.rename(replacement)
             remembered.rename(root)
 
-    with retention_admission.owner(replacement) as owner, owner.exclusive():
+    with catalogue_admission.owner(replacement) as owner, owner.exclusive():
         monkeypatch.setattr(shards, "MAP_ABOVE_BYTES", 0)
         monkeypatch.setattr(encoded, boundary, swapped)
         try:

@@ -19,7 +19,8 @@ from modellab.outpost_chat import routes as outpost_chat_routes
 from modellab.outpost_chat.replay import OutpostChat
 from modellab.recorder.service import RecorderService
 from modellab.fine_tuning import gpt2_routes, gpt2_services, gpt2_run_routes
-from modellab import access, deletion, events, reset_data, retention_host, settings, storage_routes, tasks
+from modellab import access, deletion, events, reset_data, settings, storage_routes, tasks
+from modellab.catalogue import owner as catalogue_owner
 from modellab.chat import routes as chat_routes
 from modellab.config import WEB_DIST, Network, apply_torch_threads, available_devices, network_settings, pick_device, torch_threads
 from modellab.datasets import encoded, export_routes
@@ -88,7 +89,8 @@ from modellab.storage import StorageService
 from modellab.tokenisers import routes as tokenisers_routes
 from modellab.tokenisers.store import fail_interrupted_training, stop_training
 from modellab.coding_laboratory.bridge import router as coding_runner_router
-from modellab.training import one_step, retention_preview_routes, retention_retire
+from modellab.training import one_step
+from modellab.training.retention import preview_routes as retention_preview_routes, retire as retention_retire
 from modellab.training import routes as runs_routes
 from modellab.training.runs import RunStore
 from modellab.training.worker import TrainingWorker, mark_interrupted_runs
@@ -133,7 +135,7 @@ def system(request: Request, response: Response) -> dict:
     response.headers["Cache-Control"] = "no-store"
     return {
         "network": state.network.enabled,
-        "saved_source_protection": retention_host.current(state.data_dir) is not None,
+        "saved_source_protection": catalogue_owner.current(state.data_dir) is not None,
         "access_token_required": state.network.enabled and state.network.require_access_token,
         "signed_in_with_cookie": access.signed_in_with_cookie(request),
         "machine": state.network.machine,
@@ -256,8 +258,8 @@ def create_app(
     from modellab.fine_tuning.gpt2_activation import open_isolated_acceptance
     acceptance = open_isolated_acceptance(data_dir, network, flag=os.environ.get('MODELLAB_GPT2_ACCEPTANCE', '0'))
     data_dir.mkdir(parents=True, exist_ok=True)
-    host = retention_host.elect(data_dir)
-    with retention_host.constructing(host):
+    host = catalogue_owner.elect(data_dir)
+    with catalogue_owner.constructing(host):
         if network.enabled and not network.require_access_token:
             # Checked before an interrupted removal is settled in this folder.
             access.check_data_directory(data_dir)
@@ -279,7 +281,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         # Runs left queued by the last session wait their turn as before; the first starts
         # on a background thread, so the lab opens without waiting for its inputs to load.
         start_local_sessions(data_dir)
-        await retention_host.to_thread(app.state.recorder.startup)
+        await catalogue_owner.to_thread(app.state.recorder.startup)
         app.state.worker.start_queued()
         # Downloads the person started and has not paused or cancelled carry on: the one
         # thing the lab does on the network at start-up, and only because they asked.
@@ -291,7 +293,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
 
         async def stop_owned(function, *args, **kwargs):
             try:
-                await retention_host.to_thread(function, *args, **kwargs)
+                await catalogue_owner.to_thread(function, *args, **kwargs)
             except Exception as error:
                 # Every owner still gets its ordered cleanup attempt. Refusal is
                 # reported afterwards; it must never mean a falsely clean exit.
@@ -357,7 +359,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     # makes no outbound request, so they are off (with the schema they read).
     app = FastAPI(title="Model lab", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     if host is not None:
-        app.add_middleware(retention_host.HostMiddleware, host=host)
+        app.add_middleware(catalogue_owner.HostMiddleware, host=host)
         app.state.close_unstarted = lambda: host.close(unstarted=True)
     app.state.network = network
     app.state.access = access.Access(data_dir) if network.enabled and network.require_access_token else None

@@ -80,7 +80,7 @@ describe("Saved files and their limit", () => {
   });
 
   it("gives the one true reason every file is kept when a limit cannot apply here", async () => {
-    // The server's shape on an unenrolled lab (`retention_preview.py` `_as_preview`): every file "unsupported",
+    // The server's shape on an unenrolled lab (`training/retention/preview.py` `_as_preview`): every file "unsupported",
     // and so the newest save is not eligible either. The table names the cause, not its consequences.
     const unsupported = files.map(entry => ({ ...entry, eligible: false,
       protected: ["unsupported", "publication_unsettled", ...entry.protected] }));

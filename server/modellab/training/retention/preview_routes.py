@@ -10,14 +10,13 @@ from typing import Literal
 
 from fastapi import APIRouter, Request
 
-from modellab import retention_admission, retention_host
+from modellab.catalogue import admission as catalogue_admission, owner as catalogue_owner
 from modellab.errors import LabError
 from modellab.inspect.model_state_routes import ModelStateRoute
-from modellab.retention_host import run_in_threadpool
-from modellab.training import (retention_apply, retention_check, retention_confirmation, retention_eligibility,
-                               retention_preview, retention_publication, retention_retire)
-from modellab.training.checkpoint_retention import Policy
-from modellab.training.retention_preview import Facts, Preview
+from modellab.catalogue.owner import run_in_threadpool
+from modellab.training.retention import apply as retention_apply, check as retention_check, confirmation as retention_confirmation, eligibility as retention_eligibility, preview as retention_preview, publication as retention_publication, retire as retention_retire
+from modellab.training.retention.plan import Policy
+from modellab.training.retention.preview import Facts, Preview
 
 
 class PreviewRoute(ModelStateRoute):
@@ -85,7 +84,7 @@ class Applied(Facts):
 
 
 def _enrolled(request: Request):
-    if retention_host.current(request.app.state.data_dir) is None:
+    if catalogue_owner.current(request.app.state.data_dir) is None:
         raise retention_eligibility.refused("retention_not_enrolled")
 
 
@@ -119,7 +118,7 @@ async def preview(run_id: str, body: retention_preview.Request, request: Request
         view = retention_preview.preview(data_dir, run_id, body, None if proof is None else proof.source)
         return view.model_copy(update={"interrupted_removal": retention_retire.pending_format(data_dir, run_id),
                                        "unfinished_records": _unfinished(data_dir, run_id),
-                                       "enrolled": retention_host.current(data_dir) is not None})
+                                       "enrolled": catalogue_owner.current(data_dir) is not None})
 
     return await run_in_threadpool(inspect)
 
@@ -243,7 +242,7 @@ async def finish_records(run_id: str, request: Request) -> FinishedRecords:
     run = Path(data_dir) / "runs" / run_id
 
     def finish():
-        host = retention_host.current(data_dir)
+        host = catalogue_owner.current(data_dir)
         if host is None:
             raise retention_eligibility.refused("retention_not_enrolled")
         host.verify()
@@ -256,7 +255,7 @@ async def finish_records(run_id: str, request: Request) -> FinishedRecords:
             step_view = retention_preview.SavedStep(format=format, step=step)
             try:
                 done = retention_publication.reconcile_held(host, run, format, step) is not None
-            except (LabError, OSError, ValueError, retention_admission.AdmissionUnavailable):
+            except (LabError, OSError, ValueError, catalogue_admission.AdmissionUnavailable):
                 done = False
             (finished if done else left).append(step_view)
         return FinishedRecords(finished=tuple(finished), left=tuple(left))
