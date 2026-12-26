@@ -14,10 +14,11 @@ export type Edge = {
   to: string;
   /** The specifier as written. */
   specifier: string;
-  kind: "static" | "dynamic" | "mock";
+  kind: "static" | "dynamic" | "glob" | "mock";
 };
 
 const SOURCE = /\.(?:ts|tsx)$/;
+const STYLESHEET = /\.css$/;
 const EXTENSIONS = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"];
 
 /** The shared layers: features may use them; they may not use a feature. */
@@ -27,7 +28,7 @@ function walk(folder: string, found: string[] = []): string[] {
   for (const name of readdirSync(folder)) {
     const path = join(folder, name);
     if (statSync(path).isDirectory()) walk(path, found);
-    else if (SOURCE.test(name) && !name.endsWith(".d.ts")) found.push(path);
+    else if ((SOURCE.test(name) && !name.endsWith(".d.ts")) || STYLESHEET.test(name)) found.push(path);
   }
   return found;
 }
@@ -43,9 +44,15 @@ function stripComments(text: string): string {
 const PATTERNS: Array<[RegExp, Edge["kind"]]> = [
   [/(?:^|[\s;}])(?:import|export)\s[^;]*?\sfrom\s*["']([^"']+)["']/g, "static"],
   [/(?:^|[\s;}])import\s*["']([^"']+)["']/g, "static"],
-  [/\bimport\(\s*["']([^"']+)["']\s*\)/g, "dynamic"],
+  // A template literal without `${}` names one module as a quoted string does.
+  [/\bimport\(\s*(?:"([^"]+)"|'([^']+)'|`([^`$]+)`)\s*\)/g, "dynamic"],
   [/\bvi\.(?:mock|doMock|unmock|importActual)(?:<[^>]*>)?\(\s*["']([^"']+)["']/g, "mock"],
 ];
+
+/** `import.meta.glob(...)`: its first argument, a pattern or a list of them. */
+const GLOB = /\bimport\.meta\.glob(?:<[^>]*>)?\(\s*(\[[\s\S]*?\]|"[^"]*"|'[^']*'|`[^`]*`)/g;
+const QUOTED = /"([^"]*)"|'([^']*)'|`([^`]*)`/g;
+const CSS_IMPORT = /@import\s+(?:url\(\s*)?["']([^"']+)["']/g;
 
 function resolveSpecifier(fromFile: string, specifier: string): string | null {
   if (!specifier.startsWith(".")) return null;
@@ -61,14 +68,27 @@ function resolveSpecifier(fromFile: string, specifier: string): string | null {
 export function importGraph(srcRoot: string): Edge[] {
   const edges: Edge[] = [];
   const name = (path: string) => relative(srcRoot, path).split(sep).join("/");
+  const add = (file: string, specifier: string, kind: Edge["kind"]) => {
+    const target = resolveSpecifier(file, specifier);
+    if (target !== null) edges.push({ from: name(file), to: name(target), specifier, kind });
+  };
   for (const file of walk(srcRoot)) {
-    const text = stripComments(readFileSync(file, "utf8"));
+    const source = readFileSync(file, "utf8");
+    if (STYLESHEET.test(file)) {
+      // A stylesheet has block comments only; "//" can be part of a URL.
+      const text = source.replace(/\/\*[\s\S]*?\*\//g, " ");
+      for (const match of text.matchAll(CSS_IMPORT)) add(file, match[1]!, "static");
+      continue;
+    }
+    const text = stripComments(source);
     for (const [pattern, kind] of PATTERNS) {
-      for (const match of text.matchAll(pattern)) {
-        const specifier = match[1]!;
-        const target = resolveSpecifier(file, specifier);
-        if (target === null) continue;
-        edges.push({ from: name(file), to: name(target), specifier, kind });
+      for (const match of text.matchAll(pattern)) add(file, (match[1] ?? match[2] ?? match[3])!, kind);
+    }
+    // Each pattern of a glob, with its wildcards kept: "../runs/*.ts" lands in features/runs.
+    for (const glob of text.matchAll(GLOB)) {
+      for (const match of glob[1]!.matchAll(QUOTED)) {
+        const pattern = (match[1] ?? match[2] ?? match[3])!;
+        if (!pattern.startsWith("!")) add(file, pattern, "glob");
       }
     }
   }

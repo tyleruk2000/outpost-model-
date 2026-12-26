@@ -64,6 +64,10 @@ const LEFT: Record<string, readonly string[]> = {
     "features/runs -> features/train/fixtures/catalogue.json",
     "features/runs -> features/train/fixtures/kinds.json",
   ],
+  // The guides' source viewer shows a file's text (a "?raw" glob), not its code.
+  rawText: [
+    "features/guides -> features/chat/portableReply.ts",
+  ],
   // A lazy import names the module, so it stays its own chunk.
   dynamic: [
     "features/train -> features/tuning/ChatTuning.tsx",
@@ -201,6 +205,8 @@ describe("import boundaries", () => {
     expect(edges).toContainEqual(expect.objectContaining({ from: "api/client.ts", to: "api/accessSession.ts" }));
     expect(edges.some(edge => edge.kind === "dynamic" && edge.from === "app/routes.tsx")).toBe(true);
     expect(edges.some(edge => edge.kind === "mock")).toBe(true);
+    expect(edges).toContainEqual(expect.objectContaining({ from: "features/guides/guideAssets.ts", to: "features/chat/portableReply.ts", kind: "glob" }));
+    expect(edges).toContainEqual(expect.objectContaining({ from: "app/base.css", to: "app/breakpoints.css" }));
   });
 
   it("refuses a shared layer importing a feature, and a feature reaching inside another", () => {
