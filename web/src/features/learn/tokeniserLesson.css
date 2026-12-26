@@ -291,14 +291,9 @@
 .lesson-origin-numbers__chain li:nth-child(3) { background: var(--diagram-input-wash); }
 .lesson-origin-numbers__chain li:nth-child(4) { background: var(--diagram-output-wash); }
 .lesson-origin-numbers__chain span { color: var(--ink-2); font-size: var(--text-xs); }
-.lesson-origin-table { inline-size: 100%; border-collapse: collapse; table-layout: fixed; }
-.lesson-origin-table caption { text-align: start; color: var(--ink-2); }
-.lesson-origin-table :is(th, td) {
-  padding: var(--space-2);
-  border-block-end: var(--line-width) solid var(--line-1);
-  text-align: start;
-  overflow-wrap: anywhere;
-}
+/* The shared .data-table with a .teaching-table caption, in fixed columns. */
+.lesson-origin-table { table-layout: fixed; }
+.lesson-origin-table :is(th, td) { overflow-wrap: anywhere; }
 .lesson-origin-table td { font-family: var(--font-mono); }
 .lesson-origin-list { margin: 0; padding-inline-start: var(--space-5); }
 .lesson-origin-list li { overflow-wrap: anywhere; }

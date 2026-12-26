@@ -21,10 +21,8 @@
   margin-inline-end: var(--space-2); vertical-align: middle; flex: none; }
 .oc-swatch--free { background: var(--surface-sunken); border: var(--line-width) solid var(--line-2); }
 .oc-swatch--reply { background: var(--ink-3); opacity: 0.45; }
-.oc-table { border-collapse: collapse; inline-size: 100%; font-variant-numeric: tabular-nums; }
-.oc-table caption { text-align: start; font-weight: var(--weight-bold); padding-block-end: var(--space-3); }
-.oc-table :is(th, td) { text-align: start; vertical-align: top; padding: var(--space-3); border-bottom: var(--line-width) solid var(--line-1); }
-.oc-table thead th { color: var(--ink-2); font-size: var(--text-sm); font-weight: var(--weight-medium); white-space: nowrap; }
+/* Tables are the shared .data-table with a .teaching-table caption (app/controls.css). */
+.oc-table { font-variant-numeric: tabular-nums; }
 /* The parts table keeps readable columns and scrolls sideways inside its own box on a phone. */
 .oc-table--parts { min-inline-size: 40rem; }
 .oc-table tr[aria-selected="true"] { background: var(--surface-selected); }

@@ -272,16 +272,16 @@ function Findings({ record, overview }: { record: RunRecord; overview: Overview 
   return <>
     {routes && <p className={`ag-verdict ag-verdict--${routes.right ? "ok" : "danger"}`}>{routes.right ? `Right route: ${title(routes.chosen)}`
       : `Misroute: chose ${title(routes.chosen)}; the task was written for ${title(routes.expected)}`}</p>}
-    {flow.sections && <TableScroll label="Sections"><table className="ag-table"><caption>Each section, checked on its own</caption>
+    {flow.sections && <TableScroll label="Sections"><table className="data-table teaching-table ag-table"><caption>Each section, checked on its own</caption>
       <thead><tr><th scope="col">Section</th><th scope="col">Question</th><th scope="col">Answer</th><th scope="col">Code check</th></tr></thead>
       <tbody>{flow.sections.map(s => <tr key={s.index}><th scope="row">{s.index}</th><td>{s.question}</td><td>{s.answer ?? "(no answer)"}</td><td>{s.passed ? "Right" : "Wrong"}</td></tr>)}</tbody>
     </table></TableScroll>}
-    {flow.votes && <TableScroll label="Votes"><table className="ag-table"><caption>Each vote’s final number{flow.majority ? `; the majority needs more than ${Math.floor(flow.majority.of / 2)} of ${flow.majority.of}` : ""}</caption>
+    {flow.votes && <TableScroll label="Votes"><table className="data-table teaching-table ag-table"><caption>Each vote’s final number{flow.majority ? `; the majority needs more than ${Math.floor(flow.majority.of / 2)} of ${flow.majority.of}` : ""}</caption>
       <thead><tr><th scope="col">Vote</th><th scope="col">Seed</th><th scope="col">Its number</th><th scope="col">Right on its own?</th></tr></thead>
       <tbody>{flow.votes.map(v => <tr key={v.index}><th scope="row">{v.index}</th><td className="data-table__num">{v.seed ?? record.settings.seed * 100 + v.index}</td>
         <td className="data-table__num">{v.value ?? "—"}</td><td>{v.passed ? "Right" : "Wrong"}</td></tr>)}</tbody>
     </table></TableScroll>}
-    {flow.rounds && flow.rounds.length > 0 && <TableScroll label="Rounds"><table className="ag-table"><caption>The evaluator graded by the code, round by round</caption>
+    {flow.rounds && flow.rounds.length > 0 && <TableScroll label="Rounds"><table className="data-table teaching-table ag-table"><caption>The evaluator graded by the code, round by round</caption>
       <thead><tr><th scope="col">Round</th><th scope="col">Draft</th><th scope="col">Evaluator said</th><th scope="col">Code says the draft is</th><th scope="col">Agree?</th></tr></thead>
       <tbody>{flow.rounds.map(r => <tr key={r.round}><th scope="row">{r.round}</th><td className="ag-wrap">{r.draft}</td>
         <td>{r.approved == null ? "Unreadable" : r.approved ? "Approved" : "Asked for changes"}{r.feedback ? `: “${r.feedback}”` : ""}</td>
@@ -391,7 +391,7 @@ function Compare({ overview, taskId, onShow }: { overview: Overview; taskId: str
       source={<>Each run’s saved record: the code’s check, Ollama’s token counts added over every call, and the lab’s clock from the run’s start to its end.</>}
       limits={<>A handful of runs is not a benchmark, and rows with one run say little. Runs with different settings (shown under the model) are kept in separate rows, and a run with a step broken on purpose is never pooled with the model’s own. The check reads the answer’s text; an approval run’s time leaves out the wait for you.</>} />
     <TableScroll label="Ways of doing this task compared">
-      <table className="ag-table"><caption>Workflows, agent patterns and the team on the same task</caption>
+      <table className="data-table teaching-table ag-table"><caption>Workflows, agent patterns and the team on the same task</caption>
         <thead><tr><th scope="col">Kind</th><th scope="col">Way</th><th scope="col">Model</th><th scope="col">Passed</th><th scope="col">Model calls</th>
           <th scope="col">Tokens</th><th scope="col">Time</th><th scope="col">Newest run</th></tr></thead>
         <tbody>{rows.map(row => <tr key={row.key}>
@@ -591,7 +591,7 @@ export function WorkflowsTab({ overview, connection, model }: { overview: Overvi
       <h2 id="ag-wf-saved">Saved workflow runs</h2>
       {!saved.length ? <Empty title="No saved workflow runs" hint="Every run is saved with its exact requests and replies, and listed here." />
         : <TableScroll label="Saved workflow runs">
-          <table className="ag-table"><caption>Newest first</caption>
+          <table className="data-table teaching-table ag-table"><caption>Newest first</caption>
             <thead><tr><th scope="col">When</th><th scope="col">Workflow</th><th scope="col">Task</th><th scope="col">Model</th><th scope="col">Ended</th>
               <th scope="col">Check</th><th scope="col">Calls</th><th scope="col">Open</th></tr></thead>
             <tbody>{saved.map(r => <tr key={r.id} aria-selected={r.id === runId}><td>{new Date(r.created_at).toLocaleString("en-GB")}</td>

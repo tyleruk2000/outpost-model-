@@ -292,7 +292,7 @@ function SavedRuns({ runs, total, questions, onShow, onQuestion, onOlder, loadin
       <p className="section__note">{runs.length < total ? `Showing the newest ${runs.length.toLocaleString("en-GB")} of ${total.toLocaleString("en-GB")} saved runs` : "Saved runs on this computer"}, newest
         first. Output tokens are Ollama’s count; times are the lab’s clock and include any time spent loading the model.</p>
       <div className="thinking-table">
-        <table>
+        <table className="data-table teaching-table">
           <caption>Saved thinking runs</caption>
           <thead><tr><th scope="col">Question</th><th scope="col">Thinking</th><th scope="col">Model</th><th scope="col">Check</th>
             <th scope="col">Output tokens</th><th scope="col">First answer piece</th><th scope="col">Total time</th><th scope="col">Open</th></tr></thead>

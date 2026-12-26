@@ -170,28 +170,8 @@
 .kb-check { display: flex; align-items: baseline; gap: var(--space-2); }
 .kb-field-action { align-self: end; max-inline-size: 100%; white-space: normal; text-align: start; }
 
-.kb-table {
-  inline-size: 100%;
-  border-collapse: collapse;
-  background: var(--surface-panel);
-  font-size: var(--text-sm);
-}
-
-.kb-table caption {
-  padding: var(--space-3);
-  background: var(--surface-sunken);
-  font-weight: var(--weight-bold);
-  text-align: start;
-}
-
-.kb-table :is(th, td) {
-  padding: var(--space-3);
-  border-block-end: var(--line-width) solid var(--line-1);
-  text-align: start;
-  vertical-align: top;
-}
-
-.kb-table thead th { color: var(--ink-2); background: var(--surface-panel); white-space: nowrap; }
+/* The shared .data-table with a .teaching-table caption (app/controls.css), smaller type. */
+.kb-table { font-size: var(--text-sm); }
 .kb-table :is(th, td) small { display: block; color: var(--ink-2); margin-block-start: var(--space-2); }
 .kb-table tr[data-selected="true"] { background: var(--accent-wash); }
 .kb-table code { overflow-wrap: anywhere; }

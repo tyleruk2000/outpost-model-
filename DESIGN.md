@@ -185,7 +185,13 @@ Menu links: `--ink-2`; current page in the section accent on its wash, bold, wit
 ### Tables
 `.data-table`: header row `--ink-3` `--text-sm`, 1px row dividers, numbers right-aligned
 in tabular sans (`.data-table__num`), ids and paths in mono. Wide tables scroll inside
-`TableScroll`, never the page.
+`TableScroll`, never the page. A table with a visible caption adds `.teaching-table`.
+A feature's own class on a table only adds to it (smaller type, fixed columns, a
+selected row), never a second set of padding and dividers. Four tables are not data
+tables and keep their own look: the Microscope's causal access matrix
+(`.targets-table`), Explore's switch-off grid of buttons (`.switch-grid`), Markdown
+tables in a guide (`.guide-markdown table`) and the Tiny laboratory's calculation grids
+(`.tiny-lab table`).
 
 ### Numbering the parts of a model
 Layers, attention heads and neurons are numbered **from 0** on every screen: the first

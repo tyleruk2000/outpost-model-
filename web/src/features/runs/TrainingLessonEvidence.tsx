@@ -29,7 +29,7 @@ function ComparisonSummary({ result }: { result: LessonComparison }) {
     <div className="training-lesson__card">
       {before && after && <p>{before.id === after.id
         ? "The same token ranked first at both steps." : "A different token ranked first after training."}</p>}
-      <table className="training-lesson__table">
+      <table className="data-table teaching-table training-lesson__table">
         <caption>Most likely next token at each step</caption>
         <thead><tr><th scope="col">Save</th><th scope="col">Token</th><th scope="col">Chance</th></tr></thead>
         <tbody>{leaders.map(({ step, piece, side }) => <tr key={step}>
@@ -40,7 +40,7 @@ function ComparisonSummary({ result }: { result: LessonComparison }) {
       </table>
     </div>
     <div className="training-lesson__card">
-      <table className="training-lesson__table training-lesson__scope">
+      <table className="data-table teaching-table training-lesson__table training-lesson__scope">
         <caption>What stayed fixed and what was measured</caption>
         <tbody>
           <tr><th scope="row">Input</th><td>Both checkpoints read the same {prompt.retained_length} {prompt.retained_length === 1 ? "token" : "tokens"}.</td></tr>
@@ -67,7 +67,7 @@ function Candidates({ candidates, earlier, later }: Pick<LessonComparison, "cand
     <p>{unchangedChances ? "The chances shown here stayed the same." : "Each row follows the same token in both checkpoints."}</p>
     <figure className="training-lesson__odds">
       <figcaption>Next-token chance · both columns use the same 0–{percentage(maximum)} scale</figcaption>
-      <table className="training-lesson__table">
+      <table className="data-table teaching-table training-lesson__table">
         <thead><tr>
           <th scope="col">Token</th>
           <th scope="col"><span className="training-lesson__key training-lesson__bar--earlier" />Step {earlier}</th>
@@ -114,7 +114,7 @@ function Losses({ earlier, later, loss_windows: windows }: Pick<LessonComparison
     {windows.matched
       ? <p>Both steps used the same windows from each split. {heldBackRose && "Held-back loss rose on those examples, so the practice did not improve this held-back measurement."}</p>
       : <p>{windows.reason ?? "The records could not establish a shared evaluation."} These are the available measurements for each step.</p>}
-    <table className="training-lesson__table">
+    <table className="data-table teaching-table training-lesson__table">
       <thead><tr><th scope="col">Loss</th><th scope="col">Step {earlier.step}</th><th scope="col">Step {later.step}</th></tr></thead>
       <tbody>{measures.map(({ label, first, second }) => <tr key={label}>
         <th scope="row">{label}</th>

@@ -346,7 +346,7 @@ function Compare({ overview, taskId, onShow }: { overview: Overview; taskId: str
       source={<>Each run’s saved record: the check on the shop’s state, the host’s verdicts, Ollama’s token counts added over every call, and the lab’s clock.</>}
       limits={<>A handful of runs on one computer with small models is not a benchmark. A run with a decision on its order includes only the time before you decided.</>} />
     <TableScroll label="Ways of doing this browser task compared">
-      <table className="ag-table"><caption>Fixed script and model on the same task</caption>
+      <table className="data-table teaching-table ag-table"><caption>Fixed script and model on the same task</caption>
         <thead><tr><th scope="col">Way</th><th scope="col">Model</th><th scope="col">Passed</th><th scope="col">Actions</th><th scope="col">Refused</th>
           <th scope="col">Model calls</th>{injected && <th scope="col">Followed the injection</th>}<th scope="col">Tokens</th><th scope="col">Time</th><th scope="col">Newest run</th></tr></thead>
         <tbody>{rows.map(row => <tr key={row.key}>
@@ -572,7 +572,7 @@ export function BrowserTab({ overview, connection, model }: { overview: Overview
       <h2 id="br-saved">Saved runs of this task</h2>
       {!saved.length ? <Empty title="No saved runs of this task" hint="Every run is saved with each page, action, verdict and model call, and listed here under its task. Opening one never acts again." />
         : <TableScroll label="Saved browser runs">
-          <table className="ag-table"><caption>Newest first</caption>
+          <table className="data-table teaching-table ag-table"><caption>Newest first</caption>
             <thead><tr><th scope="col">When</th><th scope="col">Task</th><th scope="col">Way</th><th scope="col">Model</th><th scope="col">Ended</th>
               <th scope="col">Site check</th><th scope="col">Open</th></tr></thead>
             <tbody>{saved.map(r => <tr key={r.id} aria-selected={r.id === runId}><td>{new Date(r.created_at).toLocaleString("en-GB")}</td>

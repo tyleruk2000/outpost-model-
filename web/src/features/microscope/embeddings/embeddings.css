@@ -242,18 +242,9 @@
   max-block-size: 15rem;
 }
 
+/* The tables are the shared .data-table with a .teaching-table caption. */
 .embeddings-scroll table {
-  inline-size: 100%;
-  border-collapse: collapse;
-  text-align: start;
   font-variant-numeric: tabular-nums;
-}
-
-.embeddings-scroll caption,
-.embeddings-scroll :is(td, th) {
-  padding: var(--space-2);
-  text-align: start;
-  border-block-end: var(--line-width) solid var(--line-1);
 }
 
 .embeddings-scroll tbody td {

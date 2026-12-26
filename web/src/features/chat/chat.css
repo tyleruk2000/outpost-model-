@@ -469,17 +469,10 @@
   cursor: pointer;
 }
 
+/* The shared .data-table, smaller type. */
 .context-bar__table {
   margin-block-start: var(--space-2);
-  border-collapse: collapse;
   font-size: var(--text-sm);
-}
-
-.context-bar__table th,
-.context-bar__table td {
-  padding: var(--space-1) var(--space-3);
-  border-block-end: var(--line-width) solid var(--line-1);
-  text-align: start;
 }
 
 .context-bar__table td {

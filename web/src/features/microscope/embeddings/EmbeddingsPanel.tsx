@@ -83,7 +83,7 @@ function ExactCoordinates({ frame, dimension, rank, pieces, selected, onSelect, 
   if (!visible.length) return <p>No coordinates match this search.</p>;
   return <div className="embeddings-coordinate-table">
     <div className="embeddings-scroll" role="region" aria-label="Scroll raw projected coordinates" tabIndex={0}>
-      <table>
+      <table className="data-table teaching-table">
         <caption>Raw projected coordinates</caption>
         <thead><tr><th scope="col">Saved token</th>{Array.from({ length: dimension }, (_, i) =>
           <th scope="col" key={i}>PC {i + 1}{i >= rank && " (unavailable)"}</th>)}</tr></thead>
@@ -136,7 +136,7 @@ function SavedToken({ evidence, receipt, title, openRow, verify, canRead, busy }
         </button>
         {rowsOpen.has(frame.source.step) && <div className="embeddings-scroll embeddings-scroll--values" role="region" tabIndex={0}
             aria-label={`Scroll native row at step ${frame.source.step}`}>
-            <table>
+            <table className="data-table teaching-table">
               <caption>Native row at step {frame.source.step}</caption>
               <thead><tr><th scope="col">Column</th><th scope="col">Saved value</th></tr></thead>
               <tbody>{frame.row.map((value, index) => <tr key={index}><th scope="row">{index}</th><td>{value}</td></tr>)}</tbody>

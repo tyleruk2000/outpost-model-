@@ -66,7 +66,7 @@ export function CharacterNumbers({ character, characterId }: { character: Source
       <li><span>UTF-8 byte values</span><code>{Array.from(character.bytes).join(" ")}</code></li>
       <li><span>Starting byte-pair IDs</span><code>{Array.from(character.bytes).join(" ")}</code></li>
     </ol>
-    <table className="lesson-origin-table">
+    <table className="data-table teaching-table lesson-origin-table">
       <caption>One row per byte in this character</caption>
       <thead><tr><th scope="col">Position</th><th scope="col">Decimal</th><th scope="col">Binary (eight bits)</th></tr></thead>
       <tbody>{Array.from(character.bytes, (value, index) => <tr key={index}><td>{character.start + index}</td><td>{value}</td><td><code>{value.toString(2).padStart(8, "0")}</code></td></tr>)}</tbody>

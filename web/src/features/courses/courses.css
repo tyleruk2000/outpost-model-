@@ -1111,17 +1111,12 @@
   font-size: var(--text-sm);
 }
 
+/* The shared .data-table, smaller type; long values wrap. */
 .course-runs__table {
-  inline-size: 100%;
-  border-collapse: collapse;
   font-size: var(--text-sm);
 }
 
-.course-runs__table th,
-.course-runs__table td {
-  padding: var(--space-1) var(--space-2);
-  border-block-end: var(--line-width) solid var(--line-2);
-  text-align: start;
+.course-runs__table :is(th, td) {
   overflow-wrap: anywhere;
 }
 
