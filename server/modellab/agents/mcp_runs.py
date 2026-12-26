@@ -117,7 +117,8 @@ def refused_while_off() -> LabError:
 def describe(task: dict) -> str:
     """The check in one sentence: the answer's rule and the calls a right run needs."""
     if task["check"] is None:
-        return f"No check: {task['unanswerable']}"
+        # The reason itself is the check's reason (`_finish`), so the screen says it once.
+        return "No check: the records this run's server serves cannot answer the task."
     calls = ", ".join(f"{c['tool']}({', '.join(f'{k}={v}' for k, v in c['arguments'].items())})" for c in task["needs_calls"])
     return describe_rule(task["check"])[:-1] + f", and the server answered {calls}."
 
