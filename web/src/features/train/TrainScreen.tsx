@@ -20,7 +20,7 @@ import { Experiments } from "./Experiments";
 import { MiniLMTrainForm } from "./MiniLMTrainForm";
 import { EmbeddingTrainForm } from "./EmbeddingTrainForm";
 import { EncoderAdmissionNotice, useEncoderAdmission, type EncoderAdmission } from "./EncoderAdmission";
-import { kindsQuery } from "./queries";
+import { kindsQuery } from "../../api/trainQueries";
 import { Explained } from "../../components/ControlHelp";
 import { TrainForm } from "./TrainForm";
 import { TrainingDiagrams } from "./TrainingDiagrams";

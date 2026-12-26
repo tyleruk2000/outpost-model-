@@ -30,7 +30,7 @@ import { isEncoderRun, miniLMInput } from "../embeddings/minilmApi";
 import { evaluateEncoderPath } from "../embeddings/scratchLinks";
 import { archiveOffline } from "../../components/ArchiveNotice";
 import { switchesOn } from "../train/form";
-import { experimentPath, kindsQuery } from "../train/queries";
+import { experimentPath, kindsQuery } from "../../api/trainQueries";
 import { guideHref } from "../../content/guideSlugs";
 import { ordinal } from "../train/queue";
 import { comparePath, describeShape, formatLoss, stoppedByLab, trainedOnName } from "../../api/runQueries";

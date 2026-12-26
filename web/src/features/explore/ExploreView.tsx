@@ -23,7 +23,7 @@ import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { type TokenMark, TokenStrip } from "../../components/TokenStrip";
 import { datasetQuery } from "../../api/datasetQueries";
-import { kindsQuery } from "../train/queries";
+import { kindsQuery } from "../../api/trainQueries";
 import { formatOff, parseMode, resolveOff } from "./ablation";
 import { AttentionPanel } from "./AttentionPanel";
 import { Attribution } from "./Attribution";

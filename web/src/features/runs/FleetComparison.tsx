@@ -34,7 +34,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { machinesQuery } from "../fleet/api";
 import { when } from "../fleet/MachineCard";
 import { guideHref } from "../../content/guideSlugs";
-import { kindsQuery } from "../train/queries";
+import { kindsQuery } from "../../api/trainQueries";
 import {
   type CompareEntry, type ComparedRun, comparedHref, comparedLabel, type FleetComparison as Comparison,
   readComparison, reasonWords,

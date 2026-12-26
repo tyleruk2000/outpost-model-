@@ -23,7 +23,7 @@ import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { capitalised, describeCheck, measureName, spread } from "../train/Experiments";
-import { catalogueQuery } from "../train/queries";
+import { catalogueQuery } from "../../api/trainQueries";
 import { typeLabel } from "../../api/tokeniserQueries";
 import { ordinal } from "../train/queue";
 import { brokenMeasureOf, checkHolds, isRiseMeasure, measureOf } from "./compare";

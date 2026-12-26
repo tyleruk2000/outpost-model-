@@ -4,7 +4,7 @@ import { LineChart } from "../../components/LineChart";
 import { formatCount, formatLearningRate as lr } from "../../components/format";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { VisualReading } from "../../components/VisualReading";
-import { schedulePreviewQuery, type SchedulePreview } from "./queries";
+import { schedulePreviewQuery, type SchedulePreview } from "../../api/trainQueries";
 
 /** What is worth noticing in this schedule, read from the points the server returned. */
 export function scheduleNotes(preview: SchedulePreview, learningRate: number, warmupSteps: number, steps: number): string[] {

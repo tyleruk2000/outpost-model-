@@ -279,7 +279,7 @@ Paths: web paths are relative to `web/src/`; server paths are relative to `serve
 Reached (all Train screens): `app/routes.tsx` `train/*` → `features/train/TrainScreen.tsx:54` routes `chat-tuning`, `fine-tune`, `lesson`, `experiments`, `*` (the form). The model kind comes from `?kind=` (`TrainScreen.tsx:73`). Every GPT field row is drawn from the server's field list (`kinds/gpt_kind.py:176-480` `FIELDS`, sent by `GET /api/kinds`, `kinds/routes.py:28`) through one loop (`features/train/TrainForm.tsx:363` → `SettingRow`), so one script row stands for many settings; each setting has its own row below.
 
 Common facts for the GPT form (`/train`):
-- Start sends `POST /api/runs` (`features/train/queries.ts:36` → `training/routes.py:102`); the server re-checks each field (`kinds/gpt_kind.py:481` `_check_field`, `:931` `validate`) and the client checks as typed (`features/train/form.ts:40` `parseField`).
+- Start sends `POST /api/runs` (`api/trainQueries.ts:36` → `training/routes.py:102`); the server re-checks each field (`kinds/gpt_kind.py:481` `_check_field`, `:931` `validate`) and the client checks as typed (`features/train/form.ts:40` `parseField`).
 - Explanation at the point of use is H1 for every GPT field: `SettingRow.tsx:63` picks `settingGuidance.ts` and so never shows the server's own `help`/`too_low`/`too_high` (H2, `SettingRow.tsx:57-62`) for any GPT or encoder field. The server texts that carry measured numbers (`gpt_kind.py:226-233` context, `:283-292` clipping) are therefore not shown anywhere on the form.
 - The range "min to max" is shown beside each numeric label (`SettingRow.tsx:41`, H-range); what happens at the limit is shown only as a refusal after typing ("At least 1.", `form.ts:56-57`). So d is P for numeric fields.
 - The default is the prefilled value (`form.ts:35` `initialValue`); no row says why that default was chosen. The GPT architecture defaults are the Tiny preset (comment `gpt_kind.py:174-175`, "so a first run finishes in about a minute on a CPU"), which the preset advice reaches only indirectly ("Tiny: Start here…", `TrainForm.tsx:386`). So c is P throughout.
@@ -426,7 +426,7 @@ Reached: `TrainScreen.tsx:64` → `TrainSettings experiments` → `features/trai
 ### Settings
 | Control | Type | Where | What it does in the code | Default | Range / limits | a | b | c | d | e | f | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Dataset | select | `features/train/Experiments.tsx:386` | `dataset_id` of both runs, `POST /api/experiments` (`features/train/queries.ts:47` → `training/routes.py:338`) | first ready | ready datasets | Y | P | Y | P | Y·g✓ | P | n38 |
+| Dataset | select | `features/train/Experiments.tsx:386` | `dataset_id` of both runs, `POST /api/experiments` (`api/trainQueries.ts:47` → `training/routes.py:338`) | first ready | ready datasets | Y | P | Y | P | Y·g✓ | P | n38 |
 | Tokeniser | select | `features/train/Experiments.tsx:404` | baseline `tokeniser_id` (`Experiments.tsx:234`) | a character one when ready (`:419-421`) | ready tokenisers of dataset | Y | P | Y | Y | Y·g✓ | P | n38 |
 | The baseline's tokeniser (characters) | select | `features/train/Experiments.tsx:188` | `tokeniser_id` for the tokeniser comparison (`:226-235`) | shared pick or first character one | character tokenisers only | Y | N | P | Y | Y·g✓ | P | n39 |
 | The variant's tokeniser (byte pairs) | select | `features/train/Experiments.tsx:188` | `variant_tokeniser_id` (`:236`) | first byte-pair one | byte-pair tokenisers only | Y | N | P | Y | Y·g✓ | P | n39 |

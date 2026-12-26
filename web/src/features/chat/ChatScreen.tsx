@@ -20,7 +20,7 @@ import { inspectEncoderPath } from "../embeddings/scratchLinks";
 import { chooseRun, chooseStep, readParams, savedSteps } from "../explore/state";
 import { shortId } from "../../api/runQueries";
 import { formatCount } from "../../components/format";
-import { kindsQuery } from "../train/queries";
+import { kindsQuery } from "../../api/trainQueries";
 import { ChatView } from "./ChatView";
 import { readChatHandoffKey, useChatHandoff } from "./chatHandoff";
 import { HistoricalChat, MissingChatHandoff } from "./HistoricalChat";

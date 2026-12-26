@@ -30,7 +30,7 @@ import { SchedulePreviewChart } from "./SchedulePreview";
 import { TrainingDiagrams, TrainingShapeFlow } from "./TrainingDiagrams";
 import { autoReason, type TrainingShape } from "./estimateHelpers";
 import { buildConfig, type FormValues, formProblems, initialValue, isEditable, matchingPreset, parseField, refusalField, trainFieldId, twentySnapshots } from "./form";
-import { estimateQuery, startRun } from "./queries";
+import { estimateQuery, startRun } from "../../api/trainQueries";
 import { ordinal, queuePlace, shortId } from "./queue";
 import { locationsQuery } from "../storage/locations";
 import { SettingRow } from "./SettingRow";

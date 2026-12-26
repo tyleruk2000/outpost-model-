@@ -17,7 +17,7 @@ import { useDebounced } from "../tokenisers/useDebounced";
 import { parseField } from "./form";
 import { ControlHelp, useExplained } from "../../components/ControlHelp";
 import { trainControlId } from "../../content/controls";
-import { estimateQuery } from "./queries";
+import { estimateQuery } from "../../api/trainQueries";
 import type { EncoderAdmission } from "./EncoderAdmission";
 import { DiskEstimateLine, MemoryEstimate } from "./MemoryEstimate";
 import { ordinal, queuePlace, shortId } from "./queue";

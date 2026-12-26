@@ -20,7 +20,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { locationsQuery } from "../storage/locations";
 import { typeLabel } from "../../api/tokeniserQueries";
 import { switchIsOn } from "./form";
-import { catalogueQuery, experimentPath, startExperiment } from "./queries";
+import { catalogueQuery, experimentPath, startExperiment } from "../../api/trainQueries";
 import { queuePlace, shortId } from "./queue";
 
 /** What each measured number is, as `scripts/calibrate_experiments.py` and `docs/experiments.md` define it. */

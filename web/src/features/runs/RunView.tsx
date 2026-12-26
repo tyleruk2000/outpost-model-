@@ -24,7 +24,7 @@ import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { archiveOffline } from "../../components/ArchiveNotice";
 import { tokeniserQuery } from "../../api/tokeniserQueries";
-import { kindsQuery } from "../train/queries";
+import { kindsQuery } from "../../api/trainQueries";
 import { LineChart } from "../../components/LineChart";
 import { microscopeSearch, readMicroscopeRoute, readSavedModelFormat } from "../microscope/paths";
 import { inputEvidence } from "../embeddings/scratchApi";
