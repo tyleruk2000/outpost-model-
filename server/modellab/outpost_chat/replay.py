@@ -296,10 +296,9 @@ class OutpostChat:
         found = []
         for name in store.names(self.data_dir, "runs"):
             try:
-                record = store.load_run(self.data_dir, name)
-            except LabError:
+                shown = self.shown(store.load_run(self.data_dir, name))
+            except LabError:  # damaged, or deleted since it was listed
                 continue
-            shown = self.shown(record)
             found.append({k: shown[k] for k in ("id", "set_id", "set_name", "created_at", "state", "models")})
         return sorted(found, key=lambda s: s["created_at"], reverse=True)
 
@@ -320,6 +319,15 @@ class OutpostChat:
             if active and active["id"] == record.get("id") and active["state"] in ("running", "stopping"):
                 return record
             ended = self._ended.get(record.get("id"))
+        if ended:
+            # It ended here, perhaps after this record was read: the reading can be older than
+            # the final save, with fewer results. ``_run`` records the ending only after that
+            # save (or its failure), so read the record again: it is what the comparison left.
+            # Only if that still says running (the final save failed) does the ending in
+            # memory say how it ended.
+            record = store.load_run(self.data_dir, record["id"])
+            if record.get("state") != "running":
+                return record
         return {**record, **(ended or {"state": "interrupted", "error": INTERRUPTED})}
 
     def settle_left_running(self) -> list[str]:
