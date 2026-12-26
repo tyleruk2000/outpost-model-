@@ -36,6 +36,12 @@ def finished_run(root, tmp_path, mode="local"):
             yield lab, worker, run_id, local, owner
 
 
+def _last_byte_changed(raw: bytes) -> bytes:
+    """`raw` with its last byte made different, always. A saved file is a zip archive,
+    which ends in a zero byte, so writing a zero there would leave its bytes as they were."""
+    return raw[:-1] + bytes([raw[-1] ^ 1])
+
+
 def saves(owner):
     return {path.relative_to(owner).as_posix(): digest(path) for path in owner.glob("*/step_*.pt")}
 
@@ -98,7 +104,7 @@ def test_a_change_after_the_preview_removes_nothing(managed_root, tmp_path, chan
         _, token = retention_confirmation.propose(managed_root, run_id, POLICY)
         snapshot = owner / "snapshots" / "step_2.pt"
         if change == "replaced":
-            snapshot.write_bytes(snapshot.read_bytes()[:-1] + b"\0")
+            snapshot.write_bytes(_last_byte_changed(snapshot.read_bytes()))
         elif change == "policy":
             (local / "checkpoint-retention.json").write_bytes(b'{"version":1,"mode":"keep_all"}')
         elif change == "protected":
@@ -151,7 +157,7 @@ def test_a_change_between_files_stops_and_keeps_the_rest(managed_root, tmp_path,
             calls.append(source.step)
             if len(calls) == 2:
                 if change == "replaced":
-                    first.write_bytes(first.read_bytes()[:-1] + b"\0")
+                    first.write_bytes(_last_byte_changed(first.read_bytes()))
                 else:
                     use = retention_sources.protect(managed_root, [registered_local(local, "snapshot", 1)])
                     held.append(use)

@@ -106,6 +106,13 @@ def _code(response) -> str:
     return response.json()["error"]["code"]
 
 
+def _last_byte_changed(body: bytes) -> bytes:
+    """`body` with its last byte made different, always: replacing it with a fixed byte
+    (`body[:-1] + b"!"`) left random bytes as they were once in 256 draws, and that body
+    verified, as it should."""
+    return body[:-1] + bytes([body[-1] ^ 1])
+
+
 def _test_routes(monkeypatch, routes: PeerRoutes) -> None:
     """Mount a test-only route module beside the real ones (before the app is made)."""
     monkeypatch.setattr(peer_mount, "MODULES", (*peer_mount.MODULES, routes))
@@ -1017,7 +1024,7 @@ def test_a_streamed_body_is_hashed_as_it_is_read(test_machine):
     assert response.status_code == 200 and machine.signed(response, request)
     assert seen["upload"] == hashlib.sha256(content).hexdigest()
     seen.clear()
-    request = sign_request(machine.key, method="PUT", op="upload", body=content, signed_body=content[:-1] + b"!")
+    request = sign_request(machine.key, method="PUT", op="upload", body=content, signed_body=_last_byte_changed(content))
     response = request.send(machine.client)
     assert (response.status_code, _code(response)) == (400, "fleet_body_mismatch")
     assert machine.signed(response, request)
@@ -1030,7 +1037,7 @@ def test_a_streamed_route_can_ask_whether_its_body_was_verified(test_machine):
     request = sign_request(machine.key, method="PUT", op="checked", body=content)
     assert request.send(machine.client).status_code == 200
     assert seen["verified"][0] is False and seen["verified"][-1] is True
-    request = sign_request(machine.key, method="PUT", op="checked", body=content, signed_body=content[:-1] + b"!")
+    request = sign_request(machine.key, method="PUT", op="checked", body=content, signed_body=_last_byte_changed(content))
     response = request.send(machine.client)
     assert (response.status_code, _code(response)) == (400, "fleet_body_mismatch")
     assert True not in seen["verified"]

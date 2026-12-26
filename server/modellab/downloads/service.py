@@ -1071,6 +1071,11 @@ _services_lock = threading.Lock()
 # every later use says so at once (`downloads_unavailable`) rather than trying again.
 _failures: dict[Path, str] = {}
 
+# The data folders whose download manager the lab has closed (it is stopping): work that
+# ends late is told so (`downloads_closed`) rather than making a manager, and starting its
+# queue, after the lab has stopped. Opening the folder's manager again clears it.
+_closed: set[Path] = set()
+
 
 def unavailable(reason: str) -> LabError:
     return LabError(
@@ -1078,6 +1083,15 @@ def unavailable(reason: str) -> LabError:
         f"Downloads are not available: the lab could not read its downloads folder ({reason}).",
         "Everything else works. Check the folder `downloads` in the lab's data folder (the lab's log has the details), "
         "then start the lab again.",
+        status=503,
+    )
+
+
+def closed_error() -> LabError:
+    return LabError(
+        "downloads_closed",
+        "Downloads are closed: the lab is stopping.",
+        "Start the lab again; a download stopped part way carries on from where it was.",
         status=503,
     )
 
@@ -1090,6 +1104,7 @@ def open_service(data_dir: Path, bus=None, **options) -> DownloadService:
     with _services_lock:
         old = _services.pop(key, None)
         _failures.pop(key, None)
+        _closed.discard(key)
     if old is not None:
         old.close()
     try:
@@ -1113,12 +1128,15 @@ def running_service(data_dir: Path) -> DownloadService | None:
 def service_for(data_dir: Path) -> DownloadService:
     """The download manager for `data_dir`, running; made (and started) if there is none
     yet, as for a dataset built without the web app (a test, say). `downloads_unavailable`
-    if it could not be made."""
+    if it could not be made; `downloads_closed` once the lab has closed it (`close_service`)."""
     key = Path(data_dir).resolve()
     with _services_lock:
         service = _services.get(key)
         failure = _failures.get(key)
+        closed = key in _closed
     if service is None:
+        if closed:
+            raise closed_error()
         if failure is not None:
             raise unavailable(failure)
         service = open_service(data_dir)
@@ -1127,19 +1145,22 @@ def service_for(data_dir: Path) -> DownloadService:
 
 
 def available(data_dir: Path) -> DownloadService | None:
-    """The download manager for `data_dir`, or None if it could not be made: for the work
-    that only consults it (a disk check), which goes on without it."""
+    """The download manager for `data_dir`, or None if it could not be made or the lab has
+    closed it: for the work that only consults it (a disk check), which goes on without it."""
     try:
         return service_for(data_dir)
     except LabError as error:
-        if error.code != "downloads_unavailable":
+        if error.code not in ("downloads_unavailable", "downloads_closed"):
             raise
         return None
 
 
 def close_service(data_dir: Path, timeout: float = 2.0) -> None:
-    """Stop and forget the download manager for `data_dir`, if there is one."""
+    """Stop and forget the download manager for `data_dir`, if there is one; until it is
+    opened again, `service_for` refuses with `downloads_closed` rather than make another."""
+    key = Path(data_dir).resolve()
     with _services_lock:
-        service = _services.pop(Path(data_dir).resolve(), None)
+        service = _services.pop(key, None)
+        _closed.add(key)
     if service is not None:
         service.close(timeout)
