@@ -26,7 +26,7 @@ import { archiveOffline } from "../../components/ArchiveNotice";
 import { tokeniserQuery } from "../../api/tokeniserQueries";
 import { kindsQuery } from "../../api/trainQueries";
 import { LineChart } from "../../components/LineChart";
-import { microscopeSearch, readMicroscopeRoute, readSavedModelFormat } from "../microscope/paths";
+import { microscopeSearch, readMicroscopeRoute, readSavedModelFormat } from "../microscope/index.paths";
 import { inputEvidence } from "../embeddings/scratchApi";
 import { isEncoderRun, miniLMInput } from "../embeddings/minilmApi";
 import { MiniLMPreparation, prepareEvidencePath, FitSummary } from "../embeddings";

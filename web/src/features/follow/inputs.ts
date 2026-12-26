@@ -1,4 +1,4 @@
-import { readTargets, type TargetData, type TargetSelection } from "../microscope/targets/targetsApi";
+import { readTargets, type TargetData, type TargetSelection } from "../microscope/index.stepEvidence";
 import type { MicroscopeSelection } from "../microscope";
 
 /** Join verified display pages before using an input for any calculation. */

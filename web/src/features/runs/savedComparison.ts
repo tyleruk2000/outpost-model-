@@ -1,6 +1,6 @@
 import type { RunInfo, SavedModelFormat } from "../../api/types";
 import { isEncoderRun } from "../embeddings/minilmApi";
-import type { SavedObservation } from "../microscope/modelState";
+import type { SavedObservation } from "../microscope";
 
 export type SaveChoice = Readonly<{ step: number; format: SavedModelFormat }>;
 export type ModelArm = Readonly<{ run: RunInfo; observation: SavedObservation }>;

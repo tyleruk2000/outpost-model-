@@ -1075,8 +1075,12 @@ feature's `index.ts`, which re-exports only what other features use.
 An index loads every module it re-exports, so a wide one would pull modules into other
 code-split chunks and into what the browser loads at the start. A module is in its
 feature's index only where every module stays in the chunk it was in (chat's index adds
-one 37-byte chunk, fetched on Explore and the microscope); the other imports across
-features name the file. `web/src/importBoundaries.test.ts` lists the existing cases,
+one 37-byte chunk, fetched on Explore and the microscope). A feature may also have narrow
+entries beside its index, `index.<topic>.ts`, each loading only the few modules it names
+(the microscope has seven, runs two and chat one); each was kept only where the build put
+every module in the chunk it was in and made no new chunk. Types cross through the index
+itself, as an import of a type is erased from the build. The other imports across features
+name the file. `web/src/importBoundaries.test.ts` lists the existing cases,
 each with its reason, and fails on a case that is not listed and on a listed case that
 has gone. A case names the importing file and the imported file, so the list can only
 shrink. `api/runQueries.ts` and

@@ -3,7 +3,7 @@ import { formatCount, formatProbability, windowStart } from "../../components/fo
 import { partNumber } from "../../components/partNumbers";
 import { visibleText } from "../../components/TokenStrip";
 import { typeLabel } from "../../api/tokeniserQueries";
-import type { Piece } from "../microscope/prompt/promptApi";
+import type { Piece } from "../microscope";
 import { pieceName } from "../learning/TrainingExample";
 import type { Lesson } from "./session";
 import { shortId } from "../../components/recordNames";

@@ -12,7 +12,7 @@ import { oneStepPath } from "./oneStepHelpers";
 import { formatLoss } from "../../api/runQueries";
 import { TableScroll } from "../../components/TableScroll";
 import { evaluateEncoderPath, inspectEncoderPath } from "../embeddings";
-import { microscopePath, microscopeSearch } from "../microscope/paths";
+import { microscopePath, microscopeSearch } from "../microscope/index.paths";
 
 export interface CheckpointListProps {
   runId: string;

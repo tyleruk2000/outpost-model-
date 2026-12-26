@@ -8,7 +8,7 @@ import { runPrivacyWarning } from '../../components/PrivateModelConsent';
 import { ControlHelp, Explained, useExplained } from '../../components/ControlHelp';
 import { Empty, ErrorState, Loading } from '../../components/StateViews';
 import { accessRequired, sessionGeneration, useAccessRequired } from '../../api/accessSession';
-import { observeStep, type SavedObservation } from '../microscope/modelState';
+import { observeStep, type SavedObservation } from '../microscope/index.modelState';
 import { ComparedPrompts } from '../runs';
 import { MatchedValidation } from '../runs';
 import { isActive, runAction } from '../../api/runQueries';

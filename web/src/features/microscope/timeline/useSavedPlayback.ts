@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FRAME_MS } from "../../runs/Scrubber";
+import { FRAME_MS } from "../../runs/index.saves";
 
 export type PlaybackFrame = Readonly<{
   step: number;

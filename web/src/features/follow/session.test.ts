@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearLesson, createLesson, changeLesson, readLesson, subscribeLesson, LESSON_TTL, selectLessonInput } from "./session";
-import type { SavedObservation } from "../microscope/modelState";
-import type { TargetData } from "../microscope/targets/targetsApi";
+import type { CapturedStep, SavedObservation, TargetData } from "../microscope";
 
 const source = { runId: "abcdefabcdef", step: 0, revision: "a".repeat(64), confirmPrivate: false };
 const observed = { selection: source, manifest: { run_id: source.runId, step: 0, revision: source.revision,
@@ -47,7 +46,7 @@ describe("one example lifetime", () => {
 
 it("retains an accepted recording separately when the input changes and replacement has not succeeded", () => {
   const value = createLesson(observed, targets);
-  const capture = { checksum: "original", record: { probe: { position: 0, layer: 0, head: 0 } } } as unknown as import("../microscope/debugger/debuggerApi").CapturedStep;
+  const capture = { checksum: "original", record: { probe: { position: 0, layer: 0, head: 0 } } } as unknown as CapturedStep;
   changeLesson({ capture });
   selectLessonInput({ position: 1 });
   expect(readLesson()?.capture).toBeUndefined();

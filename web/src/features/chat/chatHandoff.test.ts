@@ -6,7 +6,7 @@ import {
   readChatHandoffKey, recordedWindow, revokeUnrelatedChatHandoff, selectChatHandoffStep,
 } from "./chatHandoff";
 import { requireAccess } from "../../api/accessSession";
-import type { ModelManifest } from "../microscope/modelState";
+import type { ModelManifest } from "../microscope";
 
 const run = "abcdabcdabcd";
 const revision = "a".repeat(64);

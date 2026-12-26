@@ -1,7 +1,8 @@
 /**
  * The dependency direction of docs/architecture.md, "The web app's layers": features
  * use the shared layers (`api`, `components`, `content`, `app`); a shared layer never
- * uses a feature; and one feature uses another only through that feature's `index.ts`.
+ * uses a feature; and one feature uses another only through that feature's `index.ts` or
+ * a narrow entry beside it, `index.<topic>.ts`, which loads only the modules it names.
  *
  * Read from the source text by `test/importGraph.ts`. The cases below were left on
  * purpose, each with its reason (lab-hhq.15). A case names the importing file and the
@@ -79,14 +80,15 @@ const LEFT: Record<string, readonly string[]> = {
     "features/train/TrainScreen.tsx -> features/tuning/ChatTuning.tsx",
   ],
   // Through the feature's index this import moved modules between chunks of the production build
-  // (measured build by build, lab-hhq.15): an index loads every module it re-exports.
+  // (measured build by build, lab-hhq.15): an index loads every module it re-exports. The
+  // microscope, runs and chat features have narrow entries for most of theirs (lab-ne4); those
+  // left into them (chat/chatHandoff.ts, runs/metrics.ts, runs/RunCharts.tsx and
+  // runs/RunStatusWord.tsx) are also imported inside their own feature from other chunks, so a
+  // narrow entry became a chunk of its own, about 35 bytes, that each page using it would fetch.
   chunks: [
     "features/chat/ChatScreen.tsx -> features/explore/state.ts",
     "features/chat/ChatView.tsx -> features/explore/state.ts",
     "features/chat/ReplyWalkthrough.tsx -> features/learning/TrainingExample.tsx",
-    "features/chat/chatHandoff.test.ts -> features/microscope/modelState.ts",
-    "features/chat/chatHandoff.ts -> features/microscope/modelState.ts",
-    "features/chat/chatHandoff.ts -> features/microscope/prompt/promptApi.ts",
     "features/classic/ClustersTab.tsx -> features/explore/state.ts",
     "features/classic/FitForm.tsx -> features/explore/state.ts",
     "features/courses/exercises/contextReveals.tsx -> features/explore/queries.ts",
@@ -95,16 +97,9 @@ const LEFT: Record<string, readonly string[]> = {
     "features/datasets/DataViewer.tsx -> features/tokenisers/tokeniserOriginModel.ts",
     "features/datasets/DatasetTeaching.tsx -> features/tokenisers/tokeniserOriginModel.ts",
     "features/embeddings/EncoderRanks.tsx -> features/runs/metrics.ts",
-    "features/explore/RecordedExplore.tsx -> features/chat/ReplyPlayback.tsx",
-    "features/explore/RecordedExplore.tsx -> features/chat/ReplyWalkthrough.tsx",
     "features/explore/Explore.test.tsx -> features/chat/chatHandoff.ts",
     "features/explore/RecordedExplore.tsx -> features/chat/chatHandoff.ts",
     "features/explore/ExploreScreen.tsx -> features/embeddings/minilmApi.ts",
-    "features/explore/Compare.tsx -> features/microscope/paths.ts",
-    "features/explore/ExploreScreen.tsx -> features/microscope/paths.ts",
-    "features/fineTuning/NativeFineTuning.tsx -> features/microscope/modelState.ts",
-    "features/fineTuning/NativeFineTuningResult.tsx -> features/microscope/modelState.ts",
-    "features/fineTuning/nativeApi.ts -> features/microscope/modelState.ts",
     "features/fleet/RemoteRun.tsx -> features/runs/RunCharts.tsx",
     "features/fleet/RemoteRun.tsx -> features/runs/RunStatusWord.tsx",
     "features/fleet/remoteRows.ts -> features/runs/metrics.ts",
@@ -115,37 +110,6 @@ const LEFT: Record<string, readonly string[]> = {
     "features/follow/StageEvidence.tsx -> features/learning/TrainingExample.tsx",
     "features/follow/candidates.ts -> features/learning/TrainingExample.tsx",
     "features/follow/stagePayload.ts -> features/learning/TrainingExample.tsx",
-    "features/follow/FollowScreen.tsx -> features/microscope/debugger/CapturedReplay.tsx",
-    "features/follow/StageEvidence.tsx -> features/microscope/debugger/CapturedReplay.tsx",
-    "features/follow/ArithmeticReadout.tsx -> features/microscope/debugger/debuggerApi.ts",
-    "features/follow/FollowScreen.tsx -> features/microscope/debugger/debuggerApi.ts",
-    "features/follow/PredictionReadout.tsx -> features/microscope/debugger/debuggerApi.ts",
-    "features/follow/ProbeControls.tsx -> features/microscope/debugger/debuggerApi.ts",
-    "features/follow/session.test.ts -> features/microscope/debugger/debuggerApi.ts",
-    "features/follow/session.ts -> features/microscope/debugger/debuggerApi.ts",
-    "features/follow/ArchitectureEvidence.tsx -> features/microscope/modelState.ts",
-    "features/follow/FollowScreen.tsx -> features/microscope/modelState.ts",
-    "features/follow/LessonGuard.test.tsx -> features/microscope/modelState.ts",
-    "features/follow/session.test.ts -> features/microscope/modelState.ts",
-    "features/follow/session.ts -> features/microscope/modelState.ts",
-    "features/follow/FollowScreen.tsx -> features/microscope/paths.ts",
-    "features/follow/FollowScreen.tsx -> features/microscope/prompt/promptApi.ts",
-    "features/follow/PredictionReadout.tsx -> features/microscope/prompt/promptApi.ts",
-    "features/follow/candidates.ts -> features/microscope/prompt/promptApi.ts",
-    "features/follow/session.ts -> features/microscope/prompt/promptApi.ts",
-    "features/follow/stagePayload.ts -> features/microscope/prompt/promptApi.ts",
-    "features/follow/StageEvidence.tsx -> features/microscope/prompt/promptPieces.ts",
-    "features/follow/StageEvidence.tsx -> features/microscope/targets/TargetReadout.tsx",
-    "features/follow/FollowScreen.tsx -> features/microscope/targets/targetsApi.ts",
-    "features/follow/LessonGuard.test.tsx -> features/microscope/targets/targetsApi.ts",
-    "features/follow/StageEvidence.tsx -> features/microscope/targets/targetsApi.ts",
-    "features/follow/inputs.ts -> features/microscope/targets/targetsApi.ts",
-    "features/follow/session.test.ts -> features/microscope/targets/targetsApi.ts",
-    "features/follow/session.ts -> features/microscope/targets/targetsApi.ts",
-    "features/follow/FollowScreen.tsx -> features/microscope/tensors/tensorApi.ts",
-    "features/follow/session.ts -> features/microscope/tensors/tensorApi.ts",
-    "features/follow/candidates.ts -> features/microscope/useSavedObservations.ts",
-    "features/knowledge/ModelPicker.tsx -> features/microscope/stepLabels.ts",
     "features/learn/CheckpointLesson.tsx -> features/explore/state.ts",
     "features/learn/LearningPath.tsx -> features/guides/GuideMarkdown.tsx",
     "features/learn/TokeniserLesson.tsx -> features/tokenisers/bpe.ts",
@@ -166,14 +130,7 @@ const LEFT: Record<string, readonly string[]> = {
     "features/microscope/MicroscopeScreen.tsx -> features/explore/state.ts",
     "features/microscope/RecordedMicroscope.tsx -> features/explore/state.ts",
     "features/microscope/SavedModelLesson.tsx -> features/learning/TrainingExample.tsx",
-    "features/microscope/metrics/TrainingMeasurementsPanel.tsx -> features/runs/Hardware.tsx",
-    "features/microscope/metrics/TrainingMeasurementsPanel.tsx -> features/runs/LayerStats.tsx",
-    "features/microscope/MicroscopeScreen.tsx -> features/runs/RemovedSaves.tsx",
     "features/microscope/metrics/TrainingMeasurementsPanel.tsx -> features/runs/RunCharts.tsx",
-    "features/microscope/MicroscopeScreen.test.tsx -> features/runs/Scrubber.tsx",
-    "features/microscope/timeline/useSavedPlayback.test.tsx -> features/runs/Scrubber.tsx",
-    "features/microscope/timeline/useSavedPlayback.ts -> features/runs/Scrubber.tsx",
-    "features/microscope/metrics/TrainingMeasurementsPanel.tsx -> features/runs/WhereTimeGoes.tsx",
     "features/microscope/metrics/TrainingMeasurementsPanel.tsx -> features/runs/metrics.ts",
     "features/microscope/metrics/recentUpdates.ts -> features/runs/metrics.ts",
     "features/microscope/tokenFrequencies/FrequencyReadout.tsx -> features/tokenisers/tokeniserOriginModel.ts",
@@ -198,20 +155,6 @@ const LEFT: Record<string, readonly string[]> = {
     "features/runs/RunList.tsx -> features/fleet/SentRuns.tsx",
     "features/runs/TimelineChances.tsx -> features/learning/TrainingExample.tsx",
     "features/runs/TrainingLessonEvidence.tsx -> features/learning/TrainingExample.tsx",
-    "features/runs/RunHeader.tsx -> features/microscope/metrics/RecentWork.tsx",
-    "features/runs/RunHeader.tsx -> features/microscope/metrics/recentUpdates.ts",
-    "features/runs/SavedModelComparison.tsx -> features/microscope/modelState.ts",
-    "features/runs/savedComparison.ts -> features/microscope/modelState.ts",
-    "features/runs/CheckpointList.tsx -> features/microscope/paths.ts",
-    "features/runs/ComparedPrompts.tsx -> features/microscope/paths.ts",
-    "features/runs/RunCharts.tsx -> features/microscope/paths.ts",
-    "features/runs/RunView.tsx -> features/microscope/paths.ts",
-    "features/runs/SavedModelComparison.tsx -> features/microscope/paths.ts",
-    "features/runs/ComparedPrompts.tsx -> features/microscope/prompt/promptApi.ts",
-    "features/runs/MatchedValidation.tsx -> features/microscope/prompt/promptApi.ts",
-    "features/runs/ComparedPrompts.tsx -> features/microscope/prompt/promptPieces.ts",
-    "features/runs/MatchedValidation.tsx -> features/microscope/prompt/promptPieces.ts",
-    "features/runs/RemovedSaves.tsx -> features/microscope/timeline/savedFrames.ts",
     "features/runs/Hardware.tsx -> features/train/estimateHelpers.ts",
     "features/runs/RunHeader.tsx -> features/train/form.ts",
     "features/runs/RunList.tsx -> features/train/form.ts",
@@ -242,7 +185,6 @@ const LEFT: Record<string, readonly string[]> = {
     "features/datasets/DatasetLifecycle.test.tsx -> features/tokenisers/NewTokeniserForm.tsx",
     "features/datasets/DataViewer.test.tsx -> features/tokenisers/TokenisersScreen.tsx",
     "features/embeddings/MiniLMViews.test.tsx -> features/runs/CompareRuns.tsx",
-    "features/fineTuning/nativeStepLabels.test.ts -> features/microscope/stepLabels.ts",
     "features/fineTuning/NativeFineTuning.test.tsx -> features/train/TrainScreen.tsx",
     "features/fleet/SentRuns.test.tsx -> features/runs/RunList.tsx",
     "features/map/patterns.test.ts -> features/guides/catalogue.ts",
@@ -307,6 +249,9 @@ describe("import boundaries", () => {
     expect(refused(edge("api/example.ts", "features/runs/index.ts"))).toBe("api/example.ts -> features/runs/index.ts");
     expect(refused(edge("features/chat/Example.tsx", "features/runs/RunView.tsx"))).toBe("features/chat/Example.tsx -> features/runs/RunView.tsx");
     expect(refused(edge("features/chat/Example.tsx", "features/runs/index.ts"))).toBeNull();
+    expect(refused(edge("features/chat/Example.tsx", "features/runs/index.saves.ts"))).toBeNull();
+    expect(refused(edge("features/chat/Example.tsx", "features/runs/indexes.ts"))).toBe("features/chat/Example.tsx -> features/runs/indexes.ts");
+    expect(refused(edge("features/chat/Example.tsx", "features/runs/parts/index.ts"))).toBe("features/chat/Example.tsx -> features/runs/parts/index.ts");
     expect(refused(edge("features/chat/Example.tsx", "features/chat/ChatView.tsx"))).toBeNull();
     expect(refused(edge("features/chat/Example.tsx", "components/Page.tsx"))).toBeNull();
     expect(refused(edge("app/routes.tsx", "features/runs/RunsScreen.tsx", "dynamic"))).toBeNull();

@@ -1,9 +1,5 @@
 import { accessRequired, sessionGeneration } from "../../api/accessSession";
-import type { SavedObservation } from "../microscope/modelState";
-import type { TargetData } from "../microscope/targets/targetsApi";
-import type { CapturedStep, Probe } from "../microscope/debugger/debuggerApi";
-import type { TensorCatalogue } from "../microscope/tensors/tensorApi";
-import type { PromptObservation, PromptGeneration } from "../microscope/prompt/promptApi";
+import type { CapturedStep, Probe, PromptGeneration, PromptObservation, SavedObservation, TargetData, TensorCatalogue } from "../microscope";
 
 import type { ReadingMode } from "../learning";
 

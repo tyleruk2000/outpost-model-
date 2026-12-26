@@ -1,7 +1,8 @@
 // The web app's import graph, read from the source text. The boundary test
 // (src/importBoundaries.test.ts) uses it to keep the dependency direction that
 // docs/architecture.md states: features use the shared layers, the shared layers
-// never use a feature, and one feature uses another only through its index.
+// never use a feature, and one feature uses another only through its index (or a narrow
+// entry beside it, `index.<topic>.ts`).
 // It runs under Vitest and also directly under Node (`node src/test/importGraph.ts`),
 // which prints the counts.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -106,9 +107,12 @@ export function isFeature(area: string): boolean {
   return area.startsWith("features/");
 }
 
-/** A feature's public entry: features/<name>/index.ts(x). */
+/**
+ * A feature's public entry: features/<name>/index.ts(x), or a narrow entry beside it,
+ * features/<name>/index.<topic>.ts(x), that loads only the few modules it names (lab-ne4).
+ */
 export function isFeatureIndex(path: string): boolean {
-  return /^features\/[^/]+\/index\.tsx?$/.test(path);
+  return /^features\/[^/]+\/index(?:\.[A-Za-z]+)?\.tsx?$/.test(path);
 }
 
 export type Counts = {

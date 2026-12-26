@@ -4,7 +4,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { Heatmap } from "../../components/Heatmap";
 import { visibleText } from "../../components/TokenStrip";
 import { formatValue } from "../../components/chart";
-import type { CaptureRecord } from "../microscope/debugger/debuggerApi";
+import type { CaptureRecord } from "../microscope";
 
 type ArithmeticRecord = Pick<CaptureRecord, "arithmetic"> & {
   prepare: Pick<CaptureRecord["prepare"], "pieces">;
