@@ -266,7 +266,9 @@ async def _inspect_chat_rejection(response):
 
 
 def _chat_frame(raw):
-    data = _json_object(raw)
+    # A lone surrogate escape in the model's text reads as U+FFFD (lab-bl5), so the answer
+    # can be shown and saved rather than refused.
+    data = whole_characters(_json_object(raw))
     if "error" in data:
         _check_context_overflow(data["error"])
         raise reply_error()
