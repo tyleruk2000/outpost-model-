@@ -63,6 +63,12 @@ class Buckets:
             state[0], state[1] = before, now
             return Taken(False, before, before, max(1, math.ceil((1 - before) * refill_seconds - EPSILON)), "empty")
 
+    def forget(self, caller: str) -> None:
+        """Start ``caller``'s bucket full again (the burst experiment does, so each burst
+        starts from the same level whatever the last one left)."""
+        with self._lock:
+            self._kept.pop(caller, None)
+
     def levels(self, capacity: int, refill_seconds: float) -> dict[str, float]:
         """Each kept caller's permits now, for the page."""
         with self._lock:

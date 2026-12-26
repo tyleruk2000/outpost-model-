@@ -9,6 +9,7 @@ import copy
 import hashlib
 import json
 import os
+import shutil
 import threading
 from pathlib import Path
 
@@ -341,8 +342,41 @@ def test_a_restart_reads_the_index_and_hits_are_counted(data):
     Cache(data, wall).put(k(1), META, b"reply", 600)
     again = Cache(data, wall)
     assert again.get(k(1)) == b"reply"
+    again.flush()  # a hit writes nothing itself (see the next test)
     entry = Cache(data, wall).entries()[0]
     assert entry["hits"] == 1 and entry["last_hit"] == wall.now and entry["size"] == 5
+
+
+def test_a_hit_writes_nothing_and_its_count_reaches_the_index_with_the_next_change_or_flush(data, monkeypatch):
+    wall = Clock()
+    cache = Cache(data, wall)
+    cache.put(k(1), META, b"one", 600)
+    cache.put(k(2), META, b"two", 600)
+    index = data / "agents/gateway/cache/index.json"
+    before = index.read_bytes()
+    writes = []
+    real = cache_module.store.folder
+
+    def watched(*args, **kwargs):
+        opened = real(*args, **kwargs)
+        write = opened.write
+        opened.write = lambda name, *a, **kw: (writes.append(name), write(name, *a, **kw))[1]
+        return opened
+    monkeypatch.setattr(cache_module.store, "folder", watched)
+    assert cache.get(k(1)) == b"one" and cache.get(k(1)) == b"one"
+    assert writes == [] and index.read_bytes() == before
+    assert [e["key"] for e in cache.entries()] == [k(1), k(2)] and cache.entries()[0]["hits"] == 2
+    # A lab that stopped without flushing had kept every reply: only the counts are lost.
+    assert [(e["key"], e["hits"]) for e in Cache(data, wall).entries()] == [(k(2), 0), (k(1), 0)]
+    cache.put(k(3), META, b"three", 600)  # the next change writes the counts and order too
+    assert [(e["key"], e["hits"]) for e in Cache(data, wall).entries()] == [(k(3), 0), (k(1), 2), (k(2), 0)]
+    cache.get(k(2))
+    writes.clear()
+    cache.flush()
+    assert writes == ["index.json"] and Cache(data, wall).entries()[0]["key"] == k(2)
+    writes.clear()
+    cache.flush()  # nothing unsaved: nothing written
+    assert writes == []
 
 
 def test_a_damaged_index_reads_as_empty_keeps_nothing_and_is_named_until_emptied(data):
@@ -907,3 +941,162 @@ def test_the_gateway_needs_no_locked_file():
     root = Path(__file__).resolve().parents[2]
     for hashes in root.glob("runtime/*/source-hashes.json"):
         assert "gateway" not in hashes.read_text(), hashes
+
+
+# ---- phase 2: what the routes rely on ----
+
+
+def test_a_request_is_answered_while_the_log_is_damaged_and_the_damage_is_named_until_reopened(data):
+    folder = data / "agents/gateway"
+    (folder / "log.jsonl").mkdir(parents=True)
+    gw, scripted, _ = gateway(data)
+    assert gw.damage()["log"] == "The gateway's request log is not a plain file."
+    answer = gw.handle(raw(example()), "page", "page")
+    assert answer.status == 200 and answer.line["outcome"] == "answered" and json.loads(answer.body)["message"]
+    assert answer.headers["x-gateway-log"] == "not-kept"
+    # A refusal is answered in the lab's shape too.
+    refused = gw.handle(raw(example(tools=[])), "page", "page")
+    assert refused.status == 422 and json.loads(refused.body)["error"]["code"] == "gateway_request"
+    (folder / "log.jsonl").rmdir()
+    gw.reopen()
+    assert gw.damage()["log"] is None
+    again = gw.handle(raw(example(think=True)), "page", "page")
+    assert "x-gateway-log" not in again.headers and gw.log.one(again.line["id"]) == again.line
+
+
+def test_a_log_write_that_fails_later_is_named_and_the_answer_still_goes_back(data, monkeypatch):
+    gw, _, _ = gateway(data)
+
+    def full(line):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(gw.log, "append", full)
+    answer = gw.handle(raw(example()), "page", "page")
+    assert answer.status == 200 and answer.headers["x-gateway-log"] == "not-kept"
+    assert gw.damage()["log"].startswith("The gateway could not write its request log")
+
+
+def test_kept_bytes_or_a_cache_entry_that_cannot_be_written_do_not_stop_the_answer(data, monkeypatch):
+    gw, _, _ = gateway(data)
+
+    def fail(*args, **kwargs):
+        raise OSError(28, "No space left on device")
+    monkeypatch.setattr(gw.log, "keep_bodies", fail)
+    monkeypatch.setattr(gw.cache, "put", fail)
+    answer = gw.handle(raw(example()), "page", "page")
+    assert answer.status == 200 and "x-gateway-log" not in answer.headers
+    damage = gw.damage()
+    assert damage["bodies"] and damage["cache"] and damage["log"] is None
+    monkeypatch.setattr(gw.cache, "get", fail)
+    assert gw.handle(raw(example()), "page", "page").status == 200
+
+
+def test_busy_counts_every_request_being_handled_and_paused_answers_503_writing_nothing(data):
+    entered, release = threading.Event(), threading.Event()
+
+    def slow(body, seconds):
+        entered.set()
+        release.wait(5)
+        return Attempt("ok", 200, body, json.dumps(REPLY).encode(), dict(REPLY), 1.0)
+
+    gw = Gateway(data, upstream=slow)
+    gw.save_settings(settings())
+    assert gw.busy() == 0
+    worker = threading.Thread(target=gw.handle, args=(raw(example()), "page", "page"))
+    worker.start()
+    assert entered.wait(5) and gw.busy() == 1
+    with gw.paused():
+        answer = gw.handle(raw(example(think=True)), "page", "page")
+        assert answer.status == 503 and json.loads(answer.body)["error"]["code"] == "gateway_paused"
+        assert answer.line == {} and gw.busy() == 1
+        with pytest.raises(RuntimeError):
+            gw.reopen()  # never while a request is being handled
+    release.set()
+    worker.join(5)
+    assert gw.busy() == 0 and len(gw.log.lines()) == 1
+    assert gw.handle(raw(example(think=True)), "page", "page").status == 200
+
+
+def test_reopen_reads_the_files_again_and_can_start_every_bucket_full(data):
+    gw, _, _ = gateway(data)
+    gw.handle(raw(example()), "page", "page")
+    for name in ("log.jsonl", "bodies", "cache"):
+        target = data / "agents/gateway" / name
+        shutil.rmtree(target) if target.is_dir() else target.unlink()
+    gw.reopen()
+    assert gw.log.lines() == [] and gw.cache.entries() == [] and gw.buckets.levels(3, 10)["page"] < 3
+    gw.reopen(forget_buckets=True)
+    assert gw.buckets.levels(3, 10) == {}
+
+
+def test_the_page_and_experiment_caller_names_are_kept_from_the_front_door(data):
+    gw, scripted, _ = gateway(data)
+    for name in core.RESERVED_CALLERS:
+        answer = gw.handle(raw(example()), name, "front_door", origin="this computer")
+        assert answer.status == 422 and answer.line["outcome"] == "refused_request" and answer.line["bucket"] is None
+    assert scripted.calls == []
+    assert gw.handle(raw(example()), "my-script", "front_door", origin="network").line["from"] == "network"
+    assert gw.handle(raw(example()), "page", "page").line["from"] is None
+    with pytest.raises(ValueError):
+        gw.handle(raw(example()), "page", "page", origin="the moon")
+
+
+def test_a_refusal_the_front_door_made_is_answered_and_logged(data):
+    gw, scripted, _ = gateway(data)
+    error = LabError("gateway_cache_header", "No.", "Use skip.", 422)
+    answer = gw.handle(raw(example()), "my-script", "front_door", refused=error)
+    assert answer.status == 422 and answer.line["error"] == "gateway_cache_header" and scripted.calls == []
+    assert gw.log.one(answer.line["id"])["outcome"] == "refused_request"
+
+
+def test_the_first_attempts_own_limit_leaves_the_fallback_its_ordinary_limit(data):
+    gw, scripted, _ = gateway(data, "timed_out", "ok")
+    answer = gw.handle(raw(example()), "experiment", "experiment", overrides={"first_attempt_seconds": 1})
+    assert [c[1] for c in scripted.calls] == [1, 20] and answer.line["outcome"] == "answered_by_fallback"
+    with pytest.raises(ValueError):
+        gw.handle(raw(example()), "experiment", "experiment", overrides={"first_attempt_seconds": 0})
+
+
+def test_an_experiment_may_take_no_permit(data):
+    gw, _, _ = gateway(data, limit={"capacity": 1, "refill_seconds": 60})
+    for _ in range(3):
+        answer = gw.handle(raw(example()), "experiment", "experiment", overrides={"limit": False})
+        assert answer.status == 200 and answer.line["bucket"] is None
+    assert gw.buckets.levels(1, 60) == {}
+    with pytest.raises(ValueError):
+        gw.handle(raw(example()), "experiment", "experiment", overrides={"limit": "no"})
+
+
+def test_a_finished_agents_batch_is_not_other_ollama_work(data):
+    class Lab:
+        def active(self):
+            return {"state": "complete"}
+    gw, _, _ = gateway(data, lab=Lab())
+    assert gw.handle(raw(example()), "page", "page").line["other_ollama_work"] is False
+
+
+def test_forget_starts_a_callers_bucket_full_again():
+    buckets = Buckets(Clock())
+    buckets.take("burst", 3, 10)
+    buckets.take("burst", 3, 10)
+    buckets.forget("burst")
+    assert buckets.take("burst", 3, 10).before == 3
+    buckets.forget("nobody")
+
+
+def test_kept_bytes_are_bounded_in_bytes_too_and_the_oldest_request_goes_first(data, monkeypatch):
+    monkeypatch.setattr(log_module, "MAX_BODIES_BYTES", 100)
+    log = Log(data)
+    log.keep_bodies("g-20261226-0001", 1, b"q" * 20, b"r" * 20)  # 40
+    log.keep_bodies("g-20261226-0001", 2, b"q" * 10, b"r" * 10)  # 60 for the request
+    log.keep_bodies("g-20261226-0002", 1, b"q" * 20, b"r" * 20)  # 100 in all: at the bound, all kept
+    assert log.bodies_bytes() == (2, 100) and log.body("g-20261226-0001", 2, "request") == b"q" * 10
+    log.keep_bodies("g-20261226-0003", 1, b"", b"x")  # one byte past: request 0001 goes, both attempts
+    assert log.bodies_bytes() == (2, 41)
+    assert log.body("g-20261226-0001", 1, "request") is None and log.body("g-20261226-0001", 2, "response") is None
+    assert log.body("g-20261226-0002", 1, "response") == b"r" * 20
+    assert sorted(p.name for p in (data / "agents/gateway/bodies").iterdir()) == [
+        "g-20261226-0002-1-request.json", "g-20261226-0002-1-response.json",
+        "g-20261226-0003-1-request.json", "g-20261226-0003-1-response.json"]
+    # Counted again from the files at start, and the bound applied there too.
+    monkeypatch.setattr(log_module, "MAX_BODIES_BYTES", 40)
+    assert Log(data).bodies_bytes() == (1, 1)
