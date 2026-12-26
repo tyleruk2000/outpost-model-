@@ -421,7 +421,7 @@ def test_what_the_export_writes_loads_with_peft_onto_a_tiny_mistral_and_gives_th
     env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": str(guard), "HF_HOME": str(tmp_path / "empty_hub"),
            "HOME": str(tmp_path)}
     done = subprocess.run([str(OPTIONAL_RUNTIME), str(ROUNDTRIP), "--export", str(tmp_path / report["folder"]),
-                           "--lab", str(lab)], env=env, capture_output=True, text=True, timeout=600)
+                           "--lab", str(lab), "--alpha", str(adapter().alpha)], env=env, capture_output=True, text=True, timeout=600)
     assert done.returncode == 0, done.stderr[-2000:]
     result = json.loads(done.stdout.strip().splitlines()[-1])
     assert result["holds"] is True and (result["missing"], result["left_over"]) == ([], [])

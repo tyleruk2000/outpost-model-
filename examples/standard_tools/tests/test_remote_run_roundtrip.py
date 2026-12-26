@@ -53,7 +53,7 @@ def lab_tensors(layers=2, hidden=64, kv=32, rank=8, seed=3, scale=0.3):
     return found
 
 
-def write(tmp_path, tensors, *, rename=lambda name: name, rank=8, alpha=16):
+def write(tmp_path, tensors, *, rename=lambda name: name, rank=8, alpha=16, change=lambda name, entry: entry):
     lab = tmp_path / "step-12.safetensors"
     lab.write_bytes(peft_format.write_safetensors(
         {"adapter." + name: ("F32", tuple(t.shape), t.numpy().tobytes()) for name, t in tensors.items()}, {"manifest": "{}"}))
@@ -61,6 +61,7 @@ def write(tmp_path, tensors, *, rename=lambda name: name, rank=8, alpha=16):
     export.mkdir()
     converted = {rename(peft_format.exported_name(name)): ("F16", tuple(t.shape), peft_format.float32_to_float16(t.numpy().tobytes()))
                  for name, t in tensors.items()}
+    converted = {name: change(name, entry) for name, entry in converted.items()}
     (export / "adapter_model.safetensors").write_bytes(peft_format.write_safetensors(converted, peft_format.METADATA))
     config = peft_format.adapter_config(base_repository=MISTRAL, model_type="mistral", rank=rank, alpha=alpha,
                                         dropout=0.0, target_modules=["q_proj", "v_proj"])
@@ -86,7 +87,7 @@ def test_the_names_written_are_the_names_peft_itself_saves(tmp_path):
 
 def test_the_exported_adapter_loaded_with_peft_gives_the_lab_s_logits(tmp_path):
     export, lab = write(tmp_path, lab_tensors())
-    result = roundtrip.run(export, lab)
+    result = roundtrip.run(export, lab, alpha=16)
     assert result["holds"] is True, result
     assert (result["missing"], result["left_over"]) == ([], [])
     assert result["file_dtypes"] == ["torch.float16"]
@@ -99,7 +100,7 @@ def test_the_exported_adapter_loaded_with_peft_gives_the_lab_s_logits(tmp_path):
 
 def test_a_small_adapter_s_round_trip_holds_too(tmp_path):
     export, lab = write(tmp_path, lab_tensors(scale=0.01))
-    result = roundtrip.run(export, lab)
+    result = roundtrip.run(export, lab, alpha=16)
     assert result["holds"] is True, result
     assert 0 < result["adapter_effect"] < 0.1
 
@@ -111,7 +112,7 @@ def test_a_small_adapter_s_round_trip_holds_too(tmp_path):
 ])
 def test_a_deliberately_wrong_name_fails_the_round_trip(tmp_path, rename):
     export, lab = write(tmp_path, lab_tensors(), rename=rename)
-    result = roundtrip.run(export, lab)
+    result = roundtrip.run(export, lab, alpha=16)
     assert result["holds"] is False
 
 
@@ -120,7 +121,7 @@ def test_swapping_two_layers_tensors_fails_the_round_trip(tmp_path):
     swap = {"layers.0.": "layers.1.", "layers.1.": "layers.0."}
     export, lab = write(tmp_path, tensors, rename=lambda name: next(
         (name.replace(old, new) for old, new in swap.items() if old in name), name))
-    result = roundtrip.run(export, lab)
+    result = roundtrip.run(export, lab, alpha=16)
     assert result["holds"] is False and result["max_abs"] > 100 * result["allowed"]
 
 
@@ -143,8 +144,50 @@ def test_the_script_runs_alone_with_no_network_and_no_lab_import(tmp_path):
         "sys.addaudithook(forbid)\nsys.meta_path.insert(0, ForbidLab())\n", encoding="utf-8")
     env = {**os.environ, "PYTHONPATH": str(guard), "HF_HOME": str(tmp_path / "empty_hub")}
     done = subprocess.run([sys.executable, str(EXAMPLE / "remote_run" / "roundtrip.py"), "--export", str(export),
-                           "--lab", str(lab)], env=env, capture_output=True, text=True, timeout=300)
+                           "--lab", str(lab), "--alpha", "16"], env=env, capture_output=True, text=True, timeout=300)
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout.strip().splitlines()[-1])["holds"] is True
     # Even an attempt a library caught and carried on from would be written here.
     assert not attempts.exists()
+
+
+@pytest.mark.parametrize("alpha, rank", [(8, 8), (32, 8), (8, 16)])
+def test_a_config_that_misstates_alpha_or_rank_fails_the_round_trip(tmp_path, alpha, rank):
+    """The reference is merged with the lab's own alpha and the rank of its own A, never with
+    what the exported config says, so a misstated scale cannot hide in both sides."""
+    export, lab = write(tmp_path, lab_tensors(), alpha=alpha, rank=rank)
+    result = roundtrip.run(export, lab, alpha=16)
+    assert result["holds"] is False
+
+
+def _transposed(entry):
+    dtype, shape, data = entry
+    matrix = torch.frombuffer(bytearray(data), dtype=torch.float16).reshape(shape)
+    return dtype, shape[::-1], matrix.T.contiguous().numpy().tobytes()
+
+
+def _swap_a_and_b(tensors):
+    def rename(name):
+        return name.replace(".lora_A.", ".lora_X.").replace(".lora_B.", ".lora_A.").replace(".lora_X.", ".lora_B.")
+    return rename
+
+
+@pytest.mark.parametrize("fault", ["swap_a_and_b", "transposed_a", "scrambled_b"])
+def test_a_wrongly_written_matrix_fails_the_round_trip(tmp_path, fault):
+    """A and B swapped, A transposed, or B's numbers transposed under its own shape: each must
+    fail, whether PEFT refuses to load it or loads it and gives other logits."""
+    q_a = "base_model.model.model.layers.0.self_attn.q_proj.lora_A.weight"
+    q_b = "base_model.model.model.layers.0.self_attn.q_proj.lora_B.weight"
+    if fault == "swap_a_and_b":
+        export, lab = write(tmp_path, lab_tensors(), rename=_swap_a_and_b(None))
+    elif fault == "transposed_a":
+        export, lab = write(tmp_path, lab_tensors(), change=lambda n, e: _transposed(e) if n == q_a else e)
+    else:
+        def scramble(name, entry):
+            if name != q_b:
+                return entry
+            dtype, shape, data = _transposed(entry)
+            return dtype, shape[::-1], data
+        export, lab = write(tmp_path, lab_tensors(), change=scramble)
+    result = roundtrip.run(export, lab, alpha=16)
+    assert result["holds"] is False

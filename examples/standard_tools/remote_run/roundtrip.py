@@ -11,15 +11,18 @@ is downloaded and nothing connects out.
 
 1. The lab's adapter (float32, the lab's own names `adapter.base_model...default.weight`)
    is merged by hand into one copy of the model: W' = W + (alpha / r) B A on every adapted
-   layer. That is the reference, and it does not use PEFT or the exported names.
+   layer, with alpha from the lab's own recipe (`--alpha`) and r the rows of the lab's own
+   A. That is the reference, and it uses neither PEFT, the exported names nor the exported
+   config, so a config that misstates alpha or r fails.
 2. A second copy of the same model loads the exported folder with
    `PeftModel.from_pretrained`. Every tensor in the file must land on a PEFT parameter
-   (none missing, none left over), and the config PEFT reads must say what was written.
+   (none missing, none left over). A file PEFT refuses to load (a matrix of the wrong
+   shape) does not hold, and the reason is reported.
 3. Both run the same fixed token IDs, and so does the model without the adapter. The
    largest logit difference must be within `TOLERANCE` of the adapter's own effect, and
    the likeliest next token must agree at every position.
 
-Usage: python roundtrip.py --export <folder holding the two files> --lab <lab save file>
+Usage: python roundtrip.py --export <folder holding the two files> --lab <lab save file> --alpha <the lab's alpha>
 Prints one JSON object and exits 0 when the round trip holds, 1 when it does not.
 """
 import argparse
@@ -91,14 +94,19 @@ def _merged(base: MistralForCausalLM, lab: dict[str, torch.Tensor], scale: float
     return model
 
 
-def run(export: Path, lab_path: Path) -> dict:
+def run(export: Path, lab_path: Path, *, alpha: float) -> dict:
     names = tuple(sorted(path.name for path in export.iterdir()))
-    config = json.loads((export / "adapter_config.json").read_text(encoding="utf-8"))
     lab = _lab_adapter(lab_path)
-    scale = config["lora_alpha"] / config["r"]
+    ranks = {t.shape[0] for n, t in lab.items() if ".lora_A." in n}
+    if len(ranks) != 1:
+        raise SystemExit("the lab file's A matrices do not share one rank")
+    scale = alpha / ranks.pop()
     base = _model_for(lab)
     reference = _merged(base, lab, scale)
-    loaded = PeftModel.from_pretrained(copy.deepcopy(base), str(export)).eval()
+    try:
+        loaded = PeftModel.from_pretrained(copy.deepcopy(base), str(export)).eval()
+    except (RuntimeError, ValueError, KeyError) as error:
+        return dict(holds=False, files=list(names), load_error=f"{type(error).__name__}: {str(error)[:500]}")
     with safe_open(str(export / "adapter_model.safetensors"), "pt") as stream:
         in_file = set(stream.keys())
         file_dtypes = sorted({str(stream.get_tensor(name).dtype) for name in in_file})
@@ -130,8 +138,9 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--export", type=Path, required=True)
     parser.add_argument("--lab", type=Path, required=True)
+    parser.add_argument("--alpha", type=float, required=True, help="the lab's own lora_alpha for this adapter")
     arguments = parser.parse_args(argv)
-    result = run(arguments.export, arguments.lab)
+    result = run(arguments.export, arguments.lab, alpha=arguments.alpha)
     print(json.dumps(result))
     return 0 if result["holds"] else 1
 
