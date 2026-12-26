@@ -628,8 +628,10 @@ review (records in the ledger):
   passing q8 worker report, the tuned model's ID and lineage) were moved to that Mac's
   files of 21 December the same day. Later that day the stage receipt stopped listing
   pnpm's `node_modules/.bin` shell scripts (`lab-hy8`): they name the folder the
-  packages were installed in, which is why reinstalling them on 21 December broke the
-  pin, and the rerun never runs them. The receipt pins the installed files, not the
+  packages were installed in, and the rerun never runs them. A fresh install of the same
+  lockfile in another folder differed from the owner's in those six scripts only; the
+  2 December stage is gone, so whether they were the only change on 21 December cannot
+  be checked. The receipt pins the installed files, not the
   lockfile; it is now `29c31c1e…`, the same from two installs in different folders, and
   a stage made before it must be made again. The recorded example bundled with the lab
   (`development-example.json`, `lab-x6v`) is the confined rerun of 26 December
