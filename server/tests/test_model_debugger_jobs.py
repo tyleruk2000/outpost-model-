@@ -226,6 +226,91 @@ def test_forget_and_reset_revoke_completed_capabilities(actual_capture, make_job
         jobs.status(claim)
 
 
+def poll(check_stop, seconds):
+    """Call the job's stop check as the child exchange does while it waits."""
+    until = monotonic() + seconds
+    while monotonic() < until:
+        check_stop()
+        sleep(.01)
+
+
+def failed_with(jobs, start, code):
+    claim = ticket(start, jobs.start(start))
+    pause_until(lambda: jobs._job.phase in {"ready", "failed"})
+    result = jobs.status(claim)
+    assert result.phase == "failed" and result.error.code == code, result
+
+
+def test_a_slow_child_start_is_not_taken_from_the_capture_time(actual_capture, make_jobs):
+    """The child's start (Python and PyTorch importing) moves the job's deadline on by its length (lab-016)."""
+    start, capture = actual_capture
+
+    def producer(_request, check_stop, phase):
+        phase("running")
+        with check_stop.child_start() as child_ready:
+            poll(check_stop, .5)
+            child_ready()
+        poll(check_stop, .1)
+        phase("verifying")
+        return CompletedCapture(capture, lambda: None)
+
+    jobs = make_jobs(producer, deadline=.3)
+    claim = ticket(start, jobs.start(start))
+    pause_until(lambda: jobs._job.phase in {"ready", "failed"})
+    assert jobs.status(claim).phase == "ready"
+
+
+def test_the_capture_time_still_runs_once_the_child_is_ready(actual_capture, make_jobs):
+    start, capture = actual_capture
+
+    def producer(_request, check_stop, phase):
+        phase("running")
+        with check_stop.child_start() as child_ready:
+            poll(check_stop, .1)
+            child_ready()
+        poll(check_stop, 5)
+        return CompletedCapture(capture, lambda: None)
+
+    began = monotonic()
+    failed_with(make_jobs(producer, deadline=.3), start, "debugger_timeout")
+    assert monotonic() - began < 3
+
+
+def test_a_child_that_never_becomes_ready_gets_no_more_time(actual_capture, make_jobs):
+    """Leaving the start without the child ready (its own start-up limit ran out) ends the exemption."""
+    start, capture = actual_capture
+
+    def producer(_request, check_stop, phase):
+        phase("running")
+        with check_stop.child_start():
+            poll(check_stop, .5)
+        check_stop()
+        return CompletedCapture(capture, lambda: None)
+
+    failed_with(make_jobs(producer, deadline=.3), start, "debugger_timeout")
+
+
+def test_a_cancel_is_honoured_while_the_child_starts(actual_capture, make_jobs):
+    start, capture = actual_capture
+    starting = Event()
+
+    def producer(_request, check_stop, phase):
+        phase("running")
+        with check_stop.child_start():
+            starting.set()
+            poll(check_stop, 5)
+        return CompletedCapture(capture, lambda: None)
+
+    jobs = make_jobs(producer)
+    claim = ticket(start, jobs.start(start))
+    assert starting.wait(5)
+    began = monotonic()
+    jobs.cancel(claim)
+    # The worker leaves its five-second wait at the next check, not when it ends.
+    pause_until(lambda: not jobs.occupied)
+    assert monotonic() - began < 2
+
+
 def test_admission_refusal_is_immediate_and_a_later_job_can_start(actual_capture):
     start, _capture = actual_capture
     admissions = 0

@@ -63,7 +63,9 @@ def make_capture_jobs(data_dir) -> CaptureJobs:
 
                     check_stop()
                     phase("running")
-                    capture = capture_in_child(packet, archive, check_stop=check_stop)
+                    # The child's start is not taken from the capture's time (lab-016).
+                    with check_stop.child_start() as child_ready:
+                        capture = capture_in_child(packet, archive, check_stop=check_stop, on_ready=child_ready)
                     phase("verifying")
                     check_claim()
                     check_stop()

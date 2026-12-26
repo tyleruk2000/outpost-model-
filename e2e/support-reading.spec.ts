@@ -162,8 +162,17 @@ test("selects matching forecast bars, exact native estimate cells and an existin
     if (width === 390) {
       await expect(region).toHaveAttribute("tabindex", "0");
       await region.focus();
+      // Chromium scrolls for an arrow key smoothly, over several frames. ArrowLeft pressed
+      // while ArrowRight's scroll is still under way was lost under load (scrollLeft stayed
+      // at 40, 3 of 8 runs at a load average near 50), so wait for that scroll to end.
+      await region.evaluate(el => {
+        const box = el as HTMLElement & { scrollEnds?: number };
+        box.scrollEnds = 0;
+        box.addEventListener("scrollend", () => { box.scrollEnds! += 1; });
+      });
       await region.press("ArrowRight");
-      await expect.poll(async () => region.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+      await expect.poll(async () => region.evaluate(el => [(el as HTMLElement & { scrollEnds?: number }).scrollEnds! > 0, el.scrollLeft > 0]))
+        .toEqual([true, true]);
       await region.press("ArrowLeft");
       await expect.poll(async () => region.evaluate(el => el.scrollLeft)).toBe(0);
     }

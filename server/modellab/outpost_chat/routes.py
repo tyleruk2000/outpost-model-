@@ -120,7 +120,11 @@ def run(run_id: str, request: Request):
     service = _service(request)
     record = store.load_run(service.data_dir, run_id)
     active = service.active()
-    return {**record, "progress": active if active and active["id"] == run_id else None}
+    progress = active if active and active["id"] == run_id else None
+    if record.get("state") == "running" and progress and progress["state"] not in ("running", "stopping"):
+        # The comparison ended but its record could not be saved (lab-bl5): say how it ended.
+        record = {**record, "state": progress["state"], "error": progress.get("error")}
+    return {**record, "progress": progress}
 
 
 @router.post("/runs/{run_id}/stop")

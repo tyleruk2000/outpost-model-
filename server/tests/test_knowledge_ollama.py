@@ -365,6 +365,19 @@ def test_bad_streams_end_safely_after_delivering_real_partial_output(monkeypatch
     assert pieces == [{"content": "Partial α", "thinking": ""}]
 
 
+def test_a_lone_surrogate_escape_in_a_reply_is_read_as_a_replacement_character(monkeypatch):
+    # lab-bl5: "\ud800" is valid JSON but no character UTF-8 can hold. The owner's decision
+    # (26 December 2026): such a reply is kept and shown with U+FFFD, not refused.
+    lone = frame(content="Opens at XX", thinking="XX").replace(b"XX", b"\\ud800")
+    daemon = OllamaReply(chat=[lone, frame(done=True, eval_count=3)])
+    provider = make_provider(monkeypatch, daemon)
+    pieces = []
+    result = provider.generate(MODEL, DIGEST, MESSAGES, {}, on_piece=pieces.append)
+    assert result["output"] == "Opens at �" and result["thinking"] == "�"
+    assert pieces == [{"content": "Opens at �", "thinking": "�"}]
+    result["output"].encode("utf-8")
+
+
 def test_decoded_output_and_thinking_share_the_output_bound(monkeypatch):
     pieces = []
     daemon = OllamaReply(chat=[frame(content="x" * 120000, thinking="y" * 120000)] * 5 + [frame(done=True)])

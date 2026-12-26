@@ -47,24 +47,68 @@ MAX_ERROR_BYTES = 4096
 
 @dataclass(frozen=True)
 class Limits:
-    """The wait for the next bytes and the reply budget of one synchronous caller."""
+    """The waits and the reply budget of one synchronous caller.
+
+    ``read_seconds`` is the wait for the next bytes. ``overall_seconds`` is the most one
+    request may take in all, from sending it to its last byte, on the lab's monotonic
+    clock. It is checked when the reply's headers have arrived and after each piece of
+    the body, so a daemon that sends a body byte just inside each read wait is cut off at
+    the first piece after the limit: in all, at most ``overall_seconds + read_seconds``.
+    It is not checked while the request is written or the headers are read: httpx's
+    waits apply to each socket operation there, so a daemon that took the request or
+    sent its headers a byte at a time would outlast it. Ollama writes its headers at
+    once, and the request is at most 4 MiB, so that was left (measured on a socket by
+    the lab-zsv review: header bytes 0.3 s apart ran 25 s past a 1 s limit)."""
     read_seconds: float
     max_reply_bytes: int
+    overall_seconds: float
     too_large: Callable[[], LabError]
+    too_slow: Callable[[], LabError]
+
+
+def _too_slow(what: str, minutes: int, hint: str) -> Callable[[], LabError]:
+    return lambda: LabError("ollama_timeout", f"Ollama did not finish {what} within {minutes} minutes, the lab's limit.",
+                            hint, 504)
 
 
 # Outpost chat's replay sends a recorded request (up to 4 MiB, Outpost's passages
 # included) to a model that may first have to load, then streams the reply. It waits up
-# to two minutes for the next bytes and has no overall limit: the person's Stop ends a
-# comparison, checked as each piece arrives. Every byte of the reply is kept as evidence,
-# thinking included, up to 8 MiB.
-REPLAY = Limits(120, 8 * 1024 * 1024, lambda: LabError(
-    "outpost_chat_large", "Ollama's reply is larger than the lab keeps.", status=502))
+# to two minutes for the next bytes; the person's Stop ends a comparison, checked as each
+# piece arrives. Every byte of the reply is kept as evidence, thinking included, up to
+# 8 MiB. One request may take 15 minutes in all: up to two minutes for the model to load
+# and read the prompt (the first bytes' wait), then Outpost's reply cap of 1,024 tokens
+# at a little over one token a second, slower than a small model writes on a laptop's
+# processor alone. A reply still going then is ended, with its bytes kept. The cap is not
+# a setting the person can raise: the replay sends Outpost's recorded request unchanged,
+# and Outpost asks every chat and answer for at most 1,024 tokens (``CHAT_MAX_TOKENS``
+# and ``ANSWER_MAX_TOKENS`` in its server; the recorded fixtures here ask for 512).
+REPLAY = Limits(
+    read_seconds=120, max_reply_bytes=8 * 1024 * 1024, overall_seconds=15 * 60,
+    too_large=lambda: LabError("outpost_chat_large", "Ollama's reply is larger than the lab keeps.", status=502),
+    too_slow=_too_slow("this reply", 15, "Check that Ollama is still answering, or compare a smaller model. "
+                                         "The bytes that arrived are saved with this comparison."))
+# The warm-up sends the first case's settings with no messages, so Ollama only loads the
+# model and answers, once loaded, with one small JSON object (about 200 bytes): the
+# replay's two-minute wait for that answer, three minutes in all, and 64 KiB.
+WARM_UP = Limits(
+    read_seconds=REPLAY.read_seconds, max_reply_bytes=64 * 1024, overall_seconds=3 * 60,
+    too_large=lambda: LabError("outpost_chat_large", "Ollama's reply to the warm-up is larger than the lab keeps.", status=502),
+    too_slow=_too_slow("loading the model", 3, "Check that Ollama is still answering; the cases were sent without waiting longer."))
 # The agents lab sends each call with ``stream: false``, so no byte arrives until the
 # model has finished: the wait for the first byte covers the whole generation, three
-# minutes. The reply is one JSON object of at most 2 MiB, like the streamed budget above.
-AGENTS = Limits(180, 2 * 1024 * 1024, lambda: LabError(
-    "ollama_reply_large", "Ollama returned more data than the lab keeps.", "Try a smaller output limit.", 502))
+# minutes, the model's loading included (the lab's own reply cap is NUM_PREDICT, 512
+# tokens). The reply is one JSON object of at most 2 MiB, like the streamed budget
+# above; over the loopback it arrives in well under a second, so four minutes in all is
+# longer than any call the read wait lets through, and only a daemon that drips the
+# reply reaches it.
+AGENTS = Limits(
+    read_seconds=180, max_reply_bytes=2 * 1024 * 1024, overall_seconds=4 * 60,
+    too_large=lambda: LabError("ollama_reply_large", "Ollama returned more data than the lab keeps.",
+                               "Try a smaller output limit.", 502),
+    too_slow=_too_slow("this model call", 4, "Check that Ollama is still answering, or try a smaller model or context size."))
+
+# The synchronous clients' clock for the overall limit, read on each request (a test sets its own).
+monotonic = time.monotonic
 
 PATHS = {"/api/version": "GET", "/api/tags": "GET", "/api/show": "POST", "/api/chat": "POST"}
 CONTEXT_OVERFLOW = re.compile(r"request \([0-9]+ tokens\) exceeds the available context size \([0-9]+ tokens\), try increasing it")
@@ -91,6 +135,25 @@ def endpoint(address: str) -> str:
         raise invalid
     host = f"[{ip}]" if ip.version == 6 else str(ip)
     return f"{url.scheme}://{host}" + (f":{port}" if port is not None else "")
+
+
+_LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def whole_characters(value):
+    """A parsed reply with each lone surrogate escape read as U+FFFD, the replacement character.
+
+    JSON allows an escape for half of a UTF-16 pair ("\\ud800"); ``json.loads`` reads it into
+    a string that no UTF-8 text can hold, so saving or sending it again would raise. The
+    lab keeps such a reply and shows the replacement character where the half stood (the
+    owner's decision, 26 December 2026); the reply's bytes are kept as received."""
+    if isinstance(value, str):
+        return _LONE_SURROGATE.sub("�", value)
+    if isinstance(value, list):
+        return [whole_characters(item) for item in value]
+    if isinstance(value, dict):
+        return {whole_characters(key): whole_characters(item) for key, item in value.items()}
+    return value
 
 
 def reply_error() -> LabError:
@@ -247,7 +310,9 @@ async def _inspect_chat_rejection(response):
 
 
 def _chat_frame(raw):
-    data = _json_object(raw)
+    # A lone surrogate escape in the model's text reads as U+FFFD (lab-bl5), so the answer
+    # can be shown and saved rather than refused.
+    data = whole_characters(_json_object(raw))
     if "error" in data:
         _check_context_overflow(data["error"])
         raise reply_error()
@@ -338,10 +403,44 @@ def not_running(address: str) -> LabError:
 
 # ---- the synchronous half: exact bytes out, exact bytes back ----
 
+class _Deadline(httpx.BaseTransport):
+    """Ends any request on a synchronous client that runs past its overall limit."""
+
+    def __init__(self, inner: httpx.BaseTransport, limits: Limits):
+        self.inner, self.limits = inner, limits
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:
+        ends = monotonic() + self.limits.overall_seconds
+        response = self.inner.handle_request(request)
+        if monotonic() > ends:
+            response.close()
+            raise self.limits.too_slow()
+        return httpx.Response(response.status_code, headers=response.headers, extensions=response.extensions,
+                              stream=_TimedStream(response.stream, ends, self.limits.too_slow))
+
+    def close(self) -> None:
+        self.inner.close()
+
+
+class _TimedStream(httpx.SyncByteStream):
+    def __init__(self, stream, ends: float, too_slow: Callable[[], LabError]):
+        self.stream, self.ends, self.too_slow = stream, ends, too_slow
+
+    def __iter__(self):
+        for chunk in self.stream:
+            yield chunk  # Given before the check, so the bytes kept are every byte read.
+            if monotonic() > self.ends:
+                raise self.too_slow()
+
+    def close(self) -> None:
+        self.stream.close()
+
+
 def client(limits: Limits, transport=None) -> httpx.Client:
-    """A client for the configured address with the lab's guards and the caller's wait."""
-    return httpx.Client(base_url=configured_endpoint(), transport=transport, trust_env=False, follow_redirects=False,
-                        timeout=httpx.Timeout(limits.read_seconds, connect=CONNECT_SECONDS),
+    """A client for the configured address with the lab's guards and the caller's waits."""
+    inner = transport if transport is not None else httpx.HTTPTransport(trust_env=False)
+    return httpx.Client(base_url=configured_endpoint(), transport=_Deadline(inner, limits), trust_env=False,
+                        follow_redirects=False, timeout=httpx.Timeout(limits.read_seconds, connect=CONNECT_SECONDS),
                         headers={"Accept-Encoding": "identity"})
 
 

@@ -107,6 +107,7 @@
 
 .datasets-screen th .dataset-private { margin-inline-start: var(--space-2); }
 .datasets-screen .status--building::before { background: var(--status-info); }
+.datasets-screen .status--unavailable::before { background: var(--status-warn); }
 
 .dataset-views {
   column-gap: var(--space-5);

@@ -18,6 +18,7 @@ from pathlib import Path
 
 from modellab.catalogue import owner as catalogue_owner
 from modellab.errors import LabError
+from modellab.knowledge.ollama_transport import whole_characters
 from .capture import CaptureStore, FREE_RESERVE_BYTES, ID, MAX_MANIFEST_BYTES, read_metadata
 from . import model_assets
 from .runtime import DockerRuntime, RuntimeFailure, capture_pair_observed
@@ -599,8 +600,14 @@ class RecorderService:
             self._save_session(meta)
 
     def _outpost(self, op, cid, **fields):
-        value = self.runtime.outpost(self.handle, op, {"conversation_id": cid, **fields})
+        value = self._conversation(op, {"conversation_id": cid, **fields})
         return _detail(value, cid, fields.get("use_library"))[1]
+
+    def _conversation(self, op, payload):
+        """Outpost's saved conversation, with each lone surrogate escape in it (half of a
+        UTF-16 pair, which no UTF-8 text can hold) read as U+FFFD, so the observed reply
+        can be saved and shown (lab-bl5). The captured model exchange keeps its bytes."""
+        return whole_characters(self.runtime.outpost(self.handle, op, payload))
 
     def _turn(self, op, text, use_library, conversation_id=None):
         sid, tid = op["session_id"], op["turn_id"]
@@ -619,7 +626,7 @@ class RecorderService:
                 self._outpost("read", conversation_id)
                 rows = self._outpost("set_library", conversation_id, use_library=use_library)
             else:
-                detail = self.runtime.outpost(self.handle, "create", {"use_library": use_library})
+                detail = self._conversation("create", {"use_library": use_library})
                 conversation_id, rows = _detail(detail, use_library=use_library)
                 binding["conversation_id"] = conversation_id
                 self._save_session(meta)

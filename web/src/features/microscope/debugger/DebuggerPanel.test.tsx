@@ -1,7 +1,7 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeFetch, type Routes } from "../../../test/fakes";
 import { MicroscopeSelectionContext, type MicroscopeSelectionPair } from "../selection";
 import { DebuggerPanel } from "./DebuggerPanel";
@@ -99,6 +99,24 @@ describe("the captured training debugger", () => {
     expect(reads).toBe(3);
     expect(screen.getByText(/The target is ID/)).toHaveTextContent("The target is ID 1, the token “␣”.");
   });
+
+  it("keeps waiting while the server may still be within its limits: 45 seconds of work plus the child's start", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let reads = 0;
+      // About 70 seconds of "running" at one read every 350 ms: past the old 150-read budget.
+      setup({ [`POST ${base}/status`]: () => ++reads < 200 ? { body: { token, phase: "running" } } : { body: response } });
+      fireEvent.click(await screen.findByRole("button", { name: "Capture next update" }));
+      const settled = () => screen.queryByRole("heading", { name: "Prepare the batch" })
+        ?? screen.queryByText("The training capture took too long.");
+      for (let step = 0; step < 1_000 && !settled(); step++) await act(() => vi.advanceTimersByTimeAsync(350));
+      expect(screen.queryByText("The training capture took too long.")).toBeNull();
+      expect(stage("Prepare the batch")).toBeVisible();
+      expect(reads).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 30_000);
 
   it("starts on explicit action and presents nine offline frames with an unchanged checksum", async () => {
     const user = userEvent.setup();

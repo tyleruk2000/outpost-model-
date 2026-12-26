@@ -1,6 +1,7 @@
 import { expect, type APIRequestContext, type Page, test } from "@playwright/test";
 import type { TokeniserInfo } from "../web/src/api/types";
 import { forgetMachinesAt, startMachineLab } from "./fleet-processes.mjs";
+import { ADD_ANSWER_MS, CHECK_ANSWER_MS } from "./helpers/fleet";
 import { noPageOverflow } from "./helpers/layout";
 import { createDataset, startRun } from "./helpers/records";
 
@@ -120,7 +121,7 @@ test("a run is sent to a real second lab, followed to finished, stopped, forgott
     await page.getByRole("textbox", { name: "Address", exact: true }).fill(machine.address);
     await page.getByLabel("Fleet key", { exact: true }).fill(machine.keyFile().trim());
     await page.getByLabel("Fleet key", { exact: true }).press("Enter");
-    await expect(page.getByRole("article", { name: "Second lab" }).getByText("Reachable", { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("article", { name: "Second lab" }).getByText("Reachable", { exact: true })).toBeVisible({ timeout: ADD_ANSWER_MS });
     const keyedAtAdd = keyed.length;
 
     // A run past a machine's limits is refused in the preview, in plain words, at 390 px.
@@ -213,7 +214,7 @@ test("a run is sent to a real second lab, followed to finished, stopped, forgott
     // Remove the machine: the copy stays, and says the machine was removed.
     await page.goto("/machines");
     // Remove is offered once the screen's opening check has answered (its answer rewrites the record).
-    await expect(page.getByRole("button", { name: "Remove Second lab" })).not.toHaveAttribute("aria-disabled", "true", { timeout: 20_000 });
+    await expect(page.getByRole("button", { name: "Remove Second lab" })).not.toHaveAttribute("aria-disabled", "true", { timeout: CHECK_ANSWER_MS });
     await press(page, "Remove Second lab");
     await expect(page.getByRole("region", { name: "Remove this machine?" })).toContainText("copies of runs sent to Second lab stay here");
     await press(page, "Remove the machine");

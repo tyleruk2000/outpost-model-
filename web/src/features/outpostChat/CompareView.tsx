@@ -335,7 +335,8 @@ function Cell({ run, result, helpIds }: { run: Run; result: Result; helpIds: str
   const loading = includedLoading(loadNs, result.total_ms);
   return <div className="oc-cell">
     <Verdict result={result} run={run} />
-    {result.state !== "complete" && <p role="alert">{result.state === "partial" ? "The reply ended without Ollama’s final message." : result.error?.message ?? result.state}</p>}
+    {result.state !== "complete" && <p role="alert">{result.state === "partial" ? "The reply ended without Ollama’s final message."
+      : result.error ? [result.error.message, result.error.hint].filter(Boolean).join(" ") : result.state}</p>}
     {reply && <pre className="oc-reply" tabIndex={0} aria-label={`Reply of ${result.model} to ${result.case_id}`}>{reply.content || "(no reply text)"}</pre>}
     {reply?.thinking && <details><summary>Thinking text ({formatCount(reply.thinking.length)} characters)</summary>
       <pre className="oc-reply">{reply.thinking}</pre></details>}
@@ -493,7 +494,7 @@ function Results({ run, set, focus, onDeleted }: { run: Run; set: CaseSet; focus
           <tbody>{run.models.map((m, i) => <tr key={m.name}><th scope="row">{m.name} <span className="oc-small">{m.parameter_size} · {m.quantization}</span></th>
             <td>{bytes(m.size)}</td><td>{m.memory ? `${bytes(m.memory.size)} (context ${count(m.memory.context_length)})` : "Not reported"}</td>
             <td><code>{shortId(m.digest, "digest")}</code></td>
-            {run.warm_up && <td>{m.warm_up_result ? <>{m.warm_up_result.error ? m.warm_up_result.error.message : `HTTP ${m.warm_up_result.http_status ?? "unknown"}`},
+            {run.warm_up && <td>{m.warm_up_result ? <>{m.warm_up_result.error ? [m.warm_up_result.error.message, m.warm_up_result.error.hint].filter(Boolean).join(" ") : `HTTP ${m.warm_up_result.http_status ?? "unknown"}`},
               {" "}{ms(m.warm_up_result.total_ms)}{m.warm_up_result.load_duration_ms != null ? `, of which loading ${ms(m.warm_up_result.load_duration_ms)}` : " (Ollama reported no loading time for it)"}<br />
               <a data-action="outpostChat.results.warm_up_request" aria-describedby={`oc-evidence-${run.id}-warm`} href={`${root}/runs/${encodeURIComponent(run.id)}/warm-up/${i + 1}/request`}
                 target="_blank" rel="noreferrer" aria-label={`exact loading request ${m.name}`}>exact loading request</a></> : "Not sent"}</td>}</tr>)}</tbody>

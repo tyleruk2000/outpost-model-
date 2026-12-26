@@ -5,6 +5,8 @@ import struct
 from modellab.errors import LabError
 
 LENGTHS = struct.Struct("!II")
+# What the capture child writes once it has started, before it reads its input.
+READY = b"R"
 ERRORS = {
     "checkpoint_unreadable": ("The saved CPU checkpoint is unreadable.", 409),
     "checkpoint_too_large": ("The saved checkpoint exceeds the capture limit.", 413),
