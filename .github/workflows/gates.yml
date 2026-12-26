@@ -39,9 +39,12 @@ jobs:
       - name: Install the server's environment
         working-directory: server
         run: uv sync --frozen
+      # Three workers, measured on this four-CPU runner on 26 December 2026 (lab-wxd),
+      # two runs each of the whole suite: 2 workers 999 and 1,336 s, 3 workers 782 and
+      # 796 s, 4 workers 939 and 1,017 s. Without `-n` the suite would pick 2 here.
       - name: Run the server suite
         working-directory: server
-        run: uv run pytest
+        run: uv run pytest -n 3
 
   web:
     name: Web (Vitest, typecheck, build)
