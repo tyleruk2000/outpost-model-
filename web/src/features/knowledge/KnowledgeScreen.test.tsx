@@ -22,7 +22,7 @@ const ollama = { kind: "ollama", model: "qwen:test", digest };
 // waits. Loading it once here keeps each test's waits for what the screen itself does (as in
 // MicroscopeScreen.test.tsx).
 beforeAll(async () => {
-  await import("../guides/guideGlossary");
+  await import("../../content/guideGlossary");
 });
 
 function Address() {

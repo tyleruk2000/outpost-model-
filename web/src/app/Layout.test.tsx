@@ -208,7 +208,7 @@ describe("Layout", () => {
     expect(link).toHaveAttribute("href", "/guides/glossary#device-device");
     // Changed on purpose: the badge names the fastest device and says that small runs use the CPU.
     expect(link).toHaveAccessibleName("Fastest device mps: the fastest processor PyTorch found on this computer, a Mac's graphics processor. A run set to Auto uses it for a model of 1,000,000 parameters or more and the CPU for a smaller one; each run says which it used. Opens the glossary entry.");
-    const { glossaryAnchor } = await import("../features/guides/guideGlossary");
+    const { glossaryAnchor } = await import("../content/guideGlossary");
     expect(glossaryAnchor("Device")).toBe("device-device");
     expect(screen.getByText("Computer")).toBeVisible();
     expect(screen.getByText("Numbered: the six steps of making and using a model, in order.")).toBeVisible();

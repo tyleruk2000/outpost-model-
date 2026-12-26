@@ -12,7 +12,7 @@ export function GlossaryTerm({ term, children }: { term: string; children?: Reac
   const [anchor, setAnchor] = useState<string>();
   useEffect(() => {
     let current = true;
-    import("../features/guides/guideGlossary")
+    import("../content/guideGlossary")
       .then(glossary => { if (current) setAnchor(glossary.glossaryAnchor(term)); })
       .catch(() => undefined);
     return () => { current = false; };

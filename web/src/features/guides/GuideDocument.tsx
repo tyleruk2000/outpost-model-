@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Link, useLocation } from "react-router";
 import type { GuideEntry } from "./catalogue";
 import { GuideMarkdown } from "./GuideMarkdown";
-import { guideHeadings } from "./guideHeadings";
+import { guideHeadings } from "../../content/guideHeadings";
 import { guideHref } from "../../content/guideSlugs";
 import { decode } from "./links";
 

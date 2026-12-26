@@ -18,7 +18,7 @@ import { ExploreScreen } from "../explore/ExploreScreen";
 // busy two-core runner, charged to whichever test the worker was running when it settled.
 // Loading it once here keeps every test's wait for what the screen itself does.
 beforeAll(async () => {
-  await import("../guides/guideGlossary");
+  await import("../../content/guideGlossary");
 });
 
 const NEW = "aaaaaaaaaaaa";

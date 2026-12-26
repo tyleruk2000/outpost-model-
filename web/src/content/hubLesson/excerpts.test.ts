@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import clipsegVerbatim from "../../../../examples/hub_models/pinned/clipseg_forward_example_v4.57.6.txt?raw";
 import sam3Verbatim from "../../../../examples/hub_models/pinned/sam3_text_prompt_example_v5.0.0.txt?raw";
 import status from "../../features/hubLesson/fixtures/status.json";
-import { glossaryAnchor } from "../../features/guides/guideGlossary";
+import { glossaryAnchor } from "../guideGlossary";
 import { CLIPSEG_EXAMPLE, LAB_CHANGES } from "./clipsegExample";
 import { displayLines, type ExplainedLine, type PinnedExample } from "./displayLines";
 import { SAM3_EXAMPLE } from "./sam3Example";

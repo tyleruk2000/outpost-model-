@@ -82,7 +82,7 @@ function delayed() {
 // started, to whichever test the worker was running when it settled. Loading both once here
 // keeps every test's wait for what the screen itself does.
 beforeAll(async () => {
-  await Promise.all([import("./MicroscopeScreen"), import("../guides/guideGlossary")]);
+  await Promise.all([import("./MicroscopeScreen"), import("../../content/guideGlossary")]);
 });
 
 beforeEach(() => fakeEventSource());

@@ -122,7 +122,7 @@ it("links an entry's named terms in its visible line without changing the line's
 
 it("finds every linked term in its entry's visible line and in the glossary", async () => {
   const { controls: all } = await import("../content/controls");
-  const { glossaryAnchor } = await import("../features/guides/guideGlossary");
+  const { glossaryAnchor } = await import("../content/guideGlossary");
   const problems = Object.entries(all).flatMap(([id, entry]) => (entry.linkTerms ?? []).flatMap(term => {
     const line = (entry.kind === "action" ? entry.does : entry.short).toLowerCase();
     return [...(line.includes(term.toLowerCase()) ? [] : [`${id}: "${term}" is not in its line`]),

@@ -32,7 +32,7 @@ it("says the tokeniser is loading, not unavailable, while its query is in flight
 });
 
 it("turns the latest validation loss back into a probability and a perplexity that can be checked by hand", async () => {
-  const { glossaryAnchor } = await import("../guides/guideGlossary");
+  const { glossaryAnchor } = await import("../../content/guideGlossary");
   const { guideHref } = await import("../../content/guideSlugs");
   const later = { ...evaluation, step: 120, val_loss: 1.67697 } as RunEvalRow;
   render(<MemoryRouter><LossComparison steps={[step]} evals={[evaluation, later]} vocabSize={30} /></MemoryRouter>);
