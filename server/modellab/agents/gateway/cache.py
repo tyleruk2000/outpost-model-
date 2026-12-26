@@ -14,7 +14,10 @@ names, which the next start removes.
 Bounds: at most ``MAX_ENTRIES`` entries; a reply over ``MAX_REPLY_BYTES`` is not kept;
 when full, the least recently used entry goes (an expired one first). An entry whose
 time to live has passed (``now >= expires``) is removed when next looked up, and by
-``empty``. A hit moves its entry to the most recently used end.
+``empty``. An entry is also expired when the wall clock reads earlier than its
+``created`` (a clock set back, or one that was ahead when the entry was made), so no
+clock change stretches an entry past its time to live. A hit moves its entry to the most
+recently used end.
 
 Damage. An index that cannot be read (not JSON, the wrong shape, over its byte bound, a
 link) makes the cache read as empty and keep nothing (``damage`` says what), and its files
@@ -42,6 +45,10 @@ MAX_INDEX_BYTES = 1024 * 1024
 INDEX = "index.json"
 KEY = re.compile(r"[0-9a-f]{64}\Z")
 FIELDS = {"key", "model", "digest", "request_sha256", "reply_sha256", "size", "created", "expires", "hits", "last_hit"}
+
+
+def _expired(entry: dict, now: float) -> bool:
+    return now >= entry["expires"] or now < entry["created"]
 
 
 def _valid(entry) -> bool:
@@ -129,7 +136,7 @@ class Cache:
             if entry is None:
                 return None
             now = self.wall()
-            if now >= entry["expires"]:
+            if _expired(entry, now):
                 self._drop(key)
                 self._save_index()
                 return None
@@ -160,7 +167,7 @@ class Cache:
                 return False
             now = self.wall()
             self._entries.pop(key, None)
-            for old in [k for k, e in self._entries.items() if now >= e["expires"]]:
+            for old in [k for k, e in self._entries.items() if _expired(e, now)]:
                 self._drop(old)
             while len(self._entries) >= MAX_ENTRIES:
                 self._drop(next(iter(self._entries)))
@@ -177,7 +184,7 @@ class Cache:
         """The entries, most recently used first, each with ``expired`` as of now."""
         with self._lock:
             now = self.wall()
-            return [dict(e, expired=now >= e["expires"]) for e in reversed(self._entries.values())]
+            return [dict(e, expired=_expired(e, now)) for e in reversed(self._entries.values())]
 
     def remove(self, key: str) -> bool:
         with self._lock:

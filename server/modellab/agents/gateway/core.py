@@ -75,21 +75,25 @@ def _model(value, what: str) -> dict:
     return {"name": value["name"], "digest": value["digest"]}
 
 
+def _whole(value, choices) -> bool:
+    """A whole number (never a boolean or a float such as 3.0) among ``choices``."""
+    return type(value) is int and value in choices
+
+
 def validate_settings(value) -> dict:
     """The settings as the gateway keeps them, or 422 naming what is wrong."""
-    if not isinstance(value, dict) or set(value) != set(DEFAULTS) or value["v"] != 1:
+    if not isinstance(value, dict) or set(value) != set(DEFAULTS) or not _whole(value["v"], (1,)):
         raise _settings_error("they must give v, cache, limit, route and limits")
     cache, limit, limits, route = value["cache"], value["limit"], value["limits"], value["route"]
     if not isinstance(cache, dict) or set(cache) != {"on", "ttl_seconds"} or not isinstance(cache["on"], bool) \
-            or cache["ttl_seconds"] not in TTL_CHOICES or isinstance(cache["ttl_seconds"], bool):
+            or not _whole(cache["ttl_seconds"], TTL_CHOICES):
         raise _settings_error("the cache must be on or off with a time to live of 1, 10 or 60 minutes or 1 day")
     if not isinstance(limit, dict) or set(limit) != {"capacity", "refill_seconds"} \
-            or isinstance(limit["capacity"], bool) or limit["capacity"] not in CAPACITY \
-            or isinstance(limit["refill_seconds"], bool) or limit["refill_seconds"] not in REFILL_CHOICES:
+            or not _whole(limit["capacity"], CAPACITY) or not _whole(limit["refill_seconds"], REFILL_CHOICES):
         raise _settings_error("the bucket holds 1 to 10 permits and gains one every 1, 2, 5, 10, 30 or 60 seconds")
     if not isinstance(limits, dict) or set(limits) != {"attempt_seconds", "overall_seconds"} \
-            or isinstance(limits["attempt_seconds"], bool) or limits["attempt_seconds"] not in ATTEMPT_CHOICES \
-            or isinstance(limits["overall_seconds"], bool) or limits["overall_seconds"] not in OVERALL_CHOICES \
+            or not _whole(limits["attempt_seconds"], ATTEMPT_CHOICES) \
+            or not _whole(limits["overall_seconds"], OVERALL_CHOICES) \
             or limits["overall_seconds"] < limits["attempt_seconds"]:
         raise _settings_error("the attempt limit is 2, 5, 10, 20 or 60 seconds and the overall limit 5, 10, 30, 45, "
                               "90 or 180 seconds, never less than the attempt limit")

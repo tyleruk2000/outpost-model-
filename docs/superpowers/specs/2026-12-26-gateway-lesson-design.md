@@ -371,7 +371,7 @@ code only, never its text), `retry_after`, and per attempt `wall_ms`, `request_s
 only the caller's name, the models and digests, the key, counts, times, statuses and the
 bytes' SHA-256 and sizes, at most 16 KiB. Ids count on per day of `at` (UTC) from the log as
 read at start. A line that cannot be read (a crash mid-append) is skipped and counted,
-and the next append starts on a new line.
+and the next append starts on a new line. Requests in flight at once append as they finish, so pages go by the ids, not the file's order. A log or bodies folder that is not a plain file or folder is named as damage and read as empty, rather than stopping the gateway from starting.
 
 ## The cache's storage
 
@@ -387,7 +387,7 @@ digest does not delete entries; they simply stop matching, and the cache view ma
 **As built in phase 1** (`gateway/cache.py`): the index also holds each reply's SHA-256;
 `created`, `expires` and `last_hit` are seconds since 1970 on the wall clock (entries
 outlast a restart, which a monotonic clock does not); an entry expires when
-`now >= expires`. The reply file is written before the index, both whole through
+`now >= expires`, or when the clock reads earlier than `created` (a clock set back, so no clock change stretches an entry past its time to live). The reply file is written before the index, both whole through
 `safefs`; at start, reply files no index names and temporary files are removed. A reply
 file that is missing or whose size or SHA-256 differs from the index is a miss and its
 entry is dropped. A damaged index makes the cache read as empty and keep nothing (the

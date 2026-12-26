@@ -295,6 +295,16 @@ def test_a_kept_reply_is_returned_exactly_until_its_time_to_live_ends(data):
     assert cache.entries() == [] and not (data / "agents/gateway/cache" / f"{k(1)}.json").exists()
 
 
+def test_an_entry_is_expired_when_the_wall_clock_reads_before_it_was_made(data):
+    # A clock set back (or one that was ahead when the entry was made) must not stretch an
+    # entry's life past its time to live.
+    wall = Clock(1_000_000.0)
+    cache = Cache(data, wall)
+    assert cache.put(k(1), META, b"reply", 600)
+    wall.now -= 30 * 86400
+    assert cache.get(k(1)) is None and cache.entries() == []
+
+
 def test_a_reply_at_the_size_bound_is_kept_and_one_byte_more_is_not(data):
     cache = Cache(data, Clock())
     assert cache.put(k(1), META, b"x" * cache_module.MAX_REPLY_BYTES, 600)
@@ -744,6 +754,16 @@ def test_settings_start_at_the_designs_values_and_are_validated(data):
     assert Gateway(data, upstream=Scripted()).settings["limit"]["capacity"] == 10
 
 
+def test_settings_numbers_must_be_whole_numbers_and_v_the_number_1(data):
+    gw = Gateway(data, upstream=Scripted())
+    for bad in (settings(limit={"capacity": 3.0}), settings(limit={"refill_seconds": 10.0}),
+                settings(cache={"ttl_seconds": 600.0}), settings(limits={"attempt_seconds": 20.0}),
+                settings(limits={"overall_seconds": 45.0}), {**settings(), "v": True}, {**settings(), "v": 1.0}):
+        with pytest.raises(LabError) as caught:
+            gw.save_settings(bad)
+        assert caught.value.code == "gateway_settings"
+
+
 def test_damaged_settings_use_the_starting_values_and_say_so(data):
     folder = data / "agents/gateway"
     folder.mkdir(parents=True)
@@ -858,6 +878,29 @@ def test_pages_newest_first_with_filters(data):
     assert [x["id"][-1] for x in log.page(before="g-20261226-0005", limit=2)] == ["4", "3"]
     assert [x["id"][-1] for x in log.page(caller="d")] == ["6", "4", "2"]
     assert log.one("g-20261226-0003")["id"] == "g-20261226-0003" and log.one("g-20261226-0099") is None
+
+
+def test_pages_follow_the_ids_when_lines_were_appended_out_of_order(data):
+    # Two requests in flight at once take their ids as they arrive and append as they
+    # finish, so the file's order need not be the ids' order; paging by ``before`` must
+    # still show every line once.
+    log = Log(data)
+    for n in (2, 1, 4, 3, 5):
+        log.append(line_for(n))
+    first = log.page(limit=2)
+    second = log.page(before=first[-1]["id"], limit=2)
+    third = log.page(before=second[-1]["id"], limit=2)
+    assert [x["id"][-1] for x in first + second + third] == ["5", "4", "3", "2", "1"]
+
+
+def test_a_log_or_bodies_folder_that_is_not_plain_is_damage_not_a_crash(data):
+    folder = data / "agents/gateway"
+    (folder / "log.jsonl").mkdir(parents=True)
+    (folder / "bodies").write_text("not a folder")
+    log = Log(data)
+    assert log.damage and log.lines() == []
+    gw = Gateway(data, upstream=Scripted())
+    assert gw.log.damage
 
 
 def test_the_gateway_needs_no_locked_file():

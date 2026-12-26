@@ -13,7 +13,12 @@ The exact bytes of each attempt are kept in ``bodies/<id>-<n>-request.json`` and
 are removed, and their lines keep the SHA-256 and sizes only.
 
 Ids are ``g-<yyyymmdd>-<nnnn>``, counted per day of the line's ``at`` (UTC), carried on
-from the log as read at start.
+from the log as read at start. Requests in flight at once append as they finish, so the
+file's order need not be the ids' order: ``page`` goes by the ids.
+
+A log or bodies folder that is not a plain file or folder (a link, a folder where the log
+should be) is recorded in ``damage`` and read as empty, rather than stopping the gateway
+from starting; an append then fails until it is removed.
 """
 
 import json
@@ -43,6 +48,7 @@ class Log:
         self._lock = threading.Lock()
         self._lines: list[bytes] = []
         self.damaged = 0
+        self.damage: str | None = None
         self._clean_end = True
         self._counters: dict[str, int] = {}
         self._read()
@@ -56,6 +62,9 @@ class Log:
             with self._folder() as folder, folder.open(LOG, "rb") as stream:
                 raw = stream.read(MAX_LOG_BYTES + 1)
         except FileNotFoundError:
+            return
+        except OSError:  # UnsafeFile included: a link, or a folder where the log should be
+            self.damage = "The gateway's request log is not a plain file."
             return
         self._clean_end = raw.endswith(b"\n") or not raw
         self._lines, self.damaged = [], 0
@@ -126,6 +135,10 @@ class Log:
                         folder.unlink(name)
         except FileNotFoundError:
             pass
+        except OSError:
+            if not at_start:
+                raise
+            self.damage = "The gateway's folder of kept bodies is not a plain folder."
 
     def body(self, request_id: str, n: int, side: str) -> bytes | None:
         """One kept attempt's bytes, or None when they are no longer kept."""
@@ -146,7 +159,7 @@ class Log:
              outcome: str | None = None) -> list[dict]:
         """Newest first, at most ``limit``, older than ``before`` when given."""
         found = []
-        for line in reversed(self.lines()):
+        for line in sorted(self.lines(), key=lambda item: _order(item["id"]), reverse=True):
             if before is not None and _order(line["id"]) >= _order(before):
                 continue
             if (caller is None or line.get("caller") == caller) and (outcome is None or line.get("outcome") == outcome):

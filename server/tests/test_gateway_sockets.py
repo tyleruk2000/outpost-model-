@@ -121,10 +121,13 @@ def test_an_answer_inside_the_limit_is_ok(daemon):
     assert attempt.ended == "ok" and attempt.response == REPLY and attempt.reply["eval_count"] == 1
 
 
-def test_an_answer_just_past_the_limit_is_timed_out_at_the_limit(daemon):
-    daemon(delay=LIMIT + 0.6)
+def test_an_answer_past_the_limit_is_timed_out_at_the_limit(daemon):
+    # The answer comes after the limit plus SLACK, so ending inside LIMIT + SLACK proves the
+    # limit ended the attempt, with the same allowance for a loaded machine as the tests below
+    # (the 0.5 s this test allowed before is less than SLACK gives the others).
+    daemon(delay=LIMIT + SLACK + 0.5)
     attempt, elapsed = timed()
-    assert attempt.ended == "timed_out" and LIMIT - 0.05 <= elapsed <= LIMIT + 0.5, elapsed
+    assert attempt.ended == "timed_out" and LIMIT - 0.05 <= elapsed <= LIMIT + SLACK, elapsed
 
 
 @pytest.mark.parametrize("mode", ["silent", "drip_body", "drip_headers"])
