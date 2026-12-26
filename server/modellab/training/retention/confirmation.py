@@ -2,8 +2,6 @@
 
 The confirmed data is internal. This module has no HTTP route or mutation caller.
 """
-import hashlib
-import json
 import re
 import secrets
 import threading
@@ -14,6 +12,7 @@ from time import monotonic
 from weakref import WeakKeyDictionary
 
 from modellab import storage
+from modellab.canonical import digest_ascii
 from modellab.catalogue import owner as catalogue_owner
 from modellab.errors import LabError
 from modellab.training.retention import continuation as retention_continuation, preview as retention_preview
@@ -108,7 +107,7 @@ def _evidence(observed, policy, proof_revision=None):
         "browser": observed.browser_generation,
         "inventory": _inventory_evidence(observed),
     }
-    return hashlib.sha256(json.dumps(facts, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    return digest_ascii(facts, allow_nan=True)
 
 
 def _keeper(proof):

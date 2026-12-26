@@ -1,6 +1,5 @@
 """Prove that a full native CPU save can support exact continued training."""
 import hashlib
-import json
 import os
 import threading
 from collections.abc import Callable
@@ -12,6 +11,7 @@ from weakref import WeakKeyDictionary, WeakSet
 from pydantic import BaseModel, ConfigDict, Field
 
 from modellab import child_exchange, storage
+from modellab.canonical import digest_ascii
 from modellab.catalogue import owner as catalogue_owner, runtime as catalogue_runtime
 from modellab.errors import LabError
 from modellab.inspect import checkpoint
@@ -119,7 +119,7 @@ def unavailable():
 
 def config_digest(config):
     """Hash the stored native configuration without implicit numeric conversions."""
-    return hashlib.sha256(json.dumps(config, sort_keys=True, allow_nan=False, separators=(",", ":")).encode()).hexdigest()
+    return digest_ascii(config)
 
 
 def require_shape(architecture, batch_size, parameters, *, scheduled=True):
