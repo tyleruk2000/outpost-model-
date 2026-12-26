@@ -4,9 +4,10 @@
  * uses a feature; and one feature uses another only through that feature's `index.ts`.
  *
  * Read from the source text by `test/importGraph.ts`. The cases below were left on
- * purpose, each with its reason (lab-hhq.15). The list may only shrink: a new case
- * fails the first test, and a listed case that no longer occurs fails the second, so
- * take it off the list.
+ * purpose, each with its reason (lab-hhq.15). A new case fails the first test, and a
+ * listed case that no longer occurs fails the second, so take it off the list. A case
+ * names the importing area and the imported file: another file in the same area that
+ * imports the same file is covered by it and is not caught.
  */
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
