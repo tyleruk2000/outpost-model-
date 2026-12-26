@@ -228,7 +228,16 @@ is described in [the data pipeline](data-pipeline.md).
 
 Files are written to a temporary name and renamed into place, and a dataset is built in
 a hidden staging folder and renamed, so a reader never sees half a file and a
-half-made item is never listed.
+half-made item is never listed. A record written whole goes through `downloads/safefs.py`:
+`Folder.write` in a folder already open, or `write_atomic` and `write_json_atomic` by
+path. Both write `.<name>.tmp` without following a link. `write_atomic` and
+`write_json_atomic` by default, and `Folder.write` when asked (`durable=True`), fsync the
+file and its folder before saying it is saved, so a run's `status.json` and `config.json`,
+a tokeniser's files, a local shard manifest and a dataset's `info.json` survive a power
+cut alike once their folder exists. (A newly made run or tokeniser folder is not itself
+fsynced into its parent, so a power cut just after one is made can still lose it whole.) A run rewrites `status.json` at every reported step; the fsync added about
+0.1 ms to each (median, on the owner's Mac on 25 December 2026, with the machine busy),
+where a one-layer model of width 16 on the CPU took about 13 ms a step.
 
 Each N-gram fit writes one versioned JSON artefact under `ngram/`. Its header records the model ID, original dataset identity and privacy, tokeniser bytes, input fingerprints, smoothing amount and fit measurements. Ordered sparse rows hold histories, their totals and positive next-token counts. Publication validates a temporary file before renaming it. An export downloads those same checked bytes. Inspection and generation can reopen that file independently. Held-back evaluation verifies the original catalogue, sources and encoded splits and, for a comparison, one saved causal GPT step. Evaluation results belong to the current job. [Count model guide](concepts/ngram-baseline.md)
 
@@ -764,6 +773,15 @@ it starts nothing and does not import the app.
 - **Files as records.** Text, JSON and saved weights can be inspected and
   backed up as files. Include the local catalogue with external placements
   when taking a backup. Use Storage and Settings to remove lab-managed data.
+- **One canonical JSON form for digests.** A digest one module writes and another checks
+  matches only if both encode the value alike, so `modellab/canonical.py` holds the form:
+  `canonical_bytes` and `digest` (keys sorted, no spaces, UTF-8) for anything new, and
+  `canonical_ascii` and `digest_ascii`, the same with every character past ASCII escaped,
+  for the records first hashed that way (a tokeniser's fitting input, a native tuning
+  receipt, the N-gram artefact and the fleet's remote-run copies), whose stored digests
+  must not change. `file_sha256` hashes a file. Code under a source lock keeps its own
+  copy until it is accepted again; a few older records hash JSON with the default spacing
+  (a dataset's fingerprint, retention records) and keep it for the same reason.
 - **One run at a time, and a queue.** Training uses all of a laptop's CPU or GPU; two
   runs would each go at half speed and make timings meaningless. A run started (or
   carried on) while another trains waits as `queued`, and the next queued run starts

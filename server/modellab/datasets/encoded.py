@@ -712,9 +712,8 @@ def _write_manifest(folder: Path, manifest: dict, *, external: bool = False) -> 
         with Folder.registered(folder) as local:
             local.write(sh.MANIFEST, json.dumps(manifest, indent=2).encode(), durable=True, strict=True)
     else:
-        temporary = folder / f".{sh.MANIFEST}.tmp"
-        temporary.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-        os.replace(temporary, folder / sh.MANIFEST)
+        from modellab.downloads.safefs import write_json_atomic
+        write_json_atomic(folder / sh.MANIFEST, manifest)
 
 
 def _make(job: _Job, tokeniser, tokeniser_type: str, source: dict) -> None:

@@ -41,6 +41,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 
+from modellab.canonical import file_sha256 as _sha256
 from modellab.config import REPO_ROOT
 from modellab.errors import LabError
 from . import chat_export
@@ -111,11 +112,6 @@ def _base_prefix():
     except OSError:
         pass
     return None
-
-
-def _sha256(path):
-    with open(path, 'rb') as stream:
-        return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
 def _unavailable(code, message, hint=''):

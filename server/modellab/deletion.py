@@ -42,7 +42,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import json
 import os
 import re
 import secrets
@@ -59,6 +58,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from modellab.canonical import canonical_bytes as _canonical
 from modellab.downloads.safefs import Folder, UnsafeFile
 from modellab.errors import LabError
 
@@ -74,10 +74,6 @@ STAGED = re.compile(r"\.deleting-confirmed-[0-9a-f]{32}")
 
 
 # ---------------------------------------------------------------- the token
-
-
-def _canonical(value: Any) -> bytes:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
 def _mac(scope: str, issued: int, listing: Any) -> str:

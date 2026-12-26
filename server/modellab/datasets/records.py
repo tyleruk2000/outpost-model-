@@ -37,6 +37,8 @@ import re
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
+from modellab.canonical import file_sha256
+
 FORMAT_VERSION = 2  # the manifest's format: 1 is a dataset kept as train.txt and val.txt
 DATA_FOLDER = "data"
 # How a split is named in a file name (as on the Hub) and in the lab's API.
@@ -173,12 +175,6 @@ def stream_passages(pieces: Iterable[str], start: int = 0) -> Iterator[tuple[int
             carry, carry_at = carry[cut:], carry_at + cut
     for position, text in passages(carry):
         yield carry_at + position, text
-
-
-def file_sha256(path: Path) -> str:
-    """The SHA-256 of a file's bytes, read through a reusable buffer."""
-    with open(path, "rb") as file:
-        return hashlib.file_digest(file, "sha256").hexdigest()
 
 
 def fingerprint(text_hashes: dict[str, str], cleaning: list[dict], split_rule: dict) -> str:

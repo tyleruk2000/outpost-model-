@@ -1,15 +1,14 @@
 """Visible source segments and citation-marker checks, independent of generation."""
-import hashlib
-import json
 import re
+
+from modellab import canonical
 
 INSTRUCTIONS = "Use references if present. Say when unknown. Cite [n].\n"
 
 
 def digest(value: dict) -> str:
     """Bind a preview to its exact JSON fields, including the model and settings."""
-    raw = json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    return canonical.digest(value)
 
 
 def assemble_text(question: str, chunks: list[dict], *, instructions: str = INSTRUCTIONS) -> tuple[str, list[dict]]:
