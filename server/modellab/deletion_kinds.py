@@ -636,7 +636,7 @@ register(Kind("model-tree", "model tree", _tree_listing, working=_tree_working, 
 # its record's `kind`. A durable run left running by a stopped lab is not working and can
 # be deleted. The only saved record that names another run is a durable run started again
 # without its journal (`durable.copy_of`), so a run a copy names is kept until the copy is
-# deleted.
+# deleted. A turn run an agent that sleeps names is kept until the agent is deleted (below).
 
 def _agent_run_name(record: dict | None) -> str:
     if record is None:
@@ -671,6 +671,26 @@ def _agent_run_users(state, run_id: str) -> tuple[str, ...]:
     return tuple(users)
 
 
+def _actor_users(state, run_id: str, record: dict | None) -> tuple[str, ...]:
+    """An agent that sleeps whose turns name this run keeps it: deleted alone, an unfinished
+    turn would send its calls again. The agent is deleted with its turns instead."""
+    from modellab.agents import actor_state
+
+    users = []
+    for name in actor_state.names(state.data_dir):
+        try:
+            turns = actor_state.read(state.data_dir, name, "turns.json")
+        except LabError:
+            actor = (record or {}).get("actor")
+            if (record or {}).get("kind") == "actor" and isinstance(actor, dict) and actor.get("name") == name:
+                users.append(f"agent that sleeps “{name}” (its turns.json could not be read)")
+            continue
+        turn = next((t for t in turns if t["run_id"] == run_id), None)
+        if turn is not None:
+            users.append(f"agent that sleeps “{name}” (its turn {turn['turn']}); delete the agent to delete its turns")
+    return tuple(users)
+
+
 def _agent_run_listing(state, run_id: str) -> list[Item]:
     from modellab.agents import store
 
@@ -686,7 +706,7 @@ def _agent_run_listing(state, run_id: str) -> list[Item]:
         # A link or a file in place of the run's folder: listed, so `measure` refuses it in words.
         record = None
     return [Item("agents lab run", run_id, _agent_run_name(record), ("agents", "runs", run_id),
-                 used_by=_agent_run_users(state, run_id))]
+                 used_by=_agent_run_users(state, run_id) + _actor_users(state, run_id, record))]
 
 
 def _agent_run_working(state, run_id: str) -> str | None:
@@ -705,6 +725,63 @@ def _agent_run_lock(state, run_id: str):
 
 register(Kind("agent-run", "agents lab run", _agent_run_listing, working=_agent_run_working, lock=_agent_run_lock,
               staging=(("agents", "runs"),)))
+
+
+# ---------------------------------------------------------------- agents that sleep
+# agents/actors/<name>/ (agents/actor_state.py) and each of its turns' runs in
+# agents/runs/<id>/ (an ordinary agents run, `kind: "actor"`). They go together: a turn
+# run deleted on its own would make an unfinished turn send its calls again, so the
+# agents lab run kind refuses a run an existing actor's turns name. A run is listed with
+# its actor only when its own record says it is that actor's turn (`actor.name`), so a
+# changed `turns.json` cannot take another actor's run or any other run with it; a turn
+# run whose record cannot be read is left for the agents lab run kind. The actor's folder
+# is removed first, so a deletion cut short never leaves an actor whose turn runs are gone.
+
+def _actor_turn_runs(state, name: str) -> list[tuple[str, dict]]:
+    from modellab.agents import store
+
+    runs = []
+    for run_id in sorted(store.names(state.data_dir)):
+        try:
+            record = store.load_record(state.data_dir, run_id)
+        except LabError:
+            continue
+        actor = record.get("actor") if isinstance(record.get("actor"), dict) else {}
+        if record.get("kind") == "actor" and actor.get("name") == name:
+            runs.append((run_id, record))
+    return runs
+
+
+def _actor_listing(state, name: str) -> list[Item]:
+    from modellab.agents import actor_state
+
+    if not isinstance(name, str) or not actor_state.NAME.fullmatch(name) or name not in actor_state.names(state.data_dir):
+        raise _unknown("agent that sleeps", name)
+    items = [Item("agent that sleeps", name, f"Agent that sleeps “{name}”: its state folder", ("agents", "actors", name))]
+    for run_id, record in _actor_turn_runs(state, name):
+        turn = (record.get("actor") or {}).get("turn")
+        items.append(Item("agents lab run", run_id, f"{_agent_run_name(record)} (turn {turn} of “{name}”)",
+                          ("agents", "runs", run_id)))
+    return items
+
+
+def _actor_working(state, name: str) -> str | None:
+    from modellab.agents import actor_state
+
+    # Read without the agents lab's lock: `confirm` already holds it (`_agent_run_lock`).
+    held = getattr(state, "actors", None) and state.actors._held
+    if held and held.get("name") == name:
+        return "This agent is awake (its wake's process is running)"
+    try:
+        if actor_state.lock_holder(state.data_dir, name) is not None:
+            return "An earlier process still holds this agent"
+    except (LabError, OSError):
+        pass
+    return None
+
+
+register(Kind("agent-actor", "agent that sleeps", _actor_listing, working=_actor_working, lock=_agent_run_lock,
+              staging=(("agents", "actors"), ("agents", "runs"))))
 
 
 # ---------------------------------------------------------------- notes snapshots
