@@ -14,6 +14,9 @@
 .learning-lesson__reading[open] > summary { margin-block-end: var(--space-3); }
 
 .learning-lesson, .learning-lesson__text, .checkpoint-lesson, .neuron-result { min-inline-size: 0; }
+/* One column no wider than the lesson, so the open contribution table scrolls in its own
+   box instead of widening the page on a phone. */
+.learning-lesson, .checkpoint-lesson, .neuron-result { grid-template-columns: minmax(0, 1fr); }
 .checkpoint-lesson { padding: var(--space-5); background: var(--surface-panel); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-md); }
 .checkpoint-lesson, .neuron-form, .neuron-result, .neuron-bars { display: grid; gap: var(--space-4); }
 .checkpoint-lesson p, .neuron-bars figcaption { max-inline-size: var(--measure); }
