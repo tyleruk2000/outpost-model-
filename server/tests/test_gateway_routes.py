@@ -542,13 +542,27 @@ def test_experiment_records_are_listed_kept_to_50_and_one_left_running_is_interr
         (folder / f"{record['id']}.json").write_text(json.dumps(record))
     again = experiments.Experiments(lab.app.state.gateway, lab.data_dir)
     assert again.one("e-20200101-000000000-000000")["state"] == "interrupted"
-    assert len(again.list()) == experiments.MAX_KEPT + 1
+    assert len(again.records()) == experiments.MAX_KEPT + 1
     second = start(lab, kind="time_limit")
     kept = [e["id"] for e in lab.client.get("/api/gateway/experiments").json()["experiments"]]
     assert len(kept) == experiments.MAX_KEPT and kept[0] == second["id"]
     assert "e-20200101-000000000-000000" not in kept and "e-20200101-000000001-000000" not in kept
     assert lab.client.get("/api/gateway/experiments/e-20200101-000000000-000000").status_code == 404
     assert lab.client.get("/api/gateway/experiments/not-an-id").status_code == 404
+
+
+def test_a_record_past_its_byte_bound_is_kept_without_its_summary_and_marked_failed(gw, monkeypatch):
+    lab, _ = gw
+    routed(lab)
+    small = start(lab, kind="time_limit")
+    size = len(json.dumps(small, ensure_ascii=False, separators=(",", ":")).encode())
+    monkeypatch.setattr(experiments, "MAX_RECORD_BYTES", size + 64)  # room for another id and times
+    assert start(lab, kind="time_limit")["state"] == "complete"
+    monkeypatch.setattr(experiments, "MAX_RECORD_BYTES", size - 64)
+    record = start(lab, kind="time_limit")
+    saved = json.loads((lab.data_dir / f"agents/gateway/experiments/{record['id']}.json").read_text())
+    assert saved["state"] == "failed" and saved["summary"] is None
+    assert saved["error"]["code"] == "gateway_experiment_large"
 
 
 # ---- deleting the gateway's records ----

@@ -246,7 +246,7 @@ def start_experiment(body: ExperimentRequest, request: Request):
 @router.get("/experiments")
 def list_experiments(request: Request):
     """Every kept experiment, newest first, without its summary."""
-    return {"experiments": _experiments(request).list(), "running": _experiments(request).running()}
+    return {"experiments": _experiments(request).records(), "running": _experiments(request).running()}
 
 
 @router.get("/experiments/{experiment_id}")

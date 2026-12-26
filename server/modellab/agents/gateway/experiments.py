@@ -235,7 +235,7 @@ class Experiments:
                 except OSError:
                     pass
 
-    def list(self) -> list[dict]:
+    def records(self) -> list[dict]:
         """Every record, newest first, without its summary's rows."""
         found = []
         for experiment_id in reversed(self._ids()):
