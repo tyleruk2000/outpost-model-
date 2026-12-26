@@ -22,6 +22,7 @@ export const verdictWord: Record<Verdict, string> = {
   needs_approval: "Stopped: waits for your approval",
   server_error: "Ran, the MCP server reported an error", protocol_error: "Refused by the MCP server",
   bad_reply: "The MCP server’s reply was malformed or too large",
+  not_run: "Not run: only the first tool in a reply runs",
 };
 export const endWord: Record<EndReason, string> = {
   answer: "Gave an answer", call_budget: "Ran out of model calls", context: "Context too long",

@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 
-from modellab.agents import actor_state, actor_turn, durable, store
+from modellab.agents import actor_journal, actor_state, actor_turn, durable, store, tools
 from modellab.agents.actor_journal import TurnJournal
 from modellab.agents.ollama_tools import AgentOllama
 from modellab.errors import LabError
@@ -254,10 +254,13 @@ def queue(*replies):
     return script
 
 
-WAKE_1 = (reply(calls=[("remember", {"key": "greenhouse-a", "text": "tomatoes planted 26 December"}),
-                       ("set_timer", {"minutes": "2", "note": "water the tomatoes in greenhouse A"})]),
+# One tool per reply: the actor's loop runs only the first request of a reply (design,
+# "One tool per reply"), so the scripted model asks for one at a time.
+WAKE_1 = (reply(calls=[("remember", {"key": "greenhouse-a", "text": "tomatoes planted 26 December"})]),
+          reply(calls=[("set_timer", {"minutes": "2", "note": "water the tomatoes in greenhouse A"})]),
           reply("I will remind you in 2 minutes."))
-WAKE_2 = (reply(calls=[("lookup_note", {"key": "greenhouse-a"}), ("lookup_note", {"key": "water-per-plant"})]),
+WAKE_2 = (reply(calls=[("lookup_note", {"key": "greenhouse-a"})]),
+          reply(calls=[("lookup_note", {"key": "water-per-plant"})]),
           reply(calls=[("calculate", {"expression": "48 * 0.5"})]),
           reply(calls=[("post_to_board", {"text": BOARD_LINE})]),
           reply("Posted: 24 litres today."))
@@ -298,7 +301,7 @@ def test_the_worked_example_passes_its_check(data, ollama):
     first = wake(data, client)
     assert first["outcome"] == "slept" and first["error"] is None
     [turn] = first["turns"]
-    assert (turn["message"], turn["state"], turn["attempt"], turn["sent"], turn["replayed"]) == ("000001", "handled", 1, 2, 0)
+    assert (turn["message"], turn["state"], turn["attempt"], turn["sent"], turn["replayed"]) == ("000001", "handled", 1, 3, 0)
     assert actor_state.pending(data, NAME) == []
     [timer_set] = actor_state.read(data, NAME, "timers.json")
     assert timer_set["id"] == f"{NAME}/1/t2" and timer_set["due_at"] == (T0 + timedelta(minutes=2)).isoformat(timespec="milliseconds")
@@ -309,7 +312,7 @@ def test_the_worked_example_passes_its_check(data, ollama):
     second = wake(data, client, at=later)
     assert second["outcome"] == "slept" and [t["state"] for t in second["turns"]] == ["handled"]
     assert actor_state.read(data, NAME, "board.txt") == [f"{BOARD_LINE}  [key {NAME}/2/t4]"]
-    assert len(fake.chats) == 6
+    assert len(fake.chats) == 8
     result = actor_turn.check_example(data, NAME)
     assert result["passed"], result
     assert {c["name"] for c in result["checks"]} >= {"board", "memory", "timers"}
@@ -320,11 +323,13 @@ def test_the_worked_example_passes_its_check(data, ollama):
     record = store.load_record(data, turn["run_id"])
     assert (record["kind"], record["pattern"], record["state"], record["ended"]) == ("actor", "actor_turn", "complete", "answer")
     assert record["actor"]["name"] == NAME and record["actor"]["message"] == "000001" and record["actor"]["turn"] == 1
-    assert len(record["calls"]) == 2 and record["settings"]["seed"] == 1 and record["settings"]["num_ctx"] == 4096
+    assert len(record["calls"]) == 3 and record["settings"]["seed"] == 1 and record["settings"]["num_ctx"] == 4096
+    assert record["settings"]["tools_per_reply"] == 1 and record["settings"]["budget"] == 8
     request = json.loads(store.load_call(data, turn["run_id"], 1, "request"))
     assert request["think"] is False and request["options"]["seed"] == 1
     assert [t["function"]["name"] for t in request["tools"]] == ["lookup_note", "calculate", "remember", "set_timer", "post_to_board"]
     assert request["messages"][-1] == {"role": "user", "content": EXAMPLE["message"]}
+    assert "Only one tool runs per reply: ask for one, read its result, then ask for the next." in request["messages"][0]["content"]
     measures = second["measures"]
     assert set(measures) == {"first_request_ms", "first_request_cpu_s", "end_cpu_s", "wall_ms", "maxrss_bytes", "state_bytes_start",
                              "first_request"}
@@ -361,7 +366,7 @@ def test_each_crash_point_then_a_second_wake_sends_no_finished_call_again(data, 
     with pytest.raises(actor_turn.Crashed):
         wake(data, client, crash_at=point)
     assert crashes == [point]
-    sent_before = {"call:1": 1, "call:2": 2, "effect_key": 3, "effect_done": 3}[point]
+    sent_before = {"call:1": 1, "call:2": 2, "effect_key": 4, "effect_done": 4}[point]
     assert len(fake.chats) == sent_before
     assert len(actor_state.read(data, NAME, "board.txt")) == (1 if point == "effect_done" else 0)
     [open_turn] = actor_state.read(data, NAME, "turns.json")
@@ -369,13 +374,13 @@ def test_each_crash_point_then_a_second_wake_sends_no_finished_call_again(data, 
     report = wake(data, client, crash_at=point)  # a chosen point applies only to a turn's first attempt
     [turn] = report["turns"]
     assert report["outcome"] == "slept" and turn["state"] == "handled" and turn["attempt"] == 2
-    assert len(fake.chats) == 4
-    assert turn["replayed"] == sent_before and turn["sent"] == 4 - sent_before
+    assert len(fake.chats) == 5
+    assert turn["replayed"] == sent_before and turn["sent"] == 5 - sent_before
     assert actor_state.read(data, NAME, "board.txt") == [f"{BOARD_LINE}  [key {NAME}/1/t4]"]
     journal = TurnJournal.load(data, turn["run_id"])
     assert journal.find("t4")["state"] == "done" and journal.find("t4")["key"] == f"{NAME}/1/t4"
     record = store.load_record(data, turn["run_id"])
-    assert len(record["calls"]) == 4 and [a["n"] for a in record["actor"]["attempts"]] == [1, 2]
+    assert len(record["calls"]) == 5 and [a["n"] for a in record["actor"]["attempts"]] == [1, 2]
     assert actor_state.pending(data, NAME) == []
 
 
@@ -417,11 +422,12 @@ def test_a_turn_replays_its_own_memory_writes_without_calling_them_changed(data,
     fake.script = queue(*WAKE_1)
     with pytest.raises(actor_turn.Crashed):
         wake(data, client, crash_at="call:2")
-    # Call 2 was journalled, then the crash: memory and the timer were written in attempt 1.
+    # Call 2 (asking for the timer) was journalled, then the crash: memory was written in attempt 1.
     assert actor_state.read(data, NAME, "memory.json")["greenhouse-a"]["text"] == "tomatoes planted 26 December"
+    assert actor_state.read(data, NAME, "timers.json") == []
     report = wake(data, client)
     [turn] = report["turns"]
-    assert turn["state"] == "handled" and turn["replayed"] == 2 and turn["sent"] == 0 and len(fake.chats) == 2
+    assert turn["state"] == "handled" and turn["replayed"] == 2 and turn["sent"] == 1 and len(fake.chats) == 3
     assert len(actor_state.read(data, NAME, "timers.json")) == 1
 
 
@@ -444,10 +450,10 @@ def test_refused_tools_are_recorded(data, ollama):
     fake, client = ollama
     made(data)
     say(data, "Remind me.")
-    fake.script = queue(reply(calls=[("set_timer", {"minutes": 2, "note": "water"}), ("set_timer", {"minutes": "3", "note": "water"}),
-                                     ("lookup_note", {"key": "staff-phone-numbers"}), ("remember", {"key": "Bad Key", "text": "x"}),
-                                     ("post_to_board", {"text": "two\nlines"}), ("read_file", {"name": "rota.txt"})]),
-                        reply("I could not."))
+    asked = [("set_timer", {"minutes": 2, "note": "water"}), ("set_timer", {"minutes": "3", "note": "water"}),
+             ("lookup_note", {"key": "staff-phone-numbers"}), ("remember", {"key": "Bad Key", "text": "x"}),
+             ("post_to_board", {"text": "two\nlines"}), ("read_file", {"name": "rota.txt"})]
+    fake.script = queue(*(reply(calls=[one]) for one in asked), reply("I could not."))
     report = wake(data, client)
     [turn] = report["turns"]
     record = store.load_record(data, turn["run_id"])
@@ -458,8 +464,91 @@ def test_refused_tools_are_recorded(data, ollama):
     journal = TurnJournal.load(data, turn["run_id"])
     assert [journal.find(f"t{k}")["verdict"] for k in range(1, 7)] == verdicts
     assert all(journal.find(f"t{k}")["key"] is None for k in range(1, 7))
-    tool_results = [m for m in fake.chats[1]["messages"] if m["role"] == "tool"]
+    tool_results = [m for m in fake.chats[-1]["messages"] if m["role"] == "tool"]
     assert len(tool_results) == 6 and all(json.loads(m["content"])["ok"] is False for m in tool_results)
+
+
+SEVERAL = reply(calls=[("lookup_note", {"key": "greenhouse-a"}), ("lookup_note", {"key": "water-per-plant"}),
+                       ("calculate", {"expression": "(number-of-plants) * (water-per-plant)"})])
+
+
+def test_a_reply_asking_for_several_tools_runs_only_the_first_and_says_the_others_were_not_run(data, ollama):
+    # lab-05p: each tool result reaches the model before its next call. The reply is kept
+    # whole; the first request runs, and each other one gets a plain "not run" result.
+    fake, client = ollama
+    made(data)
+    say(data, "How much water does greenhouse A need today?")
+    fake.script = queue(SEVERAL, reply(calls=[("lookup_note", {"key": "water-per-plant"})]),
+                        reply(calls=[("calculate", {"expression": "48 * 0.5"})]), reply("24 litres."))
+    [turn] = wake(data, client)["turns"]
+    assert (turn["state"], turn["sent"]) == ("handled", 4)
+    second = fake.chats[1]["messages"]
+    assistant = next(m for m in second if m["role"] == "assistant")
+    assert [c["function"]["name"] for c in assistant["tool_calls"]] == ["lookup_note", "lookup_note", "calculate"]
+    results = [m for m in second if m["role"] == "tool"]
+    assert [m["tool_name"] for m in results] == ["lookup_note", "lookup_note", "calculate"]
+    assert json.loads(results[0]["content"]) == {"ok": True, "result": "Greenhouse A has 48 tomato plants."}
+    for m in results[1:]:
+        body = json.loads(m["content"])
+        assert body["ok"] is False and body["error"].startswith("Not run: only one tool runs per reply.")
+        assert "asked for 3 tools" in body["error"] and "the first, lookup_note, ran" in body["error"]
+        assert "ask for it again in your next reply" in body["error"]
+    # The journal records the split on the call's own entry; only the run step has a t number.
+    journal = TurnJournal.load(data, turn["run_id"])
+    assert journal.find("c1")["requests"] == 3
+    assert journal.find("c1")["not_run"] == [
+        {"index": 2, "tool": "lookup_note", "arguments": {"key": "water-per-plant"}},
+        {"index": 3, "tool": "calculate", "arguments": {"expression": "(number-of-plants) * (water-per-plant)"}}]
+    assert journal.find("c2")["requests"] == 1 and journal.find("c2")["not_run"] == []
+    assert [e["step"] for e in journal.entries if e["kind"] == "tool"] == ["t1", "t2", "t3"]
+    record = store.load_record(data, turn["run_id"])
+    steps = [(s["step"], s["tool"], s["verdict"]) for s in record["steps"] if s["kind"] == "tool"]
+    assert steps == [("t1", "lookup_note", "ran"), ("c1.r2", "lookup_note", "not_run"), ("c1.r3", "calculate", "not_run"),
+                     ("t2", "lookup_note", "ran"), ("t3", "calculate", "ran")]
+    assert record["totals"]["not_run"] == 2 and record["totals"]["refused"] == 0 and record["totals"]["tool_requests"] == 5
+
+
+def test_an_effect_not_first_in_its_reply_is_not_made(data, ollama):
+    fake, client = ollama
+    made(data)
+    say(data, EXAMPLE["message"])
+    fake.script = queue(reply(calls=[("remember", {"key": "greenhouse-a", "text": "tomatoes planted"}),
+                                     ("set_timer", {"minutes": "2", "note": "water them"}),
+                                     ("post_to_board", {"text": "Tomatoes planted."})]),
+                        reply("Done."))
+    [turn] = wake(data, client)["turns"]
+    assert turn["state"] == "handled"
+    assert list(actor_state.read(data, NAME, "memory.json")) == ["greenhouse-a"]
+    assert actor_state.read(data, NAME, "timers.json") == [] and actor_state.read(data, NAME, "board.txt") == []
+
+
+def test_a_crash_after_a_several_tool_reply_replays_the_same_not_run_results(data, ollama, crashes):
+    fake, client = ollama
+    made(data)
+    say(data, "How much water does greenhouse A need today?")
+    fake.script = queue(SEVERAL)
+    with pytest.raises(actor_turn.Crashed):
+        wake(data, client, crash_at="call:1")
+    # The SIGKILL came between the call's journal entry and its tool step: nothing ran yet.
+    [open_turn] = actor_state.read(data, NAME, "turns.json")
+    assert TurnJournal.load(data, open_turn["run_id"]).find("t1") is None
+    fake.script = queue(reply("24 litres."))
+    [turn] = wake(data, client)["turns"]
+    assert (turn["state"], turn["attempt"], turn["replayed"], turn["sent"]) == ("handled", 2, 1, 1)
+    results = [m for m in fake.chats[-1]["messages"] if m["role"] == "tool"]
+    assert len(results) == 3 and json.loads(results[0]["content"])["ok"] is True
+    assert all(json.loads(m["content"])["error"].startswith("Not run:") for m in results[1:])
+    record = store.load_record(data, turn["run_id"])
+    assert [s["step"] for s in record["steps"] if s["kind"] == "tool"] == ["t1", "c1.r2", "c1.r3"]
+
+
+def test_the_calculator_example_is_changed_for_this_lesson_only():
+    actor_calc = next(d for d in actor_turn.TOOLS if d["function"]["name"] == "calculate")
+    garden_calc = next(d for d in tools.definitions() if d["function"]["name"] == "calculate")
+    assert actor_calc["function"]["parameters"]["properties"]["expression"]["description"] == "The arithmetic, for example (3 + 4) * 2"
+    assert garden_calc["function"]["parameters"]["properties"]["expression"]["description"] == \
+        "The arithmetic, for example (48 + 36) * 0.5"
+    assert actor_calc["function"]["description"] == garden_calc["function"]["description"]
 
 
 def test_a_wake_handles_at_most_four_messages_in_order(data, ollama):
@@ -526,18 +615,34 @@ def test_ollama_not_answering_leaves_the_message_waiting(data, ollama):
     assert [(t["state"], t["attempt"]) for t in report["turns"]] == [("handled", 2)]
 
 
-def test_a_turn_that_fills_its_journal_ends_failed_and_the_next_message_is_handled(data, ollama):
-    # A journal holds at most 40 steps. A turn that needs more cannot be carried on later
-    # either (it would replay to the same point), so it ends instead of blocking the mailbox.
+def test_a_reply_of_many_requests_adds_two_journal_entries_not_one_per_request(data, ollama):
+    # One tool runs per reply, and the others are listed on the call's own entry, so a
+    # turn's journal holds at most two entries per call (16 for a budget of 8, of 40).
+    fake, client = ollama
+    made(data)
+    say(data, "Look everything up.")
+    fake.script = queue(reply(calls=[("lookup_note", {"key": "greenhouse-a"})] * 41), reply("Done."))
+    [turn] = wake(data, client)["turns"]
+    assert (turn["state"], turn["ended"]) == ("handled", "answer")
+    journal = TurnJournal.load(data, turn["run_id"])
+    assert [e["step"] for e in journal.entries] == ["c1", "t1", "c2"] and len(journal.find("c1")["not_run"]) == 40
+
+
+def test_a_turn_that_fills_its_journal_ends_failed_and_the_next_message_is_handled(data, ollama, monkeypatch):
+    # A turn that needs more journal than the lab keeps cannot be carried on later either
+    # (it would replay to the same point), so it ends instead of blocking the mailbox. With
+    # one tool a reply and the budget of 8 a turn makes at most 16 entries, so the limit is
+    # lowered here to reach it.
+    monkeypatch.setattr(actor_journal, "MAX_ENTRIES", 3)
     fake, client = ollama
     made(data)
     say(data, "Look everything up.")
     say(data, "Hello.")
-    fake.script = queue(reply(calls=[("lookup_note", {"key": "greenhouse-a"})] * 41), reply("Hello to you."))
+    fake.script = queue(*(reply(calls=[("lookup_note", {"key": "greenhouse-a"})]) for _ in range(2)), reply("Hello to you."))
     report = wake(data, client)
     assert report["outcome"] == "slept"
     assert [(t["state"], t["ended"]) for t in report["turns"]] == [("failed", "journal_large"), ("handled", "answer")]
-    assert actor_state.pending(data, NAME) == [] and len(fake.chats) == 2
+    assert actor_state.pending(data, NAME) == [] and len(fake.chats) == 3
 
 
 @pytest.mark.parametrize("bad", ["..", "../x", "a/b", "/tmp/x", "ab\x00c", "ab\n", "x" * 33, "a" * 10_000, "Greenhouse-keeper",
@@ -608,7 +713,8 @@ def test_a_replaced_memory_entry_keeps_one_earlier_value_and_later_turns_see_onl
     say(data, "Plant tomatoes.")
     say(data, "Now beans.")
     fake.script = queue(
-        reply(calls=[("remember", {"key": "greenhouse-a", "text": "tomatoes"}), ("remember", {"key": "greenhouse-a", "text": "tomatoes, staked"})]),
+        reply(calls=[("remember", {"key": "greenhouse-a", "text": "tomatoes"})]),
+        reply(calls=[("remember", {"key": "greenhouse-a", "text": "tomatoes, staked"})]),
         reply("Noted."),
         reply(calls=[("remember", {"key": "greenhouse-a", "text": "beans"})]),
         reply("Noted."))
@@ -618,8 +724,8 @@ def test_a_replaced_memory_entry_keeps_one_earlier_value_and_later_turns_see_onl
     # One earlier value only: turn 1's last, not the chain back to "empty".
     assert saved["replaced"] == {"text": "tomatoes, staked", "set_by": f"{NAME}/1/t2", "at": T0.isoformat(timespec="milliseconds")}
     systems = [c["messages"][0]["content"] for c in fake.chats]
-    assert "greenhouse-a: empty" in systems[0] and "greenhouse-a: empty" in systems[1]  # turn 1 began with "empty"
-    assert "greenhouse-a: tomatoes, staked" in systems[2] and "replaced" not in systems[2]
+    assert all("greenhouse-a: empty" in s for s in systems[:3])  # turn 1 began with "empty"
+    assert "greenhouse-a: tomatoes, staked" in systems[3] and "replaced" not in systems[3]
     say(data, "What is in greenhouse A?")
     fake.script = queue(reply("Beans."))
     wake(data, client)
@@ -680,8 +786,8 @@ def test_a_stop_leaves_the_turn_open_and_the_next_wake_carries_it_on(data, ollam
     assert store.load_record(data, saved["run_id"])["state"] == "stopped"
     fake.script = queue(*WAKE_2[1:])
     [turn] = wake(data, client)["turns"]
-    assert (turn["state"], turn["attempt"], turn["replayed"], turn["sent"]) == ("handled", 2, 1, 3)
-    assert len(fake.chats) == 4
+    assert (turn["state"], turn["attempt"], turn["replayed"], turn["sent"]) == ("handled", 2, 1, 4)
+    assert len(fake.chats) == 5
 
 
 def test_calls_sent_by_attempts_that_died_do_not_use_up_a_later_attempts_budget(data, ollama, crashes):
@@ -700,7 +806,7 @@ def test_calls_sent_by_attempts_that_died_do_not_use_up_a_later_attempts_budget(
     record["calls"] += [{**lost, "n": n} for n in range(2, 2 + actor_turn.BUDGET)]
     store.save_record(data, record)
     [turn] = wake(data, client)["turns"]
-    assert (turn["state"], turn["ended"], turn["replayed"], turn["sent"]) == ("handled", "answer", 1, 3)
+    assert (turn["state"], turn["ended"], turn["replayed"], turn["sent"]) == ("handled", "answer", 1, 4)
 
 
 def test_the_report_says_whether_the_first_request_was_sent_or_replayed(data, ollama, crashes):
@@ -776,5 +882,5 @@ def test_a_failed_message_keeps_its_reason_in_turns(data, ollama):
     [turn] = wake(data, client)["turns"]
     assert (turn["state"], turn["ended"]) == ("failed", "call_budget")
     [saved] = actor_state.read(data, NAME, "turns.json")
-    assert saved["state"] == "failed" and saved["ended"] == "call_budget" and "6 model calls" in saved["detail"]
+    assert saved["state"] == "failed" and saved["ended"] == "call_budget" and "8 model calls" in saved["detail"]
     assert actor_state.pending(data, NAME) == []

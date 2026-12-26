@@ -33,7 +33,7 @@ function ToolRow({ step }: { step: Extract<Step, { kind: "tool" }> }) {
     <div className="ag-step__head">
       <span className="ag-step__tag">{step.source === "fixed" ? "Code calls a tool" : "Tool request"}</span>
       <code>{step.tool}({json(step.arguments)})</code>
-      <span className={`ag-verdict ag-verdict--${ok ? "ok" : step.verdict === "tool_error" || step.verdict === "server_error" ? "warn" : "danger"}`}>{verdictWord[step.verdict]}</span>
+      <span className={`ag-verdict ag-verdict--${ok ? "ok" : step.verdict === "tool_error" || step.verdict === "server_error" || step.verdict === "not_run" ? "warn" : "danger"}`}>{verdictWord[step.verdict]}</span>
       {step.repeat && <span className="ag-verdict ag-verdict--warn">Same request as before</span>}
     </div>
     <p className="ag-step__body">{step.source === "text" ? "Read from the reply’s text (Action and Action Input). " : ""}Sent back to the model:{" "}

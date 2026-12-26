@@ -2,7 +2,10 @@
 
 A *wake* reads the actor's folder, handles its waiting messages one at a time (at most
 ``MAX_MESSAGES``), writes everything back and ends. A *turn* is one message: model calls
-and tool steps until the model replies without a tool request.
+and tool steps until the model replies without a tool request. One tool runs per reply:
+when a reply asks for several, the first is run and each of the others is answered "not
+run", so the model sees each result before it asks for the next tool. The call's journal
+entry records how many it asked for and which were not run.
 
 Every step of a turn is journalled (``actor_journal.TurnJournal``) in the turn's own run
 folder, ``agents/runs/<id>/``, which is an ordinary agents run (``kind: "actor"``), so
@@ -50,7 +53,11 @@ from .durable import sha
 from .runner import END_REASONS, NUM_PREDICT, Ended, Run, native_calls
 
 FIXTURES = tools.FIXTURES
-BUDGET = 6
+# Model calls a turn may make, replayed or sent. One tool runs per reply, so a turn using n
+# tools needs at least n + 1 calls; the worked example's timer turn needs 5 (design, "One
+# tool per reply").
+BUDGET = 8
+TOOLS_PER_REPLY = 1
 NUM_CTX = 4096
 HISTORY = 6
 MAX_MESSAGES = 4
@@ -99,7 +106,11 @@ def _effect_definitions() -> list[dict]:
 
 def _tools() -> list[dict]:
     garden = {d["function"]["name"]: d for d in tools.definitions()}
-    return [garden["lookup_note"], garden["calculate"], *_effect_definitions()]
+    # This lesson's calculator example uses numbers that are in no note: given the garden's
+    # own (48 + 36) * 0.5, a small model copied it. The other lessons' description is unchanged.
+    calculate = json.loads(json.dumps(garden["calculate"]))
+    calculate["function"]["parameters"]["properties"]["expression"]["description"] = "The arithmetic, for example (3 + 4) * 2"
+    return [garden["lookup_note"], calculate, *_effect_definitions()]
 
 
 TOOLS = _tools()
@@ -216,6 +227,16 @@ def apply_effect(data_dir, actor: str, name: str, arguments: dict, key: str, pre
 # [/excerpt: actor_turn_effect]
 
 
+def not_run_outcome(requests: list, index: int) -> dict:
+    """The result sent back for request ``index`` (counted from 1) of a reply that asked for
+    several tools: not checked and not run, because only the first one runs."""
+    first = requests[0][0]
+    return _outcome("not_run", error=(
+        f"Not run: only one tool runs per reply. This reply asked for {len(requests)} tools; "
+        f"only the first, {first if isinstance(first, str) else str(first)}, ran, and its result is above. "
+        "If you still need this one, ask for it again in your next reply, now that you have seen that result."))
+
+
 def _record_step(run: Run, step: str, name, arguments, call_n: int, key: str | None, outcome: dict) -> None:
     """Add a tool step to the run's record for the trajectory, once (an earlier attempt may have saved it)."""
     with run.lock:
@@ -269,6 +290,7 @@ def system_text(actor: str, today: str, memory: dict[str, str]) -> str:
             "Use the tools to look up facts and to do arithmetic; never guess a number. "
             "Use remember to keep a fact for later, set_timer to be reminded after some minutes, "
             "and post_to_board to put a notice on the garden's noticeboard. "
+            "Only one tool runs per reply: ask for one, read its result, then ask for the next. "
             "When you have done what was asked, reply in one or two sentences.\n\n"
             + (f"Your memory:\n{lines}" if lines else "Your memory is empty."))
 
@@ -332,19 +354,35 @@ def _loop(run: Run, journal: TurnJournal, *, actor: str, number: int, message: d
                 raise
             call = run.record["calls"][-1]
             call_n = call["n"]
+            asked = native_calls(reply)
+            # The split is journalled with the reply, before any tool runs: how many tools the
+            # reply asked for, and each one not run (only the first runs).
             journal.put({"step": step, "kind": "call", "inputs_sha256": inputs, "message": reply,
-                         "usage": {**call.get("usage", {}), **call.get("timings_ns", {})}, "call_n": call_n, "at": _at(state)})
+                         "usage": {**call.get("usage", {}), **call.get("timings_ns", {})}, "call_n": call_n,
+                         "requests": len(asked),
+                         "not_run": [{"index": i, "tool": n if isinstance(n, str) else str(n), "arguments": a}
+                                     for i, (n, a) in enumerate(asked[TOOLS_PER_REPLY:], start=TOOLS_PER_REPLY + 1)],
+                         "at": _at(state)})
             if first_attempt and crash_at == f"call:{k_call}":
                 crash(crash_at)
         requests = native_calls(reply)
         if not requests:
             return reply.get("content") or ""
+        # The reply is kept whole, every request as the model wrote it, and each request gets
+        # its own result, in order: the first one's, then "not run" for each of the others.
+        # Those are a fixed function of the reply, so a replayed call rebuilds them exactly.
         messages.append({"role": "assistant", "content": reply.get("content") or "", "tool_calls": reply.get("tool_calls")})
-        for name, arguments in requests:
-            k_tool += 1
-            content = _tool_step(run, journal, f"t{k_tool}", name, arguments, actor=actor, prefix=prefix, state=state,
-                                 crash_at=crash_at, first_attempt=first_attempt, call_n=call_n)
-            messages.append({"role": "tool", "tool_name": str(name), "content": content})
+        name, arguments = requests[0]
+        k_tool += 1
+        content = _tool_step(run, journal, f"t{k_tool}", name, arguments, actor=actor, prefix=prefix, state=state,
+                             crash_at=crash_at, first_attempt=first_attempt, call_n=call_n)
+        messages.append({"role": "tool", "tool_name": str(name), "content": content})
+        for index, (name, arguments) in enumerate(requests[TOOLS_PER_REPLY:], start=TOOLS_PER_REPLY + 1):
+            outcome = not_run_outcome(requests, index)
+            _record_step(run, f"{step}.r{index}", name, arguments, call_n, None, outcome)
+            messages.append({"role": "tool", "tool_name": str(name), "content": outcome["content"]})
+        if len(requests) > TOOLS_PER_REPLY:
+            run.save()
 
 
 def _new_record(actor: dict, message: dict, number: int, state: WakeState) -> dict:
@@ -352,7 +390,7 @@ def _new_record(actor: dict, message: dict, number: int, state: WakeState) -> di
             "pattern": "actor_turn", "created_at": _at(state), "state": "running", "ended": None, "ended_detail": None,
             "task": {"id": "actor", "question": user_text(message)}, "model": actor["model"],
             "settings": {"num_ctx": NUM_CTX, "budget": BUDGET, "overflow": "refuse", "num_predict": NUM_PREDICT,
-                         "think": False, "seed": number},
+                         "think": False, "seed": number, "tools_per_reply": TOOLS_PER_REPLY},
             "actor": {"name": actor["name"], "message": message["id"], "turn": number,
                       "today": state.now().date().isoformat(), "attempts": []},
             "calls": [], "steps": [], "answer": None, "check": None}
@@ -421,7 +459,8 @@ def run_turn(data_dir, name: str, message: dict, client, *, crash_at: str | None
     record["totals"] = {
         "model_calls": len(calls),
         "tool_requests": sum(1 for s in record["steps"] if s["kind"] == "tool"),
-        "refused": sum(1 for s in record["steps"] if s["kind"] == "tool" and s["verdict"] != "ran"),
+        "refused": sum(1 for s in record["steps"] if s["kind"] == "tool" and s["verdict"] not in ("ran", "not_run")),
+        "not_run": sum(1 for s in record["steps"] if s["kind"] == "tool" and s["verdict"] == "not_run"),
         "repeats": 0,
         "prompt_tokens": sum((c.get("usage") or {}).get("prompt_eval_count") or 0 for c in calls),
         "output_tokens": sum((c.get("usage") or {}).get("eval_count") or 0 for c in calls),

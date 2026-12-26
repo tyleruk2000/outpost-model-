@@ -238,7 +238,7 @@ exactly one timer was set in wake 1 and it is delivered once.
 | Stage | Source | Operation and why | Output | Next consumer |
 | --- | --- | --- | --- | --- |
 | Create | Person types the name | Server makes `agents/actors/greenhouse-keeper/` and `actor.json` (name, model, digest, created) | A folder of about 300 bytes (illustration) | Mailbox |
-| Message 1 | "Greenhouse A's tomatoes were just planted. Remember that, and remind me in 2 minutes to water them." | Send and wake: mailbox file `000001.json`, then a child process | Wake 1 starts; cold start measured | Wake 1 |
+| Message 1 | "Greenhouse A's tomatoes were just planted. Use remember to keep that. Then use set_timer for 2 minutes with a note saying what to do: look up greenhouse A and water-per-plant, work out the litres with calculate, and post them on the noticeboard." (until lab-05p: "Greenhouse A's tomatoes were just planted. Remember that, and remind me in 2 minutes to water them.") | Send and wake: mailbox file `000001.json`, then a child process | Wake 1 starts; cold start measured | Wake 1 |
 | Wake 1, turn 1 | Folder | Child reads files, builds call 1: system text with the memory (empty), the last 6 conversation messages (none), the message, the tools; time to wake measured | `remember("greenhouse-a", "tomatoes planted 26 December")` and `set_timer("2", "water the tomatoes in greenhouse A")` (illustration: the model chooses) | Host checks, effects |
 | Effects | The two tool requests | Strict check; each effect journalled with key `greenhouse-keeper/1/t1` and `/t2`, applied, marked done | `memory.json` 1 entry; `timers.json` 1 timer due 2 min later | Call 2 |
 | Call 2, reply | Whole conversation | Model writes a reply; turn ends; conversation appended; `turns.json` marks message 1 handled | Reply text | Sleep |
@@ -252,6 +252,65 @@ exactly one timer was set in wake 1 and it is delivered once.
 
 Nothing in this table is a measured value; it is the path the code takes, with the
 fixture's notes. Phase 4 records one real run of it.
+
+## One tool per reply (lab-05p, owner's decision, 26 December 2026)
+
+**Why.** In phase 4 and in nine later wordings of the example, `qwen3:1.7b` asked for every
+tool in one reply, so `calculate` was asked for before the model had seen what
+`lookup_note` returned: it wrote placeholder names or made-up numbers into the
+expression. The owner decided that each tool result must reach the model before its next
+call. This changes the actor lesson's loop only (`actor_turn._loop`). The tool-calls
+lesson, the team, the workflows, the browser agent and the MCP lesson run
+`runner.tool_loop`, `mcp_runs` and their own loops, which this does not touch; the actor
+loop shares only `runner.native_calls` (reading `tool_calls`) and `Run.call`, both
+unchanged. Their behaviour and their recorded evidence stay as they are.
+
+**The rule.** A reply with one tool request is handled as before. A reply with several:
+
+1. The **first** request, in the order the reply lists them, is checked and run (or
+   refused) exactly as a lone request is, as tool step `t<k>`, journalled and keyed as
+   before. Only run steps take a `t` number, so effect keys keep their shape.
+2. Every **other** request is not checked and not run. Each still gets its own tool
+   message in the next request, in order, so the model's reply (kept whole, every
+   `tool_calls` entry as it wrote them) is followed by one result per request: the first's
+   real result, then for each of the others `{"ok": false, "error": "Not run: only one
+   tool runs per reply. ..."}` naming how many it asked for and which one ran, and telling
+   it to ask again in its next reply, now that it has seen that result. Nothing is dropped
+   silently.
+3. **The journal** records the split on the call's own entry (`c<k>`), which is written
+   with the reply before any tool runs: `requests` (how many the reply asked for) and
+   `not_run` (each one not run: its place in the reply, its tool name and arguments).
+   The not-run results are a fixed function of the reply, so a replayed call rebuilds
+   them identically and they need no entries of their own; the journal still holds at
+   most two entries per call.
+4. **The turn's record** gains one tool step per request not run, verdict `not_run`,
+   step `c<k>.r<i>` (request *i* of call *k*), so the trajectory shows it in place; it is
+   not counted as refused, and `totals.not_run` counts them.
+5. **The step limit.** The budget still counts model calls per turn, replayed or sent.
+   With one tool a reply, a turn using *n* tools needs at least *n* + 1 calls: the
+   example's timer turn needs 5 (two look-ups, the sum, the post, the reply), where one
+   reply could ask for all of them before. **(call)** `BUDGET` is raised from 6 to 8 so
+   that turn keeps three calls to spare. At most 8 calls and 8 tool steps make 16
+   journal entries, inside the limit of 40.
+6. **Crash, restart and timers.** Nothing new: a SIGKILL after call *k* is journalled and
+   before its tool step finishes leaves `c<k>` with its split; attempt 2 replays `c<k>`,
+   rebuilds the same not-run results, and runs (or, for an effect whose key is already
+   in its file, skips) only the first request's step, as before. The crash points keep
+   their meaning (`call:1`, `call:2`; the effect points apply to the first board post of
+   the wake). `set_timer` is one tool among the others, so a timer is set only when it is
+   the first request of a reply; timers, delivery and restart are unchanged.
+7. **The hidden system text** gains one sentence, true of the code: "Only one tool runs
+   per reply: ask for one, read its result, then ask for the next." The code check is
+   unchanged. An open turn journalled before this change will not replay (its call
+   inputs differ) and ends `journal_changed`, as any changed input does.
+8. Each turn's record says which rule it ran under: `settings.tools_per_reply: 1`.
+
+**The worked example's wording, changed once (allowed by the owner for this change).**
+The message becomes the owner's proposed wording, which names the timer's note so the
+timer turn asks for the look-ups, the sum and the board line; and the calculator's
+example expression, offered to this lesson's model only, becomes `(3 + 4) * 2` instead
+of the garden's own numbers `(48 + 36) * 0.5`, which the model copied. The tool-calls
+lesson's calculator description is unchanged.
 
 ## What is measured and how it is labelled
 
