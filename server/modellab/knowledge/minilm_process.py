@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from modellab import child_exchange
+from modellab import child_exchange, paths
 from modellab.errors import LabError
 
 from .lexical import TextChunk
@@ -20,7 +20,7 @@ from .minilm_types import MiniLMEvidence, MiniLMEncoding, MiniLMResult
 from .types import canonical_bytes
 
 _WORKER = Path(__file__).with_name("minilm_worker.py").resolve()
-_EXAMPLE = _WORKER.parents[3] / "examples" / "embeddings" / "minilm"
+_EXAMPLE = paths.REPOSITORY / "examples" / "embeddings" / "minilm"
 _ASSET_NAME = f"all-minilm-l6-v2-{REVISION}"
 _SETUP_HINT = "Open MiniLM setup for the pinned local files and the separate Python environment."
 _ERRORS = {

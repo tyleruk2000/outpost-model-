@@ -30,6 +30,8 @@ PINNED = (
     ("modellab.child_exchange", "SERVER_ROOT", "server"),
     ("modellab.embeddings.optional", "_EXAMPLE", "examples/embeddings/minilm"),
     ("modellab.embeddings.optional", "_WORKER", "examples/embeddings/minilm/session.py"),
+    ("modellab.knowledge.minilm_process", "_EXAMPLE", "examples/embeddings/minilm"),
+    ("modellab.knowledge.minilm_process", "_WORKER", "server/modellab/knowledge/minilm_worker.py"),
     ("modellab.embeddings.export_routes", "_REPO", "."),
     ("modellab.embeddings.export_routes", "_OPTIONAL", "examples/embeddings/minilm"),
     ("modellab.embeddings.export_routes", "_RUNTIME", "runtime/embeddings"),
