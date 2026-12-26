@@ -4,10 +4,13 @@
  * inline style (lab-veg found `fontSize="10"` and an accent fill on a chart mark).
  *
  * - A font size in TSX is a token: `fontSize` and `font-size` take `var(--text-…)` or
- *   nothing; better, a class sets the type in a stylesheet.
+ *   nothing, and an inline `font` shorthand has no literal size; better, a class sets
+ *   the type in a stylesheet.
  * - A colour in an SVG colour attribute or an inline style's colour property is a token
  *   (`var(--…)`, alone or mixed), or `none`, `currentColor`, `transparent`, `inherit`.
- *   A hex colour, a colour function such as `rgb()` or a named colour there fails.
+ *   A hex colour, a colour function such as `rgb()` or a named colour there fails;
+ *   `url(#id)` names a paint server, not a colour. A colour chosen in an expression
+ *   (`on ? "red" : …`) is not read.
  *
  * Tests are not read: their fixtures are data. A case left on purpose goes in `LEFT` with
  * its reason; a new case fails the first test, and a listed case that no longer occurs
@@ -37,7 +40,8 @@ const ALLOWED = /^(?:none|currentColor|transparent|inherit)$/;
 
 /** True when a colour value is written as a literal rather than from tokens. */
 function literalColour(value: string): boolean {
-  const trimmed = value.trim();
+  // A paint server or marker named by id (`url(#face)`) is not a colour.
+  const trimmed = value.replace(/url\([^)]*\)/g, "").trim();
   if (ALLOWED.test(trimmed)) return false;
   return HEX.test(trimmed) || COLOUR_FUNCTION.test(trimmed) || NAMED.test(trimmed.replace(/var\(--[\w-]+\)/g, ""));
 }
@@ -45,12 +49,18 @@ function literalColour(value: string): boolean {
 const SVG_COLOUR_ATTRIBUTE = /\b(fill|stroke|stopColor|floodColor|lightingColor|color)=(?:"([^"]*)"|\{\s*["'`]([^"'`]*)["'`]\s*\})/g;
 const STYLE_COLOUR = /\b(color|background|backgroundColor|borderColor|outlineColor|caretColor|accentColor|fill|stroke)\s*:\s*["'`]([^"'`]*)["'`]/g;
 const FONT_SIZE = /\b(?:fontSize|font-size)\s*[=:]\s*(?:\{\s*)?(["'`]?)([^"'`},;]*)\1/g;
+/** The `font` shorthand in an inline style: a literal size is a number with a unit. */
+const FONT_SHORTHAND = /\bfont\s*:\s*["'`]([^"'`]*)["'`]/g;
+const LITERAL_SIZE = /(?<![\w-])\d*\.?\d+(?:px|r?em|pt|%|vw|vh)(?![\w-])/;
 
 /** Every literal font size and colour in one file's text, as `<file>: <literal>`. */
 function literalsIn(path: string, text: string): string[] {
   const found: string[] = [];
   for (const match of text.matchAll(FONT_SIZE)) {
     if (!/^var\(--text-[\w-]+\)$/.test(match[2]!.trim())) found.push(`${path}: ${match[0]}`);
+  }
+  for (const match of text.matchAll(FONT_SHORTHAND)) {
+    if (LITERAL_SIZE.test(match[1]!.replace(/var\([^)]*\)/g, ""))) found.push(`${path}: ${match[0]}`);
   }
   for (const match of text.matchAll(SVG_COLOUR_ATTRIBUTE)) {
     if (literalColour(match[2] ?? match[3] ?? "")) found.push(`${path}: ${match[0]}`);
@@ -88,5 +98,12 @@ describe("token literals in TSX", () => {
     expect(literalsIn("a.tsx", "style={{ background: `color-mix(in srgb, var(--diagram-input) 12%, var(--surface-panel))` }}")).toEqual([]);
     expect(literalsIn("a.tsx", "style={{ fill: `var(--series-${colour})` }}")).toEqual([]);
     expect(literalsIn("a.tsx", `<a href="#add">The red hen</a>`)).toEqual([]);
+    // A paint server or marker named by id is not a colour, even when the id spells hex.
+    expect(literalsIn("a.tsx", `<rect fill="url(#face)" />`)).toEqual([]);
+    expect(literalsIn("a.tsx", `<line stroke={'red'} />`)).toHaveLength(1);
+    expect(literalsIn("a.tsx", "const css = `font-size: 12px`")).toHaveLength(1);
+    // The font shorthand carries a size too.
+    expect(literalsIn("a.tsx", `style={{ font: "12px sans-serif" }}`)).toHaveLength(1);
+    expect(literalsIn("a.tsx", `style={{ font: "var(--text-xs) var(--font-sans)" }}`)).toEqual([]);
   });
 });
