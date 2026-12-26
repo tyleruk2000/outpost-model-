@@ -7,7 +7,7 @@ import { Explained } from "../../components/ControlHelp";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { visibleText } from "../../components/TokenStrip";
-import { useAccessRequired } from "../access/session";
+import { useAccessRequired } from "../../api/accessSession";
 import { datasetIsUsable, datasetsQuery } from "../datasets/queries";
 import { guideForScreen, guideHref } from "../guides/guideSlugs";
 import { tokenisersQuery, typeLabel } from "../tokenisers/queries";

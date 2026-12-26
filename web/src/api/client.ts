@@ -7,7 +7,7 @@
  * what happened and what to do without knowing which request failed.
  */
 
-import { requireAccess, sessionGeneration } from "../features/access/session";
+import { requireAccess, sessionGeneration } from "./accessSession";
 import type { ErrorInfo } from "./types";
 
 export interface ApiErrorInit {

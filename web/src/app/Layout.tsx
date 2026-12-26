@@ -13,7 +13,7 @@ import { Link, Outlet, useLocation, useMatch } from "react-router";
 import { queriesToRefresh, useLiveConnection, useLiveEvents } from "../api/events";
 import { activeRun, readOnlyRunsQuery, runsQuery, systemQuery } from "../api/queries";
 import type { LabEvent, RunInfo } from "../api/types";
-import { useAccessRequired } from "../features/access/session";
+import { useAccessRequired } from "../api/accessSession";
 import { LessonGuard } from "../features/follow/LessonGuard";
 import { clearLesson, readLesson, subscribeLesson } from "../features/follow/session";
 import { AccessPage } from "../features/access/AccessPage";

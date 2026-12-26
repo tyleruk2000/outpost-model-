@@ -7,7 +7,7 @@
  * the lab's usual error shape.
  */
 import { ApiError } from '../../api/client';
-import { requireAccess, sessionGeneration } from '../access/session';
+import { requireAccess, sessionGeneration } from '../../api/accessSession';
 import type { ExamplesInfo, ImportRequest } from './qwenTypes';
 import { qwenImportHeader } from './qwenTypes';
 

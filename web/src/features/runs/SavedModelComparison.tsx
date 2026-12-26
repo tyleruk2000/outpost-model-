@@ -6,7 +6,7 @@ import type { PrivateModelWarning, RunInfo } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { accessRequired, sessionGeneration, useAccessRequired } from "../access/session";
+import { accessRequired, sessionGeneration, useAccessRequired } from "../../api/accessSession";
 import { isEncoderRun } from "../embeddings/minilmApi";
 import { evaluateEncoderPath, inspectEncoderPath } from "../embeddings/scratchLinks";
 import { observeStep, type SavedObservation } from "../microscope/modelState";

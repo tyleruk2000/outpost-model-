@@ -1,7 +1,7 @@
 import { ApiError } from "../../../api/client";
 import type { TokeniserType } from "../../../api/types";
 import { exactText, visibleText } from "../../../components/TokenStrip";
-import { requireAccess, sessionGeneration } from "../../access/session";
+import { requireAccess, sessionGeneration } from "../../../api/accessSession";
 import type { MicroscopeSelection } from "../selection";
 
 export type SavedSource = Readonly<{ run_id: string; step: number; revision: string; format: "checkpoint" | "snapshot" }>;

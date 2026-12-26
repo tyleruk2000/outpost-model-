@@ -11,7 +11,7 @@ import { Loading, Empty, ErrorState } from '../../components/StateViews';
 import { ApiError } from '../../api/client';
 import type { DatasetInfo } from '../../api/types';
 import { datasetsQuery, datasetIsUsable } from '../datasets/queries';
-import { accessRequired, sessionGeneration, useAccessRequired } from '../access/session';
+import { accessRequired, sessionGeneration, useAccessRequired } from '../../api/accessSession';
 import type { AssetInfo, JobInfo, PreparationInfo, ScanReceipt, SourceInfo } from './gpt2Types';
 import { gpt2Api, waitForPoll } from './gpt2Api';
 import { Gpt2PreparationReadout, Gpt2SavedRun } from './Gpt2FineTuningResult';

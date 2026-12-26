@@ -6,7 +6,7 @@ import { Page } from '../../components/Page';
 import { Empty, ErrorState, Loading } from '../../components/StateViews';
 import { TableScroll } from '../../components/TableScroll';
 import { guideHref } from '../guides/guideSlugs';
-import { useAccessRequired } from '../access/session';
+import { useAccessRequired } from '../../api/accessSession';
 import type { ExamplesInfo } from './qwenTypes';
 import { type CheckResult, type PreparedPage, type PreparedRow, type PreparationInfo, type TemplateRow, describe, qwenExamplesApi } from './qwenExamplesApi';
 import { waitForPoll } from './gpt2Api';

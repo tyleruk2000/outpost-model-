@@ -6,7 +6,7 @@ import { Link } from "react-router";
 import { ApiError } from "../../../api/client";
 import { Explained } from "../../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
-import { useAccessRequired } from "../../access/session";
+import { useAccessRequired } from "../../../api/accessSession";
 import { guideHref } from "../../guides/guideSlugs";
 import { canReadSavedEvidence, useMicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
 import { usePlaybackReadiness } from "../timeline/readiness";

@@ -444,7 +444,7 @@ it("signs in from a protected deep link and returns to the requested screen", as
 
 it("ignores an old sign-in refusal that arrives after the new session starts", async () => {
   const { api } = await import("../api/client");
-  const { requireAccess } = await import("../features/access/session");
+  const { requireAccess } = await import("../api/accessSession");
   let finish!: (res: Response) => void;
   fakeEventSource();
   fakeFetch({
@@ -463,7 +463,7 @@ it("ignores an old sign-in refusal that arrives after the new session starts", a
 
 it("returns to a protected deep link after re-signing in when the event stream closes", async () => {
   const { default: userEvent } = await import("@testing-library/user-event");
-  const { requireAccess } = await import("../features/access/session");
+  const { requireAccess } = await import("../api/accessSession");
   fakeEventSource();
   let signed = true;
   const refused = { status: 401, body: { error: { code: "access_required", message: "Enter your token." } } };

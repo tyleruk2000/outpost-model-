@@ -1,4 +1,4 @@
-import { accessRequired, sessionGeneration } from "../access/session";
+import { accessRequired, sessionGeneration } from "../../api/accessSession";
 import type { SavedObservation } from "../microscope/modelState";
 import type { TargetData } from "../microscope/targets/targetsApi";
 import type { CapturedStep, Probe } from "../microscope/debugger/debuggerApi";

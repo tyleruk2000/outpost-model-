@@ -7,7 +7,7 @@ import type { RunInfo } from "../../api/types";
 import { privateModelConsentScope, runPrivacyWarning } from "../../components/PrivateModelConsent";
 import { fakeEventSource, fakeFetch, type Route, type Routes } from "../../test/fakes";
 import { testQueryClient } from "../../test/render";
-import { requireAccess } from "../access/session";
+import { requireAccess } from "../../api/accessSession";
 import { clearChatHandoff, getChatHandoff, openChatHandoff } from "../chat/chatHandoff";
 import { RecordedChatEvidence } from "../chat/RecordedChatEvidence";
 import type { Reply } from "../chat/conversation";

@@ -15,7 +15,7 @@ import { runPrivacyWarning, usePrivateModelConsent } from "../../components/Priv
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { authoriseChatHandoff, promptFromChat, revokeChatHandoff, type ChatHandoff } from "../chat/chatHandoff";
 import { matchesRecordedChatConsent } from "../chat/RecordedChatConsent";
-import { accessRequired, sessionGeneration, useAccessRequired } from "../access/session";
+import { accessRequired, sessionGeneration, useAccessRequired } from "../../api/accessSession";
 import { inspectEncoderPath } from "../embeddings/scratchLinks";
 import { chooseRun, savedSteps } from "../explore/state";
 import { RUN_STATUS_LABELS, shortId } from "../runs/queries";
