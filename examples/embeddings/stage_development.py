@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 
 
 _SOURCE = Path(__file__).with_name("fixtures") / "development-sources.json"
-_STAGE_SHA = "6236a8dcd7f57f472d4d1fa2491b4ba39f4ffa053f5a6eb25598c0d29c8002c0"
+_STAGE_SHA = "0f6ff00d77d17a4cbd343dbe68e714731c5fc3faec02a036ef7de8692e0238d3"
 _PATHS = (
     "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "LICENSE", "tsconfig.base.json",
     "apps/server/package.json", "apps/server/src", "packages/shared", "scripts/search-eval/library.mjs",

@@ -169,17 +169,19 @@ def test_rerun_launches_the_repository_evaluator_directly(lab, monkeypatch, tmp_
         raise optional._error("worker")
     monkeypatch.setattr(optional.MiniLMExportSession, "run_command", refuse)
     lab.client.post("/api/embeddings/development/rerun", json={})
-    # evaluate.py and every tool it starts run inside one offline sandbox.
-    assert seen and seen[0][:5] == ["/usr/bin/sandbox-exec", "-f", str(development_routes._PROFILE),
-                                    "/usr/bin/python3", str(development_routes._EXAMPLE)]
+    # evaluate.py and every tool it starts run inside one sandbox: offline, and writing
+    # only inside the job's own folder.
+    assert seen and seen[0][:2] == ["/usr/bin/sandbox-exec", "-p"]
+    assert "(deny network*)" in seen[0][2] and "(deny file-write*)" in seen[0][2]
+    assert seen[0][3:5] == ["/usr/bin/python3", str(development_routes._EXAMPLE)]
 
 
 # ---------------------------------------------------------------- lab-539: confined file writes
 #
 # A profile that refuses file writes outside the job's own folder, proved with stand-in
-# children. It stays off (`_CONFINE_WRITES`) until the real tools have run under it: they
-# need the MiniLM environment, model assets, an Outpost checkout and
-# MODELLAB_DEVELOPMENT_EVAL_CONFIG, which the test that runs them asks for.
+# children here and switched on (`_CONFINE_WRITES`) after the real tools ran under it on
+# 26 December 2026. The test that runs them again needs the MiniLM environment, model
+# assets, a staged Outpost app and MODELLAB_DEVELOPMENT_EVAL_CONFIG.
 
 _MACOS_SANDBOX = pytest.mark.skipif(sys.platform != "darwin" or not Path("/usr/bin/sandbox-exec").is_file(),
                                     reason="needs macOS sandbox-exec, which the rerun runs under")
@@ -211,14 +213,16 @@ def _stand_in(profile_argv, *paths, env=None):
                           capture_output=True, text=True, timeout=60, env=env)
 
 
-def test_the_rerun_keeps_the_offline_profile_until_the_real_tools_have_run_confined(tmp_path, monkeypatch):
+def test_the_rerun_confines_writes_now_the_real_tools_have_run_confined(tmp_path, monkeypatch):
+    """On since 26 December 2026, after the real rerun passed under the confined profile
+    on the owner's Mac (lab-539). offline.sb stays for evaluate.py run by hand."""
     from modellab.embeddings import development_routes
 
-    assert development_routes._CONFINE_WRITES is False
-    assert development_routes._sandbox(tmp_path) == ["/usr/bin/sandbox-exec", "-f", str(development_routes._PROFILE)]
-    monkeypatch.setattr(development_routes, "_CONFINE_WRITES", True)
+    assert development_routes._CONFINE_WRITES is True
     prefix = development_routes._sandbox(tmp_path)
     assert prefix[:2] == ["/usr/bin/sandbox-exec", "-p"] and prefix[2] == development_routes.confined_profile(tmp_path)
+    monkeypatch.setattr(development_routes, "_CONFINE_WRITES", False)
+    assert development_routes._sandbox(tmp_path) == ["/usr/bin/sandbox-exec", "-f", str(development_routes._PROFILE)]
 
 
 def test_the_confined_profile_keeps_the_network_denial_and_names_the_real_job_path(tmp_path):
@@ -249,7 +253,8 @@ def test_a_stand_in_child_writes_inside_its_job_and_is_refused_outside(tmp_path)
         assert ran.returncode == 0, ran.stderr
         assert ran.stdout.split() == ["written", "written", "written", "refused", "refused", "offline"]
         assert (job / "inside.txt").read_text() == "x" and not outside.exists() and not shared.exists()
-        # The same child under offline.sb, as the rerun runs today: offline, but writes anywhere.
+        # The same child under offline.sb, as evaluate.py run by hand starts its tools: offline,
+        # but writes anywhere.
         today = _stand_in(["/usr/bin/sandbox-exec", "-f", str(development_routes._PROFILE)], outside)
         assert today.stdout.split() == ["written", "offline"]
     finally:
@@ -317,14 +322,15 @@ _REAL_RERUN = pytest.mark.skipif(
 
 
 @_REAL_RERUN
-def test_the_real_rerun_completes_with_writes_confined_to_its_job(lab, monkeypatch):
-    """The proof `_CONFINE_WRITES` waits for: the real tools, offline, writing only in the
-    job. Run it on the machine with the prerequisites; if it fails, the sandbox's refusals
-    in the system log (log show --predicate 'sender == \"Sandbox\"') name what was written."""
+def test_the_real_rerun_completes_with_writes_confined_to_its_job(lab):
+    """The check `_CONFINE_WRITES` was switched on after: the real tools, offline, writing
+    only in the job, with the sandbox the route starts as shipped. Run it on the machine with
+    the prerequisites; if it fails, the sandbox's refusals in the system log
+    (/usr/bin/log show --predicate 'sender == \"Sandbox\"') name what was written."""
     from modellab.embeddings import development_routes
 
     assert development_routes._local_config() is not None, "MODELLAB_DEVELOPMENT_EVAL_CONFIG is set but not usable"
-    monkeypatch.setattr(development_routes, "_CONFINE_WRITES", True)
+    assert development_routes._CONFINE_WRITES is True
     reply = lab.client.post("/api/embeddings/development/rerun", json={})
     assert reply.status_code == 200, reply.text
     assert reply.json()["configured"] is True and len(reply.json()["revision"]) == 64

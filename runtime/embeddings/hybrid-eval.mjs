@@ -124,8 +124,8 @@ export function measureHybrid(queries, traces, gradeById, gradeByPattern, ndcg, 
 
 const SOURCE_RECEIPT = new URL("../../examples/embeddings/fixtures/development-sources.json", import.meta.url);
 const SOURCE_SHA = "491722a2d32d66a705c12edffd07ccf956046ae69a230dece2777080605610ae";
-const OUTPOST_STAGE_SHA = "6236a8dcd7f57f472d4d1fa2491b4ba39f4ffa053f5a6eb25598c0d29c8002c0";
-const PASSED_Q8_REPORT = "a7aca0804242646847af1da4629e1b4d2a1fb982a78dcc09f77434ac459ad1b8";
+const OUTPOST_STAGE_SHA = "0f6ff00d77d17a4cbd343dbe68e714731c5fc3faec02a036ef7de8692e0238d3";
+const PASSED_Q8_REPORT = "07756bdb727bab47df72e176f7234ab0232cecc87c1d6e6382dc4894743399b0";
 
 async function pinnedJson(path, expected, maximum = 2 * 1024 * 1024) {
   const status = await lstat(path);
