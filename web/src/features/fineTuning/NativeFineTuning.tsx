@@ -12,7 +12,7 @@ import { TableScroll } from '../../components/TableScroll';
 import { runPrivacyWarning } from '../../components/PrivateModelConsent';
 import { accessRequired, sessionGeneration, useAccessRequired } from '../../api/accessSession';
 import { datasetsQuery, datasetIsUsable } from '../../api/datasetQueries';
-import { observeStep } from '../microscope/modelState';
+import { observeStep } from '../microscope/index.modelState';
 import { savedChoices, type SaveChoice } from '../runs';
 import { shortId, trainedOnName } from '../../api/runQueries';
 import { archiveOffline } from '../../components/ArchiveNotice';

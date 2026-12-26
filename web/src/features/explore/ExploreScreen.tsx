@@ -17,7 +17,7 @@ import { guideForScreen } from "../../content/guideSlugs";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { inspectEncoderPath } from "../embeddings";
-import { microscopePath, microscopeSearch } from "../microscope/paths";
+import { microscopePath, microscopeSearch } from "../microscope/index.paths";
 import { shortId } from "../../api/runQueries";
 import { MissingChatHandoff } from "../chat";
 import { ExploreView } from "./ExploreView";

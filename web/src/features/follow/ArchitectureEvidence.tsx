@@ -1,7 +1,7 @@
 import { type ReactNode, useId } from "react";
 import { TableScroll } from "../../components/TableScroll";
 import { formatCount, formatProbability } from "../../components/format";
-import type { ModelManifest, SavedArchitecture } from "../microscope/modelState";
+import type { ModelManifest, SavedArchitecture } from "../microscope";
 
 function FlowCard({ name, detail }: { name: string; detail: string }) {
   return <div className="follow-flow-card"><strong>{name}</strong><span>{detail}</span></div>;

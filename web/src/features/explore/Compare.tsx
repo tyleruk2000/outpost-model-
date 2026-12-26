@@ -12,7 +12,7 @@
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { microscopeSearch } from "../microscope/paths";
+import { microscopeSearch } from "../microscope/index.paths";
 import type { InspectResult, RunInfo, Token, TrainedOn } from "../../api/types";
 import { BarList } from "../../components/BarList";
 import { formatCount } from "../../components/format";

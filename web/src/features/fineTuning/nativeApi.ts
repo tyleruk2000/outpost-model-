@@ -1,6 +1,6 @@
 import { api } from '../../api/client';
 import type { RunInfo, SavedModelFormat } from '../../api/types';
-import type { ModelManifest } from '../microscope/modelState';
+import type { ModelManifest } from '../microscope';
 export interface NativeSelection { run_id:string; step:number; format:SavedModelFormat; expected_revision:string; dataset_id:string; confirm_private:boolean }
 type Bounds = {min:number;max:number};
 export interface NativePreview {

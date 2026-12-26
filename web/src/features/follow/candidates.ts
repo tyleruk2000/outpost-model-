@@ -2,8 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "../../api/client";
 import type { Token, TokeniserType } from "../../api/types";
 import { pieceName } from "../learning/TrainingExample";
-import { BUSY_RETRY_DELAYS_MS } from "../microscope/useSavedObservations";
-import type { Piece } from "../microscope/prompt/promptApi";
+import { BUSY_RETRY_DELAYS_MS } from "../microscope/index.modelState";
+import type { Piece } from "../microscope";
 
 /** A candidate's name, as the shared `pieceName` says it; `literal` marks quoted piece text. */
 export type CandidateName = { text: string; literal: boolean };

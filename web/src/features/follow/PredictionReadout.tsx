@@ -2,8 +2,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { visibleText } from "../../components/TokenStrip";
 import { formatValue } from "../../components/chart";
 import { formatCount, formatProbability } from "../../components/format";
-import type { Prediction } from "../microscope/debugger/debuggerApi";
-import type { Piece } from "../microscope/prompt/promptApi";
+import type { Piece, Prediction } from "../microscope";
 import type { Lesson } from "./session";
 import { candidateNamer, unnamedReason, useLessonVocabulary, type CandidateName } from "./candidates";
 

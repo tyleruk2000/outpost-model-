@@ -42,7 +42,7 @@ import { readRecordedPrompt } from "./prompt/recordedPrompt";
 import { readPlaybackFrames } from "./timeline/framesApi";
 import { PlaybackReadinessContext, usePlaybackReadiness } from "./timeline/readiness";
 import { SavedPlayback } from "./timeline/SavedPlayback";
-import { useRemovedSaves } from "../runs/RemovedSaves";
+import { useRemovedSaves } from "../runs/index.saves";
 import { frameHistory, MAX_PLAYBACK_SAVES, playbackSteps, type FramePins } from "./timeline/savedFrames";
 import { useSavedPlayback, type PlaybackFrame, type PlaybackPosition, type PlaybackReadiness } from "./timeline/useSavedPlayback";
 import "./microscope.css";

@@ -10,7 +10,7 @@ import { fakeEventSource, fakeFetch, type Route, type Routes } from "../../test/
 import { testQueryClient } from "../../test/render";
 import { catalogueFixture } from "./architecture/architectureFixtures";
 import { BUSY_RETRY_DELAYS_MS, useSavedObservations } from "./useSavedObservations";
-import { FRAME_MS } from "../runs/Scrubber";
+import { FRAME_MS } from "../runs/index.saves";
 import { expectEveryControlExplained } from "../../test/explained";
 
 const id = "0123456789ab";

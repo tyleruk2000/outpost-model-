@@ -16,7 +16,7 @@ import { LineChart, type ChartMarker } from "../../components/LineChart";
 import { ReproduceThis } from "../../components/ReproduceThis";
 import { TableScroll } from "../../components/TableScroll";
 import { guideHref } from "../../content/guideSlugs";
-import { microscopeSearch, type MicroscopeRoute } from "../microscope/paths";
+import { microscopeSearch, type MicroscopeRoute } from "../microscope/index.paths";
 import { formatLoss } from "../../api/runQueries";
 import { useNarrowScreen } from "../../components/useNarrowScreen";
 

@@ -12,8 +12,7 @@ import {
   revokeChatHandoff, type ChatHandoff, useChatHandoff,
 } from "../chat/chatHandoff";
 import { idsUpTo, MissingChatHandoff, PortableReplyExport, matchesRecordedChatConsent, RecordedChatConsent, RecordedChatEvidence } from "../chat";
-import { ReplyPlayback } from "../chat/ReplyPlayback";
-import { MeasuredPath } from "../chat/ReplyWalkthrough";
+import { MeasuredPath, ReplyPlayback } from "../chat/index.replay";
 import { archiveOffline } from "../../components/ArchiveNotice";
 import { savedSteps } from "./state";
 import { StepThrough } from "./StepThrough";

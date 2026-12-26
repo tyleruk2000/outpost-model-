@@ -5,7 +5,7 @@ import { readOnlyRunsQuery } from "../../api/queries";
 import type { RunInfo } from "../../api/types";
 import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { stepTitle } from "../microscope/stepLabels";
+import { stepTitle } from "../microscope/index.steps";
 import { knowledge } from "./api";
 import { type RecordNames, runOptionLabel, shortId, useRecordNames } from "../../components/recordNames";
 import type { PinnedEncoder, PinnedNative } from "./types";

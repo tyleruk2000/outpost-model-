@@ -1,6 +1,6 @@
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { changeLesson, type Lesson } from "./session";
-import type { Probe } from "../microscope/debugger/debuggerApi";
+import type { Probe } from "../microscope";
 
 export function lessonProbe(lesson: Lesson): Probe {
   const row = lesson.targets.rows[lesson.row]!;

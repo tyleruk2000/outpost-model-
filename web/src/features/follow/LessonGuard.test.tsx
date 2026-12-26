@@ -4,8 +4,7 @@ import { expect, it, afterEach } from 'vitest';
 import { fakeFetch } from '../../test/fakes';
 import { LessonGuard } from './LessonGuard';
 import { clearLesson, createLesson, readLesson } from './session';
-import type { SavedObservation } from '../microscope/modelState';
-import type { TargetData } from '../microscope/targets/targetsApi';
+import type { SavedObservation, TargetData } from '../microscope';
 afterEach(clearLesson);
 it('revokes a retained lesson when its saved step is removed while another page is open', async () => {
   const selection = { runId: 'abcdefabcdef', step: 0, revision: 'a'.repeat(64), confirmPrivate: false };

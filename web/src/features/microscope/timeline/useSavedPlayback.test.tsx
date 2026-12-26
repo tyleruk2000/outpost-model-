@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { FRAME_MS } from "../../runs/Scrubber";
+import { FRAME_MS } from "../../runs/index.saves";
 import { useSavedPlayback, type PlaybackOptions, type PlaybackPosition } from "./useSavedPlayback";
 
 const frames = [0, 2, 7].map(step => ({ step, format: step === 2 ? "snapshot" as const : "checkpoint" as const,

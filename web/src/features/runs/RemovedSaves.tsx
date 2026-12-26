@@ -7,7 +7,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import type { RunInfo, RunMetrics } from "../../api/types";
-import { removedSaves, removedSentence } from "../microscope/timeline/savedFrames";
+import { removedSaves, removedSentence } from "../microscope/index.timeline";
 import { runMetricsQuery } from "./metrics";
 
 type RunSaves = Pick<RunInfo, "id" | "checkpoints" | "steps_available" | "archived" | "kind">;
