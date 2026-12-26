@@ -10,7 +10,7 @@ import { Explained } from "../../components/ControlHelp";
 import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { ErrorState, Loading } from "../../components/StateViews";
-import { archiveOffline } from "../storage/ArchiveNotice";
+import { archiveOffline } from "../../components/ArchiveNotice";
 import { isActive, runActionKey, runPath, runQuery } from "./queries";
 import { timelinePath } from "./Timeline";
 import { TrainingLessonEvidence } from "./TrainingLessonEvidence";

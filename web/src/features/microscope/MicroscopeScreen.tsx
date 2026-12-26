@@ -19,7 +19,7 @@ import { accessRequired, sessionGeneration, useAccessRequired } from "../../api/
 import { inspectEncoderPath } from "../embeddings/scratchLinks";
 import { chooseRun, savedSteps } from "../explore/state";
 import { RUN_STATUS_LABELS, shortId } from "../runs/queries";
-import { archiveOffline } from "../storage/ArchiveNotice";
+import { archiveOffline } from "../../components/ArchiveNotice";
 import type { SavedSource as EmbeddingSource } from "./embeddings/embeddingsApi";
 import { observeStep } from "./modelState";
 import { microscopeSearch, readMicroscopeRoute, type MicroscopeRoute, type StageId } from "./paths";

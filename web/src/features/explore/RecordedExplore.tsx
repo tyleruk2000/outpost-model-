@@ -18,7 +18,7 @@ import { matchesRecordedChatConsent, RecordedChatConsent } from "../chat/Recorde
 import { RecordedChatEvidence } from "../chat/RecordedChatEvidence";
 import { ReplyPlayback } from "../chat/ReplyPlayback";
 import { MeasuredPath } from "../chat/ReplyWalkthrough";
-import { archiveOffline } from "../storage/ArchiveNotice";
+import { archiveOffline } from "../../components/ArchiveNotice";
 import { savedSteps } from "./state";
 import { StepThrough } from "./StepThrough";
 

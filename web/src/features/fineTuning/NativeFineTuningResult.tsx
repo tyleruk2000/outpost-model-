@@ -13,7 +13,7 @@ import { ComparedPrompts } from '../runs/ComparedPrompts';
 import { MatchedValidation } from '../runs/MatchedValidation';
 import { isActive, runAction } from '../runs/queries';
 import { savedChoices, type SaveChoice } from '../runs/savedComparison';
-import { archiveOffline } from '../storage/ArchiveNotice';
+import { archiveOffline } from '../../components/ArchiveNotice';
 import '../runs/runs.css';
 
 export function NativeFineTuningResult({id}:{id:string}) {

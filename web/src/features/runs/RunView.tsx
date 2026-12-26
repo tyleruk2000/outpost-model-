@@ -22,7 +22,7 @@ import { ExplainPanel, useExplainTitle } from "../../components/ExplainPanel";
 import { formatDate, formatLearningRate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { archiveOffline } from "../storage/ArchiveNotice";
+import { archiveOffline } from "../../components/ArchiveNotice";
 import { tokeniserQuery } from "../tokenisers/queries";
 import { kindsQuery } from "../train/queries";
 import { LineChart } from "../../components/LineChart";

@@ -11,7 +11,7 @@ import { isEncoderRun } from "../embeddings/minilmApi";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
+import { ArchiveNotice, archiveOffline } from "../../components/ArchiveNotice";
 import { readOnlyRunsQuery, runsQuery } from "../../api/queries";
 import type { RunInfo } from "../../api/types";
 import { Page } from "../../components/Page";

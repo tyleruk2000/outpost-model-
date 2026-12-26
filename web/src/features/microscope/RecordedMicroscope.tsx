@@ -14,7 +14,7 @@ import { PortableReplyExport } from "../chat/PortableReplyActions";
 import { matchesRecordedChatConsent, RecordedChatConsent } from "../chat/RecordedChatConsent";
 import { RecordedChatEvidence } from "../chat/RecordedChatEvidence";
 import { savedSteps } from "../explore/state";
-import { archiveOffline } from "../storage/ArchiveNotice";
+import { archiveOffline } from "../../components/ArchiveNotice";
 import type { SavedSource } from "./embeddings/embeddingsApi";
 import { microscopeSearch, readMicroscopeRoute } from "./paths";
 import { stepTitle } from "./stepLabels";

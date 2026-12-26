@@ -28,7 +28,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { inputEvidence } from "../embeddings/scratchApi";
 import { isEncoderRun, miniLMInput } from "../embeddings/minilmApi";
 import { evaluateEncoderPath } from "../embeddings/scratchLinks";
-import { archiveOffline } from "../storage/ArchiveNotice";
+import { archiveOffline } from "../../components/ArchiveNotice";
 import { switchesOn } from "../train/form";
 import { experimentPath, kindsQuery } from "../train/queries";
 import { guideHref } from "../../content/guideSlugs";

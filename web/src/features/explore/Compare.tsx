@@ -22,7 +22,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { exactText, TokenStrip, visibleText } from "../../components/TokenStrip";
 import { shortId } from "../runs/queries";
 import { causalMaskOf, HeadGrid, SHARE } from "./AttentionPanel";
-import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
+import { ArchiveNotice, archiveOffline } from "../../components/ArchiveNotice";
 import { CheckpointPicker } from "./CheckpointPicker";
 import { AnswerSentence, LensTable } from "./LayersPanel";
 import { formatPercent } from "./odds";

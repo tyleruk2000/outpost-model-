@@ -13,7 +13,7 @@ import { LayerStats } from "../../runs/LayerStats";
 import { LearningRateChart, LossChart, SpeedCharts, UpdateSpeedChart } from "../../runs/RunCharts";
 import { WhereTimeGoes } from "../../runs/WhereTimeGoes";
 import { useRunMetrics } from "../../runs/metrics";
-import { archiveOffline } from "../../storage/ArchiveNotice";
+import { archiveOffline } from "../../../components/ArchiveNotice";
 import { microscopeSearch } from "../paths";
 import "../../runs/runs.css";
 import { evaluatedAt, perplexity, retainedWork } from "./evidence";

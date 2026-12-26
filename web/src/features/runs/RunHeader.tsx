@@ -15,7 +15,7 @@ import type { RunInfo, RunStepRow } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
-import { ArchiveNotice } from "../storage/ArchiveNotice";
+import { ArchiveNotice } from "../../components/ArchiveNotice";
 import { RecentWork } from "../microscope/metrics/RecentWork";
 import { useRecentUpdates } from "../microscope/metrics/recentUpdates";
 import { switchesOn } from "../train/form";

@@ -15,7 +15,7 @@ import { datasetsQuery, datasetIsUsable } from '../datasets/queries';
 import { observeStep } from '../microscope/modelState';
 import { savedChoices, type SaveChoice } from '../runs/savedComparison';
 import { shortId, trainedOnName } from '../runs/queries';
-import { archiveOffline } from '../storage/ArchiveNotice';
+import { archiveOffline } from '../../components/ArchiveNotice';
 import { guideHref } from '../../content/guideSlugs';
 import { previewNative, startNative, type NativePreview, type NativeSelection } from './nativeApi';
 import { NativeFineTuningResult } from './NativeFineTuningResult';

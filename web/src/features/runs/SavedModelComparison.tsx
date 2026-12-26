@@ -11,7 +11,7 @@ import { isEncoderRun } from "../embeddings/minilmApi";
 import { evaluateEncoderPath, inspectEncoderPath } from "../embeddings/scratchLinks";
 import { observeStep, type SavedObservation } from "../microscope/modelState";
 import { microscopeSearch } from "../microscope/paths";
-import { archiveOffline } from "../storage/ArchiveNotice";
+import { archiveOffline } from "../../components/ArchiveNotice";
 import { shortId } from "./queries";
 import { ComparedArrays, ComparedPrompts } from "./ComparedPrompts";
 import { MatchedValidation } from "./MatchedValidation";

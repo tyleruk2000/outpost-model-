@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import type { RunInfo } from "../../api/types";
+import type { RunInfo } from "../api/types";
 
 export function archiveOffline(run: RunInfo | undefined): boolean {
   return run?.checkpoint_location_connected === false || (run?.archived === true && run.archive_connected === false);

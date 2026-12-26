@@ -18,7 +18,7 @@
 
 import { Explained } from "../../components/ControlHelp";
 import { isEncoderRun } from "../embeddings/minilmApi";
-import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
+import { ArchiveNotice, archiveOffline } from "../../components/ArchiveNotice";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useCallback, useId, useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
