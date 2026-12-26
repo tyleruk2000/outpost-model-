@@ -54,7 +54,7 @@ def test_hello_pins_the_identity_at_add_time(fake):
     fleet = make_client(fake, machine=None)
     hello = fleet.hello("Laptop")
     assert hello.machine == MACHINE and fleet.machine == MACHINE
-    assert hello.protocol == 1 and hello.devices == ("cpu",) and hello.kinds == ("gpt",)
+    assert hello.protocol == 2 and hello.devices == ("cpu",) and hello.kinds == ("gpt",)
     assert fleet.last_address.kind == "loopback"
 
 
@@ -214,7 +214,7 @@ def _vector_transport(seen: list, *, answer_body: bytes, machine: str = "a1" * 1
             machine=machine, controller=headers[protocol.H_CONTROLLER], nonce=headers[protocol.H_NONCE],
             request_signature=headers[protocol.H_SIGNATURE], status=200, body_sha256=protocol.body_hash(answer_body)))
         return httpx.Response(200, content=answer_body, headers={
-            protocol.H_PROTOCOL: "1", protocol.H_MACHINE: machine, protocol.H_BODY: protocol.body_hash(answer_body),
+            protocol.H_PROTOCOL: str(protocol.FLEET_PROTOCOL), protocol.H_MACHINE: machine, protocol.H_BODY: protocol.body_hash(answer_body),
             protocol.H_SIGNATURE: signature})
 
     return httpx.MockTransport(handle)
@@ -237,11 +237,12 @@ def test_request_a_is_signed_as_the_vector_says(fixed_time_and_nonce):
     (request,) = seen
     assert request.content == b'{"controller_name":"Laptop"}'
     assert request.headers["host"] == "192.168.1.20:8321"
-    assert request.headers[protocol.H_SIGNATURE] == "c2c19e66e0cd26d8e078c8e5a077a9b9bc868c7aa813dcfa01c16078438b7063"
+    assert request.headers[protocol.H_SIGNATURE] == "9d4dc1fbacdc8e419e334f24fcf6ce8963342d58d1026aa306b1db2237e551ca"
+    assert protocol.H_TARGET not in request.headers  # an add's first hello: the identity is not known yet
     assert protocol.sign(KEY, protocol.answer_text(
         machine="a1" * 16, controller=CONTROLLER, nonce="0123456789abcdef0123456789abcdef",
         request_signature=request.headers[protocol.H_SIGNATURE], status=200,
-        body_sha256=protocol.body_hash(b'{"ok":true}'))) == "8b77e3855a40602f83e9a910c501cf4548cf099e6b7cefb963367f898c05709d"
+        body_sha256=protocol.body_hash(b'{"ok":true}'))) == "7df3f93d9c02f2a6152f96a04fe2d9b1072c640bc1e3edbe828bd848a3cef6b4"
 
 
 def test_request_b_is_signed_as_the_vector_says(fixed_time_and_nonce):
@@ -253,7 +254,8 @@ def test_request_b_is_signed_as_the_vector_says(fixed_time_and_nonce):
     (request,) = seen
     assert request.url.raw_path == b"/api/fleet/peer/v1/runs/0a1b2c3d4e5f/metrics?after=40"
     assert request.headers["host"] == "127.0.0.1:18421"
-    assert request.headers[protocol.H_SIGNATURE] == "9b831e6caf17a063eca84d1eb9326b1528c976291a20875d9264c46c10f24d0f"
+    assert request.headers[protocol.H_SIGNATURE] == "812d017d126248f5eb5ad6246ecde53a89ace2dc1b0f437cfc5139b7a4ad9a36"
+    assert request.headers[protocol.H_TARGET] == "a1" * 16
 
 
 # --- Unsigned answers: mapped to plain states, their text never trusted ----------------------
@@ -267,7 +269,7 @@ def test_request_b_is_signed_as_the_vector_says(fixed_time_and_nonce):
         ("not_a_lab_html", "fleet_not_a_lab"),
         ("key_rejected", "fleet_key_rejected"),
         ("unsigned_lies", "fleet_key_rejected"),
-        ("protocol_2", "fleet_protocol_mismatch"),
+        ("protocol_1", "fleet_protocol_mismatch"),
         ("redirect", "fleet_not_a_lab"),
     ],
 )
@@ -279,7 +281,7 @@ def test_unsigned_answers_map_to_plain_states(fake, mode, code):
     assert SCRIPT not in rendered and "evil" not in rendered
 
 
-@pytest.mark.parametrize(("value", "claimed"), [(b"\xb2", None), ("١".encode(), None), (b"2", 2), (b"0002", 2)])
+@pytest.mark.parametrize(("value", "claimed"), [(b"\xb2", None), ("١".encode(), None), (b"1", 1), (b"0001", 1), (b"3", 3)])
 def test_a_protocol_header_in_other_digits_is_a_plain_state(value, claimed):
     # Anyone at the address can send these, with no key: "²" passes str.isdigit but
     # not int(), and "١" (Arabic-Indic one) passes both, so only ASCII digits count.
@@ -325,10 +327,12 @@ def test_a_long_unsigned_body_is_not_parsed(monkeypatch):
 
 
 def test_protocol_mismatch_is_marked_as_the_machines_unverified_claim(fake):
-    fake.mode = "protocol_2"
+    fake.mode = "protocol_1"
     error = error_of(make_client(fake).status)
-    assert error.detail == {"machine_protocol": 2, "lab_protocol": 1, "verified": False}
+    assert error.detail == {"machine_protocol": 1, "lab_protocol": 2, "verified": False}
     assert "not signed" in error.message
+    # A machine on the older version: the words say which lab to update.
+    assert error.hint == "Update the lab on that machine (git pull, then restart it) and check again."
 
 
 def test_a_wrong_key_is_refused_by_the_machine(fake):
@@ -417,11 +421,43 @@ def test_a_hostile_run_id_never_reaches_a_path(fake):
         fleet.metrics("../../x", 0)
 
 
-def test_a_signed_hello_saying_protocol_2_is_a_verified_mismatch(fake):
-    fake.mode = "protocol_answer_2"
+def test_a_signed_hello_saying_protocol_3_is_a_verified_mismatch(fake):
+    fake.mode = "protocol_answer_3"
     error = error_of(lambda: make_client(fake, machine=None).hello("Laptop"))
     assert error.code == "fleet_protocol_mismatch"
-    assert error.detail["verified"] is True and error.detail["machine_protocol"] == 2
+    assert error.detail["verified"] is True and error.detail["machine_protocol"] == 3
+    # A newer machine than this lab: this lab is the one to update.
+    assert error.hint == "Update this lab (git pull, then restart it) and check again."
+
+
+def _target_of(received: dict) -> list[str]:
+    return [value for name, value in received["headers"] if name.lower() == protocol.H_TARGET]
+
+
+def test_every_request_names_the_pinned_machine_and_only_an_adds_hello_names_none(fake):
+    adding = make_client(fake, machine=None)
+    adding.hello("Laptop")
+    assert _target_of(fake.requests[-1]) == []
+    # Once pinned by that hello, the same client names the machine in every request.
+    adding.hello("Laptop")
+    adding.status()
+    pinned = make_client(fake)
+    pinned.hello("Laptop")
+    pinned.status()
+    assert [_target_of(received) for received in fake.requests[1:]] == [[fake.machine]] * 4
+
+
+def test_a_machine_with_another_identity_answering_a_bound_request_is_identity_changed(fake):
+    # The address now leads to a machine holding the same key but with another identity:
+    # it refuses the request signed for the pinned one, and signs its refusal itself.
+    changed = []
+    fleet = make_client(fake, machine=OTHER_MACHINE)
+    fleet.identity_changed = changed.append
+    error = error_of(fleet.status)
+    assert error.code == "fleet_identity_changed"
+    assert error.detail == {"pinned": OTHER_MACHINE, "answered": fake.machine}
+    assert changed == [fake.machine]
+    assert _target_of(fake.requests[-1]) == [OTHER_MACHINE]
 
 
 @pytest.mark.parametrize(
@@ -601,10 +637,10 @@ def test_bodies_over_their_caps_are_not_sent(fake, tmp_path):
 # --- Secrets -------------------------------------------------------------------------------------
 
 ALL_MODES = [
-    "good", "unsigned", "access_off_404", "not_a_lab_html", "protocol_2", "key_rejected", "unsigned_lies",
+    "good", "unsigned", "access_off_404", "not_a_lab_html", "protocol_1", "key_rejected", "unsigned_lies",
     "bad_signature", "replayed_answer", "body_changed", "other_identity", "missing_header", "duplicate_signature",
     "bad_identity", "bad_run_id", "not_json", "nan", "duplicate_keys", "long_strings", "bidi_strings",
-    "script_strings", "endless_pages", "bad_cursor", "server_error", "protocol_answer_2", "clock_ahead_400",
+    "script_strings", "endless_pages", "bad_cursor", "server_error", "protocol_answer_3", "clock_ahead_400",
     "oversized", "oversized_undeclared", "gzip_bomb", "close_early",
 ]
 

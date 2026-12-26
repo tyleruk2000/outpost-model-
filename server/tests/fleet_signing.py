@@ -4,7 +4,7 @@ check a machine's signed answer, with nothing but `modellab.fleet.protocol`.
 It is deliberately not the control lab's client (task 7 builds that): it signs the
 exact bytes a test chooses, so a test can also send what a real client never would.
 
-    request = sign_request(key, method="POST", op="hello", body=b'{"controller_name":"Laptop"}')
+    request = sign_request(key, target=machine, method="POST", op="hello", body=b'{"controller_name":"Laptop"}')
     answer = request.send(client)
     assert answer_is_signed(answer, key=key, machine=machine, request=request)
 """
@@ -14,8 +14,11 @@ from dataclasses import dataclass, field
 
 from modellab.fleet import protocol
 from modellab.fleet.protocol import (
-    FLEET_PROTOCOL, H_BODY, H_CONTROLLER, H_KEY, H_MACHINE, H_NONCE, H_PROTOCOL, H_SIGNATURE, H_TIME, PEER_PREFIX,
+    FLEET_PROTOCOL, H_BODY, H_CONTROLLER, H_KEY, H_MACHINE, H_NONCE, H_PROTOCOL, H_SIGNATURE, H_TARGET, H_TIME,
+    PEER_PREFIX,
 )
+
+_SIGNED = object()
 
 CONTROLLER = "c0" * 16
 """The control lab identity tests sign with unless they choose another."""
@@ -48,11 +51,15 @@ class SignedRequest:
                               headers=self.header_list(), **kwargs)
 
 
-def sign_request(key: str, *, method: str = "GET", op: str | None = None, path: str | None = None, query: str = "",
+def sign_request(key: str, *, target: str | None, method: str = "GET", op: str | None = None, path: str | None = None, query: str = "",
                  body: bytes = b"", controller: str = CONTROLLER, host: str = HOST, time: str | int | None = None,
                  nonce: str | None = None, key_id: str | None = None, signed_body: bytes | None = None,
-                 protocol_header: str = str(FLEET_PROTOCOL)) -> SignedRequest:
+                 protocol_header: str = str(FLEET_PROTOCOL), target_header: object = _SIGNED) -> SignedRequest:
     """A request signed with `key` as the design's request text says.
+
+    `target` is the identity of the machine the request is for, or None for an add's
+    first hello (no target header, an empty field in the text). `target_header` sends
+    another value in that header than the one signed (None: no header).
 
     `op` is the operation's path under `PEER_PREFIX` (`"hello"`, `"runs/0a1b2c3d4e5f"`);
     `path` gives the whole path instead. `signed_body` signs a different body from the
@@ -64,7 +71,7 @@ def sign_request(key: str, *, method: str = "GET", op: str | None = None, path: 
     time_text = str(int(_time.time()) if time is None else time)
     digest = protocol.body_hash(body if signed_body is None else signed_body)
     text = protocol.request_text(method=method, host=host, path=path, query=query, time=time_text, nonce=nonce,
-                                 controller=controller, body_sha256=digest)
+                                 controller=controller, target=target or "", body_sha256=digest)
     signature = protocol.sign(key, text)
     headers = {
         H_PROTOCOL: protocol_header,
@@ -75,6 +82,9 @@ def sign_request(key: str, *, method: str = "GET", op: str | None = None, path: 
         H_BODY: digest,
         H_SIGNATURE: signature,
     }
+    sent_target = target if target_header is _SIGNED else target_header
+    if sent_target is not None:
+        headers[H_TARGET] = sent_target
     if host != HOST:
         headers["host"] = host
     return SignedRequest(method=method, path=path, query=query, body=body, headers=headers, nonce=nonce,

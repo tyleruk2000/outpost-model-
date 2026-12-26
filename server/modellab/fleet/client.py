@@ -12,7 +12,8 @@ One exchange, in order:
 2. Resolve the machine's name **once** and check every address it gives
    (`addresses.resolve`), within the exchange's total deadline.
 3. Sign the request (`protocol.request_text`, `protocol.sign`) with `Host` set to the
-   address's `name:port` exactly as signed, and connect to a checked address itself:
+   address's `name:port` exactly as signed and the pinned identity as its target (none
+   only on an add's first `hello`), and connect to a checked address itself:
    the connection is made by `_CheckedBackend`, which refuses any other address, so a
    name cannot resolve differently at connect time. No proxy is taken from the
    environment and no redirect is followed. `Accept-Encoding: identity` is sent.
@@ -152,10 +153,16 @@ def _too_large(limit: int) -> FleetError:
 def _protocol_mismatch(machine_protocol: int | None, *, verified: bool) -> FleetError:
     there = "an unknown fleet protocol" if machine_protocol is None else f"fleet protocol {machine_protocol}"
     claim = "" if verified else " (the machine's own claim, not signed)"
+    if machine_protocol is not None and machine_protocol < protocol.FLEET_PROTOCOL:
+        older = "the lab on that machine"
+    elif machine_protocol is not None and machine_protocol > protocol.FLEET_PROTOCOL:
+        older = "this lab"
+    else:
+        older = "the older lab"
     return FleetError(
         "fleet_protocol_mismatch",
         f"This machine speaks {there}{claim}; this lab speaks {protocol.FLEET_PROTOCOL}.",
-        "Update the older lab (git pull, then restart it) and check again.",
+        f"Update {older} (git pull, then restart it) and check again.",
         status=409,
         detail={"machine_protocol": machine_protocol, "lab_protocol": protocol.FLEET_PROTOCOL, "verified": verified},
     )
@@ -569,9 +576,12 @@ class FleetClient:
                 digest, content, length = protocol.body_hash(b""), None, None
             else:
                 digest, content, length = protocol.body_hash(body), body, len(body)
+            # The identity this request is for: a machine with any other refuses it. Only
+            # an add's first hello goes before it is known (checked above), with none.
+            target = self._machine or ""
             text = protocol.request_text(
                 method=method, host=self.address.host, path=path, query=query, time=sent_at, nonce=nonce,
-                controller=self.controller, body_sha256=digest,
+                controller=self.controller, target=target, body_sha256=digest,
             )
             signature = protocol.sign(self._key, text)
             headers = {
@@ -588,6 +598,8 @@ class FleetClient:
                 protocol.H_BODY: digest,
                 protocol.H_SIGNATURE: signature,
             }
+            if target:
+                headers[protocol.H_TARGET] = target
             if length is not None:
                 headers["Content-Type"] = content_type
                 headers["Content-Length"] = str(length)

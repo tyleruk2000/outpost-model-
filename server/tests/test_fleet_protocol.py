@@ -45,6 +45,7 @@ REQUEST = dict(
     time="1766232000",
     nonce="0123456789abcdef0123456789abcdef",
     controller="c0" * 16,
+    target="",
     body_sha256=body_hash(b'{"controller_name":"Laptop"}'),
 )
 REQUEST_B = dict(
@@ -55,9 +56,10 @@ REQUEST_B = dict(
     time="1766232000",
     nonce="0123456789abcdef0123456789abcdef",
     controller="c0" * 16,
+    target="a1" * 16,
     body_sha256=body_hash(b""),
 )
-SIGNATURE_A = "c2c19e66e0cd26d8e078c8e5a077a9b9bc868c7aa813dcfa01c16078438b7063"
+SIGNATURE_A = "9d4dc1fbacdc8e419e334f24fcf6ce8963342d58d1026aa306b1db2237e551ca"
 ANSWER = dict(
     machine="a1" * 16,
     controller="c0" * 16,
@@ -84,12 +86,18 @@ def test_vectors(vector):
 
 
 def test_vectors_file_has_the_specs_shape():
-    assert [v["kind"] for v in VECTORS] == ["request", "answer", "request"]
+    assert [v["kind"] for v in VECTORS] == ["request", "answer", "request", "request"]
     for vector in VECTORS:
         assert set(vector) == {"name", "key", "kind", "fields", "body_hex", "text_hex", "signature"}
     # The answer vector answers request A: it covers A's nonce and signature.
     assert VECTORS[1]["fields"]["request_signature"] == VECTORS[0]["signature"]
     assert VECTORS[1]["fields"]["nonce"] == VECTORS[0]["fields"]["nonce"]
+    # Request A is an add's first hello, sent before the identity is known; B and C name
+    # the machine the answer to A came from, and C differs from A in that field alone.
+    assert VECTORS[0]["fields"]["target"] == ""
+    assert VECTORS[2]["fields"]["target"] == VECTORS[3]["fields"]["target"] == VECTORS[1]["fields"]["machine"]
+    assert {**VECTORS[3]["fields"], "target": ""} == VECTORS[0]["fields"]
+    assert VECTORS[3]["signature"] != VECTORS[0]["signature"]
 
 
 def test_body_hashes_are_the_specs_values():
@@ -105,9 +113,12 @@ def test_vector_a_signature_is_the_spec_value():
 
 
 def test_answer_and_vector_b_signatures_are_the_spec_values():
-    assert sign(KEY, answer_text(**ANSWER)) == "8b77e3855a40602f83e9a910c501cf4548cf099e6b7cefb963367f898c05709d"
+    assert sign(KEY, answer_text(**ANSWER)) == "7df3f93d9c02f2a6152f96a04fe2d9b1072c640bc1e3edbe828bd848a3cef6b4"
     assert sign(KEY, request_text(**REQUEST_B)) == (
-        "9b831e6caf17a063eca84d1eb9326b1528c976291a20875d9264c46c10f24d0f"
+        "812d017d126248f5eb5ad6246ecde53a89ace2dc1b0f437cfc5139b7a4ad9a36"
+    )
+    assert sign(KEY, request_text(**{**REQUEST, "target": "a1" * 16})) == (
+        "0161b2feca6f580b57165302f81bd17b3d46339efbc92c04e8a08cb77ed33343"
     )
 
 
@@ -115,7 +126,7 @@ def test_texts_are_the_fields_joined_by_newlines_without_a_trailing_one():
     text = request_text(**REQUEST)
     assert text.split(b"\n") == [
         b"modellab-fleet-request",
-        b"1",
+        b"2",
         b"POST",
         b"192.168.1.20:8321",
         b"/api/fleet/peer/v1/hello",
@@ -123,9 +134,11 @@ def test_texts_are_the_fields_joined_by_newlines_without_a_trailing_one():
         b"1766232000",
         b"0123456789abcdef0123456789abcdef",
         b"c0" * 16,
+        b"",
         REQUEST["body_sha256"].encode(),
     ]
-    assert answer_text(**ANSWER).split(b"\n")[:2] == [b"modellab-fleet-answer", b"1"]
+    assert request_text(**REQUEST_B).split(b"\n")[9] == b"a1" * 16
+    assert answer_text(**ANSWER).split(b"\n")[:2] == [b"modellab-fleet-answer", b"2"]
     assert len(answer_text(**ANSWER).split(b"\n")) == 8
     assert not text.endswith(b"\n")
 
@@ -135,11 +148,14 @@ def test_short_key_id():
 
 
 def test_constants():
-    assert FLEET_PROTOCOL == 1
+    assert FLEET_PROTOCOL == 2
+    # The path keeps v1: a protocol-1 machine refuses any other path as a bad signature
+    # (shown as "Key refused"), but on this one it reaches its protocol check.
     assert PEER_PREFIX == "/api/fleet/peer/v1/"
     assert (TIME_WINDOW_S, NONCE_TTL_S, NONCE_CAPACITY) == (300, 660, 65_536)
     assert protocol.H_SIGNATURE == "x-modellab-fleet-signature"
     assert protocol.H_MACHINE == "x-modellab-fleet-machine"
+    assert protocol.H_TARGET == "x-modellab-fleet-target"
 
 
 def test_the_hmac_key_is_the_decoded_bytes_not_the_text():
@@ -161,7 +177,8 @@ def _other_char(value: str, index: int) -> str:
     raise AssertionError("no replacement")
 
 
-@pytest.mark.parametrize("field", ["method", "host", "path", "query", "time", "nonce", "controller", "body_sha256"])
+@pytest.mark.parametrize("field", ["method", "host", "path", "query", "time", "nonce", "controller", "target",
+                                   "body_sha256"])
 def test_any_changed_request_field_fails_verification(field):
     signature = sign(KEY, request_text(**REQUEST_B))
     variants = []
@@ -175,6 +192,10 @@ def test_any_changed_request_field_fails_verification(field):
         variants = [{**REQUEST_B, "query": q} for q in ("", "after=41", "after=4", "aftes=40", "after=40&x=1")]
     elif field == "time":
         variants = [{**REQUEST_B, "time": t} for t in ("1766232001", "176623200", "1766232000" + "0")]
+    elif field == "target":
+        # Another machine, or no machine named: a request for one machine is no other's.
+        variants = [{**REQUEST_B, "target": t} for t in ("b2" * 16, "")]
+        variants += [{**REQUEST_B, "target": _other_char(value, i)} for i in range(len(value))]
     else:
         variants = [{**REQUEST_B, field: _other_char(value, i)} for i in range(len(value)) if value[i] not in ".:"]
     assert variants
@@ -241,7 +262,7 @@ def test_request_and_answer_texts_never_coincide():
     request = request_text(**REQUEST)
     answer = answer_text(**ANSWER)
     assert request.split(b"\n")[0] != answer.split(b"\n")[0]
-    assert (request.count(b"\n"), answer.count(b"\n")) == (9, 7)
+    assert (request.count(b"\n"), answer.count(b"\n")) == (10, 7)
 
 
 def test_an_answer_is_bound_to_its_request():
@@ -258,9 +279,10 @@ def test_an_answer_is_bound_to_its_request():
 @pytest.mark.parametrize("field", REQUEST_STRINGS)
 @pytest.mark.parametrize("bad", ["\n", "\r", "\x00", " ", "\t"])
 def test_request_fields_containing_the_delimiter_or_controls_are_refused(field, bad):
-    for value in (REQUEST[field] + bad, bad + REQUEST[field], REQUEST[field][:3] + bad + REQUEST[field][3:]):
-        with pytest.raises(ValueError):
-            request_text(**{**REQUEST, field: value})
+    for fields in (REQUEST, REQUEST_B):  # REQUEST's target is empty, REQUEST_B's is set
+        for value in (fields[field] + bad, bad + fields[field], fields[field][:3] + bad + fields[field][3:]):
+            with pytest.raises(ValueError):
+                request_text(**{**fields, field: value})
 
 
 @pytest.mark.parametrize("field", ANSWER_STRINGS)
@@ -289,6 +311,12 @@ def test_answer_fields_containing_the_delimiter_are_refused(field, bad):
         {"nonce": "0123456789abcdef0123456789abcde"},
         {"nonce": "0123456789abcdef0123456789abcdef0"},
         {"controller": "g" * 32},
+        {"target": "A1" * 16},
+        {"target": "a1" * 15},
+        {"target": "a1" * 17},
+        {"target": "a1" * 16 + "\n"},
+        {"target": " "},
+        {"target": "-"},
         {"time": "01"},
         {"time": "-1"},
         {"time": "+1"},
@@ -352,6 +380,14 @@ class _Liar(str):
         return True
 
     __hash__ = str.__hash__
+
+
+def test_request_text_requires_a_target_argument():
+    # Every caller decides: the machine's identity, or empty for an add's first hello.
+    fields = dict(REQUEST)
+    del fields["target"]
+    with pytest.raises(TypeError):
+        request_text(**fields)
 
 
 @pytest.mark.parametrize("field", REQUEST_STRINGS)

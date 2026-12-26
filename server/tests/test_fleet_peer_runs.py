@@ -61,7 +61,7 @@ class Machine:
     def send(self, method: str, op: str, body: object = None, *, query: str = "", controller: str = CONTROLLER,
              raw: bytes | None = None):
         content = raw if raw is not None else (b"" if body is None else json.dumps(body).encode())
-        request = sign_request(self.key, method=method, op=op, query=query, body=content, controller=controller)
+        request = sign_request(self.key, target=self.machine, method=method, op=op, query=query, body=content, controller=controller)
         response = request.send(self.client)
         assert answer_is_signed(response, key=self.key, machine=self.machine, request=request), response.text
         return response
@@ -238,11 +238,11 @@ def test_every_operation_is_idempotent_across_a_restart(fleet_env, tmp_path):
         occupying = _occupy(blocker)
         body = json.dumps({"request_id": _rid(7), "name": "Sent", "controller_name": "Laptop", "settings": SHORT,
                            "data": data}).encode()
-        create = sign_request(key, method="POST", op="runs", body=body)
+        create = sign_request(key, target=identity, method="POST", op="runs", body=body)
         made = create.send(client)
         assert made.status_code == 200 and made.json()["status"] == "queued"
         run_id = made.json()["run_id"]
-        stop = sign_request(key, method="POST", op=f"runs/{run_id}/stop")
+        stop = sign_request(key, target=identity, method="POST", op=f"runs/{run_id}/stop")
         assert stop.send(client).json() == {"run_id": run_id, "status": "stopped"}
         client.post(f"/api/runs/{occupying}/stop")
         wait_for_status(client, occupying, *SETTLED)

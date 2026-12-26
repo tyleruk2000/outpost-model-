@@ -5,21 +5,24 @@ A lab started with `MODELLAB_FLEET_PEER=1` answers control labs under
 the Host, origin and cross-site checks still apply) and `AccessMiddleware` (whose
 exemption for these paths skips only the browser credential, not the data folder's
 identity check). It follows "Verifying a request, in this order" in
-`docs/superpowers/specs/2026-12-20-fleet-of-machines-design.md`:
+`docs/superpowers/specs/2026-12-26-fleet-protocol-target-binding-design.md` (protocol 2):
 
 1. header syntax, path, query, method, no `Transfer-Encoding`, `Content-Length` within
-   the operation's request cap: refused unsigned (`fleet_signature`, `fleet_too_large`);
-2. protocol header not `1`: refused unsigned (`fleet_protocol_mismatch`);
+   the operation's request cap, the target header at most once and 32 hex: refused
+   unsigned (`fleet_signature`, `fleet_too_large`);
+2. protocol header not `2`: refused unsigned (`fleet_protocol_mismatch`);
 3. key id not this machine's: refused unsigned (`fleet_key_rejected`), counted;
 4. signature: refused unsigned (`fleet_signature`), counted. From here every answer is
    signed over the request's nonce and signature;
-5. time within 300 s (`fleet_clock`, with `machine_time`);
-6. nonce new (`fleet_replay`), or the memory full (`fleet_busy`): admitted only here;
-7. body: at most `Content-Length` bytes, hashed as it is read, within a deadline
+5. target: not this machine's identity, or absent on anything but `POST hello` (an add's
+   first hello, sent before the identity is known): `fleet_wrong_machine`;
+6. time within 300 s (`fleet_clock`, with `machine_time`);
+7. nonce new (`fleet_replay`), or the memory full (`fleet_busy`): admitted only here;
+8. body: at most `Content-Length` bytes, hashed as it is read, within a deadline
    (`fleet_body_mismatch`);
-8. on to the route, with the verified controller id in `scope["state"]`.
+9. on to the route, with the verified controller id in `scope["state"]`.
 
-Nothing of the body is read before step 7, and a caller without the key gets no signed
+Nothing of the body is read before step 8, and a caller without the key gets no signed
 answer and makes the machine do no more than parse headers and compute one HMAC. The
 key is held only in `FleetPeer`, whose repr leaves it out; nothing here logs a header.
 
@@ -53,7 +56,8 @@ from modellab.errors import LabError
 from modellab.fleet import protocol
 from modellab.fleet.identity import FleetPeer
 from modellab.fleet.protocol import (
-    FLEET_PROTOCOL, H_BODY, H_CONTROLLER, H_KEY, H_MACHINE, H_NONCE, H_PROTOCOL, H_SIGNATURE, H_TIME, PEER_PREFIX,
+    FLEET_PROTOCOL, H_BODY, H_CONTROLLER, H_KEY, H_MACHINE, H_NONCE, H_PROTOCOL, H_SIGNATURE, H_TARGET, H_TIME,
+    PEER_PREFIX,
 )
 
 logger = logging.getLogger("modellab")
@@ -79,7 +83,7 @@ DEFAULT_ANSWER_CAP = 4 * 1024
 
 _CONTENT_LENGTH = re.compile(r"0|[1-9][0-9]{0,9}")
 _PROTOCOL_VALUE = re.compile(r".*", re.DOTALL)
-"""Any value, once: every value other than `1` is the step-2 protocol refusal, as the
+"""Any value, once: every value other than `2` is the step-2 protocol refusal, as the
 design's header table says (header bytes outside ASCII are refused at step 1 first)."""
 _DECIMAL = re.compile(r"0|[1-9][0-9]{0,11}")
 _SEGMENT = "[a-z0-9-]+"
@@ -95,7 +99,10 @@ _REQUIRED = (
     (H_SIGNATURE, protocol.HEX64),
     ("host", protocol.HOST),
 )
-_WATCHED = frozenset({name for name, _ in _REQUIRED} | {"content-length", "transfer-encoding"})
+_WATCHED = frozenset({name for name, _ in _REQUIRED} | {H_TARGET, "content-length", "transfer-encoding"})
+_UNBOUND = ("POST", PEER_PREFIX + "hello")
+"""The one request a machine accepts without a target: an add's first hello, which reads
+only and keeps nothing (`peer_routes.hello`)."""
 # Headers of a route's answer the middleware sets itself.
 _REPLACED = frozenset({b"content-length", b"content-type", b"transfer-encoding", b"content-encoding"})
 
@@ -277,13 +284,17 @@ class FailureLimiter:
 _REFUSALS = {
     "fleet_signature": (
         "This machine did not accept the request's fleet signature.",
-        "Check that the control lab holds this machine's fleet key and speaks fleet protocol 1."),
+        f"Check that the control lab holds this machine's fleet key and speaks fleet protocol {FLEET_PROTOCOL}."),
     "fleet_too_large": (
         "The request is larger than this machine accepts for that operation.",
         "Send less at once."),
     "fleet_protocol_mismatch": (
         f"This machine speaks fleet protocol {FLEET_PROTOCOL}.",
         "Update the older lab (git pull, then restart it) and check again."),
+    "fleet_wrong_machine": (
+        "This request was not signed for this machine.",
+        "A different machine answers at this address than the one the control lab added. If that is intended, "
+        "remove the machine on the control lab and add it again."),
     "fleet_key_rejected": (
         "This machine does not hold the fleet key the request was signed with.",
         "If the machine's key was replaced, remove the machine and add it again with the new key."),
@@ -349,6 +360,8 @@ class _Checked:
     controller: str
     time: str
     nonce: str
+    target: str
+    """The target header, or empty when it is absent."""
     body: str
     signature: str
     declared: int
@@ -400,12 +413,15 @@ def _check_syntax(scope, operations) -> _Checked | str:
     declared = int(lengths[0]) if lengths else 0
     if method == "GET" and declared:
         return "fleet_signature"
+    targets = seen.get(H_TARGET, ())
+    if len(targets) > 1 or (targets and protocol.IDENTITY.fullmatch(targets[0]) is None):
+        return "fleet_signature"
     operation = find_operation(operations, method, path)
     if declared > operation.request_cap:
         return "fleet_too_large"
     return _Checked(method=method, host=values["host"], path=path, query=query_text, protocol=values[H_PROTOCOL],
                     key_id=values[H_KEY], controller=values[H_CONTROLLER], time=values[H_TIME], nonce=values[H_NONCE],
-                    body=values[H_BODY], signature=values[H_SIGNATURE], declared=declared, operation=operation)
+                    target=targets[0] if targets else "", body=values[H_BODY], signature=values[H_SIGNATURE], declared=declared, operation=operation)
 
 
 # ---------------------------------------------------------------- step 7
@@ -632,25 +648,35 @@ class FleetPeerMiddleware:
         try:
             text = protocol.request_text(method=checked.method, host=checked.host, path=checked.path,
                                          query=checked.query, time=checked.time, nonce=checked.nonce,
-                                         controller=checked.controller, body_sha256=checked.body)
+                                         controller=checked.controller, target=checked.target,
+                                         body_sha256=checked.body)
         except ValueError:
             text = None
         if text is None or not protocol.verify(self.peer.key, text, checked.signature):
             await self._counted(scope, send, "fleet_signature")
             return
         signer = _Signer(self.peer, checked)
-        # 5. Time.
+        # 5. Target: a request signed for another machine, or for none, is refused here,
+        # before its time, its nonce (so it fills no memory) or a byte of its body.
+        if checked.target:
+            for_this = hmac.compare_digest(checked.target, self.peer.machine)
+        else:
+            for_this = (checked.method, checked.path) == _UNBOUND
+        if not for_this:
+            await signer.refuse(send, 409, "fleet_wrong_machine")
+            return
+        # 6. Time.
         now = _now()
         if protocol.check_time(int(checked.time), now) is not None:
             await signer.refuse(send, 401, "fleet_clock", machine_time=now)
             return
-        # 6. Nonce, admitted only now.
+        # 7. Nonce, admitted only now.
         admitted = self.nonces.admit(checked.nonce)
         if admitted != "new":
             await signer.refuse(send, 401 if admitted == "seen" else 503,
                                 "fleet_replay" if admitted == "seen" else "fleet_busy")
             return
-        # 7. Body.
+        # 8. Body.
         operation = checked.operation
         streamed = None
         if operation.streamed:
@@ -665,7 +691,7 @@ class FleetPeerMiddleware:
                 await signer.refuse(send, 400, "fleet_body_mismatch", message=refused.message, hint=refused.hint)
                 return
             inner_receive = _replay(body, receive)
-        # 8. On to the route, with the verified controller.
+        # 9. On to the route, with the verified controller.
         inner_state = {**(scope.get("state") or {}), "fleet_controller": checked.controller}
         if streamed is not None:
             inner_state["fleet_body"] = streamed  # read by `body_verified`
