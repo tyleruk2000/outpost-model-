@@ -230,10 +230,12 @@ Files are written to a temporary name and renamed into place, and a dataset is b
 a hidden staging folder and renamed, so a reader never sees half a file and a
 half-made item is never listed. A record written whole goes through `downloads/safefs.py`:
 `Folder.write` in a folder already open, or `write_atomic` and `write_json_atomic` by
-path. Both write `.<name>.tmp` without following a link and, by default, fsync the file
-and its folder before saying it is saved, so a run's `status.json` and `config.json`, a
-tokeniser's files, a local shard manifest and a dataset's `info.json` survive a power
-cut alike. A run rewrites `status.json` at every reported step; the fsync added about
+path. Both write `.<name>.tmp` without following a link. `write_atomic` and
+`write_json_atomic` by default, and `Folder.write` when asked (`durable=True`), fsync the
+file and its folder before saying it is saved, so a run's `status.json` and `config.json`,
+a tokeniser's files, a local shard manifest and a dataset's `info.json` survive a power
+cut alike once their folder exists. (A newly made run or tokeniser folder is not itself
+fsynced into its parent, so a power cut just after one is made can still lose it whole.) A run rewrites `status.json` at every reported step; the fsync added about
 0.1 ms to each (median, on the owner's Mac on 25 December 2026, with the machine busy),
 where a one-layer model of width 16 on the CPU took about 13 ms a step.
 
