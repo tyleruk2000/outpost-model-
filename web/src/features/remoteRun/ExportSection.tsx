@@ -74,7 +74,7 @@ function ExportCard({ report }: { report: ExportReport }) {
         </tbody>
       </table>
     </TableScroll>
-    <p>In the lab's data folder at <code>{report.folder}</code>, to copy for an upload by hand. The folder holds these two files and nothing else.</p>
+    <p>In the lab's data folder at <code>{report.folder}</code>, to copy for an upload by hand. When it was written, the folder held these two files and nothing else.</p>
     <p className="run-elsewhere__band">Not verified against Cloudflare: {report.format.unverified}</p>
     <div className="run-elsewhere__trip">
       <h4><GlossaryTerm term="Round trip">Round trip</GlossaryTerm>: {trip.holds ? "holds" : "does not hold"}</h4>
@@ -161,10 +161,14 @@ export function ExportSection({ data }: { data: RemoteRunAdapters }) {
       then reads them back and checks them again, including a <GlossaryTerm term="Round trip">round trip</GlossaryTerm>.
       It is written in this lab's data folder and sent nowhere.
     </p>
+    <p>
+      An export holds the adapter's numbers, which were learnt from the text it was trained on (for an own chat examples adapter,
+      your own examples): whoever has the files has what the adapter learnt from that text.
+    </p>
     {shown.length === 0
       ? <p className="run-elsewhere__band">
-          No saved adapter can be exported, so no Export button is offered: each one is refused for its base above, and an
-          export is offered only for an adapter that meets every stated rule. The smallest real path above leads to one that would.
+          No saved adapter can be exported, so no Export button is offered: every kind of adapter the lab trains is refused for
+          its base above, and an export is offered only for a saved adapter that meets every stated rule. The smallest real path above leads to one that would.
         </p>
       : <div className="run-elsewhere__offers">
           <h3>Can be exported</h3>

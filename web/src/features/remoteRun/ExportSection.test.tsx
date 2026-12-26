@@ -46,7 +46,9 @@ function withEligible(): RemoteRunAdapters {
 it("offers no export while nothing the lab trains can be exported, and says why", async () => {
   mount();
   const part = await section();
-  expect(part).toHaveTextContent("No saved adapter can be exported, so no Export button is offered: each one is refused for its base above");
+  expect(part).toHaveTextContent("No saved adapter can be exported, so no Export button is offered: every kind of adapter the lab trains is refused for its base above");
+  // What an export holds, said before anyone could make one.
+  expect(part).toHaveTextContent("An export holds the adapter's numbers, which were learnt from the text it was trained on (for an own chat examples adapter, your own examples): whoever has the files has what the adapter learnt from that text.");
   expect(screen.queryByRole("button", { name: "Export for Workers AI" })).not.toBeInTheDocument();
   expect(await within(part).findByText("No exports yet")).toBeVisible();
   expect(part).toHaveTextContent("Exactly two files, named as Cloudflare's page requires: adapter_config.json and adapter_model.safetensors");
@@ -82,6 +84,8 @@ it("shows a saved export's two files with their sizes and SHA-256, its round tri
     expect(within(files).getByRole("rowheader", { name: file.name }).closest("tr")).toHaveTextContent(file.sha256);
   }
   expect(card).toHaveTextContent(`In the lab's data folder at ${report.folder}`);
+  // Said of when it was written: the list does not reread the folder.
+  expect(card).toHaveTextContent("When it was written, the folder held these two files and nothing else.");
   expect(card).toHaveTextContent("for @cf/mistral/mistral-7b-instruct-v0.2-lora");
   expect(card).toHaveTextContent("Nothing was sent anywhere.");
   expect(within(card).getByRole("heading", { name: "Round trip: holds" })).toBeVisible();

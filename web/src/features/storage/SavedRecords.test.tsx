@@ -19,6 +19,7 @@ it("lists exports for Workers AI with where they were made and that nothing was 
   const group = within(await screen.findByRole("region", { name: "Exports for Workers AI" }));
   expect(await group.findByText("Export for Workers AI: Mistral adapter ffffffffffff, step 12")).toBeVisible();
   expect(group.getByText(/The lab never sends them anywhere/)).toBeVisible();
+  expect(group.getByText(/the adapter's numbers, learnt from the text it was trained on/)).toBeVisible();
   expect(group.getByRole("link", { name: "Train, Run elsewhere" })).toHaveAttribute("href", "/train/run-elsewhere");
   expect(group.getByRole("button", { name: `Delete: ${row.name}` })).toBeVisible();
 });
