@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 
 
 _SOURCE = Path(__file__).with_name("fixtures") / "development-sources.json"
-_STAGE_SHA = "0f6ff00d77d17a4cbd343dbe68e714731c5fc3faec02a036ef7de8692e0238d3"
+_STAGE_SHA = "29c31c1e5d81d415b427cd1ef20bcf1708dc473feaab4dc9f3e0b614ac9d0eb9"
 _PATHS = (
     "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "LICENSE", "tsconfig.base.json",
     "apps/server/package.json", "apps/server/src", "packages/shared", "scripts/search-eval/library.mjs",
@@ -19,6 +19,12 @@ _PATHS = (
 )
 _EXCLUDED = {"held-out-28-nov", "retired-blind-28-nov"}
 _STORE = Path("node_modules/.pnpm")
+
+
+def _shims(path):
+    """pnpm's ``node_modules/.bin`` shell shims embed the absolute install path and the rerun never runs them."""
+    parts = Path(path).parts
+    return any(parts[i] == "node_modules" and parts[i + 1] == ".bin" for i in range(len(parts) - 1))
 
 
 def _canonical(value):
@@ -106,8 +112,10 @@ def _packages(repo, output):
     while pending:
         relative = pending.popleft()
         source = repo / relative
-        shutil.copytree(source, output / relative, symlinks=True)
+        shutil.copytree(source, output / relative, symlinks=True,
+                        ignore=lambda directory, names: [n for n in names if _shims(Path(directory, n).relative_to(repo))])
         for directory, folders, files in os.walk(source, followlinks=False):
+            folders[:] = [name for name in folders if not _shims(Path(directory, name).relative_to(repo))]
             for item in folders + files:
                 path = Path(directory) / item
                 if path.is_symlink():
@@ -117,6 +125,7 @@ def _packages(repo, output):
 def _members(root):
     evidence = []
     for directory, folders, files in os.walk(root, followlinks=False):
+        folders[:] = [name for name in folders if not _shims(Path(directory, name).relative_to(root))]
         for name in folders + files:
             node = Path(directory) / name
             relative = node.relative_to(root).as_posix()

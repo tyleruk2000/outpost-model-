@@ -22,7 +22,8 @@ test("opens the bundled public example on demand without model tools", async ({ 
   expect(fetched).not.toContain(endpoint + "/example");
   await report.getByRole("button", { name: "Open recorded example" }).press("Enter");
   await expect(report.getByText("Recorded development example", { exact: true })).toBeVisible();
-  await expect(report.locator("time")).toHaveAttribute("datetime", "2026-12-02");
+  await expect(report.locator("time")).toHaveAttribute("datetime", "2026-12-26");
+  await expect(report.locator("time")).toHaveText("26 December 2026");
   await expect(report.getByText("29 of 704").first()).toBeVisible();
   const hybrid = report.getByRole("radio", { name: "Outpost hybrid fixture", exact: true });
   await hybrid.press("Space");

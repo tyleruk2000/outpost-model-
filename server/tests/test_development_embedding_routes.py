@@ -59,8 +59,8 @@ def test_recorded_example_is_explicit_independent_and_exact(lab, monkeypatch):
     got = lab.client.get(_ROUTE + "/example")
     assert got.status_code == 200
     overview = got.json()
-    revision = "78f542e22e6ebe75e32b7ec6a523d62c04ab5bbca1b84ee113d72d7c25a2c02e"
-    assert overview["revision"] == revision and overview["recorded_on"] == "2026-12-02"
+    revision = "ffef507cc2503d4bae46b0a89d0ff2de64ab765cdfe78b9700e150e3bfbecc39"
+    assert overview["revision"] == revision and overview["recorded_on"] == "2026-12-26"
     assert overview["collections"]["outpost"]["arms"]["shipping-q8"]["coverage"]["judged_pairs"] == 29
     assert overview["collections"]["hybrid"]["arms"]["tuned"]["metrics"]["success_at_3"]["numerator"] == 122
     params = {"revision": revision, "query_id": overview["collections"]["hybrid"]["questions"][0]["id"], "corpus": "hybrid"}

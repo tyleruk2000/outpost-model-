@@ -22,7 +22,7 @@ _EXAMPLE = _ROOT / "examples" / "embeddings" / "evaluate.py"
 _PROFILE = _ROOT / "runtime" / "embeddings" / "offline.sb"
 _FILE = "development-report.json"
 _RECORDED = Path(__file__).with_name("development-example.json")
-_RECORDED_DIGEST = "78f542e22e6ebe75e32b7ec6a523d62c04ab5bbca1b84ee113d72d7c25a2c02e"
+_RECORDED_DIGEST = "ffef507cc2503d4bae46b0a89d0ff2de64ab765cdfe78b9700e150e3bfbecc39"
 _MAX_BYTES = 12 * 1024 * 1024
 _SOURCE = "491722a2d32d66a705c12edffd07ccf956046ae69a230dece2777080605610ae"
 _PROTOCOL = "2932b5c58db014b66c8f24a15ba28f5be91c834d21bafdd217e12a09cab00efd"
@@ -207,7 +207,7 @@ def _recorded():
 def recorded_example() -> dict:
     """Read the published public observation without acquiring the local model slot."""
     revision, evidence = _recorded()
-    return {**_overview(evidence, revision, False), "recorded_on": "2026-12-02"}
+    return {**_overview(evidence, revision, False), "recorded_on": "2026-12-26"}
 
 
 def _passage(hit):

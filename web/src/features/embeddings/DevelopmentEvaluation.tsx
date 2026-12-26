@@ -109,7 +109,7 @@ export function DevelopmentEvaluation() {
     {rerun.isSuccess && <p role="status">Saved a new development comparison.</p>}
     {opened.isSuccess && revision && <>
       {recorded && <p className="development-recorded" role="status">
-        <strong>Recorded development example</strong> · <time dateTime={opened.data.recorded_on}>2 December 2026</time>
+        <strong>Recorded development example</strong> · <time dateTime={opened.data.recorded_on}>26 December 2026</time>
         <br />An earlier measurement on fixed public fixtures.
       </p>}
       <Explained id="embeddings.development.corpus">{control => <fieldset className="development-corpora">
