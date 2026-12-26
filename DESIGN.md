@@ -62,7 +62,9 @@ only, nothing downloaded.
 
 **The Neutral Frame Rule.** Colour is for data and status. The interface itself (panels,
 headings, labels, borders) is neutral. The section accent marks where you are (page
-title, menu, primary button, selection), and nothing else.
+title, menu, primary button), and nothing else. A chosen control inside a section takes
+the shared accent, like links and keyboard focus: the selected surface is that accent's
+tint, so one look reads as "chosen" on every screen (Buttons, On).
 
 ## Colors
 
@@ -74,7 +76,8 @@ title, menu, primary button, selection), and nothing else.
 - **Section accents** (`--section-datasets` ... `--section-recorder`) identify the six
   learning steps and the recorder; other screens use `--accent`. Each page's
   `--section-accent`, `--section-wash`, `--section-surface` and `--section-line` resolve
-  from `data-section-accent`.
+  from `data-section-accent`. A chosen control is never in the section accent; it takes
+  `--accent`, `--accent-ink` and `--surface-selected` on every screen.
 - **Status**: `--status-{ok,warn,danger,info}` for a dot or bar, `-ink` for text, `-wash`
   for a background. Always with a word; never colour alone.
 - **Lines**: `--line-1` dividers, `--line-2` panel edges, `--line-control` control edges
