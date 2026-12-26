@@ -485,7 +485,7 @@ def test_repeated_row_metadata_is_charged_before_writing_historical_sidecar(tmp_
     for split, n in [("train", count), ("validation", 1)]:
         rows = [{"text": "x", "doc": name, "source": 0, "position": i,
                  "doc_index": 0, "chars": 1} for i in range(n)]
-        pq.write_table(pa.Table.from_pylist(rows, schema=records._schema()), data / f"{split}-00000-of-00001.parquet",
+        pq.write_table(pa.Table.from_pylist(rows, schema=records.record_schema()), data / f"{split}-00000-of-00001.parquet",
                        compression="zstd")
     (source / MARKER).write_text(json.dumps({
         "version": 1, "private": False, "sources": [{"type": "unknown", "label": "Missing"}],

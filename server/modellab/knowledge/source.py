@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from modellab.datasets import builds, records
 from modellab.datasets.export_read import record_groups
 from modellab.datasets.linked import version
-from modellab.datasets.store import DatasetInfo, _dataset_folder
+from modellab.datasets.store import DatasetInfo, open_dataset_folder
 from modellab.embeddings.store import strict_json
 from modellab.errors import LabError
 
@@ -490,7 +490,7 @@ def _read(_manifest_input, out, _progress, *, directory, dataset_id, confirm_pri
     import pyarrow
 
     try:
-        with _dataset_folder(Path(directory)) as folder:
+        with open_dataset_folder(Path(directory)) as folder:
             info, metadata_sha, sources, plan = _manifest(folder, dataset_id, confirm_private)
             budget = _Budget()
             all_records, splits, observed = [], [], []

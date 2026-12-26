@@ -286,6 +286,13 @@ def _forget_run_failures(run_id: str) -> None:
 on_forget(_forget_run_failures)
 
 
+def current_build(data_dir: Path) -> _Build | None:
+    """The index being built now if it is one of `data_dir`'s runs, else None."""
+    with _lock:
+        job = _current
+        return job if job is not None and job.data_dir == data_dir else None
+
+
 def building() -> bool:
     """Whether an index is being built now, for any run."""
     with _lock:

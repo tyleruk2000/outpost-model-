@@ -118,11 +118,12 @@ def _accept_short_lived_mark(init):
 DatasetInfo.__init__ = _accept_short_lived_mark(DatasetInfo.__init__)
 
 
-def _datasets_dir(data_dir: Path) -> Path:
+def datasets_dir(data_dir: Path) -> Path:
+    """The folder of every dataset of `data_dir`."""
     return Path(data_dir) / "datasets"
 
 
-def _dataset_folder(directory: Path) -> Folder:
+def open_dataset_folder(directory: Path) -> Folder:
     """Open a dataset or staging directory. Only the configured data root may be a link."""
     datasets = directory.parent
     return Folder.registered(datasets.parent.resolve() / datasets.name / directory.name)
@@ -130,7 +131,7 @@ def _dataset_folder(directory: Path) -> Folder:
 
 def _write_json(path: Path, value: dict, *, expected_folder: Folder | None = None) -> None:
     """Persist the complete manifest before replacing its name, then flush the directory."""
-    with _dataset_folder(path.parent) as dataset:
+    with open_dataset_folder(path.parent) as dataset:
         if expected_folder is not None and not os.path.samestat(dataset.stat(), expected_folder.stat()):
             raise UnsafeFile("The dataset folder changed before publication")
         dataset.write(path.name, json.dumps(value, indent=2).encode(), durable=True, strict=True)
@@ -239,19 +240,21 @@ def _dataset_not_found(dataset_id):
 
 def dataset_dir(data_dir: Path, dataset_id: str) -> Path:
     """The directory of an existing dataset; ids that are not ours never reach the filesystem."""
-    path = _datasets_dir(data_dir) / dataset_id
+    path = datasets_dir(data_dir) / dataset_id
     if not _ID_PATTERN.fullmatch(dataset_id) or not (path / "info.json").is_file():
         raise _dataset_not_found(dataset_id)
     return path
 
 
-def _read_bounded_metadata(data_dir: Path, dataset_id: str, max_bytes: int) -> bytes:
+def read_bounded_metadata(data_dir: Path, dataset_id: str, max_bytes: int) -> bytes:
+    """The bytes of the dataset's `info.json`, refused if larger than `max_bytes` or changed
+    while read."""
     from modellab.datasets.linked import version
 
     if not _ID_PATTERN.fullmatch(dataset_id):
         raise _dataset_not_found(dataset_id)
     try:
-        with _dataset_folder(_datasets_dir(data_dir) / dataset_id) as folder, folder.open("info.json", "rb") as file:
+        with open_dataset_folder(datasets_dir(data_dir) / dataset_id) as folder, folder.open("info.json", "rb") as file:
             before = os.fstat(file.fileno())
             if before.st_size > max_bytes:
                 raise LabError("dataset_metadata_too_large", "The saved dataset catalogue exceeds the metadata limit.",
@@ -283,7 +286,7 @@ def read_dataset(data_dir: Path, dataset_id: str, *, max_metadata_bytes: int | N
                            "Restore the saved dataset catalogue or choose another run.", status=409) from error
     if max_metadata_bytes is not None:
         try:
-            raw = _read_bounded_metadata(data_dir, dataset_id, max_metadata_bytes)
+            raw = read_bounded_metadata(data_dir, dataset_id, max_metadata_bytes)
             return DatasetInfo(**json.loads(raw.decode("utf-8")))
         except (OSError, ValueError, TypeError, RecursionError) as error:
             raise LabError("dataset_unreadable", "The saved dataset catalogue could not be read safely.",
@@ -332,7 +335,7 @@ def get_dataset(data_dir: Path, dataset_id: str, *, admit: Callable[[DatasetInfo
 
 def list_datasets(data_dir: Path) -> list[DatasetInfo]:
     """Every dataset, whatever its status, newest first."""
-    datasets = _datasets_dir(data_dir)
+    datasets = datasets_dir(data_dir)
     if not datasets.is_dir():
         return []
     found = []
@@ -428,7 +431,7 @@ def _stored_pieces(source: dict, piece_chars: int):
     from contextlib import nullcontext
 
     opened = source.get("opened_folder")
-    context = nullcontext(opened) if opened is not None else _dataset_folder(Path(source["directory"]))
+    context = nullcontext(opened) if opened is not None else open_dataset_folder(Path(source["directory"]))
     with context as folder:
         if source["files"] is None:
             # newline="" preserves the exact CR/LF characters of a legacy split.
@@ -563,6 +566,12 @@ def load_split(data_dir: Path, dataset_id: str, split: Literal["train", "val"]) 
 _readers: Counter[tuple[Path, str]] = Counter()  # guarded by the build/deletion lock
 
 
+def being_read(data_dir: Path, dataset_id: str) -> bool:
+    """Whether a caller holds the dataset through `using_dataset`. Ask under
+    `builds.builds_lock`, the lock that count is kept under."""
+    return bool(_readers[(Path(data_dir).resolve(), dataset_id)])
+
+
 @contextmanager
 def using_dataset(data_dir: Path, dataset_id: str, *, admit: Callable[[DatasetInfo], None] | None = None,
                   max_metadata_bytes: int | None = None, verify_linked: bool = True):
@@ -571,10 +580,10 @@ def using_dataset(data_dir: Path, dataset_id: str, *, admit: Callable[[DatasetIn
     Deletion checks this count under the same lock. Reading text, opening files and
     publishing records all happen after releasing the lock.
     """
-    from modellab.datasets.builds import _builds_lock
+    from modellab.datasets.builds import builds_lock
 
     key = (Path(data_dir).resolve(), dataset_id)
-    with _builds_lock:
+    with builds_lock:
         if max_metadata_bytes is None:
             dataset_dir(data_dir, dataset_id)
         _readers[key] += 1
@@ -582,13 +591,13 @@ def using_dataset(data_dir: Path, dataset_id: str, *, admit: Callable[[DatasetIn
         yield get_dataset(data_dir, dataset_id, admit=admit, max_metadata_bytes=max_metadata_bytes,
                           verify_linked=verify_linked)
     finally:
-        with _builds_lock:
+        with builds_lock:
             _readers[key] -= 1
             if not _readers[key]:
                 del _readers[key]
 
 
-def _users(data_dir: Path, dataset_id: str) -> list[str]:
+def dataset_users(data_dir: Path, dataset_id: str) -> list[str]:
     """What uses the dataset: tokenisers trained on it and runs that train on it."""
     # Here: both of these read datasets through this module.
     from modellab.tokenisers.store import list_tokenisers
@@ -611,7 +620,7 @@ def delete_dataset(data_dir: Path, dataset_id: str) -> None:
     from modellab.datasets import builds
     from modellab.datasets.encoded import is_encoding
 
-    with builds._builds_lock:  # so a build cannot finish into a folder being deleted
+    with builds.builds_lock:  # so a build cannot finish into a folder being deleted
         info = read_dataset(data_dir, dataset_id)
         directory = dataset_dir(data_dir, dataset_id)
         if conversion_state(data_dir, dataset_id) == {"state": "converting"}:
@@ -633,7 +642,7 @@ def delete_dataset(data_dir: Path, dataset_id: str) -> None:
                 "dataset_in_use", f"A task is using dataset {info.name!r}.",
                 "Wait for the task to finish, then try deleting the dataset again.", status=409,
             )
-        users = _users(data_dir, dataset_id)
+        users = dataset_users(data_dir, dataset_id)
         if users:
             shown = ", ".join(users[:5]) + (f" and {len(users) - 5} more" if len(users) > 5 else "")
             raise LabError(
@@ -655,14 +664,14 @@ def delete_dataset(data_dir: Path, dataset_id: str) -> None:
             _remove_folder(directory, f"the dataset {dataset_id}")
             staged = None
         else:
-            staged = _datasets_dir(data_dir) / f"{_DELETING_PREFIX}{dataset_id}-{uuid.uuid4().hex[:8]}"
+            staged = datasets_dir(data_dir) / f"{_DELETING_PREFIX}{dataset_id}-{uuid.uuid4().hex[:8]}"
             try:
                 os.rename(directory, staged)
             except OSError as error:
                 raise LabError(
                     "delete_failed",
                     f"Could not move the dataset {dataset_id}'s folder aside to delete it: {error.strerror or error}.",
-                    f"Check that the lab may change files in {_datasets_dir(data_dir)}, then delete it again.",
+                    f"Check that the lab may change files in {datasets_dir(data_dir)}, then delete it again.",
                     status=500,
                 ) from error
     if staged is not None:
@@ -684,6 +693,12 @@ CONVERT_IN_REQUEST_BYTES = 5_000_000  # an older dataset larger than this conver
 _converting: set[tuple[str, str]] = set()  # (data folder, dataset id) of conversions under way
 _conversion_failures: dict[tuple[str, str], dict] = {}  # why the latest background conversion failed
 _converting_lock = threading.Lock()
+
+
+def converting_ids(data_dir: Path) -> list[str]:
+    """The ids of the datasets of `data_dir` converting in the background now."""
+    with _converting_lock:
+        return [dataset_id for folder, dataset_id in _converting if Path(folder) == data_dir]
 
 
 def conversion_state(data_dir: Path, dataset_id: str) -> dict | None:
@@ -796,7 +811,7 @@ def _convert(data_dir: Path, info: DatasetInfo, directory: Path, progress) -> Da
     """Write the records of a format-1 dataset and switch its manifest to them.
 
     The order cannot strand it: the records are written and checked in a staging folder;
-    then, under `builds._builds_lock`, the folder is renamed to `data/` and the manifest
+    then, under `builds.builds_lock`, the folder is renamed to `data/` and the manifest
     rewritten. Stopped between the two, the dataset is still format 1 with a `data/`
     folder, which `clear_half_converted` removes (at start-up, and before the next
     conversion), so it can always be converted again.
@@ -837,7 +852,7 @@ def _convert(data_dir: Path, info: DatasetInfo, directory: Path, progress) -> Da
                 "Nothing was changed. Keep using it as it is.",
                 status=500,
             )
-        with builds._builds_lock:  # so it cannot be deleted half-way through
+        with builds.builds_lock:  # so it cannot be deleted half-way through
             current = get_dataset(data_dir, info.id)
             if current.format_version >= 2:
                 raise LabError("dataset_already_records", f"The dataset {info.name!r} was converted meanwhile.",
@@ -883,7 +898,7 @@ def remove_old_files(data_dir: Path, dataset_id: str) -> DatasetInfo:
     to remove and `records_damaged` (409) if a record file does not match."""
     from modellab.datasets import builds
 
-    with builds._builds_lock:
+    with builds.builds_lock:
         info = get_dataset(data_dir, dataset_id)
         if info.format_version < 2 or not (info.converted or {}).get("old_files_kept"):
             raise LabError(

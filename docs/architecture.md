@@ -407,7 +407,7 @@ knowledge-base snapshot with the knowledge-base lab's own `rank_bm25`, word by w
 (`rank_dense`, holding the one encoder-inspection slot) beside BM25; both refuse a private
 snapshot or encoder unless `confirm_private` is a real `true`, and save nothing.
 `POST /api/courses/agent-loop` reads a saved browser-agent run step by step and rebuilds the
-messages the agent loop sends after each action with `browser_runs._messages_to_send`,
+messages the agent loop sends after each action with `browser_runs.messages_to_send`,
 measuring them with every page and with only the latest page; it reads the record only.
 `POST /api/courses/agent-try` sends at most 12 actions through `agents.browser.Browser.act`
 on a fresh copy of the shop that lives only in the request, stops at Confirm order (never

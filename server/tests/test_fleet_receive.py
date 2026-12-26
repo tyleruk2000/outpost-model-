@@ -934,7 +934,7 @@ def _dictionary_bomb(rows: int) -> bytes:
             "text": [passage] * count, "source": pyarrow.array([0] * count, pyarrow.int32()),
             "doc": ["bomb.txt"] * count, "doc_index": pyarrow.array([0] * count, pyarrow.int32()),
             "position": pyarrow.array([start + i * len(passage) for i in range(count)], pyarrow.int64()),
-            "chars": pyarrow.array([len(passage)] * count, pyarrow.int64())}, schema=records._schema())
+            "chars": pyarrow.array([len(passage)] * count, pyarrow.int64())}, schema=records.record_schema())
         pq.write_table(table, buffer, compression="zstd", use_dictionary=True)
         return buffer.getvalue()
 

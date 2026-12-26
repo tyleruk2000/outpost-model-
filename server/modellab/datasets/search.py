@@ -14,7 +14,7 @@ from pathlib import Path
 from modellab.datasets import records
 from modellab.datasets.export_read import record_groups
 from modellab.datasets.linked import version
-from modellab.datasets.store import _dataset_folder, dataset_dir, get_dataset, split_source
+from modellab.datasets.store import open_dataset_folder, dataset_dir, get_dataset, split_source
 from modellab.errors import LabError
 
 PAGE_BYTES = 1_000_000
@@ -178,7 +178,7 @@ def _legacy_page(folder, split, cursor, extra, match_case, saved_version):
 
 def search_page(directory, files, split, cursor, query, legacy, *, match_case=False, saved_version=None, empty_records=False):
     """Count starts of a literal phrase, keeping a bounded number of original contexts."""
-    with _dataset_folder(Path(directory)) as folder:
+    with open_dataset_folder(Path(directory)) as folder:
         extra = len(query) + CONTEXT
         if legacy:
             passages, following, following_version = _legacy_page(folder, split, cursor, extra, match_case, saved_version)

@@ -93,6 +93,11 @@ def _probe[T](read: Callable[..., T], *args) -> T | None:
         return None
 
 
+# Other modules read a figure the same way (free space before a build or a download).
+# The sample below calls it by its private name, which the hardware_sample excerpt shows.
+probe = _probe
+
+
 # The probes. Each reads one thing; `Machine.sample` wraps every call in `_probe`.
 
 

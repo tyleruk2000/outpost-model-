@@ -244,11 +244,11 @@ def split_digests(data_dir: Path, info) -> tuple[str, str]:
 def tokeniser_digest(data_dir: Path, tokeniser_id: str) -> str:
     """The hash of a ready tokeniser's `tokeniser.json`, read once per file version."""
     from modellab import retention_runtime
-    from modellab.tokenisers.store import _tokeniser_dir, tokeniser_sha256
+    from modellab.tokenisers.store import tokeniser_dir, tokeniser_sha256
 
     if retention_runtime.reading(data_dir):
         return tokeniser_sha256(data_dir, tokeniser_id)
-    path = _tokeniser_dir(data_dir, tokeniser_id).resolve() / "tokeniser.json"
+    path = tokeniser_dir(data_dir, tokeniser_id).resolve() / "tokeniser.json"
     return _digests.get(path, lambda: tokeniser_sha256(data_dir, tokeniser_id))
 
 
@@ -332,8 +332,7 @@ def _registry(data_dir: Path) -> _Receiving:
 def _building(dataset_id: str) -> bool:
     from modellab.datasets import builds
 
-    with builds._builds_lock:
-        return dataset_id in builds._builds
+    return builds.is_building(dataset_id)
 
 
 def _sweep(data_dir: Path, registry: _Receiving) -> None:

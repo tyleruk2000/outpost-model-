@@ -29,7 +29,7 @@ def test_an_upload_a_dataset_is_being_made_from_is_not_deleted(lab):
     held = upload(lab, "held.txt", b"in use")
     preview = lab.client.get(f"/api/deletions/upload/{held['id']}").json()
     key = (lab.data_dir, "test-request")
-    with builds._builds_lock:
+    with builds.builds_lock:
         builds._request_uploads[key] = {held["id"]}
     try:
         shown = lab.client.get(f"/api/deletions/upload/{held['id']}").json()
@@ -37,7 +37,7 @@ def test_an_upload_a_dataset_is_being_made_from_is_not_deleted(lab):
         refused = lab.client.post(f"/api/deletions/upload/{held['id']}", json={"token": preview["token"]})
         assert refused.status_code == 409 and refused.json()["error"]["code"] in {"upload_in_use", "deletion_busy"}
     finally:
-        with builds._builds_lock:
+        with builds.builds_lock:
             del builds._request_uploads[key]
     assert (lab.data_dir / "uploads" / held["id"]).is_dir()
 

@@ -155,6 +155,15 @@ _children_lock = threading.Lock()
 # the data folder and the flag that stops them. The tasks list reads this too.
 _char_training: dict[str, tuple[Path, threading.Event]] = {}
 
+
+def training_ids(data_dir: Path) -> tuple[list[str], set[str]]:
+    """The ids of the tokenisers of `data_dir` training now: byte-pair (in a child) and
+    character (on a thread)."""
+    with _children_lock:
+        bpe = [tokeniser_id for tokeniser_id, (folder, _) in _children.items() if Path(folder) == data_dir]
+        chars = {tokeniser_id for tokeniser_id, (folder, _) in _char_training.items() if Path(folder) == data_dir}
+        return bpe, chars
+
 # How often the watcher looks up from the queue to see whether the child has died.
 _WATCH_SECONDS = 0.25
 
@@ -390,7 +399,7 @@ def fail_interrupted_training(data_dir: Path) -> None:
             )
 
 
-def _tokeniser_dir(data_dir: Path, tokeniser_id: str) -> Path:
+def tokeniser_dir(data_dir: Path, tokeniser_id: str) -> Path:
     """The directory of an existing tokeniser; ids that are not ours never reach the filesystem."""
     path = _tokenisers_dir(data_dir) / tokeniser_id
     if not _ID_PATTERN.fullmatch(tokeniser_id) or not (path / "info.json").is_file():
@@ -435,7 +444,7 @@ def get_tokeniser(data_dir: Path, tokeniser_id: str) -> TokeniserInfo:
                            "Choose a tokeniser from the list, or make a new one.", status=404) from error
         except (OSError, ValueError, TypeError) as error:
             raise _unreadable(data_dir, tokeniser_id, "info.json", error) from error
-    directory = _tokeniser_dir(data_dir, tokeniser_id)
+    directory = tokeniser_dir(data_dir, tokeniser_id)
     try:
         return _read_info(directory)
     except (OSError, ValueError, TypeError) as error:
@@ -491,7 +500,7 @@ def _raw_tokeniser(data_dir: Path, tokeniser_id: str) -> bytes:
         with retention_runtime.reader_folder(data_dir, "tokenisers", tokeniser_id) as folder:
             if folder is not None:
                 return retention_runtime.read_bytes(folder, "tokeniser.json")
-        return (_tokeniser_dir(data_dir, tokeniser_id) / "tokeniser.json").read_bytes()
+        return (tokeniser_dir(data_dir, tokeniser_id) / "tokeniser.json").read_bytes()
     except OSError as error:
         raise _unreadable(data_dir, tokeniser_id, "tokeniser.json", error) from error
 

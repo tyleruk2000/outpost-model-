@@ -31,7 +31,7 @@ NO_ANSWER_NOTE = "Every passage in this question's inventory was graded below 2 
 Grade = Annotated[int, Field(ge=0, le=3)]
 # One draft file per bundle is read, compared and replaced under this lock, so two tabs
 # cannot both write over the revision they started from.
-_DRAFT_LOCK = threading.RLock()
+DRAFT_LOCK = threading.RLock()
 
 
 def _question_text(value: str) -> str:
@@ -267,7 +267,7 @@ def save_draft(data_dir, base, draft: Draft, revision: int):
 
     Returns when it was saved and its new revision. It is written to a temporary name, then renamed.
     """
-    with _DRAFT_LOCK:
+    with DRAFT_LOCK:
         current = _require_revision(data_dir, base.bundle_id, revision)
         saved_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
         raw = canonical({"base_bundle_id": base.bundle_id, "corpus_id": base.corpus_id, "saved_at": saved_at,
@@ -282,7 +282,7 @@ def discard_draft(data_dir, bundle_id, revision: int | None = None):
 
     With a revision, a draft changed since the caller last saw it is refused, not removed.
     """
-    with _DRAFT_LOCK:
+    with DRAFT_LOCK:
         if revision is not None:
             _require_revision(data_dir, bundle_id, revision)
         try:
@@ -299,7 +299,7 @@ def save_version(data_dir, base, draft: Draft):
         problem = result["problem"]
         raise LabError(problem["code"], problem["message"], problem["hint"], 409)
     publish(data_dir, bundle)
-    with _DRAFT_LOCK:
+    with DRAFT_LOCK:
         stored = load_draft(data_dir, base.bundle_id)
         if stored is not None and stored[0] == draft:
             discard_draft(data_dir, base.bundle_id)  # Its whole content is now the new version.

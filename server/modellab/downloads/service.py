@@ -1105,6 +1105,11 @@ def open_service(data_dir: Path, bus=None, **options) -> DownloadService:
     return service
 
 
+def running_service(data_dir: Path) -> DownloadService | None:
+    """The download manager for `data_dir` if one is open, else None; never makes one."""
+    return _services.get(Path(data_dir).resolve())
+
+
 def service_for(data_dir: Path) -> DownloadService:
     """The download manager for `data_dir`, running; made (and started) if there is none
     yet, as for a dataset built without the web app (a test, say). `downloads_unavailable`

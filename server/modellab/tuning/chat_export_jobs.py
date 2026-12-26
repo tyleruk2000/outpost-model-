@@ -65,6 +65,11 @@ _registry = threading.Lock()
 _writing: set = set()
 
 
+def is_writing(root, run_id, step) -> bool:
+    """Whether a step is writing into that export now."""
+    return (root, run_id, step) in _writing
+
+
 @contextmanager
 def no_export(root, run_id, step):
     """Held while the shared deletion removes an export: refused while a step writes into it,

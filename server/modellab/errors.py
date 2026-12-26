@@ -29,19 +29,22 @@ def _field_name(location: tuple) -> str:
     return ".".join(str(part) for part in parts)
 
 
+def invalid_request(errors) -> LabError:
+    """`invalid_request` naming every field in `errors` (Pydantic's `errors()` list): the
+    shape both FastAPI's own validation and a route that validates its body itself reply in."""
+    problems = "; ".join(f"{_field_name(item['loc'])}: {item['msg']}" for item in errors)
+    return LabError(
+        "invalid_request",
+        f"The request was not valid ({problems}).",
+        "Correct the fields named and try again.",
+        status=422,
+    )
+
+
 async def _render_validation_error(request: Request, error: RequestValidationError) -> JSONResponse:
     # FastAPI rejects a request that does not match its route's model before the route
     # runs. Render that in the same shape as a LabError so the browser has one shape to read.
-    problems = "; ".join(f"{_field_name(item['loc'])}: {item['msg']}" for item in error.errors())
-    return await _render_lab_error(
-        request,
-        LabError(
-            "invalid_request",
-            f"The request was not valid ({problems}).",
-            "Correct the fields named and try again.",
-            status=422,
-        ),
-    )
+    return await _render_lab_error(request, invalid_request(error.errors()))
 
 
 logger = logging.getLogger("modellab")

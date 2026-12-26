@@ -27,7 +27,7 @@ class LoopRequest(BaseModel):
 
 def _sent(messages: list[dict], keep: str) -> int:
     """Characters of message text in one request, as `browser_runs.agent` would send it with `keep`."""
-    return sum(len(message["content"]) for message in browser_runs._messages_to_send(messages, keep))
+    return sum(len(message["content"]) for message in browser_runs.messages_to_send(messages, keep))
 
 
 @router.post("/agent-loop")
@@ -36,7 +36,7 @@ def agent_loop(body: LoopRequest, request: Request) -> dict:
     the request the lab's agent loop sends before each model call (a person's approved click
     is not the loop's, so it is left out): the messages are rebuilt
     as `browser_runs.agent` builds them (instructions, task and first page, then each action
-    and what came back) and measured with its own `_messages_to_send`, with every page sent
+    and what came back) and measured with its own `messages_to_send`, with every page sent
     and with only the latest page. A fixed script sends nothing, so for one these are what
     the loop would send for the same actions. A model run also gives the prompt tokens
     Ollama reported for each of its calls. Reads the saved record only."""

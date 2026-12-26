@@ -21,7 +21,7 @@ from modellab.datasets import encoded
 from modellab.errors import LabError
 from modellab.ngram import store as ngram_store
 from modellab.ngram.core import FitCancelled
-from modellab.ngram.evaluation import TARGETS, _batches, load_reference, verified_inputs
+from modellab.ngram.evaluation import TARGETS, evaluation_batches, load_reference, verified_inputs
 from modellab.ngram.service import Job
 
 # Training rows are the first positions of the training split, up to this many. The
@@ -226,7 +226,7 @@ def fit_all(data_dir, body, job) -> dict:
         job.progress("gpt", 0, held_count)
         config = gpt.model.config
         yes, no = scoring.gpt_word_start(gpt, held_ids.tolist(), facts.starts, check_stop=job.check_stop,
-                                         batches=_batches(config, config.block_size, held_count))
+                                         batches=evaluation_batches(config, config.block_size, held_count))
         compare["gpt"] = {
             "run_id": reference["run_id"], "step": reference["step"], "history": config.block_size,
             "held": scoring.metrics(yes, no, held.target), "held_yes": _floats(yes),

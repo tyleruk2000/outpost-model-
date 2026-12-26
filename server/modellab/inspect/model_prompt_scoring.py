@@ -13,7 +13,7 @@ from modellab.inspect import checkpoint
 from modellab.inspect.checkpoint import Manifest
 from modellab.inspect.checkpoint_frames import SavedFormat
 from modellab.inspect.checkpoint_inputs import TrainingInputs
-from modellab.inspect.model_prompt_forward import _check_model, _encode, _piece, forward_macs, materialise_eval
+from modellab.inspect.model_prompt_forward import check_model_limits, _encode, _piece, forward_macs, materialise_eval
 from modellab.inspect.model_prompt_types import MAX_ARCHIVE_BYTES, MAX_CONTEXT, MAX_MACS, MAX_OBSERVATION_BYTES, ExactPromptSource, Strict
 from modellab.inspect.model_targets import open_verified_input
 from modellab.kinds.gpt_kind import GPTAdapter
@@ -62,7 +62,7 @@ def _plan(store, selected, check_stop) -> _SourcePlan:
                        "Choose a smaller saved model.", status=413)
     check_stop()
     with checkpoint._checked_archive(store, selected) as (archive, manifest, _, frozen):
-        _check_model(manifest)
+        check_model_limits(manifest)
         inputs = checkpoint._training_inputs(selected, archive, manifest, frozen, False)
     check_stop()
     return _SourcePlan(manifest, inputs)

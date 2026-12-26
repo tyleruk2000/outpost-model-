@@ -3,7 +3,7 @@ modellab/deletion_model_kinds.py). Real imports through the lab's ExamplesServic
 preparation, training and comparison records only: no model file, child process or network.
 
 The concurrency this relies on (qwen_data.py): a read of the examples registers its scan
-lease on the training worker, then opens the files under `qwen_data._LOCK` and counts the
+lease on the training worker, then opens the files under `qwen_data.DATA_LOCK` and counts the
 set as read (`qwen_data.reading`) until it ends; the deletion holds that lock (inside the
 heavy model slot) while it checks that count and removes. So a read of the set that started
 first makes the deletion refuse, a read of another set does not, and a read that starts
@@ -139,7 +139,7 @@ def test_a_read_that_fails_leaves_the_set_free(lab):
 
 def test_a_read_counts_its_set_before_it_lets_go_of_the_lock(lab, monkeypatch):
     """The count is the deletion's only sign of a read, so it must be set before the read's
-    files are opened and while `_LOCK` is still held: otherwise a deletion could take the lock
+    files are opened and while `DATA_LOCK` is still held: otherwise a deletion could take the lock
     between the opening and the counting and remove the set under the open read (lab-cr4 review)."""
     info = imported(lab)
     service = lab.app.state.qwen_examples
@@ -147,9 +147,9 @@ def test_a_read_counts_its_set_before_it_lets_go_of_the_lock(lab, monkeypatch):
     seen = []
 
     def opening(*args, **options):
-        seen.append(("before", qwen_data.reading(info.examples_id), qwen_data._LOCK._is_owned()))
+        seen.append(("before", qwen_data.reading(info.examples_id), qwen_data.DATA_LOCK._is_owned()))
         owned = real_read(*args, **options)
-        seen.append(("after", qwen_data.reading(info.examples_id), qwen_data._LOCK._is_owned()))
+        seen.append(("after", qwen_data.reading(info.examples_id), qwen_data.DATA_LOCK._is_owned()))
         return owned
 
     monkeypatch.setattr(qwen_data, "read_examples", opening)
@@ -200,7 +200,7 @@ def test_listing_the_sets_waits_for_a_removal_and_skips_a_cut_short_one(lab):
     staged = lab.data_dir / "qwen-examples" / (".deleting-confirmed-" + "0" * 32)
     staged.mkdir(mode=0o700)
     assert [listed.examples_id for listed in lab.app.state.qwen_examples.list_examples()] == [info.examples_id]
-    acquired = qwen_data._LOCK.acquire(timeout=1)
+    acquired = qwen_data.DATA_LOCK.acquire(timeout=1)
     assert acquired
     try:
         listing, found = threading.Thread(target=lambda: found.update(sets=lab.app.state.qwen_examples.list_examples())), {}
@@ -208,7 +208,7 @@ def test_listing_the_sets_waits_for_a_removal_and_skips_a_cut_short_one(lab):
         time.sleep(0.2)
         assert listing.is_alive()  # waiting for the lock a removal holds
     finally:
-        qwen_data._LOCK.release()
+        qwen_data.DATA_LOCK.release()
     listing.join(5)
     assert [listed.examples_id for listed in found["sets"]] == [info.examples_id]
 

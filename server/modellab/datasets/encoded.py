@@ -124,6 +124,12 @@ _publishers: dict[Path, Publisher] = {}
 encodes = 0
 
 
+def running_jobs(data_dir: Path) -> list[_Job]:
+    """The encodes of `data_dir` running now."""
+    with _jobs_lock:
+        return [job for key, job in _jobs.items() if Path(key[0]) == data_dir]
+
+
 def is_encoding(data_dir: Path, dataset_id: str) -> bool:
     with _jobs_lock:
         return any(key[:2] == (data_dir, dataset_id) for key in _jobs)
@@ -445,7 +451,7 @@ def token_source(
 def _open_or_encode(data_dir: Path, dataset: DatasetInfo, ready: ReadyTokeniser, split: Split, should_stop, on_progress, location_id: str,
                     checked_text: CheckedText | None = None, *, map_above: int | None = None,
                     prepared_only: bool = False, held_dataset=None) -> sh.TokenSource:
-    from modellab.datasets.builds import _builds_lock
+    from modellab.datasets.builds import builds_lock
 
     dataset_id = dataset.id
     tokeniser_id, tokeniser = ready.id, ready.tokeniser
@@ -462,7 +468,7 @@ def _open_or_encode(data_dir: Path, dataset: DatasetInfo, ready: ReadyTokeniser,
         # Validate the registered ID before using it as a component of the metadata folder.
         from modellab.locations import location_name
         location_name(data_dir, location_id)
-        with _builds_lock:
+        with builds_lock:
             dataset_dir(data_dir, dataset_id)
             folder, placement = token_location.prepare(data_dir, dataset_id, tokeniser_id, location_id,
                                                         existing_only=prepared_only, held_dataset=held_dataset)
@@ -492,7 +498,7 @@ def _open_or_encode(data_dir: Path, dataset: DatasetInfo, ready: ReadyTokeniser,
         if prepared_only:
             raise LabError("retention_read_only", "The saved token files are unavailable for this read.",
                            "Prepare the split in the running lab before opening it externally.", status=409)
-        with _builds_lock, _jobs_lock:
+        with builds_lock, _jobs_lock:
             # Dataset deletion shares the build lock and refuses a registered writer.
             dataset_dir(data_dir, dataset_id)
             job = _jobs.get(key)

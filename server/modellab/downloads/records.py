@@ -256,7 +256,7 @@ class DownloadRecords:
     def _destination_free(self, location_id):
         with self._payload_root(location_id) as folder:
             if location_id == "local":
-                return hardware._probe(self.free_bytes, folder.path)
+                return hardware.probe(self.free_bytes, folder.path)
             return folder.free_bytes()
 
     def _reported_free(self, location_id):

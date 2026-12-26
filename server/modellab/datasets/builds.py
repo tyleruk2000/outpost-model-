@@ -33,7 +33,7 @@ a memory cap, killed after `BUILD_SECONDS`), reporting `dataset.progress`
 (`stage: "read"`, in files) and ending with `dataset.ready` or `dataset.failed`.
 
 A build writes into `datasets/.staging-<id>…/` and only a finished build is moved into
-the dataset's folder, under `_builds_lock`; cancelling (`cancel_dataset`) or stopping
+the dataset's folder, under `builds_lock`; cancelling (`cancel_dataset`) or stopping
 the lab (`stop_building`) marks the dataset failed at once, under the same lock, and a
 build still running then finds it was stopped and throws its work away. What was asked
 for is kept in `request.json` until the dataset is ready, so a failed, cancelled or
@@ -78,8 +78,8 @@ from modellab.datasets.store import (
     SAMPLE_PATH,
     DatasetInfo,
     Processor,
-    _dataset_folder,
-    _datasets_dir,
+    open_dataset_folder,
+    datasets_dir,
     _remove_folder,
     _write_json,
     clear_half_converted,
@@ -445,9 +445,9 @@ def _check_room(
     the dataset itself, are in `downloaded` already)."""
     service = downloads.available(data_dir)
     if service is None:  # downloads unavailable: the disk is still checked, with the 1 GB floor and nothing pending
-        free, reserve, pending = hardware._probe(hardware._disk_free, Path(data_dir)), downloads.DISK_RESERVE_BYTES, 0
+        free, reserve, pending = hardware.probe(hardware._disk_free, Path(data_dir)), downloads.DISK_RESERVE_BYTES, 0
     else:
-        free = hardware._probe(service.free_bytes, data_dir)
+        free = hardware.probe(service.free_bytes, data_dir)
         reserve = service.reserve()
         pending = service.pending_bytes(except_id=except_id, except_dataset=except_dataset, device=Path(data_dir).stat().st_dev)
     if free is None:
@@ -903,9 +903,9 @@ def _staged_disk_checker(data_dir: Path, disk_path: Path | None = None, *, reade
             return
         looked = time.monotonic()
         if service is not None and disk_path is None:
-            free = hardware._probe(service.free_bytes, service.root)
+            free = hardware.probe(service.free_bytes, service.root)
         else:
-            free = hardware._probe(hardware._disk_free, disk_path or data_dir)
+            free = hardware.probe(hardware._disk_free, disk_path or data_dir)
         if free is not None and free < reserve:
             cleanup = " and what it had written was removed" if reader else ""
             raise LabError(
@@ -1106,7 +1106,7 @@ class _Build:
 @contextmanager
 def _build_folder(directory, identity):
     """Retain write authority only for the physical folder admitted by this attempt."""
-    with _dataset_folder(directory) as folder:
+    with open_dataset_folder(directory) as folder:
         node = folder.stat()
         if identity is not None and (node.st_dev, node.st_ino) != identity:
             raise _Stopped
@@ -1121,10 +1121,10 @@ def _record_stage(data_dir, info, build, stage):
     """Keep coarse active evidence for interruption recovery, never across attempts."""
     report = build.report
     report.stage(stage)
-    with _builds_lock:
+    with builds_lock:
         if _builds.get(info.id) is not build or build.stop.is_set():
             raise _Stopped
-        directory = _datasets_dir(data_dir) / info.id
+        directory = datasets_dir(data_dir) / info.id
         with _build_folder(directory, build.directory_identity) as folder:
             current = json.loads(folder.read("info.json"))
             if current.get("id") != info.id or current.get("status") != "building":
@@ -1141,13 +1141,25 @@ def _record_stage(data_dir, info, build, stage):
 # Builds running now, by dataset id. The lock also covers every change of a building
 # dataset's status, so a build and a cancel never both decide how it ended.
 _builds: dict[str, _Build] = {}
-_builds_lock = threading.RLock()  # re-entered by a retry, which starts a build
+builds_lock = threading.RLock()  # re-entered by a retry, which starts a build
 _spark_slot = threading.Lock()
 # A cancelled attempt may still own the group while a retry is registered.
 _spark_builds: dict[int, _Build] = {}
 # Small builds have no background job. Keep their sources reserved from the first
 # check until they have their own copies, or have handed the work to a background job.
 _request_uploads: dict[tuple[Path, str], set[str]] = {}
+
+
+def is_building(dataset_id: str) -> bool:
+    """Whether a build of `dataset_id` is registered now, in any lab of this process."""
+    with builds_lock:
+        return dataset_id in _builds
+
+
+def building_ids(data_dir: Path) -> list[str]:
+    """The ids of the datasets of `data_dir` building now."""
+    with builds_lock:
+        return [dataset_id for dataset_id, build in _builds.items() if build.data_dir == data_dir]
 
 
 def _upload_ids(sources: list | None) -> set[str]:
@@ -1160,7 +1172,7 @@ def _upload_ids(sources: list | None) -> set[str]:
 def reserve_uploads(data_dir: Path, dataset_id: str, sources: list | None):
     """Keep a dataset request's uploaded sources until the request has finished."""
     key = (Path(data_dir), dataset_id)
-    with _builds_lock:
+    with builds_lock:
         _request_uploads[key] = _upload_ids(sources)
     from modellab.locations import reserve_locations
     lids = [getattr(source, field, None) for source in sources or () for field in ("location_id", "download_location_id")]
@@ -1168,14 +1180,14 @@ def reserve_uploads(data_dir: Path, dataset_id: str, sources: list | None):
         with reserve_locations(data_dir, *lids):
             yield
     finally:
-        with _builds_lock:
+        with builds_lock:
             del _request_uploads[key]
 
 
 @contextmanager
 def unused_upload(data_dir: Path, upload_id: str):
     """Hold off new builds while an upload no current dataset needs is set aside."""
-    with _builds_lock:
+    with builds_lock:
         requests = (ids for (root, _), ids in _request_uploads.items() if root == data_dir)
         active = (build.upload_ids for build in _builds.values() if build.data_dir == data_dir)
         if any(upload_id in ids for ids in requests) or any(upload_id in ids for ids in active):
@@ -1251,11 +1263,11 @@ def _run_spark(data_dir, info, manifest, summaries, attempt, stopped, progress, 
 
 def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, cleaning: list[dict]) -> None:
     """Build a "building" dataset to "ready" or "failed"; runs on its own thread."""
-    directory = _datasets_dir(data_dir) / info.id
+    directory = datasets_dir(data_dir) / info.id
     # A name of its own: a cancelled build's thread may still be ending when a retry starts.
     use_spark = info.processor == "spark"
     attempt_name = f".staging-{info.id}-{'spark-' if use_spark else ''}{uuid.uuid4().hex[:8]}"
-    staging = _datasets_dir(data_dir.resolve() if use_spark else data_dir) / attempt_name
+    staging = datasets_dir(data_dir.resolve() if use_spark else data_dir) / attempt_name
     spark_attempt = None
     error: dict | None = None
     lifetime = ExitStack()
@@ -1265,7 +1277,7 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
         report.sample()
         event = {"type": "dataset.progress", "dataset_id": info.id, "stage": stage, "label": path, "done": done, "total": total}
         if use_spark:
-            with _builds_lock:
+            with builds_lock:
                 if _builds.get(info.id) is build and not build.stop.is_set():
                     bus.publish(event)
         else:
@@ -1277,7 +1289,7 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
 
     used: list[_Used] = []
     try:
-        with _builds_lock:
+        with builds_lock:
             if _builds.get(info.id) is not build or build.stop.is_set():
                 raise _Stopped
             build.report = report
@@ -1320,11 +1332,11 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
         # lock, while other downloads and dataset requests can still run.
         if spark_attempt is not None:
             spark_attempt.check()
-        with nullcontext(spark_attempt.directory) if spark_attempt else _dataset_folder(staging) as prepared:
+        with nullcontext(spark_attempt.directory) if spark_attempt else open_dataset_folder(staging) as prepared:
             for name in (records.DATA_FOLDER, "sources"):
                 with prepared.folder(name) as output:
                     _flush_output(output)
-        with _builds_lock:
+        with builds_lock:
             if build.stop.is_set() or _builds.get(info.id) is not build:
                 raise _Stopped
             service = downloads.service_for(data_dir) if used else None
@@ -1365,7 +1377,7 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
         # no longer the registered one (cancelled, and perhaps retried as another), the
         # dataset is not its to write.
         failed = False
-        with _builds_lock:
+        with builds_lock:
             _spark_builds.pop(id(build), None)
             if _builds.get(info.id) is build:
                 del _builds[info.id]
@@ -1415,7 +1427,7 @@ def _publish_build(
             root.fsync(strict=True)
         dataset.write(PLACEMENT_FILE, json.dumps(ids).encode(), durable=True, strict=True)
         try:
-            with nullcontext(spark_attempt.directory) if spark_attempt else _dataset_folder(staging) as prepared:
+            with nullcontext(spark_attempt.directory) if spark_attempt else open_dataset_folder(staging) as prepared:
                 for name in (records.DATA_FOLDER, "sources"):
                     prepared.rename_exclusive(name, dataset, name)
                 dataset.fsync(strict=True)
@@ -1478,7 +1490,7 @@ def _settle_publication(dataset: Folder, ids: list, service, *, ready: bool) -> 
 
 def _recover_publication(directory: Path, status: str, service=None) -> None:
     """Settle any publication left by an earlier build before it can be retried."""
-    with _dataset_folder(directory) as dataset:
+    with open_dataset_folder(directory) as dataset:
         journal = dataset.read(PLACEMENT_FILE)
         if journal is None:
             return
@@ -1513,8 +1525,8 @@ def _start(data_dir: Path, info: DatasetInfo, sources: list, bus, cleaning: list
                     logger.exception("Finishing dataset %s after its build failed", info.id)
 
     build.thread = threading.Thread(target=run, name=f"dataset-{info.id}", daemon=True)
-    with _builds_lock:
-        with _dataset_folder(_datasets_dir(data_dir) / info.id) as folder:
+    with builds_lock:
+        with open_dataset_folder(datasets_dir(data_dir) / info.id) as folder:
             node = folder.stat()
             build.directory_identity = (node.st_dev, node.st_ino)
         _builds[info.id] = build
@@ -1530,7 +1542,7 @@ def _start(data_dir: Path, info: DatasetInfo, sources: list, bus, cleaning: list
 
 def _end(data_dir: Path, dataset_id: str, error: dict) -> DatasetInfo | None:
     """Stop the build of `dataset_id`, if any, and mark it failed with `error`; call with
-    `_builds_lock` held. None if the dataset is not building."""
+    `builds_lock` held. None if the dataset is not building."""
     build = _builds.pop(dataset_id, None)
     if build is not None:
         build.stop.set()
@@ -1541,7 +1553,7 @@ def _end(data_dir: Path, dataset_id: str, error: dict) -> DatasetInfo | None:
     report = (build.report.report(outcome) if build is not None and build.report is not None
               else interrupted_report(info.build_report))
     info = replace(info, status="failed", error=error, processor_receipt=None, build_report=report)
-    directory = _datasets_dir(data_dir) / dataset_id
+    directory = datasets_dir(data_dir) / dataset_id
     try:
         with _build_folder(directory, build.directory_identity if build else None) as folder:
             _write_json(directory / "info.json", asdict(info), expected_folder=folder)
@@ -1553,7 +1565,7 @@ def _end(data_dir: Path, dataset_id: str, error: dict) -> DatasetInfo | None:
 def cancel_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
     """Cancel a dataset that is building: it is "failed" (cancelled) at once, and its
     download or reading child is ended. Raises `dataset_not_building` (409) otherwise."""
-    with _builds_lock:
+    with builds_lock:
         info = _end(data_dir, dataset_id, _cancelled())
         if info is not None and info.processor == "spark":
             (bus or _Publisher()).publish({"type": "dataset.failed", "dataset_id": dataset_id})
@@ -1573,7 +1585,7 @@ def cancel_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
 def stop_building(data_dir: Path, timeout: float = 2.0) -> None:
     """Stop every dataset being built for `data_dir`, marking each interrupted, and wait
     up to `timeout` for their threads: the lab is stopping."""
-    with _builds_lock:
+    with builds_lock:
         ours = [(dataset_id, build) for dataset_id, build in _builds.items() if build.data_dir == Path(data_dir)]
         for dataset_id, _ in ours:
             try:
@@ -1596,7 +1608,7 @@ def fail_interrupted_builds(data_dir: Path, service=None) -> None:
     build survives a restart; it can be retried), and clear half-made and half-deleted
     folders (the lab's own, named after an id) and records left half-written by a
     conversion (`store.convert_dataset`)."""
-    datasets = _datasets_dir(data_dir)
+    datasets = datasets_dir(data_dir)
     if not datasets.is_dir():
         return
     if any(spark.is_staging(path.name) for path in datasets.iterdir()):
@@ -1646,7 +1658,7 @@ def _in_background(data_dir: Path, info: DatasetInfo, sources: list, bus, cleani
         sources=[{"type": source.type, "label": label or _label(data_dir, source), "files": 0, "chars": 0}
                  for source in sources],
     )
-    directory = _datasets_dir(data_dir) / info.id
+    directory = datasets_dir(data_dir) / info.id
     directory.mkdir(parents=True, exist_ok=received is None)
     if received is not None:
         received_mark.write_mark(directory, received)
@@ -1694,7 +1706,7 @@ def create(
 
     # Small: done here. Written into a hidden directory and renamed into place, so a
     # half-written dataset is never listed.
-    datasets = _datasets_dir(data_dir)
+    datasets = datasets_dir(data_dir)
     staging = datasets / f".staging-{info.id}"
     report = Collector(info.processor)
     report.stage("sources")
@@ -1769,7 +1781,7 @@ def retry_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
     was asked for. Raises `dataset_not_failed` (409) for one that is ready or building,
     `dataset_not_retryable` (409) if what was asked for was not kept, and the error of a
     source that can no longer be used (an upload cleared since, say)."""
-    with _builds_lock:
+    with builds_lock:
         info = read_dataset(data_dir, dataset_id)
         if info.status != "failed":
             raise LabError(
@@ -1788,7 +1800,7 @@ def retry_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
             )
         old_separator = False
         try:
-            request = json.loads((_datasets_dir(data_dir) / dataset_id / REQUEST_FILE).read_text(encoding="utf-8"))
+            request = json.loads((datasets_dir(data_dir) / dataset_id / REQUEST_FILE).read_text(encoding="utf-8"))
             # Asked for before each Hub row became a document of its own (docs/data-pipeline.md).
             old_separator = any(isinstance(item, dict) and item.get("type") == "hub" and item.get("join", "\n\n") != "\n\n"
                                 for item in request["sources"])
@@ -1821,7 +1833,7 @@ def retry_dataset(data_dir: Path, dataset_id: str, bus=None) -> DatasetInfo:
                 "Make a new dataset and choose its cleaning steps again.", status=409,
             ) from error
         try:
-            _recover_publication(_datasets_dir(data_dir) / dataset_id, info.status)
+            _recover_publication(datasets_dir(data_dir) / dataset_id, info.status)
         except (OSError, ValueError) as error:
             raise LabError("source_changed", f"Could not restore the dataset's downloads ({error}).",
                            "Check the dataset and its downloads, then retry.", status=409) from error

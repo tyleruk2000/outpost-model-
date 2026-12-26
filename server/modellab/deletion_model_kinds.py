@@ -476,7 +476,7 @@ register(Kind("qwen-evaluation", "own-examples comparison", _qwen_evaluation_lis
 #
 # In use: reading the examples (a template, a preparation, training or a comparison, and the
 # Qwen page's own reads) counts the set as read (`qwen_data.reading`) from when it opens the
-# files until it ends; the custody lock adds `qwen_data._LOCK`, under which every read opens
+# files until it ends; the custody lock adds `qwen_data.DATA_LOCK`, under which every read opens
 # the files and every import, listing and permission change works. So a read of this set
 # that started first makes the deletion refuse, one that starts during the removal waits for
 # the lock and then finds the set gone, and a read of another set does not refuse it
@@ -524,7 +524,7 @@ def _example_set_listing(state, examples_id: str) -> list[Item]:
 def _example_set_lock(state, examples_id: str):
     from modellab.fine_tuning import qwen_data
 
-    return _custody(state, qwen_data._LOCK)
+    return _custody(state, qwen_data.DATA_LOCK)
 
 
 def _example_set_catalogue(state) -> list[dict]:

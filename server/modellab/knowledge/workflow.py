@@ -14,7 +14,9 @@ from .source import private_confirmation
 from .types import WorkError
 
 
-def _selection(service, body):
+def checked_selection(service, body):
+    """The saved search, its snapshot and the chosen passages, checked to match each other,
+    to have their privacy confirmed and to be ranked results chosen once each."""
     search = service.store.load("searches", body.search_id)
     snapshot = service.store.load("snapshots", search.snapshot_id)
     if snapshot.digest != search.snapshot_digest:
@@ -57,7 +59,7 @@ def _ollama_preview(provider, body, question, chunks, check_stop):
 
 def prompt_preview(service, provider, body: PromptRequest, *, check_stop=lambda: None):
     check_stop()
-    search, snapshot, chunks = _selection(service, body)
+    search, snapshot, chunks = checked_selection(service, body)
     if not search.question.strip():
         raise LabError("knowledge_question", "Enter a question before asking the model.",
                        "Run a search with your question first.", 422)

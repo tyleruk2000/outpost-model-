@@ -73,12 +73,12 @@ def _upload_listing(state, upload_id: str) -> list[Item]:
 
 def _upload_catalogue(state) -> list[dict]:
     from modellab import deletion
-    from modellab.datasets.uploads import UPLOAD_KEEP, _ID_PATTERN, get_upload
+    from modellab.datasets.uploads import UPLOAD_KEEP, UPLOAD_ID, get_upload
 
     root = state.data_dir / "uploads"
     rows = []
     for path in sorted(root.iterdir()) if root.is_dir() and not root.is_symlink() else []:
-        if not _ID_PATTERN.fullmatch(path.name):
+        if not UPLOAD_ID.fullmatch(path.name):
             continue
         try:
             info = get_upload(state.data_dir, path.name)
@@ -104,10 +104,10 @@ def _upload_delete(state, upload_id: str, items: list[Item]) -> None:
     # The uploads' own receipted removal, finished at start-up (storage_routes.clear_interrupted_deletes),
     # as the removed direct DELETE route's was.
     from modellab.staged_delete import finish_delete, stage_delete
-    from modellab.storage_routes import _item_folder
+    from modellab.storage_routes import item_folder
 
     for item in items:
-        finish_delete(stage_delete(_item_folder(state.data_dir, "upload", item.id)))
+        finish_delete(stage_delete(item_folder(state.data_dir, "upload", item.id)))
 
 
 register(Kind("upload", "temporary upload", _upload_listing, working=_upload_in_use, lock=_upload_lock,
@@ -176,9 +176,9 @@ def _corpus_listing(state, bundle_id: str) -> list[Item]:
 
 
 def _corpus_lock(state, bundle_id: str):
-    from modellab.embeddings.grading import _DRAFT_LOCK
+    from modellab.embeddings.grading import DRAFT_LOCK
 
-    return _DRAFT_LOCK
+    return DRAFT_LOCK
 
 
 def _corpus_catalogue(state) -> list[dict]:
@@ -505,7 +505,7 @@ def _export_working(root):
         if chat_export.import_running():
             return "An Ollama import is running"
         found = _EXPORTS[root][1].fullmatch(item_id)
-        if found is not None and (root, found[1], int(found[2])) in chat_export_jobs._writing:
+        if found is not None and chat_export_jobs.is_writing(root, found[1], int(found[2])):
             return "An export step is writing into this export"
         return None
     return working
@@ -841,7 +841,7 @@ def _ngram_listing(state, model_id: str) -> list[Item]:
     from modellab.ngram import store
 
     try:
-        name = store._filename(model_id)
+        name = store.model_filename(model_id)
         header = state.ngram.metadata(model_id)
         words = "trigram" if header.get("order") == 3 else "bigram"
         title = f"Saved n-gram model of “{header['dataset_name']}” ({words})"
@@ -922,10 +922,10 @@ def _tokeniser_lock(state, tokeniser_id: str):
 
 def _tokeniser_delete(state, tokeniser_id: str, items: list[Item]) -> None:
     from modellab.staged_delete import finish_delete, stage_delete
-    from modellab.storage_routes import _item_folder
+    from modellab.storage_routes import item_folder
 
     for item in items:
-        finish_delete(stage_delete(_item_folder(state.data_dir, "tokeniser", item.id)))
+        finish_delete(stage_delete(item_folder(state.data_dir, "tokeniser", item.id)))
 
 
 register(Kind("tokeniser", "tokeniser", _tokeniser_listing, working=_tokeniser_working, lock=_tokeniser_lock,
@@ -934,7 +934,7 @@ register(Kind("tokeniser", "tokeniser", _tokeniser_listing, working=_tokeniser_w
 
 # ---------------------------------------------------------------- datasets
 # datasets/<id>/ (datasets/store.py). Tokenisers fitted on it and runs that train on it
-# name it (`store._users`), so a dataset is kept while one of them exists. Removal is the
+# name it (`store.dataset_users`), so a dataset is kept while one of them exists. Removal is the
 # datasets' own `delete_dataset`, which checks everything again and also removes the
 # dataset's token files on named locations and forgets its downloads. A dataset folder
 # replaced by a link is refused by the preview (`measure`), as every kind's link is.
@@ -950,13 +950,11 @@ def _dataset_listing(state, dataset_id: str) -> list[Item]:
         if error.status == 404:
             raise _unknown("dataset", dataset_id) from None
         name = f"Dataset {dataset_id} (its record could not be read)"
-    users = tuple(store._users(state.data_dir, dataset_id))
+    users = tuple(store.dataset_users(state.data_dir, dataset_id))
     return [Item("dataset", dataset_id, name, ("datasets", dataset_id), used_by=users)]
 
 
 def _dataset_working(state, dataset_id: str) -> str | None:
-    from pathlib import Path
-
     from modellab.datasets import store
     from modellab.datasets.encoded import is_encoding
 
@@ -967,7 +965,7 @@ def _dataset_working(state, dataset_id: str) -> str | None:
             return "This dataset is still being made"
     except LabError:
         pass
-    if store._readers[(Path(state.data_dir).resolve(), dataset_id)] or is_encoding(state.data_dir, dataset_id):
+    if store.being_read(state.data_dir, dataset_id) or is_encoding(state.data_dir, dataset_id):
         return "A task is using this dataset"
     return None
 
@@ -976,7 +974,7 @@ def _dataset_lock(state, dataset_id: str):
     # So a build cannot finish into the folder, and no reader starts, while it is removed.
     from modellab.datasets import builds
 
-    return builds._builds_lock
+    return builds.builds_lock
 
 
 def _dataset_delete(state, dataset_id: str, items: list[Item]) -> None:

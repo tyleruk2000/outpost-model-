@@ -69,11 +69,11 @@ from uuid import uuid4
 from .gpt2_assets import HeldDirectory, stamp
 from modellab.downloads.safefs import Folder
 
-_LOCK=threading.RLock()
+DATA_LOCK=threading.RLock()
 MAX_IMPORTS=1024
 # How many reads hold each set open now, by examples_id. A read is counted from when it
-# opens the files under _LOCK until it ends, so a deletion of one set, which checks this
-# under _LOCK, is refused only by a read of that set (lab-cr4).
+# opens the files under DATA_LOCK until it ends, so a deletion of one set, which checks this
+# under DATA_LOCK, is refused only by a read of that set (lab-cr4).
 _READING={}
 _READING_LOCK=threading.Lock()
 
@@ -283,7 +283,7 @@ def import_examples(data_dir,raw,request:c.ImportRequest,check_stop)->c.Examples
     scope=check_stop;scope();document=parse_examples(raw)
     examples_id='examples_'+request.operation_id.replace('-','')
     fingerprint=c.digest(dict(request=request.model_dump(mode='json'),content=document.content_revision))
-    with _LOCK:
+    with DATA_LOCK:
         owned,work=_roots(scope)
         existing_names=_names(owned)
         if examples_id in existing_names:
@@ -340,14 +340,14 @@ class ExamplesService:
         with self.operation(request.operation_id,check_stop) as scope:return import_examples(self.data_dir,raw,request,scope)
     @contextmanager
     def read(self,examples_id,expected_revision,*,confirm_private,operation_id,check_stop=lambda:None):
-        # The scan lease is registered first, then the files are opened under _LOCK, the
+        # The scan lease is registered first, then the files are opened under DATA_LOCK, the
         # lock a deletion of one set holds while it checks `reading` and removes
         # (deletion_model_kinds.py qwen-example-set). A read that started first makes the
         # deletion refuse; one that starts during a removal waits, then finds the set gone.
         # The lock is not held while the caller reads: a job keeps its reader open on
         # another thread, and its count keeps this set's deletion refused until it ends.
         with self.operation(operation_id,check_stop) as scope:
-            with _LOCK:
+            with DATA_LOCK:
                 _count_read(examples_id,1)
                 try:
                     access=_access(scope,examples_id,expected_revision,confirm_private)
@@ -359,9 +359,9 @@ class ExamplesService:
             finally:_count_read(examples_id,-1)
     def list_examples(self):
         result=[]
-        # Under _LOCK, so the listing never reads a set a deletion is removing; a hidden name
+        # Under DATA_LOCK, so the listing never reads a set a deletion is removing; a hidden name
         # is a removal cut short (deletion.STAGED), finished at the next start, not a set.
-        with self.operation(str(uuid4())) as scope,_LOCK:
+        with self.operation(str(uuid4())) as scope,DATA_LOCK:
             root=Path(self.data_dir)/'qwen-examples'
             if not root.exists():return []
             owned=_folder(scope,root)
@@ -373,7 +373,7 @@ class ExamplesService:
                 result.append(_info(manifest,revision))
             return result
     def revoke(self,examples_id):
-        with self.operation(str(uuid4())) as scope,_LOCK:
+        with self.operation(str(uuid4())) as scope,DATA_LOCK:
             folder,_,manifest=_manifest(scope,examples_id)
             value=dict(version=1,examples_id=examples_id,revision=manifest['revision'],authorised=False,epoch=uuid4().hex)
             name='.permission-'+uuid4().hex

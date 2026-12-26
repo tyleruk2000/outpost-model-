@@ -23,7 +23,9 @@ from .source import private_confirmation
 from .types import Snapshot, canonical_bytes
 
 
-def _encoder_source(data_dir: Path, run_id: str, step: int, confirm_private: bool):
+def encoder_source(data_dir: Path, run_id: str, step: int, confirm_private: bool):
+    """The run store, the run and the saved version of a scratch encoder's step, checked to be
+    an embedding run whose privacy the request confirms."""
     store = RunStore(data_dir)
     run = store.get(run_id, measure=False, recover_placed=False)
     require_embedding_kind(run)
@@ -43,7 +45,7 @@ def _encoder_identity(saved: VerifiedEmbedding, run_id: str, step: int) -> Encod
 
 def pin_encoder(data_dir: Path, run_id: str, step: int, confirm_private: bool) -> EncoderIdentity:
     """Read the checked checkpoint identity before the learner requests a search."""
-    store, run, version = _encoder_source(data_dir, run_id, step, confirm_private)
+    store, run, version = encoder_source(data_dir, run_id, step, confirm_private)
     saved = read_embedding_step(store, run, step, expected_version=version)
     recheck_versions(store, run, (step,), (version,))
     return _encoder_identity(saved, run_id, step)
@@ -120,7 +122,7 @@ def search_snapshot(
         timings["scoring_ms"] = _elapsed(scoring)
         absent = _unranked_query(minilm_query)
     else:
-        store, run, version = _encoder_source(data_dir, selection.run_id, selection.step, body.confirm_private)
+        store, run, version = encoder_source(data_dir, selection.run_id, selection.step, body.confirm_private)
         if embedding_revision(version) != selection.expected_revision:
             raise checkpoint_changed(selection.step)
         check_stop()

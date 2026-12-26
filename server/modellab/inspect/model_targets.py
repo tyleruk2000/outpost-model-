@@ -311,10 +311,10 @@ def _verified_source(data_dir, inputs, split, info, prepared, *, check_stop=lamb
                                       expected={"tokens": expected.tokens}, checked_text=prepared, check_stop=check_stop,
                                       **pin)
     try:
-        digest = input_evidence._id_digest(reader.verified_chunks(encoded.SPLIT_NAMES[split], input_evidence.CHUNK_IDS,
-                                                                 check_stop),
-                                           split_name=encoded.SPLIT_NAMES[split],
-                                           vocab_size=inputs.tokeniser.tokeniser.vocab_size)
+        digest = input_evidence.token_id_sha256(reader.verified_chunks(encoded.SPLIT_NAMES[split], input_evidence.CHUNK_IDS,
+                                                                       check_stop),
+                                                split_name=encoded.SPLIT_NAMES[split],
+                                                vocab_size=inputs.tokeniser.tokeniser.vocab_size)
         if len(reader) != expected.tokens or digest != expected.ids_sha256:
             raise input_evidence.mismatch("The opened IDs differ from the run's recorded split.")
         yield reader

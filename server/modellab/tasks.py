@@ -7,11 +7,11 @@ progress from the events it already publishes:
 
 | Kind | What runs now | Progress |
 | --- | --- | --- |
-| `dataset_build` | `datasets/builds._builds` | `dataset.progress` (download in bytes, read in files, decode and rows in rows) |
-| `dataset_conversion` | `datasets/store._converting` | `dataset.progress`, stage `convert`, in documents |
-| `tokeniser_training` | `tokenisers/store._children` | `tokeniser.progress`, in merges |
-| `encoding` | `datasets/encoded._jobs` | the job itself, in characters |
-| `neuron_index` | `inspect/neurons._current` | the build itself: preparing (characters), then scanning (windows) |
+| `dataset_build` | `datasets/builds.building_ids` | `dataset.progress` (download in bytes, read in files, decode and rows in rows) |
+| `dataset_conversion` | `datasets/store.converting_ids` | `dataset.progress`, stage `convert`, in documents |
+| `tokeniser_training` | `tokenisers/store.training_ids` | `tokeniser.progress`, in merges |
+| `encoding` | `datasets/encoded.running_jobs` | the job itself, in characters |
+| `neuron_index` | `inspect/neurons.current_build` | the build itself: preparing (characters), then scanning (windows) |
 | `training` | the training worker's run, and the queue | `run.step` rows, in steps |
 
 Rate and time left come from the progress seen over the last minute, so they are
@@ -212,13 +212,12 @@ class TaskBoard:
     def _build_ids(self) -> list[str]:
         from modellab.datasets import builds
 
-        with builds._builds_lock:
-            return [dataset_id for dataset_id, build in builds._builds.items() if build.data_dir == self.data_dir]
+        return builds.building_ids(self.data_dir)
 
     def _builds(self) -> list[dict]:
         from modellab.downloads import service as downloads
 
-        service = downloads._services.get(self.data_dir.resolve())
+        service = downloads.running_service(self.data_dir)
         found = []
         for dataset_id in self._build_ids():
             task = self._task(
@@ -240,8 +239,7 @@ class TaskBoard:
     def _conversion_ids(self) -> list[str]:
         from modellab.datasets import store
 
-        with store._converting_lock:
-            return [dataset_id for folder, dataset_id in store._converting if Path(folder) == self.data_dir]
+        return store.converting_ids(self.data_dir)
 
     def _conversions(self) -> list[dict]:
         return [self._task("dataset_conversion", dataset_id, f"Converting {self._dataset_name(dataset_id)} to records", "running",
@@ -250,10 +248,7 @@ class TaskBoard:
     def _tokeniser_ids(self) -> tuple[list[str], set[str]]:
         from modellab.tokenisers import store
 
-        with store._children_lock:
-            bpe = [tokeniser_id for tokeniser_id, (folder, _) in store._children.items() if Path(folder) == self.data_dir]
-            chars = {tokeniser_id for tokeniser_id, (folder, _) in store._char_training.items() if Path(folder) == self.data_dir}
-            return bpe, chars
+        return store.training_ids(self.data_dir)
 
     def _tokenisers(self) -> list[dict]:
         from modellab.errors import LabError
@@ -276,8 +271,7 @@ class TaskBoard:
     def _encode_jobs(self):
         from modellab.datasets import encoded
 
-        with encoded._jobs_lock:
-            return [job for key, job in encoded._jobs.items() if Path(key[0]) == self.data_dir]
+        return encoded.running_jobs(self.data_dir)
 
     def _encodes(self) -> list[dict]:
         found = []
@@ -294,9 +288,7 @@ class TaskBoard:
     def _neuron_job(self):
         from modellab.inspect import neurons
 
-        with neurons._lock:
-            job = neurons._current
-            return job if job is not None and job.data_dir == self.data_dir else None
+        return neurons.current_build(self.data_dir)
 
     def _neurons(self) -> list[dict]:
         job = self._neuron_job()
