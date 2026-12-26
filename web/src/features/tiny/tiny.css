@@ -348,8 +348,9 @@
 .tiny-qkv-groups small {font-size:var(--text-xs);}
 
 .tiny-function { margin: .8rem 0; max-width: 34rem; }
-/* Drawn at its own size (shrunk to fit a narrow column), so the ticks are --text-xs. */
-.tiny-function svg { display: block; max-inline-size: 100%; block-size: auto; }
+/* Drawn at the frame's width (useWidth), so the ticks stay --text-xs at any column. */
+.tiny-function__plot { inline-size: 100%; min-inline-size: 0; overflow: hidden; }
+.tiny-function svg { display: block; }
 .tiny-function__axis { fill: none; stroke: var(--chart-axis); stroke-width: 1; }
 .tiny-function__line { fill: none; stroke: var(--series-1); stroke-width: var(--chart-line); }
 .tiny-function__point { fill: var(--series-2); stroke: var(--surface-panel); stroke-width: 2; }
