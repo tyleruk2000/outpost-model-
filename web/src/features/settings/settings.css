@@ -36,6 +36,20 @@
   overflow-wrap: anywhere;
 }
 
+/* The call log scrolls sideways in its box (TableScroll) rather than breaking every word. */
+.settings-calls th,
+.settings-calls td {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.settings-calls__wide {
+  display: block;
+  min-inline-size: calc(var(--measure) / 3);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .settings-reset-actions {
   display: flex;
   flex-wrap: wrap;

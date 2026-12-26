@@ -58,7 +58,7 @@ function CallLog({ state }: { state: McpServerState }) {
       {state.calls.length === 0
         ? <Empty title="No program has called the MCP server since the lab started" hint={state.enabled ? "Calls appear here as they arrive." : "Switch it on, then point a program at the address above."} />
         : <TableScroll label="Calls since the lab started">
-          <table className="data-table">
+          <table className="data-table settings-calls">
             <caption className="visually-hidden">Calls since the lab started</caption>
             <thead>
               <tr>
@@ -74,8 +74,8 @@ function CallLog({ state }: { state: McpServerState }) {
                   <td>{call.from}</td>
                   <td>{call.method === null ? "–" : <code>{call.method}</code>}</td>
                   <td>{call.tool === null ? "–" : <code>{call.tool}</code>}</td>
-                  <td>{call.arguments === null ? "–" : <code>{call.arguments}</code>}</td>
-                  <td>{outcomeText(call)}</td>
+                  <td>{call.arguments === null ? "–" : <code className="settings-calls__wide">{call.arguments}</code>}</td>
+                  <td><span className="settings-calls__wide">{outcomeText(call)}</span></td>
                   <td>{call.status ?? "–"}</td>
                   <td>{call.bytes}</td>
                   <td>{call.ms}</td>
