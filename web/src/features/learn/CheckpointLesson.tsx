@@ -16,7 +16,7 @@ import { RUN_STATUS_LABELS, runPath } from "../runs/queries";
 import { runOptionLabel, useRecordNames } from "../../components/recordNames";
 import { ArchiveNotice, archiveOffline } from "../storage/ArchiveNotice";
 import { guideHref } from "../guides/guideSlugs";
-import { FunctionCurve } from "./FunctionCurve";
+import { FunctionCurve } from "../../components/FunctionCurve";
 
 function compact(value: number) {
   return Number(value.toPrecision(6)).toString();

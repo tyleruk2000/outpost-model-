@@ -5,7 +5,7 @@
  */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { FunctionCurve } from "../features/learn/FunctionCurve";
+import { FunctionCurve } from "./FunctionCurve";
 
 function normalBelow(x: number) {
   return 0.5 * (1 + Math.tanh(Math.sqrt(2 / Math.PI) * (x + 0.044715 * x ** 3)));
