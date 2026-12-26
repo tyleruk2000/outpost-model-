@@ -1158,3 +1158,69 @@ skipped, 1 failed: the environment-variables reference was one count out after a
 spec; regenerated, and its tests pass. Web 3,489 passed, typecheck and build clean; end
 to end 211 passed, 10 skipped; saved-file limits spec 1 passed; examples 629 passed, 9
 skipped; all eight locks unchanged. No load failure.
+
+**GitHub, 25 December, ab203671: end to end failed, and it was a product fault.**
+`e2e/fleet.spec.ts` found `GET runs/<id>` in the fake machine's log after "Identity
+changed" (run 51860291319; 209 passed, 10 skipped, 1 did not run). Only the machine
+Check wrote the changed identity onto the machine's record; a follow, Stop and a send's
+steps kept it on their own status, so each later Fetch, Stop or step sent a signed
+request to the other machine again. The spec had usually passed because it waited for
+words already on the page. The lab on 8321 stayed on 970383b80dab.
+- *Fix* (e0f16083, fe45c694; reviewed, with 5fde9fde, 560caf83, e51ce1aa from the
+  review): `FleetClient` checks the machine's record just before each exchange connects
+  and records a changed identity wherever it meets one (`machines.keep_pinned`). The
+  review found the check let requests through when the machine had been removed or its
+  record was damaged (fixed), that two of five hook sites had no test (a guard test now
+  reads the source), and that the Machines screen said such a machine "is asked only
+  when you press Check" (Check asks nothing; corrected). Only an answer signed with the
+  machine's key sets the mark. Fleet specs 80 of 80 over ten fresh servers. Filed, not
+  fixed: with an unwritable store the mark is not remembered; a signed request does not
+  bind the target machine's identity (needs a protocol version).
+
+**The owner's answers of 25 December.** Refactoring: all sixteen tickets (lab-hhq.5 stays
+skipped by the earlier decision). Epics: design drafts only, build nothing. Old
+evidence: delete what is superseded. Peak estimate on the Train screen: leave it there.
+- *Evidence deleted, 26 December:* `.evidence/gpt2-acceptance-2026-12-06-previous`,
+  `.evidence/gpt2-acceptance-2026-12-07` and the 21 December chat Stop-and-save
+  measurement (the MPS reference batches 3 and 4 were compared against; both are
+  reviewed). Kept: the three small review-note folders, the 22 December evidence and
+  both 25 December batches.
+
+**Refactoring, 25 and 26 December; each built by one agent and reviewed by a second.**
+- *lab-hhq.23, lab-hhq.17* (branch a2a3650f): merged after the coordinator read the
+  diff; **not reviewed by a second agent**.
+- *lab-hhq.10, lab-hhq.9* (f58ffeca): numbers through `format.ts`, short ids through
+  `recordNames.shortId`. Seen changes: sizes exactly on a half now round up in Outpost
+  Compare and the Embeddings development evaluation ("4.68 GB" to "4.69 GB" for
+  4,685,000,000 bytes); ids shown at 8 or 12 characters for runs are now 6, as the
+  header and pickers already were. The record picker and one `runLabel` were not built
+  and have their own ticket.
+- *lab-hhq.21* (41190989): `e2e/helpers/layout.ts` `noPageOverflow(page, width)` in 85
+  specs and `e2e/helpers/records.ts` in 28. The review found no spec that checks less;
+  about 25 single reads are now polled.
+- *lab-hhq.6, lab-hhq.20* (4a78674b): one Ollama transport for knowledge, replay and
+  agents; requests byte-identical, no limit changed. "in your daemon" is now "in your
+  Ollama", "on this Mac" is "on this computer". The review added tests for six guards
+  nothing pinned and fixed an agents run that could not be saved when a reply held a
+  lone surrogate. Filed: the same in Outpost chat replay; no overall time limit on
+  replay or agents.
+- *lab-hhq.8, lab-hhq.7* (fc2e84ad): `modellab/canonical.py` for 13 modules, stored
+  digests pinned by golden tests; run, tokeniser and local shard manifests are fsynced
+  through `safefs.write_atomic` (about 0.1 ms more per status write on the Mac; Linux not
+  measured). The review restored NaN handling in the tokeniser fitting digest. A folder
+  made just before a power cut can still be lost whole.
+- *lab-hhq.12*: `components/useWidth.ts` replaces three copies; `FunctionCurve` moved
+  to components. A shared scatter plot, scale helper and proportion bar were not built:
+  each would change what people see or share nothing real; the review agrees. Filed:
+  `useWidth` never observes a frame rendered after mount; `tiny/FunctionPlot.tsx` breaks
+  two token rules.
+- Also filed: `test_shutdown_stops_an_active_run` fails 1 to 3 times in 8 under load on
+  old and new code.
+
+**Gates on the Mac, 26 December, at 359f2619, suites one after another, load average
+50 to 60 from another session.** Server 8,539 passed, 45 skipped (16 minutes); end to
+end 211 passed, 10 skipped; saved-file limits spec 1 passed; examples 629 passed, 9
+skipped; all eight locks unchanged. Web 3,496 passed and 1 timed out
+(`Walkthrough.test.tsx`, "steps through every step", the fourth such time-out under
+load: about 3 s alone against 5 s); it now has a stated 20 s limit (unreviewed), and
+with lab-hhq.12 merged the web suite is 3,512 passed, typecheck and build clean.
