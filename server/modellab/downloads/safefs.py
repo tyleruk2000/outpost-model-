@@ -72,6 +72,8 @@ _MODES = {
     "ab": os.O_WRONLY | os.O_APPEND | os.O_CREAT,
     "r+b": os.O_RDWR,
 }
+# How many times an open that makes a file is tried when answered "no such file" (Folder._open).
+_CREATE_TRIES = 3
 
 
 class UnsafeFile(OSError):
@@ -391,7 +393,7 @@ class Folder:
             if found is not None:
                 _check_file(found, name)
         try:
-            handle = os.open(target, flags | _NOFOLLOW | _NONBLOCK | _CLOEXEC | _BINARY, permissions, **self._at(name))
+            handle = self._open(target, flags | _NOFOLLOW | _NONBLOCK | _CLOEXEC | _BINARY, permissions, name)
         except OSError as error:
             if _refused_link(error):
                 raise UnsafeFile(f"{name} is a link") from None
@@ -408,6 +410,22 @@ class Folder:
             os.close(handle)
             raise
         return os.fdopen(handle, mode)
+
+    def _open(self, target, flags: int, permissions: int, name: str) -> int:
+        """``os.open`` in this folder. An open that makes a missing file (O_CREAT without
+        O_EXCL) and is answered "no such file" is tried again, at most ``_CREATE_TRIES``
+        times: on macOS, when two processes make the same new name at once by a folder's
+        descriptor, the kernel can answer one of them so although the file is there
+        (measured 26 December 2026, about one open in three; the second open finds it).
+        A folder that is really gone keeps answering so and the last answer is raised."""
+        tries = _CREATE_TRIES if flags & os.O_CREAT and not flags & os.O_EXCL else 1
+        for attempt in range(tries):
+            try:
+                return os.open(target, flags, permissions, **self._at(name))
+            except FileNotFoundError:
+                if attempt == tries - 1:
+                    raise
+        raise AssertionError("unreachable")
 
     def read(self, name: str) -> bytes | None:
         """The whole of the plain file `name`, or None if there is none."""

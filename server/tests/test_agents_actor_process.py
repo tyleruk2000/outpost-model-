@@ -891,13 +891,92 @@ def test_two_processes_for_one_actor_never_run_together(data, loopback):
         while not results:  # the one that found the lock held ends first; the other waits on its call
             assert time.monotonic() < deadline, "neither process ended"
             time.sleep(0.02)
-        assert results[0]["outcome"] == "locked" and entered.is_set()
+        assert results[0]["outcome"] == "locked" and entered.is_set(), json.dumps(results)
     finally:
         release.set()
         for worker in workers:
             worker.join(WAIT)
     assert sorted(r["outcome"] for r in results) == ["locked", "slept"]
     assert len(fake.chats) == 1 and [t["state"] for t in actor_state.read(data, NAME, "turns.json")] == ["handled"]
+
+
+def _race_for_the_lock(data, barrier, answers):
+    barrier.wait(WAIT)
+    lock = None
+    try:
+        lock = actor_state.take_lock(data, NAME)
+        answers.put("locked" if lock is None else "took")
+    except LabError as refused:
+        answers.put(refused.code)
+    finally:
+        barrier.wait(WAIT)  # the lock is held until both have tried
+        if lock is not None:
+            lock.close()
+
+
+def test_two_processes_making_the_lock_file_at_once_find_one_holder_and_never_fail(data):
+    # The first lock of an agent makes its .lock. On macOS, when two processes make the same
+    # new name at once by its folder's descriptor (openat with O_CREAT), the kernel can answer
+    # one of them "no such file" (measured 26 December 2026: about one open in three). The
+    # loser must still find the lock held, not report a folder that cannot be locked.
+    import multiprocessing
+
+    if "fork" not in multiprocessing.get_all_start_methods():
+        pytest.skip("needs fork() to start the racing processes quickly")
+    context = multiprocessing.get_context("fork")
+    lock_file = data / "agents" / "actors" / NAME / ".lock"
+    made(data)
+    for _ in range(40):
+        lock_file.unlink(missing_ok=True)
+        barrier, answers = context.Barrier(2), context.Queue()
+        racers = [context.Process(target=_race_for_the_lock, args=(data, barrier, answers)) for _ in range(2)]
+        for racer in racers:
+            racer.start()
+        found = sorted(answers.get(timeout=WAIT) for _ in racers)
+        for racer in racers:
+            racer.join(WAIT)
+        assert found == ["locked", "took"]
+
+
+def test_a_lock_file_made_by_another_process_during_the_open_is_opened_again(data, monkeypatch):
+    # The same answer forced on any system: the open that makes .lock is told "no such file"
+    # just after another process made it. take_lock opens it again and holds the lock.
+    from modellab.downloads import safefs
+
+    made(data)
+    real_open, told = os.open, []
+
+    def open_after_another_made_it(path, flags, mode=0o777, *, dir_fd=None):
+        if path == actor_state.LOCK and flags & os.O_CREAT and not told:
+            told.append(path)
+            os.close(real_open(path, flags, mode, dir_fd=dir_fd))  # the other process's open
+            raise FileNotFoundError(2, "No such file or directory")
+        return real_open(path, flags, mode, dir_fd=dir_fd)
+
+    monkeypatch.setattr(safefs.os, "open", open_after_another_made_it)
+    lock = actor_state.take_lock(data, NAME)
+    assert told and lock is not None
+    lock.close()
+
+
+def test_a_lock_file_whose_folder_is_gone_is_still_refused(data, monkeypatch):
+    # Opening again is bounded: an open that keeps answering "no such file" (the agent's
+    # folder removed under it) is refused as before, never retried for ever.
+    from modellab.downloads import safefs
+
+    made(data)
+    real_open, tries = os.open, []
+
+    def never_there(path, flags, mode=0o777, *, dir_fd=None):
+        if path == actor_state.LOCK:
+            tries.append(path)
+            raise FileNotFoundError(2, "No such file or directory")
+        return real_open(path, flags, mode, dir_fd=dir_fd)
+
+    monkeypatch.setattr(safefs.os, "open", never_there)
+    with pytest.raises(LabError) as caught:
+        actor_state.take_lock(data, NAME)
+    assert caught.value.code == "actor_lock_unsupported" and 1 < len(tries) <= 5
 
 
 def test_the_lab_stopping_ends_a_wake_records_it_and_the_next_lab_carries_on(data, host, loopback):
