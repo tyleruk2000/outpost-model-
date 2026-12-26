@@ -1309,3 +1309,8 @@ limits spec 1 passed; examples 629 passed, 9 skipped; all eight locks unchanged.
   in `web/src/test/setup.ts` (632ecc1b), the two stale doc lines (e40d24a3), 352fd86e,
   the 20 s limit on the walkthrough test, the five design drafts, and the wording
   correction in 00786585.
+
+**GitHub and the lab, 26 December, third push.** The run on 8034a6f3 was green in all
+three jobs. The lab on 8321 was idle and now runs `0.1.0+8034a6f38d91`, which includes
+the table restyle. Fourteen merged, clean worktrees were removed (branches kept); the
+batch 3 and 4 evidence worktrees and the 22 December one stay.
