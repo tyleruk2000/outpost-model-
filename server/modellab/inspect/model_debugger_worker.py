@@ -10,7 +10,7 @@ from modellab.inspect.model_debugger_capture import capture_cpu
 from modellab.inspect.model_debugger_frames import (
     MAX_ARCHIVE_BYTES, MAX_PACKET_BYTES, MAX_RECORD_BYTES, CapturePacket, CapturedStep, checksum,
 )
-from modellab.inspect.model_debugger_protocol import ERRORS, LENGTHS, failure
+from modellab.inspect.model_debugger_protocol import ERRORS, LENGTHS, READY, failure
 
 
 def _calculate() -> bytes:
@@ -35,6 +35,9 @@ def _calculate() -> bytes:
 
 
 def main() -> None:
+    # Everything it needs is imported by now: the host's deadline for the update starts here.
+    sys.stdout.buffer.write(READY)
+    sys.stdout.buffer.flush()
     try:
         result = _calculate()
     except LabError as error:

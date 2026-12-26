@@ -427,7 +427,8 @@ def test_oversized_child_pipe_output_closes_and_reaps(native_runs, monkeypatch):
 
     def long_output(_program, **kwargs):
         command = [sys.executable, "-B", "-c",
-                   f"import sys; sys.stdin.buffer.read(); sys.stdout.buffer.write(b'x' * {MAX_RECORD_BYTES + 1})"]
+                   "import sys; sys.stdout.buffer.write(b'R'); sys.stdout.buffer.flush(); "
+                   f"sys.stdin.buffer.read(); sys.stdout.buffer.write(b'x' * {MAX_RECORD_BYTES + 1})"]
         child = spawn(command, **kwargs)
         children.append(child)
         return child
@@ -445,7 +446,7 @@ def test_bad_worker_reply_keeps_private_diagnostics_out_of_public_error(native_r
     from modellab.inspect import model_debugger_process
 
     _path, blob, packet = fixture(native_runs, 0, 0, "tok_emb.weight")
-    monkeypatch.setattr(model_debugger_process, "_exchange", lambda *args: response)
+    monkeypatch.setattr(model_debugger_process, "_exchange", lambda *args, **options: response)
     with pytest.raises(LabError) as refused:
         capture_in_child(packet, blob)
     assert refused.value.code == "debugger_failed"
