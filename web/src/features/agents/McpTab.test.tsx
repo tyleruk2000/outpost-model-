@@ -126,9 +126,9 @@ it("lists the tools: the exact bytes both ways, four tools, and what each become
   const tools = screen.getByRole("table", { name: /^The tools as the server listed them/ });
   expect(within(tools).getAllByRole("row").slice(1).map(row => within(row).getAllByRole("rowheader")[0]!.textContent))
     .toEqual(["list_runs", "get_run", "list_datasets", "get_dataset"]);
-  // The specification's words came through a summarising fetch: until they are checked on the page, the lab's own words, unquoted.
-  expect(screen.queryByText(/MUST consider tool annotations/)).toBeNull();
-  expect(screen.getByText(/tells clients to treat annotations as untrusted unless the server is one they trust/)).toBeVisible();
+  // The specification's words, checked character for character on its page on 26 December 2026 (mcpSources.ts).
+  expect(screen.getByText(/“For trust & safety and security, clients MUST consider tool annotations to be untrusted unless they come from trusted servers\.”/))
+    .toHaveTextContent(/read 26 December 2026/);
   // Where each field goes: inputSchema becomes parameters; title, annotations and outputSchema are not sent by the tool loop.
   const fields = screen.getByRole("table", { name: "Where each field of a listed tool goes" });
   expect(within(within(fields).getByRole("rowheader", { name: "inputSchema" }).closest("tr")!).getByText("function.parameters, unchanged")).toBeVisible();
@@ -386,9 +386,9 @@ it("describes the sandbox only as the lab's code makes it, with its limits and t
   expect(within(sandbox).getByText(/nothing at the operating-system level stops it reading files/)).toBeVisible();
   expect(within(sandbox).getByText(/It is not Python itself, not an isolate and not a container/)).toBeVisible();
   expect(within(sandbox).getByText(/macOS enforces no memory limit/)).toHaveTextContent(/held\s+to 256 MiB.*about 7 seconds of CPU time/);
-  // Cloudflare's words came through a summarising fetch: not quoted until checked on the page (mcpSources.ts, verified: false).
-  expect(within(sandbox).queryByText(/Convert the MCP tools into a TypeScript API/)).toBeNull();
-  expect(within(sandbox).getByText(/the page has not yet been checked word for word/)).toBeVisible();
+  // Cloudflare's words, checked character for character on its page on 26 December 2026 (mcpSources.ts).
+  expect(within(sandbox).getByText(/“Convert the MCP tools into a TypeScript API, and then ask an LLM to write code that calls that API”/))
+    .toHaveTextContent(/26 September 2025; read 26 December 2026/);
   fireEvent.click(within(sandbox).getByText("Which part of a reply is the program (the extraction rule)"));
   expect(within(sandbox).getByText(mcpOverview.code_mode.extraction)).toBeVisible();
   const limits = within(sandbox).getByRole("table", { name: /^The interpreter’s limits/ });
