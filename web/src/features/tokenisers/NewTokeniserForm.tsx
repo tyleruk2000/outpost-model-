@@ -10,7 +10,7 @@ import { ControlHelp, Explained, useExplained } from "../../components/ControlHe
 import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TokenStrip } from "../../components/TokenStrip";
-import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
+import { ReadyDatasetOption, UnavailableDatasets } from "../../components/DatasetPickerOptions";
 import { datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
 import { BPE_VOCAB, WORD_VOCAB, createTokeniser, tokenisersQuery, typeLabel } from "../../api/tokeniserQueries";
 import { exampleNewText, exampleTokens } from "./methodExample";

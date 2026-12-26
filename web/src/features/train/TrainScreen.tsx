@@ -13,7 +13,7 @@ import { LearningGuide } from "../../components/LearningGuide";
 import { Page } from "../../components/Page";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { UnavailableDatasets } from "../datasets/DatasetPickerOptions";
+import { UnavailableDatasets } from "../../components/DatasetPickerOptions";
 import { datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
 import { tokenisersQuery } from "../../api/tokeniserQueries";
 import { Experiments } from "./Experiments";

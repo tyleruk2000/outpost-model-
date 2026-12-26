@@ -15,7 +15,7 @@ import { Link, useNavigate } from "react-router";
 import { runsQuery } from "../../api/queries";
 import type { CatalogueEntry, DatasetInfo, ExperimentRecord, KindInfo, Measured, MeasuredCheck, NewExperiment, RunConfig, SettingField, TokeniserInfo } from "../../api/types";
 import { formatCount } from "../../components/format";
-import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
+import { ReadyDatasetOption, UnavailableDatasets } from "../../components/DatasetPickerOptions";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { locationsQuery } from "../storage/locations";
 import { typeLabel } from "../../api/tokeniserQueries";

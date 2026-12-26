@@ -328,7 +328,7 @@ Reached: router `train/*` → `TrainScreen` `Route path="*"` (`TrainScreen.tsx:6
 
 Notes:
 - n1: H1 `ControlAdvice` at `TrainScreen.tsx:103` with `modelKindGuidance` (`settingGuidance.ts:264-268`); GPT says "Start here". Real-world names "GPT", "embedding model" shown; "GPT" has no glossary entry (`model kind` does).
-- n2: H1 `settingGuidance.ts:13-17`. Unready datasets listed with links (`datasets/DatasetPickerOptions.tsx:14`). The minimum split size appears only in the context-length technical detail (`settingGuidance.ts:90`) and as a refusal. Measured overfitting of a small dataset (`docs/experiments.md` "Overfitting a tiny dataset") not shown.
+- n2: H1 `settingGuidance.ts:13-17`. Unready datasets listed with links (`components/DatasetPickerOptions.tsx:14`). The minimum split size appears only in the context-length technical detail (`settingGuidance.ts:90`) and as a refusal. Measured overfitting of a small dataset (`docs/experiments.md` "Overfitting a tiny dataset") not shown.
 - n3: H1 `settingGuidance.ts:19-24` (character, whole-word, byte-pair). Measured characters against byte pairs (`docs/experiments.md` "Characters against byte-pair tokens") not shown.
 - n4: H1 `TrainForm.tsx:384-389`; preset values only in a hover `title` (H7, `TrainForm.tsx:379`). Why the Tiny values are the field defaults is not said.
 - n5: H1 `settingGuidance.ts:69-73`. Measured "wide against deep" (1.79 against 2.03) not shown.

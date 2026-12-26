@@ -17,7 +17,7 @@ import { ApiError } from "../../api/client";
 import { runsQuery, systemQuery } from "../../api/queries";
 import type { DatasetInfo, Device, KindInfo, RunInfo, SettingField, TokeniserInfo } from "../../api/types";
 import { formatCount } from "../../components/format";
-import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
+import { ReadyDatasetOption, UnavailableDatasets } from "../../components/DatasetPickerOptions";
 import { ErrorState } from "../../components/StateViews";
 import { typeLabel } from "../../api/tokeniserQueries";
 import { useDebounced } from "../../components/useDebounced";

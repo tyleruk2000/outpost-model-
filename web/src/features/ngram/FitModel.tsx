@@ -6,7 +6,7 @@ import { Explained } from "../../components/ControlHelp";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { LearningFlow } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
+import { ReadyDatasetOption, UnavailableDatasets } from "../../components/DatasetPickerOptions";
 import { datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
 import { locationsQuery } from "../storage/locations";
 import { tokenisersQuery, typeLabel } from "../../api/tokeniserQueries";
