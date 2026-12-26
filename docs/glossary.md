@@ -28,6 +28,10 @@ has used them, so they take memory that grows with the batch size and the contex
 length; for a small model they can take more than its weights. The run page's Hardware
 section shows the memory a run uses.
 
+### Actor (agent that sleeps, actor model)
+
+One named thing with its own stored state and a mailbox, which handles the messages sent to it one at a time. Nothing else changes its state; other code only sends it messages. The Agents lab's *An agent that sleeps* tab builds one small: its whole state is a folder of files, and no process exists for it between messages.
+
 ### AdamW
 
 The optimiser the lab trains with (PyTorch's `torch.optim.AdamW`). It keeps a running
@@ -84,54 +88,6 @@ A broad name for systems that perform tasks such as recognition, prediction or g
 ### At-least-once execution (at-least-once, exactly-once, exactly-once effect)
 
 A step that may be tried again after a failure runs *at least once*: perhaps twice, if the failure came after the step had done its work. An *exactly-once* effect is one that happens once however many times the step is tried, usually because the action carries an idempotency key. AWS Step Functions' documentation (<https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html>, read 6 December 2026) uses both terms: "Standard workflows have exactly-once workflow execution", while "Express workflows have at-least-once workflow execution". In the Agents lab's durable steps workflow, the write is retried on resume and made once by its key; see [agentic workflows](concepts/agentic-workflows.md#durable-steps-a-journal-and-resume).
-
-### Actor (agent that sleeps, actor model)
-
-One named thing with its own stored state and a mailbox, which handles the messages sent to it one at a time. Nothing else changes its state; other code only sends it messages. The Agents lab's *An agent that sleeps* tab builds one small: its whole state is a folder of files, and no process exists for it between messages.
-
-### Wake (of an agent that sleeps)
-
-One life of the process that runs an agent that sleeps. In the Agents lab a wake is started by a button: the lab's server starts a new process, which reads the agent's files, handles its mailbox one message at a time (at most 4), writes each change back as it goes and exits. The lab records each wake, how it ended and what it measured in `wakes.json`.
-
-### Mailbox (of an agent)
-
-The messages waiting for an actor, one file each, handled oldest first. In the Agents lab a message is waiting, unfinished (its turn was cut off), handled, failed or discarded; its file is kept after it is handled. A failed message is not tried again by itself.
-
-### Timer (in an agent, alarm, reminder)
-
-A note an agent leaves for itself to be handed back at a later time. In the Agents lab the agent sets one with its `set_timer` tool and it is kept in `timers.json`; when it is due it waits until you press *Deliver due timers*, which puts it in the mailbox as a message and wakes the agent. The lab never delivers a timer by itself, so that it contacts Ollama only when you press a button.
-
-### Cold start
-
-The time a new process (or a new instance of a service) takes before it can do its first piece of work, because nothing it needs is already loaded. The Agents lab measures it for each wake of an agent that sleeps, from the lab starting the process to the process saying it is ready.
-
-### Hibernation (asleep)
-
-Keeping something's state on disk and nothing of it running, so it costs no memory or processor time while it waits, and building it again from the state when it is next needed. In the Agents lab an agent that sleeps is asleep when no process exists for it and the lab's server holds nothing of it beyond its files.
-
-### Processor time (CPU time, process CPU time)
-
-The time a processor spent running one process's own instructions. Time spent waiting, for example for another program's reply, counts in wall-clock time but not in processor time. The Agents lab reads it with Python's `time.process_time()` inside each wake's process, so it leaves out the work Ollama does for that wake.
-
-### Wall-clock time (wall time)
-
-The time that passes on a clock from the start of something to its end, including any time spent waiting. The Agents lab measures how long each wake of an agent that sleeps was awake this way, on the lab's own clock.
-
-### GB-second (GB-s)
-
-A unit for memory held over time: one gigabyte for one second. Some platforms bill duration in it, counting the memory they set aside rather than the memory used. The Agents lab works out the figure for its wakes as 0.125 GB times the seconds awake; it is not a bill.
-
-### Signal (SIGKILL, SIGTERM)
-
-A short notice the operating system delivers to a process. SIGTERM asks it to end and lets it tidy up first; SIGKILL ends it at once and runs none of its code, so nothing it held only in memory is saved. When the Agents lab stops a wake it sends SIGTERM, then SIGKILL a quarter of a second later if the process is still running; a crash point you choose makes the process send itself SIGKILL.
-
-### Process (process id, pid)
-
-One running program, with its own memory, given a number (its process id) by the operating system. When a process ends, everything in its memory goes with it.
-
-### File lock (flock, lock file)
-
-A mark the operating system keeps on an open file so that only one process at a time can hold it. Each agent that sleeps in the Agents lab has a `.lock` file, and a wake holds it while it runs, so two processes on this computer never change the agent's files at once. It works on one computer only.
 
 ### Attention
 
@@ -345,6 +301,10 @@ lab's side is `server/modellab/training/retention/plan.py`. See
 ### Cloud agent platform (managed agent service)
 
 A managed service from a cloud provider that runs agents for you: their servers, storage, access to tools and monitoring. For example: "Foundry Agent Service is a managed platform for building, deploying, and scaling AI agents" (<https://learn.microsoft.com/en-us/azure/ai-foundry/agents/overview>, read 6 December 2026). The lab uses none; see [what runs this in real work](concepts/what-runs-this-in-real-work.md#5-cloud-agent-platforms).
+
+### Cold start
+
+The time a new process (or a new instance of a service) takes before it can do its first piece of work, because nothing it needs is already loaded. The Agents lab measures it for each wake of an agent that sleeps, from the lab starting the process to the process saying it is ready.
 
 ### Continued-training check (continuation check)
 
@@ -691,6 +651,10 @@ to `C`, working on each token on its own. The
 only. See
 [the residual stream](concepts/residual-stream.md).
 
+### File lock (flock, lock file)
+
+A mark the operating system keeps on an open file so that only one process at a time can hold it. Each agent that sleeps in the Agents lab has a `.lock` file, and a wake holds it while it runs, so two processes on this computer never change the agent's files at once. It works on one computer only.
+
 ### Fine-tuning
 
 Training an existing model further on examples chosen for a particular task. The weights at the start come from the earlier training.
@@ -856,6 +820,10 @@ A way to write numbers using sixteen digits: `0` to `9`, then `a` to `f`. Each b
 A grid whose cell colours represent numerical values. Read its scale to connect
 a colour to a number. In the weight inspector, blue means negative, red means
 positive and the neutral colour is zero; the cell value gives the actual number.
+
+### Hibernation (asleep)
+
+Keeping something's state on disk and nothing of it running, so it costs no memory or processor time while it waits, and building it again from the state when it is next needed. In the Agents lab an agent that sleeps is asleep when no process exists for it and the lab's server holds nothing of it beyond its files.
 
 ### Histogram
 
@@ -1079,6 +1047,10 @@ and [encoder training](embedding-training.md).
 ### Machine learning
 
 Building a model whose adjustable behaviour is learned from examples using an objective, rather than specifying every rule by hand. See [the learning path](learning-path.md).
+
+### Mailbox (of an agent)
+
+The messages waiting for an actor, one file each, handled oldest first. In the Agents lab a message is waiting, unfinished (its turn was cut off), handled, failed or discarded; its file is kept after it is handled. A failed message is not tried again by itself.
 
 ### Manifest
 
@@ -1440,6 +1412,14 @@ for word is shown for a much larger model: Carlini et al., "Extracting Training 
 from Large Language Models" (2021), extracted "hundreds of verbatim text sequences" from
 GPT-2's training data (https://arxiv.org/abs/2012.07805, read 6 December 2026).
 
+### Process (process id, pid)
+
+One running program, with its own memory, given a number (its process id) by the operating system. When a process ends, everything in its memory goes with it.
+
+### Processor time (CPU time, process CPU time)
+
+The time a processor spent running one process's own instructions. Time spent waiting, for example for another program's reply, counts in wall-clock time but not in processor time. The Agents lab reads it with Python's `time.process_time()` inside each wake's process, so it leaves out the work Ollama does for that wake.
+
 ### Profiling
 
 Measuring where a program spends its time, part by part, instead of only how long it
@@ -1661,6 +1641,10 @@ Reading or writing the bytes of a file in order. Storage reports sequential tran
 ### Sharding
 
 Dividing data or model state into separate pieces. Dataset shards split stored examples; distributed training can shard weights, gradients or optimiser state across devices. The word does not mean that a single-device run is distributed. See [the data pipeline](data-pipeline.md) and [GPU infrastructure](concepts/gpu-infrastructure.md).
+
+### Signal (SIGKILL, SIGTERM)
+
+A short notice the operating system delivers to a process. SIGTERM asks it to end and lets it tidy up first; SIGKILL ends it at once and runs none of its code, so nothing it held only in memory is saved. When the Agents lab stops a wake it sends SIGTERM to the wake's process group, then SIGKILL to whatever of it is left, at most a quarter of a second later; a crash point you choose makes the process send itself SIGKILL.
 
 ### Snapshot
 
@@ -1891,6 +1875,10 @@ A run's saved steps (checkpoints and snapshots, up to 60) opened in turn and pla
 order: one attention head, the vocabulary map and a passage's surprise at each step,
 to watch the model learn. See [loss and gradients](concepts/loss-and-gradients.md).
 
+### Timer (in an agent, alarm, reminder)
+
+A note an agent leaves for itself to be handed back at a later time. In the Agents lab the agent sets one with its `set_timer` tool and it is kept in `timers.json`; when it is due it waits until you press *Deliver due timers*, which puts it in the mailbox as a message and wakes the agent. The lab never delivers a timer by itself, so that it contacts Ollama only when you press a button.
+
 ### Tiny GPT
 
 The lab's own GPT, the transformer written by hand in `server/modellab/model/gpt.py`,
@@ -2105,6 +2093,14 @@ token embedding. See [tokens](concepts/tokens.md).
 
 Every token's embedding squashed to two numbers by principal component analysis (PCA),
 drawn as a point. See [embeddings](concepts/embeddings.md).
+
+### Wake (of an agent that sleeps)
+
+One life of the process that runs an agent that sleeps. In the Agents lab a wake is started by a button: the lab's server starts a new process, which reads the agent's files, handles its mailbox one message at a time (at most 4), writes each change back as it goes and exits. The lab records each wake, how it ended and what it measured in `wakes.json`.
+
+### Wall-clock time (wall time)
+
+The time that passes on a clock from the start of something to its end, including any time spent waiting. The Agents lab measures how long each wake of an agent that sleeps was awake this way, on the lab's own clock.
 
 ### Warm-up steps (`warmup_steps`, warm-up)
 

@@ -119,7 +119,7 @@
   "agents.actor.stop": {
    "kind": "action",
    "label": "Stop the process now",
-   "does": "Ends the wake's process group: SIGTERM, then SIGKILL a quarter of a second later if it is still running. A turn it was in the middle of is left unfinished.",
+   "does": "Ends the wake's process group: SIGTERM, then SIGKILL to whatever of it is left, at most a quarter of a second later. A turn it was in the middle of is left unfinished.",
    "undo": "Wake to carry on continues the unfinished turn from its journal.",
    "connectsOut": false,
    "source": "web/src/features/agents/actorApi.ts stopProcess; server/modellab/agents/actor_host.py ActorHost.stop; server/modellab/child_exchange.py GRACE_SECONDS"

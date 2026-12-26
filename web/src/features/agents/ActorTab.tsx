@@ -159,7 +159,7 @@ export function ActorTab({ overview, connection, model }: { overview: Overview; 
   const wake = useMutation({ mutationFn: wakeActor, onSuccess: (r, sent) => settle(r.actor,
     `Sent POST ${route}/wake${point(sent.crash_at ?? "")}: wake ${r.wake.n} started.`) });
   const stop = useMutation({ mutationFn: stopProcess, onSuccess: (r) => settle(r.actor,
-    `Sent DELETE ${route}/process: the lab is ending the wake’s process group (SIGTERM, then SIGKILL a quarter of a second later if it is still running).`) });
+    `Sent DELETE ${route}/process: the lab is ending the wake’s process group (SIGTERM, then SIGKILL to whatever of it is left, at most a quarter of a second later).`) });
   const discard = useMutation({ mutationFn: discardTurn, onSuccess: (r) => settle(r.actor,
     `Sent POST ${route}/discard: message ${r.discarded} was marked discarded. Every file is kept, and nothing was sent to Ollama.`) });
   const pending = create.isPending || leave.isPending || send.isPending || deliver.isPending || wake.isPending || stop.isPending || discard.isPending;
