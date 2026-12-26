@@ -253,7 +253,7 @@ def test_debugger_oversized_metadata_is_safe_during_preparation_and_ready_claim(
     run_id, *_ = make_run(lab, private=True, config={"batch_size": 2})
     request = debugger.request_for(lab, run_id, 0)
     ticket = debugger.start(lab, request)
-    debugger.pause_until(lambda: lab.app.state.debugger_jobs._job.phase == "ready", timeout=10)
+    debugger.capture_ready(lab)  # a real child's start: waited for as long as the lab allows it
     path = lab.data_dir / "runs" / run_id / "status.json"
     _, secret = mark_oversized(path, 256 * 1024)
 

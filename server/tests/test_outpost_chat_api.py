@@ -574,6 +574,62 @@ def test_a_comparison_running_in_this_lab_is_never_settled_as_interrupted(chat):
     assert wait(lab, run_id)["state"] == "complete"
 
 
+@pytest.mark.parametrize("reader", ["run", "list"])
+@pytest.mark.parametrize("ending", ["complete", "stopped", "failed"])
+def test_a_record_read_just_before_the_comparison_ends_never_shows_the_ending_without_its_results(
+        chat, monkeypatch, ending, reader):
+    # Seen under load on 26 December 2026: the run route read the record while it was still
+    # saved as running with no results, the comparison then finished, and the reading was
+    # shown as "complete" with no results (the state from memory, the rest from the older
+    # file). Here the read is held, deterministically, until the comparison has ended.
+    from modellab.outpost_chat import store
+    lab, fake = chat
+    received, release = threading.Event(), threading.Event()
+
+    class SlowReply(httpx.SyncByteStream):
+        def __iter__(self):
+            yield b'{"message":{"content":"Opens"}}\n'
+            received.set()
+            assert release.wait(5), "the test did not release the reply"
+            yield b'{"done":true,"done_reason":"stop"}\n'
+
+    def transport(request):
+        if request.url.path == "/api/chat":
+            return httpx.Response(200, stream=SlowReply(), headers={"Content-Type": "application/x-ndjson"})
+        return fake(request)
+
+    service = lab.app.state.outpost_chat
+    service.transport = httpx.MockTransport(transport)
+    if ending == "failed":
+        monkeypatch.setattr(service, "_memory", lambda model: (_ for _ in ()).throw(RuntimeError("ps failed")))
+    set_id = make_set(lab)
+    run_id = lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]}).json()["id"]
+    assert received.wait(5)
+    real, held = store.load_run, []
+
+    def read_then_let_it_end(data_dir, rid):
+        record = real(data_dir, rid)
+        if threading.current_thread().name != "outpost-chat-replay" and not held:
+            held.append(record["state"])  # read while saved as running, with no results yet
+            if ending == "stopped":
+                service.stop()
+            release.set()
+            wait_until(lambda: rid in service._ended, timeout=5, message="the comparison did not end")
+        return record
+
+    monkeypatch.setattr(store, "load_run", read_then_let_it_end)
+    if reader == "run":
+        record = lab.client.get(f"/api/outpost-chat/runs/{run_id}").json()
+        assert record["state"] == ending and len(record["results"]) == 1
+    else:
+        [record] = lab.client.get("/api/outpost-chat").json()["runs"]
+        assert record["state"] == ending
+    assert held == ["running"]
+    # What Ollama held is saved only with the ending, so it shows only with the ending's record.
+    assert record["models"][0]["memory"] == (None if ending != "complete" else
+                                             {"size": 2000, "size_vram": 1500, "context_length": 8192})
+
+
 def test_the_list_says_failed_when_even_the_fallback_save_failed(chat, monkeypatch):
     lab, _ = chat
     from modellab.outpost_chat import replay, store

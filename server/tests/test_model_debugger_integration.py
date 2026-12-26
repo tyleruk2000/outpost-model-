@@ -10,18 +10,23 @@ import torch
 
 from conftest import running_lab
 from modellab.datasets import encoded
-from modellab.inspect import model_debugger_process
+from modellab.inspect import model_debugger_jobs, model_debugger_process
 from modellab.inspect.model_debugger_frames import CapturePacket, CapturedStep, checksum
 from modellab.training.runs import RunStore
 from test_model_debugger_capture import native_runs, reference, selected  # noqa: F401
 from test_model_debugger_jobs import pause_until
 
 
-# The longest a test waits for a real capture: three times the child's own limit (after
-# which the lab fails the capture itself), to leave room for starting the child and the
-# checks around it on a heavily loaded machine. An upper bound only: a passing capture is
-# waited for no longer than it takes, and one that never finishes still fails the test.
-CAPTURE_WAIT = 3 * model_debugger_process.TIMEOUT_SECONDS
+# The longest a test waits for a real capture: longer than the lab's own bound, after which
+# the lab fails the capture itself, so the test sees the lab's answer. Since lab-016 that
+# bound is the child's start (up to STARTUP_SECONDS) plus the job's deadline; one more
+# exchange limit leaves room for the checks around the child. A real capture's start-up is
+# Python and PyTorch importing: from start to ready took 1.8 to 5.2 s here at a load of 25
+# to 40, and 5.6 to 9.2 s with 24 more busy processes on 12 cores (26 December 2026), so a
+# 10-second wait measured the machine, not the lab. An upper bound only: a passing capture
+# is waited for no longer than it takes, and one that never finishes still fails the test.
+CAPTURE_WAIT = (model_debugger_process.STARTUP_SECONDS + model_debugger_jobs.CAPTURE_DEADLINE_SECONDS
+                + model_debugger_process.TIMEOUT_SECONDS)
 
 
 def capture_ready(lab):

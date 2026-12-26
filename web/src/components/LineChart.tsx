@@ -77,6 +77,8 @@ export interface LineChartProps {
   onReadX?: (value: number) => void;
   /** When a table or another control owns the choice, start chart navigation from that reading. */
   selectedX?: number | undefined;
+  /** What the chart says when it has nothing to draw. */
+  emptyText?: string;
 }
 
 const MARGIN = { top: 12, right: 16, bottom: 34, left: 52 };
@@ -199,6 +201,7 @@ export function LineChart({
   exactReadout = false,
   onReadX,
   selectedX,
+  emptyText = "No points yet.",
 }: LineChartProps) {
   const [frameRef, width] = useWidth(DEFAULT_WIDTH);
   const [pointed, setCursor] = useState<number | null>(null);
@@ -270,7 +273,7 @@ export function LineChart({
   if (!scales) {
     return (
       <figure className="chart">
-        <p className="chart__empty">No points yet.</p>
+        <p className="chart__empty">{emptyText}</p>
       </figure>
     );
   }

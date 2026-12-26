@@ -5,7 +5,8 @@
  * reading (processor use is measured since the reading before, so the first has none);
  * its chart frame is drawn when the next reading arrives on the live stream. Here the
  * lab's own readings of a finished three-step run are served that way: the first alone,
- * then the next as a `run.hardware` event once the empty chart has been seen. The chart
+ * then the next as a `run.hardware` event once the empty chart has been seen (with a
+ * stand-in processor figure if the run was too short to have one). The chart
  * must then take its frame's width, and keep following it as the window changes, with
  * no page scroll at 390 px or at desktop width.
  */
@@ -16,6 +17,8 @@ import { createDataset, fitTokeniser } from "./helpers/records";
 
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
+/** Not measured: served only when the run's own later readings have no processor figure. */
+const STAND_IN_CPU_PERCENT = 12.5;
 
 /** The svg's drawn width against the width of the frame it should fill, in whole pixels. */
 async function widths(chart: Locator) {
@@ -54,7 +57,15 @@ test.beforeAll(async ({ request }) => {
   readings = await (await request.get(`/api/runs/${run.id}/hardware`)).json();
   // A run shorter than the sampling interval has a reading at its start and one at its end.
   expect(readings.length).toBeGreaterThanOrEqual(2);
-  expect(readings.slice(1).some((row) => row.cpu_percent !== null)).toBeTruthy();
+  // The lab gives no processor share measured over less than a tenth of a second
+  // (MIN_CPU_SECONDS in server/modellab/hardware.py). This run often takes less than that
+  // from its first reading to its last (0.07 s on 26 December 2026), so neither reading
+  // has a processor figure. This spec tests the chart's width, not the sampler: then the
+  // last reading is served with a stand-in figure, marked here, so the chart has a point.
+  if (!readings.slice(1).some((row) => row.cpu_percent !== null)) {
+    const last = readings.length - 1;
+    readings[last] = { ...readings[last]!, cpu_percent: STAND_IN_CPU_PERCENT };
+  }
 });
 
 for (const [name, start, other] of [["desktop", DESKTOP, PHONE], ["phone", PHONE, DESKTOP]] as const) {
@@ -86,7 +97,8 @@ for (const [name, start, other] of [["desktop", DESKTOP, PHONE], ["phone", PHONE
     await page.goto(`/runs/${run.id}#hardware`);
     const processor = page.locator(".run-chart").filter({ has: page.getByRole("heading", { name: "Processor", exact: true }) });
     const chart = processor.locator("figure.chart");
-    await expect(chart.getByText("No points yet.")).toBeVisible();
+    // The run has finished, so its empty processor chart says why it has no figure.
+    await expect(chart.getByText(/^No processor use was recorded for this run\./)).toBeVisible();
     await noPageOverflow(page, start.width);
 
     release();
