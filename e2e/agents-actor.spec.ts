@@ -116,6 +116,8 @@ test("make an agent, leave a message, wake it, deliver its timer into a real cra
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#ag-actor-recorded$/);
   await expect(recorded.getByRole("heading", { name: "Recorded on the owner’s Mac" })).toBeInViewport();
+  // Focus moves with the scroll (the heading can take focus), so the next Tab starts inside the recorded section.
+  await expect(recorded.getByRole("heading", { name: "Recorded on the owner’s Mac" })).toBeFocused();
   await fits(page);
 
   // From here the server's states for the scripted fake are served: no wake reaches the real server.

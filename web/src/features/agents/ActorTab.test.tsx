@@ -80,6 +80,12 @@ it("shows the real runs recorded on the Mac in their own section, before and aft
   expect(within(make).getByRole("link", { name: "Recorded on the owner’s Mac" })).toHaveAttribute("href", "#ag-actor-recorded");
   // The person's own state section does not hold the recorded runs.
   expect(within(screen.getByRole("region", { name: /4\. The state folder of greenhouse-keeper/ })).queryByText(/Recorded on the owner’s Mac/)).toBeNull();
+  // The person's measured wakes and the recorded ones are told apart by name, so a screen reader's list of regions does not hold two of each.
+  const inside = new Set([...kept.querySelectorAll("[aria-label]")].map(e => e.getAttribute("aria-label")));
+  const outside = [...document.querySelectorAll("[aria-label]")].filter(e => !kept.contains(e)).map(e => e.getAttribute("aria-label"));
+  expect(outside.filter(n => inside.has(n))).toEqual([]);
+  expect(within(screen.getByRole("region", { name: "8. Measured" })).getByRole("region", { name: "Each wake, measured" })).toBeInTheDocument();
+  expect(within(kept).getByRole("region", { name: "Each wake, measured on the owner’s Mac" })).toBeInTheDocument();
 });
 
 it("quotes each provider page word for word with its link and the date read", async () => {

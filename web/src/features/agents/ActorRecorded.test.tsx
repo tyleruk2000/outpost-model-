@@ -1,5 +1,5 @@
 /**
- * Recorded on the Mac, against actorEvidence.json: the real runs of 26 December 2026 on
+ * Recorded on the owner’s Mac, against actorEvidence.json: the real runs of 26 December 2026 on
  * qwen3:1.7b and qwen3:0.6b, built from the lab's own replies saved then. The expected
  * values here are read from that file by hand (its wakes, totals and checks).
  */
@@ -32,7 +32,7 @@ describe("the evidence file", () => {
   });
 });
 
-describe("Recorded on the Mac", () => {
+describe("Recorded on the owner’s Mac", () => {
   it("says neither model passed the worked example, with each check's reason", () => {
     renderWithApp(<ActorRecorded />);
     expect(screen.getByText("qwen3:1.7b: the worked example’s code check did not pass (run when the example ended)")).toBeVisible();
