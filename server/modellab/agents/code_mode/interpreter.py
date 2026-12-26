@@ -716,6 +716,9 @@ class _Checker:
 
     def _function_call(self, node: ast.Call, name: str) -> None:
         parameters = self.functions[name]
+        if any(isinstance(argument, ast.Starred) for argument in node.args) \
+                or any(keyword.arg is None for keyword in node.keywords):
+            return  # `*` and `**` are refused as themselves by the checks after this one
         for keyword in node.keywords:
             if keyword.arg is not None:
                 self.refuse(node, f"argument {keyword.arg} to {name}", f"the argument `{keyword.arg}=` to `{name}`",
@@ -723,7 +726,8 @@ class _Checker:
         if len(node.args) != len(parameters):
             takes = (f"{len(parameters)} value{'s' if len(parameters) != 1 else ''}: {', '.join(parameters)}"
                      if parameters else "no values")
-            self.refuse(node, f"wrong number of values to {name}", f"giving `{name}` {len(node.args)} values",
+            given = f"{len(node.args)} value{'s' if len(node.args) != 1 else ''}"
+            self.refuse(node, f"wrong number of values to {name}", f"giving `{name}` {given}",
                         f"{name} takes {takes}.")
 
     def _key(self, node: ast.expr) -> None:

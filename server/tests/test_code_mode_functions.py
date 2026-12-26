@@ -16,6 +16,7 @@ tool or built-in or given a value, a function used as a value, `return` outside 
 function, and calls with the wrong number of values or with keywords.
 """
 
+import sys
 import time
 
 import pytest
@@ -161,6 +162,9 @@ REFUSED = {
     "def f(a, b):\n    pass\nf(1)": "wrong number of values to f",
     "def f(a):\n    pass\nf(1, 2)": "wrong number of values to f",
     "def f(a):\n    pass\nf(a=1)": "argument a to f",
+    # unpacking is refused as itself, not as a count of values that would be wrong
+    "def f():\n    pass\nf(*[])": "star *",
+    "def f(a):\n    pass\nf(**{'a': 1})": "star **",
     # return and the loop words in the wrong place
     "return 1": "return outside a function",
     "for i in range(2):\n    return i": "return outside a function",
@@ -191,6 +195,8 @@ def test_what_falls_outside_functions_in_the_subset_is_refused_before_anything_r
     ("def f():\n    pass\nx = f", "can only be called"),
     ("def f(x=1):\n    pass", "def best(runs):"),
     ("def f(a, b):\n    pass\nf(1)", "f takes 2 values: a, b"),
+    ("def f(a, b):\n    pass\nf(1)", "giving `f` 1 value is"),
+    ("def f():\n    pass\nf(1, 2)", "giving `f` 2 values is"),
     ("def f(a):\n    pass\nf(a=1)", "in order"),
     ("return 1", "inside a def"),
 ])
@@ -246,8 +252,11 @@ def _nest(opening, closing, times, inner="f(n + 1)"):
 
 # Functions whose bodies nest as deeply as the check allows, calling themselves. The walker
 # recurses a few times per level (most per level for a tuple, which Python builds through a
-# generator: 544 frames at the 200-level limit, measured), so the limits on calls must end
-# each before Python's own recursion limit of 1,000 frames, which this test's process shares.
+# generator: three frames a level), so the limits on calls must end each before Python's own
+# recursion limit of 1,000 frames. The deepest found (the last below: a body of 36 tuples, so
+# that five calls fill the 200 levels exactly, called from 44 tuples at the top level) took
+# 708 frames of Python's stack below `run`, measured on 26 December 2026 under Python 3.13
+# and 3.15 alike; frames are counted the same on Linux and macOS.
 DEEP = [
     f"def f(n):\n    return {_nest('(', ' + 1)', 43)}\nf(0)",
     f"def f(n):\n    return {_nest('(', ',)', 43)}\nf(0)",
@@ -255,13 +264,32 @@ DEEP = [
     "def f(n):\n" + "".join("    " * (i + 1) + "if n >= 0:\n" for i in range(40)) + "    " * 41 + "f(n + 1)\nf(0)",
     # the same, called from the deepest the top level allows
     f"def f(n):\n    return {_nest('(', ',)', 43)}\nx = {_nest('(', ',)', 44, 'f(0)')}",
+    f"def f(n):\n    return {_nest('(', ',)', 36, 'f(n)')}\nx = {_nest('(', ',)', 44, 'f(0)')}",
 ]
+
+# The child process calls `run` three frames from the bottom of its stack, and a tool call
+# made from the deepest point adds its own few; 950 frames leaves room for both under
+# Python's limit of 1,000, so a program that would exhaust the child's stack fails here first.
+CHILD_FRAMES_FOR_RUN = 950
+
+
+def _stack_depth():
+    frame, depth = sys._getframe(), 0
+    while frame is not None:
+        frame, depth = frame.f_back, depth + 1
+    return depth
 
 
 @pytest.mark.parametrize("source", DEEP)
 def test_the_deepest_programs_allowed_end_at_a_limit_and_never_exhaust_pythons_stack(source):
-    with pytest.raises(LimitReached) as raised:
-        run(source)
+    before = sys.getrecursionlimit()
+    # Python counts the frames below this test too, so the budget is the child's, whatever pytest uses.
+    sys.setrecursionlimit(_stack_depth() + CHILD_FRAMES_FOR_RUN)
+    try:
+        with pytest.raises(LimitReached) as raised:
+            run(source)
+    finally:
+        sys.setrecursionlimit(before)
     assert raised.value.limit == "call_nesting"
     assert raised.value.message.endswith("more than 200 levels deep in all")
 
