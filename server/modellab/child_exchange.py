@@ -1,7 +1,8 @@
 """Run one helper child: send it one bounded request, read one bounded reply, then reap it.
 
 This serves the small unpinned helper workers: the model debugger's capture, the
-continuation proof, the embedding projections and the MiniLM search. The sandboxed,
+continuation proof, the embedding projections, the MiniLM search and each wake of an
+agent that sleeps (``agents/actor_host.py``). The sandboxed,
 source-locked supervisors (GPT-2, chat tuning, Qwen) keep their own code.
 
 Every path, including a failure, a deadline and the caller's own stop check raising,
@@ -93,7 +94,8 @@ def reap(process: subprocess.Popen) -> None:
 
 def exchange(program: Sequence[str], parts: Sequence[bytes], *, check_stop: Callable[[], None], timeout: float,
              max_input: int, max_output: int, errors: Errors, env: Mapping[str, str],
-             ready: bytes = b"", startup: float = 0.0, on_ready: Callable[[], None] | None = None) -> bytes:
+             ready: bytes = b"", startup: float = 0.0, on_ready: Callable[[], None] | None = None,
+             on_start: Callable[[int], None] | None = None, on_exit: Callable[[int], None] | None = None) -> bytes:
     """Write `parts` to a new child's input, read its whole output and require a zero exit status.
 
     `errors` turns a failure kind (START, IO, TIMEOUT, BUDGET or EXIT) into the caller's own error.
@@ -105,6 +107,11 @@ def exchange(program: Sequence[str], parts: Sequence[bytes], *, check_stop: Call
     counts from that moment, so a slow start on a busy machine is not taken from the time
     for the work (lab-l23). `on_ready` is called once when they arrive. The reply returned
     is what follows them.
+
+    `on_start` is called with the child's process id (also its group's id) once it has
+    started. `on_exit` is called once with its exit status after it is collected, on
+    every path where it started, before any error is raised: negative for the signal
+    that ended it, so a caller can say "ended by signal 9" (the agent that sleeps).
     """
     check_stop()
     # A spent, infinite or NaN deadline is refused: without a finite deadline a hung child would never be stopped.
@@ -121,6 +128,8 @@ def exchange(program: Sequence[str], parts: Sequence[bytes], *, check_stop: Call
                               start_new_session=True) as child:
             started = True
             try:
+                if on_start is not None:
+                    on_start(child.pid)
                 if ready:
                     _await_ready(child, ready, check_stop, monotonic() + startup, errors)
                     deadline = monotonic() + timeout
@@ -135,6 +144,8 @@ def exchange(program: Sequence[str], parts: Sequence[bytes], *, check_stop: Call
                     sleep(min(POLL_SECONDS, remaining))
             finally:
                 reap(child)
+                if on_exit is not None:
+                    on_exit(child.returncode)
             # A stop requested while the child finished wins over its exit status.
             check_stop()
             if child.returncode:

@@ -24,9 +24,11 @@ a wake writes ``WAKE_FILES``. So two writers never replace the same file.
 """
 
 import json
+import os
 import re
 from datetime import datetime, timedelta
 
+from modellab.downloads.safefs import UnsafeFile
 from modellab.errors import LabError
 
 from . import store
@@ -86,7 +88,7 @@ def check_name(name) -> str:
     return name
 
 
-def _folder(data_dir, name, *parts, create=False):
+def actor_folder(data_dir, name, *parts, create=False):
     check_name(name)
     try:
         return store.folder(data_dir, ROOT, name, *parts, create=create)
@@ -210,10 +212,13 @@ def _check_file(file: str) -> str:
 def read(data_dir, name: str, file: str):
     """One file, parsed and checked: JSON, or ``board.txt``'s lines. A missing file is its empty value."""
     _check_file(file)
-    with _folder(data_dir, name) as source:
-        if (source.size(file) or 0) > MAX_BYTES[file]:
-            raise StateDamaged(file)
-        raw = source.read(file)
+    with actor_folder(data_dir, name) as source:
+        try:
+            if (source.size(file) or 0) > MAX_BYTES[file]:
+                raise StateDamaged(file)
+            raw = source.read(file)
+        except UnsafeFile:  # a link or not a plain file: never followed
+            raise StateDamaged(file) from None
     if raw is None:
         if file == "actor.json":
             raise StateDamaged(file)
@@ -252,7 +257,7 @@ def write(data_dir, name: str, file: str, value) -> None:
     if len(raw) > MAX_BYTES[file]:
         raise LabError("actor_full", f"This agent's {file} would be larger than the lab keeps ({MAX_BYTES[file]} bytes).",
                        status=413)
-    with _folder(data_dir, name) as target:
+    with actor_folder(data_dir, name) as target:
         target.write(file, raw, durable=True, strict=True)
 
 
@@ -276,7 +281,7 @@ def create(data_dir, name: str, model: dict, now: str) -> dict:
     actor = {"version": 1, "name": name, "model": model, "created_at": now}
     with store.folder(data_dir, ROOT, create=True) as root:
         root.folder(name, create=True).close()
-    with _folder(data_dir, name, MAILBOX, create=True):
+    with actor_folder(data_dir, name, MAILBOX, create=True):
         pass
     write(data_dir, name, "actor.json", actor)
     return actor
@@ -286,19 +291,19 @@ def _mailbox(data_dir, name: str) -> list[dict]:
     """Every mailbox message, in id order."""
     out = []
     try:
-        source = _folder(data_dir, name, MAILBOX)
+        source = actor_folder(data_dir, name, MAILBOX)
     except LabError:
-        _folder(data_dir, name).close()  # the actor is missing, or only its mailbox is
+        actor_folder(data_dir, name).close()  # the actor is missing, or only its mailbox is
         return out
     with source:
         for file in source.names():
             if not (file.endswith(".json") and MAILBOX_ID.fullmatch(file[:-5])):
                 continue
-            if (source.size(file) or 0) > MAX_BYTES[MAILBOX]:
-                raise StateDamaged(f"{MAILBOX}/{file}")
             try:
+                if (source.size(file) or 0) > MAX_BYTES[MAILBOX]:
+                    raise StateDamaged(f"{MAILBOX}/{file}")
                 message = json.loads(source.read(file) or b"")
-            except ValueError:
+            except (ValueError, UnsafeFile):
                 raise StateDamaged(f"{MAILBOX}/{file}") from None
             if not isinstance(message, dict) or message.get("id") != file[:-5] or not isinstance(message.get("text"), str):
                 raise StateDamaged(f"{MAILBOX}/{file}")
@@ -333,7 +338,7 @@ def post(data_dir, name: str, message: dict) -> str:
     raw = json.dumps({**message, "id": ident}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     if len(raw) > MAX_BYTES[MAILBOX]:
         raise LabError("actor_message", "This message is larger than the lab keeps.", status=422)
-    with _folder(data_dir, name, MAILBOX, create=True) as target:
+    with actor_folder(data_dir, name, MAILBOX, create=True) as target:
         target.write(f"{ident}.json", raw, durable=True, strict=True)
     return ident
 
@@ -364,6 +369,17 @@ def deliver(data_dir, name: str, now: datetime) -> list[str]:
     return ids
 
 
+def delivered_timers(data_dir, name: str) -> dict[str, str]:
+    """Every timer put in the mailbox, by id, with the time it was due. The mailbox keeps
+    them all (its files are never removed), so a timer dropped from ``timers.json`` after
+    its delivery is still known here."""
+    out = {d["timer"]: "" for d in read(data_dir, name, "deliveries.json")}
+    for message in _mailbox(data_dir, name):
+        if message.get("kind") == "timer" and isinstance(message.get("timer"), str):
+            out[message["timer"]] = str(message.get("due_at") or "")
+    return out
+
+
 def due_at(set_at: datetime, minutes: str) -> datetime:
     return set_at + timedelta(minutes=int(minutes))
 
@@ -372,23 +388,116 @@ def sizes(data_dir, name: str) -> dict[str, int]:
     """Bytes of every file in the folder (each mailbox file as ``mailbox/NNNNNN.json``), and their sum.
     The lock file and any half-written temporary file (names starting with a dot) are left out."""
     out: dict[str, int] = {}
-    with _folder(data_dir, name) as source:
+    with actor_folder(data_dir, name) as source:
         for file in source.names():
             if file.startswith(".") or file == MAILBOX:
                 continue
-            found = source.size(file)
+            found = _size(source, file)
             if found is not None:
                 out[file] = found
     try:
-        source = _folder(data_dir, name, MAILBOX)
+        source = actor_folder(data_dir, name, MAILBOX)
     except LabError:
         source = None
     if source is not None:
         with source:
             for file in source.names():
                 if not file.startswith("."):
-                    found = source.size(file)
+                    found = _size(source, file)
                     if found is not None:
                         out[f"{MAILBOX}/{file}"] = found
     out["total"] = sum(out.values())
     return out
+
+
+def _size(source, file: str) -> int | None:
+    """A plain file's bytes; None for a link or anything else, which the lab never follows."""
+    try:
+        return source.size(file)
+    except UnsafeFile:
+        return None
+
+
+# ---- the lock: one process writes the wake's files at a time ----
+#
+# ``.lock`` in the actor's folder carries an exclusive ``flock``. A wake's process takes it
+# before it reads anything and holds it until it exits; the lab's server takes it for the
+# few wake files it changes itself while no wake runs (discarding an unfinished turn,
+# closing a wake a stopped lab left open). The operating system releases a ``flock`` when
+# the process holding it ends, however it ends, so a lock left by a killed process is
+# simply free: it is found free by trying it, never guessed from a process id. The file
+# itself stays; it holds the last holder's process id, for the page only.
+
+LOCK = ".lock"
+
+
+def lock_refused(error: OSError) -> LabError:
+    """The lock could not be tried at all, so the lab cannot be sure one process writes the
+    agent at a time: it refuses (fails closed) rather than carry on without the lock."""
+    if isinstance(error, UnsafeFile):
+        return LabError("actor_lock_unsupported", "This agent's .lock is a link or not a plain file, so the lab cannot lock the agent.",
+                        "Delete the agent, or remove that file yourself.", 409)
+    return LabError("actor_lock_unsupported",
+                    "The lab could not lock this agent's folder, so it cannot make sure only one process writes it at a time. Nothing was changed.",
+                    "Keep the lab's data folder on this computer's own disk: a network drive, and some external ones, may not support file locks.",
+                    409)
+
+
+def take_lock(data_dir, name: str):
+    """Take the actor's lock without waiting: the open lock file (closing it releases the
+    lock), or None while another process holds it. A folder where the lock cannot be tried
+    is refused with ``lock_refused``."""
+    import fcntl
+
+    with actor_folder(data_dir, name) as folder:
+        try:
+            handle = folder.open(LOCK, "ab")
+        except OSError as error:
+            raise lock_refused(error) from None
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        handle.close()
+        return None
+    except OSError as error:
+        handle.close()
+        raise lock_refused(error) from None
+    except BaseException:
+        handle.close()
+        raise
+    return handle
+
+
+def note_holder(handle, holder: dict) -> None:
+    """Write who holds the lock into the lock file (for the page; the lock itself is the ``flock``)."""
+    os.ftruncate(handle.fileno(), 0)
+    handle.write(json.dumps(holder, separators=(",", ":")).encode("utf-8"))
+    handle.flush()
+
+
+def lock_holder(data_dir, name: str) -> dict | None:
+    """Who holds the actor's lock now: what the holder wrote (``{"pid": ...}``, or ``{}`` if
+    unreadable), or None when no process holds it. Tried, never guessed. A missing lock
+    file is not made (reading the state writes nothing)."""
+    import fcntl
+
+    with actor_folder(data_dir, name) as folder:
+        if folder.lstat(LOCK) is None:
+            return None
+        try:
+            handle = folder.open(LOCK, "r+b")
+        except OSError as error:
+            raise lock_refused(error) from None
+    with handle:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            try:
+                found = json.loads(handle.read(4096) or b"{}")
+            except ValueError:
+                found = {}
+            return found if isinstance(found, dict) else {}
+        except OSError as error:
+            raise lock_refused(error) from None
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+        return None

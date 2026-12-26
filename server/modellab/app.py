@@ -45,9 +45,11 @@ from modellab.learn_lookup import routes as learn_lookup_routes
 from modellab.courses import agents as courses_agents
 from modellab.courses import routes as courses_routes
 from modellab.learn_lookup.runs import LearnLookupRuns
+from modellab.agents import actor_routes
 from modellab.agents import routes as agents_routes
 from modellab.agents import mcp_client as agents_mcp_client
 from modellab.agents import mcp_routes as agents_mcp_routes
+from modellab.agents.actor_host import ActorHost
 from modellab.agents.service import AgentsLab
 from modellab.knowledge.service import KnowledgeService
 from modellab.knowledge.ollama import OllamaProvider
@@ -314,6 +316,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         await stop_owned(app.state.model_tree.shutdown)
         await stop_owned(app.state.knowledge.shutdown)
         await stop_owned(app.state.recorder.shutdown)
+        await stop_owned(app.state.actors.shutdown)
         await stop_owned(locations.stop_benchmarks, data_dir)
         await stop_owned(app.state.storage.shutdown)
         # Open event streams end, so nothing waits on them.
@@ -397,6 +400,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.outpost_chat = OutpostChat(data_dir, app.state.recorder)
     app.state.agents = AgentsLab(data_dir, app.state.recorder)
     app.state.agents.mcp_log = agents_mcp_client.call_log(app)
+    app.state.actors = ActorHost(data_dir, app.state.agents)
     roots = network.roots if network.enabled else None
     if not network.enabled and allowed_storage_folders is not None:
         roots = tuple(Path(path).resolve() for path in allowed_storage_folders)
@@ -451,6 +455,12 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         app.state.outpost_chat.settle_left_running()
     except (LabError, OSError, ValueError):
         logging.getLogger(__name__).warning("Could not settle Outpost chat comparisons left running", exc_info=True)
+    # An agent that sleeps whose wake a stopped lab left open: recorded as ended with the lab
+    # (when its process ended is not known). Nothing is sent and no timer fires.
+    try:
+        app.state.actors.settle_left_awake()
+    except (LabError, OSError, ValueError):
+        logging.getLogger(__name__).warning("Could not settle agents that sleep left awake", exc_info=True)
     # Uploads are kept only until a dataset is made from them (it keeps its own copy).
     sources.clear_stale_uploads(data_dir)
     # Encoded splits are announced on this app's bus; one cut short left a temporary file.
@@ -566,6 +576,7 @@ def _include_routers(app: FastAPI, web_dist: Path) -> None:
         outpost_chat_routes.router,
         agents_routes.router,
         agents_mcp_routes.router,
+        actor_routes.router,
         coding_runner_router,
         mcp_calls.router,
         # The MCP server for other programs; it matches only while switched on.
