@@ -33,7 +33,7 @@ function ToolRow({ step }: { step: Extract<Step, { kind: "tool" }> }) {
     <div className="ag-step__head">
       <span className="ag-step__tag">{step.source === "fixed" ? "Code calls a tool" : "Tool request"}</span>
       <code>{step.tool}({json(step.arguments)})</code>
-      <span className={`ag-verdict ag-verdict--${ok ? "ok" : step.verdict === "tool_error" ? "warn" : "danger"}`}>{verdictWord[step.verdict]}</span>
+      <span className={`ag-verdict ag-verdict--${ok ? "ok" : step.verdict === "tool_error" || step.verdict === "server_error" ? "warn" : "danger"}`}>{verdictWord[step.verdict]}</span>
       {step.repeat && <span className="ag-verdict ag-verdict--warn">Same request as before</span>}
     </div>
     <p className="ag-step__body">{step.source === "text" ? "Read from the reply’s text (Action and Action Input). " : ""}Sent back to the model:{" "}
@@ -64,7 +64,8 @@ export function Trajectory({ record, selectedCall, onInspect }: { record: RunRec
         <div className="ag-step__head"><span className="ag-step__tag">End</span> {record.ended ? endWord[record.ended] : record.state}
           {record.ended_detail && record.ended !== "answer" ? ` · ${record.ended_detail}` : ""}</div>
         {record.answer != null && <p className="ag-step__body"><strong>Final answer:</strong> {record.answer || "(empty)"}</p>}
-        {record.check && <p className={`ag-verdict ag-verdict--${record.check.passed ? "ok" : "danger"}`}>{record.check.passed ? "Passed the check" : "Failed the check"}</p>}
+        {record.check && (record.check.passed == null ? <p className="ag-verdict ag-verdict--warn">Not checked</p>
+          : <p className={`ag-verdict ag-verdict--${record.check.passed ? "ok" : "danger"}`}>{record.check.passed ? "Passed the check" : "Failed the check"}</p>)}
         {record.check && <p className="ag-note">{record.check.rule}{record.check.reasons?.length ? ` ${record.check.reasons.join(" ")}` : ""}</p>}
         {record.totals && <p className="ag-note">{formatCount(record.totals.model_calls)} model calls, {formatCount(record.totals.prompt_tokens)} prompt tokens read
           and {formatCount(record.totals.output_tokens)} written (Ollama’s counts, added up), {ms(record.totals.wall_ms)} on the lab’s clock.</p>}

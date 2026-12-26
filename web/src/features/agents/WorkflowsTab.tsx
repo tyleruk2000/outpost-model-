@@ -360,7 +360,8 @@ export function compareRuns(overview: Overview, taskId: string): Row[] {
     : r.kind === "team" ? "Planner, workers and judge" : overview.patterns[r.pattern as keyof Overview["patterns"]]?.title ?? r.pattern;
   const rows = new Map<string, Row>();
   for (const r of overview.runs) {
-    if (r.task_id !== taskId || !r.totals || ["running", "waiting", "interrupted"].includes(r.state)) continue;
+    // MCP runs answer the MCP tab's own tasks and are compared there.
+    if (r.kind === "mcp" || r.task_id !== taskId || !r.totals || ["running", "waiting", "interrupted"].includes(r.state)) continue;
     const extra = r.kind === "workflow" ? `${r.fault ? " (a step broken on purpose)" : ""}${r.pattern === "votes" ? `, ${r.settings.votes} votes` : ""}${r.pattern === "evaluator" ? `, up to ${r.settings.rounds} rounds` : ""}${r.durable ? (r.durable.mode === "no_journal" ? " (a copy resumed without the journal)" : r.durable.attempts > 1 ? " (resumed from the journal)" : "") : ""}` : "";
     const setup = setupOf(r);
     const key = `${r.kind}|${r.pattern}|${r.model}|${extra}|${setup}`;
@@ -370,12 +371,12 @@ export function compareRuns(overview: Overview, taskId: string): Row[] {
     row.calls += r.totals.model_calls; row.tokens += r.totals.prompt_tokens + r.totals.output_tokens; row.time += r.totals.wall_ms;
     rows.set(key, row);
   }
-  const order = { workflow: 0, pattern: 1, team: 2, browser: 3 };
+  const order = { workflow: 0, pattern: 1, team: 2, browser: 3, mcp: 4 };
   return [...rows.values()].sort((a, b) => order[a.kind] - order[b.kind] || a.title.localeCompare(b.title) || a.model.localeCompare(b.model)
     || a.setup.localeCompare(b.setup));
 }
 
-const KIND_WORD = { workflow: "Workflow", pattern: "Agent pattern", team: "Orchestrator-workers", browser: "Browser agent" };
+const KIND_WORD = { workflow: "Workflow", pattern: "Agent pattern", team: "Orchestrator-workers", browser: "Browser agent", mcp: "MCP tool calls" };
 
 function Compare({ overview, taskId, onShow }: { overview: Overview; taskId: string; onShow: (r: RunSummary) => void }) {
   const rows = compareRuns(overview, taskId);
