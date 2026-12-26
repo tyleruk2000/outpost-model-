@@ -31,6 +31,19 @@ MAX_REQUEST_BYTES = 4 * 1024 * 1024
 # for each case, ``WARM_UP`` for the warm-up).
 UNSAVED = {"code": "outpost_chat_unsaved", "message": "The lab could not save this comparison, so it stopped. Replies saved before that are kept.",
            "hint": "Check the free space and permissions of the lab's data folder, then start the comparison again."}
+
+
+def too_large() -> dict:
+    """Why a comparison stopped when its record outgrew ``store.MAX_RECORD_BYTES``. The
+    record keeps each reply's text, thinking and tool calls; the exact bytes are kept
+    beside it, so they do not count towards the limit."""
+    limit = store.MAX_RECORD_BYTES
+    size = f"{limit // 2**20} MiB" if limit % 2**20 == 0 else f"{limit:,} bytes"
+    return {"code": "outpost_chat_too_large",
+            "message": f"This comparison's record grew larger than the lab keeps ({size}), so it stopped. Replies saved before that are kept.",
+            "hint": "The record holds every reply's text and thinking. Start a comparison with fewer cases or fewer models."}
+
+
 VERDICT_GRADES = {"correct": "right", "correct-uncited": "right", "missed": "wrong", "not-retrieved": "wrong",
                   "wrong": "wrong", "refused": "declined", "made-up": "wrong", "failed": None}
 
@@ -363,13 +376,16 @@ class OutpostChat:
         try:
             store.save_run(self.data_dir, record)
             return
+        except LabError as error:
+            # Refused for its size is not a write failure: say what was too large (lab-xyv).
+            failure = too_large() if error.code == "outpost_chat_large" else UNSAVED
         except Exception:  # noqa: BLE001 - any failure to write is stated, not raised
-            pass
-        record.update(state="failed", error=UNSAVED)
+            failure = UNSAVED
+        record.update(state="failed", error=failure)
         try:
             last = store.load_run(self.data_dir, record["id"])
             last.pop("person_grades", None)
-            store.save_run(self.data_dir, {**last, "state": "failed", "error": UNSAVED})
+            store.save_run(self.data_dir, {**last, "state": "failed", "error": failure})
         except Exception:  # noqa: BLE001 - the service's own state still says it failed
             pass
 

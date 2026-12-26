@@ -384,6 +384,27 @@ def test_a_comparison_whose_record_cannot_be_saved_ends_failed_with_a_stated_err
     assert record["results"] == [] and record["progress"]["state"] == "failed"
 
 
+def test_a_comparison_whose_record_grows_too_large_says_so_and_keeps_what_was_saved(chat, monkeypatch):
+    # lab-xyv: a record refused for its size was reported as a write failure, with a hint
+    # about free space and permissions. It has its own message, naming the limit.
+    lab, _ = chat
+    from modellab.outpost_chat import store
+    set_id = make_set(lab, ("desk", "cup"))
+    first = wait(lab, lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]}).json()["id"])
+    both = len(json.dumps({k: v for k, v in first.items() if k not in ("person_grades", "progress")},
+                                ensure_ascii=False, separators=(",", ":")).encode())
+    # Room for the record with its first reply, not with both: the second save is refused.
+    monkeypatch.setattr(store, "MAX_RECORD_BYTES", both - 200)
+    record = wait(lab, lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]}).json()["id"])
+    assert record["state"] == "failed" and record["error"]["code"] == "outpost_chat_too_large"
+    limit = both - 200
+    assert record["error"]["message"] == (f"This comparison's record grew larger than the lab keeps ({limit:,} bytes), "
+                                          "so it stopped. Replies saved before that are kept.")
+    assert "fewer cases or fewer models" in record["error"]["hint"]
+    assert "permissions" not in record["error"]["hint"]
+    assert len(record["results"]) == 1
+
+
 def test_a_comparison_that_cannot_be_saved_at_all_still_says_it_failed(chat, monkeypatch):
     lab, _ = chat
     from modellab.outpost_chat import replay, store
