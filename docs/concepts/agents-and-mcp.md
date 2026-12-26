@@ -45,23 +45,25 @@ served (every tool only reads).
 
 Task `loss-drop` ("By how much did the validation loss of `run-b` fall from its first
 evaluation to its last?", answer 0.4), **Code mode**, qwen3:1.7b, practice records, seed 2,
-window 4096, call budget 6, overflow refuse. Run `2f371d3c96a142e09e20bcfe9a2f97de`,
+window 4096, call budget 6, overflow refuse. Run `c2b05f5cb757462aba28485007378e89`,
 26 December 2026. Counts are counted by the lab, tokens reported by Ollama, times measured
 on this computer.
 
 | Stage | What happened in this run |
 |---|---|
-| Discover | MCP exchange 1: the client sent `tools/list` (170 bytes) and the practice server answered with four tools (8,338 bytes). |
-| Translate | The lab wrote the four tools as a typed interface: 40 lines, 2,555 characters, put in the system message with the rules of the lab's interpreter. |
-| Model call 1 | Ollama reported 1,078 prompt tokens and 59 output tokens. The reply held a program that began `def main():`. |
-| The interpreter | Refused before running: "line 1: `def` is outside the lab's interpreter. Programs cannot define functions; write the steps one after another." That message went back to the model as the program's result. |
-| Model call 2 | 1,177 prompt tokens, 38 output tokens. The reply held one line: `print(get_run("run-b")["evaluations"][0]["val_loss"] - get_run("run-b")["evaluations"][-1]["val_loss"])`. |
-| The interpreter | Ran it: 20 steps, two `get_run` calls (MCP exchanges 2 and 3, 218 bytes sent and 1,530 received each), printed `0.3999999999999999`. |
-| Model call 3 | 1,246 prompt tokens, 14 output tokens. Answer: "The validation loss of run-b decreased by 0.4." |
-| Check | Passed: the answer contains 0.4 and the server answered `get_run(run_id=run-b)`. The run's totals: 3 model calls, 2 MCP calls, 3,501 prompt tokens, 111 output tokens, 1,133.2 ms. |
+| Discover | MCP exchange 1: the client sent `tools/list` (170 bytes) and the practice server answered with four tools (8,473 bytes). |
+| Translate | The lab wrote the four tools as a typed interface: 40 lines, 2,690 characters, put in the system message with the rules of the lab's interpreter. |
+| Model call 1 | Ollama reported 1,125 prompt tokens and 78 output tokens. The reply held a program that defined a function, `def main():`, whose body called `get_run(run_id)` and printed `round(last_evaluation - first_evaluation)`. Nothing in the program called `main()`. |
+| The interpreter | Ran it: 1 step (the `def` itself), no tool call, nothing printed. What went back to the model was "Program output: (The program printed nothing.)". |
+| Model call 2 | 1,220 prompt tokens, 16 output tokens. Answer: "The validation loss of run-b fell by 0.012." |
+| Check | Failed: the answer does not contain 0.4, and the server never answered `get_run(run_id=run-b)`. The run's totals: 2 model calls, 0 MCP calls, 2,345 prompt tokens, 94 output tokens, 795.4 ms. |
 
 The fewest model calls this task allows is 2 for either method (worked out from the task:
-one call that asks, one that answers). This run used 3 because its first program was refused.
+one call that asks, one that answers). This run used 2, but its program never called the
+function it defined, so no tool ran and the number in the answer came from nowhere the lab
+can see. In the first 60 runs of the same day, before the interpreter took `def`, the same
+task, model and seed had its `def main():` refused, wrote the steps out without a function
+and passed.
 
 Beside it, the tab's tests use authored runs made with a scripted stand-in for Ollama
 (`web/src/features/agents/mcpFixture.json`; scripted, not a model's output, and its token
@@ -107,7 +109,7 @@ the log; all programs on this computer share one rate allowance; and in a contai
 programs on the host arrive from the bridge address and are refused.
 
 On 26 December 2026, with the switch on in a lab started for these runs, one `tools/list`
-sent with `curl` from the same computer was answered with status 200 and 8,312 bytes: the
+sent with `curl` from the same computer was answered with status 200 and 8,447 bytes: the
 four tools. The log listed it as from "this computer", answered, beside the Agents tab's own
 calls to the same server.
 
@@ -148,8 +150,17 @@ rests on the interpreter offering no way to name one. Model text is never given 
   steps; 20 tool calls; strings of 10,000 characters and lists of 1,000 items; integers
   below 10^18; 4,000 characters printed; 10 seconds for the whole program, tool calls
   included. The child process is held to 5 seconds of CPU time, and on Linux to 512 MiB;
-  macOS enforces no memory limit.
-- **What it is not:** it is not Python itself (no imports, `def`, `class`, `while`, `try` or
+  macOS enforces no memory limit. There the count of items a program makes is what bounds
+  its memory: the most a child process held, over the hungriest programs found, was 83 MiB
+  at its peak (resident memory, measured on this Mac on 26 December 2026, with functions).
+- **Functions:** a program may define functions with `def` at its top level, with plain
+  parameters and `return`, and call them, also from one another. A function's own names last
+  for one call; any other name is read from the top level when it runs, as in Python. Calls
+  may go 20 deep, one inside another, and their bodies 200 parse-tree levels deep in all;
+  every step inside a function counts against the step limit and the clock. A `def` inside
+  another block, a default value, `*` or `**` parameters, a decorator, a function named as a
+  tool or a built-in, and a function used as a value are refused.
+- **What it is not:** it is not Python itself (no imports, `class`, `while`, `try` or
   `with`, and only the methods listed on the tab), not an isolate and not a container. A tool
   call still running when Stop is pressed finishes in the background and its result is thrown
   away.
@@ -158,27 +169,32 @@ rests on the interpreter offering no way to name one. Model text is never given 
 
 Each task by both methods, qwen3:0.6b (digest `7df6b6e0…`) and qwen3:1.7b (`8f68893c…`),
 5 repeats (seeds 1 to 5), window 4096, call budget 6, overflow refuse, practice records.
-Apple M2 Max, 32 GB, Ollama 0.40.16, 26 December 2026. The machine was busy with other work
-(one-minute load average 9.9 to 14.8 on 12 cores), which affects the wall times. Each cell
-is the median, with the range over the five runs when they differ. Passes, model calls and
-MCP calls are counted by the lab; tokens are reported by Ollama; wall time is measured on
-this computer. Copied from `GET /api/agents/mcp/compare`; the run ids are in
+Apple M2 Max, 32 GB, Ollama 0.40.16, 26 December 2026. These are the second set of 60 runs
+of that day, made after the lab's interpreter learnt `def` and the list tools' descriptions
+were reworded to "Returns up to 50 runs. Takes no arguments." (and the same for datasets).
+Code mode's system message changed with them: its paragraph on the subset now says a program
+can define functions with `def` at the top level and return from them, where it said there
+was no `def`. No other prompt changed. The first set is in the repository's history. The machine was busy
+with other work (one-minute load average 3.8 to 6.4 on 12 cores), which affects the wall
+times. Each cell is the median, with the range over the five runs when they differ. Passes,
+model calls and MCP calls are counted by the lab; tokens are reported by Ollama; wall time is
+measured on this computer. Copied from `GET /api/agents/mcp/compare`; the run ids are in
 `web/src/features/agents/mcpEvidence.json`.
 
 | Task | Method | Model | Passed | Model calls | MCP calls | Prompt tokens | Output tokens | Wall time, ms |
 |---|---|---|---|---|---|---|---|---|
-| `one-dataset` | Tool calls | qwen3:0.6b | 0 of 5 | 2 (1 to 2) | 1 (0 to 1) | 936 (441 to 936) | 45 (29 to 54) | 236.8 (224.7 to 1,016.0) |
-| `one-dataset` | Code mode | qwen3:0.6b | 0 of 5 | 3 (2 to 6) | 1 (1 to 2) | 3,437 (2,187 to 8,579) | 116 (38 to 511) | 790.8 (266.6 to 2,971.5) |
-| `one-dataset` | Tool calls | qwen3:1.7b | 4 of 5 | 3 (2 to 3) | 2 (0 to 2) | 1,653 (933 to 1,653) | 83 (83 to 88) | 1,052.1 (837.2 to 1,678.0) |
-| `one-dataset` | Code mode | qwen3:1.7b | 0 of 5 | 3 | 2 | 3,431 (3,431 to 3,439) | 98 (98 to 102) | 1,237.8 (1,214.8 to 1,851.4) |
-| `best-run` | Tool calls | qwen3:0.6b | 0 of 5 | 1 | 0 | 450 | 33 (13 to 51) | 144.1 (88.0 to 226.4) |
-| `best-run` | Code mode | qwen3:0.6b | 0 of 5 | 6 (2 to 6) | 1 (0 to 8) | 8,692 (2,243 to 11,162) | 646 (90 to 778) | 3,905.8 (658.0 to 5,177.5) |
-| `best-run` | Tool calls | qwen3:1.7b | 0 of 5 | 1 (1 to 2) | 0 | 450 (450 to 967) | 80 (31 to 109) | 638.3 (238.3 to 1,362.5) |
-| `best-run` | Code mode | qwen3:1.7b | 0 of 5 | 3 (2 to 3) | 2 | 3,462 (2,204 to 3,828) | 77 (45 to 124) | 1,189.7 (511.7 to 1,714.0) |
-| `loss-drop` | Tool calls | qwen3:0.6b | 0 of 5 | 1 | 0 | 446 | 24 (13 to 32) | 143.3 (95.4 to 252.7) |
-| `loss-drop` | Code mode | qwen3:0.6b | 0 of 5 | 2 (2 to 4) | 1 (0 to 2) | 2,291 (2,181 to 4,846) | 113 (62 to 161) | 789.2 (573.5 to 1,470.9) |
-| `loss-drop` | Tool calls | qwen3:1.7b | 0 of 5 | 1 | 0 | 446 | 17 | 156.4 (118.9 to 204.7) |
-| `loss-drop` | Code mode | qwen3:1.7b | 2 of 5 | 3 (2 to 5) | 2 (2 to 8) | 3,501 (2,212 to 6,184) | 111 (60 to 196) | 1,133.2 (548.6 to 2,207.0) |
+| `one-dataset` | Tool calls | qwen3:0.6b | 0 of 5 | 1 | 0 | 470 | 24 (5 to 69) | 118.3 (41.8 to 399.2) |
+| `one-dataset` | Code mode | qwen3:0.6b | 0 of 5 | 3 (3 to 6) | 2 (0 to 4) | 3,694 (3,467 to 8,610) | 74 (53 to 391) | 607.2 (418.4 to 2,283.4) |
+| `one-dataset` | Tool calls | qwen3:1.7b | 5 of 5 | 3 (2 to 3) | 2 (1 to 2) | 1,742 (1,204 to 1,754) | 84 (73 to 90) | 923.9 (771.0 to 1,418.1) |
+| `one-dataset` | Code mode | qwen3:1.7b | 0 of 5 | 3 | 2 | 3,580 (3,559 to 3,582) | 102 (89 to 103) | 1,182.0 (1,096.1 to 1,728.5) |
+| `best-run` | Tool calls | qwen3:0.6b | 0 of 5 | 1 | 0 | 479 | 39 (32 to 82) | 171.6 (146.5 to 383.1) |
+| `best-run` | Code mode | qwen3:0.6b | 0 of 5 | 6 (2 to 6) | 1 (0 to 1) | 9,367 (2,333 to 12,540) | 623 (64 to 918) | 4,187.4 (447.3 to 4,942.4) |
+| `best-run` | Tool calls | qwen3:1.7b | 0 of 5 | 2 | 1 | 1,355 (1,348 to 1,370) | 79 (71 to 106) | 1,037.0 (808.9 to 1,257.2) |
+| `best-run` | Code mode | qwen3:1.7b | 0 of 5 | 4 (2 to 4) | 2 (1 to 2) | 5,103 (2,327 to 5,106) | 164 (29 to 165) | 1,844.9 (394.7 to 1,939.2) |
+| `loss-drop` | Tool calls | qwen3:0.6b | 0 of 5 | 1 | 0 | 475 | 26 (13 to 35) | 127.7 (67.1 to 227.2) |
+| `loss-drop` | Code mode | qwen3:0.6b | 0 of 5 | 4 (2 to 6) | 1 (0 to 3) | 5,115 (2,372 to 12,015) | 202 (96 to 570) | 1,192.8 (584.8 to 3,485.9) |
+| `loss-drop` | Tool calls | qwen3:1.7b | 0 of 5 | 1 | 0 | 475 | 23 (15 to 25) | 173.7 (123.0 to 189.3) |
+| `loss-drop` | Code mode | qwen3:1.7b | 0 of 5 | 2 | 0 (0 to 2) | 2,345 (2,303 to 2,353) | 95 (58 to 110) | 1,036.4 (578.3 to 1,159.8) |
 
 The fewest model calls each task allows (worked out from the task, not from any run):
 `one-dataset` 2 by either method; `best-run` 3 by tool calls when one reply may ask for
@@ -189,70 +205,74 @@ What the code-mode programs did, counted from the saved runs:
 
 | Task | Model | Runs | Programs tried | Ran to the end | Refused | Stopped by a limit | Failed while running | Runs with no program |
 |---|---|---|---|---|---|---|---|---|
-| `one-dataset` | qwen3:0.6b | 5 | 13 | 3 | 6 | 0 | 4 | 0 |
+| `one-dataset` | qwen3:0.6b | 5 | 16 | 8 | 7 | 0 | 1 | 0 |
 | `one-dataset` | qwen3:1.7b | 5 | 10 | 5 | 0 | 0 | 5 | 0 |
-| `best-run` | qwen3:0.6b | 5 | 22 | 0 | 15 | 0 | 7 | 0 |
-| `best-run` | qwen3:1.7b | 5 | 8 | 5 | 0 | 0 | 3 | 0 |
-| `loss-drop` | qwen3:0.6b | 5 | 8 | 4 | 4 | 0 | 0 | 0 |
-| `loss-drop` | qwen3:1.7b | 5 | 10 | 6 | 3 | 0 | 1 | 0 |
+| `best-run` | qwen3:0.6b | 5 | 20 | 1 | 17 | 0 | 2 | 0 |
+| `best-run` | qwen3:1.7b | 5 | 12 | 4 | 3 | 0 | 5 | 0 |
+| `loss-drop` | qwen3:0.6b | 5 | 17 | 4 | 10 | 0 | 3 | 0 |
+| `loss-drop` | qwen3:1.7b | 5 | 5 | 5 | 0 | 0 | 0 | 0 |
 
 What the saved runs show, read from their steps:
 
-- **Six passes out of 60 runs.** qwen3:1.7b passed `one-dataset` by tool calls 4 times out
-  of 5 and `loss-drop` by code mode 2 times out of 5; nothing else passed. On `best-run`,
-  the one task where code mode can save model calls, no run of either method passed.
-- **In the tool loop the models mostly asked for no tool at all.** No tool-loop run of
-  `best-run` or `loss-drop` sent an MCP call. Most answered on their first call, often saying
-  they needed more information; two qwen3:1.7b runs of `best-run` asked for `list_runs` with
-  an argument it does not take (`{"limit": 50}` and `{"dataset_id": "Garden notes"}`), were
-  refused by the host, and then answered. The `limit` was the model's: the lab sent none, the
-  tool's schema has no properties, and its description says it lists "at most 50" runs. qwen3:1.7b's one failure on `one-dataset` asked for
-  `list_datasets` with `{"limit": 50}`, was refused, and answered without the count. Its four
-  passes first asked for `get_dataset` with the name "Recipe cards" as the id, were told no
-  dataset has that id, then asked for `list_datasets`.
-- **The requests were not the cause, as far as the saved bytes show.** Every tool-loop request
-  carried the four tools in Ollama's `tools` field, with `think: false` and the same loop code
-  as the Patterns tab, where qwen3:1.7b does ask for tools; the question named what to find,
-  and each tool's schema says which arguments it takes, if any. No reply held a tool request
-  written as text that the lab did not read, and none was cut short by the output limit.
-- **In code mode the most common refusals** were an `import` (11 of qwen3:0.6b's programs),
-  a method outside the subset (`.index()`, 5), `def` (5 across both models) and a name never
-  bound. The most common failure while running was a tool error from passing a name where an
-  id goes: `get_dataset("Recipe cards")` or `get_run("Garden notes")` (the server answered
-  that no dataset or run has that id).
-  All five qwen3:1.7b code-mode runs of `one-dataset` wrote the same two programs; the second,
-  `list_datasets()`, ran but printed nothing, so the model never saw the count.
-- **No run wrote no program, and no program hit a limit.** Three qwen3:0.6b runs of
-  `best-run` spent the whole call budget on programs that were refused or failed.
+- **Five passes out of 60 runs.** qwen3:1.7b passed `one-dataset` by tool calls 5 times out
+  of 5; nothing else passed. On `best-run`, the one task where code mode can save model
+  calls, no run of either method passed.
+- **No model sent a `limit` argument.** In the first set of runs, three tool requests (two in
+  the 60 and one in the run on this lab's records) carried `{"limit": 50}` after the
+  description said "(at most 50)"; with "Takes no arguments." no
+  request in these runs carried an argument a tool does not take. Every tool request a
+  qwen3:1.7b tool-loop run sent was `list_runs` or `list_datasets` with no arguments, or
+  `get_dataset` with the name "Recipe cards" as its id (3 of the 5 passes on `one-dataset`
+  sent that first, were told no dataset has that id, then asked for `list_datasets`). On
+  `best-run` all five asked for `list_runs` once and then answered with a loss they had not
+  read: `list_runs` gives no losses.
+- **Still, in the tool loop the models mostly asked for no tool at all.** No tool-loop run of
+  qwen3:0.6b, and none of qwen3:1.7b on `loss-drop`, sent an MCP call; each answered on its
+  first call.
+- **`def` was accepted, and it did not help these runs.** Four of qwen3:1.7b's five code-mode
+  runs of `loss-drop` wrote `def main():` around steps that read `run-b` and printed the
+  difference passed through `round()`, which would have printed 0, and never called `main()`:
+  each program ran to the end in 1 step with no tool call and printed nothing, and each
+  answer gave a small number the model had not read (0.0012 to 0.012). The fifth wrote the
+  subtraction without `print`. In the first 60 runs, with `def` refused, this row passed
+  2 of 5. The other programs with `def` named their function after a tool (`def
+  get_dataset(dataset_id):` five times, all from one qwen3:0.6b run, and `def
+  get_run(run_id):` three times, by qwen3:1.7b on `best-run`) and were refused for that.
+- **In code mode the other refusals** were text that is not Python (10, all qwen3:0.6b),
+  a name never bound (`next`, 6), a conditional expression (6), the method `.index()` (5)
+  and `import` (2). The most common failure while running was again a tool error from
+  passing a name where an id goes: `get_dataset("Recipe cards")` or `get_run("Garden
+  notes")`. All five qwen3:1.7b code-mode runs of `one-dataset` wrote the same two programs;
+  the second, `list_datasets()`, ran but printed nothing, so the model never saw the count.
+- **No run wrote no program, and no program hit a limit.** Six qwen3:0.6b code-mode runs
+  (three of `best-run`, two of `loss-drop`, one of `one-dataset`) spent the whole call
+  budget on programs that were refused or failed.
 - **Code mode's requests were longer.** Its system message carries the typed interface and
-  the rules: its first calls read 1,073 to 1,082 prompt tokens, the tool loop's 441 to 450
+  the rules: its first calls read 1,120 to 1,129 prompt tokens, the tool loop's 470 to 479
   (Ollama's counts in these runs).
 
 How far these numbers go. Each row is repeats of one method on one task, with one model and
 the same settings. A difference between two rows shows what happened in these saved runs, not
 why it arose, and not what another model, task or number of repeats would show. With 5 runs a
-side, take the passes seen (4 of 10 runs, or 2 of 10) and suppose each pass were equally
-likely to have landed on either side, as it would be between two equally good methods with
-independent runs. Then a split of 4 of 5 against 0 of 5, one way or the other, would come
-about one time in twenty, and 2 of 5 against 0 of 5 about four times in ten (worked out
-under that supposition, not measured). These runs are not independent: the five repeats
-used the same prompt and often wrote the same reply. Sent again to the same Ollama on
-26 December 2026 by the lab's review, the saved first request of the `loss-drop` tool loop
-on qwen3:1.7b drew the same reply on all five seeds ("I cannot determine the answer without
-additional information about the validation loss of run-b."). So the real chance of such
-splits is higher than those figures. With ten of the twelve rows at 0 of 5, the table shows
-that these two small models seldom got either method right on these tasks; it shows almost
+side, take the passes seen (5 of 10 runs on `one-dataset` with qwen3:1.7b) and suppose each
+pass were equally likely to have landed on either side, as it would be between two equally
+good methods with independent runs. Then a split of 5 of 5 against 0 of 5, one way or the
+other, would come about one time in 126 (worked out under that supposition, not measured).
+These runs are not independent: the five repeats used the same prompt and often wrote the
+same reply, as the identical programs above show. So the real chance of such a split is
+higher than that figure. With eleven of the twelve rows at 0 of 5, the table shows that
+these two small models seldom got either method right on these tasks; it shows almost
 nothing about the methods themselves, and not that one is better. What each method does,
 call by call, is shown by the scripted runs above, not by these.
 
 **This lab's records.** With the switch on in the same lab, a dataset named "Recipe cards"
 was made from the built-in sample in that lab's own data folder (17,802 training
 characters), and `one-dataset` was run once by each method on qwen3:1.7b, seed 1, source
-"This lab's records". Both failed, as the same seed did on the practice records: the tool
-loop sent `list_datasets` with `{"limit": 50}` and was refused (2 model calls, 0 MCP calls,
-933 prompt and 88 output tokens, 971.8 ms); code mode called `get_dataset("Recipe cards")`,
-then `list_datasets()` without printing it (3 model calls, 2 MCP calls, 3,431 prompt and 98
-output tokens, 937.2 ms). The call log listed those MCP calls as from the Agents tab.
+"This lab's records". The tool loop passed: it asked for `list_datasets` and answered
+17,802 (2 model calls, 1 MCP call, 1,071 prompt and 72 output tokens, 651.2 ms). Code mode
+failed as on the practice records: it called `get_dataset("Recipe cards")`, then
+`list_datasets()` without printing it (3 model calls, 2 MCP calls, 3,559 prompt and 89
+output tokens, 875.9 ms). The call log listed those MCP calls as from the Agents tab.
 
 ## Real world
 
@@ -322,7 +342,7 @@ have not been checked word for word.
   tokens was higher than the tool-loop row's beside it, and its first request alone was more
   than twice as long.
 - **"The program runs in Python."** It runs in the lab's interpreter for a small part of
-  Python. An import, `def` or `while` is refused before anything runs.
+  Python. An import, a `class` or a `while` is refused before anything runs.
 - **"The practice records are my runs."** They are authored, served under another server
   name. Only **This lab's records** reads the lab's data folder, and only while the switch is
   on.

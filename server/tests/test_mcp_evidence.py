@@ -1,7 +1,8 @@
-"""The MCP guide's numbers are the saved real runs' numbers (lab-lsz.7 phase 7).
+"""The MCP guide's numbers are the saved real runs' numbers (lab-lsz.7).
 
 `web/src/features/agents/mcpEvidence.json` holds what the lab's own routes returned for the
-real runs of 26 December 2026 (`GET /api/agents/mcp/compare`, the run summaries and
+second set of real runs of 26 December 2026, made after the interpreter learnt `def` and the
+list tools' descriptions were reworded (`GET /api/agents/mcp/compare`, the run summaries and
 records). `docs/concepts/agents-and-mcp.md` copies its comparison table, its program counts
 and its worked example from there; these tests read both files, so neither can change
 without the other.
@@ -15,7 +16,7 @@ REPO = Path(__file__).resolve().parents[2]
 EVIDENCE = json.loads((REPO / "web" / "src" / "features" / "agents" / "mcpEvidence.json").read_text(encoding="utf-8"))
 GUIDE = (REPO / "docs" / "concepts" / "agents-and-mcp.md").read_text(encoding="utf-8")
 METHODS = {"tool_loop": "Tool calls", "code_mode": "Code mode"}
-WORKED = "2f371d3c96a142e09e20bcfe9a2f97de"
+WORKED = "c2b05f5cb757462aba28485007378e89"
 
 
 def _cell(figure: dict | None) -> str:
@@ -85,15 +86,17 @@ def test_the_guide_program_counts_are_the_saved_programs():
 
 def test_the_worked_example_is_its_saved_run():
     run = next(r for r in EVIDENCE["runs"] if r["id"] == WORKED)
-    assert (run["task_id"], run["method"], run["model"], run["seed"], run["passed"]) == ("loss-drop", "code_mode", "qwen3:1.7b", 2, True)
+    assert (run["task_id"], run["method"], run["model"], run["seed"], run["passed"]) == ("loss-drop", "code_mode", "qwen3:1.7b", 2, False)
     totals = run["totals"]
     example = GUIDE[GUIDE.index("## One worked example"):GUIDE.index("## The server side")]
     assert WORKED in example
     assert (f"{totals['model_calls']} model calls, {totals['mcp_calls']} MCP calls, {totals['prompt_tokens']:,} prompt tokens, "
             f"{totals['output_tokens']} output tokens, {totals['wall_ms']:,} ms") in re.sub(r"\s+", " ", example)
-    assert [p["state"] for p in run["programs"]] == ["refused", "done"]
-    assert run["programs"][0]["message"] in example
-    assert run["programs"][1]["source"] in example and run["programs"][1]["printed"].strip() in example
+    # The program defined main() and never called it: it ran, made no tool call and printed nothing.
+    [program] = run["programs"]
+    assert (program["state"], program["calls"], program["printed"]) == ("done", 0, "")
+    assert program["source"].startswith("def main():") and "main()" not in program["source"].split("\n", 1)[1]
+    assert totals["program_steps"] == 1 and "1 step (the `def` itself)" in re.sub(r"\s+", " ", example)
     assert run["answer"] in example
 
 
@@ -126,11 +129,13 @@ def test_the_compare_rows_follow_from_the_saved_runs_themselves():
 
 
 def test_the_guide_chance_figure_is_the_worked_out_one():
-    """The chance of a 4-0 or 2-0 split of passes between two sides of 5, given the passes seen,
+    """The chance of a 5-0 split of passes between two sides of 5, given the 5 passes seen,
     if every pass were equally likely to land on either side (both directions counted)."""
     from math import comb
-    four = 2 * comb(5, 4) / comb(10, 4)
-    two = 2 * comb(5, 2) / comb(10, 2)
-    assert round(four, 3) == 0.048 and round(two, 3) == 0.444
+    assert 2 * comb(5, 5) / comb(10, 5) == 1 / 126
+    passes = [(r["task_id"], r["method"], r["model"], r["passed"]) for r in _practice_rows() if r["passed"]]
+    assert passes == [("one-dataset", "tool_loop", "qwen3:1.7b", 5)]
     text = re.sub(r"\s+", " ", GUIDE)
-    assert "about one time in twenty" in text and "about four times in ten" in text and "worked out under that supposition, not measured" in text
+    assert "about one time in 126" in text and "worked out under that supposition, not measured" in text
+    assert "Five passes out of 60 runs" in text and "eleven of the twelve rows at 0 of 5" in text
+

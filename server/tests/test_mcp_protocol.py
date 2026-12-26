@@ -64,6 +64,19 @@ def test_tools_list_modern():
         assert tool["outputSchema"]["type"] == "object" and tool["inputSchema"]["type"] == "object"
 
 
+def test_each_description_says_which_arguments_the_tool_takes():
+    # A model sent `limit` three times in the recorded runs of 26 December 2026 after reading
+    # "(at most 50)" in a list tool's description, though the tool takes no arguments.
+    for tool in tools.DEFINITIONS:
+        names = list(tool["inputSchema"]["properties"])
+        text = tool["description"]
+        assert "at most" not in text, tool["name"]
+        if not names:
+            assert "Takes no arguments." in text and "Returns up to 50 " in text, tool["name"]
+        else:
+            assert f"Takes one argument, {names[0]}" in text and len(names) == 1, tool["name"]
+
+
 def test_tools_call_gives_structured_content_and_the_same_json_as_text():
     body = call(modern("tools/call", {"name": "get_dataset", "arguments": {"dataset_id": "ds-recipes"}},
                        name="get_dataset"))

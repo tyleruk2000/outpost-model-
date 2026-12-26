@@ -403,7 +403,9 @@ calls to the offered tools (keyword or positional) and to `print`, `len`, `min`,
 `values`, `append`, `join`, `lower`, `upper`, `startswith`, `split`. Everything else is a
 refusal naming the construct and line: imports, `def`, `class`, `while`, `try`, `with`,
 attribute access beyond the methods, names not bound, any name with `__`, `exec`, `eval`,
-`open`, `getattr`. **(call)**
+`open`, `getattr`. **(call)** Changed by the owner on 26 December 2026: `def` at the top
+level with plain parameters, `return` and calls to those functions are accepted, calls at
+most 20 deep and their bodies at most 200 parse-tree levels in all (`interpreter.py`).
 
 Limits **(call)**: program 4,000 characters and 2,000 parse-tree nodes; 20,000 steps; 20
 tool calls; strings 10,000 characters, lists 1,000 items, integers below 10^18; printed

@@ -124,7 +124,8 @@ DEFINITIONS: list[dict] = [
         "name": "list_runs",
         "title": "List training runs",
         "description": (
-            "List the lab's newest training runs (at most 50), with each run's id, status, steps and dataset id. "
+            "List the lab's newest training runs, with each run's id, status, steps and dataset id. "
+            "Returns up to 50 runs. Takes no arguments. "
             "It gives no losses: use get_run with an id to read a run's losses."
         ),
         "inputSchema": _NO_ARGUMENTS,
@@ -135,8 +136,8 @@ DEFINITIONS: list[dict] = [
         "name": "get_run",
         "title": "Read one training run",
         "description": (
-            "Read one training run's settings and its recorded validation losses, by its id. "
-            "Use list_runs first to find ids."
+            "Read one training run's settings and its recorded validation losses. "
+            "Takes one argument, run_id: the run's id. Use list_runs first to find ids."
         ),
         "inputSchema": _one_id("run_id", "The id of a run, as list_runs gives it."),
         "outputSchema": _object(_RUN_DETAIL, list(_RUN_DETAIL)),
@@ -146,8 +147,9 @@ DEFINITIONS: list[dict] = [
         "name": "list_datasets",
         "title": "List datasets",
         "description": (
-            "List the lab's newest datasets (at most 50), with each one's id, name and how many characters "
-            "its training and validation splits hold. A private dataset is listed without its name."
+            "List the lab's newest datasets, with each one's id, name and how many characters "
+            "its training and validation splits hold. Returns up to 50 datasets. Takes no arguments. "
+            "A private dataset is listed without its name."
         ),
         "inputSchema": _NO_ARGUMENTS,
         "outputSchema": _object({"datasets": {"type": "array", "items": _object(_DATASET, _DATASET_REQUIRED)}},
@@ -158,8 +160,9 @@ DEFINITIONS: list[dict] = [
         "name": "get_dataset",
         "title": "Read one dataset",
         "description": (
-            "Read one dataset's counts by its id: characters, words, lines, records per split and what each "
-            "cleaning step did. It never gives the text. Use list_datasets first to find ids."
+            "Read one dataset's counts: characters, words, lines, records per split and what each "
+            "cleaning step did. It never gives the text. Takes one argument, dataset_id: the dataset's id. "
+            "Use list_datasets first to find ids."
         ),
         "inputSchema": _one_id("dataset_id", "The id of a dataset, as list_datasets gives it."),
         "outputSchema": _object(_DATASET_DETAIL, list(_DATASET_DETAIL)),

@@ -11,6 +11,10 @@ Python the lab supports (3.13 onwards), so a node added in a later Python is ref
 What a program can reach:
 - its own variables, holding only plain values: numbers, strings, `True`, `False`,
   `None`, lists, tuples, dicts and ranges;
+- the functions it defines with `def` at its top level, which can only be called, never
+  held as values. Calls nest at most `Limits.call_depth` deep, and the bodies of the calls
+  under way at most `Limits.call_nesting` levels of the parse tree in all, which keeps the
+  walker's own recursion well inside Python's;
 - the tools it was offered, called by name, which take and return plain data, copied
   and checked each way;
 - the built-ins in `BUILTINS` and the methods in `METHODS`, each written here, so no
@@ -53,8 +57,9 @@ SUBSET = (
     "for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, "
     "comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed "
     "and these built-ins: " + ", ".join(BUILTINS) + "; lambda only as key= to sorted, min or max; and the "
-    "methods " + ", ".join(f".{name}()" for name in sorted(METHOD_NAMES)) + ". Nothing can be imported, and "
-    "there are no def, class, while, try or with."
+    "methods " + ", ".join(f".{name}()" for name in sorted(METHOD_NAMES)) + ". It can define functions with "
+    "def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there "
+    "are no class, while, try or with."
 )
 
 # Built-ins: the keyword arguments each takes, and the most positional ones (None: any number).
@@ -81,6 +86,7 @@ _ENTRY_UNITS = 2
 # a later Python adds is refused (and a test names it until it is put on a list).
 HANDLED_NODES = frozenset({
     "Module", "Expr", "Assign", "AugAssign", "For", "If", "Break", "Continue", "Pass",
+    "FunctionDef", "Return",  # only at the top level, with plain parameters (`arguments`, `arg`)
     "Constant", "Name", "List", "Tuple", "Dict", "BinOp", "UnaryOp", "BoolOp", "Compare", "Call", "Subscript",
     "JoinedStr", "FormattedValue", "ListComp", "comprehension", "Slice", "keyword", "Load", "Store",
     "Attribute",  # only as the method in a call: .get(), .items() and the rest of METHODS
@@ -96,7 +102,7 @@ REFUSED_NODES = frozenset({
     "Interactive", "Expression", "FunctionType", "Suite", "Index", "ExtSlice", "Num", "Str", "Bytes",
     "NameConstant", "Ellipsis", "AugLoad", "AugStore", "Param", "TypeIgnore",
     # statements
-    "FunctionDef", "AsyncFunctionDef", "ClassDef", "Return", "Delete", "AnnAssign", "AsyncFor", "While",
+    "AsyncFunctionDef", "ClassDef", "Delete", "AnnAssign", "AsyncFor", "While",
     "With", "AsyncWith", "withitem", "Match", "match_case", "Raise", "Try", "TryStar", "ExceptHandler",
     "Assert", "Import", "ImportFrom", "alias", "Global", "Nonlocal", "TypeAlias", "TypeVar", "ParamSpec",
     "TypeVarTuple",
@@ -126,6 +132,7 @@ class Limits:
         "program_chars": 4000, "program_nodes": 2000, "program_nesting": 50, "steps": 20000, "tool_calls": 20,
         "string_chars": 10000, "list_items": 1000, "integer_bound": 10 ** 18, "value_nesting": 20,
         "value_items": 100_000, "values_made": 4_000_000, "output_chars": 4000, "wall_seconds": 10.0,
+        "call_depth": 20, "call_nesting": 200,
     }
 
     def __init__(self, **values: int | float) -> None:
@@ -168,6 +175,9 @@ _LIMIT_TEXT = {
     "argument_size": "a tool call's arguments would hold more than " + f"{ARGUMENT_UNITS:,}" + " items and characters",
     "output": "the program printed more than {output_chars:,} characters",
     "wall": "the program ran for more than {wall_seconds:g} seconds, counting its tool calls",
+    "call_depth": "functions were called more than {call_depth} deep, one inside another",
+    "call_nesting": "functions called one inside another would nest the program more than {call_nesting} "
+                    "levels deep in all",
 }
 
 
@@ -235,6 +245,12 @@ class _Continue(Exception):
     pass
 
 
+class _Return(Exception):
+    def __init__(self, value: object) -> None:
+        super().__init__()
+        self.value = value
+
+
 def limit_message(limit: str, limits: Limits, line: int = 0) -> str:
     text = _LIMIT_TEXT[limit].format(**limits.to_dict())
     return f"line {line}: {text}" if line else text[0].upper() + text[1:]
@@ -251,7 +267,7 @@ def run(source: str, tools: Mapping[str, Sequence[str]], call: Callable[[str, di
     """
     limits = limits or Limits()
     tree = check(source, tools, limits)
-    machine = _Machine(tools, call, limits, clock)
+    machine = _Machine(tools, call, limits, clock, _defined(tree))
     try:
         machine.block(tree.body)
     except _Ending as ending:
@@ -309,18 +325,22 @@ def check(source: str, tools: Mapping[str, Sequence[str]], limits: Limits | None
 
 # Names for refused node types, looked up by class name so no version-specific class is named.
 _CONSTRUCTS = {
-    "Import": "import", "ImportFrom": "import", "FunctionDef": "def", "AsyncFunctionDef": "def",
+    "Import": "import", "ImportFrom": "import", "FunctionDef": "def inside a block", "AsyncFunctionDef": "async def",
     "ClassDef": "class", "While": "while", "Try": "try", "TryStar": "try", "With": "with", "AsyncWith": "with",
     "AsyncFor": "async for", "Lambda": "lambda", "Global": "global", "Nonlocal": "nonlocal", "Yield": "yield",
     "YieldFrom": "yield", "Await": "await", "GeneratorExp": "generator expression",
     "DictComp": "dict comprehension", "SetComp": "set comprehension", "Set": "set",
     "IfExp": "conditional expression", "NamedExpr": "walrus :=", "Starred": "star *", "Delete": "del",
-    "Assert": "assert", "Raise": "raise", "Return": "return", "AnnAssign": "annotation", "Match": "match",
+    "Assert": "assert", "Raise": "raise", "AnnAssign": "annotation", "Match": "match",
     "TypeAlias": "type", "TemplateStr": "t-string", "Interpolation": "t-string", "Slice": "slice inside a tuple",
 }
 _HINTS = {
     "import": "Nothing can be imported: the tools and the built-ins are already there.",
-    "def": "Programs cannot define functions; write the steps one after another.",
+    "def inside a block": "Define each function at the top level of the program, not indented under another "
+                          "def, a for or an if.",
+    "async def": "Define functions with plain def.",
+    "return outside a function": "return works only inside a def.",
+    "parameter": "A function takes plain names only, as in def best(runs):, and is called with a value for each.",
     "class": "Programs cannot define classes; use dicts and lists.",
     "while": "Loop with for over a list or over range(...) instead.",
     "try": "A failing step ends the program and its error is sent back; check values with if instead.",
@@ -377,10 +397,15 @@ class _Checker:
         self.tools = tools
         self.bound: set[str] = set()
         self.loops = 0
+        # The program's own functions, by name, with their parameters; each defined once, at the top level.
+        self.functions: dict[str, list[str]] = {}
+        self.defined: set[str] = set()
+        self.in_function = False
+        # A def is not here: one met inside a block is refused; `module` checks those at the top level.
         self.statements = {
             ast.Expr: self._expression_statement, ast.Assign: self._assign, ast.AugAssign: self._augmented,
             ast.For: self._for, ast.If: self._if, ast.Break: self._break, ast.Continue: self._break,
-            ast.Pass: lambda node: None,
+            ast.Pass: lambda node: None, ast.Return: self._return,
         }
         self.expressions = {
             ast.Constant: self._constant, ast.Name: self._name, ast.List: self._sequence, ast.Tuple: self._sequence,
@@ -400,12 +425,19 @@ class _Checker:
         self.refuse(node, _CONSTRUCTS.get(name, name))
 
     def module(self, tree: ast.Module) -> None:
+        for statement in tree.body:
+            if isinstance(statement, ast.FunctionDef):
+                self.functions.setdefault(statement.name, [a.arg for a in statement.args.args])
         for node in ast.walk(tree):
             if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
                 self.bound.add(node.id)
             elif isinstance(node, ast.arg):
                 self.bound.add(node.arg)
-        self.block(tree.body)
+        for statement in tree.body:
+            if isinstance(statement, ast.FunctionDef):
+                self._def(statement)
+            else:
+                self.block([statement])
 
     def block(self, statements: list[ast.stmt]) -> None:
         for statement in statements:
@@ -449,6 +481,48 @@ class _Checker:
         self.block(node.body)
         self.block(node.orelse)
 
+    def _def(self, node: ast.FunctionDef) -> None:
+        name = node.name
+        if "__" in name:
+            self.refuse(node, f"name {name}", f"the name `{name}`", "Names with two underscores are not available.")
+        if name in BUILTINS or name in self.tools:
+            self.refuse(node, f"def {name}", f"defining a function named `{name}`",
+                        f"`{name}` is a built-in or a tool; call it as it is, or choose another name.")
+        if name in self.defined:
+            self.refuse(node, f"second def of {name}", f"a second `def {name}`",
+                        "Define each function once, with a name of its own.")
+        self.defined.add(name)
+        hint = _HINTS["parameter"]
+        if node.decorator_list:
+            self.refuse(node, "decorator", "a decorator", "Functions take no decorators.")
+        if node.type_params:
+            self.refuse(node, "type parameter", "a type parameter", hint)
+        arguments = node.args
+        if arguments.posonlyargs:
+            self.refuse(node, "positional-only parameter", "a positional-only parameter `/`", hint)
+        if arguments.vararg:
+            self.refuse(node, "star *", "a `*` parameter", hint)
+        if arguments.kwonlyargs:
+            self.refuse(node, "keyword-only parameter", "a keyword-only parameter", hint)
+        if arguments.kwarg:
+            self.refuse(node, "star **", "a `**` parameter", hint)
+        if arguments.defaults:
+            self.refuse(node, "parameter default", "a parameter with a default value", hint)
+        if node.returns is not None or any(a.annotation is not None for a in arguments.args):
+            self.refuse(node, "annotation", "an annotation", hint)
+        for argument in arguments.args:
+            self._own_name(node, argument.arg)
+        outer = self.in_function, self.loops
+        self.in_function, self.loops = True, 0
+        self.block(node.body)
+        self.in_function, self.loops = outer
+
+    def _return(self, node: ast.Return) -> None:
+        if not self.in_function:
+            self.refuse(node, "return outside a function", "`return` outside a function")
+        if node.value is not None:
+            self.expression(node.value)
+
     def _break(self, node: ast.stmt) -> None:
         if not self.loops:
             word = "break" if isinstance(node, ast.Break) else "continue"
@@ -476,6 +550,9 @@ class _Checker:
         if name in BUILTINS or name in self.tools:
             self.refuse(node, f"assignment to {name}", f"giving the name `{name}` a value",
                         f"`{name}` is a built-in or a tool; choose another name.")
+        if name in self.functions:
+            self.refuse(node, f"assignment to {name}", f"giving the name `{name}` a value",
+                        f"`{name}` is a function the program defines; choose another name.")
 
     # expressions
 
@@ -494,6 +571,10 @@ class _Checker:
             if not called:
                 self.refuse(node, f"name {name}", f"using `{name}` as a value",
                             f"Built-ins and tools can only be called, as in {name}(...).")
+        elif name in self.functions:
+            if not called:
+                self.refuse(node, f"name {name}", f"using `{name}` as a value",
+                            f"Functions the program defines can only be called, as in {name}(...).")
         elif name not in self.bound:
             self.refuse(node, f"name {name}", f"the name `{name}`",
                         f"`{name}` is not a tool, a built-in or a variable the program sets. {SUBSET}")
@@ -608,9 +689,12 @@ class _Checker:
                 keywords, most = tuple(self.tools[name]), len(self.tools[name])
             elif name in BUILTINS:
                 keywords, most = _BUILTIN_SIGNATURES[name]
+            elif name in self.functions:
+                self._function_call(node, name)
+                keywords, most = (), None
             else:
-                self.refuse(node, f"call of {name}", f"calling `{name}`", "Only tools, built-ins and methods can be "
-                            "called.")
+                self.refuse(node, f"call of {name}", f"calling `{name}`", "Only tools, built-ins, methods and "
+                            "functions the program defines can be called.")
         else:
             self.refuse(node, "call", "calling something other than a tool, a built-in or a method")
         if most is not None and len(node.args) > most:
@@ -630,6 +714,22 @@ class _Checker:
             else:
                 self.expression(keyword.value)
 
+    def _function_call(self, node: ast.Call, name: str) -> None:
+        parameters = self.functions[name]
+        if any(isinstance(argument, ast.Starred) for argument in node.args) \
+                or any(keyword.arg is None for keyword in node.keywords):
+            return  # `*` and `**` are refused as themselves by the checks after this one
+        for keyword in node.keywords:
+            if keyword.arg is not None:
+                self.refuse(node, f"argument {keyword.arg} to {name}", f"the argument `{keyword.arg}=` to `{name}`",
+                            f"Give `{name}` its values in order, as in {name}({', '.join(parameters)}).")
+        if len(node.args) != len(parameters):
+            takes = (f"{len(parameters)} value{'s' if len(parameters) != 1 else ''}: {', '.join(parameters)}"
+                     if parameters else "no values")
+            given = f"{len(node.args)} value{'s' if len(node.args) != 1 else ''}"
+            self.refuse(node, f"wrong number of values to {name}", f"giving `{name}` {given}",
+                        f"{name} takes {takes}.")
+
     def _key(self, node: ast.expr) -> None:
         if not isinstance(node, ast.Lambda):
             self.refuse(node, "key=", "a key= that is not a lambda")
@@ -644,14 +744,61 @@ class _Checker:
 
 # --- running a checked program ------------------------------------------------------------
 
+def _defined(tree: ast.Module) -> frozenset[str]:
+    """The names of the functions a checked program defines (each at its top level)."""
+    return frozenset(node.name for node in tree.body if isinstance(node, ast.FunctionDef))
+
+
+def _depth(node: ast.FunctionDef) -> int:
+    """How many levels of the parse tree a function's body nests, measured without recursion."""
+    deepest = 0
+    stack = [(child, 1) for child in node.body]
+    while stack:
+        part, depth = stack.pop()
+        deepest = max(deepest, depth)
+        stack.extend((child, depth + 1) for child in ast.iter_child_nodes(part))
+    return deepest
+
+
+def _own_names(node: ast.FunctionDef) -> frozenset[str]:
+    """A function's own names, as Python decides them: its parameters and every name its statements assign."""
+    names = {argument.arg for argument in node.args.args}
+    statements: list[ast.stmt] = list(node.body)
+    while statements:
+        statement = statements.pop()
+        targets: list[ast.expr] = []
+        if isinstance(statement, ast.Assign):
+            targets = statement.targets
+        elif isinstance(statement, ast.AugAssign):
+            targets = [statement.target]
+        elif isinstance(statement, ast.For):
+            targets = [statement.target]
+            statements.extend(statement.body)
+        elif isinstance(statement, ast.If):
+            statements.extend(statement.body + statement.orelse)
+        for target in targets:
+            names.update(part.id for part in ast.walk(target)
+                         if isinstance(part, ast.Name) and isinstance(part.ctx, ast.Store))
+    return frozenset(names)
+
+
 class _Machine:
     """Runs a checked tree. Every value it holds is plain data the program made or a tool returned."""
 
     def __init__(self, tools: Mapping[str, Sequence[str]], call: Callable[[str, dict], object], limits: Limits,
-                 clock: Callable[[], float]) -> None:
+                 clock: Callable[[], float], defined: frozenset[str] = frozenset()) -> None:
         self.tools, self.call, self.limits, self.clock = tools, call, limits, clock
         self.deadline = clock() + limits.wall_seconds
+        # scopes[0] is the program's top level. A call adds its own scope at `frame`; a
+        # comprehension or a key= lambda adds one above that while it runs.
         self.scopes: list[dict[str, object]] = [{}]
+        self.frame = 0
+        self.frame_names: frozenset[str] = frozenset()
+        # Calls under way, and how deep their bodies nest together: the walker recurses once
+        # or a few times per level, so this bounds Python's own stack below its limit.
+        self.depth = self.nesting = 0
+        self.defined = defined
+        self.functions: dict[str, tuple[ast.FunctionDef, frozenset[str], int]] = {}
         self.printed: list[str] = []
         self.output = 0
         self.steps = self.calls = self.made = 0
@@ -662,6 +809,7 @@ class _Machine:
             ast.Expr: lambda node: self.evaluate(node.value),
             ast.Assign: self._assign, ast.AugAssign: self._augmented, ast.For: self._for, ast.If: self._if,
             ast.Break: self._break, ast.Continue: self._continue, ast.Pass: lambda node: None,
+            ast.FunctionDef: self._define, ast.Return: self._return,
         }
         self.expressions = {
             ast.Constant: self._constant, ast.Name: self._name, ast.List: self._list, ast.Tuple: self._tuple,
@@ -894,15 +1042,26 @@ class _Machine:
     def _continue(self, node: ast.Continue) -> None:
         raise _Continue
 
+    def _define(self, node: ast.FunctionDef) -> None:
+        self.functions[node.name] = (node, _own_names(node), _depth(node))
+
+    def _return(self, node: ast.Return) -> None:
+        raise _Return(None if node.value is None else self.evaluate(node.value))
+
     # expressions
 
     def _constant(self, node: ast.Constant) -> object:
         return self.number(node.value)
 
     def lookup(self, name: str) -> object:
-        for scope in reversed(self.scopes):
-            if name in scope:
-                return scope[name]
+        scopes = self.scopes
+        for index in range(len(scopes) - 1, self.frame - 1, -1):
+            if name in scopes[index]:
+                return scopes[index][name]
+        # Inside a function, a name it does not assign is read from the top level, as in Python;
+        # the scopes of the calls below it are never seen.
+        if self.frame and name not in self.frame_names and name in scopes[0]:
+            return scopes[0][name]
         raise self.error(f"{name} is used before it is given a value")
 
     def _name(self, node: ast.Name) -> object:
@@ -1153,9 +1312,39 @@ class _Machine:
             else:
                 keywords[keyword.arg] = self.evaluate(keyword.value)
         self.line = line
+        if name in self.defined:
+            return self.function(name, arguments)
         if name in self.tools:
             return self.tool(name, arguments, keywords)
         return self.builtins[name](name, arguments, keywords, key)
+
+    def function(self, name: str, arguments: list) -> object:
+        """Run one call of the program's own function; the check made sure the values fit its parameters."""
+        line = self.line
+        if name not in self.functions:
+            raise self.error(f"{name}() is called before its def has run")
+        if self.depth >= self.limits.call_depth:
+            raise self.limit("call_depth")
+        node, own, nests = self.functions[name]
+        if self.nesting + nests > self.limits.call_nesting:
+            raise self.limit("call_nesting")
+        outer = self.frame, self.frame_names
+        self.scopes.append(dict(zip([argument.arg for argument in node.args.args], arguments)))
+        self.frame, self.frame_names = len(self.scopes) - 1, own
+        self.depth += 1
+        self.nesting += nests
+        try:
+            self.block(node.body)
+            value = None
+        except _Return as returned:
+            value = returned.value
+        finally:
+            self.depth -= 1
+            self.nesting -= nests
+            del self.scopes[self.frame:]
+            self.frame, self.frame_names = outer
+        self.line = line
+        return value
 
     def tool(self, name: str, arguments: list, keywords: dict) -> object:
         parameters = list(self.tools[name])
