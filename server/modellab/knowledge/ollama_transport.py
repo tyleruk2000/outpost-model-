@@ -543,8 +543,11 @@ def _lab_transport(due: _Due) -> httpx.HTTPTransport:
     connection exists (httpx and httpcore are pinned in ``uv.lock``; the silent-daemon
     tests fail if this stops taking effect)."""
     transport = httpx.HTTPTransport(trust_env=False)
-    pool = transport._pool
-    if not isinstance(pool, httpcore.ConnectionPool) or not isinstance(pool._network_backend, httpcore.SyncBackend):
+    # Looked up with getattr, so a changed httpx fails here by name, not as an AttributeError
+    # that a caller (``AgentOllama.models``) would report as Ollama not answering.
+    pool = getattr(transport, "_pool", None)
+    if not isinstance(pool, httpcore.ConnectionPool) or \
+            not isinstance(getattr(pool, "_network_backend", None), httpcore.SyncBackend):
         raise RuntimeError("httpx's transport no longer has the connection pool the lab's time limit relies on")
     pool._network_backend = _DeadlineBackend(due)
     return transport

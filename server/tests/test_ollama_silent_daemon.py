@@ -382,3 +382,49 @@ def test_waits_are_cut_only_when_less_time_is_left_than_they_would_take():
     assert 999 < due.wait(None) <= 1000
     due.ends = ollama_transport.monotonic() + 2
     assert 1.9 < due.wait(120) <= 2
+
+
+def test_two_requests_at_once_on_one_client_each_keep_their_own_limit(daemon):
+    # The time left is kept per thread: a second request started later on the same client
+    # must not move the first one's limit (with one shared moment, both would end together).
+    # The headers drip, so each request keeps working out new waits while the other runs.
+    limits = dataclasses.replace(ollama_transport.AGENTS, read_seconds=30, overall_seconds=1.5)
+    daemon("headers", gap=0.1)
+    ended = {}
+
+    def send(name):
+        started = time.monotonic()
+        with pytest.raises(LabError) as error:
+            with ollama_transport.stream_chat(session, b"{}", limits, bytearray()) as (_, chunks):
+                list(chunks)
+        ended[name] = (error.value.code, started, time.monotonic())
+
+    with ollama_transport.client(limits) as session:
+        first = threading.Thread(target=send, args=("first",))
+        first.start()
+        time.sleep(1.0)
+        second = threading.Thread(target=send, args=("second",))
+        second.start()
+        first.join(10)
+        second.join(10)
+    for code, started, finished in ended.values():
+        assert code == "ollama_timeout" and 1.5 <= finished - started < 1.5 + SLACK
+    # About 1 s apart, as they started; half that leaves room for scheduling.
+    assert ended["second"][2] - ended["first"][2] > 0.5
+
+
+def test_an_httpx_without_the_connection_pool_the_limit_relies_on_is_refused_by_name(monkeypatch):
+    # A different httpx or httpcore must not quietly lose the limit, nor fail as an
+    # AttributeError that a caller reports as Ollama not answering.
+    class Elsewhere(ollama_transport.httpx.HTTPTransport):
+        def __init__(self, **kwargs):
+            pass
+
+    monkeypatch.setattr(ollama_transport.httpx, "HTTPTransport", Elsewhere)
+    with pytest.raises(RuntimeError, match="connection pool"):
+        ollama_transport.client(ollama_transport.AGENTS)
+
+
+def test_the_lab_client_connects_through_the_deadline_backend():
+    with ollama_transport.client(ollama_transport.AGENTS) as session:
+        assert isinstance(session._transport.inner._pool._network_backend, ollama_transport._DeadlineBackend)
