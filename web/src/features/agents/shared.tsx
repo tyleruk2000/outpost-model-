@@ -31,6 +31,7 @@ export const endWord: Record<EndReason, string> = {
   journal_changed: "Refused: a step’s inputs changed",
   script_done: "Script finished", script_failed: "Script could not go on", order_approved: "You approved the order",
   order_rejected: "You rejected the order", mcp_unavailable: "The MCP server listed no tools",
+  no_program: "Answered without a program",
 };
 
 /** Each kind of part in an agent's request: plain name, colour token and where it came from. */

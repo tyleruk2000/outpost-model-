@@ -875,6 +875,16 @@ export const excerptContexts = {
     next: "The numbers are turned back into approximate weights and the held-back loss is measured.",
     example: "Worked example: the row [−0.3, 0, 0.45] in 8 bits has scale 0.75 ÷ 255 ≈ 0.00294 and zero point 102; 0.45 is stored as 255 and comes back as (255 − 102) × 0.00294 ≈ 0.45.",
   },
+  code_mode_loop: {
+    title: "Code mode: ask for a program, run it, send back what it printed",
+    trigger: "A code-mode run on the MCP tab starts, after the server has listed its tools.",
+    location: "Agents lab service on the Python server",
+    input: "The task's question and the tools this run's server listed, written as a typed interface.",
+    operation: "Python sends the model the rules, the interpreter's subset and the typed interface with no tools field, takes the first fenced python block from the reply, runs it in the lab's interpreter in a child process, answers each tool call through the host's checks and the MCP client, and sends back what the program printed or why it ended.",
+    output: "A program step for each round, a tool step for each call the program made, and the final answer.",
+    next: "A reply with no program after a program has run is the final answer, and the run is checked.",
+    example: "The worked example on best-run: one program makes five tool calls and prints ('run-a', 2.31); the second model call answers.",
+  },
   mcp_handle: {
     title: "Answer one MCP request without a network",
     trigger: "An MCP request reaches the lab's MCP server.",

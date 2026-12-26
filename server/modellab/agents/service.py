@@ -15,6 +15,7 @@ from modellab.errors import LabError
 from modellab.outpost_chat.context import describe
 
 from . import browser_runs, durable, mcp_runs, store, tasks, workflows
+from .code_mode.pattern import label_parts as code_mode_parts
 from .ollama_tools import AgentOllama, local_only
 from .runner import NUM_PREDICT, PATTERNS, Run, execute
 from .team import finish_team, run_team
@@ -67,7 +68,9 @@ def summary(record: dict) -> dict:
         exchanges = (record.get("mcp") or {}).get("exchanges") or []
         out.update(source=record["settings"].get("source"), method=record.get("pattern"),
                    holds_lab_records=record["settings"].get("source") == "lab",
-                   mcp_calls=sum(1 for e in exchanges if e.get("method") == "tools/call"))
+                   mcp_calls=sum(1 for e in exchanges if e.get("method") == "tools/call"),
+                   programs=(record.get("totals") or {}).get("programs"),
+                   program_states=(record.get("totals") or {}).get("program_states"))
     return out
 
 
@@ -105,6 +108,8 @@ class AgentsLab:
         self._lock = threading.Lock()
         self._active: dict | None = None
         self._stop = threading.Event()
+        # The running lab's MCP call log (`mcp_client.call_log(app)`), set by `app.py`; None outside an app.
+        self.mcp_log = None
 
     @property
     def model_root(self) -> Path:
@@ -162,6 +167,8 @@ class AgentsLab:
         body = json.loads(raw)
         view = describe(body, "", self.model_root, call.get("usage"), record["model"].get("digest"))
         label_parts(view["parts"], body.get("messages") or [])
+        if record.get("pattern") == "code_mode":
+            code_mode_parts(view["parts"], body.get("messages") or [], record)
         reported = (call.get("usage") or {}).get("prompt_eval_count")
         counted = view.get("lab_outside_tools")
         # Ollama reports fewer tokens than the request holds when it cut the start off.
@@ -209,7 +216,7 @@ class AgentsLab:
                 raise LabError("agents_settings", "Only the durable steps workflow can be interrupted at a chosen point.", status=422)
         elif kind == "mcp":
             task = mcp_runs.task_for(task_id, source, self.data_dir)
-            if pattern not in mcp_runs.METHODS:
+            if pattern not in mcp_runs.METHODS and pattern != mcp_runs.BOTH:
                 raise LabError("agents_pattern", "Choose one of the methods this tab runs.", status=422)
         else:
             task = tasks.team_task() if kind == "team" else tasks.task(task_id)
@@ -236,7 +243,9 @@ class AgentsLab:
             self._stop.clear()
             self._active = {"group": group, "kind": kind, "task_id": task["id"], "pattern": pattern,
                             "model": model or "No model (fixed script)",
-                            "state": "running", "done": 0, "total": repeats, "run_ids": [], "error": None,
+                            "state": "running", "done": 0,
+                            "total": repeats * (len(mcp_runs.methods_for(pattern)) if kind == "mcp" else 1),
+                            "run_ids": [], "error": None,
                             "current": None}
         settings = {"num_ctx": num_ctx, "budget": budget, "overflow": overflow, "num_predict": NUM_PREDICT, "think": False}
         if kind == "browser":
@@ -256,8 +265,11 @@ class AgentsLab:
         return self.active()
 
     def _batch(self, task, kind, pattern, model, judge_model, settings, group, repeats):
+        # An MCP batch of both methods runs every repeat of one, then every repeat of the other.
+        order = [(p, k) for p in (mcp_runs.methods_for(pattern) if kind == "mcp" else (pattern,))
+                 for k in range(1, repeats + 1)]
         try:
-            for k in range(1, repeats + 1):
+            for done, (pattern, k) in enumerate(order, start=1):
                 if self._stop.is_set():
                     break
                 record = {"version": 1, "id": uuid4().hex, "group": group, "repeat": k, "of": repeats, "kind": kind,
@@ -278,14 +290,14 @@ class AgentsLab:
                     elif kind == "browser":
                         browser_runs.execute(run, task)
                     elif kind == "mcp":
-                        mcp_runs.execute(run, task)
+                        mcp_runs.execute(run, task, log=self.mcp_log)
                     else:
                         execute(run, task)
                 except Exception as error:  # Saved with everything that happened before it.
                     record.update(state="failed", error=_error(error))
                     run.save()
                 with self._lock:
-                    self._active["done"] = k
+                    self._active["done"] = done
             state = "stopped" if self._stop.is_set() else "complete"
         except Exception as error:
             state = "failed"

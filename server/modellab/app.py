@@ -47,6 +47,7 @@ from modellab.courses import routes as courses_routes
 from modellab.learn_lookup.runs import LearnLookupRuns
 from modellab.agents import actor_routes
 from modellab.agents import routes as agents_routes
+from modellab.agents import mcp_client as agents_mcp_client
 from modellab.agents import mcp_routes as agents_mcp_routes
 from modellab.agents.actor_host import ActorHost
 from modellab.agents.service import AgentsLab
@@ -398,6 +399,7 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.state.recorder = RecorderService(data_dir, app.state.bus)
     app.state.outpost_chat = OutpostChat(data_dir, app.state.recorder)
     app.state.agents = AgentsLab(data_dir, app.state.recorder)
+    app.state.agents.mcp_log = agents_mcp_client.call_log(app)
     app.state.actors = ActorHost(data_dir, app.state.agents)
     roots = network.roots if network.enabled else None
     if not network.enabled and allowed_storage_folders is not None:

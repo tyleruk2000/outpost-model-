@@ -1,8 +1,9 @@
-"""Agent runs against an MCP server: the tasks, their checks, and the tool-loop method.
+"""Agent runs against an MCP server: the tasks, their checks, the two methods and their comparison.
 
-A run of kind ``mcp`` asks the server for its tools (exchange 1), offers them to the
-model through Ollama's tools field, and runs the tool loop with the host's checks
-(`mcp_tools.McpTools`). The server is the lab's own MCP handler, called in process
+A run of kind ``mcp`` asks the server for its tools (exchange 1), then uses one of two
+methods with the same host checks (`mcp_tools.McpTools`): the tool loop offers them to
+the model through Ollama's tools field; code mode (`code_mode.pattern`) offers them as a
+typed interface and runs the program the model writes in the lab's interpreter. The server is the lab's own MCP handler, called in process
 (`mcp_client`): the practice records by default, or this lab's own records while the
 person has switched the MCP server on in Settings. A run on this lab's records holds
 the person's records (counts, losses, public dataset names), so its record says so.
@@ -22,6 +23,7 @@ from modellab.mcp_server.records import LabRecords, PracticeRecords, Records
 
 from .mcp_client import McpClient, switch_on
 from .mcp_tools import McpTools
+from .code_mode import pattern as code_mode
 from .runner import END_REASONS, Ended, Run, finish, tool_loop
 from .tasks import describe_rule
 
@@ -30,7 +32,15 @@ SYSTEM = ("You answer questions about a model lab's training runs and datasets. 
           "When you know the answer, reply in one or two sentences.")
 METHODS = {
     "tool_loop": {"title": "Tool calls", "short": "The model asks for one or more tools in each reply, through Ollama's tools field, until it answers."},
+    "code_mode": {"title": "Code mode", "short": "The model writes one short program against the tools; the lab's interpreter runs it and sends back what it printed."},
 }
+# Both methods in one batch: every repeat of the tool loop, then every repeat of code mode, on the same seeds.
+BOTH = "both"
+
+
+def methods_for(pattern: str) -> tuple[str, ...]:
+    """The methods one batch runs, in order."""
+    return tuple(METHODS) if pattern == BOTH else (pattern,)
 
 
 @cache
@@ -141,22 +151,31 @@ def _finish(run: Run, answer_text: str | None, task: dict) -> None:
             for need in missing]
         record["check"] = {"passed": not reasons, "reasons": reasons, "rule": describe(task),
                            "trajectory": {"needed": task["needs_calls"], "missing": missing}}
+    exchanges = (record.get("mcp") or {}).get("exchanges") or []
+    record["totals"]["mcp_calls"] = sum(1 for e in exchanges if e["method"] == "tools/call")
+    if record["pattern"] == "code_mode":
+        record["totals"].update(code_mode.totals(record))
     run.save()
 
 
-def execute(run: Run, task: dict) -> None:
-    """One run of the tool-loop method on one task, against the run's MCP source."""
+def execute(run: Run, task: dict, log=None) -> None:
+    """One run of one method (the tool loop or code mode) on one task, against the run's MCP source.
+
+    ``log`` is the running lab's MCP call log (`mcp_client.call_log`), told of calls to this lab's records."""
     source = run.settings["source"]
     with run.lock:
         run.record["mcp"] = {"source": source, "server": None, "tools": [], "exchanges": []}
         if source == "lab":
             run.record["holds_lab_records"] = True
     run.save()
-    backend = McpTools(McpClient.in_process(source, run.data_dir), run)
+    backend = McpTools(McpClient.in_process(source, run.data_dir, log=log), run)
     answer_text = None
     try:
         backend.discover()
-        answer_text = tool_loop(run, task["question"], system=SYSTEM, backend=backend)
+        if run.record["pattern"] == "code_mode":
+            answer_text = code_mode.code_mode(run, task["question"], backend)
+        else:
+            answer_text = tool_loop(run, task["question"], system=SYSTEM, backend=backend)
         run.record.update(state="complete", ended="answer", ended_detail=END_REASONS["answer"])
     except Ended as end:
         run.record.update(state="stopped" if end.reason == "stopped" else "complete", ended=end.reason,
@@ -164,20 +183,138 @@ def execute(run: Run, task: dict) -> None:
     _finish(run, answer_text, task)
 
 
-def discover(source: str, data_dir: Path) -> dict:
+def discover(source: str, data_dir: Path, log=None) -> dict:
     """`tools/list` sent for the screen, nothing saved and nothing sent to a model: the
-    exact bytes both ways, the tools as listed, and the Ollama tools field they become."""
+    exact bytes both ways, the tools as listed, the Ollama tools field they become (the
+    tool loop) and the typed interface they become (code mode; None when a name cannot be
+    offered to a program)."""
+    from .code_mode.interface import typed_interface
     from .mcp_tools import ollama_tool
 
     if source not in SOURCES:
         raise LabError("agents_settings", "Choose practice records or this lab's records.", status=422)
     if source == "lab" and not switch_on(data_dir):
         raise refused_while_off()
-    exchange = McpClient.in_process(source, data_dir).list_tools()
+    exchange = McpClient.in_process(source, data_dir, log=log).list_tools()
     listed = (exchange["result"] or {}).get("tools")
     listed = [t for t in listed if isinstance(t, dict)] if isinstance(listed, list) else []
     readable = [t for t in listed if isinstance(t.get("name"), str) and isinstance(t.get("inputSchema"), dict)]
     return {"source": source, "status": exchange["status"], "headers": exchange["headers"],
             "request": exchange["request"].decode("utf-8"), "response": exchange["response"].decode("utf-8", "replace"),
             "request_bytes": len(exchange["request"]), "response_bytes": len(exchange["response"]),
-            "error": exchange["error"], "tools": listed, "ollama_tools": [ollama_tool(t) for t in readable]}
+            "error": exchange["error"], "tools": listed, "ollama_tools": [ollama_tool(t) for t in readable],
+            "interface": _interface(typed_interface, readable)}
+
+
+def _interface(typed_interface, tools: list[dict]) -> str | None:
+    try:
+        return typed_interface(tools) if tools else None
+    except ValueError:
+        return None
+
+
+# ---- the comparison, from saved runs only ----
+
+# How each figure was got, and whose count it is (the design's table "What is measured and how it is labelled").
+LABELS = {
+    "runs": {"label": "counted by the lab", "how": "Counted from the saved runs shown."},
+    "passed": {"label": "counted by the lab",
+               "how": "The code check on each saved run, over the runs shown, with their count."},
+    "model_calls": {"label": "counted by the lab", "how": "Counted from each run's saved model calls."},
+    "mcp_calls": {"label": "counted by the lab", "how": "Counted from each run's saved tools/call exchanges."},
+    "prompt_tokens": {"label": "reported by Ollama", "how": "Ollama's prompt_eval_count, added over a run's calls."},
+    "output_tokens": {"label": "reported by Ollama", "how": "Ollama's eval_count, added over a run's calls."},
+    "wall_ms": {"label": "measured on this computer",
+                "how": "The lab's clock on this computer, from a run's start to its check."},
+    "programs": {"label": "counted by the lab", "how": "The programs a code-mode run tried (its rounds)."},
+    "program_steps": {"label": "counted by the lab",
+                      "how": "Counted by the lab's interpreter: parse-tree nodes walked, added over a run's programs."},
+    "refusals": {"label": "counted by the lab", "how": "Programs refused before they ran."},
+    "limits": {"label": "counted by the lab", "how": "Programs ended by one of the interpreter's limits."},
+    "fewest_calls": {"label": "worked out", "how": "From the task's design, not from any run."},
+}
+CAVEAT = ("Each row is repeats of one method on one task, with one model and the same settings. A difference "
+          "between two rows shows what happened in these saved runs, not why it arose, and not what another "
+          "model, task or number of repeats would show.")
+# Settings that make two runs comparable: every setting the run was made with except its seed.
+_VARIED = ("seed",)
+
+
+def _figures(values: list) -> dict:
+    """Median, least, most and total of one figure over a row's runs (all None when there are none)."""
+    if not values:
+        return {"median": None, "min": None, "max": None, "total": None}
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    median = ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2
+    return {"median": median, "min": ordered[0], "max": ordered[-1], "total": sum(ordered)}
+
+
+def _reported(record: dict, key: str) -> tuple[int, int]:
+    """A run's total of one of Ollama's counts, and how many of its calls did not report it."""
+    values = [(c.get("usage") or {}).get(key) for c in record["calls"]]
+    return sum(v for v in values if type(v) is int), sum(1 for v in values if type(v) is not int)
+
+
+def compare(records: list[dict]) -> dict:
+    """One row per task, method, model and source, over the saved MCP runs that ran to their end.
+
+    A run still running, stopped by the person or failed by the lab is left out of the
+    figures and counted in ``left_out``. Every number is read from the saved records;
+    nothing is sent to a model or a server."""
+    order = {t["id"]: i for i, t in enumerate(_data()["tasks"])}
+    methods = list(METHODS)
+    groups: dict[tuple, dict] = {}
+    for record in records:
+        if record.get("kind") != "mcp" or record.get("pattern") not in METHODS:
+            continue
+        settings = {k: v for k, v in (record.get("settings") or {}).items() if k not in _VARIED}
+        key = (record["task"]["id"], record["pattern"], record["model"]["name"], settings.get("source"),
+               record["model"].get("digest"), json.dumps(settings, sort_keys=True))
+        row = groups.setdefault(key, {"records": [], "settings": settings,
+                                      "left_out": {"running": 0, "stopped": 0, "failed": 0}})
+        if record.get("state") == "complete" and record.get("totals"):
+            row["records"].append(record)
+        else:
+            state = record.get("state")
+            row["left_out"][state if state in ("running", "stopped") else "failed"] += 1
+    rows = []
+    for (task_id, method, model, source, digest, _), group in sorted(
+            groups.items(), key=lambda item: (order.get(item[0][0], len(order)), item[0][0], item[0][2],
+                                              str(item[0][3]), str(item[0][4]), item[0][5],
+                                              methods.index(item[0][1]))):
+        runs = group["records"]
+        checks = [(r.get("check") or {}).get("passed") for r in runs]
+        prompt = [_reported(r, "prompt_eval_count") for r in runs]
+        output = [_reported(r, "eval_count") for r in runs]
+        left_out = sum(group["left_out"].values())
+        row = {
+            "task_id": task_id, "method": method, "model": model, "digest": digest, "source": source,
+            "settings": group["settings"],
+            "runs": len(runs), "passed": checks.count(True), "not_checked": checks.count(None),
+            # "Every repeat passed" only when every run of the row ran to its end, was checked and passed.
+            "all_passed": (False if left_out or False in checks else None if None in checks or not runs else True),
+            "seeds": sorted(r["settings"]["seed"] for r in runs), "batches": len({r["group"] for r in runs}),
+            "run_ids": [r["id"] for r in runs], "left_out": group["left_out"], "left_out_total": left_out,
+            "model_calls": _figures([len(r["calls"]) for r in runs]),
+            "mcp_calls": _figures([sum(1 for e in (r.get("mcp") or {}).get("exchanges") or []
+                                       if e["method"] == "tools/call") for r in runs]),
+            "prompt_tokens": _figures([total for total, _ in prompt]),
+            "output_tokens": _figures([total for total, _ in output]),
+            "unreported_calls": sum(missing for _, missing in prompt) + sum(missing for _, missing in output),
+            "wall_ms": _figures([r["totals"]["wall_ms"] for r in runs]),
+            "code_mode": None,
+        }
+        if method == "code_mode":
+            programs = [code_mode.totals(r) for r in runs]
+            row["code_mode"] = {
+                "programs": _figures([p["programs"] for p in programs]),
+                "program_steps": _figures([p["program_steps"] for p in programs]),
+                "refusals": sum(p["refusals"] for p in programs), "limits": sum(p["limits"] for p in programs),
+                "program_errors": sum(p["program_errors"] for p in programs),
+                "crashes": sum(p["crashes"] for p in programs),
+                "no_program": sum(1 for p in programs if p["no_program"]),
+            }
+        rows.append(row)
+    fewest = {t["id"]: {**t["fewest_calls"], "note": t["fewest_note"]} for t in _data()["tasks"]}
+    return {"rows": rows, "fewest_calls": fewest, "labels": LABELS, "caveat": CAVEAT}

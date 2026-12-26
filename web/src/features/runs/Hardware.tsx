@@ -142,11 +142,16 @@ export interface HardwareChartsProps {
   selectedMarkers?: ChartMarker[] | undefined;
   recordedDevice?: string;
   includeSpeed?: boolean;
+  /** Whether the run is still training: a finished run's empty processor chart says why. */
+  live?: boolean;
 }
+
+/** A finished run's processor chart with no figure: why there is none. */
+const NO_PROCESSOR_FIGURE = "No processor use was recorded for this run. It is measured since the sample before, and the lab records none over less than a tenth of a second, so a very short run can have none.";
 
 /** The charts alone, from the readings and steps given. */
 export const HardwareCharts = memo(function HardwareCharts({ rows, steps, externalWeights, encoder = false,
-  selectedMarkers, recordedDevice = "unknown", includeSpeed = true }: HardwareChartsProps) {
+  selectedMarkers, recordedDevice = "unknown", includeSpeed = true, live = true }: HardwareChartsProps) {
   const speed = useMemo(() => [{ name: "Tokens per second", points: steps.map((row) => ({ x: row.step, y: row.tokens_per_s })), colour: 4 }], [steps]);
   const processor = useMemo(() => [{ name: "Processor use", points: points(rows, (row) => row.cpu_percent), colour: 5 }], [rows]);
 
@@ -212,7 +217,8 @@ export const HardwareCharts = memo(function HardwareCharts({ rows, steps, extern
         <div className="run-chart">
           <h3 className="hardware__title">Processor</h3>
           <p className="run-chart__note">These samples help you check where computation is happening. The horizontal axis is the last training step reported when sampled, not elapsed time. A line joins recorded samples; it does not measure everything between them. A run shorter than two seconds has two samples: its start and its end. Processor use is measured since the sample before, so the first sample normally has none. Process readings cover the lab’s other work too. The selected-step tables below distinguish an exact sample from nearby readings.</p>
-          <LineChart series={processor} xLabel="Step" yLabel="Processor use (% of the whole machine)" selectedMarkers={selectedMarkers} height={170} />
+          <LineChart series={processor} xLabel="Step" yLabel="Processor use (% of the whole machine)" selectedMarkers={selectedMarkers} height={170}
+            emptyText={live ? undefined : NO_PROCESSOR_FIGURE} />
           <p className="run-chart__note">
             {processorNote(logical, physical, torchThreads)}
           </p>
@@ -370,7 +376,7 @@ export function Hardware({ run, steps, selectedMarkers, includeSpeed = true }: H
         {hardware.isError ? <ErrorState error={hardware.error} retry={() => void hardware.refetch()} /> : null}
         <Figures summary={summary} live={live} rows={rows} encoder={encoder} />
         <HardwareCharts rows={rows} steps={steps} externalWeights={externalWeights} encoder={encoder}
-          selectedMarkers={selectedMarkers} recordedDevice={device} includeSpeed={includeSpeed} />
+          selectedMarkers={selectedMarkers} recordedDevice={device} includeSpeed={includeSpeed} live={live} />
         {selectedMarkers?.map(marker => <HardwareReadings key={marker.x} rows={rows} marker={marker} />)}
       </>
     );

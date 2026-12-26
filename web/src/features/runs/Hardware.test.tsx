@@ -228,6 +228,27 @@ describe("Hardware section", () => {
     expect(section.getByRole("figure", { name: "Run folder (MB) against step" })).toHaveTextContent("Run folder 3 at step 24");
   });
 
+  it("for a finished run with no processor figure, says why the processor chart is empty", async () => {
+    // A share measured over less than a tenth of a second is not given, so a run that short
+    // has none at its end either.
+    fakeFetch(routes([reading(0, 100, { cpu_percent: null }), reading(3, 100.07, { cpu_percent: null })],
+      run({ status: "finished", step: 3 })));
+    renderRun();
+    const section = await hardwareSection();
+    const chart = (await section.findByRole("heading", { name: /^Processor$/ })).closest(".run-chart")!;
+    expect(chart.querySelector(".chart__empty")).toHaveTextContent(
+      "No processor use was recorded for this run. It is measured since the sample before, and the lab records none over less than a tenth of a second, so a very short run can have none.");
+    expect(chart).not.toHaveTextContent("No points yet.");
+  });
+
+  it("while a run trains with no processor figure yet, the chart says it has no points yet", async () => {
+    fakeFetch(routes([reading(0, 100, { cpu_percent: null })]));
+    renderRun();
+    const section = await hardwareSection();
+    const chart = (await section.findByRole("heading", { name: /^Processor$/ })).closest(".run-chart")!;
+    expect(chart.querySelector(".chart__empty")).toHaveTextContent("No points yet.");
+  });
+
   it("on Apple's GPU, draws its memory and says why how busy it was is not shown", async () => {
     fakeFetch(routes([reading(0, 100, { gpu: mps }), reading(10, 102, { gpu: { ...mps, allocated_bytes: 0.4 * GB } })]));
     renderRun();
