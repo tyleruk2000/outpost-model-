@@ -356,9 +356,11 @@ class ActorHost:
         timers = {t["id"] for t in actor_state.read(self.data_dir, name, "timers.json")}
         deliveries = actor_state.read(self.data_dir, name, "deliveries.json")
         room = actor_state.MAX_DELIVERIES - len(actor_state.due(self.data_dir, name, self.now()))
-        while len(deliveries) > room and any(d["timer"] not in timers for d in deliveries):
-            deliveries.remove(next(d for d in deliveries if d["timer"] not in timers))
-            actor_state.write(self.data_dir, name, "deliveries.json", deliveries)
+        kept = list(deliveries)
+        while len(kept) > room and any(d["timer"] not in timers for d in kept):
+            kept.remove(next(d for d in kept if d["timer"] not in timers))
+        if len(kept) != len(deliveries):
+            actor_state.write(self.data_dir, name, "deliveries.json", kept)
         return actor_state.deliver(self.data_dir, name, self.now())
 
     def wake(self, name: str, *, crash_at: str | None = None) -> dict:
@@ -370,6 +372,7 @@ class ActorHost:
         def before():
             if not actor_state.pending(self.data_dir, name):
                 raise LabError("actor_nothing_waiting", "There is nothing in this agent's mailbox to handle.", status=409)
+        before()  # refused before Ollama is asked anything, and again once the lab's lock is held
         return {"wake": self._wake(name, crash_at, "wake", before=before), "actor": self.state(name)}
 
     def stop(self, name: str) -> dict:

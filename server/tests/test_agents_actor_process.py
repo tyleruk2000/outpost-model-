@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -366,6 +367,43 @@ time.sleep(600)
 """
 
 
+HOLDER = """
+import fcntl, json, os, sys
+handle = open(sys.argv[1], "ab")
+fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+handle.write(json.dumps({"pid": os.getpid()}).encode())
+handle.flush()
+print("held", flush=True)
+sys.stdin.read()
+"""
+
+
+def test_a_lock_left_by_a_killed_process_is_found_free_by_trying_it(data, host, loopback):
+    # The operating system releases a flock when its process dies: the file stays, with the
+    # dead process's id in it, and the lab finds the lock free by trying it, not by the id.
+    fake, _url = loopback
+    made(data)
+    host.send(NAME, "Hello.", wake=False)
+    lock_file = data / "agents" / "actors" / NAME / ".lock"
+    holder = subprocess.Popen([sys.executable, "-c", HOLDER, str(lock_file)], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    try:
+        assert holder.stdout.readline() == b"held\n"
+        assert host.state(NAME)["lock"] == {"held_by_other_process": True, "pid": holder.pid}
+        holder.kill()
+        holder.wait()
+    finally:
+        holder.kill()
+        holder.wait()
+        holder.stdin.close()
+        holder.stdout.close()
+    assert json.loads(lock_file.read_bytes())["pid"] == holder.pid  # the stale id is still written there
+    assert host.state(NAME)["lock"] == {"held_by_other_process": False, "pid": None}
+    fake.script = queue(reply("Hello to you."))
+    host.wake(NAME)
+    wake = finish(host)
+    assert wake["outcome"] == "slept" and json.loads(lock_file.read_bytes())["pid"] == wake["pid"]
+
+
 def test_an_orphaned_wake_ends_itself_before_it_writes_again(data, loopback):
     # The lab that started a wake is killed while Ollama answers: the wake's process sees
     # its parent gone and ends at once, so the answer is never journalled.
@@ -528,3 +566,227 @@ def test_a_killed_turn_run_is_ignored_by_left_running_and_resume(data, host, loo
     assert caught.value.code == "agents_not_resumable" and len(fake.chats) == 2
     host.settle_left_awake()
     assert store.load_record(data, run_id)["state"] == "interrupted"
+
+
+# ---- task 2.4: the routes ----
+
+URL = "/api/agents/actors"
+
+
+@pytest.fixture
+def routed(lab, loopback):
+    fake, _url = loopback
+    yield lab, fake
+    lab.app.state.actors.shutdown()
+
+
+def finish_route(lab):
+    finish(lab.app.state.actors)
+    return lab.client.get(f"{URL}/{NAME}").json()
+
+
+def test_the_routes_states_from_no_actors_to_asleep_awake_crashed_and_damaged(routed):
+    lab, fake = routed
+    empty = lab.client.get(URL).json()
+    assert empty["actors"] == [] and empty["held"] is None
+    assert empty["crash_points"] == ["call:1", "call:2", "effect_key", "effect_done"]
+    assert empty["limits"]["actors"] == 8 and empty["limits"]["timers"] == 16 and empty["limits"]["wake_seconds"] == 900
+    assert empty["example"]["actor"] == NAME
+    made_reply = lab.client.post(URL, json={"name": NAME, "model": "qwen3:1.7b", "digest": "d" * 64})
+    assert made_reply.status_code == 201 and made_reply.json()["state"] == "asleep"
+    view = lab.client.get(f"{URL}/{NAME}").json()
+    assert view["held"] is None and view["files"][0] == {**view["files"][0], "name": "actor.json", "damaged": False}
+    left = lab.client.post(f"{URL}/{NAME}/messages", json={"text": QUESTION, "wake": False})
+    assert left.status_code == 201 and left.json()["wake"] is None and left.json()["actor"]["pending"] == ["000001"]
+    assert fake.requests == []
+    entered, release = threading.Event(), threading.Event()
+    fake.script = by_request(WAKE_2, block_at=2, entered=entered, release=release)
+    woke = lab.client.post(f"{URL}/{NAME}/wake", json={"crash_at": None})
+    try:
+        assert woke.status_code == 202 and woke.json()["wake"]["trigger"] == "wake"
+        assert entered.wait(WAIT)
+        awake = lab.client.get(f"{URL}/{NAME}").json()
+        assert awake["state"] == "awake" and awake["held"]["pid"] and awake["held"]["wake"] == 1
+        assert lab.client.get(URL).json()["held"]["name"] == NAME
+        busy = lab.client.post(f"{URL}/{NAME}/wake", json={})
+        assert busy.status_code == 409 and busy.json()["error"]["code"] == "actor_awake"
+        assert lab.client.delete(f"{URL}/{NAME}/process").status_code == 200
+        stopped = finish_route(lab)  # the process is gone before the held call is answered
+    finally:
+        release.set()
+    assert stopped["state"] == "crashed" and stopped["wakes"][-1]["outcome"] == "stopped"
+    assert stopped["open_turn"]["state"] == "open" and stopped["pending"] == ["000001"]
+    assert stopped["wakes"][-1]["signal_name"] in ("SIGTERM", "SIGKILL")
+    assert lab.client.get(f"{URL}/{NAME}/files/journal").status_code == 200
+    fake.script = by_request(WAKE_2)
+    lab.client.post(f"{URL}/{NAME}/wake", json={"crash_at": "effect_done"})  # the first attempt is over: no crash
+    slept = finish_route(lab)
+    assert slept["state"] == "asleep" and slept["wakes"][-1]["outcome"] == "slept"
+    lab.client.post(f"{URL}/{NAME}/messages", json={"text": QUESTION, "wake": True, "crash_at": "call:1"})
+    crashed = finish_route(lab)
+    assert crashed["state"] == "crashed"
+    assert (crashed["wakes"][-1]["outcome"], crashed["wakes"][-1]["signal"], crashed["wakes"][-1]["signal_name"]) == \
+        ("crashed", 9, "SIGKILL")
+    (lab.app.state.agents.data_dir / "agents" / "actors" / NAME / "memory.json").write_text("not json")
+    damaged = lab.client.get(f"{URL}/{NAME}").json()
+    assert damaged["state"] == "damaged" and damaged["damaged"] == ["memory.json"]
+    assert [f["damaged"] for f in damaged["files"] if f["name"] == "memory.json"] == [True]
+    assert lab.client.get(URL).json()["actors"][0]["state"] == "damaged"
+    refused = lab.client.post(f"{URL}/{NAME}/wake", json={})
+    assert refused.status_code == 409 and refused.json()["error"]["code"] == "actor_state_damaged"
+
+
+def test_the_routes_refuse_what_is_not_allowed_before_building_a_path(routed, tmp_path):
+    lab, fake = routed
+    for bad in ("Greenhouse", "a", "-x", "x" * 33, "%2e%2e", "a.b", "a_b"):
+        assert lab.client.get(f"{URL}/{bad}").status_code in (404, 422), bad
+        assert lab.client.post(f"{URL}/{bad}/wake", json={}).status_code in (404, 422), bad
+    created = lab.client.post(URL, json={"name": "Greenhouse", "model": "qwen3:1.7b", "digest": "d" * 64})
+    assert created.status_code == 422
+    assert lab.client.post(URL, json={"name": NAME, "model": "qwen3:1.7b", "digest": "d" * 64, "extra": 1}).status_code == 422
+    assert lab.client.get(f"{URL}/{NAME}").json()["error"]["code"] == "actor_missing"
+    lab.client.post(URL, json={"name": NAME, "model": "qwen3:1.7b", "digest": "d" * 64})
+    again = lab.client.post(URL, json={"name": NAME, "model": "qwen3:1.7b", "digest": "d" * 64})
+    assert again.status_code == 409 and again.json()["error"]["code"] == "actor_exists"
+    for k in range(7):
+        lab.client.post(URL, json={"name": f"actor-{k}", "model": "qwen3:1.7b", "digest": "d" * 64})
+    full = lab.client.post(URL, json={"name": "one-too-many", "model": "qwen3:1.7b", "digest": "d" * 64})
+    assert full.status_code == 409 and full.json()["error"]["code"] == "actor_limit"
+    too_long = lab.client.post(f"{URL}/{NAME}/messages", json={"text": "x" * 501, "wake": False})
+    assert too_long.status_code == 422
+    assert lab.client.post(f"{URL}/{NAME}/messages", json={"text": "hi", "wake": False, "crash_at": "later"}).status_code == 422
+    for path in ("../actor.json", "mailbox-1", "mailbox-000099", "journal", ".lock", "record.json"):
+        assert lab.client.get(f"{URL}/{NAME}/files/{path}").status_code in (404, 422), path
+    shown = lab.client.get(f"{URL}/{NAME}/files/actor.json")
+    assert shown.status_code == 200 and shown.headers["content-type"] == "text/plain; charset=utf-8"
+    assert json.loads(shown.content)["name"] == NAME
+    for method, path, code in (("post", "deliver", "actor_nothing_due"), ("post", "wake", "actor_nothing_waiting"),
+                               ("delete", "process", "actor_asleep"), ("post", "discard", "actor_no_open_turn")):
+        reply_ = getattr(lab.client, method)(f"{URL}/{NAME}/{path}", **({"json": {}} if method == "post" else {}))
+        assert reply_.status_code == 409 and reply_.json()["error"]["code"] == code, (path, reply_.text)
+    check = lab.client.get(f"{URL}/{NAME}/check").json()
+    assert check["passed"] is False and {c["name"] for c in check["checks"]} == {"memory", "timers", "board"}
+    assert fake.requests == []  # every refusal above came before Ollama was asked anything
+
+
+def test_opening_every_route_with_get_sends_nothing(routed):
+    lab, fake = routed
+    lab.client.post(URL, json={"name": NAME, "model": "qwen3:1.7b", "digest": "d" * 64})
+    lab.client.post(f"{URL}/{NAME}/messages", json={"text": "Hello.", "wake": False})
+    for path in ("", f"/{NAME}", f"/{NAME}/check", f"/{NAME}/files/actor.json", f"/{NAME}/files/mailbox-000001"):
+        assert lab.client.get(f"{URL}{path}").status_code == 200, path
+    # A file the actor has not written yet is not there (its state row says bytes: null).
+    assert lab.client.get(f"{URL}/{NAME}/files/memory.json").status_code == 404
+    assert lab.client.get("/api/agents").status_code == 200
+    assert fake.requests == []
+
+
+def test_starting_the_lab_with_a_timer_due_and_a_wake_left_open_sends_nothing(data, loopback):
+    from conftest import running_lab
+
+    fake, _url = loopback
+    made(data)
+    actor_state.post(data, NAME, {"kind": "message", "text": "Hello.", "at": T0.isoformat()})
+    actor_state.write(data, NAME, "timers.json", [{"id": f"{NAME}/1/t1", "minutes": "1", "note": "water",
+                                                   "set_at": T0.isoformat(), "due_at": T0.isoformat()}])
+    actor_state.write(data, NAME, "wakes.json", [{"n": 1, "id": "b" * 32, "trigger": "message", "crash_at": None,
+                                                  "model": MODEL, "started_at": T0.isoformat(), "ended_at": None,
+                                                  "pid": None, "outcome": None}])
+    with running_lab(data) as lab:
+        view = lab.client.get(f"{URL}/{NAME}").json()
+        assert view["timers"][0]["status"] == "due" and view["pending"] == ["000001"]
+        assert view["wakes"][0]["outcome"] == "ended_with_lab" and view["wakes"][0]["ended_at"] is None
+        assert actor_state.read(data, NAME, "wakes.json")[0]["outcome"] == "ended_with_lab"  # recorded at the start
+        assert fake.requests == []
+
+
+def test_turn_runs_are_listed_by_the_agents_lab_and_refused_by_the_courses_loop_view(routed):
+    lab, fake = routed
+    lab.client.post(URL, json={"name": NAME, "model": "qwen3:1.7b", "digest": "d" * 64})
+    fake.script = queue(reply("Hello to you."))
+    lab.client.post(f"{URL}/{NAME}/messages", json={"text": "Hello.", "wake": True})
+    view = finish_route(lab)
+    run_id = view["turns"][0]["run_id"]
+    runs = lab.client.get("/api/agents").json()["runs"]
+    assert [(r["id"], r["kind"], r["pattern"], r["state"]) for r in runs] == [(run_id, "actor", "actor_turn", "complete")]
+    assert lab.client.get(f"/api/agents/runs/{run_id}").json()["actor"]["name"] == NAME
+    assert lab.client.post("/api/courses/agent-loop", json={"run_id": run_id}).status_code in (404, 409, 422)
+    resumed = lab.client.post(f"/api/agents/runs/{run_id}/resume", json={"journal": True})
+    assert resumed.status_code == 409 and resumed.json()["error"]["code"] == "agents_not_resumable"
+
+
+# ---- the web test fixture (for the tab and its end-to-end spec) ----
+
+REPO = Path(__file__).resolve().parents[2]
+FIXTURE = REPO / "web" / "src" / "features" / "agents" / "actorFixture.json"
+FIXTURE_ABOUT = ("Made by the lab's own server code (server/tests/test_agents_actor_process.py, "
+                 "test_the_web_fixture_is_made_by_the_server_against_the_fake) against the tests' scripted fake "
+                 "Ollama on a loopback port: not a real model's output. Each wake ran as a real child process; the "
+                 "crash is a real SIGKILL and the stop a real kill of the process group. Times, process ids and "
+                 "durations are from the machine that made it. Remake it with MODELLAB_WRITE_ACTOR_FIXTURE=1 (it waits "
+                 "about two minutes, in real time, for the timer to be due).")
+
+
+def _fixture_run(lab, fake, *, wait_for_timer: bool) -> dict:
+    """The worked example through the routes: wake 1, deliver the timer with a crash after the
+    line is written, wake to carry on, the check; and a second actor stopped during a call."""
+    get = lambda path="": lab.client.get(f"{URL}{path}").json()  # noqa: E731
+    out = {"about": FIXTURE_ABOUT, "made_with": "scripted fake Ollama", "real_model": False}
+    out["empty"] = get()
+    lab.client.post(URL, json={"name": NAME, "model": "qwen3:1.7b", "digest": "d" * 64})
+    out["created"] = get(f"/{NAME}")
+    lab.client.post(f"{URL}/{NAME}/messages", json={"text": EXAMPLE["message"], "wake": False})
+    out["left_in_mailbox"] = get(f"/{NAME}")
+    fake.script = by_request(WAKE_1)
+    lab.client.post(f"{URL}/{NAME}/wake", json={"crash_at": None})
+    out["after_wake_1"] = finish_route(lab)
+    if wait_for_timer:
+        due = datetime.fromisoformat(out["after_wake_1"]["timers"][0]["due_at"])
+        threading.Event().wait(max((due - datetime.now(UTC)).total_seconds() + 0.5, 0))
+        out["timer_due"] = get(f"/{NAME}")
+    fake.script = by_request(WAKE_2)
+    if wait_for_timer:
+        lab.client.post(f"{URL}/{NAME}/deliver", json={"crash_at": "effect_done"})
+    else:  # the shape check: no timer is due yet, so the timer's message is left by hand
+        lab.client.post(f"{URL}/{NAME}/messages", json={"text": QUESTION, "wake": True, "crash_at": "effect_done"})
+    out["crashed"] = finish_route(lab)
+    lab.client.post(f"{URL}/{NAME}/wake", json={"crash_at": None})
+    out["carried_on"] = finish_route(lab)
+    out["check"] = get(f"/{NAME}/check")
+    out["files"] = {f["file"]: lab.client.get(f"{URL}/{NAME}/files/{f['file']}").text
+                    for f in out["carried_on"]["files"] if f["bytes"] is not None}
+    out["runs"] = {t["run_id"]: lab.client.get(f"/api/agents/runs/{t['run_id']}").json() for t in out["carried_on"]["turns"]}
+    other = "seed-keeper"
+    lab.client.post(URL, json={"name": other, "model": "qwen3:1.7b", "digest": "d" * 64})
+    entered, release = threading.Event(), threading.Event()
+    fake.script = by_request(WAKE_2, block_at=2, entered=entered, release=release)
+    lab.client.post(f"{URL}/{other}/messages", json={"text": QUESTION, "wake": True})
+    try:
+        assert entered.wait(WAIT)
+        out["awake"] = get(f"/{other}")
+        lab.client.delete(f"{URL}/{other}/process")
+        finish(lab.app.state.actors)  # the process is gone before the held call is answered
+    finally:
+        release.set()
+    out["stopped"] = get(f"/{other}")
+    out["overview"] = get()
+    return out
+
+
+def test_the_web_fixture_is_made_by_the_server_against_the_fake(routed):
+    lab, fake = routed
+    write = os.environ.get("MODELLAB_WRITE_ACTOR_FIXTURE") == "1"
+    made_now = _fixture_run(lab, fake, wait_for_timer=write)
+    assert made_now["check"]["passed"] is write  # without the real wait the board line is not the timer's
+    assert made_now["crashed"]["wakes"][-1]["signal_name"] == "SIGKILL"
+    assert made_now["stopped"]["wakes"][-1]["outcome"] == "stopped" and made_now["stopped"]["state"] == "crashed"
+    if write:
+        FIXTURE.write_text(json.dumps(made_now, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    saved = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    assert saved["about"] == FIXTURE_ABOUT and saved["real_model"] is False and saved["check"]["passed"] is True
+    assert saved["crashed"]["state"] == "crashed" and saved["stopped"]["state"] == "crashed"
+    for key in ("created", "after_wake_1", "crashed", "carried_on", "stopped", "awake"):
+        assert set(saved[key]) == set(made_now[key]), key
+        assert set(saved[key]["totals"]) == set(made_now[key]["totals"]), key
+    assert set(saved["overview"]) == set(made_now["overview"])
+    assert set(saved["carried_on"]["wakes"][-1]) == set(made_now["carried_on"]["wakes"][-1])

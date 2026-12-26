@@ -452,7 +452,10 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
         logging.getLogger(__name__).warning("Could not settle Outpost chat comparisons left running", exc_info=True)
     # An agent that sleeps whose wake a stopped lab left open: recorded as ended with the lab
     # (when its process ended is not known). Nothing is sent and no timer fires.
-    app.state.actors.settle_left_awake()
+    try:
+        app.state.actors.settle_left_awake()
+    except (LabError, OSError, ValueError):
+        logging.getLogger(__name__).warning("Could not settle agents that sleep left awake", exc_info=True)
     # Uploads are kept only until a dataset is made from them (it keeps its own copy).
     sources.clear_stale_uploads(data_dir)
     # Encoded splits are announced on this app's bus; one cut short left a temporary file.
