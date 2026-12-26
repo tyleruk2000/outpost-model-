@@ -632,9 +632,11 @@ review (records in the ledger):
   pin, and the rerun never runs them. The receipt pins the installed files, not the
   lockfile; it is now `29c31c1e…`, the same from two installs in different folders, and
   a stage made before it must be made again. The recorded example bundled with the lab
-  (`development-example.json`) is still the 2 December measurement: it names the earlier
-  q8 candidate (`minilm-onnx-4f387c37…`) and scratch run (`b40d42a02317`), and its ranks
-  and metrics are the same as the 26 December rerun's. The container image's missing
+  (`development-example.json`, `lab-x6v`) is the confined rerun of 26 December
+  (`ffef507c…`), in place of the 2 December measurement: it names the moved q8
+  candidate (`minilm-onnx-5abfec38…`) and scratch run (`dcf3851bda65`). Its ranks,
+  scores and metrics are the same as the 2 December record's; its timings and memory
+  figures were measured on 26 December and differ a little from it. The container image's missing
   files (`lab-9bu`) were fixed on 6 December.
 - **The owner's list of next projects, 6 December.** Built: thinking models, Outpost
   chat through the lab (the recorder's context view, case sets and model comparison),
