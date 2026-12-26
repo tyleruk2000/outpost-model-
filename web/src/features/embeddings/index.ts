@@ -10,4 +10,5 @@ export { SplitChart, passageTitle } from "./Passages";
 export { catalogueKey, corpusApi, volatileReads } from "./api";
 export type { Detail, Summary } from "./api";
 export { prepareEvidencePath } from "./evidenceLinks";
+export { isEncoderRun } from "./minilmApi";
 export { evaluateEncoderPath, inspectEncoderPath } from "./scratchLinks";

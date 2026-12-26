@@ -71,7 +71,6 @@ const LEFT: Record<string, readonly string[]> = {
   // Through the feature's index this import moved modules between chunks of the production build
   // (measured build by build, lab-hhq.15): an index loads every module it re-exports.
   chunks: [
-    "features/chat -> features/embeddings/minilmApi.ts",
     "features/chat -> features/explore/state.ts",
     "features/chat -> features/learning/TrainingExample.tsx",
     "features/chat -> features/microscope/modelState.ts",
