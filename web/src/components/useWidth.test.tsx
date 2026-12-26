@@ -41,6 +41,7 @@ function installResizeObserver() {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 let renders = 0;
@@ -123,6 +124,22 @@ describe("useWidth", () => {
     fake.resize(frame(container), 0);
     expect(renders).toBe(before);
     expect(shownWidth(container)).toBe("400");
+  });
+
+  it("reads the frame's width as it attaches, so the first paint is not at the fallback", () => {
+    installResizeObserver();
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(512);
+    const { container, rerender } = render(<Probe shown={false} />);
+    expect(shownWidth(container)).toBe("640");
+    rerender(<Probe shown />);
+    expect(shownWidth(container)).toBe("512");
+  });
+
+  it("reads the frame's width as it attaches even without ResizeObserver", () => {
+    vi.stubGlobal("ResizeObserver", undefined);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(480);
+    const { container } = render(<Probe shown />);
+    expect(shownWidth(container)).toBe("480");
   });
 
   it("keeps its fallback without ResizeObserver", () => {
