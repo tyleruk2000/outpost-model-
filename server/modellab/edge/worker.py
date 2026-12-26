@@ -14,7 +14,9 @@ of each batch's mean next-token loss, computed from the variant's scores in 32 b
 
 import json
 import math
+import os
 import sys
+import threading
 import time
 
 import numpy as np
@@ -32,6 +34,9 @@ from modellab.model.sampling import generate
 CHUNK_SCORE_BYTES = 32 * 1024**2
 MAX_NEW_TOKENS = 256
 MAX_THREADS = 8
+# How often the child checks that the bench that started it is still its parent.
+WATCH_SECONDS = 0.25
+ORPHANED = 75
 CONFIG_FIELDS = ("vocab_size", "n_layer", "n_head", "n_embd", "block_size", "use_position", "use_causal_mask",
                  "use_residual", "use_layer_norm", "use_mlp", "tie_weights")
 
@@ -187,7 +192,24 @@ def _run() -> bytes:
     return data
 
 
+def watch_parent(parent: int) -> None:
+    """End this process at once if the bench that started it is no longer its parent.
+
+    The parent kills the child's group on every path it lives through; if the lab itself
+    is killed, nothing else would stop a pass that can take many minutes (as
+    `agents/actor_worker.py` does for the agent that sleeps).
+    """
+    def watch():
+        while True:
+            if os.getppid() != parent:
+                os._exit(ORPHANED)
+            time.sleep(WATCH_SECONDS)
+
+    threading.Thread(target=watch, name="edge-parent-watch", daemon=True).start()
+
+
 def main() -> None:
+    watch_parent(os.getppid())
     # Everything it needs is imported by now: the parent's limit for the work starts here.
     sys.stdout.buffer.write(READY)
     sys.stdout.buffer.flush()

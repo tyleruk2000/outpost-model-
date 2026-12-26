@@ -4,7 +4,10 @@ import json
 import os
 import shutil
 import struct
+import subprocess
+import sys
 import threading
+import time
 
 import pytest
 import torch
@@ -270,3 +273,61 @@ def test_a_child_that_never_becomes_ready_is_reported_as_not_started():
     with pytest.raises(LabError) as refused:
         host.run_child(request, b"", b"x", b"", check_stop=lambda: None, timeout=60, startup=0.001)
     assert refused.value.code == "edge_not_started"
+
+
+# A parent that starts a long quality child, says the child's process ID once it is
+# ready, then waits to be killed.
+LONG_CHILD_PARENT = """
+import sys, numpy as np, torch
+from modellab import child_exchange
+from modellab.edge import bench, host, variants
+from modellab.model.gpt import GPT, GPTConfig
+config = GPTConfig(vocab_size=58, n_layer=4, n_head=4, n_embd=128, block_size=128, dropout=0.0)
+torch.manual_seed(0)
+model = GPT(config).eval()
+windows = np.random.default_rng(0).integers(0, 58, (20, 64, 129)).astype("<i4")
+original = child_exchange.exchange
+def exchange(*args, on_start, on_ready, **kwargs):
+    pids = []
+    def started(pid):
+        pids.append(pid)
+        on_start(pid)
+    def ready():
+        on_ready()
+        print(pids[0], flush=True)
+    return original(*args, on_start=started, on_ready=ready, **kwargs)
+host.child_exchange.exchange = exchange
+request = {"mode": "quality", "variant": "bf16", "engine": None,
+           "config": {field: getattr(config, field) for field in bench.CONFIG_FIELDS},
+           "windows": {"batches": 20, "batch_size": 64, "context": 128}, "shared_windows": None,
+           "prompt": [1, 2, 3], "max_new_tokens": 8, "threads": 1}
+host.run_child(request, variants.make_file(model, "f32", {})[0], variants.make_file(model, "bf16", {})[0],
+               windows.tobytes(), check_stop=lambda: None, timeout=600)
+"""
+
+
+def _running(pid: int) -> bool:
+    # A process that has ended but not yet been collected by whoever adopted it counts as ended.
+    shown = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return bool(shown) and not shown.startswith("Z")
+
+
+def test_a_child_whose_parent_is_killed_ends_at_once():
+    parent = subprocess.Popen([sys.executable, "-c", LONG_CHILD_PARENT], stdout=subprocess.PIPE, text=True,
+                              env={**os.environ, **child_exchange.lab_environment()})
+    try:
+        line = parent.stdout.readline()
+        assert line.strip().isdigit(), "the parent did not report its child"
+        child = int(line)
+        assert _running(child)
+        parent.kill()
+        parent.wait()
+        # Its work (20 batches of 64 x 128 positions in brain floats at one thread) takes
+        # far longer than this; the child notices it was orphaned within a quarter second.
+        deadline = time.monotonic() + 10
+        while _running(child) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        assert not _running(child)
+    finally:
+        parent.kill()
+        parent.wait()
