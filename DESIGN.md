@@ -341,6 +341,10 @@ happened and what to do.
 ### Charts
 Plain SVG components (`LineChart`, `Histogram`, `Heatmap`, `SignedBars`, `BarList`,
 `TokenStrip`) with a text alternative and a keyboard read-out. No chart library.
+`FunctionCurve` draws one formula with one measured point on it (the GELU check and
+the loss worked from a prediction); its description is its text alternative.
+`chart.ts` holds the tick and thinning arithmetic, and `useWidth` the container width
+that LineChart, Histogram and the vocabulary map follow.
 - **Colour by job.** Identity: `--series-1` ... `--series-8` in fixed order, never
   cycled or re-ranked; a measure keeps its slot across charts. Magnitude: the
   one-hue `--heat-0` ... `--heat-8` ramp (0 recedes into the surface). Sign: the

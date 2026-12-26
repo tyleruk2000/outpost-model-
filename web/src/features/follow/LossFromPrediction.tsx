@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { formatProbability } from "../../components/format";
 import { guideHref } from "../guides/guideSlugs";
-import { FunctionCurve } from "../learn/FunctionCurve";
+import { FunctionCurve } from "../../components/FunctionCurve";
 import { pieceDisplay } from "./PredictionReadout";
 import type { Lesson } from "./session";
 

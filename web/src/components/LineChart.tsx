@@ -12,8 +12,9 @@
  *   apart without relying on colour alone.
  */
 
-import { type KeyboardEvent, type PointerEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, useId, useMemo, useState } from "react";
 import { downsample, formatValue, logTicks, nearestIndex, niceTicks, type Point } from "./chart";
+import { useWidth } from "./useWidth";
 import "./Chart.css";
 
 export interface ChartSeries {
@@ -144,23 +145,6 @@ const integers = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 
 function defaultFormatX(value: number): string {
   return Number.isInteger(value) ? integers.format(value) : formatValue(value);
-}
-
-/** The width of `element`, kept up to date as it changes. */
-function useWidth(fallback: number) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(fallback);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver((entries) => {
-      const measured = entries[0]?.contentRect.width;
-      if (measured && measured > 0) setWidth(Math.round(measured));
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, width] as const;
 }
 
 /** Every x value of every series, sorted, each once: the places the cursor can stop. */

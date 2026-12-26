@@ -19,6 +19,7 @@ import { formatValue } from "../../components/chart";
 import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { exactText, visibleText } from "../../components/TokenStrip";
+import { useWidth } from "../../components/useWidth";
 import { vocabMapQuery } from "./queries";
 import "./vocabMap.css";
 
@@ -38,22 +39,6 @@ interface View {
 }
 
 const WHOLE: View = { zoom: 1, x: 0, y: 0 };
-
-function useWidth(fallback: number) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(fallback);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver((entries) => {
-      const measured = entries[0]?.contentRect.width;
-      if (measured && measured > 0) setWidth(Math.round(measured));
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, width] as const;
-}
 
 /** Zoom by `factor` about the screen point (`cx`, `cy`), which stays where it is. */
 function zoomAbout(view: View, factor: number, cx: number, cy: number): View {

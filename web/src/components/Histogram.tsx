@@ -4,9 +4,9 @@
  * follows its container; under it, a sentence says what it shows.
  */
 
-import { useEffect, useRef, useState } from "react";
 import type { Histogram as HistogramData } from "../api/types";
 import { formatValue } from "./chart";
+import { useWidth } from "./useWidth";
 import "./Chart.css";
 
 export interface HistogramProps {
@@ -40,18 +40,7 @@ export function describeHistogram({ min, max, counts: buckets }: HistogramData):
 }
 
 export function Histogram({ histogram, label, colour = 1, height = 120 }: HistogramProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(280);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver((entries) => {
-      const measured = entries[0]?.contentRect.width;
-      if (measured && measured > 0) setWidth(Math.round(measured));
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+  const [ref, width] = useWidth(280);
 
   const { min, max, counts: buckets } = histogram;
   const plotWidth = Math.max(20, width - MARGIN.left - MARGIN.right);
