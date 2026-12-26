@@ -1,9 +1,9 @@
 """The MCP guide's numbers are the saved real runs' numbers (lab-lsz.7).
 
 `web/src/features/agents/mcpEvidence.json` holds what the lab's own routes returned for the
-second set of real runs of 26 December 2026, made after the interpreter learnt `def` and the
-list tools' descriptions were reworded (`GET /api/agents/mcp/compare`, the run summaries and
-records). `docs/concepts/agents-and-mcp.md` copies its comparison table, its program counts
+third set of real runs of 26 December 2026, made after a program of functions alone was told
+to the model as not run and the rules named the program's own functions (lab-559)
+(`GET /api/agents/mcp/compare`, the run summaries and records). `docs/concepts/agents-and-mcp.md` copies its comparison table, its program counts
 and its worked example from there; these tests read both files, so neither can change
 without the other.
 """
@@ -16,7 +16,7 @@ REPO = Path(__file__).resolve().parents[2]
 EVIDENCE = json.loads((REPO / "web" / "src" / "features" / "agents" / "mcpEvidence.json").read_text(encoding="utf-8"))
 GUIDE = (REPO / "docs" / "concepts" / "agents-and-mcp.md").read_text(encoding="utf-8")
 METHODS = {"tool_loop": "Tool calls", "code_mode": "Code mode"}
-WORKED = "c2b05f5cb757462aba28485007378e89"
+WORKED = "a620b87bec4e43b786a4f6cc6bb7938b"
 
 
 def _cell(figure: dict | None) -> str:
@@ -68,8 +68,8 @@ def test_the_guide_table_is_the_compare_route_reply():
 
 
 def test_the_guide_program_counts_are_the_saved_programs():
-    header = ("| Task | Model | Runs | Programs tried | Ran to the end | Refused | Stopped by a limit | Failed while running "
-              "| Runs with no program |")
+    header = ("| Task | Model | Runs | Programs tried | Ran to the end | Refused | Functions never called "
+              "| Stopped by a limit | Failed while running | Runs with no program |")
     written = _table_rows(header)
     expected = []
     for r in _practice_rows():
@@ -78,26 +78,30 @@ def test_the_guide_program_counts_are_the_saved_programs():
         states = EVIDENCE["program_tally"][f"{r['task_id']}|code_mode|{r['model']}|practice"]["program_states"]
         tried = sum(len(run["programs"]) for run in EVIDENCE["runs"] if run["id"] in r["run_ids"])
         assert tried == r["code_mode"]["programs"]["total"] == sum(states.values())
+        assert r["code_mode"]["not_called"] == states.get("not_called", 0)
         expected.append([f"`{r['task_id']}`", r["model"], str(r["runs"]), str(tried), str(states.get("done", 0)),
-                         str(states.get("refused", 0)), str(states.get("limit", 0)), str(states.get("error", 0)),
+                         str(states.get("refused", 0)), str(states.get("not_called", 0)), str(states.get("limit", 0)),
+                         str(states.get("error", 0)),
                          str(r["code_mode"]["no_program"])])
     assert sorted(written) == sorted(expected)
 
 
 def test_the_worked_example_is_its_saved_run():
     run = next(r for r in EVIDENCE["runs"] if r["id"] == WORKED)
-    assert (run["task_id"], run["method"], run["model"], run["seed"], run["passed"]) == ("loss-drop", "code_mode", "qwen3:1.7b", 2, False)
+    assert (run["task_id"], run["method"], run["model"], run["seed"], run["passed"]) == ("loss-drop", "code_mode", "qwen3:1.7b", 3, False)
     totals = run["totals"]
     example = GUIDE[GUIDE.index("## One worked example"):GUIDE.index("## The server side")]
     assert WORKED in example
     assert (f"{totals['model_calls']} model calls, {totals['mcp_calls']} MCP calls, {totals['prompt_tokens']:,} prompt tokens, "
             f"{totals['output_tokens']} output tokens, {totals['wall_ms']:,} ms") in re.sub(r"\s+", " ", example)
-    # The program defined main() and never called it: it ran, made no tool call and printed nothing.
+    # The program defined main() and never called it: it was not run, and the model was told so.
     [program] = run["programs"]
-    assert (program["state"], program["calls"], program["printed"]) == ("done", 0, "")
+    assert (program["state"], program["calls"], program["printed"]) == ("not_called", 0, "")
     assert program["source"].startswith("def main():") and "main()" not in program["source"].split("\n", 1)[1]
-    assert totals["program_steps"] == 1 and "1 step (the `def` itself)" in re.sub(r"\s+", " ", example)
-    assert run["answer"] in example
+    assert totals["program_steps"] == 0 and totals["not_called"] == 1
+    flat = re.sub(r"\s+", " ", example)
+    assert program["message"] in flat and "The program's functions were never called:" in flat
+    assert run["answer"] == "main()" and "`main()`" in example
 
 
 def _figure(values: list) -> dict:
@@ -134,8 +138,19 @@ def test_the_guide_chance_figure_is_the_worked_out_one():
     from math import comb
     assert 2 * comb(5, 5) / comb(10, 5) == 1 / 126
     passes = [(r["task_id"], r["method"], r["model"], r["passed"]) for r in _practice_rows() if r["passed"]]
-    assert passes == [("one-dataset", "tool_loop", "qwen3:1.7b", 5)]
+    assert passes == [("one-dataset", "tool_loop", "qwen3:1.7b", 5), ("loss-drop", "code_mode", "qwen3:1.7b", 1)]
     text = re.sub(r"\s+", " ", GUIDE)
     assert "about one time in 126" in text and "worked out under that supposition, not measured" in text
-    assert "Five passes out of 60 runs" in text and "eleven of the twelve rows at 0 of 5" in text
+    assert "Six passes out of 60 runs" in text and "ten of the twelve rows at 0 of 5" in text
+
+
+def test_the_guide_says_this_is_the_third_table_and_its_last_column_is_these_runs():
+    """The passes of the three sets side by side; the third set's column is the evidence's."""
+    text = re.sub(r"\s+", " ", GUIDE)
+    assert "the third set of 60 runs" in text
+    header = "| Task | Method | Model | First set | Second set | Third set (these runs) |"
+    written = _table_rows(header)
+    assert len(written) == 12
+    third = {(f"`{r['task_id']}`", METHODS[r["method"]], r["model"]): f"{r['passed']} of {r['runs']}" for r in _practice_rows()}
+    assert {(row[0], row[1], row[2]): row[5] for row in written} == third
 

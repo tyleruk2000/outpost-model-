@@ -128,10 +128,11 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   of Python runs in a child process with limits. It reads the authored practice records,
   or this lab's own records while the lab's MCP server is on, always inside the lab's
   process. The interpreter accepts functions (`def` at the top level, `return`), but no
-  imports. In 60 real runs on the practice records (26 December 2026, made after functions
-  were added and the list tools' descriptions reworded) `qwen3:1.7b` passed one task by tool
-  calls 5 times out of 5 and nothing else passed, so those runs show almost nothing about
-  the two methods
+  imports; a program that only defines functions and calls none is not run, and the model is
+  told so. In the third set of 60 real runs on the practice records (26 December 2026, made
+  after that change and a sentence of the rules naming the program's own functions)
+  `qwen3:1.7b` passed one task by tool calls 5 times out of 5 and another by code mode once,
+  and nothing else passed, so those runs show almost nothing about the two methods
   ([agents and MCP](concepts/agents-and-mcp.md)). Any saved run, of any tab, can be deleted beside
   it after a preview. Three guides go with it: [agentic workflows](concepts/agentic-workflows.md),
   [designing an agentic workload](concepts/designing-an-agentic-workload.md) and
@@ -288,7 +289,8 @@ the owner's Mac, not benchmarks.
   script, 6 December 2026 ([browser agents](concepts/browser-agents.md)).
 - Three MCP tasks by tool calls and by code mode with `qwen3:0.6b` and `qwen3:1.7b` in
   Ollama 0.40.16, 5 repeats each, on a busy machine, 26 December 2026 (run a second time
-  that day after the interpreter accepted `def`)
+  that day after the interpreter accepted `def`, and a third after a program of functions
+  alone was reported to the model)
   ([agents and MCP](concepts/agents-and-mcp.md)).
 - Merging a tuned Qwen3-0.6B adapter into a full FP32 copy, on the CPU: largest
   difference from the unmerged adapter 1.86e-4, the top token unchanged at all 338
