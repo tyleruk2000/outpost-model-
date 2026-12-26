@@ -556,7 +556,13 @@ review (records in the ledger):
   on a phone the run page's loss chart starts at about 778 px of 844; at 1440 x 900 the
   selected step's links, Open model diagram among them, come before the loss chart, at
   about 570 px (`e2e/first-screen.spec.ts`).
-- **Local GPT-2 fine-tuning remains off.** The 25 December 2026 run at b40ad4d8
+- **Local GPT-2 fine-tuning remains off.** On 26 December 2026 the GPT-2 product's
+  exit wait went from 2 to 5 seconds (b3460a5d, relocked in adfa50c7), so the current
+  source is `95ea89d35591cc7cbeec77aa37ebfa5597446c9c42db0ecefabc0c5fcc103a91`. Its
+  run at adfa50c7 (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-26-exit-grace.md`,
+  SHA-256 `880cd0449be8d3305d7556f6b5d96744b08d83bdd040134ffe6327b0a4c26ad1`) passed
+  without the older-copy stage and has not yet been independently reviewed.
+  The 25 December 2026 run at b40ad4d8
   (locked batch 4) exercised GPT-2 product source
   `c1575a7db6735a10539c0a3927f53e6e1209c58bb4fa041703a11fffd1c75dfb`.
   The acceptance report (`docs/superpowers/handoff/2026-12-03-local-gpt2/reacceptance-2026-12-25-batch-4.md`)
