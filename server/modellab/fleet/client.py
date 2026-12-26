@@ -46,7 +46,7 @@ import re
 import socket
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import httpcore
@@ -365,6 +365,13 @@ class FleetClient:
         """When set, an exchange whose address resolves to another kind (loopback,
         private, other) for its connection is refused before anything is sent
         (`fleet_address_changed`): a send goes only to the kind the person confirmed."""
+        self.still_pinned: Callable[[], None] | None = None
+        """When set, called before each exchange connects (after its address is
+        resolved): it raises to refuse the exchange, as when a different identity has
+        since been found answering at the address. Nothing is sent then."""
+        self.identity_changed: Callable[[str], None] | None = None
+        """When set, called with the identity that answered in place of the pinned one,
+        before `fleet_identity_changed` is raised, so the lab keeps it and sends nothing more."""
 
     @property
     def machine(self) -> str | None:
@@ -550,6 +557,10 @@ class FleetClient:
                     status=409,
                     detail={"kind": resolved.kind, "confirmed": self.require_kind},
                 )
+            if self.still_pinned is not None:
+                # As late as it can be before connecting: a change found by another
+                # request while this one waited for a place or resolved its address counts.
+                self.still_pinned()
             nonce = _new_nonce()
             sent_at = str(_wall_clock())
             if isinstance(body, _FileBody):
@@ -643,6 +654,8 @@ class FleetClient:
         if not protocol.verify(self._key, text, answer_signature):
             raise _answer_unsigned("signature")
         if self._machine is not None and machine != self._machine:
+            if self.identity_changed is not None:
+                self.identity_changed(machine)
             raise FleetError(
                 "fleet_identity_changed",
                 f"A different machine now answers at this address (identity changed from {self._machine} to {machine}). "

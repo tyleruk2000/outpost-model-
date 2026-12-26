@@ -1009,6 +1009,172 @@ def test_hostile_answers_leave_a_true_labelled_copy(fake_pair, mode, expected):
     assert _outside_fleet(lab) == set()
 
 
+def test_a_changed_identity_found_while_following_stops_every_later_request(fake_pair):
+    # Following, not a Check, is what found it: the machine is marked as a Check marks it,
+    # so nothing more is sent to the address (not the run's id, not a signed request).
+    from fleet_fake_peer import OTHER_MACHINE
+
+    lab, fake, run_id = fake_pair
+    _progress(lab, run_id)
+    fake.mode = "other_identity"
+    assert _progress(lab, run_id)["error"]["code"] == "fleet_identity_changed"
+    machine = lab.client.get("/api/fleet/machines").json()[0]
+    assert machine["identity_changed"]["answered"] == OTHER_MACHINE
+    fake.requests.clear()
+    assert _progress(lab, run_id)["error"]["code"] == "fleet_identity_changed"
+    stopped = lab.client.post(f"/api/fleet/runs/{MACHINE}/{run_id}/stop", headers=PAGE)
+    assert stopped.json()["error"]["code"] == "fleet_identity_changed"
+    checked = lab.client.get(f"/api/fleet/machines/{MACHINE}/check", headers=PAGE)
+    assert checked.json()["state"] == "fleet_identity_changed"
+    assert fake.requests == []
+
+
+def _record_change_elsewhere(lab):
+    """What a Check or another page's request does on finding another identity."""
+    from fleet_fake_peer import OTHER_MACHINE
+
+    from modellab.fleet import machines
+
+    machines.remember(lab.data_dir, MACHINE, now=int(time.time()), state="fleet_identity_changed",
+                      answered=OTHER_MACHINE)
+
+
+def test_a_request_racing_with_the_change_being_found_is_not_sent(fake_pair):
+    # The client was made (the record still showed the pinned identity) before another
+    # request found the change: its first exchange is refused before it connects.
+    lab, fake, run_id = fake_pair
+
+    def connect():
+        client = controller_routes.pinned(lab.app.state, MACHINE, own_port=1)
+        _record_change_elsewhere(lab)
+        return client
+
+    answer = remote_runs.follow(lab.data_dir, MACHINE, run_id, connect, now=lambda: int(time.time()))
+    assert answer["error"]["code"] == "fleet_identity_changed"
+    assert fake.requests == []
+
+
+def test_a_change_found_between_two_exchanges_stops_the_second(fake_pair):
+    # The run's report came back, then the change was found elsewhere: the page of rows
+    # that would have followed is not asked for.
+    lab, fake, run_id = fake_pair
+
+    def connect():
+        client = controller_routes.pinned(lab.app.state, MACHINE, own_port=1)
+        asked = client.run
+
+        def run(run):
+            report = asked(run)
+            _record_change_elsewhere(lab)
+            return report
+
+        client.run = run
+        return client
+
+    answer = remote_runs.follow(lab.data_dir, MACHINE, run_id, connect, now=lambda: int(time.time()))
+    assert answer["error"]["code"] == "fleet_identity_changed"
+    assert [request["path"].rsplit("/", 2)[-2:] for request in fake.requests] == [["runs", run_id]]
+
+
+def _follow_with_record_changed(pair, change):
+    """Follow with a client made while the record was as added, `change` applied to the
+    record after the client was made and before its first exchange."""
+    lab, fake, run_id = pair
+
+    def connect():
+        client = controller_routes.pinned(lab.app.state, MACHINE, own_port=1)
+        change(lab)
+        return client
+
+    return remote_runs.follow(lab.data_dir, MACHINE, run_id, connect, now=lambda: int(time.time())), fake
+
+
+def _record_path(lab) -> Path:
+    return lab.data_dir / "fleet" / "machines" / f"{MACHINE}.json"
+
+
+def test_a_machine_removed_after_its_client_was_made_is_sent_nothing(fake_pair):
+    # Removing a machine is the person's act: a request already holding a client for it
+    # sends nothing more (as `pinned` refuses a removed machine), even with the key in hand.
+    answer, fake = _follow_with_record_changed(fake_pair, lambda lab: _record_path(lab).unlink())
+    assert answer["error"]["code"] == "fleet_machine_unknown"
+    assert fake.requests == []
+
+
+def test_a_record_damaged_after_its_client_was_made_is_sent_nothing(fake_pair):
+    # Once the record cannot be read, whether a changed identity was found cannot be read
+    # either: nothing is sent, as `pinned` sends nothing for a damaged record.
+    answer, fake = _follow_with_record_changed(fake_pair, lambda lab: _record_path(lab).write_text("{"))
+    assert answer["error"]["code"] == "unsafe_fleet_store"
+    assert fake.requests == []
+
+
+def test_a_change_met_when_the_store_cannot_be_written_is_still_refused(fake_pair, monkeypatch):
+    from modellab.fleet import machines
+
+    lab, fake, run_id = fake_pair
+    fake.mode = "other_identity"
+
+    def unwritable(folder, record):
+        raise OSError("read-only")
+
+    monkeypatch.setattr(machines, "_write_record", unwritable)
+    assert _progress(lab, run_id)["error"]["code"] == "fleet_identity_changed"
+    assert lab.client.get("/api/fleet/machines").json()[0]["identity_changed"] is None
+
+
+def test_an_answer_with_a_bad_signature_does_not_mark_the_machine(fake_pair):
+    # Only an answer signed with the machine's key can say another identity answers: one
+    # who does not hold the key cannot stop the lab following the real machine.
+    lab, fake, run_id = fake_pair
+    fake.mode = "bad_signature"
+    assert _progress(lab, run_id)["error"]["code"] == "fleet_answer_unsigned"
+    assert lab.client.get("/api/fleet/machines").json()[0]["identity_changed"] is None
+    fake.mode = "ok"
+    fake.requests.clear()
+    assert _progress(lab, run_id)["error"] is None
+    assert fake.requests
+
+
+def test_every_pinned_client_the_lab_makes_is_kept_pinned():
+    # The two hooks are optional on `FleetClient`, so a new caller that made a pinned
+    # client without `machines.keep_pinned` would be silently unguarded: every client made
+    # in the lab's own code with an identity pinned is passed straight to it.
+    import ast
+
+    from modellab.fleet import client as fleet_client
+
+    root = Path(fleet_client.__file__).parents[1]
+    unguarded = []
+    for source in root.rglob("*.py"):
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        wrapped = {id(call.args[0]) for call in ast.walk(tree) if isinstance(call, ast.Call)
+                   and getattr(call.func, "attr", getattr(call.func, "id", None)) == "keep_pinned" and call.args}
+        for call in ast.walk(tree):
+            if not isinstance(call, ast.Call):
+                continue
+            name = getattr(call.func, "attr", getattr(call.func, "id", None))
+            if name not in {"FleetClient", "_client"}:
+                continue
+            machine = next((keyword.value for keyword in call.keywords if keyword.arg == "machine"), None)
+            unpinned = isinstance(machine, ast.Constant) and machine.value is None
+            if machine is None or unpinned or id(call) in wrapped:
+                continue
+            if source.name == "controller_routes.py" and _enclosing(tree, call) == "_client":
+                continue  # the one place a route makes a client; its callers wrap it
+            unguarded.append(f"{source.relative_to(root)}:{call.lineno}")
+    assert unguarded == []
+
+
+def _enclosing(tree, node) -> str | None:
+    import ast
+
+    for function in ast.walk(tree):
+        if isinstance(function, ast.FunctionDef) and any(child is node for child in ast.walk(function)):
+            return function.name
+    return None
+
+
 def _outside_fleet(lab) -> set[str]:
     allowed = {"fleet", "fleet-machine-id"}
     return {path.name for path in lab.data_dir.iterdir()} - allowed - _ORDINARY

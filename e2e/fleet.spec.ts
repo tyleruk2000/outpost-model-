@@ -272,8 +272,12 @@ test("Machines shows a hostile or broken fake machine's every state in true word
     await atBothWidths(page, async () => {
       await expect(card.getByText(`A different machine now answers at this address: its identity is ${other}, not ${machine}, the one added. Nothing will be sent to it.`)).toBeVisible();
     });
-    // Pressing Check again asks nothing: the pinned identity stops all work.
+    // Pressing Check again asks nothing: the pinned identity stops all work. Its words are
+    // already on the card, so wait for the lab's answer to this press before reading what
+    // reached the machine.
+    const checked = page.waitForResponse(response => response.url().endsWith(`/api/fleet/machines/${machine}/check`));
     await checkShows("Identity changed");
+    expect((await (await checked).json()).state).toBe("fleet_identity_changed");
     expect(await fake.requests()).toEqual(["POST hello"]);
 
     // Still usable by keyboard: Remove opens its question and Escape closes it.
@@ -408,7 +412,11 @@ test("sending to the fake machine: data too large, a full queue, hostile rows, a
       await expect(page.locator("main")).toContainText("Identity changed. A different machine now answers at this address", { timeout: 20_000 });
     });
     await fake.clear();
+    // Wait for the lab's answer to this press, not for words the last press left on the
+    // page: only then has all that this press could send reached the machine.
+    const answered = page.waitForResponse(response => response.url().endsWith(`/api/fleet/runs/${machine}/${remote}/progress`));
     await press(page, "Fetch the latest now");
+    expect((await (await answered).json()).error.code).toBe("fleet_identity_changed");
     await expect(page.locator("main")).toContainText("Identity changed.");
     expect(await fake.requests()).toEqual([]);
 

@@ -33,7 +33,8 @@ import re
 import secrets
 import stat
 import threading
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -440,5 +441,37 @@ def client(data_dir: Path, machine: str, *, controller: str, own_port: int, tran
         raise identity_changed_error(record)
     from modellab.fleet.addresses import parse_address
 
-    return FleetClient(parse_address(record["address"]), key(data_dir, machine), controller, machine=machine,
-                       own_port=own_port, transport=transport)
+    return keep_pinned(FleetClient(parse_address(record["address"]), key(data_dir, machine), controller,
+                                   machine=machine, own_port=own_port, transport=transport),
+                       data_dir, machine, now=lambda: int(time.time()))
+
+
+def keep_pinned(fleet: FleetClient, data_dir: Path, machine: str, *, now: Callable[[], int]) -> FleetClient:
+    """Bind `fleet` to `machine`'s record, so that nothing is sent to an address once a
+    different identity is known to answer there, whichever request found it.
+
+    Before each exchange connects, the record is read again: once it holds another
+    identity the exchange is refused and nothing is sent (a client made just before
+    another request found the change, or between two exchanges of one request). A
+    different identity this client meets is kept in the record, as a Check keeps it,
+    before the error is raised."""
+
+    def still_pinned() -> None:
+        # As `client` and the routes' `pinned` refuse before a client is made: a machine
+        # removed meanwhile (`fleet_machine_unknown`), a store that is not safe to read
+        # (`unsafe_fleet_store`) or a record that reads as damaged is sent nothing.
+        record = get(data_dir, machine)
+        if record.get("damaged"):
+            raise unsafe_store()
+        if view(record)["identity_changed"] is not None:
+            raise identity_changed_error(record)
+
+    def changed(answered: str) -> None:
+        try:
+            remember(data_dir, machine, now=now(), state="fleet_identity_changed", answered=answered)
+        except LabError:
+            pass  # the store could not be written: the identity error is still raised
+
+    fleet.still_pinned = still_pinned
+    fleet.identity_changed = changed
+    return fleet

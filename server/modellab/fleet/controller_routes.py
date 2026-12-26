@@ -175,8 +175,9 @@ def check_machine(state, machine: str, *, own_port: int) -> dict:
         return {"machine": machines.view(record), "state": error.code, "detail": error.as_body()["error"],
                 "status": None, "checked_at": now}
     controller = machine_identity(state.data_dir)
-    fleet = _client(addresses.parse_address(record["address"]), machines.key(state.data_dir, machine), controller,
-                    machine=machine, own_port=own_port)
+    fleet = machines.keep_pinned(
+        _client(addresses.parse_address(record["address"]), machines.key(state.data_dir, machine), controller,
+                machine=machine, own_port=own_port), state.data_dir, machine, now=_now)
     try:
         hello = fleet.hello(_controller_name(state))
         status = fleet.status()
@@ -212,15 +213,17 @@ async def check(machine: str, request: Request) -> dict:
 
 def pinned(state, machine: str, *, own_port: int) -> FleetClient:
     """A client pinned to `machine`, with its stored key, made through `_client`. Refused
-    without connecting once a different identity has answered at its address."""
+    without connecting once a different identity has answered at its address, found by any
+    request (`machines.keep_pinned`), including one this client meets."""
     record = machines.get(state.data_dir, machine)
     if record.get("damaged"):
         raise machines.unsafe_store()
     if machines.view(record)["identity_changed"] is not None:
         raise machines.identity_changed_error(record)
     controller = machine_identity(state.data_dir)
-    return _client(addresses.parse_address(record["address"]), machines.key(state.data_dir, machine), controller,
-                   machine=machine, own_port=own_port)
+    return machines.keep_pinned(
+        _client(addresses.parse_address(record["address"]), machines.key(state.data_dir, machine), controller,
+                machine=machine, own_port=own_port), state.data_dir, machine, now=_now)
 
 
 class _Preview(BaseModel):
