@@ -15,7 +15,7 @@ export const IDEAS: { id: string; idea: string; lab: string }[] = [
   { id: "asleep", idea: "Asleep", lab: "No process exists, and the lab’s server holds nothing of the agent beyond its files (the server’s tests check it)." },
   { id: "message", idea: "Woken by a message", lab: "Send and wake writes the message to the mailbox, then starts a new process." },
   { id: "timer", idea: "Woken by its own timer", lab: "The agent sets a timer with a tool; it is kept in timers.json and survives a lab restart. It becomes due by itself but is delivered only when you press Deliver due timers." },
-  { id: "crash", idea: "Crash and carry on", lab: "A chosen point makes the process send itself SIGKILL. The next wake replays every journalled step without sending it again (unless the files it was built from changed), and each change carries a key so it is made once." },
+  { id: "crash", idea: "Crash and carry on", lab: "A chosen point makes the process send itself SIGKILL. The next wake replays every journalled step without sending it again, and each change carries a key so it is made once. If the files a step was built from were changed by hand in between, the turn ends failed rather than replay it." },
   { id: "billing", idea: "What waiting costs", lab: "Nothing is billed. The lab measures the wake’s time awake and its processor time, which leaves out the time spent waiting for Ollama." },
 ];
 

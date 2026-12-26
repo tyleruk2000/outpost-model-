@@ -28,7 +28,8 @@ export function UnfinishedTurn({ view }: { view: ActorView }) {
   const last = view.wakes.at(-1);
   const message = view.mailbox.find(m => m.id === open.message);
   return <div className="ag-stack">
-    <h3>{last?.outcome === "stopped" ? "Stopped mid-turn" : last?.outcome === "ended_with_lab" ? "Left mid-turn when the lab stopped" : "Crashed mid-turn"}</h3>
+    <h3>{last?.outcome === "stopped" ? "Stopped mid-turn" : last?.outcome === "ended_with_lab" ? "Left mid-turn when the lab stopped"
+      : last?.outcome === "crashed" ? "Crashed mid-turn" : "Left mid-turn"}</h3>
     {last && <p>Wake {last.n}{last.pid ? ` (process ${last.pid})` : ""}: {endedWords(last)}.</p>}
     {last?.outcome === "crashed" && last.signal === 9 && <p className="ag-note">What the lab knows: a crash point was {last.crash_at ? "chosen" : "not chosen"}, and the operating
       system ended the process with {last.signal_name ?? "a signal"}. A process ended by SIGKILL runs no clean-up code, so nothing it held in memory was saved.

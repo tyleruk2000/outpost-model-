@@ -163,3 +163,63 @@ it("while awake shows the process and Stop, announces only the wake's end, and k
   await waitFor(() => expect(document.querySelector(".visually-hidden[role='status']")).toHaveTextContent(/^Wake 1 ended\. Stopped: ended by signal 15 \(SIGTERM\)/), { timeout: 4000 });
   expect(status).toHaveFocus();
 });
+
+it("says in words why a wake cannot start: held by another process, a damaged file, the attestation, another run, another model", async () => {
+  const crashed = view("crashed");
+  const states: [Record<string, unknown>, RegExp, { attested?: boolean; active?: Overview["active"]; digest?: string }][] = [
+    [{ ...crashed, state: "locked", lock: { held_by_other_process: true, pid: 4242 } }, /Another process holds this agent’s lock\. Wait for it to end itself/, {}],
+    [{ ...crashed, state: "damaged", damaged: ["memory.json"] }, /A damaged file \(memory\.json\) stops every wake before any call/, {}],
+    [crashed, /Ollama’s cloud features off/, { attested: false }],
+    [crashed, /Another agents lab run is going/, { active: { kind: "patterns", state: "running" } as unknown as Overview["active"] }],
+    [crashed, /now has another digest than the one this agent was made with, so a wake will be refused/, { digest: "e".repeat(64) }],
+  ];
+  for (const [state, reason, { attested = true, active = null, digest: installed = digest }] of states) {
+    fakeFetch({
+      [base]: { body: { ...lab, active } }, [actors]: { body: one("crashed") }, [`${actors}/greenhouse-keeper`]: { body: state },
+      [`POST ${base}/connect`]: { body: { ...connection, local_only_attested: attested, models: [{ ...connection.models[0], digest: installed }] } },
+    });
+    const { unmount } = draw("/agents/actor?actor=greenhouse-keeper");
+    const button = await screen.findByRole("button", { name: "Connect to local Ollama" });  // a wake needs no model chosen: it uses the agent's own
+    if (!active) fireEvent.click(button);
+    expect((await screen.findAllByText(reason)).length, String(reason)).toBeGreaterThan(0);
+    if (!String(reason).includes("digest")) expect(screen.getByRole("button", { name: "Wake to carry on" })).toBeDisabled();
+    unmount();
+  }
+});
+
+it("shows a locked agent's holder and a damaged agent's file, and keeps Delete for both", async () => {
+  const crashed = view("crashed");
+  for (const [state, words] of [
+    [{ ...crashed, state: "locked", lock: { held_by_other_process: true, pid: 4242 } }, /Held by another process \(process 4242\)\./],
+    [{ ...crashed, state: "damaged", damaged: ["memory.json"] }, /Damaged: memory\.json\. The lab could not read this file/],
+  ] as const) {
+    routes("crashed", { [`${actors}/greenhouse-keeper`]: { body: state } });
+    const { unmount } = draw("/agents/actor?actor=greenhouse-keeper");
+    expect(await screen.findByText(words)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Delete this agent" })).toBeEnabled();
+    unmount();
+  }
+});
+
+it("refuses a ninth agent before anything is sent", async () => {
+  const eight = Array.from({ length: 8 }, (_, i) => ({ ...fixture.overview.actors[0]!, name: `keeper-${i}` }));
+  const calls = routes("created", { [actors]: { body: { ...fixture.overview, actors: eight } } });
+  draw();
+  await connect();
+  expect(await screen.findByText("The lab keeps at most 8 agents that sleep. Delete one to make another.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
+  expect(posts(calls).filter(([url]) => String(url).endsWith(actors))).toHaveLength(0);
+});
+
+it("shows a refused wake in the server's words, not its code alone", async () => {
+  routes("crashed", { [`POST ${actors}/greenhouse-keeper/wake`]: { status: 409, body: { error: { code: "actor_lock_unsupported",
+    message: "The lab could not lock this agent's folder, so it cannot make sure only one process writes it at a time. Nothing was changed.",
+    hint: "Keep the lab's data folder on this computer's own disk: a network drive, and some external ones, may not support file locks." } } } });
+  draw("/agents/actor?actor=greenhouse-keeper");
+  await connect();
+  const carry = await screen.findByRole("button", { name: "Wake to carry on" });
+  await waitFor(() => expect(carry).toBeEnabled());
+  fireEvent.click(carry);
+  expect(await screen.findByText(/The lab could not lock this agent's folder/)).toBeVisible();
+  expect(screen.getByText(/a network drive, and some external ones, may not support file locks/)).toBeVisible();
+});

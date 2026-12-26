@@ -168,17 +168,27 @@ export function ActorTab({ overview, connection, model }: { overview: Overview; 
 
   const busyOther = !!overview.active && ["running", "stopping"].includes(overview.active.state) && (overview.active.kind as string) !== "actor";
   const otherAwake = actors.data?.held && actors.data.held.name !== selected ? actors.data.held.name : null;
+  // Named before Connect: while any run or wake goes, Connect itself is disabled.
   const wakeBlocked = !view ? "Choose an agent first."
-    : !connection ? "Connect to the local Ollama first: a wake asks it which models are installed before the agent’s process sends its chats."
-      : !connection.local_only_attested ? LOCAL_ONLY_BLOCKED
-        : view.state === "awake" ? "The agent is awake. Wait for it to go back to sleep, or stop its process."
+    : view.state === "awake" ? "The agent is awake. Wait for it to go back to sleep, or stop its process."
+      : otherAwake ? `Another agent (${otherAwake}) is awake: the agents lab runs one wake at a time.`
+        : busyOther ? "Another agents lab run is going. Wait for it or stop it."
           : view.state === "locked" ? "Another process holds this agent’s lock. Wait for it to end itself, then wake the agent."
             : view.state === "damaged" ? `A damaged file (${view.damaged.join(", ")}) stops every wake before any call. Delete the agent, or mend the file by hand.`
-              : otherAwake ? `Another agent (${otherAwake}) is awake: the agents lab runs one wake at a time.`
-                : busyOther ? "Another agents lab run is going. Wait for it or stop it." : null;
+              : !connection ? "Connect to the local Ollama first: a wake asks it which models are installed before the agent’s process sends its chats."
+                : !connection.local_only_attested ? LOCAL_ONLY_BLOCKED : null;
+  // Only a note: the server asks Ollama again when a wake is pressed, and refuses with ollama_model_missing or ollama_model_changed.
+  const own = view?.actor?.model;
+  const listed = own && connection ? connection.models.find(m => m.name === own.name) : undefined;
+  const modelNote = !own || !connection ? null
+    : !listed ? `Connect does not list ${own.name}, the model this agent was made with, so a wake may be refused: the lab does not download models.`
+      : listed.digest !== own.digest ? `${own.name} in Ollama now has another digest than the one this agent was made with, so a wake will be refused: an agent keeps the model it was made with. Make a new agent to use the new one.`
+        : null;
   const createBlocked = !actors.data ? "Opening the list of agents." : list.length >= (limits?.actors ?? 8)
     ? `The lab keeps at most ${limits?.actors ?? 8} agents that sleep. Delete one to make another.`
-    : !connection ? "Connect to the local Ollama and choose a model first: the agent keeps the model it is made with. Making it sends nothing."
+    : !connection ? (overview.active && ["running", "stopping"].includes(overview.active.state)
+      ? "Connect is unavailable while an agents lab run or wake is going. When it ends, connect and choose a model: the agent keeps the model it is made with."
+      : "Connect to the local Ollama and choose a model first: the agent keeps the model it is made with. Making it sends nothing.")
       : !model ? "Choose an installed model first: the agent keeps the model it is made with."
         : !NAME.test(nameValue) ? "A name is 2 to 32 lower-case letters, digits and hyphens, starting with a letter."
           : list.some(a => a.name === nameValue) ? "There is an agent with this name already." : null;
@@ -281,6 +291,7 @@ export function ActorTab({ overview, connection, model }: { overview: Overview; 
                   onClick={() => send.mutate({ name: selected, text: message, wake: true, crash_at: crash || null })}>Send and wake</button>}
               </Explained>
             </div>
+            {modelNote && <p className="note" role="note">{modelNote}</p>}
             <ul className="ag-list ag-note">
               <li><strong>Leave it in the mailbox</strong> will write one new file in <code>mailbox/</code> and send nothing. {messageBlocked ?? ""}</li>
               <li><strong>Send and wake</strong> will write the message to the mailbox, ask Ollama which models are installed (to check {view.actor?.model.name}
