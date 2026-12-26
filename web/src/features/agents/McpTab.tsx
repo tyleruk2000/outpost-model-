@@ -274,7 +274,7 @@ export function McpTab({ overview, connection, model }: { overview: Overview; co
         <pre className="ag-pre ag-pre--short" tabIndex={0} aria-label="Code mode rules">{o.code_mode.rules}</pre>
       </details>
       <p className="mcp-sends" id="mcp-sends">Pressing Run checks the model with the Ollama on this computer, then makes {runs} {runs === 1 ? "run" : "runs"}
-        {choice === "both" ? ` (${settings.repeats} by each method)` : ""}, one after another: at most {formatCount(runs * settings.budget)} model calls in all.
+        {choice === "both" ? ` (${settings.repeats} by each method)` : ""}{runs > 1 ? ", one after another" : ""}: at most {formatCount(runs * settings.budget)} model calls in all.
         Each run sends one <code>tools/list</code> to {sourceWords(chosenSource)}’ server inside the lab, up to {settings.budget} model calls
         to {model ? model.name : "the chosen model"}, and one <code>tools/call</code> for each tool request the host allows
         {choice !== "tool_loop" ? " (in code mode, each one made by the program in the lab’s interpreter)" : ""}. Each run is saved with every byte.</p>

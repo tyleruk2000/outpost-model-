@@ -45,7 +45,8 @@ function leftOut(row: CompareRow): string {
 
 function passedText(row: CompareRow): string {
   const checked = row.runs - row.not_checked;
-  const every = row.all_passed === true ? "every repeat passed" : row.all_passed === false ? "not every repeat passed" : "no check to apply";
+  const every = row.all_passed === true ? "every repeat passed"
+    : row.all_passed === false ? (row.left_out_total && row.passed === checked ? "not every repeat ran to its end" : "not every repeat passed") : "no check to apply";
   return `${row.passed} of ${checked}${row.not_checked ? ` (${row.not_checked} not checked)` : ""}; ${every}`;
 }
 
@@ -73,7 +74,7 @@ function Table({ group, data, overview, onShow }: { group: CompareRow[]; data: C
         <th scope="col">Runs</th></tr></thead>
       <tbody>{group.map(row => <tr key={row.method}>
         <th scope="row">{overview.methods[row.method]?.title ?? row.method}</th>
-        <td className="data-table__num">{row.runs} ({row.seeds.join(", ")})</td>
+        <td className="data-table__num">{row.runs} ({row.seeds.join(", ")}){row.batches > 1 ? `, from ${row.batches} batches` : ""}</td>
         <td>{leftOut(row)}</td>
         <td>{passedText(row)}</td>
         <td className="data-table__num">{figureText(row.model_calls)}</td>

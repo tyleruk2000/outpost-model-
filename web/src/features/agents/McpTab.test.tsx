@@ -172,7 +172,7 @@ it("starts with one run by one method, and a batch of both methods says beforeha
   expect(screen.getByRole("button", { name: "Tool calls" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("spinbutton", { name: "Repeats" })).toHaveValue(1);
   const sends = screen.getByText(/^Pressing Run checks the model/);
-  expect(sends).toHaveTextContent("makes 1 run, one after another: at most 6 model calls in all");
+  expect(sends).toHaveTextContent("makes 1 run: at most 6 model calls in all");
   await userEvent.click(screen.getByRole("button", { name: "Both" }));
   fireEvent.change(screen.getByRole("spinbutton", { name: "Repeats" }), { target: { value: "3" } });
   expect(sends).toHaveTextContent("makes 6 runs (3 by each method), one after another: at most 36 model calls in all");

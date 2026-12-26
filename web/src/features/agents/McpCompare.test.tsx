@@ -53,8 +53,11 @@ it("shows best-run by both methods with figures checked by hand, labelled with w
   expect(cell(table, "Tool calls", "Passed")).toBe("1 of 1; every repeat passed");
   // Code mode: code_best (2 model calls) and code_refused (3), so median 2.5 from 2 to 3; 5 MCP calls each;
   // prompt tokens 200 and 300 (the fake's 100 a call), median 250; code_stopped left out as stopped.
-  expect(cell(table, "Code mode", "Runs (seeds)")).toBe("2 (1, 1)");
+  // Two batches of one run each, so both seed 1: the batch count says why a seed repeats.
+  expect(cell(table, "Code mode", "Runs (seeds)")).toBe("2 (1, 1), from 2 batches");
   expect(cell(table, "Code mode", "Left out")).toBe("1 stopped");
+  // Both counted runs passed; the stopped one is why "every repeat passed" is not said.
+  expect(cell(table, "Code mode", "Passed")).toBe("2 of 2; not every repeat ran to its end");
   expect(cell(table, "Code mode", "Model calls")).toBe("2.5 (2 to 3)");
   expect(cell(table, "Code mode", "MCP calls")).toBe("5");
   expect(cell(table, "Code mode", "Prompt tokens")).toBe("250 (200 to 300)");
