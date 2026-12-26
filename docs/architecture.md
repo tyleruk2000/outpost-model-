@@ -1082,8 +1082,9 @@ code-split chunks and into what the browser loads at the start. A module is in i
 feature's index only where every module stays in the chunk it was in (chat's index adds
 one 37-byte chunk, fetched on Explore and the microscope). A feature may also have narrow
 entries beside its index, `index.<topic>.ts`, each loading only the few modules it names
-(the microscope has seven, runs two and chat one); each was kept only where the build put
-every module in the chunk it was in and made no new chunk. The boundary test lists each
+(the microscope has seven, train four, explore and tokenisers three each, runs, learning and
+embeddings two each, and chat one); each was kept only where the build put every module in
+the chunk it was in and made no new chunk. The boundary test lists each
 narrow entry and the modules it loads, so a new one, or one that loads more, fails it until
 the build has been measured again. Types cross through the index
 itself, as an import of a type is erased from the build. The other imports across features
