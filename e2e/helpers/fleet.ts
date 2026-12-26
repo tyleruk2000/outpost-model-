@@ -15,8 +15,9 @@ const source = readFileSync(fileURLToPath(new URL("../../server/modellab/fleet/c
 
 function seconds(name: string): number {
   const found = new RegExp(`^${name} = ([0-9.]+)$`, "m").exec(source);
-  if (!found) throw new Error(`${name} is not in server/modellab/fleet/client.py as a plain number.`);
-  return Number(found[1]);
+  const value = found ? Number(found[1]) : NaN;
+  if (!(value > 0)) throw new Error(`${name} is not in server/modellab/fleet/client.py as a plain positive number.`);
+  return value;
 }
 
 const EXCHANGE_MS = (seconds("BUSY_WAIT_S") + seconds("TOTAL_S")) * 1000;
