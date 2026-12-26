@@ -7,6 +7,7 @@ from collections.abc import Callable
 from pydantic import ValidationError
 
 from modellab import child_exchange
+from modellab.errors import LabError
 from modellab.inspect.model_debugger_frames import (
     MAX_ARCHIVE_BYTES, MAX_PACKET_BYTES, MAX_RECORD_BYTES, CapturePacket, CapturedStep, checksum,
 )
