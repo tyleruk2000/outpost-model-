@@ -21,7 +21,7 @@ for (const [width, theme] of [[1440, "light"], [390, "dark"]] as const) {
     await context.route(url => /\/api\/outpost-chat\/sets\/[0-9a-f]+\/runs$/.test(url.pathname), route => {
       started = route.request().postDataJSON();
       return route.fulfill({ status: 403, json: { error: { code: "ollama_local_only", message: "Ollama generation requires local-only configuration.",
-        hint: "Disable cloud features in your daemon and set MODELLAB_OLLAMA_LOCAL_ONLY=1 before starting the lab." } } });
+        hint: "Disable cloud features in your Ollama and set MODELLAB_OLLAMA_LOCAL_ONLY=1 before starting the lab." } } });
     });
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(selected => localStorage.setItem("modellab.theme", selected), theme);

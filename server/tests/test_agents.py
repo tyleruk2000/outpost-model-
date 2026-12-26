@@ -13,6 +13,7 @@ import pytest
 
 from modellab.agents import runner, tools
 from modellab.agents.tasks import check, numbers_in
+import fakes.ollama as fakes
 from outpost_chat_fakes import ollama_store
 from prerequisites import needs_local_ollama_qwen3
 
@@ -30,32 +31,14 @@ def reply(content="", calls=(), prompt=100, out=10):
             "prompt_eval_duration": 1_000_000, "eval_duration": 2_000_000}
 
 
-class FakeOllama:
-    """Answers /api/chat from ``script(body)``; counts every request so tests can prove none was made."""
+class FakeOllama(fakes.FakeOllama):
+    """Two installed models that can call tools; answers /api/chat from ``script(body)`` and
+    keeps every request, so tests can prove none was made."""
 
     def __init__(self, script=None):
-        self.script = script
-        self.requests = []
-        self.chats = []
-
-    def __call__(self, request):
-        self.requests.append(request.url.path)
-        if request.url.path == "/api/version":
-            return httpx.Response(200, json={"version": "0.40.16"})
-        if request.url.path == "/api/tags":
-            return httpx.Response(200, json={"models": [
-                {"name": m, "model": m, "digest": DIGEST, "size": 1, "details": {"parameter_size": "0.6B"}}
-                for m in ("qwen3:0.6b", "qwen3:1.7b")]})
-        if request.url.path == "/api/show":
-            return httpx.Response(200, json={"capabilities": ["completion", "tools", "thinking"]})
-        if request.url.path == "/api/chat":
-            body = json.loads(request.content)
-            self.chats.append(body)
-            answer = self.script(body)
-            if isinstance(answer, httpx.Response):
-                return answer
-            return httpx.Response(200, json=answer)
-        return httpx.Response(404)
+        super().__init__(("qwen3:0.6b", "qwen3:1.7b"), script=script,
+                         entry=lambda name: fakes.tag(name, digest=DIGEST, size=1, details={"parameter_size": "0.6B"}),
+                         show={"capabilities": ["completion", "tools", "thinking"]})
 
 
 @pytest.fixture
@@ -198,6 +181,25 @@ def test_tool_loop_saves_every_call_exactly_and_passes_the_check(agents):
     assert json.loads(raw) == third and hashlib.sha256(raw).hexdigest() == record["calls"][2]["request_sha256"]
     response = lab.client.get(f"/api/agents/runs/{record['id']}/calls/3/response").content
     assert json.loads(response)["message"]["content"].startswith("There are 84")
+
+
+def test_a_lone_surrogate_escape_in_a_reply_is_kept_in_the_bytes_and_read_as_a_replacement_character(agents):
+    # Half of a UTF-16 pair ("\ud800") is valid JSON but no character: Python reads it into a
+    # string that cannot be written as UTF-8, which used to fail the save and leave the run
+    # saved as running. The reply's bytes keep the escape; the lab's reading of it does not.
+    lab, fake = agents
+
+    def lone(content, calls=()):
+        text = json.dumps(reply(content, calls)).replace("XX", "\\ud800")
+        return httpx.Response(200, content=text.encode(), headers={"Content-Type": "application/json"})
+    answers = iter([lone("XX", [("lookup_note", {"key": "greenhouse-a"})]), lone("There are 84 plants XX.")])
+    fake.script = lambda body: next(answers)
+    active, [record] = start(lab)
+    assert active["error"] is None and record["state"] == "complete" and record["ended"] == "answer"
+    assert record["answer"] == "There are 84 plants �." and len(record["calls"]) == 2
+    assert fake.chats[1]["messages"][2]["content"] == "�"
+    response = lab.client.get(f"/api/agents/runs/{record['id']}/calls/1/response").content
+    assert b'"content": "\\ud800"' in response
 
 
 def test_reading_a_saved_run_never_calls_the_model_or_a_tool_again(agents, monkeypatch):

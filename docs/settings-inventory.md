@@ -1886,7 +1886,7 @@ Notes:
 ### Buttons that act
 | Button | Where | What it does in the code (file:line) | Says what it will do | Says if undoable | Connects out? / stated | Notes |
 |---|---|---|---|---|---|---|
-| Connect to local Ollama / Refresh local Ollama models | `features/knowledge/Context.tsx:84` | POST `/ollama/connect` → `knowledge/routes.py:171` → `ollama.py:260` `discover` → GET `/api/tags` (`ollama.py:91`) | P | – | Yes, to Ollama on loopback only (`ollama_transport.py:29` refuses non-loopback); stated Y (`Context.tsx:83`) | |
+| Connect to local Ollama / Refresh local Ollama models | `features/knowledge/Context.tsx:84` | POST `/ollama/connect` → `knowledge/routes.py:171` → `ollama.py:260` `discover` → GET `/api/tags` (`ollama.py:91`) | P | – | Yes, to Ollama on loopback only (`ollama_transport.py:77` refuses non-loopback); stated Y (`Context.tsx:83`) | |
 | Preview model input | `features/knowledge/Context.tsx:141` | POST `/prompt-preview` → `knowledge/routes.py:191` → `workflow.py` `prompt_preview`; Ollama `describe` (`ollama.py:282`) | Y | – | Ollama arm: loopback `/api/show` (`ollama.py:113`); stated N | `Context.tsx:140` "Previewing creates no reply" |
 | Compare answers / Generate model-only answer | `features/knowledge/Context.tsx:147` | POST `/compare` → `knowledge/routes.py:199` job → native `generate` `native.py:148` or Ollama chat; saves a comparison | Y | N | Ollama arm: loopback chat; stated Y (consent `Context.tsx:135`) | `Context.tsx:146` says it saves a private copy and weights stay fixed; deletion is not mentioned |
 
@@ -1995,7 +1995,7 @@ Not a control: 0 rows. The 3 ModelPicker wrapper uses are rows in their screens;
 ## Tally for slice g8-knowledge
 - Controls (settings rows, not view): 36 (the two attempt-ID fields count as 2; the 3 ModelPicker wrapper uses count as rows in their screens). **Fully explained: 0.** Partly: 36. None (a–e all N): 0. The nearest are the consent checkboxes (a = Y, b = P) and chunk size (a and e = Y). Temperature, top-k and seed have only e = Y, because their labels are the real-world terms.
 - Per screen (settings + view): stage 1 Prepare 4 + 2 view; stage 2 Find passages 6 + 7 view; stage 3 Build input 11; stage 4 Answer 0 + 1 view; Saved evidence 2 + 1 view; shared ModelPicker 3; `/knowledge/changed-note` 9; `/knowledge/practice` 1 + 2 view. None fully explained on any screen. View selectors in total: 13.
-- Buttons that act: 27. Stating what they do: Y 9, P 17, N 1 (Pin). Of the 14 with a lasting effect, undo is stated Y for 2 (private export, permanent delete), P for 1 (Publish) and N for 11. Connecting out: 8, all to Ollama on loopback (`server/modellab/knowledge/ollama_transport.py:29`). Stated: Y 4, P 3, N 1 (stage 3 Preview model input).
+- Buttons that act: 27. Stating what they do: Y 9, P 17, N 1 (Pin). Of the 14 with a lasting effect, undo is stated Y for 2 (private export, permanent delete), P for 1 (Publish) and N for 11. Connecting out: 8, all to Ollama on loopback (`server/modellab/knowledge/ollama_transport.py:77`). Stated: Y 4, P 3, N 1 (stage 3 Preview model input).
 - Excluded: 52; not a control: 0; unclassified: none.
 - Gaps worth priority:
   - Stage 3 generation settings (new token budget, context policy, configured context, temperature, top-k, seed) have no a, b, c or d text. Sampling sits in a closed details element as a separate copy of `GenerationSettings` with different limits.
@@ -2482,7 +2482,7 @@ Not a control: 2 rows — `features/microscope/architecture/OperationPanel.tsx:5
 | Buttons that act | 292 |
 | …saying fully what they will do | 179 (partly 102, no 10) |
 | …with a lasting effect that say whether it can be undone | 23 yes, 25 partly, 53 no (191 change nothing lasting) |
-| …that connect out of the machine | 16 (Hugging Face, web and Hub sources, an Outpost address, downloads, network-mode sign-in, the coding laboratory's build); stated 11, partly 3, not stated 2 (Retry build on `/datasets`, per-download Resume/Retry on `/downloads`). A further 8 knowledge-lab buttons reach Ollama on loopback only (`server/modellab/knowledge/ollama_transport.py:29` refuses other hosts), so they stay on the machine |
+| …that connect out of the machine | 16 (Hugging Face, web and Hub sources, an Outpost address, downloads, network-mode sign-in, the coding laboratory's build); stated 11, partly 3, not stated 2 (Retry build on `/datasets`, per-download Resume/Retry on `/downloads`). A further 8 knowledge-lab buttons reach Ollama on loopback only (`server/modellab/knowledge/ollama_transport.py:77` refuses other hosts), so they stay on the machine |
 | Buttons excluded by the rule above | 336 |
 | Records that are not controls (native element inside a counted wrapper, hidden input, hook) | 23 |
 | Records that could not be classified | 0 |

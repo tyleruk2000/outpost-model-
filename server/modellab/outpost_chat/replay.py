@@ -19,17 +19,16 @@ from uuid import uuid4
 import httpx
 
 from modellab.errors import LabError
-from modellab.knowledge.ollama import DEFAULT_URL, _local_tag, _remote_fields
-from modellab.knowledge.ollama_transport import endpoint
+from modellab.knowledge import ollama_transport as ollama
+from modellab.knowledge.ollama_transport import REPLAY, local_tag, not_running
 
 from . import store
 from .context import OUTPOST_REVISION, describe, split
 from .outpost_eval import Untranslatable, given_passages, judge, read_questions
 
 MAX_REQUEST_BYTES = 4 * 1024 * 1024
-MAX_RESPONSE_BYTES = 8 * 1024 * 1024
-CONNECT_SECONDS = 5
-READ_SECONDS = 120
+# The reply budget and the waits are the transport's (``ollama_transport.REPLAY``).
+MAX_RESPONSE_BYTES = REPLAY.max_reply_bytes
 VERDICT_GRADES = {"correct": "right", "correct-uncited": "right", "missed": "wrong", "not-retrieved": "wrong",
                   "wrong": "wrong", "refused": "declined", "made-up": "wrong", "failed": None}
 
@@ -38,11 +37,6 @@ def _error(error: Exception) -> dict:
     if isinstance(error, LabError):
         return {"code": error.code, "message": error.message, "hint": error.hint}
     return {"code": "outpost_chat_failed", "message": "The replay could not finish.", "hint": "Try again."}
-
-
-def not_running(address):
-    return LabError("ollama_connection", f"Ollama is not answering at {address}.",
-                    "Start Ollama on this Mac (for example, open the Ollama app), then try again.", 502)
 
 
 def _final_request(capture: dict, turn_id: str) -> dict | None:
@@ -122,7 +116,7 @@ class OutpostChat:
 
     @property
     def address(self):
-        return endpoint(os.environ.get("MODELLAB_OLLAMA_URL", DEFAULT_URL))
+        return ollama.configured_endpoint()
 
     @property
     def checkout(self) -> Path:
@@ -134,9 +128,7 @@ class OutpostChat:
         return Path(self.recorder.runtime.model_root)
 
     def _client(self):
-        return httpx.Client(base_url=self.address, transport=self.transport, trust_env=False, follow_redirects=False,
-                            timeout=httpx.Timeout(READ_SECONDS, connect=CONNECT_SECONDS),
-                            headers={"Accept-Encoding": "identity"})
+        return ollama.client(REPLAY, self.transport)
 
     def installed(self) -> dict:
         """Ask the local Ollama which models it has (only when the person asks)."""
@@ -148,14 +140,12 @@ class OutpostChat:
         except (httpx.HTTPError, ValueError):
             raise not_running(address) from None
         models = []
-        for item in tags.get("models") or []:
-            name = item.get("name")
-            # Cloud aliases look like local tags; leave them out, as the knowledge lab does.
-            if _local_tag(name) and not _remote_fields(item):
-                details = item.get("details") or {}
-                models.append({"name": name, "digest": item.get("digest"), "size": item.get("size"),
-                               "parameter_size": details.get("parameter_size"), "quantization": details.get("quantization_level"),
-                               "family": details.get("family")})
+        # Cloud aliases look like local tags; leave them out, as the knowledge lab does.
+        for item in ollama.installed_models(tags.get("models") or []):
+            details = item.get("details") or {}
+            models.append({"name": item["name"], "digest": item.get("digest"), "size": item.get("size"),
+                           "parameter_size": details.get("parameter_size"), "quantization": details.get("quantization_level"),
+                           "family": details.get("family")})
         return {"address": address, "version": version, "models": sorted(models, key=lambda m: m["name"])}
 
     def outpost_questions(self) -> dict:
@@ -270,15 +260,12 @@ class OutpostChat:
             return self._active and dict(self._active)
 
     def start(self, set_id: str, models: list[str], warm_up: bool = False) -> dict:
-        # The same operator attestation the knowledge-base lab needs before Ollama generates:
-        # an Ollama with cloud features on could send a request off the machine.
-        if os.environ.get("MODELLAB_OLLAMA_LOCAL_ONLY") != "1":
-            raise LabError("ollama_local_only", "Ollama generation requires local-only configuration.",
-                           "Disable cloud features in your daemon and set MODELLAB_OLLAMA_LOCAL_ONLY=1 before starting the lab.", 403)
+        # The same operator attestation the knowledge-base lab needs before Ollama generates.
+        ollama.local_only_required()
         case_set = store.load_set(self.data_dir, set_id)
         if not 1 <= len(models) <= 4 or len(set(models)) != len(models):
             raise LabError("outpost_chat_models", "Choose between one and four different installed models.", status=422)
-        if any(not _local_tag(m) for m in models):
+        if any(not local_tag(m) for m in models):
             raise LabError("outpost_chat_models", "Choose local Ollama models by their full tag.", status=422)
         found = {m["name"]: m for m in self.installed()["models"]}
         missing = [m for m in models if m not in found]
@@ -364,7 +351,9 @@ class OutpostChat:
         saved = json.loads(base64.b64decode(case["request_base64"]))
         body = {key: value for key, value in saved.items() if key not in ("messages", "tools", "format")}
         body.update(model=model, messages=[], stream=False)
-        raw = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        text = json.dumps(body, ensure_ascii=False, separators=(",", ":"))
+        # A lone surrogate escape is written back as recorded, as `replay_body` does (lab-5rj.7).
+        raw = _LONE_SURROGATE.sub(lambda match: f"\\u{ord(match[0]):04x}", text).encode("utf-8")
         store.save_evidence(self.data_dir, record["id"], f"warmup-{n}.request", raw)
         result = {"http_status": None, "total_ms": None, "load_duration_ms": None, "error": None}
         sent = perf_counter()
@@ -417,15 +406,13 @@ class OutpostChat:
         def clock():
             return round((perf_counter() - sent) * 1000, 1)
 
-        def lines(response):
-            # Lines as they arrive, so the first text is timed when it reaches the lab.
+        def lines(chunks):
+            # Lines as they arrive, so the first text is timed when it reaches the lab. The
+            # transport keeps every byte in ``raw`` and refuses a reply over the budget.
             pending = b""
-            for chunk in response.iter_bytes():
+            for chunk in chunks:
                 if result["first_byte_ms"] is None:
                     result["first_byte_ms"] = clock()
-                raw.extend(chunk)
-                if len(raw) > MAX_RESPONSE_BYTES:
-                    raise LabError("outpost_chat_large", "Ollama's reply is larger than the lab keeps.", status=502)
                 if self._stop.is_set():
                     result["state"] = "stopped"
                     return
@@ -437,10 +424,9 @@ class OutpostChat:
                 yield pending.decode("utf-8")
 
         try:
-            with self._client() as client, client.stream("POST", "/api/chat", content=body,
-                                                         headers={"Content-Type": "application/json"}) as response:
-                result["http_status"] = response.status_code
-                result["reply"] = read_stream(lines(response), clock)
+            with self._client() as client, ollama.stream_chat(client, body, REPLAY, raw) as (status, chunks):
+                result["http_status"] = status
+                result["reply"] = read_stream(lines(chunks), clock)
         except httpx.HTTPError:
             result.update(state="failed", error=_error(not_running(self.address)))
         except LabError as error:
