@@ -31,14 +31,27 @@ PROMPT_TOKENS = 32
 # The shared windows of the size comparison: 20 batches of 8 at the shortest context of
 # the chosen runs, from the first run's held-back split (the design's decision 12).
 SHARED_BATCH_SIZE = 8
-# The 32-bit loss here and the run's own record are the same sums on the same windows.
-# On the CPU they agree to rounding: the Model tree's test holds its fine-tune to 1e-6.
-CPU_TOLERANCE = 1e-6
-# A run that evaluated on another device (or did not record which) summed in another
-# order with other kernels. On the owner's Mac (26 December 2026) the same Medium
-# weights' held-back loss on MPS differed from the CPU's by 1.2e-8; one measurement on
-# one model, so the tolerance keeps a wide margin. CUDA was not measured.
-DEVICE_TOLERANCE = 1e-4
+# How close the 32-bit loss must be to the run's own record. Measured on the owner's Mac
+# (26 December 2026, PyTorch 2.15.0) on 20 models: Tiny, Small, Medium, a narrow model
+# with a long context and a wide one with a short context, at two seeds each, with
+# vocabularies of 58 and 4,096 tokens:
+# - On the CPU, at 1, 4 and 8 threads, `estimate_loss` and this bench's child gave the
+#   same number exactly whenever a batch's scores were computed whole. So a run that
+#   evaluated on the CPU must match exactly (`CPU_TOLERANCE` 0): any difference is a fault.
+# - When the child computes a batch's scores in chunks (`worker.CHUNK_SCORE_BYTES`, met
+#   with a large vocabulary) its losses are added in another order: the largest
+#   difference measured was 4.3e-8 of the loss. A run that evaluated on MPS differed from
+#   the CPU by at most 4.4e-8 of the loss (3.8e-7 at a loss of 8.7). Both are under one
+#   float32 rounding step of the loss (1.2e-7 of it), so the bound is four such steps,
+#   about ten times the largest measured: `RELATIVE_TOLERANCE` times the loss (1.4e-6 at
+#   a loss of 3). It finds a fault that moves the mean loss by more, such as one wrong
+#   window among 640 whose own loss moved by more than about 0.001; a smaller fault, or
+#   one that leaves the loss as it was, is not found by this check.
+# - CUDA was not measured, and not every run records its device: those keep the wide
+#   bound phase 1 set (`UNMEASURED_TOLERANCE`), and the check says it was not measured.
+CPU_TOLERANCE = 0.0
+RELATIVE_TOLERANCE = 4 * 2.0**-23
+UNMEASURED_TOLERANCE = 1e-4
 GONE_CODES = ("dataset_not_found", "tokeniser_not_found", "tokeniser_not_ready")
 GONE = "Not available: the held-back text this run trained against is no longer in the lab."
 
@@ -117,7 +130,22 @@ def evaluated_on(run: RunInfo) -> str | None:
     return device if device in ("cpu", "mps", "cuda") else None
 
 
-def recorded_check(store: RunStore, run: RunInfo, step: int, measured: float) -> dict:
+def tolerance_for(device: str | None, chunked: bool, recorded: float) -> tuple[float, str]:
+    """The bound for the 32-bit loss against the run's record, and in words what it rests on."""
+    if device == "cpu" and not chunked:
+        return CPU_TOLERANCE, "exact: the same device adds the same numbers in the same order"
+    if device == "cpu":
+        return (RELATIVE_TOLERANCE * abs(recorded),
+                "measured: four float32 rounding steps of the loss, about ten times the largest difference "
+                "measured when a batch is computed in chunks")
+    if device == "mps":
+        return (RELATIVE_TOLERANCE * abs(recorded),
+                "measured: four float32 rounding steps of the loss, about ten times the largest difference "
+                "measured between MPS and the CPU")
+    return UNMEASURED_TOLERANCE, "not measured: no difference was measured for this device"
+
+
+def recorded_check(store: RunStore, run: RunInfo, step: int, measured: float, *, chunked: bool = False) -> dict:
     """The 32-bit loss against the run's own validation loss at `step`, where the run recorded one."""
     rows = [row for row in store.read_metrics(run.id) if row.get("type") == "run.eval" and row.get("step") == step]
     recorded = rows[-1].get("val_loss") if rows else None
@@ -126,7 +154,7 @@ def recorded_check(store: RunStore, run: RunInfo, step: int, measured: float) ->
         return {"recorded_validation_loss": None, "evaluated_on": device,
                 "reason": f"The run recorded no evaluation at step {step}; it evaluates every "
                           f"{run.config.get('eval_interval')} steps and at its last."}
-    tolerance = CPU_TOLERANCE if device == "cpu" else DEVICE_TOLERANCE
+    tolerance, basis = tolerance_for(device, chunked, recorded)
     difference = abs(measured - recorded)
     return {"recorded_validation_loss": recorded, "evaluated_on": device, "difference": difference,
-            "tolerance": tolerance, "within": difference <= tolerance}
+            "tolerance": tolerance, "tolerance_basis": basis, "within": difference <= tolerance}

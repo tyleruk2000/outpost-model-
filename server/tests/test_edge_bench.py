@@ -22,7 +22,7 @@ from modellab.model.sampling import generate
 from modellab.ngram.core import FitCancelled
 from modellab.ngram.service import Job
 from modellab.training.runs import RunStore
-from prerequisites import needs_quantised_engine
+from prerequisites import needs_mps, needs_quantised_engine
 from test_native_fine_tuning import inventory
 
 
@@ -49,7 +49,9 @@ def made(trained_run, second_run, trained_lab):
     """One bench of the two runs, through the service, and the run files before it."""
     data_dir = trained_lab.data_dir
     before = {run["id"]: run_files(data_dir, run["id"]) for run in (trained_run, second_run)}
-    service = EdgeBenchService(data_dir)
+    observed = []
+    service = EdgeBenchService(data_dir, observe=lambda: observed.append(1) or {"training": len(observed) == 3,
+                                                                              "knowledge": False})
     job_id = service.start({"run_ids": [trained_run["id"], second_run["id"]]})
     service.wait(600)
     status = service.status(job_id)
@@ -86,9 +88,11 @@ def test_the_32_bit_loss_is_the_runs_own_validation_loss_on_the_cpu(made, traine
     saved, _ = made
     measured = saved["quality"][trained_run["id"]]
     check = measured["recorded_check"]
-    assert check["evaluated_on"] == "cpu" and check["tolerance"] == quality.CPU_TOLERANCE == 1e-6
-    assert check["within"], check
-    assert abs(measured["variants"]["f32"]["held_back_loss"] - trained_run["last_val_loss"]) < 1e-6
+    # The same device adds the same numbers in the same order: the match is exact.
+    assert check["evaluated_on"] == "cpu" and check["tolerance"] == quality.CPU_TOLERANCE == 0.0
+    assert check["within"] and check["difference"] == 0.0 and check["tolerance_basis"].startswith("exact"), check
+    assert measured["variants"]["f32"]["held_back_loss"] == trained_run["last_val_loss"]
+    assert measured["variants"]["f32"]["chunked"] is False
     assert measured["windows"] == {"batches": 20, "batch_size": trained_run["config"]["batch_size"],
                                    "context": trained_run["config"]["block_size"],
                                    "seed": trained_run["config"]["seed"] + 1}
@@ -141,7 +145,8 @@ def test_the_bench_changes_nothing_it_read_and_lists_itself(made, trained_lab):
     listed = store.list_benches(trained_lab.data_dir)
     assert saved["id"] in [entry["id"] for entry in listed]
     entry = next(entry for entry in listed if entry["id"] == saved["id"])
-    assert entry["disk_bytes"] == store.folder_bytes(store.root(trained_lab.data_dir) / saved["id"])
+    folder = store.root(trained_lab.data_dir) / saved["id"]
+    assert entry["disk_bytes"] == sum(path.stat().st_size for path in folder.iterdir())
     json.dumps(saved, allow_nan=False)
     assert saved["conditions"]["torch"] == torch.__version__ and saved["settings"]["threads"] == 1
 
@@ -206,7 +211,7 @@ def test_a_run_whose_dataset_is_gone_still_gets_its_files_and_says_why(trained_f
 
 
 def test_private_runs_and_bad_requests_are_refused_before_anything_is_made(trained_run, trained_lab, monkeypatch):
-    monkeypatch.setattr(bench, "_private", lambda run: True)
+    monkeypatch.setattr(bench, "is_private", lambda run: True)
     with pytest.raises(LabError) as refused:
         bench.make_bench(trained_lab.data_dir, {"run_ids": [trained_run["id"]]}, new_job())
     assert refused.value.code == "private_training_data" and refused.value.status == 403
@@ -331,3 +336,176 @@ def test_a_child_whose_parent_is_killed_ends_at_once():
     finally:
         parent.kill()
         parent.wait()
+
+
+# ---------------------------------------------------------------- phase 2: the cold-start ladder
+
+RUNGS = ("bytes_received_ms", "model_built_ms", "first_token_ms", "rebuilt_ms", "first_token_again_ms")
+
+
+def test_every_variant_has_its_ladder_with_every_repetition_in_order_and_the_load_recorded(made):
+    # Timings are never compared with fixed bounds (machines differ): only their
+    # structure, their order and that the conditions were recorded.
+    saved, _ = made
+    assert saved["settings"]["device"] == "cpu" and saved["settings"]["quality_device"] == "cpu"
+    assert saved["settings"]["repetitions"] == bench.REPETITIONS == 3
+    assert saved["settings"]["warm_replies"] == bench.WARM_REPLIES == 5
+    for row in saved["variants"]:
+        if not row["available"]:
+            assert "timing" not in row
+            continue
+        timing = row["timing"]
+        assert timing["device"] == "cpu" and timing["work_limit_seconds"] > bench.TIMING_BASE_SECONDS, row["id"]
+        assert [rep["repetition"] for rep in timing["repetitions"]] == list(range(1, bench.REPETITIONS + 1))
+        for rep in timing["repetitions"]:
+            assert rep["file_read_ms"] >= 0 and rep["new_process_ms"] > 0
+            assert all(rep[rung] >= 0 for rung in RUNGS + ("rebuild_and_first_token_ms",))
+            marks = rep["marks"]
+            ends = [marks["ready"], *(marks[rung] for rung in RUNGS), marks["warm_replies_ms"]]
+            assert ends == sorted(ends) and len(set(ends)) == len(ends), (row["id"], marks)
+            # The loaded process is a sum of two measurements, and says so.
+            loaded = rep["loaded_process_ms"]
+            assert loaded["value"] == rep["file_read_ms"] + rep["rebuild_and_first_token_ms"]
+            assert loaded["sum_of"] == ["file_read_ms", "rebuild_and_first_token_ms"]
+            assert loaded["label"] == bench.LOADED
+            assert rep["rebuild_and_first_token_ms"] >= rep["rebuilt_ms"] + rep["first_token_again_ms"] - 1e-6
+            assert set(rep["cpu_ms"]) == set(RUNGS) | {"rebuild_and_first_token_ms"}
+            assert len(rep["warm"]) == bench.WARM_REPLIES
+            for reply in rep["warm"]:
+                assert reply["tokens"] == bench.MAX_NEW_TOKENS and reply["first_token_ms"] > 0
+                assert reply["later_tokens_per_second"] == pytest.approx(
+                    (reply["tokens"] - 1) / (reply["later_tokens_ms"] / 1000))
+            for load in (rep["load_before"], rep["load_after"]):
+                assert isinstance(load, list) and len(load) == 3 and all(value >= 0 for value in load)
+            assert rep["threads"] == 1
+
+
+def test_memory_is_read_in_the_right_unit_for_this_platform(made):
+    saved, _ = made
+    for row in saved["variants"]:
+        for rep in row.get("timing", {}).get("repetitions", []):
+            memory = rep["memory"]
+            peak = memory["max_rss"]
+            if sys.platform == "darwin":
+                assert peak["unit"] == "bytes" and peak["bytes"] == peak["ru_maxrss"]
+            else:
+                assert peak["unit"] == "KiB" and peak["bytes"] == 1024 * peak["ru_maxrss"]
+            # The peak is at least what was resident after the build (both in bytes).
+            assert peak["bytes"] >= memory["rss_after_build_bytes"] > 0
+            assert memory["model_added_bytes"] == memory["rss_after_build_bytes"] - memory["rss_after_imports_bytes"]
+            assert memory["mps"] is None
+
+
+def test_the_bench_records_the_conditions_and_what_else_was_working(made):
+    saved, _ = made
+    conditions = saved["conditions"]
+    assert conditions["overlap"] == {"training": True, "knowledge": False}  # seen at the third stage only
+    assert conditions["cpu_count"] == os.cpu_count() and conditions["python"] and conditions["machine"]
+    assert isinstance(conditions["load_before"], list) and isinstance(conditions["load_after"], list)
+
+
+def test_every_file_is_within_the_plan_shown_before_start(made, trained_lab):
+    saved, _ = made
+    planned = 0
+    for run in saved["runs"]:
+        for row in run["variants"]:
+            if "file_bytes" in row:
+                assert row["file_bytes"] <= row["at_most_bytes"], (run["run_id"], row["id"])
+                planned += row["at_most_bytes"]
+    assert saved["planned_bytes"] == planned
+    shown = bench.plan(trained_lab.data_dir, [run["run_id"] for run in saved["runs"]])
+    assert shown["at_most_bytes"] == planned and shown["fits"] and shown["reason"] is None
+
+
+def test_a_timing_child_is_one_new_process_and_refuses_what_it_cannot_run(monkeypatch):
+    from modellab.model.gpt import GPT, GPTConfig
+
+    config = GPTConfig(vocab_size=11, n_layer=1, n_head=1, n_embd=8, block_size=16, dropout=0.0)
+    torch.manual_seed(0)
+    model = GPT(config).eval()
+    files = {"f32": variants.make_file(model, "f32", {})[0]}
+
+    class Held:
+        def read(self, name):
+            return files[name]
+
+    starts = []
+    spawn = host.subprocess.Popen
+
+    def counted(*args, **kwargs):
+        starts.append(args[0])
+        return spawn(*args, **kwargs)
+
+    monkeypatch.setattr(host.subprocess, "Popen", counted)
+    request = {"mode": "timing", "variant": "f32", "engine": None,
+               "config": {field: getattr(config, field) for field in bench.CONFIG_FIELDS}, "prompt": [1, 2, 3],
+               "max_new_tokens": 4, "threads": 1, "device": "cpu", "warm_replies": 2}
+    measured = host.run_timing(request, Held(), "f32", check_stop=lambda: None, timeout=120)
+    assert len(starts) == 1 and measured["child"]["mode"] == "timing" and len(measured["child"]["warm"]) == 2
+    for refused, code in (({**request, "variant": "int8-dynamic", "device": "mps"}, "edge_no_device"),
+                          ({**request, "device": "cuda"}, "edge_request"),
+                          ({**request, "warm_replies": 0}, "edge_request"),
+                          ({**request, "max_new_tokens": 1}, "edge_request")):
+        with pytest.raises(LabError) as error:
+            host.run_child(refused, b"", files["f32"], b"", check_stop=lambda: None, timeout=120)
+        assert error.value.code == code, refused
+    # A timing request carries no reference file and no windows.
+    with pytest.raises(LabError) as error:
+        host.run_child(request, files["f32"], files["f32"], b"", check_stop=lambda: None, timeout=120)
+    assert error.value.code == "edge_request"
+
+
+@needs_mps
+def test_on_mps_the_ladder_records_pytorchs_memory_and_leaves_8_bit_compute_out(trained_run, trained_lab, monkeypatch):
+    monkeypatch.setattr(bench, "REPETITIONS", 1)
+    monkeypatch.setattr(bench, "WARM_REPLIES", 1)
+    saved = bench.make_bench(trained_lab.data_dir, {"run_ids": [trained_run["id"]], "device": "mps"}, new_job())
+    assert saved["settings"]["device"] == "mps"
+    for row in saved["variants"]:
+        if not row["available"]:
+            continue
+        if row["id"] == "int8-dynamic":
+            assert row["timing"] == {"device": "mps", "unavailable": bench.NOT_ON_MPS}
+            continue
+        (rep,) = row["timing"]["repetitions"]
+        mps = rep["memory"]["mps"]
+        assert mps["current_allocated_bytes"] > 0 and mps["driver_allocated_bytes"] > 0, row["id"]
+
+
+def test_without_mps_a_bench_on_mps_is_refused_before_anything_runs(monkeypatch):
+    monkeypatch.setattr(bench, "devices", lambda: ["cpu"])
+    with pytest.raises(LabError) as refused:
+        bench.check_body({"run_ids": ["a"], "device": "mps"})
+    assert refused.value.code == "edge_device_unavailable"
+    with pytest.raises(LabError) as bad:
+        bench.check_body({"run_ids": ["a"], "device": "cuda"})
+    assert bad.value.code == "edge_bad_request"
+
+
+def test_the_tolerance_is_exact_on_the_same_device_and_measured_elsewhere():
+    exact, basis = quality.tolerance_for("cpu", False, 3.0)
+    assert exact == 0.0 and basis.startswith("exact")
+    chunked, basis = quality.tolerance_for("cpu", True, 3.0)
+    assert chunked == pytest.approx(4 * 2.0**-23 * 3.0) and basis.startswith("measured")
+    mps, basis = quality.tolerance_for("mps", False, 3.0)
+    # About 1.4e-6 at a loss of 3: a fault of 1e-5 (one wrong window in 640) is found.
+    assert 1e-6 < mps < 1e-5 and basis.startswith("measured")
+    for unmeasured in ("cuda", None):
+        assert quality.tolerance_for(unmeasured, False, 3.0) == (
+            quality.UNMEASURED_TOLERANCE, "not measured: no difference was measured for this device")
+
+
+def test_the_work_limits_grow_with_the_cost_of_attention_not_only_parameters():
+    from modellab.model.gpt import GPTConfig
+
+    def limit(heads, width, context, variant="bf16"):
+        config = GPTConfig(vocab_size=58, n_layer=4, n_head=heads, n_embd=width, block_size=context, dropout=0.0)
+        return bench.quality_limit(variant, config, 12 * 4 * width * width, 20 * 8 * context, context)
+
+    # The same parameters and positions: more heads, and a longer context, cost more.
+    assert limit(8, 32, 1024) > limit(4, 32, 1024) > limit(1, 32, 1024)
+    base = bench.QUALITY_BASE_SECONDS
+    assert (limit(4, 32, 1024) - base) / 1024 > (limit(4, 32, 64) - base) / 64
+    assert set(bench.QUALITY_RATE) == {variant.id for variant in variants.VARIANTS}
+    config = GPTConfig(vocab_size=58, n_layer=2, n_head=2, n_embd=64, block_size=64, dropout=0.0)
+    assert bench.timing_limit("f32", config, 107_904, 32, "mps") > bench.timing_limit("f32", config, 107_904, 32, "cpu")
