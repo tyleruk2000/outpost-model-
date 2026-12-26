@@ -28,8 +28,9 @@ export function ActorElsewhere({ sources = SOURCES }: { sources?: readonly Sourc
   const waiting = sources.filter(s => !s.verified);
   return <div className="ag-stack">
     <p>These ideas have names in systems built for real work: Cloudflare’s Agents SDK and Durable Objects, Microsoft Orleans, and Temporal’s
-      {" "}<GlossaryTerm term="Durable execution">durable execution</GlossaryTerm>. Each row says what this lab’s code does for one idea; the
-      systems’ own words are added beside it once they have been checked.</p>
+      {" "}<GlossaryTerm term="Durable execution">durable execution</GlossaryTerm>. Each row says what this lab’s code does for one idea{checked.length
+        ? ", and beside it what those systems’ own pages say, quoted word for word from each page on the date given. A row with no quotation is one the pages read do not speak to; it is not a claim that the system lacks it."
+        : "; the systems’ own words are added beside it once they have been checked."}</p>
     <TableScroll label="The same shape elsewhere">
       <table className="data-table teaching-table ag-table">
         <caption>One row per idea: what this lab’s code does{checked.length ? ", and what each provider’s page says" : ""}</caption>

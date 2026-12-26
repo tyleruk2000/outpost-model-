@@ -34,6 +34,7 @@ commonly have.
 | 24 | [Browser agents](browser-agents.md) | A goal, the page as text, one action at a time, the host's checks, an approval point and an outcome checked on the site, in a simulated browser over an authored shop. | Agents lab → Browser agent | `agents/browser.py`, `agents/browser_runs.py` |
 | 25 | [Learn or look up](learn-or-look-up.md) | The same questions answered by a model trained on notes and by retrieval; what happens when a note changes. | Knowledge-base lab → Learn or look up | `learn_lookup/runs.py`, `learn_lookup/arms.py` |
 | 26 | [A fleet of machines](a-fleet-of-machines.md) | Send a run to another computer running the lab, follow it, compare it with the same run here; what the signed messages protect. | Machines; a run's page → Run these settings on another machine | `fleet/protocol.py`, `fleet/send.py`, `fleet/compare.py` |
+| 27 | [Agents that sleep](agents-that-sleep.md) | One agent as a folder of files with no process between messages, woken by a message or its own timer, carrying on after a real process kill without repeating a call or a change; measured on the Mac. | Agents lab → An agent that sleeps | `agents/actor_turn.py`, `agents/actor_host.py` |
 
 Paths are under `server/modellab/`. The app itself carries shorter versions of the same
 explanations, in each screen's "What you are looking at" panel, with the code beside

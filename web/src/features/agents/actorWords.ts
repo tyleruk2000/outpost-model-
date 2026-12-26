@@ -16,11 +16,11 @@ export const TRIGGER_WORDS: Record<Wake["trigger"], string> = {
 const signal = (wake: Wake) => wake.signal != null ? `signal ${wake.signal}${wake.signal_name ? ` (${wake.signal_name})` : ""}` : "a signal";
 
 /** How one wake ended, in the words the lab may claim: the signal that ended it and which point was chosen, never that it died there. */
-export function endedWords(wake: Wake): string {
+export function endedWords(wake: Wake, { recorded = false }: { recorded?: boolean } = {}): string {
   switch (wake.outcome) {
     case null: case undefined: return "Awake now";
     case "slept": return "Went back to sleep: its process finished the mailbox and exited by itself";
-    case "crashed": return `Ended by ${signal(wake)}${wake.crash_at ? `. You chose the crash point “${CRASH_WORDS[wake.crash_at]}”`
+    case "crashed": return `Ended by ${signal(wake)}${wake.crash_at ? `. ${recorded ? "The crash point chosen was" : "You chose the crash point"} “${CRASH_WORDS[wake.crash_at]}”`
       : ". No crash point was chosen: something outside the lab ended it"}`;
     case "stopped": return `Stopped: ended by ${signal(wake)} after a stop from the lab (Stop the process now, or the agents lab’s Stop)`;
     case "locked": return "Refused: another process held this agent’s lock, so this process touched nothing";

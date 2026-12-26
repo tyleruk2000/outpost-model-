@@ -44,6 +44,7 @@ CONCEPTS = [
     "context-and-comparison",
     "agents",
     "agentic-workflows",
+    "agents-that-sleep",
     "designing-an-agentic-workload",
     "what-runs-this-in-real-work",
     "classic-models",

@@ -308,8 +308,10 @@ tried again on resume and made once by its key.
 From Temporal's documentation: timers that survive a restart ("Timers in Temporal are
 persisted"), retries with back-off ("The default Retry Policy uses exponential backoff"),
 versioning for changing workflow code while runs are under way, and workers on many
-machines. None of these is in the lab. Which engines do this is in
-[what runs this in real work](what-runs-this-in-real-work.md#3-durable-execution).
+machines. None of these is in the lab's durable steps workflow. Which engines do this is in
+[what runs this in real work](what-runs-this-in-real-work.md#3-durable-execution). Timers
+kept on disk across a restart, and a real process killed and carried on from a journal, are
+in [agents that sleep](agents-that-sleep.md).
 
 ## What is measured
 

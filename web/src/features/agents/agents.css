@@ -229,6 +229,7 @@
 .ag-actor-life__awake, .ag-actor-swatch--awake { fill: var(--series-1); background: var(--series-1); }
 .ag-actor-life__unknown, .ag-actor-swatch--unknown { fill: var(--status-idle); background: var(--status-idle); }
 .ag-actor-swatch--asleep { border: var(--line-width) solid var(--line-2); }
+.ag-actor-gbs { margin: 0; max-inline-size: var(--measure); }
 .ag-actor-cycle { display: block; inline-size: 100%; max-inline-size: 44rem; block-size: auto; }
 .ag-actor-cycle__box { fill: var(--surface-raised); stroke: var(--line-2); stroke-width: 1.5; }
 .ag-actor-cycle__box--files { fill: var(--diagram-input-wash); stroke: var(--diagram-input); }
