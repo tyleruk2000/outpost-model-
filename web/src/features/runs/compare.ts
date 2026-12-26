@@ -95,11 +95,6 @@ export function nearestEval(evals: RunLossEval[], step: number): RunLossEval | u
   return best;
 }
 
-/** How a run is named on a comparison: its short id, with its part in an experiment. */
-export function runLabel(run: RunInfo): string {
-  return run.experiment ? `${shortId(run.id)} (${run.experiment.role})` : shortId(run.id);
-}
-
 // ---------------------------------------------------------------- what the runs trained on
 
 export interface TrainedOnRow {

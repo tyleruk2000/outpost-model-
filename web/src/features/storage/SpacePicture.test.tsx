@@ -23,11 +23,18 @@ describe("where the space goes", () => {
     expect(shares.total).toBe(10_000_000);
     expect(shares.unmeasured).toBe(1);
     expect(shares.parts.map((part) => [part.label, part.bytes, part.archived])).toEqual([
-      ["Run on Hen story · aaaaaa", 6_000_000, 2_000_000],
-      ["Embedding run · bbbbbb", 3_000_000, 0],
+      ["Hen story · aaaaaa", 6_000_000, 2_000_000],
+      ["Run bbbbbb", 3_000_000, 0],
       ["Datasets (2)", 1_000_000, 0],
       ["Tokenisers (1)", 0, 0],
     ]);
+  });
+
+  it("labels a run as Compare runs and the pickers do, from the dataset and tokeniser lists", () => {
+    const listed = [{ id: "aaaaaaaaaaaa", status: "finished", kind: "gpt", config: { dataset_id: "d1", tokeniser_id: "t1" } }];
+    const names = { dataset: (id: unknown) => (id === "d1" ? "Hen story" : null), tokeniser: (id: unknown) => (id === "t1" ? { type: "bpe" } as never : undefined) };
+    expect(spaceShares([...items], listed as never, [], names).parts.slice(0, 2).map((part) => part.label))
+      .toEqual(["Hen story · byte-pair tokeniser · aaaaaa", "Run bbbbbb"]);
   });
 
   it("draws the shares as one bar with a written list beside it", async () => {
@@ -35,10 +42,10 @@ describe("where the space goes", () => {
       "/api/runs": { body: runs } });
     renderWithApp(<StorageScreen />);
     const figure = await screen.findByRole("figure", { name: /Where the space goes/ });
-    const picture = await within(figure).findByRole("img", { name: /Run on Hen story · aaaaaa 6\.0 MB, 60%/ });
+    const picture = await within(figure).findByRole("img", { name: /Hen story · aaaaaa 6\.0 MB, 60%/ });
     expect(picture.querySelectorAll("rect[data-part]")).toHaveLength(4);
     const list = within(figure).getByRole("list");
-    expect(list).toHaveTextContent("Run on Hen story · aaaaaa6.0 MB · 60% · 2.0 MB of it in the archive");
+    expect(list).toHaveTextContent("Hen story · aaaaaa6.0 MB · 60% · 2.0 MB of it in the archive");
     expect(list).toHaveTextContent("Datasets (2)1.0 MB · 10%");
     expect(figure).toHaveTextContent("Runs hold 90% of the 10 MB the lab has recorded.");
     expect(figure).toHaveTextContent("1 item could not be measured and is left out.");

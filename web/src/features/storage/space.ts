@@ -1,5 +1,5 @@
 import type { RunInfo, StorageItem, StorageRest } from "../../api/types";
-import { shortId, trainedOnName } from "../../api/runQueries";
+import { noNames, type RecordNames, runLabel } from "../../components/recordNames";
 
 export type SpaceKind = StorageItem["type"] | StorageRest["type"];
 
@@ -19,25 +19,26 @@ const groups: Record<Exclude<SpaceKind, "run" | "knowledge" | "outpost_chat" | "
   dataset: "Datasets", tokeniser: "Tokenisers", upload: "Uploads",
 };
 
-function runLabel(item: StorageItem, run: RunInfo | undefined): string {
-  const trainedOn = run?.config ? trainedOnName(run.config) : null;
-  const name = trainedOn ? `Run on ${trainedOn}` : item.name.charAt(0).toUpperCase() + item.name.slice(1).replaceAll("_", " ");
-  return `${name} · ${shortId(item.id)}`;
+/** A stored run's label, from its record in the runs list; by its id alone while that list does not hold it, or its record carries no settings. */
+function storedRunLabel(item: StorageItem, runs: RunInfo[] | undefined, names: RecordNames): string {
+  const run = runs?.find((one) => one.id === item.id);
+  return runLabel({ id: item.id, config: run?.config ?? {}, experiment: run?.experiment ?? null }, names);
 }
 
 /**
  * The recorded sizes from `/api/storage`, as shares of their sum: each run on its own,
  * the other kinds added together, and each other entry of the data folder (`rest`), largest
- * first. An item without a size is counted apart.
+ * first. An item without a size is counted apart. A run is labelled as everywhere else
+ * (`recordNames.runLabel`); one the runs list does not (yet) hold, by its id alone.
  */
-export function spaceShares(items: StorageItem[], runs: RunInfo[] | undefined, rest: StorageRest[] = []) {
+export function spaceShares(items: StorageItem[], runs: RunInfo[] | undefined, rest: StorageRest[] = [], names: RecordNames = noNames) {
   const parts: SpacePart[] = [];
   const grouped = new Map<string, { kind: SpaceKind; bytes: number; count: number }>();
   let unmeasured = 0;
   for (const item of items) {
     if (item.bytes === null) { unmeasured += 1; continue; }
     if (item.type === "run") {
-      parts.push({ key: "run:" + item.id, kind: "run", label: runLabel(item, runs?.find((run) => run.id === item.id)),
+      parts.push({ key: "run:" + item.id, kind: "run", label: storedRunLabel(item, runs, names),
         bytes: item.bytes, archived: Math.min(item.archived_bytes ?? 0, item.bytes) });
     } else if (item.type === "knowledge" || item.type === "outpost_chat" || item.type === "agents") {
       parts.push({ key: item.type, kind: item.type, label: item.name, bytes: item.bytes, archived: 0 });

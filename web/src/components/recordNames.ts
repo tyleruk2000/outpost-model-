@@ -79,11 +79,13 @@ export function runName(run: Pick<RunInfo, "config">, names: RecordNames): strin
 }
 
 /**
- * A run as a person reads it wherever it is named on its own, as its picker names it:
- * "Review hen story · byte-pair tokeniser · 3e7327", or "Run 3e7327" when it has no name.
+ * A run as a person reads it wherever it is named on its own (Compare runs, the storage
+ * space picture), as its picker names it: "Review hen story · byte-pair tokeniser · 3e7327",
+ * or "Run 3e7327" when it has no name. A run of a guided experiment adds its part in it
+ * ("· variant ·"), since the two runs of one experiment usually share a name.
  */
-export function runLabel(run: Pick<RunInfo, "id" | "config">, names: RecordNames): string {
-  return runOptionLabel(run, names);
+export function runLabel(run: Pick<RunInfo, "id" | "config" | "experiment">, names: RecordNames): string {
+  return runOptionLabel(run, names, run.experiment ? [run.experiment.role] : []);
 }
 
 /** A run picker's option: its name, then `details`, then the short id ("Run 3e7327" first when it has no name). */

@@ -60,6 +60,22 @@ it("names a run on its own as its picker does", () => {
   expect(runLabel(run("123456789abc", {}), noNames)).toBe("Run 123456");
 });
 
+// Golden labels for every case Compare runs and the storage space picture name a run in
+// (lab-9kg): both call this one function, so the same run reads the same on both.
+it.each([
+  ["named by its record", run("3e7327cbc2c4", { trained_on: { dataset_name: "Recorded name" } }), "Recorded name · 3e7327"],
+  ["named from the lists", run("3e7327cbc2c4", { dataset_id: "d1", tokeniser_id: "t1" }), "Review hen story · byte-pair tokeniser · 3e7327"],
+  ["unnamed", run("123456789abc", {}), "Run 123456"],
+  ["naming a dataset the lab no longer lists", run("123456789abc", { dataset_id: "gone", tokeniser_id: "gone" }), "Run 123456"],
+  ["archived", { ...run("3e7327cbc2c4", { dataset_id: "d1" }), archived: true, archive_bytes: 2_000_000 }, "Review hen story · 3e7327"],
+  ["missing from the runs list (storage knows only its id)", { id: "abcdef012345", config: {} }, "Run abcdef"],
+  ["on a named location", run("3e7327cbc2c4", { dataset_id: "d1", checkpoint_location_name: "Office NAS", token_location_name: "Second token folder" }), "Review hen story · 3e7327"],
+  ["in an experiment, named", { ...run("3e7327cbc2c4", { dataset_id: "d1", tokeniser_id: "t1" }), experiment: { id: "e", name: "No MLP", role: "variant" } }, "Review hen story · byte-pair tokeniser · variant · 3e7327"],
+  ["in an experiment, unnamed", { ...run("123456789abc", {}), experiment: { id: "e", name: "No MLP", role: "baseline" } }, "Run 123456 · baseline"],
+] as const)("labels a run %s", (_, record, label) => {
+  expect(runLabel(record as Parameters<typeof runLabel>[0], names)).toBe(label);
+});
+
 it("reads both lists once and answers names from them", async () => {
   fakeFetch({
     "/api/datasets": { body: [{ id: "d1", name: "Review hen story" }] },

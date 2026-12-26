@@ -149,11 +149,11 @@ describe("Compare runs", () => {
     const loss = await screen.findByRole("region", { name: "Loss" });
     await waitFor(() => expect(loss.querySelectorAll("path[data-series]")).toHaveLength(4));
     const names = [...loss.querySelectorAll("path[data-series]")].map((path) => path.getAttribute("data-series"));
-    expect(names).toEqual(["aaaaaa training", "aaaaaa validation", "bbbbbb training", "bbbbbb validation"]);
+    expect(names).toEqual(["Built-in sample · aaaaaa training", "Built-in sample · aaaaaa validation", "Built-in sample · bbbbbb training", "Built-in sample · bbbbbb validation"]);
     // The legend is the text alternative: every series with its last value.
-    expect(within(loss).getByRole("list", { name: "Latest values" })).toHaveTextContent("bbbbbb validation 2.3 at step 500");
+    expect(within(loss).getByRole("list", { name: "Latest values" })).toHaveTextContent("Built-in sample · bbbbbb validation 2.3 at step 500");
     await userEvent.click(within(loss).getByRole("radio", { name: "Tokens seen" }));
-    expect(within(loss).getByRole("list", { name: "Latest values" })).toHaveTextContent("bbbbbb validation 2.3 at tokens seen 1,024,000");
+    expect(within(loss).getByRole("list", { name: "Latest values" })).toHaveTextContent("Built-in sample · bbbbbb validation 2.3 at tokens seen 1,024,000");
     expect(within(loss).getByText(/same next-token targets on the same text/)).toBeVisible();
     const help = within(loss).getByRole("button", { name: "Help with comparing loss" });
     await userEvent.click(help);

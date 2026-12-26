@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunInfo, RunLosses } from "../../api/types";
-import { brokenMeasureOf, checkHolds, lossSeries, matchedLossWindows, parseCompareIds, measureOf, nearestEval, runLabel, settingsDiff, trainedOnDiff } from "./compare";
+import { brokenMeasureOf, checkHolds, lossSeries, matchedLossWindows, parseCompareIds, measureOf, nearestEval, settingsDiff, trainedOnDiff } from "./compare";
 import { trainedOn } from "./compareFixtures";
 
 function run(id: string, config: Record<string, unknown>, extra: Partial<RunInfo> = {}): RunInfo {
@@ -223,12 +223,7 @@ describe("checkHolds", () => {
   });
 });
 
-describe("runLabel", () => {
-  it("is the short id, with the run's part in an experiment", () => {
-    expect(runLabel(run("123456789abc", {}))).toBe("123456");
-    expect(runLabel(run("123456789abc", {}, { experiment: { id: "e", name: "No MLP", role: "variant" } }))).toBe("123456 (variant)");
-  });
-});
+
 
 describe("matchedLossWindows", () => {
   // As the server records it (`datasets/provenance.py trained_on`): the splits are

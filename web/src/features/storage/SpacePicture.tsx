@@ -1,6 +1,7 @@
 import { useId } from "react";
 import type { RunInfo, StorageItem, StorageRest } from "../../api/types";
 import { formatBytes } from "../../components/format";
+import { useRecordNames } from "../../components/recordNames";
 import { formatShare, spaceShares } from "./space";
 
 const WIDTH = 1000;
@@ -9,7 +10,8 @@ const GAP = 3;
 /** One bar of the recorded sizes, each block as wide as its share, with the same figures written out below. */
 export function SpacePicture({ items, runs, rest = [] }: { items: StorageItem[]; runs: RunInfo[] | undefined; rest?: StorageRest[] }) {
   const titleId = useId();
-  const { parts, total, runBytes, unmeasured } = spaceShares(items, runs, rest);
+  const names = useRecordNames();
+  const { parts, total, runBytes, unmeasured } = spaceShares(items, runs, rest, names);
   if (parts.length === 0) return null;
   const summary = parts.map((part) => `${part.label} ${formatBytes(part.bytes)}, ${formatShare(part.bytes, total)}`).join("; ");
   let x = 0;
