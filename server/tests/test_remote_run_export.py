@@ -377,6 +377,20 @@ def test_reading_an_export_says_whether_its_files_still_have_their_recorded_hash
         export.read_export(tmp_path, "../" + "d" * 29)
 
 
+def test_reading_an_export_whose_files_folder_has_gone_names_both_files_and_an_extra_beside_the_report(tmp_path):
+    import shutil
+
+    export.export(tmp_path, adapter(), RULES, now=NOW, new_id="e" * 32)
+    folder = exports_folder(tmp_path) / ("e" * 32)
+    (folder / "copy.txt").write_text("x")
+    found = export.read_export(tmp_path, "e" * 32)
+    assert (found["intact"], found["changed"], found["extra"]) == (False, [], ["copy.txt"])
+    shutil.rmtree(folder / "files")
+    found = export.read_export(tmp_path, "e" * 32)
+    assert found["intact"] is False
+    assert found["changed"] == ["adapter_config.json", "adapter_model.safetensors"]
+
+
 def test_a_link_in_place_of_the_exports_folder_part_is_not_followed(tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()

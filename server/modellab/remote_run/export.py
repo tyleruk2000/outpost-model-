@@ -410,18 +410,26 @@ def read_export(data_dir, export_id: str) -> dict:
     try:
         with _folder(data_dir) as root:
             report = _report(root, export_id)
-            changed = []
-            with root.folder(export_id) as folder, folder.folder(FILES) as files:
-                names = files.names()
-                for item in report["files"]:
-                    try:
-                        data = _read_bounded(files, item["name"], item["bytes"])
-                    except (OSError, ValueError):
-                        changed.append(item["name"])
-                        continue
-                    if len(data) != item["bytes"] or hashlib.sha256(data).hexdigest() != item["sha256"]:
-                        changed.append(item["name"])
-                extra = sorted(set(names) - {item["name"] for item in report["files"]})
+            changed, recorded = [], [item["name"] for item in report["files"]]
+            with root.folder(export_id) as folder:
+                extra = sorted(set(folder.names()) - {REPORT, FILES})
+                try:
+                    files = folder.folder(FILES)
+                except (FileNotFoundError, NotADirectoryError, UnsafeFile):
+                    files = None
+                    changed = list(recorded)
+                if files is not None:
+                    with files:
+                        names = files.names()
+                        for item in report["files"]:
+                            try:
+                                data = _read_bounded(files, item["name"], item["bytes"])
+                            except (OSError, ValueError):
+                                changed.append(item["name"])
+                                continue
+                            if len(data) != item["bytes"] or hashlib.sha256(data).hexdigest() != item["sha256"]:
+                                changed.append(item["name"])
+                        extra += sorted(set(names) - set(recorded))
     except (FileNotFoundError, ValueError, KeyError, TypeError, UnsafeFile):
         raise _unknown(export_id) from None
     return {**report, "intact": not changed and not extra, "changed": changed, "extra": extra}
