@@ -115,9 +115,18 @@ def test_a_malformed_or_oversize_reply_is_a_bad_reply(body, words):
 
 def test_every_exchange_is_offered_to_the_log():
     seen = []
-    client = McpClient(InProcess(PracticeRecords(), log=seen.append))
+    # The log is told with `mcp_server.calls.record`'s keyword arguments (after its app).
+    client = McpClient(InProcess(PracticeRecords(), log=lambda **entry: seen.append(entry)))
     client.list_tools()
     client.call_tool("get_run", {"run_id": "run-b"})
-    assert [(c["from"], c["method"], c["tool"], c["outcome"], c["status"]) for c in seen] == [
+    assert [(c["origin"], c["method"], c["tool"], c["outcome"], c["status"]) for c in seen] == [
         ("agents tab", "tools/list", None, "answered", 200), ("agents tab", "tools/call", "get_run", "answered", 200)]
-    assert seen[1]["arguments"] == {"run_id": "run-b"} and seen[1]["bytes"] > 0 and seen[1]["ms"] >= 0
+    assert seen[1]["arguments"] == {"run_id": "run-b"} and seen[1]["size"] > 0 and type(seen[1]["ms"]) is int
+
+
+def test_only_calls_to_this_labs_records_are_offered_to_the_log(tmp_path):
+    seen = []
+    McpClient.in_process("practice", tmp_path, log=lambda **entry: seen.append(entry)).list_tools()
+    assert seen == []
+    McpClient.in_process("lab", tmp_path, log=lambda **entry: seen.append(entry)).list_tools()
+    assert [(c["method"], c["outcome"], c["status"]) for c in seen] == [("tools/list", "refused", 403)]  # switched off

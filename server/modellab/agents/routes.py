@@ -25,7 +25,7 @@ class StartRequest(BaseModel):
     task_id: str = Field(default="three-questions", min_length=1, max_length=40, pattern="^[a-z-]+$")
     pattern: Literal["fixed", "tool_loop", "react", "plan_execute",
                      "single", "chain", "routing", "sections", "votes", "evaluator", "approval", "durable",
-                     "script", "agent", "code_mode"] | None = None
+                     "script", "agent", "code_mode", "both"] | None = None
     # Left out only by a browser task's fixed script, which calls no model; the service refuses it otherwise.
     model: str | None = Field(default=None, min_length=3, max_length=256)
     digest: str | None = Field(default=None, pattern=r"^(?:sha256:)?[a-f0-9]{64}$")

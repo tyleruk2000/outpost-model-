@@ -30,6 +30,7 @@ END_REASONS = {
     "context": "Ollama refused a request: it held more tokens than the context window.",
     "invalid_output": "The model's reply could not be read as the pattern requires.",
     "mcp_unavailable": "The MCP server did not list its tools, so the model was not called.",
+    "no_program": "The model's first reply held no program, so the lab's interpreter ran nothing.",
     "ollama_error": "Ollama returned an error.",
     "stopped": "The person pressed Stop.",
 }

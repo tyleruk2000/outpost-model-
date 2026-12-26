@@ -183,7 +183,12 @@ live on Settings). In order:
    of runs, model calls (median and range), prompt tokens, output tokens, wall time, MCP
    calls, refusals; beside it **the fewest model calls the task allows** for each method,
    worked out from the task design and labelled so. Under it: "Repeats on one small model;
-   this does not show why a difference arose."
+   this does not show why a difference arose." (Corrected 26 December 2026, phase 5 review:
+   a row holds only runs whose task, method, model, digest, source and every setting but the
+   seed match, and the words are "Each row is repeats of one method on one task, with one
+   model and the same settings. A difference between two rows shows what happened in these
+   saved runs, not why it arose, and not what another model, task or number of repeats would
+   show.")
 8. **What the sandbox is and is not.** It is the lab's own interpreter for a small subset of
    Python's syntax, in a child process, with the limits listed (and their numbers). It can
    call only the functions in the typed interface and a short list of built-ins. It is not
@@ -213,7 +218,7 @@ values or worked out from the task; none is measured.
 | Discover | Practice server | Client sends `tools/list` (stateless: version and capabilities in `_meta`) because a client learns tools by asking | Four entries with input and output schemas; bytes saved | Translate |
 | Translate | The four entries | `typed_interface` writes `def get_run(run_id: str) -> dict:` with the description as docstring and the output schema as a "Returns" block | About 40 lines of text (counted when built) | Call 1 |
 | Call 1 | System message (rules, typed interface), the question | Sent to Ollama with no `tools` field and the run's seed | A reply holding one fenced program (below; illustration) | Extract |
-| Extract | Reply text | The first fenced block is taken; none is `invalid_output` | The program | Interpreter |
+| Extract | Reply text | The first fenced Python block is taken; a first reply with none ends the run `no_program` (corrected 26 December 2026: the rule is `pattern.EXTRACTION`) | The program | Interpreter |
 | Interpreter | Program, bindings for four tools | Child process parses and walks it; each tool call goes to the parent, which sends `tools/call` | 5 MCP calls: `list_datasets`, `list_runs`, `get_run` for `run-a`, `run-b`, `run-c`; printed `('run-a', 2.31)` | Call 2 |
 | Call 2 | Call 1's messages, the reply, "Program output: ('run-a', 2.31)" | Sent again in full, because the model keeps nothing | Final answer, for example "run-a, with 2.31" | Check |
 | Check | Answer | Contains `run-a` and 2.31 | Passed or failed with reasons | Compare |
@@ -290,7 +295,8 @@ second one is why a person can point a real client at it.
 | --- | --- | --- |
 | MCP request and reply bytes, sizes, SHA-256 | Saved bytes | Measured (saved) |
 | Tool list, schemas, descriptions | The server's reply | As the server sent it; practice records "authored" |
-| Model calls, prompt tokens, output tokens | Ollama's `prompt_eval_count`, `eval_count` | Reported by Ollama |
+| Model calls, MCP calls | The saved run's model calls and `tools/call` exchanges | Counted by the lab (corrected 26 December 2026: these were listed with the tokens) |
+| Prompt tokens, output tokens | Ollama's `prompt_eval_count`, `eval_count` | Reported by Ollama |
 | Wall time | The lab's clock | Measured on this computer |
 | Interpreter steps, tool calls, refusals | Interpreter's record | Counted by the lab |
 | Passes | Code check on saved runs | Measured over the runs shown, with their count |

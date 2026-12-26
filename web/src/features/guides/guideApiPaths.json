@@ -6,6 +6,7 @@
   "/api/agents/actors/{name}/check",
   "/api/agents/actors/{name}/files/{file}",
   "/api/agents/mcp",
+  "/api/agents/mcp/compare",
   "/api/agents/runs/{run_id}",
   "/api/agents/runs/{run_id}/calls/{number}/context",
   "/api/agents/runs/{run_id}/calls/{number}/{side}",
