@@ -348,4 +348,10 @@
 .tiny-qkv-groups small {font-size:var(--text-xs);}
 
 .tiny-function { margin: .8rem 0; max-width: 34rem; }
-.tiny-function svg { display: block; width: 100%; }
+/* Drawn at its own size (shrunk to fit a narrow column), so the ticks are --text-xs. */
+.tiny-function svg { display: block; max-inline-size: 100%; block-size: auto; }
+.tiny-function__axis { fill: none; stroke: var(--chart-axis); stroke-width: 1; }
+.tiny-function__line { fill: none; stroke: var(--series-1); stroke-width: var(--chart-line); }
+.tiny-function__point { fill: var(--series-2); stroke: var(--surface-panel); stroke-width: 2; }
+.tiny-function__tick, .tiny-function__label { fill: var(--ink-2); font: var(--text-xs) var(--font-sans); }
+.tiny-function__tick { font-variant-numeric: tabular-nums; }
