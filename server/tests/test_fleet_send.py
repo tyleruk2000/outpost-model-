@@ -1120,7 +1120,106 @@ def test_a_change_met_when_the_store_cannot_be_written_is_still_refused(fake_pai
 
     monkeypatch.setattr(machines, "_write_record", unwritable)
     assert _progress(lab, run_id)["error"]["code"] == "fleet_identity_changed"
+    assert len(fake.requests) == 1
+
+
+def test_a_change_the_store_could_not_keep_still_stops_every_later_request(fake_pair, monkeypatch):
+    # The store cannot be written (read-only or full disk): the change is kept in memory
+    # for the life of the lab, so Fetch, Stop, Check and each send step behave as they
+    # would had the record been written, and nothing more reaches the address.
+    from fleet_fake_peer import OTHER_MACHINE
+
+    from modellab.fleet import machines
+
+    lab, fake, run_id = fake_pair
+    fake.mode = "other_identity"
+
+    def unwritable(folder, record):
+        raise OSError("read-only")
+
+    monkeypatch.setattr(machines, "_write_record", unwritable)
+    assert _progress(lab, run_id)["error"]["code"] == "fleet_identity_changed"
+    assert lab.client.get("/api/fleet/machines").json()[0]["identity_changed"]["answered"] == OTHER_MACHINE
+    fake.mode = "ok"
+    fake.requests.clear()
+    assert _progress(lab, run_id)["error"]["code"] == "fleet_identity_changed"
+    stopped = lab.client.post(f"/api/fleet/runs/{MACHINE}/{run_id}/stop", headers=PAGE)
+    assert stopped.json()["error"]["code"] == "fleet_identity_changed"
+    checked = lab.client.get(f"/api/fleet/machines/{MACHINE}/check", headers=PAGE)
+    assert checked.json()["state"] == "fleet_identity_changed"
+    previewed = lab.client.post(f"/api/fleet/machines/{MACHINE}/send-preview", json={"run": "f" * 12},
+                                headers=PAGE)
+    assert previewed.json()["error"]["code"] == "fleet_identity_changed"
+    with pytest.raises(Exception) as refused:  # what each send step connects through
+        controller_routes.pinned(lab.app.state, MACHINE, own_port=1)
+    assert refused.value.code == "fleet_identity_changed"
+    assert fake.requests == []
+
+
+def test_a_change_kept_in_memory_is_written_by_the_next_write_and_cleared_by_removal(fake_pair, monkeypatch):
+    from fleet_fake_peer import OTHER_MACHINE
+
+    from modellab.fleet import machines
+
+    lab, fake, run_id = fake_pair
+    fake.mode = "other_identity"
+    written = machines._write_record
+    monkeypatch.setattr(machines, "_write_record", lambda folder, record: (_ for _ in ()).throw(OSError("full")))
+    assert _progress(lab, run_id)["error"]["code"] == "fleet_identity_changed"
+    monkeypatch.setattr(machines, "_write_record", written)
+    # The next write the store takes keeps the change, as the record would have held it.
+    machines.remember(lab.data_dir, MACHINE, now=int(time.time()), state="fleet_refused")
+    stored = json.loads(_record_path(lab).read_text())
+    assert stored["identity_changed"]["answered"] == OTHER_MACHINE
+    # Removing the machine clears it: added again, it is asked again.
+    delete_item(lab.client, "fleet-machine", MACHINE)
+    fake.mode = "ok"
+    added = lab.client.post("/api/fleet/machines", headers=PAGE,
+                            json={"name": "Fake", "address": fake.address.text, "key": KEY})
+    assert added.status_code == 200, added.text
+    assert added.json()["identity_changed"] is None
+    assert _progress(lab, run_id)["error"] is None
+
+
+def test_a_mark_kept_in_memory_is_dropped_when_the_machine_is_removed_and_added_again(fake_pair, monkeypatch):
+    from modellab.fleet import machines
+
+    lab, fake, run_id = fake_pair
+    fake.mode = "other_identity"
+    monkeypatch.setattr(machines, "_write_record", lambda folder, record: (_ for _ in ()).throw(OSError("full")))
+    assert _progress(lab, run_id)["error"]["code"] == "fleet_identity_changed"
+    monkeypatch.undo()
+    delete_item(lab.client, "fleet-machine", MACHINE)
+    fake.mode = "ok"
+    added = lab.client.post("/api/fleet/machines", headers=PAGE,
+                            json={"name": "Fake", "address": fake.address.text, "key": KEY})
+    assert added.status_code == 200, added.text
     assert lab.client.get("/api/fleet/machines").json()[0]["identity_changed"] is None
+    fake.requests.clear()
+    assert _progress(lab, run_id)["error"] is None
+    assert fake.requests
+
+
+def test_a_change_the_store_could_not_keep_stops_a_confirmed_send_before_its_next_step(pair, monkeypatch):
+    # A send already announced: the change, found elsewhere while the store could not be
+    # written, ends it at the next advance without another exchange.
+    from fleet_fake_peer import OTHER_MACHINE
+
+    from modellab.fleet import machines
+
+    run_id = make_run(pair.control)
+    shown = preview(pair, run_id).json()
+    assert confirm(pair, shown).status_code == 200
+    assert advance(pair, shown["request_id"])["step"] == "upload"
+    monkeypatch.setattr(machines, "_write_record", lambda folder, record: (_ for _ in ()).throw(OSError("full")))
+    with pytest.raises(Exception) as unwritten:
+        machines.remember(pair.control.data_dir, pair.machine, now=int(time.time()),
+                          state="fleet_identity_changed", answered=OTHER_MACHINE)
+    assert unwritten.value.code == "unsafe_fleet_store"
+    asked = len(pair.exchanges())
+    ended = advance(pair, shown["request_id"])
+    assert ended["error"]["code"] == "fleet_identity_changed", ended
+    assert len(pair.exchanges()) == asked
 
 
 def test_an_answer_with_a_bad_signature_does_not_mark_the_machine(fake_pair):

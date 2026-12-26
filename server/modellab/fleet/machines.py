@@ -17,6 +17,12 @@ only to `FleetClient` (`client`): never in a record, a view, an error, a log lin
 an event. Records are written whole (temporary name, flush, rename) with permissions
 0600 too, since they name the other computers this lab uses.
 
+A changed identity is kept in the record. When the record cannot be written (a
+read-only or full disk), it is kept in memory instead (`_marks`), for the life of the
+process, and read into the record wherever the record is read, so nothing more is sent
+to the machine until the person removes it; the next write that succeeds stores it, and
+removing the machine (its record gone) or adding it again drops it.
+
 One lock per data folder (`lock`) covers every change: two adds, an add and a removal
 (the deletion kind `fleet-machine` holds the same lock), or a check finishing as the
 machine is removed, leave the store consistent. No network exchange happens while it
@@ -63,12 +69,43 @@ _STATE = re.compile(r"[a-z_]{1,64}")
 _locks: dict[str, threading.RLock] = {}
 _locks_guard = threading.Lock()
 
+_marks: dict[tuple[str, str], dict] = {}
+"""(data folder, machine) to the `identity_changed` a record could not be written with.
+Read and changed only while that data folder's `lock` is held, and through `_mark`
+(its own guard, as one dictionary serves every data folder)."""
+_marks_guard = threading.Lock()
+
 
 def lock(data_dir: Path) -> threading.RLock:
     """The lock every change to this data folder's registry holds."""
     name = str(Path(data_dir).absolute())
     with _locks_guard:
         return _locks.setdefault(name, threading.RLock())
+
+
+def _mark(data_dir: Path, machine: str, value: "dict | None | bool" = False) -> dict | None:
+    """The mark kept for `machine`; with `value`, set it to `value` (None drops it)."""
+    name = str(Path(data_dir).absolute()), machine
+    with _marks_guard:
+        if value is None:
+            _marks.pop(name, None)
+        elif value is not False:
+            _marks[name] = dict(value)
+        mark = _marks.get(name)
+        return None if mark is None else dict(mark)
+
+
+def _marked(data_dir: Path, machine: str, record: dict | None) -> dict | None:
+    """`record` as stored, with a changed identity the store could not keep read into it.
+    A record that is gone drops the mark (the machine was removed), and so does one that
+    holds a changed identity of its own (the store has it now). Called with `lock` held."""
+    if record is None or (not record.get("damaged") and view(record)["identity_changed"] is not None):
+        _mark(data_dir, machine, None)
+        return record
+    mark = _mark(data_dir, machine)
+    if mark is None or record.get("damaged"):
+        return record
+    return {**record, "identity_changed": mark}
 
 
 # ---------------------------------------------------------------- errors
@@ -254,7 +291,7 @@ def list_machines(data_dir: Path) -> list[dict]:
     with lock(data_dir), _opened(data_dir, create=False) as opened:
         if opened is None:
             return []
-        records = _records(opened[0])
+        records = [_marked(data_dir, record["machine"], record) for record in _records(opened[0])]
     return [view(record) for record in sorted(records, key=lambda r: (r.get("added_at") or 0, r["machine"]))]
 
 
@@ -262,7 +299,7 @@ def get(data_dir: Path, machine: str) -> dict:
     """The stored record of `machine` (32 hex, fully matched), or 404 `fleet_machine_unknown`."""
     _check_id(machine)
     with lock(data_dir), _opened(data_dir, create=False) as opened:
-        record = None if opened is None else _read_record(opened[0], machine)
+        record = _marked(data_dir, machine, None if opened is None else _read_record(opened[0], machine))
     if record is None:
         raise unknown()
     return record
@@ -382,6 +419,7 @@ def add(data_dir: Path, *, name: str, address: Address, key: str, hello: schemas
                 raise
         except OSError as error:
             raise unsafe_store() from error
+        _mark(data_dir, machine, None)  # a new record: what was found before is not about it
     return view(record)
 
 
@@ -391,13 +429,16 @@ def remember(data_dir: Path, machine: str, *, now: int, state: str, hello: schem
 
     `state` is "reachable" or a FleetError code. `answered` is the identity that answered
     in place of the pinned one (`fleet_identity_changed`): kept until the person removes
-    the machine, so nothing is sent to it; the pinned identity is never changed.
+    the machine, so nothing is sent to it; the pinned identity is never changed. If the
+    record cannot be written, a changed identity is kept in memory (`_marks`) before
+    `unsafe_fleet_store` is raised, and the next write that succeeds stores it.
     """
     _check_id(machine)
     with lock(data_dir), _opened(data_dir, create=False) as opened:
         if opened is None:
+            _mark(data_dir, machine, None)
             return None
-        record = _read_record(opened[0], machine)
+        record = _marked(data_dir, machine, _read_record(opened[0], machine))
         if record is None or record.get("damaged"):
             return None
         record["last_checked_at"] = now
@@ -414,7 +455,10 @@ def remember(data_dir: Path, machine: str, *, now: int, state: str, hello: schem
         try:
             _write_record(opened[0], record)
         except OSError as error:
+            if type(record.get("identity_changed")) is dict:
+                _mark(data_dir, machine, record["identity_changed"])
             raise unsafe_store() from error
+        _mark(data_dir, machine, None)
     return view(record)
 
 
