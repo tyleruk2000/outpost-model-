@@ -379,3 +379,31 @@ def test_last_reset_barrier_sees_new_scan_reservation(lab, monkeypatch):
     finally:
         for context, lease in held:
             lease.confirm_teardown(); context.__exit__(None, None, None)
+
+
+def test_close_gives_up_on_a_job_thread_after_three_seconds(tmp_path, monkeypatch):
+    """Records a gap, not a goal. JobService.close joins each job thread for 3 s
+    (gpt2_jobs.py, source-locked), but since 26 December 2026 the GPT-2 product
+    supervisor waits up to 5 s for its child's exit after a clean close (its
+    REAP_SECONDS), and the slowest exit measured took 3.5 s. A job thread still in
+    that wait is reported unconfirmed by close and then finishes on its own. If the
+    owner approves a longer join, this test changes with it."""
+    from types import SimpleNamespace
+    monkeypatch.delenv('MODELLAB_GPT2_SOURCES_FILE', raising=False)
+    assets, jobs, worker = opened(tmp_path)
+    release = threading.Event()
+    thread = threading.Thread(target=release.wait, args=(30,), daemon=True)
+    thread.start()
+    job = SimpleNamespace(stop=threading.Event(), thread=thread, custody=None, lease_context=None, pending_custody=None)
+    jobs._jobs['in-the-exit-wait'] = job
+    try:
+        with pytest.raises(RuntimeError, match='GPT-2 job exit is unconfirmed'):
+            jobs.close()
+        assert job.stop.is_set() and thread.is_alive()
+        release.set()
+        thread.join(5)
+        assert not thread.is_alive()
+    finally:
+        release.set(); thread.join(5)
+        jobs._jobs.pop('in-the-exit-wait')
+        assets.close(); worker.shutdown(1)
