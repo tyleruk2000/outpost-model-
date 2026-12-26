@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { ActorView, TurnRecordPart } from "./actorApi";
-import { callTable, sleepIntervals, wakeRows, wakeTotals } from "./actorMeasures";
+import { callTable, DURABLE_OBJECT_GB, gbSeconds, sleepIntervals, wakeRows, wakeTotals } from "./actorMeasures";
 import type { RunRecord } from "./api";
 import fixture from "./actorFixture.json";
 
@@ -86,6 +86,13 @@ describe("the agent's wakes, worked out", () => {
     // Once the lab's start has settled it, its time ends there.
     const settled = { ...view, wakes: view.wakes.map(w => w.n === 2 ? { ...w, settled_at: "2026-12-26T10:42:40.705+00:00" } : w) };
     expect(sleepIntervals(settled).filter(i => i.kind === "unknown")[0]!.seconds).toBeCloseTo(0.1, 3);
+  });
+
+  it("works out duration as the pricing page's examples do: seconds × 128 MB / 1 GB", () => {
+    expect(DURABLE_OBJECT_GB).toBe(0.128);
+    // The page's own example: 1,000,000 seconds * 128 MB / 1 GB = 128,000 GB-s.
+    expect(gbSeconds(1_000_000)).toBeCloseTo(128_000, 6);
+    expect(gbSeconds(carried.totals.awake_s)).toBeCloseTo(1.044 * 0.128, 9);
   });
 });
 

@@ -35,7 +35,7 @@ const SOURCE_LOADERS = import.meta.glob<string>([
   "../../../../server/modellab/thinking/{runs,template,steps,steps_runs}.py",
   "../../../../server/modellab/learn_lookup/{arms,lesson,runs,qwen}.py",
   "../../../../examples/standard_tools/chat_notes/notes.py",
-  "../../../../server/modellab/agents/{runner,tools,tasks,team,service,ollama_tools,workflows,durable,browser,browser_runs}.py",
+  "../../../../server/modellab/agents/{runner,tools,tasks,team,service,ollama_tools,workflows,durable,browser,browser_runs,actor_turn}.py",
   "../../../../server/modellab/classic/{table,logistic,tree,boosting,scoring,kmeans,linear}.py",
   "../../../../examples/classic_models/{compare.py,test_agreement.py,pyproject.toml}",
   "../../../../server/modellab/outpost_chat/{tokeniser,template,context,replay,outpost_eval}.py",

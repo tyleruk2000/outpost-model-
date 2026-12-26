@@ -1,7 +1,8 @@
 /**
  * What each wake measured and the totals over the agent's life: time to start a process
  * and to build the first request, time awake against time asleep, processor time against
- * wall time, peak memory, calls sent against replayed, and Ollama's counts. Every figure
+ * wall time, peak memory, calls sent against replayed, Ollama's counts, and the duration
+ * Cloudflare's Durable Objects pricing page would count for the time awake. Every figure
  * says how it was got: measured, reported by Ollama, worked out, or not known. Awake,
  * asleep and not known are the server's totals (actor_host.py `_totals`).
  */
@@ -10,7 +11,8 @@ import { Empty } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { formatBytes, formatCount, formatDate, formatDuration, formatNumber, formatPercent } from "../../components/format";
 import type { ActorView } from "./actorApi";
-import { sleepIntervals, wakeRows, wakeTotals } from "./actorMeasures";
+import { DURABLE_OBJECT_GB, gbSeconds, sleepIntervals, wakeRows, wakeTotals } from "./actorMeasures";
+import { DURATION_BASIS } from "./actorSources";
 import { endedWords, TRIGGER_WORDS } from "./actorWords";
 
 export const KILLED = "not known: the process was killed before it could report";
@@ -64,7 +66,8 @@ function AwakeAsleep({ view }: { view: ActorView }) {
   </figure>;
 }
 
-export function ActorWakes({ view }: { view: ActorView }) {
+/** `recorded`: the view is a saved recording (actorEvidence.json), so its crash points were chosen by whoever ran it, not by the reader. */
+export function ActorWakes({ view, recorded = false }: { view: ActorView; recorded?: boolean }) {
   if (!view.wakes.length) return <Empty title="No wakes yet" hint="The agent has not been woken. Send a message and wake it to see its first wake measured here." />;
   const rows = wakeRows(view);
   const totals = wakeTotals(view);
@@ -90,7 +93,7 @@ export function ActorWakes({ view }: { view: ActorView }) {
           return <tr key={w.id}>
             <th scope="row">{w.n}{w.pid ? <span className="ag-note"> (process {w.pid})</span> : ""}</th>
             <td>{TRIGGER_WORDS[w.trigger]}</td>
-            <td className="ag-wrap">{endedWords(w)}</td>
+            <td className="ag-wrap">{endedWords(w, { recorded })}</td>
             <td className="data-table__num">{w.cold_start_ms != null ? formatDuration(w.cold_start_ms, "ms", { digits: 1 }) : "not known"}</td>
             <td className="data-table__num">{r.first_request_ms != null ? <>{formatDuration(r.first_request_ms, "ms", { digits: 1 })}<br />
               <span className="ag-note">first request {r.first_request === "replayed" ? "replayed from the journal" : "sent"}</span></> : none}</td>
@@ -138,5 +141,12 @@ export function ActorWakes({ view }: { view: ActorView }) {
     <p className="ag-note">Calls and <GlossaryTerm term="Token">tokens</GlossaryTerm> are counted from every turn’s saved record, so they include the calls a killed wake had saved before it was killed; a killed wake’s
       processor time is not known and is left out of the processor total.</p>
     <AwakeAsleep view={view} />
+    <p className="ag-actor-gbs"><strong>Duration as Cloudflare’s Durable Objects pricing page counts it (<Label kind="worked" />):</strong>{" "}
+      {secs(totals.awake_s)} awake × 128 MB / 1 GB = {formatNumber(gbSeconds(totals.awake_s), { digits: 3, minDigits: 3 })}{" "}
+      <GlossaryTerm term="GB-second">GB-s</GlossaryTerm>, beside {secs(totals.cpu_s)} of processor time.</p>
+    <p className="ag-note">Worked out the way the <a href={DURATION_BASIS.href}>pricing page</a>’s own examples do (“{DURATION_BASIS.example}”, read
+      {" "}{DURATION_BASIS.read}), which counts 128 MB as {formatNumber(DURABLE_OBJECT_GB, { digits: 3 })} GB, from the seconds awake measured here. It is not a
+      bill and has no price. The page says an object is billed for duration only while it is running or cannot hibernate, and the lab’s awake time is how long
+      its process lived. The lab’s wake is a Python process on this computer, which starts differently from a Cloudflare isolate; the lab did not measure one.</p>
   </div>;
 }

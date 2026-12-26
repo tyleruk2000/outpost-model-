@@ -79,6 +79,15 @@ export function wakeTotals(view: ActorView): WakeTotals {
   };
 }
 
+/**
+ * 128 MB in GB as Cloudflare's Durable Objects pricing page counts it in its own examples
+ * ("1,000,000 seconds * 128 MB / 1 GB = 128,000 GB-s.", read word for word 26 December
+ * 2026): 0.128, not 128/1024.
+ */
+export const DURABLE_OBJECT_GB = 128 / 1000;
+/** Memory held over time as that page's examples count it: seconds × 128 MB / 1 GB. Not a bill. */
+export const gbSeconds = (awakeSeconds: number) => awakeSeconds * DURABLE_OBJECT_GB;
+
 export interface CallCell { how: "sent" | "replayed"; call: number | null }
 export interface CallTable { attempts: number[]; rows: { step: string; cells: (CallCell | null)[] }[]; sent: number; replayed: number }
 

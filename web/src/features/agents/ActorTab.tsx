@@ -21,6 +21,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { charCount, formatBytes, formatCount } from "../../components/format";
 import { ActorElsewhere } from "./ActorElsewhere";
 import { ActorIdea } from "./ActorIdea";
+import { ActorRecorded } from "./ActorRecorded";
 import { MailboxTable, TimersTable, dueByClock } from "./ActorMailbox";
 import { ActorState } from "./ActorState";
 import { TurnDetail, TurnList, UnfinishedTurn } from "./ActorTurns";
@@ -122,6 +123,14 @@ export function ActorTab({ overview, connection, model }: { overview: Overview; 
   const announced = useWakeAnnouncement(view);
   const status = useRef<HTMLDivElement>(null);
   const stateHeading = useRef<HTMLHeadingElement>(null);
+  // The agent just made: its state heading takes focus once it is drawn (which may be after a slow render, so not in a fixed frame).
+  const focusMade = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (focusMade.current && view?.actor?.name === focusMade.current && stateHeading.current) {
+      stateHeading.current.focus();
+      focusMade.current = null;
+    }
+  });
   const message = text ?? example?.message ?? "";
   const nameValue = name || (example && !list.some(a => a.name === example.actor) ? example.actor : "");
 
@@ -148,7 +157,7 @@ export function ActorTab({ overview, connection, model }: { overview: Overview; 
     set({ actor: next.actor!.name, turn: null, call: null });
     setName("");
     setSaid(`Sent POST ${actorsBase} with the name ${next.actor!.name} and the model ${next.actor!.model.name}: the folder and actor.json were made. Nothing was sent to Ollama.`);
-    requestAnimationFrame(() => stateHeading.current?.focus());
+    focusMade.current = next.actor!.name;
   } });
   const leave = useMutation({ mutationFn: sendMessage, onSuccess: (r) => settle(r.actor,
     `Sent POST ${route}/messages with wake false: message ${r.message} was written to the mailbox. Nothing was sent to Ollama.`) });
@@ -354,6 +363,11 @@ export function ActorTab({ overview, connection, model }: { overview: Overview; 
             <ActorWakes view={view} />
           </section>
         </>}
+
+    {actors.data && !list.length && <section className="ag-panel" aria-labelledby="ag-actor-recorded">
+      <h2 id="ag-actor-recorded">Recorded on the Mac</h2>
+      <ActorRecorded />
+    </section>}
 
     <section className="ag-panel" aria-labelledby="ag-actor-elsewhere">
       <h2 id="ag-actor-elsewhere">9. The same shape elsewhere</h2>

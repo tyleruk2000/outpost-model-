@@ -9,6 +9,11 @@ from public documentation on 26 December 2026 through a fetch tool that returns 
 summary with quotations; the Orleans page came back as the page's own text, the others
 as quotations picked out by the tool. Each is marked **(quoted by the fetch tool,
 confirm verbatim)** and phase 4 of the plan re-reads every one before it reaches a page.
+Phase 4 (26 December 2026) fetched each page in `actorSources.ts` as served and found every
+quotation shown on the page character for character; where this design quotes part of a
+sentence, the page quotes the whole sentence. The lifecycle, alarms and Agents SDK
+scheduling pages were not among those fetched, so their quotations below stay unconfirmed
+and are not shown on the page.
 
 ## Intent
 
@@ -261,7 +266,7 @@ fixture's notes. Phase 4 records one real run of it.
 | Killed wake | No report: processor time and memory "not known: the process was killed before it could report" | Unavailable |
 | Calls sent and replayed | Journal entries per turn attempt | Measured (counted) |
 | Tokens and durations | Ollama's `prompt_eval_count`, `eval_count`, `total_duration`, `load_duration`, `prompt_eval_duration`, `eval_duration` per call | Reported by Ollama |
-| Duration as a Durable Object would count it | 0.125 GB (the 128 MB the pricing page states) × awake seconds, in GB-s, beside processor seconds | Worked out from a quoted figure; not a bill, no money; Python's start is not an isolate's **(call)** |
+| Duration as a Durable Object would count it | Awake seconds × 128 MB / 1 GB, as the pricing page's own examples work it out ("1,000,000 seconds * 128 MB / 1 GB = 128,000 GB-s.", so 0.128 GB, not 0.125; corrected in phase 4 after reading the page word for word on 26 December 2026), in GB-s, beside processor seconds | Worked out from a quoted figure; not a bill, no money; Python's start is not an isolate's **(call)** |
 | Due-to-delivered lateness | `deliveries.json` time minus due time | Measured |
 | The diagrams and the provider rows | Authored and quoted | Illustration; quotation with date |
 

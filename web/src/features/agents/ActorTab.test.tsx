@@ -60,6 +60,30 @@ it("opens with the idea and no agents, sends only GETs, every control explained 
   await expectGlossaryAtFirstUseSoon(document.querySelector(".ag-actor")!);
 });
 
+it("shows the real runs recorded on the Mac while no agent exists, and not once one does", async () => {
+  fakeFetch({ [base]: { body: lab }, [actors]: { body: fixture.empty } });
+  const { unmount } = draw();
+  expect(await screen.findByRole("heading", { name: "Recorded on the Mac" })).toBeVisible();
+  expect(screen.getByText(/qwen3:1\.7b: the worked example’s code check did not pass/)).toBeVisible();
+  expect(document.querySelector(".ag-actor-gbs")?.textContent).toMatch(/18\.138 s awake × 128 MB \/ 1 GB = 2\.322 GB-s/);
+  unmount();
+  routes("crashed");
+  draw("/agents/actor?actor=greenhouse-keeper");
+  expect(await screen.findByRole("heading", { name: "4. The state folder of greenhouse-keeper" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Recorded on the Mac" })).toBeNull();
+});
+
+it("quotes each provider page word for word with its link and the date read", async () => {
+  fakeFetch({ [base]: { body: lab }, [actors]: { body: fixture.empty } });
+  draw();
+  const table = await screen.findByRole("table", { name: /what this lab’s code does, and what each provider’s page says/ });
+  const billing = within(table).getAllByRole("row").find(r => r.querySelector("th")?.textContent === "What waiting costs")!;
+  expect(billing.textContent).toContain("“Durable Objects are billed for compute duration (wall-clock time) while the Durable Object is actively running or is idle in memory but unable to hibernate.”");
+  expect(within(billing).getAllByRole("link", { name: "Cloudflare Durable Objects pricing" })[0]).toHaveAttribute("href", "https://developers.cloudflare.com/durable-objects/platform/pricing/");
+  expect(billing.textContent).toContain("read 26 December 2026");
+  expect(screen.queryByText(/What the providers’ pages say is not shown yet/)).toBeNull();
+});
+
 it("opening an agent reads its files with GETs only and shows its state", async () => {
   const calls = routes("crashed");
   draw("/agents/actor?actor=greenhouse-keeper");
