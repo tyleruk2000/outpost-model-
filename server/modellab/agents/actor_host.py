@@ -128,11 +128,11 @@ class ActorHost:
 
     def _files_listed(self, name: str, damaged: list[str], open_run: str | None) -> list[dict]:
         out = []
-        with actor_state._folder(self.data_dir, name) as folder:
+        with actor_state.actor_folder(self.data_dir, name) as folder:
             for file in actor_state.FILES:
                 out.append(self._file_row(folder, file, file, damaged, actor_state.MAX_BYTES[file]))
         try:
-            mailbox = actor_state._folder(self.data_dir, name, actor_state.MAILBOX)
+            mailbox = actor_state.actor_folder(self.data_dir, name, actor_state.MAILBOX)
         except LabError:
             mailbox = None
         if mailbox is not None:
@@ -292,10 +292,10 @@ class ActorHost:
             with store.folder(self.data_dir, "runs", store.check_id(open_turn["run_id"])) as folder:
                 raw = folder.read(actor_journal.JOURNAL) if (folder.size(actor_journal.JOURNAL) or 0) <= actor_journal.MAX_JOURNAL_BYTES else None
         elif file.startswith("mailbox-") and actor_state.MAILBOX_ID.fullmatch(file[8:]):
-            with actor_state._folder(self.data_dir, name, actor_state.MAILBOX) as folder:
+            with actor_state.actor_folder(self.data_dir, name, actor_state.MAILBOX) as folder:
                 raw = folder.read(f"{file[8:]}.json") if (folder.size(f"{file[8:]}.json") or 0) <= actor_state.MAX_BYTES[actor_state.MAILBOX] else None
         elif file in actor_state.FILES:
-            with actor_state._folder(self.data_dir, name) as folder:
+            with actor_state.actor_folder(self.data_dir, name) as folder:
                 raw = folder.read(file) if (folder.size(file) or 0) <= actor_state.MAX_BYTES[file] else None
         else:
             raise LabError("actor_file", "An agent keeps no file of this name.", status=404)

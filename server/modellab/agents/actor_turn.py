@@ -45,7 +45,8 @@ from uuid import uuid4
 from modellab.errors import LabError
 
 from . import actor_state, store, tools
-from .actor_journal import TurnJournal, _sha
+from .actor_journal import TurnJournal
+from .durable import sha
 from .runner import END_REASONS, NUM_PREDICT, Ended, Run, native_calls
 
 FIXTURES = tools.FIXTURES
@@ -228,7 +229,7 @@ def _record_step(run: Run, step: str, name, arguments, call_n: int, key: str | N
 def _tool_step(run: Run, journal: TurnJournal, step: str, name, arguments, *, actor: str, prefix: str, state: WakeState,
                crash_at: str | None, first_attempt: bool, call_n: int) -> str:
     """One tool request: replayed from the journal, or checked, run and journalled."""
-    inputs = _sha({"step": step, "tool": name, "arguments": arguments})
+    inputs = sha({"step": step, "tool": name, "arguments": arguments})
     found = journal.find(step)
     if found is not None and found["inputs_sha256"] != inputs:
         raise Ended("journal_changed", f"The journal holds {step} for a different tool request, so it was not replayed.")
@@ -306,7 +307,7 @@ def _loop(run: Run, journal: TurnJournal, *, actor: str, number: int, message: d
             raise Ended("call_budget", f"The agent was allowed {BUDGET} model calls for this message and used them all.")
         step = f"c{k_call}"
         options = run.body(messages, TOOLS)["options"]
-        inputs = _sha({"step": step, "model": run.record["model"], "messages": messages, "tools": TOOLS, "options": options})
+        inputs = sha({"step": step, "model": run.record["model"], "messages": messages, "tools": TOOLS, "options": options})
         found = journal.find(step)
         if state.first_request is None:
             state.first_request = (state.clock(), state.cpu())

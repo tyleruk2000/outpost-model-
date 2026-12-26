@@ -87,7 +87,7 @@ def check_name(name) -> str:
     return name
 
 
-def _folder(data_dir, name, *parts, create=False):
+def actor_folder(data_dir, name, *parts, create=False):
     check_name(name)
     try:
         return store.folder(data_dir, ROOT, name, *parts, create=create)
@@ -211,7 +211,7 @@ def _check_file(file: str) -> str:
 def read(data_dir, name: str, file: str):
     """One file, parsed and checked: JSON, or ``board.txt``'s lines. A missing file is its empty value."""
     _check_file(file)
-    with _folder(data_dir, name) as source:
+    with actor_folder(data_dir, name) as source:
         if (source.size(file) or 0) > MAX_BYTES[file]:
             raise StateDamaged(file)
         raw = source.read(file)
@@ -253,7 +253,7 @@ def write(data_dir, name: str, file: str, value) -> None:
     if len(raw) > MAX_BYTES[file]:
         raise LabError("actor_full", f"This agent's {file} would be larger than the lab keeps ({MAX_BYTES[file]} bytes).",
                        status=413)
-    with _folder(data_dir, name) as target:
+    with actor_folder(data_dir, name) as target:
         target.write(file, raw, durable=True, strict=True)
 
 
@@ -277,7 +277,7 @@ def create(data_dir, name: str, model: dict, now: str) -> dict:
     actor = {"version": 1, "name": name, "model": model, "created_at": now}
     with store.folder(data_dir, ROOT, create=True) as root:
         root.folder(name, create=True).close()
-    with _folder(data_dir, name, MAILBOX, create=True):
+    with actor_folder(data_dir, name, MAILBOX, create=True):
         pass
     write(data_dir, name, "actor.json", actor)
     return actor
@@ -287,9 +287,9 @@ def _mailbox(data_dir, name: str) -> list[dict]:
     """Every mailbox message, in id order."""
     out = []
     try:
-        source = _folder(data_dir, name, MAILBOX)
+        source = actor_folder(data_dir, name, MAILBOX)
     except LabError:
-        _folder(data_dir, name).close()  # the actor is missing, or only its mailbox is
+        actor_folder(data_dir, name).close()  # the actor is missing, or only its mailbox is
         return out
     with source:
         for file in source.names():
@@ -334,7 +334,7 @@ def post(data_dir, name: str, message: dict) -> str:
     raw = json.dumps({**message, "id": ident}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     if len(raw) > MAX_BYTES[MAILBOX]:
         raise LabError("actor_message", "This message is larger than the lab keeps.", status=422)
-    with _folder(data_dir, name, MAILBOX, create=True) as target:
+    with actor_folder(data_dir, name, MAILBOX, create=True) as target:
         target.write(f"{ident}.json", raw, durable=True, strict=True)
     return ident
 
@@ -384,7 +384,7 @@ def sizes(data_dir, name: str) -> dict[str, int]:
     """Bytes of every file in the folder (each mailbox file as ``mailbox/NNNNNN.json``), and their sum.
     The lock file and any half-written temporary file (names starting with a dot) are left out."""
     out: dict[str, int] = {}
-    with _folder(data_dir, name) as source:
+    with actor_folder(data_dir, name) as source:
         for file in source.names():
             if file.startswith(".") or file == MAILBOX:
                 continue
@@ -392,7 +392,7 @@ def sizes(data_dir, name: str) -> dict[str, int]:
             if found is not None:
                 out[file] = found
     try:
-        source = _folder(data_dir, name, MAILBOX)
+        source = actor_folder(data_dir, name, MAILBOX)
     except LabError:
         source = None
     if source is not None:
@@ -424,7 +424,7 @@ def take_lock(data_dir, name: str):
     lock), or None while another process holds it."""
     import fcntl
 
-    with _folder(data_dir, name) as folder:
+    with actor_folder(data_dir, name) as folder:
         handle = folder.open(LOCK, "ab")
     try:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -450,7 +450,7 @@ def lock_holder(data_dir, name: str) -> dict | None:
     file is not made (reading the state writes nothing)."""
     import fcntl
 
-    with _folder(data_dir, name) as folder:
+    with actor_folder(data_dir, name) as folder:
         if folder.lstat(LOCK) is None:
             return None
         handle = folder.open(LOCK, "r+b")

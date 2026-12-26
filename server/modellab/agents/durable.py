@@ -85,12 +85,18 @@ def damaged() -> LabError:
                     "It may have been changed outside the lab or cut short. Run the workflow again.", 409)
 
 
-def _sha(value) -> str:
+def sha(value) -> str:
+    """The SHA-256 of a value's canonical JSON (sorted keys, no spaces): what a journal entry's inputs are compared by."""
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
-def _sealed(entry: dict) -> dict:
-    return {**entry, "sha256": _sha({k: v for k, v in entry.items() if k != "sha256"})}
+def sealed(entry: dict) -> dict:
+    """The entry with its own ``sha256`` over everything else in it, so a changed entry is found."""
+    return {**entry, "sha256": sha({k: v for k, v in entry.items() if k != "sha256"})}
+
+
+# The names this module used first, kept for its own code and its tests.
+_sha, _sealed = sha, sealed
 
 
 def _well_formed(entry: dict, run_id: str) -> bool:

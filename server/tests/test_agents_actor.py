@@ -758,7 +758,7 @@ def test_a_timer_dropped_after_delivery_is_not_set_again_by_a_replay(data, ollam
     actor_state.write(data, NAME, "timers.json", [])
     [open_turn] = actor_state.read(data, NAME, "turns.json")
     TurnJournal.load(data, open_turn["run_id"]).put(
-        {"step": "t1", "kind": "tool", "inputs_sha256": actor_turn._sha({"step": "t1", "tool": "set_timer", "arguments": arguments}),
+        {"step": "t1", "kind": "tool", "inputs_sha256": actor_turn.sha({"step": "t1", "tool": "set_timer", "arguments": arguments}),
          "verdict": "ran", "content": "", "key": key, "state": "intent", "at": T0.isoformat()})
     fake.script = queue(reply("Done."), reply("Watered."))  # the open turn, then the timer's own message
     report = wake(data, client)
