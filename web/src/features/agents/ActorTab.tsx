@@ -295,8 +295,8 @@ export function ActorTab({ overview, connection, model }: { overview: Overview; 
             <h2 id="ag-actor-timers">6. Timers</h2>
             <p>The agent sets a <GlossaryTerm term="Timer">timer</GlossaryTerm> itself, with its <code>set_timer</code> tool, when a message asks to be
               reminded: 1, 2, 5, 15 or 60 minutes. It is kept in <code>timers.json</code>, so it is still there after the lab restarts.</p>
-            <p className="ag-note">Timers do not wake the agent by themselves here: the lab contacts Ollama only when you press a button. On Cloudflare the
-              platform wakes the object at the alarm time.</p>
+            <p className="ag-note">Timers do not wake the agent by themselves here: the lab contacts Ollama only when you press a button. A timer becomes
+              due on the server’s clock and waits in <code>timers.json</code> until you deliver it.</p>
             <TimersTable view={view} onElapsed={setElapsed} />
             {view.full.timers && <p className="note">This agent has {limits?.timers ?? 16} timers waiting, the most the lab keeps: its next set_timer is refused.</p>}
             <Explained action="agents.actor.deliver">

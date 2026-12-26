@@ -87,7 +87,7 @@ A step that may be tried again after a failure runs *at least once*: perhaps twi
 
 ### Actor (agent that sleeps, actor model)
 
-One named thing with its own stored state and a mailbox, which handles the messages sent to it one at a time. Nothing else changes its state; other code only sends it messages. The Agents lab's *An agent that sleeps* tab builds one small: its whole state is a folder of files, and no process exists for it between messages. Microsoft Orleans calls its actors grains, and Cloudflare's Agents SDK runs each agent as a Durable Object.
+One named thing with its own stored state and a mailbox, which handles the messages sent to it one at a time. Nothing else changes its state; other code only sends it messages. The Agents lab's *An agent that sleeps* tab builds one small: its whole state is a folder of files, and no process exists for it between messages.
 
 ### Wake (of an agent that sleeps)
 
@@ -99,7 +99,7 @@ The messages waiting for an actor, one file each, handled oldest first. In the A
 
 ### Timer (in an agent, alarm, reminder)
 
-A note an agent leaves for itself to be handed back at a later time. In the Agents lab the agent sets one with its `set_timer` tool and it is kept in `timers.json`; when it is due it waits until you press *Deliver due timers*, which puts it in the mailbox as a message and wakes the agent. A platform such as Cloudflare's wakes the agent at the time by itself; the lab does not, so that it contacts Ollama only when you press a button.
+A note an agent leaves for itself to be handed back at a later time. In the Agents lab the agent sets one with its `set_timer` tool and it is kept in `timers.json`; when it is due it waits until you press *Deliver due timers*, which puts it in the mailbox as a message and wakes the agent. The lab never delivers a timer by itself, so that it contacts Ollama only when you press a button.
 
 ### Cold start
 
