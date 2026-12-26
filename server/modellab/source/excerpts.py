@@ -116,6 +116,7 @@ TITLES: dict[str, str] = {
     "durable_call": "A model call replayed from the journal or sent and journalled",
     "durable_effect": "Writing a side effect once, with an idempotency key",
     "durable_resume": "Resuming from the journal, or a copy without it",
+    "code_mode_walk": "The lab's interpreter walking a program's parse tree",
 }
 
 REQUIRED: list[str] = list(TITLES)

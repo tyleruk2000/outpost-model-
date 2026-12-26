@@ -805,6 +805,16 @@ export const excerptContexts = {
     next: "The workflow runs again from the top; journalled steps are replayed.",
     example: "Resume after an interruption at the key: three calls replayed, the line written once.",
   },
+  code_mode_walk: {
+    title: "The lab's interpreter walking a program",
+    trigger: "A code-mode run gives the program the model wrote to the lab's interpreter, in a child process.",
+    location: "Agents lab code mode, in a child process of the Python server",
+    input: "The program's parse tree, already checked against the subset, and the names of the tools it was offered.",
+    operation: "Python looks each node up in a fixed table and runs it, counting one step per node and checking the clock; a tool call is sent to the parent, which answers it.",
+    output: "What the program printed, or the refusal, limit or error that ended it.",
+    next: "The printed output, or the reason it stopped, is sent to the model as the next message.",
+    example: "The design's worked example calls list_datasets, list_runs and get_run three times, five tool calls, then prints ('run-a', 2.31).",
+  },
   lora_layer: {
     title: "Train an adapter on a frozen layer",
     trigger: "You press Grow the tree on the Model tree screen.",

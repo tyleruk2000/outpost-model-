@@ -409,7 +409,7 @@ FORBIDDEN = re.compile(r"\b(exec|eval|compile|__import__|getattr|setattr|globals
 
 def test_code_mode_never_runs_text_through_pythons_own_evaluators():
     files = sorted(CODE_MODE.glob("*.py"))
-    assert {"interpreter.py", "interface.py"} <= {path.name for path in files}
+    assert {"interpreter.py", "interface.py", "child.py", "host.py"} <= {path.name for path in files}
     found = [f"{path.name}: {line}" for path in files for line in path.read_text().splitlines()
              if FORBIDDEN.search(line)]
     assert found == []
@@ -422,7 +422,7 @@ def test_the_forbidden_pattern_finds_what_it_looks_for():
 
 
 def test_the_interpreter_imports_only_what_it_needs():
-    for name, allowed in (("interpreter.py", {"ast", "time"}),):
+    for name, allowed in (("interpreter.py", {"ast", "time"}), ("child.py", {"json", "sys", "resource"})):
         source = (CODE_MODE / name).read_text()
         imported = set(re.findall(r"^(?:import|from) ([\w.]+)", source, re.MULTILINE))
         assert imported - {"modellab.agents.code_mode", "modellab.agents.code_mode.interpreter",

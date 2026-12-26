@@ -119,6 +119,10 @@ _LIMIT_TEXT = {
 }
 
 
+# Every ending `LimitReached.limit` can name; the child process adds "cpu" (`host.py`).
+LIMIT_NAMES = frozenset(_LIMIT_TEXT) | {"memory"}
+
+
 class _Ending(Exception):
     """How a program ended other than by finishing. Carries what it printed and counted until then."""
 
