@@ -13,7 +13,7 @@ import { sessionTime } from "./Hardware";
 import { describeShape, formatLoss, isActive, trainedOnName } from "../../api/runQueries";
 import { queueStart, queueWords } from "./RunList";
 import { RunStatusWord } from "./RunStatusWord";
-import { useNarrowScreen } from "./useNarrowScreen";
+import { useNarrowScreen } from "../../components/useNarrowScreen";
 
 const NOTHING = () => undefined;
 

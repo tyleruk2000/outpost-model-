@@ -9,7 +9,7 @@
  * - `--small`: 40rem (640px) or narrower: rows and table cells stack into blocks.
  * - `--phone`: 48rem (768px) or narrower: the app's phone width (DESIGN.md, Layout):
  *   the header and menu stack above the screen. `not (--phone)` is everything wider.
- *   `NARROW_QUERY` in features/runs/useNarrowScreen.ts is the same query for scripts.
+ *   `NARROW_QUERY` in components/useNarrowScreen.ts is the same query for scripts.
  * - `--narrow`: 60rem (960px) or narrower: a screen's two columns become one.
  *
  * Other widths in feature stylesheets are local to one layout; breakpoints.test.ts

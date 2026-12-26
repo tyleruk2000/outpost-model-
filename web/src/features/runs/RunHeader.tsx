@@ -24,7 +24,7 @@ import { metricsKey } from "./metrics";
 import { isActive, RESUMABLE, type RunAction, runAction, runActionKey, stoppedByLab } from "../../api/runQueries";
 import { queueStart, queueWords } from "./RunList";
 import { RunStatusWord } from "./RunStatusWord";
-import { useNarrowScreen } from "./useNarrowScreen";
+import { useNarrowScreen } from "../../components/useNarrowScreen";
 
 const NOTHING = () => undefined;
 

@@ -135,7 +135,9 @@ queries: `--small` (40rem or narrower: rows and table cells stack), `--phone` (4
 narrower, the phone width above; `not (--phone)` is everything wider) and `--narrow`
 (60rem or narrower: two columns become one). A stylesheet imports that file and writes
 `@media (--phone)`. A width that only one layout needs stays written out in its own
-stylesheet and is listed in `web/src/app/breakpoints.test.ts`.
+stylesheet and is listed in `web/src/app/breakpoints.test.ts`. Scripts that need the
+phone width use `useNarrowScreen` (`web/src/components/useNarrowScreen.ts`), whose
+query the same test keeps equal to `--phone`.
 
 ## Elevation & Depth
 

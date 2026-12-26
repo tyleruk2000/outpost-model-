@@ -18,7 +18,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { guideHref } from "../../content/guideSlugs";
 import { microscopeSearch, type MicroscopeRoute } from "../microscope/paths";
 import { formatLoss } from "../../api/runQueries";
-import { useNarrowScreen } from "./useNarrowScreen";
+import { useNarrowScreen } from "../../components/useNarrowScreen";
 
 export type EvaluationSelection = {
   step: number | undefined;

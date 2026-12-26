@@ -36,7 +36,7 @@ import { ordinal } from "../train/queue";
 import { comparePath, describeShape, formatLoss, stoppedByLab, trainedOnName } from "../../api/runQueries";
 import { RunStatusWord } from "./RunStatusWord";
 import { SentRuns } from "../fleet/SentRuns";
-import { useNarrowScreen } from "./useNarrowScreen";
+import { useNarrowScreen } from "../../components/useNarrowScreen";
 
 /** A queued run's place in words: "next in the queue", "second in the queue". */
 export function queueWords(position: number): string {
