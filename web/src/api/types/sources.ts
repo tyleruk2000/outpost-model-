@@ -106,6 +106,7 @@ export type ExcerptName =
   | "durable_call"
   | "durable_effect"
   | "durable_resume"
+  | "code_mode_walk"
   | "mcp_handle"
   | "mcp_records_projection"
   | "actor_turn_effect"

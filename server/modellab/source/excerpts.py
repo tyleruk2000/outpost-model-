@@ -116,6 +116,7 @@ TITLES: dict[str, str] = {
     "durable_call": "A model call replayed from the journal or sent and journalled",
     "durable_effect": "Writing a side effect once, with an idempotency key",
     "durable_resume": "Resuming from the journal, or a copy without it",
+    "code_mode_walk": "The lab's interpreter walking a program's parse tree",
     "mcp_handle": "Answering one MCP request without a network",
     "mcp_records_projection": "Choosing what of a run or dataset an MCP tool may return",
     "actor_turn_effect": "An agent's side effect made once, keyed in the file it changes",
