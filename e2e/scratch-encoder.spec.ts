@@ -5,6 +5,8 @@ import type { PassageDetail } from "../web/src/features/embeddings/api";
 import type { RankReceipt } from "../web/src/features/embeddings/scratchApi";
 import type { JobStatus, PinnedEncoder, PromptPreview, SearchReceipt, Snapshot } from "../web/src/features/knowledge/types";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
+import { waitForRun } from "./helpers/records";
 
 const corpusApi = "/api/embeddings/bundles";
 const reading = (value: number) => Number(value.toPrecision(6)).toString();
@@ -46,20 +48,13 @@ async function screenshot(panel: Locator, info: TestInfo, file: string) {
   }
 }
 async function fitsPhone(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
 }
 
 interface RunReceipt { id: string; kind: string; status: string; checkpoints: number[]; config: {
   pair_bundle_id: string; embedding_input_evidence: { used_training_passages: number; vocab_size: number; eligible_training_queries: number };
 }; total_steps: number }
-async function waitForRun(request: APIRequestContext, id: string): Promise<RunReceipt> {
-  let current!: RunReceipt;
-  await expect.poll(async () => {
-    current = await (await request.get(`/api/runs/${id}`)).json();
-    return current.status;
-  }, { timeout: 40_000 }).toBe("finished");
-  return current;
-}
+const waitForTrainedRun = (request: APIRequestContext, id: string) => waitForRun<RunReceipt>(request, id, { timeout: 40_000 });
 
 test("trains the real field-station encoder and follows one real vector, update and held-back ranking", async ({ page, request, baseURL }, info) => {
   test.setTimeout(120_000);
@@ -108,7 +103,7 @@ test("trains the real field-station encoder and follows one real vector, update 
   expect(actual.config.pair_bundle_id).toBe(bundle.bundle_id);
   expect(actual.config.embedding_input_evidence.eligible_training_queries).toBe(3);
   await expect(page).toHaveURL(`/runs/${actual.id}`);
-  const run = await waitForRun(request, actual.id);
+  const run = await waitForTrainedRun(request, actual.id);
   expect(run.checkpoints).toEqual([0, 12, 24]);
   await expect(page.getByRole("heading", { name: "Contrastive batch loss", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Samples" })).toHaveCount(0);
@@ -310,7 +305,7 @@ async function followIntoKnowledge(page: Page, request: APIRequestContext, compa
     learning_rate: 0.003, warmup_steps: 0, weight_decay: 0.1, grad_clip: 1, seed: 91,
     eval_interval: 1, eval_iters: 1, checkpoint_interval: 1, save_initial: true,
   } } }));
-  await waitForRun(request, answer.id);
+  await waitForTrainedRun(request, answer.id);
 
   const action = (name: string) => page.getByRole("button", { name, exact: true });
   const choice = (name: string) => page.getByRole("combobox", { name, exact: true });
@@ -410,7 +405,7 @@ test("trains the staged Outpost encoder and opens a real partial final ranking w
   await expect(page.getByText(/Fitted on all 13 Train passages and 9 eligible Train questions/)).toBeVisible();
   const actual = await posted<RunReceipt>(page, page.getByRole("button", { name: /^(Start encoder training|Add encoder to the queue)$/ }), "/api/runs");
   expect(actual.config.pair_bundle_id).toBe(bundle.bundle_id);
-  await waitForRun(request, actual.id);
+  await waitForTrainedRun(request, actual.id);
   await page.getByRole("link", { name: "Evaluate this encoder at update 24" }).press("Enter");
   await page.getByRole("combobox", { name: "Question split", exact: true }).selectOption("final");
   await page.getByRole("combobox", { name: "Saved evaluation question", exact: true }).selectOption("weak-messages-1");
@@ -439,7 +434,7 @@ test("recovers one real encoder admission after its receipt is held across selec
   const previous = await request.post("/api/runs", { data: { kind: "embedding", config: { pair_bundle_id: bundle } } });
   expect(previous.ok()).toBeTruthy();
   const previousId = (await previous.json()).id as string;
-  await waitForRun(request, previousId);
+  await waitForTrainedRun(request, previousId);
 
   await page.goto(`/runs/${previousId}`);
   const teaching = page.getByRole("region", { name: "What you are looking at" });

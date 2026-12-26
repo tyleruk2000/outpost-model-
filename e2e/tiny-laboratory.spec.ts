@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { Trace } from "../web/src/features/tiny/types";
 import { rounded, roundedPair } from "../web/src/features/tiny/format";
 import { writeFileSync } from "node:fs";
+import { noPageOverflow } from "./helpers/layout";
 
 test("whole-word Tiny leads with each step's evidence and keeps the model diagram in its lesson and Explore", async ({page,baseURL},info)=>{
   const errors:string[]=[];page.on("pageerror",error=>errors.push(error.message));
@@ -51,7 +52,7 @@ test("whole-word Tiny leads with each step's evidence and keeps the model diagra
   for(const width of [1440,390]) for(const theme of ["Light","Dark"]) {
     await page.setViewportSize({width,height:900});
     await page.getByRole("button",{name:theme,exact:true}).press("Enter");
-    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     await capture("tiny-starting-weights",width,theme);
   }
   await expandedCase.selectOption("9");
@@ -95,7 +96,7 @@ test("whole-word Tiny leads with each step's evidence and keeps the model diagra
   for(const width of [1440,390]) for(const theme of ["Light","Dark"]){
     await page.setViewportSize({width,height:900});
     await page.getByRole("button",{name:theme,exact:true}).press("Enter");
-    await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     await capture("tiny-captured-update",width,theme);
   }
   await expandedCase.selectOption("9");
@@ -265,7 +266,7 @@ test("tiny model saves, captures, replays and resumes from its ordinary checkpoi
     await page.getByRole("button", {name:theme, exact:true}).click();
     for (const view of ["Weights", "Gradients", "Attention", "Activations", "Predictions"]) {
       await page.getByRole("button", {name:view, exact:true}).click();
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+      await noPageOverflow(page, 390);
     }
   }
   expect(failures).toEqual([]);

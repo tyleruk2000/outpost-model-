@@ -2,9 +2,10 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
 import type { TensorWindow } from "../web/src/features/microscope/tensors/tensorApi";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
+import { createDataset, fitTokeniser, startRun, waitForRun } from "./helpers/records";
 
 test("opens exact private tensor values, checkpoint differences, a download and AdamW moments", async ({ context, page, request, baseURL }, info) => {
   const lab = new URL(baseURL!);
@@ -25,24 +26,16 @@ test("opens exact private tensor values, checkpoint differences, a download and 
 
   const authored = Array.from({ length: 28 }, (_, index) =>
     `Estuary reading ${index}. Green reeds bend in the wind. A brass gauge marks high water.`).join("\n");
-  const saved = await request.post("/api/datasets", { data: { name: "Authored private estuary notes", private: true,
-    sources: [{ type: "text", title: "Estuary exercise", text: authored }] } });
-  expect(saved.ok()).toBeTruthy();
-  const dataset: DatasetInfo = await saved.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
-  const fitted = await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "char" } });
-  expect(fitted.ok()).toBeTruthy();
-  const tokeniser: TokeniserInfo = await fitted.json();
-  await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status).toBe("ready");
-  const started = await request.post("/api/runs", { data: { kind: "gpt", config: {
+  const dataset = await createDataset(request, { name: "Authored private estuary notes", private: true,
+    sources: [{ type: "text", title: "Estuary exercise", text: authored }] });
+  const tokeniser = await fitTokeniser(request, { dataset_id: dataset.id, type: "char" });
+  const run = await startRun(request, "gpt", {
     dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 1, n_head: 2, n_embd: 32, block_size: 16,
     batch_size: 2, dropout: 0.2, steps: 3, checkpoint_interval: 3, snapshot_interval: 2, eval_interval: 3,
     learning_rate: 0.003, weight_decay: 0.1, grad_clip: 1, sampling: "random", sample_prompt: "Estuary",
     warmup_steps: 0, seed: 71, save_initial: true,
-  } } });
-  expect(started.ok(), await started.text()).toBeTruthy();
-  const run: RunInfo = await started.json();
-  await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status).toBe("finished");
+  });
+  await waitForRun(request, run.id);
 
   const data = assertDisposableDataDir(process.env.MODELLAB_E2E_DATA);
   const python = resolve("../server/.venv/bin/python");
@@ -137,7 +130,7 @@ test("opens exact private tensor values, checkpoint differences, a download and 
     for (const theme of ["Light", "Dark"]) {
       await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).press("Enter");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       await panel.locator(".tensor-readout").evaluate(element => {
         element.scrollIntoView({ block: "start" });
         const header = document.querySelector(".shell__header")?.getBoundingClientRect().height ?? 0;

@@ -2,9 +2,11 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
+import type { RunInfo } from "../web/src/api/types";
 import type { ModelManifest } from "../web/src/features/microscope/modelState";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
+import { createDataset, fitTokeniser } from "./helpers/records";
 
 for (const isPrivate of [false, true]) test(`follows real saved ${isPrivate ? "private " : ""}GPT weights through the model microscope`, async ({ context, page, request, baseURL }, info) => {
   const lab = new URL(baseURL!);
@@ -36,16 +38,10 @@ for (const isPrivate of [false, true]) test(`follows real saved ${isPrivate ? "p
   const text = Array.from({ length: 24 }, (_, index) =>
     `Harbour note ${index}. The oar slips into the water. Two gulls turn over the boats.`).join("\n");
   const datasetName = isPrivate ? "Authored private harbour notebook" : "Authored harbour notebook";
-  const saved = await request.post("/api/datasets", { data: {
+  const dataset = await createDataset(request, {
     name: datasetName, private: isPrivate, sources: [{ type: "text", title: "Harbour notes", text }],
-  } });
-  expect(saved.ok(), await saved.text()).toBeTruthy();
-  const dataset: DatasetInfo = await saved.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
-  const fitted = await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "char" } });
-  expect(fitted.ok(), await fitted.text()).toBeTruthy();
-  const tokeniser: TokeniserInfo = await fitted.json();
-  await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status).toBe("ready");
+  });
+  const tokeniser = await fitTokeniser(request, { dataset_id: dataset.id, type: "char" });
 
   const config = new URLSearchParams({
     dataset_id: dataset.id, tokeniser_id: tokeniser.id,
@@ -186,7 +182,7 @@ for (const isPrivate of [false, true]) test(`follows real saved ${isPrivate ? "p
     for (const theme of ["Light", "Dark"]) {
       await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).click();
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       if (width === 390) {
         const scroll = page.getByRole("region", { name: "Saved state comparison" });
         await expect(scroll).toHaveAttribute("tabindex", "0");

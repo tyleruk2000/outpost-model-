@@ -7,12 +7,13 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 import { durable, evidence, guard, root, serveDurable } from "./workflows-fixture";
+import { noPageOverflow } from "./helpers/layout";
 
 async function noSideScroll(page: Page) {
   for (const [width, theme] of [[390, "dark"], [1440, "light"]] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: theme });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
   }
 }
 

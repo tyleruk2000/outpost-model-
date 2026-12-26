@@ -1,6 +1,7 @@
 import { createServer, type Server, type Socket } from "node:net";
 import { expect, type Page, test } from "@playwright/test";
 import { forgetMachinesAt, startMachineLab } from "./fleet-processes.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 // The Machines screen on the suite's own lab, as the control lab: the empty state at
 // 1440 and 390 px in both themes; the adds a person can get wrong on their own (an
@@ -36,8 +37,7 @@ function watchRequests(page: Page): string[] {
 }
 
 async function noPageScroll(page: Page, width: number) {
-  const scrollWidth = await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth));
-  expect(scrollWidth).toBeLessThanOrEqual(width);
+  await noPageOverflow(page, width);
 }
 
 async function openForm(page: Page) {

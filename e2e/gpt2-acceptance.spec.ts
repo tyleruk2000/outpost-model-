@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync, writeFileSync, realpathSync, lstatSync } from 'node:fs';
 import { join, basename } from 'node:path';
+import { noPageOverflow } from "./helpers/layout";
 
 test('local GPT-2 actions produce exact saved comparison through the browser', async ({ page, request, baseURL }, info) => {
   test.skip(process.env.MODELLAB_GPT2_BROWSER_ACCEPTANCE !== '1', 'Requires the reviewed disposable acceptance instance');
@@ -108,7 +109,7 @@ test('local GPT-2 actions produce exact saved comparison through the browser', a
         minWidth: style.minWidth, text: element.textContent?.slice(0, 100) };
     }).filter(value => value.right > innerWidth || value.left < 0));
     writeFileSync(info.outputPath(`overflow-${width}-${theme}.json`), JSON.stringify(overflow, null, 2));
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     await page.screenshot({ path: info.outputPath(`gpt2-real-${width}-${theme}.png`), fullPage: true });
   }
   writeFileSync(info.outputPath('actual-gpt2-browser-evidence.json'), JSON.stringify({ run, prepared, saved, comparison: result }, null, 2));

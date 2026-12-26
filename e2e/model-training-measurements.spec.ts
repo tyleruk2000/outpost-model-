@@ -1,6 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import type { DatasetInfo, RunInfo, RunMetrics, TokeniserInfo } from "../web/src/api/types";
+import type { RunInfo, RunMetrics } from "../web/src/api/types";
+import { noPageOverflow } from "./helpers/layout";
+import { createDataset, fitTokeniser } from "./helpers/records";
 
 test("reads actual training measurements at an initial save, a snapshot and a final save", async ({
   context, page, request, baseURL,
@@ -18,16 +20,10 @@ test("reads actual training measurements at an initial save, a snapshot and a fi
 
   const authored = Array.from({ length: 42 }, (_, index) =>
     `Orchard log ${index}. Rain falls on the pears. A wren calls from the gate.\n`).join("");
-  const input = await request.post("/api/datasets", { data: {
+  const dataset = await createDataset(request, {
     name: "Authored orchard logs", sources: [{ type: "text", title: "Orchard logs", text: authored }],
-  } });
-  expect(input.ok(), await input.text()).toBeTruthy();
-  const dataset: DatasetInfo = await input.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
-  const fitted = await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "char" } });
-  expect(fitted.ok(), await fitted.text()).toBeTruthy();
-  const tokeniser: TokeniserInfo = await fitted.json();
-  await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status).toBe("ready");
+  });
+  const tokeniser = await fitTokeniser(request, { dataset_id: dataset.id, type: "char" });
   const config = {
     dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 1,
     n_head: 2, n_embd: 32, block_size: 16, batch_size: 2, dropout: 0, steps: 3,
@@ -106,7 +102,7 @@ test("reads actual training measurements at an initial save, a snapshot and a fi
     for (const theme of ["Light", "Dark"]) {
       await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).click();
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       if (saveEvidence) {
         await chart.press("Home");
         await chart.press("ArrowRight");
@@ -122,7 +118,7 @@ test("reads actual training measurements at an initial save, a snapshot and a fi
   await expect(panel.getByText("Where the time goes", { exact: true })).toBeVisible();
   await expect(panel.getByText(/A recorded timing interval covers steps 1–3/).first()).toBeVisible();
   await expect(panel.getByText("This run used the CPU for training.")).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
   await panel.getByRole("link", { name: "Open this run" }).press("Enter");
   await expect(page).toHaveURL(/\?step=2&compare=3$/);
   const metricsLink = page.getByRole("link", { name: "Read training measurements at saved step 2" });

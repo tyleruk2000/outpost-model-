@@ -10,7 +10,7 @@
 
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { evidence, guard } from "./agents-fixture";
-import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
+import type { RunInfo } from "../web/src/api/types";
 import { countModel } from "./classic-fixture";
 import { exportZip } from "./notes-fixture";
 import { models, seedCaptures } from "./outpost-chat-fixture";
@@ -25,28 +25,21 @@ import { overflow, widenText, WIDER } from "./widen-text";
 import { gradingApi, gradingCorpus } from "./grading-fixture";
 import { fineTune } from "./model-tree-fixture";
 import { ASSISTANT, CLAIM, courseRecords, courseTokeniser, LEARNS, withModelClaim } from "./courses-fixture";
+import { createDataset, fitTokeniser, startRun, waitForRun } from "./helpers/records";
 
 async function train(request: APIRequestContext) {
   const text = Array.from({ length: 20 }, (_, index) => `Harbour note ${index}. Grey gulls circle the quay.`).join("\n");
-  const created = await request.post("/api/datasets", { data: {
+  const dataset = await createDataset(request, {
     name: "Authored harbour notes for checking wide text", private: true, sources: [{ type: "text", title: "Harbour notes", text }],
-  } });
-  expect(created.ok(), await created.text()).toBeTruthy();
-  const dataset: DatasetInfo = await created.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
-  const fitted = await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "char" } });
-  expect(fitted.ok(), await fitted.text()).toBeTruthy();
-  const tokeniser: TokeniserInfo = await fitted.json();
-  await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status).toBe("ready");
-  const started = await request.post("/api/runs", { data: { kind: "gpt", config: {
+  });
+  const tokeniser = await fitTokeniser(request, { dataset_id: dataset.id, type: "char" });
+  const run = await startRun(request, "gpt", {
     dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 2, n_head: 2, n_embd: 64, block_size: 64,
     seed: 5, dropout: 0, use_layer_norm: true, batch_size: 2, steps: 2, checkpoint_interval: 2, eval_interval: 2,
     learning_rate: 0.003, weight_decay: 0.1, grad_clip: 1, sample_prompt: "Grey", warmup_steps: 0, sampling: "random",
     record_layer_gradients: true,
-  } } });
-  expect(started.ok(), await started.text()).toBeTruthy();
-  const run: RunInfo = await started.json();
-  await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status).toBe("finished");
+  });
+  await waitForRun(request, run.id);
   return run;
 }
 

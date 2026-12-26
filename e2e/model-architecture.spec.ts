@@ -2,38 +2,29 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
-import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
+import type { RunInfo } from "../web/src/api/types";
 import type { TensorWindow } from "../web/src/features/microscope/tensors/tensorApi";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { createTextDataset, fitTokeniser, startRun, waitForRun } from "./helpers/records";
+import { noPageOverflow } from "./helpers/layout";
 
 async function train(request: APIRequestContext, custom: boolean) {
   const text = Array.from({ length: 28 }, (_, index) =>
     `Tide journal ${index}. Three red boats turn slowly. The bell rings as the water rises.`).join("\n");
-  const created = await request.post("/api/datasets", { data: {
-    name: custom ? "Authored open tide journal" : "Authored private tide journal",
-    private: !custom, sources: [{ type: "text", title: "Tide journal", text }],
-  } });
-  expect(created.ok(), await created.text()).toBeTruthy();
-  const dataset: DatasetInfo = await created.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
-  const fitted = await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "char" } });
-  expect(fitted.ok(), await fitted.text()).toBeTruthy();
-  const tokeniser: TokeniserInfo = await fitted.json();
-  await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status).toBe("ready");
+  const dataset = await createTextDataset(request, custom ? "Authored open tide journal" : "Authored private tide journal", text,
+    { title: "Tide journal", isPrivate: !custom });
+  const tokeniser = await fitTokeniser(request, { dataset_id: dataset.id, type: "char" });
 
   const shape = custom ? {
     n_layer: 3, n_head: 4, n_embd: 48, block_size: 24, seed: 32, dropout: 0.25,
     use_position: false, use_causal_mask: false, use_residual: false, use_mlp: false, tie_weights: false,
   } : { n_layer: 2, n_head: 2, n_embd: 64, block_size: 64, seed: 71, dropout: 0.2 };
-  const started = await request.post("/api/runs", { data: { kind: "gpt", config: {
+  const run = await startRun(request, "gpt", {
     dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", ...shape, use_layer_norm: true,
     batch_size: 2, steps: 3, checkpoint_interval: 3, snapshot_interval: 2, eval_interval: 3, save_initial: true,
     learning_rate: 0.003, weight_decay: 0.1, grad_clip: 1, sample_prompt: "Tide", warmup_steps: 0, sampling: "random",
-  } } });
-  expect(started.ok(), await started.text()).toBeTruthy();
-  const run: RunInfo = await started.json();
-  await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status).toBe("finished");
-  const finished: RunInfo = await (await request.get(`/api/runs/${run.id}`)).json();
+  });
+  const finished = await waitForRun(request, run.id);
   expect(finished.checkpoints).toEqual([0, 3]);
   expect(finished.snapshots).toEqual([2]);
   return run;
@@ -180,7 +171,7 @@ for (const custom of [false, true]) test(`inspects the saved ${custom ? "custom 
         for (const theme of ["Light", "Dark"]) {
           await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).click();
           await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
-          await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+          await noPageOverflow(page, width);
           if (width === 1440) {
             await expect.poll(() => map.evaluate(element => element.scrollWidth - element.clientWidth), { timeout: 2_000 })
               .toBeLessThanOrEqual(2);
@@ -237,7 +228,7 @@ for (const custom of [false, true]) test(`inspects the saved ${custom ? "custom 
       await panel.locator("summary", { hasText: /^Feed-forward layer$/ }).press("Enter");
       await panel.locator("summary", { hasText: /^Feed-forward output dropout$/ }).press("Enter");
       await expect(panel.getByText(/feed-forward projection output before adding the incoming rows.*saved rate 0\.2/i)).toBeVisible();
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      await noPageOverflow(page, 390);
 
       await map.getByRole("button", { name: "Inspect Vocabulary scores" }).press("Enter");
       const tied = panel.getByRole("link", { name: "Open tok_emb.weight in Saved tensors" });
@@ -391,7 +382,7 @@ test("follows a single saved occurrence through spatial attention, one exact wei
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).click();
     await calculation.locator("summary", { hasText: /^Exact operands$/ }).press("Enter");
     await calculation.locator("summary", { hasText: /^Exact source and receipt$/ }).press("Enter");
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await noPageOverflow(page, 390);
     await calculation.locator("summary", { hasText: /^Exact source and receipt$/ }).press("Enter");
     await calculation.locator("summary", { hasText: /^Exact operands$/ }).press("Enter");
   }

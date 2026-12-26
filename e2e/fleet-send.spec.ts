@@ -1,6 +1,8 @@
 import { expect, type APIRequestContext, type Page, test } from "@playwright/test";
-import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
+import type { TokeniserInfo } from "../web/src/api/types";
 import { forgetMachinesAt, startMachineLab } from "./fleet-processes.mjs";
+import { noPageOverflow } from "./helpers/layout";
+import { createDataset, startRun } from "./helpers/records";
 
 // Sending a run to a real second lab (fleet-processes.mjs) and following it: the suite's
 // lab is the control lab. A GPT run's page shows every item that would leave before
@@ -21,21 +23,16 @@ test.use({ actionTimeout: 30_000, navigationTimeout: 60_000 });
 const TEXT = Array.from({ length: 40 }, (_, index) => `Line ${index}: the tide turns and the gulls settle.\n`).join("");
 
 async function localRun(request: APIRequestContext, steps: number): Promise<string> {
-  const made = await request.post("/api/datasets", { data: { name: `Tides ${steps}`, private: false, sources: [{ type: "text", title: "Tide notes", text: TEXT }] } });
-  expect(made.ok(), await made.text()).toBeTruthy();
-  const dataset: DatasetInfo = await made.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
+  const dataset = await createDataset(request, { name: `Tides ${steps}`, private: false, sources: [{ type: "text", title: "Tide notes", text: TEXT }] });
   const fitted = await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "char" } });
   expect(fitted.ok(), await fitted.text()).toBeTruthy();
   const tokeniser: TokeniserInfo = await fitted.json();
-  const started = await request.post("/api/runs", { data: { kind: "gpt", config: {
+  const run = await startRun(request, "gpt", {
     dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 1, n_head: 2, n_embd: 32,
     block_size: 12, batch_size: 2, dropout: 0, steps, checkpoint_interval: steps, snapshot_interval: 0,
     eval_interval: Math.min(steps, 10), learning_rate: 0.003, weight_decay: 0.1, grad_clip: 1, sampling: "random",
     sample_prompt: "Line", warmup_steps: 0, seed: 7,
-  } } });
-  expect(started.ok(), await started.text()).toBeTruthy();
-  const run: RunInfo = await started.json();
+  });
   // Only its settings are sent: it need not train here.
   await request.post(`/api/runs/${run.id}/stop`);
   await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status, { timeout: 60_000 })
@@ -54,7 +51,7 @@ function watchRequests(page: Page): string[] {
 }
 
 async function fits(page: Page, width: number) {
-  expect(await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+  await noPageOverflow(page, width);
 }
 
 async function press(page: Page, name: string | RegExp) {

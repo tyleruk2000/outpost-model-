@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, test, type Locator } from "@playwright/test";
 import type { DoneEvent, GenStep, PromptEvent, RunInfo, RunMetrics } from "../web/src/api/types";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 test("reads the selected training save and the actual reply without changing saved weights", async ({ context, page, request, baseURL }, info) => {
   test.setTimeout(90_000);
@@ -74,7 +75,7 @@ test("reads the selected training save and the actual reply without changing sav
     await target.evaluate(element => element.scrollIntoView({ block: "start", behavior: "instant" }));
     await target.screenshot({ path: info.outputPath(name + ".png"), style: ".shell__header { position: static !important; }" });
   };
-  const noOverflow = () => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  const noOverflow = () => noPageOverflow(page, 390);
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.emulateMedia({ reducedMotion: "reduce" });

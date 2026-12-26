@@ -1,5 +1,7 @@
 import { expect, test, type APIRequestContext, type Locator } from "@playwright/test";
-import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
+import type { TokeniserInfo } from "../web/src/api/types";
+import { noPageOverflow } from "./helpers/layout";
+import { createDataset, startRun } from "./helpers/records";
 
 /**
  * Deleting a run's snapshots and then the run itself, on the run's page and on Storage,
@@ -9,21 +11,16 @@ import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
  */
 async function finishedRun(request: APIRequestContext, title: string): Promise<string> {
   const text = Array.from({ length: 24 }, (_, index) => `Line ${index}: the tide turns and the gulls settle.\n`).join("");
-  const made = await request.post("/api/datasets", { data: { name: title, private: false, sources: [{ type: "text", title: "Notes", text }] } });
-  expect(made.ok(), await made.text()).toBeTruthy();
-  const dataset: DatasetInfo = await made.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
+  const dataset = await createDataset(request, { name: title, private: false, sources: [{ type: "text", title: "Notes", text }] });
   const fitted = await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "char" } });
   expect(fitted.ok(), await fitted.text()).toBeTruthy();
   const tokeniser: TokeniserInfo = await fitted.json();
-  const started = await request.post("/api/runs", { data: { kind: "gpt", config: {
+  const run = await startRun(request, "gpt", {
     dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 1, n_head: 2, n_embd: 32,
     block_size: 12, batch_size: 2, dropout: 0, steps: 3, checkpoint_interval: 3, snapshot_interval: 1,
     eval_interval: 3, learning_rate: 0.003, weight_decay: 0.1, grad_clip: 1, sampling: "random",
     sample_prompt: "Line", warmup_steps: 0, seed: 7,
-  } } });
-  expect(started.ok(), await started.text()).toBeTruthy();
-  const run: RunInfo = await started.json();
+  });
   await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status, { timeout: 60_000 }).toBe("finished");
   return run.id;
 }
@@ -35,7 +32,7 @@ for (const width of [390, 1280]) {
     await page.goto(`/runs/${id}`);
     const main = page.getByRole("main");
     const press = async (locator: Locator) => { await expect(locator).toBeEnabled(); await locator.focus(); await locator.press("Enter"); };
-    const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const fits = () => noPageOverflow(page, width);
 
     const snapshots = main.getByRole("button", { name: "Delete the snapshots", exact: true });
     await press(snapshots);
@@ -90,7 +87,7 @@ test("an archived run's question gives its archive copy's recorded size and hold
     await expect(question.getByText(/sizes as the lab recorded them, not measured now/)).toBeVisible();
     await expect(restore).toBeDisabled();
     await expect(row.getByText("Restore waits while the deletion question is open.")).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await noPageOverflow(page, 390);
     await page.keyboard.press("Escape");
     await expect(opener).toBeFocused();
     await expect(restore).toBeEnabled();
@@ -117,7 +114,7 @@ test("a run is deleted from Storage through the same preview, at phone width", a
   const question = row.getByRole("region", { name: `Delete GPT run ${id}?` });
   await expect(question).toBeFocused();
   await expect(question.getByText(`runs/${id}`, { exact: true })).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
   await page.keyboard.press("Escape");
   await expect(opener).toBeFocused();
   await opener.press("Enter");

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
 
 /**
  * The Map's Patterns tab against the real built lab and its own server, on the suite's
@@ -46,7 +47,7 @@ test.describe("Map, Patterns tab", () => {
       await main.getByRole("button", { name: /^Not in the lab yet \(\d+\)$/ }).click();
       await expect(table.getByRole("button")).toHaveCount(4);
 
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       expect(writes).toEqual([]);
     });
   }

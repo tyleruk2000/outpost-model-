@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { noPageOverflow } from "./helpers/layout";
 
 /**
  * Deleting one own Qwen example set from Storage through the shared preview and
@@ -26,7 +27,7 @@ for (const [width, theme] of [[390, "dark"], [1280, "light"]] as const) {
     await page.addInitScript(selected => localStorage.setItem("modellab.theme", selected), theme);
     await page.goto("/storage");
     const press = async (locator: Locator) => { await expect(locator).toBeEnabled(); await locator.focus(); await locator.press("Enter"); };
-    const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const fits = () => noPageOverflow(page, width);
 
     const group = page.getByRole("region", { name: "Own example sets", exact: true });
     const opener = group.getByRole("button", { name: `Delete: Own example set “${name}” (3 rows)`, exact: true });

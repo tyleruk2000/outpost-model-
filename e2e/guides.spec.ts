@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
 
 for (const theme of ["light", "dark"] as const) {
   test(`reads the bundled guides by keyboard at phone width in ${theme} theme`, async ({ context, page, baseURL }, info) => {
@@ -83,7 +84,7 @@ for (const theme of ["light", "dark"] as const) {
     const svg = decodeURIComponent((await diagram.getAttribute("src"))!.slice("data:image/svg+xml,".length));
     const ink = await page.locator("html").evaluate(root => getComputedStyle(root).getPropertyValue("--ink-1").trim());
     expect(svg).toContain(ink);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await noPageOverflow(page, 390);
     if (process.env.MODELLAB_LEARNING_SCREENSHOTS) {
       await diagram.evaluate(image => image.scrollIntoView({ block: "center", behavior: "instant" }));
       await diagram.screenshot({ path: info.outputPath(`guides-diagram-${theme}.png`) });

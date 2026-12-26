@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import { noPageOverflow } from "./helpers/layout";
 
 /** HTTP protocol fixtures exercise the browser. No model, Outpost or Docker process is started. */
 for (const theme of ["light", "dark"] as const) {
@@ -135,7 +136,7 @@ for (const theme of ["light", "dark"] as const) {
         const button = (name: string) => main.getByRole("button", { name, exact: true });
         const nav = main.getByRole("navigation", { name: "Recorder views" });
         const fit = async () => {
-          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+          await noPageOverflow(page, width);
           expect(await main.evaluate(m => m.scrollWidth)).toBeLessThanOrEqual(width);
         };
         await expect(page).toHaveTitle("Outpost recorder · Model lab");

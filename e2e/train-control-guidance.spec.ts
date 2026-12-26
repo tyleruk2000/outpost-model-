@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type TestInfo } from "@playwright/test";
 import type { KindInfo } from "../web/src/api/types";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 async function checkAdvice(row: Locator) {
   await expect(row.locator(".control-help__short").first()).toHaveText(/\S/);
@@ -35,7 +36,7 @@ test("explains the live settings for all three model kinds while keeping trainin
     for (const width of [1440, 390]) for (const theme of ["Light", "Dark"]) {
       await page.setViewportSize({ width, height: 950 });
       await page.getByRole("button", { name: theme, exact: true }).press("Enter");
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       if (process.env.MODELLAB_LEARNING_SCREENSHOTS) {
         await target.screenshot({ path: info.outputPath(`${name}-${width}-${theme.toLowerCase()}.png`),
           animations: "disabled", style: ".shell__header { position: static !important; }" });

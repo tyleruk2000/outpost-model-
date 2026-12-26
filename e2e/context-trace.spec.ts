@@ -6,6 +6,7 @@ import { expect, test, type APIRequestContext, type APIResponse, type Locator, t
 import type { ChatRequest, ChatStepEvent, DoneEvent, PromptEvent } from "../web/src/api/types";
 import type { Comparison, SearchReceipt, Snapshot } from "../web/src/features/knowledge/types";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 const step = 240;
 const question = "How many servers does Falcon use?";
@@ -85,8 +86,7 @@ async function checkLayouts(page: Page, info: TestInfo, evidence: string, target
     const toggle = page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true });
     await toggle.press("Space");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
-    const contentWidth = await page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth));
-    expect(contentWidth, `${evidence} at ${width} in ${theme}`).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width, `${evidence} at ${width} in ${theme}`);
     const path = info.outputPath(`${evidence}-${width}-${theme.toLowerCase()}.png`);
     await target.scrollIntoViewIfNeeded();
     if (capture) await capture(path);

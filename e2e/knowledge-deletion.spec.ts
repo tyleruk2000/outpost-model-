@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Locator } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
 
 /**
  * Deleting saved knowledge-base evidence on its own page through the shared preview and
@@ -36,7 +37,7 @@ for (const [width, theme] of [[390, "dark"], [1280, "light"]] as const) {
     await page.goto(`/knowledge/snapshots/${id}`);
     const main = page.getByRole("main");
     const press = async (locator: Locator) => { await expect(locator).toBeEnabled(); await locator.focus(); await locator.press("Enter"); };
-    const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const fits = () => noPageOverflow(page, width);
 
     const opener = main.getByRole("button", { name: "Review deletion", exact: true }).first();
     await press(opener);

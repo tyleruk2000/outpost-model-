@@ -2,25 +2,21 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, renameSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
+import type { RunInfo } from "../web/src/api/types";
 import type { ModelManifest } from "../web/src/features/microscope/modelState";
 import type { PromptObservation, PromptRequest } from "../web/src/features/microscope/prompt/promptApi";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
+import { createDataset, fitTokeniser, waitForRun } from "./helpers/records";
 
 async function fitPlaybackInputs(request: APIRequestContext, privateData: boolean) {
   const text = Array.from({ length: 24 }, (_, index) =>
     `Harbour note ${index}. The oar slips into the water. Two gulls turn over the boats.`).join("\n");
-  const dataset = await request.post("/api/datasets", { data: {
+  const data = await createDataset(request, {
     name: privateData ? "Authored private playback notebook" : "Authored saved playback notebook",
     private: privateData, sources: [{ type: "text", title: "Harbour notes", text }],
-  } });
-  expect(dataset.ok(), await dataset.text()).toBeTruthy();
-  const data: DatasetInfo = await dataset.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${data.id}`)).json()).status).toBe("ready");
-  const fitted = await request.post("/api/tokenisers", { data: { dataset_id: data.id, type: "char" } });
-  expect(fitted.ok(), await fitted.text()).toBeTruthy();
-  const tokeniser: TokeniserInfo = await fitted.json();
-  await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status).toBe("ready");
+  });
+  const tokeniser = await fitTokeniser(request, { dataset_id: data.id, type: "char" });
   return { dataset_id: data.id, tokeniser_id: tokeniser.id };
 }
 
@@ -131,7 +127,7 @@ test("plays actual saved GPT revisions, waits, and preserves the older history e
     await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
     for (const theme of ["Light", "Dark"]) {
       await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).click();
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       await timeline.screenshot({ path: info.outputPath(`saved-playback-${width}-${theme.toLowerCase()}.png`) });
       await page.screenshot({ path: info.outputPath(`model-microscope-playback-${width}-${theme.toLowerCase()}.png`) });
     }
@@ -322,7 +318,7 @@ test("plays only sparse native saves and reads their actual probabilities on one
     const started = await request.post("/api/runs", { data: { kind: "gpt", config: settings } });
     expect(started.ok(), await started.text()).toBeTruthy();
     const run: RunInfo = await started.json();
-    await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status).toBe("finished");
+    await waitForRun(request, run.id);
     const finished: RunInfo = await (await request.get(`/api/runs/${run.id}`)).json();
     expect(finished.steps_available).toEqual(steps);
     return finished;
@@ -425,7 +421,7 @@ test("plays only sparse native saves and reads their actual probabilities on one
   await timeline.screenshot({ path: info.outputPath("sparse-playback-step-6-1440-dark.png") });
   await page.setViewportSize({ width: 390, height: 844 });
   await theme.getByRole("button", { name: "Light" }).click();
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await noPageOverflow(page, 390);
   await timeline.screenshot({ path: info.outputPath("sparse-playback-step-6-390-light.png") });
   await slider.press("ArrowRight");
   await checkFrame(10, 2, 3, final);

@@ -5,6 +5,7 @@ import { type APIRequestContext, type APIResponse, type Page, expect, test } fro
 import { ASSISTANT, courseRecords, LEARNS, withModelClaim } from "./courses-fixture";
 import { savedQwenRun } from "./learn-lookup-fixture";
 import { ownQwenSteps } from "./own-qwen-fixture";
+import { waitForRun } from "./helpers/records";
 
 // The lab sends a Content-Security-Policy and X-Frame-Options on every response
 // (server/modellab/hosts.py). Every screen must work under that policy unchanged, and no
@@ -28,7 +29,7 @@ async function records(request: APIRequestContext) {
     batch_size: 2, dropout: 0, steps: 6, checkpoint_interval: 3, eval_interval: 3, eval_iters: 1, learning_rate: 0.003,
     warmup_steps: 0, weight_decay: 0.1, grad_clip: 1, sampling: "random", sample_prompt: "The", seed: 92,
   } } }));
-  await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status).toBe("finished");
+  await waitForRun(request, run.id);
   return { dataset: dataset.id as string, tokeniser: tokeniser.id as string, run: run.id as string };
 }
 

@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
 
 const fixture = process.env.MODELLAB_DEVELOPMENT_TEST_REPORT;
 const local = process.env.MODELLAB_DEVELOPMENT_EVAL_CONFIG;
@@ -27,7 +28,7 @@ test("opens the bundled public example on demand without model tools", async ({ 
   await hybrid.press("Space");
   await expect(report.getByText("122 of 127 eligible")).toBeVisible();
   await expect(report.getByRole("figure", { name: "Follow this question from text to score" })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
   // The tables stay readable at 390 px (lab-1tt): a number or a one-word label never breaks
   // across lines, and the passage column keeps room for words; a wider table scrolls in its box.
   const broken = await report.evaluate(element => Array.from(element.querySelectorAll("table td, table th"), cell => {
@@ -100,7 +101,7 @@ test("opens the frozen development report and reruns it by keyboard when configu
     await page.setViewportSize({ width, height: 1000 });
     for (const theme of ["Light", "Dark"]) {
       await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true }).press("Enter");
-      await expect.poll(() => page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       await flow.screenshot({ path: info.outputPath(`retrieval-${width}-${theme}.png`) });
     }
   }

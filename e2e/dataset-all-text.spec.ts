@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
 
 test("reads both complete saved splits together and returns to the selected page", async ({ page, request, baseURL }, info) => {
   const source = 'Radio 🌙 signals cross the sea. '.repeat(70);
@@ -23,7 +24,7 @@ test("reads both complete saved splits together and returns to the selected page
     await page.setViewportSize({ width, height: 1000 });
     await page.getByRole('button', { name: theme, exact: true }).click();
     await page.getByLabel('All saved training text').scrollIntoViewIfNeeded();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     await page.screenshot({ path: info.outputPath(`complete-text-${width}.png`), fullPage: true });
   }
   await page.getByRole('button', { name: 'Back to pages', exact: true }).press('Enter');

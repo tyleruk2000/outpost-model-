@@ -65,6 +65,10 @@ The end-to-end suite builds the web app,
 starts the server on a spare port with a temporary data folder, and trains Tiny models
 for real; it needs `cd e2e && pnpm install` and Playwright's Chromium
 (`pnpm --dir e2e exec playwright install chromium`) the first time.
+Specs share two helpers: `e2e/helpers/layout.ts` has `noPageOverflow(page, width)`, the
+one check for no page scroll (the viewport is that wide, and neither the body nor the
+document element scrolls wider, polled), and `e2e/helpers/records.ts` makes datasets,
+tokenisers and runs through the API and waits for them.
 
 Server tests use the `lab` fixture in `server/tests/conftest.py`, which gives a real app
 on a temporary data folder; models in tests are tiny so the suite stays fast on a CPU.

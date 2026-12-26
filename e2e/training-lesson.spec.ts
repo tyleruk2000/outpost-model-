@@ -1,6 +1,8 @@
-import { expect, test, type BrowserContext, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { expect, test, type BrowserContext, type Locator, type TestInfo } from "@playwright/test";
 import type { AttributionResult, DatasetInfo, InspectResult, RunInfo, RunMetrics, TokeniserInfo } from "../web/src/api/types";
 import type { LessonComparison } from "../web/src/features/runs/trainingLessonModel";
+import { noPageOverflow } from "./helpers/layout";
+import { createDataset, fitTokeniser } from "./helpers/records";
 
 const firstText = "The birds near the river";
 const updatedText = "The stones beside";
@@ -14,10 +16,6 @@ async function capture(target: Locator, info: TestInfo, name: string) {
     path: info.outputPath(`${name}.png`), animations: "disabled",
     style: ".shell__header { position: static !important; }",
   });
-}
-
-async function noPageOverflow(page: Page) {
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 }
 
 async function keepTrafficLocal(context: BrowserContext, lab: URL, errors: string[]) {
@@ -97,7 +95,7 @@ test("opens a saved tokeniser, trains one real CPU model and reads matched check
     await page.getByRole("button", { name: "Light", exact: true }).click();
     await capture(setup, info, "training-setup-desktop-light");
     await page.setViewportSize({ width: 390, height: 844 });
-    await noPageOverflow(page);
+    await noPageOverflow(page, 390);
     await capture(setup, info, "training-setup-phone-light");
     await page.setViewportSize({ width: 1440, height: 1080 });
     const admission = waitForPost(startPath);
@@ -268,7 +266,7 @@ test("opens a saved tokeniser, trains one real CPU model and reads matched check
       await capture(comparison, info, `training-comparison-desktop-${theme.toLowerCase()}`);
       await capture(panel.getByRole("list", { name: "Planned checkpoints" }), info, `training-steps-desktop-${theme.toLowerCase()}`);
       await page.setViewportSize({ width: 390, height: 844 });
-      await noPageOverflow(page);
+      await noPageOverflow(page, 390);
       for (const [caption, file] of [
         ["Most likely next token at each step", "training-leading-pieces"],
         ["What stayed fixed and what was measured", "training-measurement-scope"],
@@ -299,7 +297,7 @@ test("opens a saved tokeniser, trains one real CPU model and reads matched check
     await textField.fill(updatedText);
     await expect(comparison).toHaveCount(0);
     await expect(later).toHaveValue("12");
-    await noPageOverflow(page);
+    await noPageOverflow(page, 390);
     await panel.getByRole("checkbox", { name: "Use this private model" }).press("Space");
     await expect(compareButton).toBeDisabled();
     expect(new URL(page.url()).search).toBe("");
@@ -314,18 +312,12 @@ test("contains one long token from a saved byte-pair tokeniser at phone width", 
   page.on("pageerror", error => errors.push(error.message));
   page.on("console", message => { if (message.type() === "error") errors.push(message.text()); });
   const longPiece = "z".repeat(128);
-  const datasetResponse = await request.post("/api/datasets", { data: {
+  const dataset = await createDataset(request, {
     name: "Long-piece training text", sources: [{ type: "text", title: "Repeated labels", text: `${longPiece}\n`.repeat(800) }],
-  } });
-  expect(datasetResponse.ok(), await datasetResponse.text()).toBeTruthy();
-  const dataset: DatasetInfo = await datasetResponse.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
-  const tokeniserResponse = await request.post("/api/tokenisers", { data: {
+  });
+  const tokeniser = await fitTokeniser(request, {
     dataset_id: dataset.id, type: "bpe", vocab_size: 263,
-  } });
-  expect(tokeniserResponse.ok(), await tokeniserResponse.text()).toBeTruthy();
-  const tokeniser: TokeniserInfo = await tokeniserResponse.json();
-  await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status).toBe("ready");
+  });
   const admission = await request.post(startPath, { data: { dataset_id: dataset.id, tokeniser_id: tokeniser.id } });
   expect(admission.ok(), await admission.text()).toBeTruthy();
   const run: RunInfo = await admission.json();
@@ -346,7 +338,7 @@ test("contains one long token from a saved byte-pair tokeniser at phone width", 
   expect(tokenBox!.x + tokenBox!.width).toBeLessThanOrEqual(stripBox!.x + stripBox!.width + 1);
   await token.locator(".token").focus();
   await expect(token.locator(".token")).toBeFocused();
-  await noPageOverflow(page);
+  await noPageOverflow(page, 390);
   await capture(shared, info, "training-long-piece-phone");
   expect(errors).toEqual([]);
 });

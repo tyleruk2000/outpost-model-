@@ -10,6 +10,8 @@ import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { ASSISTANT, courseRecords, LEARNS } from "./courses-fixture";
 import { overflow, widenText } from "./widen-text";
+import { noPageOverflow } from "./helpers/layout";
+import { startRun } from "./helpers/records";
 
 const COURSE = "how-a-language-model-writes";
 
@@ -33,7 +35,7 @@ async function variants(page: Page, name: string, outputPath: (name: string) => 
   for (const width of [390, 1440]) for (const theme of ["Light", "Dark"]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true }).press("Enter");
-    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${name} at ${width} px, ${theme}`).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width, `${name} at ${width} px, ${theme}`);
     await page.screenshot({ path: outputPath(`${name}-${width}-${theme.toLowerCase()}.png`), fullPage: true });
   }
   await page.setViewportSize({ width: 390, height: 844 });
@@ -200,13 +202,11 @@ test("the third pass's hands-on steps work by keyboard on the learner's own lab 
   const fitting: TokeniserInfo = await (await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "char" } })).json();
   await expect.poll(async () => (await (await request.get(`/api/tokenisers/${fitting.id}`)).json()).status).toBe("ready");
   const tokeniser: TokeniserInfo = await (await request.get(`/api/tokenisers/${fitting.id}`)).json();
-  const started = await request.post("/api/runs", { data: { kind: "gpt", config: {
+  const run = await startRun(request, "gpt", {
     dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 1, n_head: 2, n_embd: 32, block_size: 16, batch_size: 4,
     dropout: 0, steps: 20, checkpoint_interval: 10, eval_interval: 10, eval_iters: 1, learning_rate: 0.01, warmup_steps: 0,
     weight_decay: 0.1, grad_clip: 1, sampling: "random", sample_prompt: "The", seed: 11,
-  } } });
-  expect(started.ok(), await started.text()).toBeTruthy();
-  const run: RunInfo = await started.json();
+  });
   await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status, { timeout: 60_000 }).toBe("finished");
   await courseRecords(request);
   const bundle = await (await request.post("/api/embeddings/bundles/authored")).json();

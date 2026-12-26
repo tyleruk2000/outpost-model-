@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { models, seedCaptures } from "./outpost-chat-fixture";
+import { noPageOverflow } from "./helpers/layout";
 
 /**
  * Outpost chat through the lab, on the real server and real capture files: the context view and
@@ -26,7 +27,7 @@ for (const [width, theme] of [[1440, "light"], [390, "dark"]] as const) {
     await page.addInitScript(selected => localStorage.setItem("modellab.theme", selected), theme);
     const main = page.getByRole("main");
     const press = async (locator: Locator, key = "Enter") => { await expect(locator).toBeEnabled(); await locator.focus(); await locator.press(key); };
-    const fit = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    const fit = () => noPageOverflow(page, width);
 
     await page.goto("/recorder?view=captures&session=outpost-chat-e2e&turn=desk");
     await press(main.getByRole("button", { name: "6. What was in the context", exact: true }));

@@ -2,33 +2,27 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type APIRequestContext } from "@playwright/test";
-import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
+import type { RunInfo } from "../web/src/api/types";
 import type { Receipt, TokenEvidence } from "../web/src/features/microscope/embeddings/embeddingsApi";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
+import { createDataset, fitTokeniser, startRun, waitForRun } from "./helpers/records";
 
 async function authoredRun(request: APIRequestContext, isPrivate: boolean) {
   const text = Array.from({ length: 32 }, (_, i) =>
     `Harbour note ${i}. The oar slips into the water. Two gulls turn over the boats.\n`).join("");
-  const input = await request.post("/api/datasets", { data: {
+  const dataset = await createDataset(request, {
     name: "Authored harbour notes", private: isPrivate, sources: [{ type: "text", title: "Harbour notes", text }],
-  } });
-  expect(input.ok(), await input.text()).toBeTruthy();
-  const dataset: DatasetInfo = await input.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
-  const fitted = await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "char" } });
-  expect(fitted.ok(), await fitted.text()).toBeTruthy();
-  const tokeniser: TokeniserInfo = await fitted.json();
-  await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status).toBe("ready");
-  const started = await request.post("/api/runs", { data: { kind: "gpt", config: {
+  });
+  const tokeniser = await fitTokeniser(request, { dataset_id: dataset.id, type: "char" });
+  const run = await startRun(request, "gpt", {
     dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 1,
     n_head: 2, n_embd: 32, block_size: 16, batch_size: 2, dropout: 0,
     steps: 3, checkpoint_interval: 3, snapshot_interval: 2, eval_interval: 3,
     learning_rate: 0.003, weight_decay: 0.1, grad_clip: 1, sampling: "random", sample_prompt: "Harbour",
     warmup_steps: 0, seed: 71, save_initial: true, tie_weights: false,
-  } } });
-  expect(started.ok(), await started.text()).toBeTruthy();
-  const run: RunInfo = await started.json();
-  await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status).toBe("finished");
+  });
+  await waitForRun(request, run.id);
   const finished: RunInfo = await (await request.get(`/api/runs/${run.id}`)).json();
   expect(finished.checkpoints).toEqual([0, 3]);
   expect(finished.snapshots).toEqual([2]);
@@ -197,7 +191,7 @@ test("compares real saved vectors in 2D and 3D and plays only saved frames", asy
       for (const theme of ["Light", "Dark"]) {
         await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).click();
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
-        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await noPageOverflow(page, width);
         const name = `embedding-map-${dimension}d-${width}-${theme.toLowerCase()}`;
         const path = info.outputPath(`${name}.png`);
         const charts = panel.locator(".embeddings-results > .embeddings-frame-grid");

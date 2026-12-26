@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
 
 test("separates a downloads outage from the task board and recovers by keyboard", async ({ context, page, baseURL }, info) => {
   const origin = new URL(baseURL!).origin;
@@ -38,7 +39,7 @@ test("separates a downloads outage from the task board and recovers by keyboard"
   await expect(failure).toContainText("The download list is temporarily unavailable.");
   await expect(failure).toContainText("Try reading the list again.");
   expect((await failure.boundingBox())!.y).toBeLessThan(844);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await noPageOverflow(page, 390);
   await page.screenshot({ path: info.outputPath("downloads-separate-outage-390.png"), animations: "disabled" });
   unavailable = false;
   await failure.getByRole("button", { name: "Try again", exact: true }).press("Enter");
@@ -72,7 +73,7 @@ test("keeps the coding exercise editable when the runner is unavailable or clean
   await expect(page.getByText(/The runner cannot yet confirm that its previous Python workspace/)).toBeVisible();
   await expect(editor).toContainText("authored signal");
   await expect(page.getByRole("button", { name: "Debug Python", exact: true })).toHaveCount(0);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await noPageOverflow(page, 390);
   await page.screenshot({ path: info.outputPath("coding-editor-cleanup-390.png"), animations: "disabled" });
   expect(execution).toEqual([]);
 });

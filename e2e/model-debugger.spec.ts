@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
 import type { CapturedStep } from "../web/src/features/microscope/debugger/debuggerApi";
+import { noPageOverflow } from "./helpers/layout";
+import { createDataset, fitTokeniser, startRun, waitForRun } from "./helpers/records";
 
 async function waitForDebuggerSave(page: Page, panel: Locator, step: number) {
   const ready = panel.getByText(`This capture uses the primary saved step ${step}.`);
@@ -48,24 +49,16 @@ test("captures a real mature private CPU update and replays every stage locally 
 
   const authored = Array.from({ length: 28 }, (_, index) =>
     `Estuary reading ${index}. Green reeds bend in the wind. A brass gauge marks high water.`).join("\n");
-  const saved = await request.post("/api/datasets", { data: { name: "Authored private estuary notes", private: true,
-    sources: [{ type: "text", title: "Estuary exercise", text: authored }] } });
-  expect(saved.ok()).toBeTruthy();
-  const dataset: DatasetInfo = await saved.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
-  const fitted = await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "char" } });
-  expect(fitted.ok()).toBeTruthy();
-  const tokeniser: TokeniserInfo = await fitted.json();
-  await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status).toBe("ready");
-  const started = await request.post("/api/runs", { data: { kind: "gpt", config: {
+  const dataset = await createDataset(request, { name: "Authored private estuary notes", private: true,
+    sources: [{ type: "text", title: "Estuary exercise", text: authored }] });
+  const tokeniser = await fitTokeniser(request, { dataset_id: dataset.id, type: "char" });
+  const run = await startRun(request, "gpt", {
     dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 1, n_head: 2, n_embd: 32, block_size: 16,
     batch_size: 2, dropout: 0.25, steps: 3, checkpoint_interval: 1, eval_interval: 1,
     learning_rate: 0.003, weight_decay: 0.1, grad_clip: 0.07, sampling: "random", sample_prompt: "Estuary",
     warmup_steps: 2, seed: 71, save_initial: true,
-  } } });
-  expect(started.ok(), await started.text()).toBeTruthy();
-  const run: RunInfo = await started.json();
-  await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status).toBe("finished");
+  });
+  await waitForRun(request, run.id);
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`/microscope?run=${run.id}&step=1&compare=3`);
@@ -136,7 +129,7 @@ test("captures a real mature private CPU update and replays every stage locally 
       return new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     }, theme);
     await frame.screenshot({ path: info.outputPath(filename), animations: "disabled" });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await noPageOverflow(page, width);
   }
   const sourceDetails = replay.getByText("Captured data and source", { exact: true });
   await sourceDetails.press("Enter");

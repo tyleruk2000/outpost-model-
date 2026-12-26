@@ -2,9 +2,11 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type APIRequestContext, type Page, type Request, type Route } from "@playwright/test";
-import type { ChatRequest, DatasetInfo, DoneEvent, GenStep, PromptEvent, RunInfo } from "../web/src/api/types";
+import type { ChatRequest, DoneEvent, GenStep, PromptEvent } from "../web/src/api/types";
 import type { PromptObservation } from "../web/src/features/microscope/prompt/promptApi";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
+import { createTextDataset, fitTokeniser, startRun, waitForRun } from "./helpers/records";
 
 test.use({ actionTimeout: 15_000 });
 
@@ -13,25 +15,15 @@ const text = Array.from({ length: 30 }, (_, index) =>
   "Estuary note " + index + ". A reed bends by the bank. Water rises near the brass gauge.\n").join("");
 
 async function makePrivateRun(request: APIRequestContext) {
-  const added = await request.post("/api/datasets", { data: {
-    name: "Private authored estuary notes", private: true, sources: [{ type: "text", title: "Field notes", text }],
-  } });
-  expect(added.ok(), await added.text()).toBeTruthy();
-  const dataset: DatasetInfo = await added.json();
-  await expect.poll(async () => (await (await request.get("/api/datasets/" + dataset.id)).json()).status).toBe("ready");
-  const fitted = await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "bpe", vocab_size: 270 } });
-  expect(fitted.ok(), await fitted.text()).toBeTruthy();
-  const tokeniser = await fitted.json();
-  await expect.poll(async () => (await (await request.get("/api/tokenisers/" + tokeniser.id)).json()).status).toBe("ready");
-  const trained = await request.post("/api/runs", { data: { kind: "gpt", config: {
+  const dataset = await createTextDataset(request, "Private authored estuary notes", text, { title: "Field notes" });
+  const tokeniser = await fitTokeniser(request, { dataset_id: dataset.id, type: "bpe", vocab_size: 270 });
+  const run = await startRun(request, "gpt", {
     dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 2, n_head: 2, n_embd: 32,
     block_size: 10, batch_size: 2, dropout: 0.15, steps: 3, checkpoint_interval: 3, snapshot_interval: 2,
     eval_interval: 3, learning_rate: 0.003, weight_decay: 0.1, grad_clip: 1, sampling: "random",
     sample_prompt: "Estuary", warmup_steps: 0, seed: 91, save_initial: true,
-  } } });
-  expect(trained.ok(), await trained.text()).toBeTruthy();
-  const run: RunInfo = await trained.json();
-  await expect.poll(async () => (await (await request.get("/api/runs/" + run.id)).json()).status).toBe("finished");
+  });
+  await waitForRun(request, run.id);
   return run.id;
 }
 
@@ -224,7 +216,7 @@ test("keeps every exact saved-model view tied to a real private Chat token and r
     for (const theme of ["Light", "Dark"]) {
       await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme, exact: true }).press("Enter");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await noPageOverflow(page, width);
       const suffix = width + "-" + theme.toLowerCase() + ".png";
       await banner.screenshot({ path: info.outputPath("chat-origin-" + suffix), ...screenshot });
       await inspector.screenshot({ path: info.outputPath("chat-activations-" + suffix), ...screenshot });
@@ -474,7 +466,7 @@ test("plays the recorded reply phases without generating another answer", async 
   await playback.getByRole("combobox",{name:"Reply token",exact:true}).selectOption("1");
   await expect(playback.getByRole("heading",{name:"Read the retained input"})).toBeVisible();
   await page.setViewportSize({width:390,height:844});
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBeTruthy();
+  await noPageOverflow(page, 390);
   expect(posts).toEqual([]);
   if(process.env.MODELLAB_SCREENSHOTS_DIR){
     await page.setViewportSize({width:1440,height:900});

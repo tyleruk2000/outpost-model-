@@ -3,29 +3,25 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
+import type { RunInfo } from "../web/src/api/types";
 import type { PromptObservation, MatchedScore } from "../web/src/features/microscope/prompt/promptApi";
 import type { TensorWindow } from "../web/src/features/microscope/tensors/tensorApi";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { noPageOverflow } from "./helpers/layout";
+import { createDataset, fitTokeniser } from "./helpers/records";
 
 const draft = Array.from({ length: 35 }, (_, i) =>
   `Tide entry ${i}. Three red boats turn slowly. The bell rings before the water rises.\n`).join("");
 
 async function makeInputs(request: APIRequestContext) {
-  const source = await request.post("/api/datasets", { data: {
+  const dataset = await createDataset(request, {
     private: true, name: "Authored tide comparison notes",
     sources: [{ type: "text", title: "Tide diary", text: draft }],
-  } });
-  expect(source.ok(), await source.text()).toBeTruthy();
-  const dataset: DatasetInfo = await source.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
+  });
   async function fit(type: "char" | "bpe") {
-    const created = await request.post("/api/tokenisers", { data: {
+    const tokeniser = await fitTokeniser(request, {
       dataset_id: dataset.id, type, ...(type === "bpe" ? { vocab_size: 264 } : {}),
-    } });
-    expect(created.ok(), await created.text()).toBeTruthy();
-    const tokeniser: TokeniserInfo = await created.json();
-    await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status).toBe("ready");
+    });
     return tokeniser.id;
   }
   return { dataset_id: dataset.id, fitted: await fit("char"), unlike: await fit("bpe") };
@@ -192,14 +188,7 @@ test("compares real saved GPTs and keeps validation and unrelated tasks honest",
   for (const appearance of ["Light", "Dark"]) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: appearance }).press("Enter");
-    const layout = await page.evaluate(() => {
-      const width = document.documentElement.scrollWidth;
-      const overflow = width <= 390 ? [] : Array.from(document.querySelectorAll("main *"))
-        .filter(node => node.getBoundingClientRect().right > 391 && node.clientWidth > 0)
-        .slice(0, 8).map(node => [node.tagName, node.getAttribute("class"), Math.round(node.getBoundingClientRect().right)]);
-      return { width, overflow };
-    });
-    expect(layout.width, JSON.stringify(layout.overflow)).toBeLessThanOrEqual(390);
+    await noPageOverflow(page, 390);
   }
 
   await page.setViewportSize({ width: 1440, height: 1060 });

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
 import { exampleNewText, examplePracticeText } from "../web/src/features/tokenisers/methodExample";
+import { noPageOverflow } from "./helpers/layout";
 
 test("chooses a tokeniser beside real, separate examples of the three cuts", async ({ page, request, baseURL }, info) => {
   const system = await request.get("/api/system");
@@ -47,7 +48,7 @@ test("chooses a tokeniser beside real, separate examples of the three cuts", asy
     await expect(bytePair).toBeChecked();
     await expect(form.getByText(/Your tokeniser learns its own vocabulary/)).toBeVisible();
     await expect(form.getByText(/tokeniser supplied with it/)).toBeVisible();
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     if (process.env.MODELLAB_LEARNING_SCREENSHOTS) {
       await form.screenshot({ path: info.outputPath(`tokeniser-choices-${width}-${theme.toLowerCase()}.png`) });
     }

@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fineTune } from "./model-tree-fixture";
+import { noPageOverflow } from "./helpers/layout";
 
 test("grows a real model tree from a fine-tune by keyboard, and its files and numbers match", async ({ page, request, baseURL }, info) => {
   test.setTimeout(180_000);
@@ -46,7 +47,7 @@ test("grows a real model tree from a fine-tune by keyboard, and its files and nu
   for (const width of [1440, 390]) for (const theme of ["Light", "Dark"]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.getByRole("button", { name: theme, exact: true }).press("Enter");
-    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     await page.screenshot({ path: info.outputPath(`model-tree-${width}-${theme}.png`), fullPage: true });
   }
   expect(readdirSync(runFolder, { recursive: true }).map(String).sort()).toEqual(before);

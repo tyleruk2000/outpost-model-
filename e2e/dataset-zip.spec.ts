@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
 
 const zip = execFileSync("../server/.venv/bin/python", ["-c", `
 import io,sys,zipfile
@@ -26,7 +27,7 @@ test("ZIP selection makes a real dataset and Settings offers safe deletion previ
     await page.setViewportSize({ width, height: 1000 });
     await page.getByRole("button", { name: theme, exact: true }).press("Enter");
     await expect(importZip).toBeInViewport();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     if (process.env.MODELLAB_LEARNING_SCREENSHOTS) {
       await page.screenshot({ path: info.outputPath(`zip-entry-${width}-${theme.toLowerCase()}.png`) });
     }
@@ -52,7 +53,7 @@ test("ZIP selection makes a real dataset and Settings offers safe deletion previ
     await page.setViewportSize({ width, height: 1000 });
     await page.getByRole('button', { name: theme, exact: true }).click();
     await page.getByRole('region', { name: 'Files inside ZIP' }).scrollIntoViewIfNeeded();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
     if (process.env.MODELLAB_LEARNING_SCREENSHOTS) {
       await page.screenshot({ path: info.outputPath(`zip-contents-${width}-${theme.toLowerCase()}.png`) });
     }

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
 
 for (const theme of ["light", "dark"]) {
   test(`recorder model download, cancel and retry by keyboard at 390px in ${theme}`, async ({ page }, info) => {
@@ -72,7 +73,7 @@ for (const theme of ["light", "dark"]) {
     await expect(page.getByLabel("Installed Ollama model tag", { exact: true })).toHaveValue(selected, {timeout:2500});
     await expect(action("Check or restore Qwen3 and Ollama")).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-theme",theme);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await noPageOverflow(page, 390);
     expect(writes).toEqual([root+"/model-assets",root+"/model-assets/1/cancel",root+"/model-assets",root+"/model-assets"]);
     expect(errors).toEqual([]);
     await page.screenshot({path:info.outputPath("model-download-"+theme+".png")});

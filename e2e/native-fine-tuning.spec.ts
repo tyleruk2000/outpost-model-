@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import type { RunInfo } from '../web/src/api/types';
 import type { NativePreview } from '../web/src/features/fineTuning/nativeApi';
+import { noPageOverflow } from './helpers/layout';
 function inventory(root:string):Record<string,string> { const out:Record<string,string>={}; function walk(dir:string){for(const e of readdirSync(dir,{withFileTypes:true})){const path=join(dir,e.name);if(e.isDirectory())walk(path);else out[path.slice(root.length)]=createHash('sha256').update(readFileSync(path)).digest('hex');}}walk(root);return out; }
 async function post(request:APIRequestContext,path:string,data:unknown) {const r=await request.post(path,{data});expect(r.ok(),await r.text()).toBe(true);return r.json();}
 test('real native child keeps the parent, shows actual original IDs and compares child zero with its final weights',async({page,request,baseURL},info)=>{
@@ -31,7 +32,7 @@ test('real native child keeps the parent, shows actual original IDs and compares
  await expect(table).toBeVisible();
  for(const pair of preview.split_preview.train.first_pairs){const cells=table.locator('tbody tr').nth(pair.position);await expect(cells.locator('td').nth(0)).toHaveText(String(pair.input.id));await expect(cells.locator('td').nth(2)).toHaveText(String(pair.target.id));}
  await expect(page.getByText(`${preview.split_preview.train.tokens} tokens · ${preview.split_preview.train.unknown_tokens} unknown · ${preview.split_preview.train.known_target_tokens} known next-token targets.`)).toBeVisible();
- for(const width of [1440,390])for(const theme of ['Light','Dark']){await page.setViewportSize({width,height:1000});await page.getByRole('button',{name:theme,exact:true}).press('Enter');await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:info.outputPath(`preview-${width}-${theme}.png`),fullPage:true});}
+ for(const width of [1440,390])for(const theme of ['Light','Dark']){await page.setViewportSize({width,height:1000});await page.getByRole('button',{name:theme,exact:true}).press('Enter');await noPageOverflow(page,width);await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:info.outputPath(`preview-${width}-${theme}.png`),fullPage:true});}
  await page.getByLabel('Updates',{exact:true}).fill('4');
  const startResponse=page.waitForResponse(r=>r.url().endsWith('/api/fine-tuning/native/runs'));await page.getByRole('button',{name:'Start new learning run',exact:true}).press('Enter');const child:RunInfo=await(await startResponse).json();
  await expect.poll(async()=>(await(await request.get(`/api/runs/${child.id}`)).json()).status).toBe('finished');
@@ -43,7 +44,7 @@ test('real native child keeps the parent, shows actual original IDs and compares
  await page.getByRole('button',{name:'Score the matched validation prefix',exact:true}).press('Enter');const matched=await(await matchedResponse).json();
  expect(matched.primary.source.step).toBe(0);expect(matched.comparison.source.step).toBe(4);expect(matched.primary.source.run_id).toBe(child.id);
  await expect(page.getByRole('region',{name:'Validation score A'})).toContainText(String(Number(matched.primary.mean_nats_per_target.toPrecision(6))));
- for(const width of [1440,390])for(const theme of ['Light','Dark']){await page.setViewportSize({width,height:1000});await page.getByRole('button',{name:theme,exact:true}).press('Enter');await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:info.outputPath(`comparison-${width}-${theme}.png`),fullPage:true});}
+ for(const width of [1440,390])for(const theme of ['Light','Dark']){await page.setViewportSize({width,height:1000});await page.getByRole('button',{name:theme,exact:true}).press('Enter');await noPageOverflow(page,width);await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:info.outputPath(`comparison-${width}-${theme}.png`),fullPage:true});}
  await page.getByLabel('Text for both models', { exact: true }).fill('abc');
  const promptResponses:unknown[]=[];page.on('response',async response=>{if(response.url().endsWith('/api/model-prompt/observe'))promptResponses.push(await response.json());});
  await page.getByRole('button',{name:'Compare this input',exact:true}).press('Enter');await expect.poll(()=>promptResponses.length).toBe(2);

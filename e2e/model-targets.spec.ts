@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from "@playwright/test";
-import type { DatasetInfo, RunInfo, TokeniserInfo } from "../web/src/api/types";
 import type { TargetData } from "../web/src/features/microscope/targets/targetsApi";
 import { assertDisposableDataDir } from "./disposable-data.mjs";
+import { createDataset, fitTokeniser, startRun, waitForRun } from "./helpers/records";
+import { noPageOverflow } from "./helpers/layout";
 
 const endpoint = "/api/model-targets/read";
 const title = "Training data and targets";
@@ -11,26 +12,18 @@ const title = "Training data and targets";
 async function makeRun(request: APIRequestContext, privateData: boolean) {
   const texts = ["Buoy seven drifts by the tide. Black birds fly north.", "A brass gauge marks the shallows. Blue rope dries on deck."]
     .map(note => Array.from({ length: 22 }, (_, index) => `${note} Log ${index}.`).join("\n"));
-  const created = await request.post("/api/datasets", { data: {
+  const dataset = await createDataset(request, {
     name: privateData ? "Authored private harbour exercise" : "Authored public harbour exercise",
     private: privateData, sources: texts.map((text, index) => ({ type: "text", title: `Harbour note ${index}`, text })),
-  } });
-  expect(created.ok(), await created.text()).toBeTruthy();
-  const dataset: DatasetInfo = await created.json();
-  await expect.poll(async () => (await (await request.get(`/api/datasets/${dataset.id}`)).json()).status).toBe("ready");
-  const fitted = await request.post("/api/tokenisers", { data: { dataset_id: dataset.id, type: "char" } });
-  expect(fitted.ok(), await fitted.text()).toBeTruthy();
-  const tokeniser: TokeniserInfo = await fitted.json();
-  await expect.poll(async () => (await (await request.get(`/api/tokenisers/${tokeniser.id}`)).json()).status).toBe("ready");
-  const started = await request.post("/api/runs", { data: { kind: "gpt", config: {
+  });
+  const tokeniser = await fitTokeniser(request, { dataset_id: dataset.id, type: "char" });
+  const run = await startRun(request, "gpt", {
     dataset_id: dataset.id, tokeniser_id: tokeniser.id, device: "cpu", n_layer: 1, n_head: 2, n_embd: 16, block_size: 32,
     batch_size: 6, dropout: 0, steps: 3, checkpoint_interval: 3, snapshot_interval: 2, eval_interval: 3,
     learning_rate: 0.003, weight_decay: 0.1, grad_clip: 1, sampling: "random", sample_prompt: "Buoy",
     warmup_steps: 0, seed: 71, save_initial: true, use_causal_mask: !privateData,
-  } } });
-  expect(started.ok(), await started.text()).toBeTruthy();
-  const run: RunInfo = await started.json();
-  await expect.poll(async () => (await (await request.get(`/api/runs/${run.id}`)).json()).status).toBe("finished");
+  });
+  await waitForRun(request, run.id);
   return { run, dataset, tokeniser, text: texts[0]! };
 }
 
@@ -159,7 +152,7 @@ test("real saved steps show native shifted batches, a snapshot window and access
     for (const theme of ["Light", "Dark"]) {
       await page.getByRole("group", { name: "Theme" }).getByRole("button", { name: theme }).press("Enter");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       const filename = info.outputPath(`training-targets-${width}-${theme.toLowerCase()}.png`);
       await panel.locator(".targets-readout").screenshot({ path: filename, animations: "disabled" });
       await info.attach(`Training targets ${width} ${theme}`, { path: filename, contentType: "image/png" });
@@ -181,7 +174,7 @@ test("real saved steps show native shifted batches, a snapshot window and access
   await expect(panel.getByRole("table", { name: "Input access by prediction position" })).toBeVisible();
   await panel.getByText("Exact IDs and shapes").press("Enter");
   await expect(panel.getByRole("table", { name: "Exact input and target IDs" })).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
 
   await page.getByRole("combobox", { name: "Saved step" }).selectOption("2");
   await expect(panel.getByRole("heading", { name: "Batch for update 1" })).toHaveCount(0);

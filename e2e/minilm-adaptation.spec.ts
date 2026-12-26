@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { noPageOverflow } from "./helpers/layout";
 
 const local = process.env.MODELLAB_MINILM_TEST_INPUT;
 test("trains the pinned MiniLM and follows exact saved weights into Inspect and Evaluate", async ({ page, request, baseURL }, info) => {
@@ -59,7 +60,7 @@ test("trains the pinned MiniLM and follows exact saved weights into Inspect and 
     for (const theme of ["Light", "Dark"]) {
       await themes.getByRole("button", { name: theme, exact: true }).press("Enter");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme.toLowerCase());
-      await expect.poll(() => page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
       const firstId = measured.getByRole("cell", { name: "101", exact: true });
       expect(await firstId.evaluate(cell => { const range = document.createRange(); range.selectNodeContents(cell); return range.getClientRects().length; })).toBe(1);
       if (process.env.MODELLAB_LEARNING_SCREENSHOTS) await measured.screenshot({ path: info.outputPath("minilm-inspect-" + width + "-" + theme + ".png") });
@@ -77,7 +78,7 @@ test("trains the pinned MiniLM and follows exact saved weights into Inspect and 
       await page.setViewportSize({ width, height: 920 });
       for (const theme of ["Light", "Dark"]) {
         await themes.getByRole("button", { name: theme, exact: true }).press("Enter");
-        await expect.poll(() => page.evaluate(() => Math.max(document.body.scrollWidth, document.documentElement.scrollWidth))).toBeLessThanOrEqual(width);
+        await noPageOverflow(page, width);
         if (process.env.MODELLAB_LEARNING_SCREENSHOTS) await exportView.screenshot({ path: info.outputPath("minilm-onnx-" + width + "-" + theme + ".png") });
       }
     }
@@ -106,7 +107,7 @@ test("trains the pinned MiniLM and follows exact saved weights into Inspect and 
     new RegExp("^/embeddings/" + bundle.bundle_id + "\\?question="));
   await evaluation.getByText("Read saved passage text", { exact: true }).first().press("Enter");
   await expect(evaluation.locator("details[open] p").first()).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await noPageOverflow(page, 390);
   if (process.env.MODELLAB_LEARNING_SCREENSHOTS) await evaluation.screenshot({ path: info.outputPath("minilm-evaluate-390.png") });
   expect(errors).toEqual([]);
 });

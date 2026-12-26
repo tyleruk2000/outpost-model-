@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { evidence, guard } from "./agents-fixture";
+import { noPageOverflow } from "./helpers/layout";
 
 /**
  * Agents lab on the real built lab. The page's own overview comes from the real server; a
@@ -11,7 +12,7 @@ async function noSideScroll(page: Page) {
   for (const [width, theme] of [[390, "dark"], [1440, "light"]] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: theme });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await noPageOverflow(page, width);
   }
 }
 

@@ -3,6 +3,7 @@
  * The joined, approved-source training/Stop/Continue/comparison proof remains separate.
  */
 import { expect, test } from '@playwright/test';
+import { noPageOverflow } from "./helpers/layout";
 
 test('local model page stays passive and shows the fresh-server empty state', async ({ page, baseURL }) => {
   const writes: string[] = [];
@@ -22,7 +23,7 @@ test('local model page stays passive and shows the fresh-server empty state', as
     await page.setViewportSize({ width, height: 1000 });
     for (const theme of ['Light', 'Dark']) {
       await page.getByRole('button', { name: theme, exact: true }).press('Enter');
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await noPageOverflow(page, width);
     }
   }
   await page.getByRole('button', { name: 'Saved lab model', exact: true }).press('Enter');
