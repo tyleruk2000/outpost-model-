@@ -188,10 +188,6 @@
   color: var(--accent-ink);
 }
 
-.patterns__table tr:has(.patterns__row-button[aria-pressed="true"]) {
-  background: var(--surface-selected);
-}
-
 .patterns__problem {
   display: block;
   color: var(--ink-2);
@@ -319,7 +315,7 @@
 }
 
 /* Beside a long list, the card stays in view while the list scrolls. */
-@media (min-width: 58.0625rem) {
+@media not (max-width: 58rem) {
   .pattern-card {
     position: sticky;
     inset-block-start: var(--space-5);

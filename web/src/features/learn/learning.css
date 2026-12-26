@@ -2,7 +2,6 @@
 
 .learning-path__lessons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--space-2); }
 .learning-path__lessons a { padding: var(--space-3); border: var(--line-width) solid var(--line-1); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
-.learning-path__lessons a[aria-current] { background: var(--surface-panel); font-weight: var(--weight-bold); border-color: var(--ink-1); }
 .learning-lesson { display: grid; gap: var(--space-5); }
 .learning-lesson h2 { font-size: var(--text-xl); }
 .learning-lesson__position { color: var(--ink-3); }
@@ -15,6 +14,9 @@
 .learning-lesson__reading[open] > summary { margin-block-end: var(--space-3); }
 
 .learning-lesson, .learning-lesson__text, .checkpoint-lesson, .neuron-result { min-inline-size: 0; }
+/* One column no wider than the lesson, so the open contribution table scrolls in its own
+   box instead of widening the page on a phone. */
+.learning-lesson, .checkpoint-lesson, .neuron-result { grid-template-columns: minmax(0, 1fr); }
 .checkpoint-lesson { padding: var(--space-5); background: var(--surface-panel); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-md); }
 .checkpoint-lesson, .neuron-form, .neuron-result, .neuron-bars { display: grid; gap: var(--space-4); }
 .checkpoint-lesson p, .neuron-bars figcaption { max-inline-size: var(--measure); }

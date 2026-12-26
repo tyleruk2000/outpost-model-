@@ -62,7 +62,9 @@ only, nothing downloaded.
 
 **The Neutral Frame Rule.** Colour is for data and status. The interface itself (panels,
 headings, labels, borders) is neutral. The section accent marks where you are (page
-title, menu, primary button, selection), and nothing else.
+title, menu, primary button), and nothing else. A chosen control inside a section takes
+the shared accent, like links and keyboard focus: the selected surface is that accent's
+tint, so one look reads as "chosen" on every screen (Buttons, On).
 
 ## Colors
 
@@ -74,7 +76,8 @@ title, menu, primary button, selection), and nothing else.
 - **Section accents** (`--section-datasets` ... `--section-recorder`) identify the six
   learning steps and the recorder; other screens use `--accent`. Each page's
   `--section-accent`, `--section-wash`, `--section-surface` and `--section-line` resolve
-  from `data-section-accent`.
+  from `data-section-accent`. A chosen control is never in the section accent; it takes
+  `--accent`, `--accent-ink` and `--surface-selected` on every screen.
 - **Status**: `--status-{ok,warn,danger,info}` for a dot or bar, `-ink` for text, `-wash`
   for a background. Always with a word; never colour alone.
 - **Lines**: `--line-1` dividers, `--line-2` panel edges, `--line-control` control edges
@@ -161,9 +164,15 @@ feature and is imported from that feature's `index.ts`.
 - **Secondary** `.button`: an outline on the panel. **Primary** `.button--primary`:
   filled with the section accent, one per form or task. `.button--small` for dense rows.
 - One height, `--control-height` (32px; 44px on a phone).
-- **On** (`aria-pressed`, `aria-current`, `aria-selected` true): selected surface,
-  accent edge, accent ink, bold. This is the only selected look; segmented choices and
-  view switches are buttons in a row with this state.
+- **On** (`aria-pressed`, `aria-current` page, true or step, `aria-selected` true):
+  selected surface, accent edge, accent ink, bold. This is the only selected look;
+  segmented choices and view switches are buttons in a row with this state. A chosen
+  control, index link or list item that is not a `.button` adds `.selectable` for the
+  same look (kept under the pointer); a chosen card or block of text adds
+  `.selectable-card` for the surface and edge alone, so its text does not turn bold. A
+  data table's chosen row is in Tables. `web/src/app/selectedStates.test.ts` lists the
+  feature rules that keep a look of their own (the menu, tabs, marks in a drawing, the
+  Tiny laboratory).
 - Disabled: sunken surface, `--ink-3`.
 
 ### Cards / Containers
@@ -173,6 +182,11 @@ feature and is imported from that feature's `index.ts`.
   `--section-line`. **No coloured side stripe.**
 - **Notice**: warning, refusal or failure as its status wash with a 1px status edge and
   a word that names it (`.note`, `.state--error`).
+- **Confirmation** (`.confirm-block`, `app/controls.css`): the question asked before
+  something is removed (`ConfirmDeletion`, cancelling or removing a download, a
+  set-aside record, files over a saved-file limit), its title in `.confirm-block__title`:
+  the danger wash with a 1px danger edge, as wide as `--measure`. A question whose
+  answer removes nothing adds `.confirm-block--keeps` (sunken surface, neutral edge).
 - A side rule survives only as a mark: a selected code line, a quotation, a ruler, a
   series marker.
 
@@ -199,13 +213,13 @@ selected row), never a second set of padding and dividers. Four tables are not d
 tables and keep their own look: the Microscope's causal access matrix
 (`.targets-table`), Explore's switch-off grid of buttons (`.switch-grid`), Markdown
 tables in a guide (`.guide-markdown table`) and the Tiny laboratory's calculation grids
-(`.tiny-lab table`). A few tables have no class yet and show the browser's own table
-(Embeddings' development evaluation, the checkpoint lesson's contribution table, the
-n-gram counts and the Timeline's chances); they are still to move to `.data-table`. The
+(`.tiny-lab table`). Every other table is a `.data-table`, and none shows the browser's
+own table (`web/src/app/tables.test.ts`). The
 shared column headings stay on one line, so a data table in fixed columns that are
 narrow on a phone lets them wrap (`white-space: normal`, as the tokeniser lesson's byte
-table does). `.data-table` has a hover row, so a selected row sets its background for
-`:hover` too.
+table does). A chosen, open or current row (`aria-selected`, `aria-current` or
+`data-selected` true, or `.data-table__row--selected`) takes the selected surface from
+`.data-table` itself, under the pointer too.
 
 ### Numbering the parts of a model
 Layers, attention heads and neurons are numbered **from 0** on every screen: the first

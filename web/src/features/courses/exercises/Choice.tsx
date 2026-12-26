@@ -48,7 +48,7 @@ export function Choice({ several, options, context }: {
     <p className="course-exercise__prompt">{context.gloss("prompt")}</p>
     {several && <p className="course-exercise__how">Choose every one that is true.</p>}
     <div className="course-options" role="group" aria-label={several ? "Options: choose every one that is true" : "Options: choose one"} onKeyDown={moveBetween}>
-      {options.map((option, index) => <button key={option.text} type="button" className="course-option" data-option="" data-no-explain="selection"
+      {options.map((option, index) => <button key={option.text} type="button" className="course-option selectable" data-option="" data-no-explain="selection"
         aria-pressed={picked.has(index)} onClick={() => toggle(index)}>
         <span className="course-option__box" aria-hidden="true">{several ? (picked.has(index) ? "☑" : "☐") : (picked.has(index) ? "◉" : "○")}</span>
         <span>{option.text}</span>

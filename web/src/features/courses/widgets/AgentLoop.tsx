@@ -104,7 +104,7 @@ function Stepper({ run, predictions, onRan }: { run: RunSummary; predictions: nu
       {predicting && <>
         <p className="course-exercise__prompt">2. Action: which element do you expect the run to act on next?</p>
         <div className="course-options" role="group" aria-label="Elements on this page: choose the one you expect" onKeyDown={moveBetween}>
-          {options.map(element => <button key={element.number} type="button" className="course-option" data-option="" data-no-explain="selection" disabled={revealed}
+          {options.map(element => <button key={element.number} type="button" className="course-option selectable" data-option="" data-no-explain="selection" disabled={revealed}
             aria-pressed={picked === element.number} onClick={() => setPicked(element.number!)}>
             <span className="course-option__box" aria-hidden="true">{picked === element.number ? "◉" : "○"}</span>
             <span>[{element.number}] {element.kind} “{element.text}”</span>

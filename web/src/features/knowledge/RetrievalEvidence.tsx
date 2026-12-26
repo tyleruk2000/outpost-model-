@@ -82,7 +82,7 @@ function Dense({ search, candidate, text }: { search: SearchReceipt; candidate: 
     </div>
     {!!coordinates.length && <div className="kb-stack">
       <div className="kb-coordinate-map" aria-label="All saved vector coordinates">
-        {coordinates.map((item, i) => <button type="button" key={i} className="kb-coordinate" aria-pressed={index === i} data-no-explain="selection"
+        {coordinates.map((item, i) => <button type="button" key={i} className="kb-coordinate selectable-card" aria-pressed={index === i} data-no-explain="selection"
           aria-label={`Inspect coordinate ${i + 1}`} onClick={() => setIndex(i)}>
           <svg viewBox="0 0 20 34" aria-hidden="true">
             <path d="M 0 17 H 20" className="kb-bar-axis" />

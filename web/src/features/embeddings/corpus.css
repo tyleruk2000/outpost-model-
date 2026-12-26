@@ -314,7 +314,7 @@
 }
 .corpus-idea__figure figcaption { font-size: var(--text-sm); max-inline-size: var(--measure); }
 .corpus-idea__next { max-inline-size: var(--measure); display: grid; gap: var(--space-1); margin: 0; padding-inline-start: var(--space-5); }
-@media (max-width: 640px) {
+@media (--small) {
   .corpus-idea__row { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
   .corpus-idea__step { display: none; }
 }
@@ -327,7 +327,6 @@
 .grading-card[data-grade="3"], .grading-card[data-grade="2"] { border-inline-start: var(--space-1) solid var(--status-ok); }
 .grading-card[data-grade="0"] { border-inline-start: var(--space-1) solid var(--status-idle); }
 .grading-buttons { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.grading-buttons .button[aria-pressed="true"] { border-color: var(--section-accent); background: var(--section-wash); font-weight: var(--weight-bold); }
 .grading-role { color: var(--ink-2); font-size: var(--text-sm); }
 .grading-legend { display: grid; gap: var(--space-1); font-size: var(--text-sm); }
 .grading-question-select { display: grid; gap: var(--space-1); max-inline-size: 40rem; }

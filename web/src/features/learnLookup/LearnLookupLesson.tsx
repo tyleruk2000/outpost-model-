@@ -454,7 +454,7 @@ function Matrix({ rows, arms, overview, part, selected, onChoose }: { rows: Row[
           const verdict = VERDICT[row.check.verdict];
           const on = selected.part === part && selected.arm === arm && selected.question === item.id;
           return <td key={arm}>
-            <button type="button" className="ll-cell" data-verdict={row.check.verdict} aria-pressed={on} data-no-explain="selection"
+            <button type="button" className="ll-cell selectable" data-verdict={row.check.verdict} aria-pressed={on} data-no-explain="selection"
               aria-label={`${overview.arms[arm].title}, ${item.text}: ${verdict.word}, read “${row.check.read}”`}
               onClick={() => onChoose(part, arm, item.id)}>
               <span className="ll-cell__mark" aria-hidden="true">{verdict.mark}</span>

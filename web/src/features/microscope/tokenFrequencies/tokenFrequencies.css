@@ -141,12 +141,6 @@
   outline-offset: var(--space-1);
 }
 
-.token-frequency-bar[aria-pressed="true"],
-.token-frequency-results .button[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-wash);
-}
-
 .token-frequency-bar > code,
 .token-frequency-piece code,
 .token-frequency-details dd,

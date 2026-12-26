@@ -96,14 +96,8 @@
   outline-offset: 2px;
 }
 
-/* The step shown: the button's on state (DESIGN.md, Buttons). */
-.hub-steps__link--here,
-.hub-steps__link--here:hover {
-  border-color: var(--accent);
-  background: var(--surface-selected);
-  color: var(--accent-ink);
-}
-
+/* The step shown takes the button's on state (.selectable, app/base.css); only its
+   title is bold. */
 .hub-steps__title {
   display: flex;
   align-items: baseline;
@@ -127,6 +121,7 @@
 .hub-steps__line {
   color: var(--ink-2);
   font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
 }
 
 .hub-steps__chevron {

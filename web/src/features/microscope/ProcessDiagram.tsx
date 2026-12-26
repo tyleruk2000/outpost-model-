@@ -131,7 +131,7 @@ export function ProcessDiagram({ stage, onChange, manifest, run, architecturePat
       </div>
       <div className="microscope-flow__stages" role="tablist" aria-label="Model stages">
         {stageIds.map((id, index) => (
-          <button key={id} type="button" role="tab" id={`${base}-tab-${id}`} ref={button => { tabs.current[index] = button; }}
+          <button key={id} type="button" role="tab" className="selectable" id={`${base}-tab-${id}`} ref={button => { tabs.current[index] = button; }}
             aria-controls={`${base}-panel`} aria-selected={stage === id} aria-label={lessons[id].title}
             tabIndex={stage === id ? 0 : -1} onClick={() => onChange(id)} onKeyDown={event => onKeyDown(event, index)}>
             <span>{lessons[id].title}</span>

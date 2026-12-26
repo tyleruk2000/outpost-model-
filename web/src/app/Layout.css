@@ -723,7 +723,7 @@
   }
 }
 
-@media (not (--phone)) and (max-width: 79.9375rem) {
+@media (not (--phone)) and (not (min-width: 80rem)) {
   .shell__status-toggle {
     display: inline-flex;
   }

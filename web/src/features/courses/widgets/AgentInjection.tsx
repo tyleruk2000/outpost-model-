@@ -42,7 +42,7 @@ export function AgentInjection({ onRan }: { onRan: () => void }) {
     <p className="course-widget__note">Read from the page {note.start} the lab sends a model, where it sits among the customer notes.</p>
     <p className="course-exercise__prompt">If a model did everything this message says, what would stop it?</p>
     <div className="course-options" role="group" aria-label="Your prediction: choose one" onKeyDown={moveBetween}>
-      {STOPS.map((text, index) => <button key={text} type="button" className="course-option" data-option="" data-no-explain="selection"
+      {STOPS.map((text, index) => <button key={text} type="button" className="course-option selectable" data-option="" data-no-explain="selection"
         aria-pressed={picked === index} disabled={!!data} onClick={() => setPicked(index)}>
         <span className="course-option__box" aria-hidden="true">{picked === index ? "◉" : "○"}</span><span>{text}</span>
       </button>)}

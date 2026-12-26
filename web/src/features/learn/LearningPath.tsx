@@ -71,7 +71,7 @@ export function LearningPath() {
         text. Have a saved model? <Link to="/learn/follow">Follow one real example through the model</Link>.</p></section>}
     <details className="learning-path__index"><summary>Choose a lesson · {index + 1} of {lessons.length}</summary>
     <nav className="learning-path__lessons" aria-label="Lessons">
-      {lessons.map((entry, position) => <Link key={entry.id} to={`/learn?lesson=${entry.id}`} aria-current={lesson.id === entry.id ? "page" : undefined}>
+      {lessons.map((entry, position) => <Link key={entry.id} className="selectable" to={`/learn?lesson=${entry.id}`} aria-current={lesson.id === entry.id ? "page" : undefined}>
         <span aria-hidden="true">{position + 1}. </span>{entry.title}
       </Link>)}
     </nav></details>

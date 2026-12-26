@@ -195,7 +195,7 @@ function Workspace({ initialSnapshot, initialSearch, initialComparison, initialS
 
   return <>
     <nav className="kb-stages" aria-label="Knowledge-base stages">
-      {stages.map((item, i) => <button key={item.name} type="button" className="kb-stage" data-no-explain="navigation"
+      {stages.map((item, i) => <button key={item.name} type="button" className="kb-stage selectable" data-no-explain="navigation"
         aria-label={`${item.name} stage`} aria-current={stage === i ? "step" : undefined}
         onClick={() => goTo(i as Stage)}>
         <span className="kb-step" aria-hidden="true">{i + 1}</span><span>{item.name}</span>

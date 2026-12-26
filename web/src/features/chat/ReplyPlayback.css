@@ -36,13 +36,6 @@
   margin: var(--space-2) 0 0;
 }
 
-.reply-playback__phases button[aria-current] {
-  border-color: var(--section-accent);
-  color: var(--section-accent);
-  background: var(--surface-selected);
-  font-weight: var(--weight-bold);
-}
-
 .reply-playback__phases li {
   display: flex;
   align-items: center;

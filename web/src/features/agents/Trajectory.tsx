@@ -13,7 +13,7 @@ const json = (value: unknown) => typeof value === "string" ? value : JSON.string
 function CallRow({ call, selected, onInspect }: { call: Call; selected: boolean; onInspect: (n: number) => void }) {
   const asked = call.reply?.tool_calls?.length ?? 0;
   const text = call.reply?.content?.trim();
-  return <li className="ag-step ag-step--call" aria-current={selected ? "step" : undefined}>
+  return <li className="ag-step ag-step--call selectable-card" aria-current={selected ? "step" : undefined}>
     <div className="ag-step__head">
       <span className="ag-step__tag">Model call {call.n}</span> <strong>{call.role}</strong>
       <span className="ag-step__meta"> · read {count(call.usage?.prompt_eval_count)} tokens, wrote {count(call.usage?.eval_count)} · {ms(call.wall_ms)}

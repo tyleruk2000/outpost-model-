@@ -157,7 +157,7 @@ export function PatternsView() {
             <caption className="visually-hidden">Engineering patterns</caption>
             <thead><tr><th scope="col">Pattern</th><th scope="col">In this lab</th></tr></thead>
             <tbody>
-              {shown.map(pattern => <tr key={pattern.id}>
+              {shown.map(pattern => <tr key={pattern.id} className={pattern.id === selected.id ? "data-table__row--selected" : undefined}>
                 <th scope="row">
                   <button type="button" className="patterns__row-button" data-no-explain="selection"
                     aria-pressed={pattern.id === selected.id} aria-controls="pattern-card" onClick={() => choose(pattern.id)}>

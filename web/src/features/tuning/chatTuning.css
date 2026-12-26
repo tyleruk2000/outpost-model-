@@ -19,7 +19,6 @@
 .chat-tuning .token-strip { max-width: 100%; }
 .chat-tuning .token__text { overflow-wrap: anywhere; white-space: pre-wrap; }
 .chat-tuning__stage { font: inherit; color: var(--ink-1); background: var(--surface-panel); border: var(--line-width) solid var(--line-control); border-radius: var(--radius-md); padding: var(--space-3); cursor: pointer; }
-.chat-tuning__stage[aria-pressed='true'] { background: var(--surface-selected); color: var(--accent-ink); border-color: var(--accent); }
 .chat-tuning__stage:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: var(--space-2); }
 .chat-tuning__intro { display: grid; gap: var(--space-2); max-width: var(--measure); }
 .chat-tuning__intro p { margin-block: 0; }

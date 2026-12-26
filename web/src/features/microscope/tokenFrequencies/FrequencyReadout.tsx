@@ -47,7 +47,7 @@ function Bars({ title, entries, largest, selected, select }: {
     <h3 id={heading}>{title}</h3>
     <ul>
       {entries.map(entry => <li key={entry.id}>
-        <button className="token-frequency-bar" type="button" data-no-explain="selection" aria-pressed={selected === entry.id}
+        <button className="token-frequency-bar selectable-card" type="button" data-no-explain="selection" aria-pressed={selected === entry.id}
           aria-label={`ID ${entry.id}, ${caption(entry)}, ${occurrences(entry.count)}`}
           onClick={() => select(entry.id)}>
           <code>{caption(entry)}</code>

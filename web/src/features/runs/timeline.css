@@ -198,10 +198,6 @@
 
 /* The figures ---------------------------------------------------------------------- */
 
-.timeline-table__current {
-  background: var(--surface-selected);
-}
-
 .timeline-table__step {
   padding: 0;
   border: 0;

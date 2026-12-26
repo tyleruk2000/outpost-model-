@@ -202,7 +202,7 @@
   background: var(--series-2);
 }
 
-@media (min-width: 42.001rem) {
+@media not (max-width: 42rem) {
   .temperature-experiment__shared {
     position: relative;
     justify-self: center;

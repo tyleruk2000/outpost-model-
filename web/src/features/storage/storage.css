@@ -1,6 +1,6 @@
 @import "../../app/breakpoints.css";
 
-.storage-card, .storage-form, .storage-item > div, .storage-confirm, .storage-progress {
+.storage-card, .storage-form, .storage-item > div, .storage-progress {
   display: grid;
   gap: var(--space-3);
   min-inline-size: 0;
@@ -32,7 +32,6 @@
 }
 .storage-item:last-child { padding-block-end: 0; }
 .storage-item__size p { color: var(--ink-2); font-size: var(--text-sm); font-family: var(--font-mono); }
-.storage-confirm { background: var(--surface-sunken); padding: var(--space-3); }
 .storage-progress progress { max-inline-size: 100%; accent-color: var(--accent); }
 
 /* A long server path or a code line may scroll inside its own control, while the

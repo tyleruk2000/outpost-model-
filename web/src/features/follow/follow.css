@@ -9,7 +9,6 @@
 .follow-workspace { display: grid; grid-template-columns: minmax(12rem, 0.8fr) minmax(0, 3fr); gap: var(--space-5); align-items: start; }
 .follow-stations { list-style: none; padding: 0; display: grid; gap: var(--space-1); }
 .follow-stations button { width: 100%; text-align: left; padding: var(--space-2); border: 1px solid var(--line-2); border-radius: var(--radius-md); color: var(--ink-1); background: var(--surface-panel); }
-.follow-stations button[aria-current] { border-color: var(--accent); background: var(--surface-raised); font-weight: 700; }
 .follow-stage { min-width: 0; padding: var(--space-4); background: var(--surface-panel); border: 1px solid var(--line-2); border-radius: var(--radius-md); }
 .follow-stage > * + * { margin-top: var(--space-3); }
 .follow-stage pre, .follow-example code { white-space: pre-wrap; overflow-wrap: anywhere; }

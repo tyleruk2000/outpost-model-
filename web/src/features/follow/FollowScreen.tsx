@@ -297,7 +297,7 @@ function FollowWorkspace({link}: {link?:LinkedSave}) {
           })}</select></label>}</Explained>
       </div>
       <div className="follow-workspace"><nav aria-label="Follow the data stages"><ol className="follow-stations">
-        {stages.map((entry, index) => <li key={entry.title}><button type="button" data-no-explain="navigation" aria-current={index === lesson.stage ? "step" : undefined}
+        {stages.map((entry, index) => <li key={entry.title}><button type="button" className="selectable" data-no-explain="navigation" aria-current={index === lesson.stage ? "step" : undefined}
           onClick={() => visit(index)}>{index + 1}. {entry.title}</button></li>)}</ol></nav>
         <article className="follow-stage"><p>Stage {lesson.stage + 1} of {stages.length}</p><h2 ref={heading} tabIndex={-1}>{current.title}</h2>
           <p className="follow-what">{current.what}</p>

@@ -38,14 +38,9 @@
   border-radius: var(--radius-round);
   background: var(--surface-panel);
 }
-.tokeniser-lesson__steps button:hover:not(:disabled) { background: var(--surface-hover); }
+/* The step shown takes the button's on state (.selectable, app/base.css), under the pointer too. */
+.tokeniser-lesson__steps button:hover:not(:disabled, [aria-current]) { background: var(--surface-hover); }
 .tokeniser-lesson__steps button:disabled:not([aria-current]) { color: var(--ink-3); border-color: var(--line-1); }
-.tokeniser-lesson__steps [aria-current] {
-  border-color: var(--accent-ink);
-  background: var(--accent-wash);
-  color: var(--accent-ink);
-  font-weight: var(--weight-bold);
-}
 
 .tokeniser-lesson__stage, .tokeniser-lesson__form, .tokeniser-lesson__code,
 .lesson-origin-panel, .lesson-origin-node-readout, .lesson-origin-chart, .lesson-origin-piece-graph, .lesson-origin-piece-evidence {

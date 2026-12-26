@@ -93,7 +93,7 @@ function Pick({ result, onRan }: { result: OneStepResult; onRan: () => void }) {
   return <div className="course-batch__pick">
     <p>The first window of the batch. Each button is a token; pick one to see the chance your untrained run gave the token that really came after it.</p>
     <div className="course-batch__tokens" role="group" aria-label={`The first ${count} tokens of the first window: pick one`} onKeyDown={moveBetween}>
-      {window.inputs.slice(0, count).map((token, index) => <button key={index} type="button" className="course-batch__token" data-option=""
+      {window.inputs.slice(0, count).map((token, index) => <button key={index} type="button" className="course-batch__token selectable" data-option=""
         data-no-explain="selection" aria-pressed={at === index} onClick={() => choose(index)}>
         <span className="visually-hidden">Position {index}: </span>{shownToken(token.text)}
       </button>)}

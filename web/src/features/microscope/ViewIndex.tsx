@@ -70,7 +70,7 @@ export function MicroscopeViewIndex({ view, searchFor }: {
           {group.views.map((key) => {
             const lineId = `${id}-${key}`;
             return <li key={key}>
-              <Link className="microscope-index__link" to={{ search: searchFor(key === "stages" ? undefined : key) }}
+              <Link className="microscope-index__link selectable" to={{ search: searchFor(key === "stages" ? undefined : key) }}
                 aria-current={open === key ? "page" : undefined} aria-label={VIEW_TITLES[key]} aria-describedby={lineId}
                 onClick={() => setUnfolded(false)}>
                 <span className="microscope-index__title">{VIEW_TITLES[key]}</span>

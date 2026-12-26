@@ -147,7 +147,7 @@ export function TokeniserLesson() {
     <nav aria-label="Tokeniser lesson stages">
       <ol className="tokeniser-lesson__steps" aria-label="Steps in this experiment">
         {(Object.keys(stages) as Stage[]).map(key => <li key={key}>
-          <button type="button" data-no-explain="navigation" disabled={!canOpen(key)} aria-current={key === stage ? "step" : undefined}
+          <button type="button" className="selectable" data-no-explain="navigation" disabled={!canOpen(key)} aria-current={key === stage ? "step" : undefined}
             onClick={() => moveTo(key, key === "merge" && !merge ? Math.max(0, (result?.merges.length ?? 0) - 1) : roundIndex)}>
             {stages[key].label}
           </button>

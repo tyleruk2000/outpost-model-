@@ -369,7 +369,7 @@ function NeuronPicker({ inputs, position, result, arch, onOpenWalkthrough, statu
                   {active.data.neurons.map((one) => {
                     const here = open?.neuron === one.neuron;
                     return (
-                      <tr key={one.neuron} className={here ? "neurons__row--open" : undefined}>
+                      <tr key={one.neuron} className={here ? "data-table__row--selected" : undefined}>
                         <td>
                           <button
                             type="button"

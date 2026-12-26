@@ -154,7 +154,7 @@ function DevelopmentRanks({ corpus, revision, collection, index, recorded }: {
       question={collection.questions.find(row => row.id === selected)?.text ?? ""} />}
     <details open><summary>Compare the scores across all questions</summary>
     <p>Known-gain nDCG@5 gives more weight to known useful results near the top. An unjudged result can still be useful.</p>
-    <TableScroll label="Development metrics by arm"><table>
+    <TableScroll label="Development metrics by arm"><table className="data-table">
       <thead><tr><th scope="col">Arm</th><th scope="col">Judged pairs</th><th scope="col">Known-gain nDCG@5</th>
         <th scope="col">Known-match success@3</th><th scope="col">Recall@5</th><th scope="col">No-answer false positives</th>
         {hybrid && <th scope="col">CLI pattern nDCG@5</th>}</tr></thead>
@@ -166,7 +166,7 @@ function DevelopmentRanks({ corpus, revision, collection, index, recorded }: {
       })}</tbody>
     </table></TableScroll>
     {hybrid && <p>The CLI pattern score grades what each arm returned and only counts questions with a positive returned ideal. Each arm can have a different denominator.</p>}
-    {hybrid && <details><summary>Read the timing and storage measurements</summary><p>These times describe repeat runs on one device. The first searches started new model workers after both indexes had been built.</p><TableScroll label="Hybrid measurements on the same device"><table>
+    {hybrid && <details><summary>Read the timing and storage measurements</summary><p>These times describe repeat runs on one device. The first searches started new model workers after both indexes had been built.</p><TableScroll label="Hybrid measurements on the same device"><table className="data-table">
       <thead><tr><th scope="col">Arm</th><th scope="col">Warm p50</th><th scope="col">Warm p95</th>
         <th scope="col">Cold first searches</th><th scope="col">Warm observations</th><th scope="col">Index build</th>
         <th scope="col">Model and tokeniser</th><th scope="col">Index database</th></tr></thead>
@@ -179,7 +179,7 @@ function DevelopmentRanks({ corpus, revision, collection, index, recorded }: {
         <td className="data-table__num">{formatBytes(measured.resources.index_bytes, { unit: "MB", digits: 2 })}</td>
       </tr>)}</tbody>
     </table></TableScroll></details>}
-    {!!collection.comparisons.length && <TableScroll label="Paired changes in known-gain nDCG at 5"><table>
+    {!!collection.comparisons.length && <TableScroll label="Paired changes in known-gain nDCG at 5"><table className="data-table">
       <thead><tr><th scope="col">Before</th><th scope="col">After</th><th scope="col">Wins</th>
         <th scope="col">Ties</th><th scope="col">Losses</th><th scope="col">Eligible questions</th></tr></thead>
       <tbody>{collection.comparisons.map(({ before, after, changes }) => {
@@ -221,7 +221,7 @@ function QuestionReading({ reading, hybrid, question }: { reading: Reading; hybr
     ]} />
     <p>{reading.judged_count} judged {hybrid ? "library items" : `of ${reading.candidate_count} passages`} for this question.</p>
     {reading.ranking.length
-      ? <TableScroll label="Saved ranks for the selected query"><table>
+      ? <TableScroll label="Saved ranks for the selected query"><table className="data-table">
         <thead><tr><th scope="col">Rank</th><th scope="col">{hybrid ? "Library item and shown passage" : "Passage"}</th>
           <th scope="col">{hybrid ? "Route score" : "Cosine"}</th><th scope="col">Grade</th><th scope="col">Known gain at this rank</th></tr></thead>
         <tbody>{reading.ranking.map(row => <tr key={row.id}>

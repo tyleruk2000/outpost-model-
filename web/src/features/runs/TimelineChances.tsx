@@ -114,14 +114,14 @@ function Chances({ runId, prompt, covered, step }: { runId: string; prompt: Time
       </p>
       {step === undefined ? null : at ? (
         <TableScroll label="Chances at this step">
-          <table className="table">
+          <table className="data-table teaching-table">
             <caption>Step {formatCount(step)}</caption>
-            <thead><tr><th scope="col">Token</th><th scope="col">ID</th><th scope="col">Chance</th></tr></thead>
+            <thead><tr><th scope="col">Token</th><th scope="col" className="data-table__num">ID</th><th scope="col" className="data-table__num">Chance</th></tr></thead>
             <tbody>
               {meta.candidate_tokens.map((token, c) => (
-                <tr key={token.id}><td>{candidateName(token)}</td><td className="num">{token.id}</td><td className="num">{formatProbability(at.frame.chances[c] ?? 0)}</td></tr>
+                <tr key={token.id}><td>{candidateName(token)}</td><td className="data-table__num">{token.id}</td><td className="data-table__num">{formatProbability(at.frame.chances[c] ?? 0)}</td></tr>
               ))}
-              <tr><td colSpan={2}>Every other token</td><td className="num">{formatProbability(at.frame.others)}</td></tr>
+              <tr><td colSpan={2}>Every other token</td><td className="data-table__num">{formatProbability(at.frame.others)}</td></tr>
             </tbody>
           </table>
         </TableScroll>

@@ -321,7 +321,7 @@ export const Figures = memo(function Figures({ steps, step, attention, map, surp
             const entropy = attention[at]?.entropy;
             const frame = map[at];
             return (
-              <tr key={at} aria-current={at === step ? "true" : undefined} className={at === step ? "timeline-table__current" : undefined}>
+              <tr key={at} aria-current={at === step ? "true" : undefined}>
                 <th scope="row" className="data-table__num">
                   <button type="button" className="timeline-table__step num" data-no-explain="selection" onClick={() => onStep(at)} aria-label={`Show step ${formatCount(at)}`}>
                     {formatCount(at)}

@@ -121,7 +121,7 @@ function Scorer({ snapshotId, dataset, passages, question, onRan }: { snapshotId
       {choices.length > 1 && <>
         <p className="course-exercise__prompt">Which do you expect word search ranks first?</p>
         <div className="course-options" role="group" aria-label="Passages: choose the one you expect first" onKeyDown={moveBetween}>
-          {choices.map(passage => <button key={passage.chunk_id} type="button" className="course-option" data-option="" data-no-explain="selection" disabled={revealed}
+          {choices.map(passage => <button key={passage.chunk_id} type="button" className="course-option selectable" data-option="" data-no-explain="selection" disabled={revealed}
             aria-pressed={picked === passage.chunk_id} onClick={() => setPicked(passage.chunk_id)}>
             <span className="course-option__box" aria-hidden="true">{picked === passage.chunk_id ? "◉" : "○"}</span>
             <span><strong>Passage {passage.position}</strong>: {excerpt(passage.text)}</span>
