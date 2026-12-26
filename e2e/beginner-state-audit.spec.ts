@@ -1,6 +1,7 @@
-import { writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { noPageOverflow } from "./helpers/layout";
+import { deleteThroughPreview } from "./shared-deletion";
 
 test("separates a downloads outage from the task board and recovers by keyboard", async ({ context, page, baseURL }, info) => {
   const origin = new URL(baseURL!).origin;
@@ -152,4 +153,123 @@ test("offers real chooser links for missing Run, Experiment and invalid Knowledg
   expect(reads.filter(read => read.startsWith("/api/knowledge/work/"))).toEqual([]);
   expect(writes).toEqual([]);
   await info.attach("missing detail request paths", { body: JSON.stringify({ reads, writes }), contentType: "application/json" });
+});
+
+test("names what a dataset build's progress counts at each stage", async ({ page, request, baseURL }, info) => {
+  // A real dataset on the lab's own server, shown as building; the progress events are a
+  // stand-in for the lab's live event stream, so no download is made and nothing connects out.
+  const made = await request.post("/api/datasets", { data: { name: "Progress label audit", sources: [{ type: "text", title: "Notes", text: "Record the reading before opening the valve." }] } });
+  expect(made.ok(), await made.text()).toBe(true);
+  const { id } = await made.json() as { id: string };
+  const origin = new URL(baseURL!).origin;
+  const outside: string[] = [];
+  await page.context().route("**/*", route => {
+    if (new URL(route.request().url()).origin === origin) return route.fallback();
+    outside.push(route.request().url());
+    return route.abort("blockedbyclient");
+  });
+  await page.route(`**/api/datasets/${id}`, async route => {
+    const real = await route.fetch();
+    await route.fulfill({ response: real, json: { ...await real.json(), status: "building" } });
+  });
+  let event = {};
+  let release = () => {};
+  let shown = Promise.resolve();
+  // The event is sent once the page is waiting for progress (an earlier one would reach no listener), and a
+  // long retry keeps the stand-in stream from reopening (and clearing the shown progress) during the checks.
+  await page.route("**/api/events", async route => {
+    await shown;
+    await route.fulfill({ status: 200, contentType: "text/event-stream",
+      body: `retry: 3600000\n\ndata: ${JSON.stringify({ type: "dataset.progress", dataset_id: id, ...event })}\n\n` });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  // What the server sends for each stage (server/modellab/datasets/builds.py and hub.py): bytes received, rows decoded, files read.
+  for (const [stage, label, done, total, bar, text] of [
+    ["download", "corpus.parquet", 512, 2048, "Bytes downloaded", "corpus.parquet · 512 of 2,048 bytes downloaded"],
+    ["decode", "corpus.parquet", 3, 9, "Rows decoded", "corpus.parquet · 3 of 9 rows decoded"],
+    ["read", "notes.txt", 1, 2, "Files read", "notes.txt · 1 of 2 files read"],
+  ] as const) {
+    event = { stage, label, done, total };
+    shown = new Promise(done => { release = done; });
+    await page.goto(`/datasets/${id}`);
+    const progress = page.getByRole("region", { name: "Building the dataset" });
+    await expect(progress).toContainText("Waiting for the next progress update.");
+    release();
+    await expect(progress.getByRole("progressbar", { name: bar, exact: true })).toHaveAttribute("aria-valuenow", String(done));
+    await expect(progress).toContainText(text);
+    await expect(progress).not.toContainText("Bytes read");
+    await expect(progress).toContainText("when it is ready and its source can still be reached, this page offers Make a tokeniser from it.");
+    await expect(page.getByRole("link", { name: "Make a tokeniser from it" })).toHaveCount(0);
+    await noPageOverflow(page, 390, stage);
+    await page.screenshot({ path: info.outputPath(`build-progress-${stage}-390.png`), animations: "disabled" });
+  }
+  await progressLinkByKeyboard(page);
+  expect(outside).toEqual([]);
+  expect((await deleteThroughPreview(request, "dataset", id)).ok()).toBe(true);
+});
+
+async function progressLinkByKeyboard(page: import("@playwright/test").Page) {
+  const link = page.getByRole("region", { name: "Building the dataset" }).getByRole("link", { name: "Downloads and tasks" });
+  for (let i = 0; i < 80 && !await link.evaluate(node => node === document.activeElement); i++) await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "Downloads and tasks" })).toBeVisible();
+}
+
+test("says what a dataset whose linked folder is gone allows, on its page and in the tokeniser form", async ({ page, request }, info) => {
+  // A real linked (read in place) dataset on a storage location; its folder is moved away, as an unplugged drive would be.
+  const drive = info.outputPath("drive");
+  mkdirSync(`${drive}/books`, { recursive: true });
+  writeFileSync(`${drive}/books/tale.txt`, "A story worth learning, read where it is.\n".repeat(60));
+  const place = await request.post("/api/storage/locations", { data: { name: "Audit shelf", path: drive } });
+  expect(place.ok(), await place.text()).toBe(true);
+  const made = await request.post("/api/datasets", { data: { name: "Shelf stories", sources: [
+    { type: "folder", location_id: (await place.json()).id, path: "books", storage_mode: "in_place" }] } });
+  expect(made.ok(), await made.text()).toBe(true);
+  const { id } = await made.json() as { id: string };
+  const locationId = (await place.json()).id as string;
+  renameSync(`${drive}/books`, `${drive}/away`);
+  try {
+    const writes: string[] = [];
+    page.on("request", outgoing => { if (!["GET", "HEAD"].includes(outgoing.method())) writes.push(outgoing.url()); });
+    await page.setViewportSize({ width: 390, height: 844 });
+    const main = page.getByRole("main");
+
+    await page.goto(`/datasets/${id}`);
+    await expect(main.getByText("Source unavailable", { exact: true })).toBeVisible();
+    // Its dot is drawn in the warning colour, not the ready one.
+    const dot = await main.getByText("Source unavailable", { exact: true }).evaluate(node => getComputedStyle(node, "::before").backgroundColor);
+    const warn = await page.evaluate(() => { const probe = document.createElement("i"); probe.style.color = "var(--status-warn)"; document.body.append(probe); const colour = getComputedStyle(probe).color; probe.remove(); return colour; });
+    expect(dot).toBe(warn);
+    await expect(main.getByRole("status").filter({ hasText: "Source unavailable." })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Make a tokeniser from it" })).toHaveCount(0);
+    await noPageOverflow(page, 390, "dataset page");
+    await page.screenshot({ path: info.outputPath("dataset-source-unavailable-390.png"), animations: "disabled", fullPage: true });
+
+    await page.goto(`/tokenisers?dataset=${id}`);
+    const form = main.getByRole("region", { name: "New tokeniser" });
+    await expect(form.getByRole("status").filter({ hasText: "Shelf stories cannot be used to make a tokeniser now: its source cannot be reached." })).toBeVisible();
+    await expect(form).not.toContainText("ready to tokenise yet");
+    // One note: not a second one saying again that no dataset can be used.
+    await expect(form).not.toContainText("No dataset can be used to make a tokeniser now.");
+    await expect(form).toContainText("Reconnect the original source drive or folder to use its dataset again.");
+    await noPageOverflow(page, 390, "tokeniser form");
+    await page.screenshot({ path: info.outputPath("tokeniser-form-source-unavailable-390.png"), animations: "disabled", fullPage: true });
+    // By keyboard: from the form's heading to the dataset's own page.
+    const back = form.getByRole("link", { name: "Shelf stories (Source unavailable)" });
+    for (let i = 0; i < 40 && !await back.evaluate(node => node === document.activeElement); i++) await page.keyboard.press("Tab");
+    await expect(back).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(new RegExp(`/datasets/${id}$`));
+
+    // The folder is back: the dataset offers a tokeniser again.
+    renameSync(`${drive}/away`, `${drive}/books`);
+    await page.reload();
+    await expect(page.getByRole("link", { name: "Make a tokeniser from it" })).toBeVisible();
+    expect(writes).toEqual([]);
+  } finally {
+    expect((await deleteThroughPreview(request, "dataset", id)).ok()).toBe(true);
+    expect((await request.delete(`/api/storage/locations/${locationId}`)).ok()).toBe(true);
+    rmSync(drive, { recursive: true, force: true });
+  }
 });
