@@ -15,8 +15,10 @@ then differs in one thing: how the model calls the tools.
    honoured, and the exchange's exact bytes are saved. Each call is a tool step.
 4. What the program printed, or how it ended, is sent back as the next user message, cut as
    a tool result is (`mcp_tools.cap_for_model`). The model may write another program
-   (design D10) within the run's model-call budget; each program is one round. A reply
-   with no program after a program has been tried (run, refused or failed) is the final answer.
+   (design D10) within the run's model-call budget; each program is one round. A program
+   that only defines functions and calls none (`interpreter.NotCalled`) is not run: the
+   model is told so, as it is told of a refusal, and the step's state is ``not_called``. A
+   reply with no program after a program has been tried (run, refused or failed) is the final answer.
 
 A tool error, or a result that is not what the tool's output schema promises, reaches the
 program as the tool's failure, in words the host or the server wrote: the program ends
@@ -34,7 +36,8 @@ ROLE = "agent"
 
 RULES = ("You answer questions about a model lab's training runs and datasets by writing one short program. "
          "Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. "
-         "The program can call only the functions below and the built-ins listed; it must print what the answer "
+         "The program can call only the functions below, the built-ins listed and the functions it defines; it "
+         "must print what the answer "
          "needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no "
          "program. If a program is refused or fails, you are told why, and you may write another.")
 
@@ -55,7 +58,8 @@ MARKS = "`~"
 # so its saved exchange and step are complete before the run goes on; at most this long.
 DRAIN_SECONDS = 30.0
 
-_ENDINGS = {"refused": "The program was refused", "limit": "The program stopped at a limit",
+_ENDINGS = {"refused": "The program was refused", "not_called": "The program's functions were never called",
+            "limit": "The program stopped at a limit",
             "error": "The program failed", "crashed": "The program's process failed"}
 
 
@@ -249,7 +253,8 @@ def totals(record: dict) -> dict:
     programs = [s for s in record["steps"] if s["kind"] == "program" and s["state"] != "no_program"]
     states = [s["state"] for s in programs]
     return {"programs": len(programs), "program_steps": sum(s.get("steps") or 0 for s in programs),
-            "program_states": states, "refusals": states.count("refused"), "limits": states.count("limit"),
+            "program_states": states, "refusals": states.count("refused"), "not_called": states.count("not_called"),
+            "limits": states.count("limit"),
             "program_errors": states.count("error"), "crashes": states.count("crashed"),
             "no_program": any(s["state"] == "no_program" for s in record["steps"] if s["kind"] == "program")}
 

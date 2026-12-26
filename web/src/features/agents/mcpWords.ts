@@ -3,11 +3,11 @@ import { formatCount } from "../../components/format";
 import type { Capped, ProgramState } from "./mcpApi";
 
 export const programWord: Record<ProgramState, string> = {
-  running: "Running", done: "Ran to the end", refused: "Refused before it ran", limit: "Stopped at a limit",
+  running: "Running", done: "Ran to the end", refused: "Refused before it ran", not_called: "Not run: its functions were never called", limit: "Stopped at a limit",
   error: "Failed while running", crashed: "The program’s process failed", stopped: "Stopped: Stop was pressed", no_program: "No program in the reply",
 };
 export const programTone: Record<ProgramState, "ok" | "warn" | "danger"> = {
-  running: "warn", done: "ok", refused: "danger", limit: "danger", error: "danger", crashed: "danger", stopped: "warn", no_program: "danger",
+  running: "warn", done: "ok", refused: "danger", not_called: "danger", limit: "danger", error: "danger", crashed: "danger", stopped: "warn", no_program: "danger",
 };
 
 /** The interpreter's limits by the names the server records (`interpreter.LIMIT_NAMES`), in plain words. */

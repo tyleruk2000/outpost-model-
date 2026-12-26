@@ -205,6 +205,19 @@ class Refused(_Ending):
         self.line, self.column, self.construct = line, column, construct
 
 
+class NotCalled(_Ending):
+    """The program only defines functions and calls none of them, so nothing would run. Found before anything runs.
+
+    Its top level holds only `def` statements (and perhaps `pass` or a bare constant, such
+    as a docstring). A program whose top level does anything else runs as usual, even if it
+    prints nothing. `functions` names the functions it defines, in order.
+    """
+
+    def __init__(self, functions: list[str], message: str) -> None:
+        super().__init__(message)
+        self.functions = functions
+
+
 class LimitReached(_Ending):
     """The program reached one of its limits; `limit` names which."""
 
@@ -263,10 +276,14 @@ def run(source: str, tools: Mapping[str, Sequence[str]], call: Callable[[str, di
     `tools` maps each offered tool's name to its parameter names in order (for positional
     arguments). `call(name, arguments)` runs one tool call for the program and returns its
     result as plain data, or raises `ToolFailed`. The exceptions raised (`Refused`,
-    `LimitReached`, `ProgramError`) carry `printed`, `steps` and `calls` so far.
+    `LimitReached`, `ProgramError`, and `NotCalled` for a program of functions alone) carry
+    `printed`, `steps` and `calls` so far.
     """
     limits = limits or Limits()
     tree = check(source, tools, limits)
+    uncalled = _only_defines(tree)
+    if uncalled:
+        raise NotCalled(uncalled, _not_called_message(tree, uncalled))
     machine = _Machine(tools, call, limits, clock, _defined(tree))
     try:
         machine.block(tree.body)
@@ -747,6 +764,33 @@ class _Checker:
 def _defined(tree: ast.Module) -> frozenset[str]:
     """The names of the functions a checked program defines (each at its top level)."""
     return frozenset(node.name for node in tree.body if isinstance(node, ast.FunctionDef))
+
+
+def _only_defines(tree: ast.Module) -> list[str]:
+    """The functions a checked program defines, in order, when its top level does nothing else; else [].
+
+    Nothing else means only `pass` or a bare constant (a docstring) beside the `def`
+    statements: then no statement could call a function, call a tool or print."""
+    names = []
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef):
+            names.append(node.name)
+        elif not (isinstance(node, ast.Pass) or (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant))):
+            return []
+    return names
+
+
+def _not_called_message(tree: ast.Module, names: list[str]) -> str:
+    """What the model is told about a program of functions alone: what it defined, that nothing ran, what to do."""
+    takes = {node.name: bool(node.args.args) for node in tree.body if isinstance(node, ast.FunctionDef)}
+    shown = [f"`{name}(...)`" if takes[name] else f"`{name}()`" for name in names]
+    if len(shown) == 1:
+        return (f"the program defines {shown[0]} but never calls it, so nothing ran and nothing was printed. "
+                f"Call {shown[0]} at the top level, or write its statements at the top level, outside any function.")
+    listed = ", ".join(shown[:-1]) + f" and {shown[-1]}"
+    return (f"the program defines {listed} but calls {'neither' if len(shown) == 2 else 'none'} of them, so nothing "
+            "ran and nothing was printed. Call the one that does the work at the top level, or write the statements "
+            "at the top level, outside any function.")
 
 
 def _depth(node: ast.FunctionDef) -> int:

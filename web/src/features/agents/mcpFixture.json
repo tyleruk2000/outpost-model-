@@ -136,7 +136,7 @@
    "bad_reply": "The MCP server's reply could not be read, or was larger than the host reads; nothing of it was sent to the model."
   },
   "code_mode": {
-   "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below and the built-ins listed; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
+   "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below, the built-ins listed and the functions it defines; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
    "subset": "The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). It can define functions with def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there are no class, while, try or with.",
    "extraction": "The program is the text of the first fenced block whose opening line is three or more backticks, or three or more tildes, followed by nothing or by python, py or python3 (in any case, spaces around allowed), up to the next line that holds only the same mark, at least as many times. Each line of it loses as much leading space as the opening line had. A block in another language, a block of blank lines and every block after the program are not run. A fence opened and never closed is not a program. The reply's text is searched as Ollama returned it, any <think> part in it included; thinking that Ollama returns apart from the text is not searched. If the first reply holds no program, the run ends (no program). Once a program has been tried, whether it ran, was refused or failed, a reply with no program is the final answer.",
    "limits": {
@@ -231,6 +231,10 @@
    "refusals": {
     "label": "counted by the lab",
     "how": "Programs refused before they ran."
+   },
+   "not_called": {
+    "label": "counted by the lab",
+    "how": "Programs that only defined functions and called none of them, so nothing ran; the model was told, as it is told of a refusal."
    },
    "limits": {
     "label": "counted by the lab",
@@ -1043,7 +1047,7 @@
    "bad_reply": "The MCP server's reply could not be read, or was larger than the host reads; nothing of it was sent to the model."
   },
   "code_mode": {
-   "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below and the built-ins listed; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
+   "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below, the built-ins listed and the functions it defines; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
    "subset": "The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). It can define functions with def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there are no class, while, try or with.",
    "extraction": "The program is the text of the first fenced block whose opening line is three or more backticks, or three or more tildes, followed by nothing or by python, py or python3 (in any case, spaces around allowed), up to the next line that holds only the same mark, at least as many times. Each line of it loses as much leading space as the opening line had. A block in another language, a block of blank lines and every block after the program are not run. A fence opened and never closed is not a program. The reply's text is searched as Ollama returned it, any <think> part in it included; thinking that Ollama returns apart from the text is not searched. If the first reply holds no program, the run ends (no program). Once a program has been tried, whether it ran, was refused or failed, a reply with no program is the final answer.",
    "limits": {
@@ -1082,13 +1086,13 @@
  "runs": {
   "loop_best": {
    "version": 1,
-   "id": "deeffa6ebd584290b54b635229c165c5",
-   "group": "8fbc66a71b12461b88e244fbf1e27299",
+   "id": "83712c9150d04555936b4a5b6f10a0cf",
+   "group": "7801e12d572a4742b089101b0d393af0",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "tool_loop",
-   "created_at": "2026-12-26T18:30:15.311+00:00",
+   "created_at": "2026-12-26T22:17:29.683+00:00",
    "state": "complete",
    "ended": "answer",
    "ended_detail": "The model gave a final answer.",
@@ -1161,12 +1165,12 @@
      "n": 1,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 4.7,
-     "ended_ms": 5.8,
+     "started_ms": 13.1,
+     "ended_ms": 16.5,
      "messages": 2,
      "tools": 4,
      "state": "complete",
-     "wall_ms": 0.3,
+     "wall_ms": 0.8,
      "status": 200,
      "error": null,
      "request_sha256": "e2fcaf9e76fc95e21e1825153f99174baf0e650d620c670e1c7d058818fce1ac",
@@ -1212,12 +1216,12 @@
      "n": 2,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 38.5,
-     "ended_ms": 39.7,
+     "started_ms": 24.5,
+     "ended_ms": 26.8,
      "messages": 5,
      "tools": 4,
      "state": "complete",
-     "wall_ms": 0.4,
+     "wall_ms": 0.9,
      "status": 200,
      "error": null,
      "request_sha256": "81e921a402ea46a8560977c6a14d10f6d0c5da8ace1a228d13ed4fe93afbc318",
@@ -1277,12 +1281,12 @@
      "n": 3,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 51.8,
-     "ended_ms": 53.9,
+     "started_ms": 36.6,
+     "ended_ms": 43.6,
      "messages": 9,
      "tools": 4,
      "state": "complete",
-     "wall_ms": 1.3,
+     "wall_ms": 0.7,
      "status": 200,
      "error": null,
      "request_sha256": "5f2cbcf0b01ab4748e01dbddd0b58d94819e717ca9a24b8f211e35e9827fa36d",
@@ -1322,7 +1326,7 @@
      "arguments": {},
      "source": "native",
      "repeat": false,
-     "at_ms": 13.2,
+     "at_ms": 18.3,
      "verdict": "ran",
      "result": {
       "datasets": [
@@ -1369,7 +1373,7 @@
      "arguments": {},
      "source": "native",
      "repeat": false,
-     "at_ms": 37.6,
+     "at_ms": 22.2,
      "verdict": "ran",
      "result": {
       "runs": [
@@ -1443,7 +1447,7 @@
      },
      "source": "native",
      "repeat": false,
-     "at_ms": 42.6,
+     "at_ms": 31.3,
      "verdict": "ran",
      "result": {
       "id": "run-a",
@@ -1502,7 +1506,7 @@
      },
      "source": "native",
      "repeat": false,
-     "at_ms": 46.6,
+     "at_ms": 33.5,
      "verdict": "ran",
      "result": {
       "id": "run-b",
@@ -1561,7 +1565,7 @@
      },
      "source": "native",
      "repeat": false,
-     "at_ms": 51.2,
+     "at_ms": 35.8,
      "verdict": "ran",
      "result": {
       "id": "run-c",
@@ -1661,8 +1665,8 @@
       "n": 1,
       "method": "tools/list",
       "tool": null,
-      "at_ms": 4.2,
-      "ms": 0.1,
+      "at_ms": 9.7,
+      "ms": 0.09,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -1681,8 +1685,8 @@
       "n": 2,
       "method": "tools/call",
       "tool": "list_datasets",
-      "at_ms": 8.7,
-      "ms": 0.06,
+      "at_ms": 17.8,
+      "ms": 0.07,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -1702,7 +1706,7 @@
       "n": 3,
       "method": "tools/call",
       "tool": "list_runs",
-      "at_ms": 16.0,
+      "at_ms": 21.3,
       "ms": 0.08,
       "status": 200,
       "headers": {
@@ -1723,8 +1727,8 @@
       "n": 4,
       "method": "tools/call",
       "tool": "get_run",
-      "at_ms": 41.3,
-      "ms": 0.07,
+      "at_ms": 30.3,
+      "ms": 0.08,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -1744,7 +1748,7 @@
       "n": 5,
       "method": "tools/call",
       "tool": "get_run",
-      "at_ms": 45.9,
+      "at_ms": 32.8,
       "ms": 0.06,
       "status": 200,
       "headers": {
@@ -1765,8 +1769,8 @@
       "n": 6,
       "method": "tools/call",
       "tool": "get_run",
-      "at_ms": 48.5,
-      "ms": 0.08,
+      "at_ms": 34.9,
+      "ms": 0.05,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -1791,19 +1795,19 @@
     "repeats": 0,
     "prompt_tokens": 300,
     "output_tokens": 30,
-    "wall_ms": 54.5,
+    "wall_ms": 44.5,
     "mcp_calls": 5
    }
   },
   "code_best": {
    "version": 1,
-   "id": "78debe1598a546d2bea804bfaa5e1cdd",
-   "group": "f1bbbabafd8d4e259d7e6b561d16871d",
+   "id": "d164694679bb44ed9f7904466f0325b7",
+   "group": "acf923dcfa2244feb1f6c66d5c4533ab",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "code_mode",
-   "created_at": "2026-12-26T18:30:15.433+00:00",
+   "created_at": "2026-12-26T22:17:29.788+00:00",
    "state": "complete",
    "ended": "answer",
    "ended_detail": "The model gave a final answer.",
@@ -1876,16 +1880,16 @@
      "n": 1,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 5.5,
-     "ended_ms": 6.7,
+     "started_ms": 10.3,
+     "ended_ms": 12.2,
      "messages": 2,
      "tools": 0,
      "state": "complete",
-     "wall_ms": 0.2,
+     "wall_ms": 0.3,
      "status": 200,
      "error": null,
-     "request_sha256": "6599b388fe68849c781670157671172e540d8f5d6797e55edf6386d5842a5ce8",
-     "request_bytes": 4589,
+     "request_sha256": "610e78ddaa8f445c6caf3b1948e79cc5ba995a5c50822c33649acf508070a480",
+     "request_bytes": 4615,
      "response_sha256": "d3c29571a8351fe3888af5d1a4dfec8824aa4b9c6317c52cf92f20ec69a80d5b",
      "response_bytes": 593,
      "done_reason": "stop",
@@ -1910,16 +1914,16 @@
      "n": 2,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 126.9,
-     "ended_ms": 130.7,
+     "started_ms": 108.7,
+     "ended_ms": 115.6,
      "messages": 4,
      "tools": 0,
      "state": "complete",
      "wall_ms": 0.8,
      "status": 200,
      "error": null,
-     "request_sha256": "94197ab3adb6ebb3d3270d502755b1bd0e34192e1d93dba41567db620caac0cf",
-     "request_bytes": 5039,
+     "request_sha256": "bb5f874027a0551308ee3a344505332e191eb8d94d2a20b09ed597c99e09a4d3",
+     "request_bytes": 5065,
      "response_sha256": "3e1bb11917e6e254653e46154a5d85b1d0d324146098a8f114f10a2470b1343e",
      "response_bytes": 257,
      "done_reason": "stop",
@@ -1969,7 +1973,7 @@
      "limit": null,
      "message": null,
      "line": null,
-     "wall_ms": 43.596,
+     "wall_ms": 31.62,
      "enforced": {
       "cpu": true,
       "memory": false
@@ -1986,7 +1990,7 @@
      "arguments": {},
      "source": "program",
      "repeat": false,
-     "at_ms": 76.8,
+     "at_ms": 78.8,
      "verdict": "ran",
      "result": {
       "datasets": [
@@ -2034,7 +2038,7 @@
      "arguments": {},
      "source": "program",
      "repeat": false,
-     "at_ms": 83.0,
+     "at_ms": 82.9,
      "verdict": "ran",
      "result": {
       "runs": [
@@ -2104,7 +2108,7 @@
      },
      "source": "program",
      "repeat": false,
-     "at_ms": 88.8,
+     "at_ms": 86.3,
      "verdict": "ran",
      "result": {
       "id": "run-c",
@@ -2154,7 +2158,7 @@
      },
      "source": "program",
      "repeat": false,
-     "at_ms": 94.9,
+     "at_ms": 90.0,
      "verdict": "ran",
      "result": {
       "id": "run-b",
@@ -2214,7 +2218,7 @@
      },
      "source": "program",
      "repeat": false,
-     "at_ms": 99.7,
+     "at_ms": 93.7,
      "verdict": "ran",
      "result": {
       "id": "run-a",
@@ -2325,8 +2329,8 @@
       "n": 1,
       "method": "tools/list",
       "tool": null,
-      "at_ms": 3.6,
-      "ms": 0.08,
+      "at_ms": 7.9,
+      "ms": 0.09,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -2345,8 +2349,8 @@
       "n": 2,
       "method": "tools/call",
       "tool": "list_datasets",
-      "at_ms": 75.7,
-      "ms": 0.09,
+      "at_ms": 78.1,
+      "ms": 0.12,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -2366,8 +2370,8 @@
       "n": 3,
       "method": "tools/call",
       "tool": "list_runs",
-      "at_ms": 81.7,
-      "ms": 0.07,
+      "at_ms": 81.9,
+      "ms": 0.11,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -2387,8 +2391,8 @@
       "n": 4,
       "method": "tools/call",
       "tool": "get_run",
-      "at_ms": 88.2,
-      "ms": 0.07,
+      "at_ms": 85.6,
+      "ms": 0.06,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -2408,8 +2412,8 @@
       "n": 5,
       "method": "tools/call",
       "tool": "get_run",
-      "at_ms": 93.3,
-      "ms": 0.07,
+      "at_ms": 89.2,
+      "ms": 0.06,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -2429,8 +2433,8 @@
       "n": 6,
       "method": "tools/call",
       "tool": "get_run",
-      "at_ms": 99.1,
-      "ms": 0.06,
+      "at_ms": 93.1,
+      "ms": 0.24,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -2451,7 +2455,7 @@
    "code_mode": {
     "interface": "def list_runs() -> list:\n    \"\"\"List the lab's newest training runs, with each run's id, status, steps and dataset id. Returns up to 50 runs. Takes no arguments. It gives no losses: use get_run with an id to read a run's losses.\n\n    Returns:\n        [{\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool}]\n    \"\"\"\n    ...\n\n\ndef get_run(run_id: str) -> dict:\n    \"\"\"Read one training run's settings and its recorded validation losses. Takes one argument, run_id: the run's id. Use list_runs first to find ids.\n\n    Arguments:\n        run_id: The id of a run, as list_runs gives it.\n\n    Returns:\n        {\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool, \"settings\": {\"n_layer\": float, \"n_head\": float, \"n_embd\": float, \"block_size\": float, \"batch_size\": float, \"learning_rate\": float, \"warmup_steps\": float, \"steps\": float, \"seed\": float, \"device\": str, \"tokeniser_id\": str, \"dataset_id\": str}, \"checkpoints\": int, \"evaluations\": [{\"step\": int | None, \"train_loss\": float | None, \"val_loss\": float | None}], \"last_step_loss\": float | None, \"error_code\": str | None}\n    \"\"\"\n    ...\n\n\ndef list_datasets() -> list:\n    \"\"\"List the lab's newest datasets, with each one's id, name and how many characters its training and validation splits hold. Returns up to 50 datasets. Takes no arguments. A private dataset is listed without its name.\n\n    Returns:\n        [{\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None}]\n    \"\"\"\n    ...\n\n\ndef get_dataset(dataset_id: str) -> dict:\n    \"\"\"Read one dataset's counts: characters, words, lines, records per split and what each cleaning step did. It never gives the text. Takes one argument, dataset_id: the dataset's id. Use list_datasets first to find ids.\n\n    Arguments:\n        dataset_id: The id of a dataset, as list_datasets gives it.\n\n    Returns:\n        {\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None, \"source_types\": [str], \"chars\": int | None, \"words\": int | None, \"lines\": int | None, \"split_rows\": {\"train\": int | None, \"validation\": int | None}, \"cleaning\": [{\"name\": str, \"passages_in\": int | None, \"passages_out\": int | None, \"chars_in\": int | None, \"chars_out\": int | None, \"changed\": int | None, \"dropped\": int | None}]}\n    \"\"\"\n    ...\n",
     "subset": "The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). It can define functions with def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there are no class, while, try or with.",
-    "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below and the built-ins listed; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
+    "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below, the built-ins listed and the functions it defines; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
     "extraction": "The program is the text of the first fenced block whose opening line is three or more backticks, or three or more tildes, followed by nothing or by python, py or python3 (in any case, spaces around allowed), up to the next line that holds only the same mark, at least as many times. Each line of it loses as much leading space as the opening line had. A block in another language, a block of blank lines and every block after the program are not run. A fence opened and never closed is not a program. The reply's text is searched as Ollama returned it, any <think> part in it included; thinking that Ollama returns apart from the text is not searched. If the first reply holds no program, the run ends (no program). Once a program has been tried, whether it ran, was refused or failed, a reply with no program is the final answer.",
     "rounds": 1
    },
@@ -2462,7 +2466,7 @@
     "repeats": 0,
     "prompt_tokens": 200,
     "output_tokens": 20,
-    "wall_ms": 135.2,
+    "wall_ms": 118.0,
     "mcp_calls": 5,
     "programs": 1,
     "program_steps": 155,
@@ -2470,6 +2474,7 @@
      "done"
     ],
     "refusals": 0,
+    "not_called": 0,
     "limits": 0,
     "program_errors": 0,
     "crashes": 0,
@@ -2478,13 +2483,13 @@
   },
   "code_refused": {
    "version": 1,
-   "id": "6aac13be4b3346e4bd63b118b98f42f4",
-   "group": "8ad026333b4d40c581cb598f8b833e14",
+   "id": "d5934d61c2614152ab3c798434a5e2d4",
+   "group": "46bae8a334fc42378ca09b138179bc20",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "code_mode",
-   "created_at": "2026-12-26T18:30:15.661+00:00",
+   "created_at": "2026-12-26T22:17:30.045+00:00",
    "state": "complete",
    "ended": "answer",
    "ended_detail": "The model gave a final answer.",
@@ -2557,16 +2562,16 @@
      "n": 1,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 13.0,
-     "ended_ms": 14.2,
+     "started_ms": 21.6,
+     "ended_ms": 27.5,
      "messages": 2,
      "tools": 0,
      "state": "complete",
-     "wall_ms": 0.3,
+     "wall_ms": 0.7,
      "status": 200,
      "error": null,
-     "request_sha256": "6599b388fe68849c781670157671172e540d8f5d6797e55edf6386d5842a5ce8",
-     "request_bytes": 4589,
+     "request_sha256": "610e78ddaa8f445c6caf3b1948e79cc5ba995a5c50822c33649acf508070a480",
+     "request_bytes": 4615,
      "response_sha256": "a934409ef8044a80f67d261d955a72c7510e40df76a37b93cc63517544f32fa8",
      "response_bytes": 313,
      "done_reason": "stop",
@@ -2591,16 +2596,16 @@
      "n": 2,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 139.9,
-     "ended_ms": 142.9,
+     "started_ms": 121.4,
+     "ended_ms": 124.0,
      "messages": 4,
      "tools": 0,
      "state": "complete",
-     "wall_ms": 0.4,
+     "wall_ms": 0.5,
      "status": 200,
      "error": null,
-     "request_sha256": "ad2f7222b5ead2bdce48ccb4a31a9bb645b64ddd79fba70f06e67bc929d648f8",
-     "request_bytes": 4872,
+     "request_sha256": "33608d5233b225b75c2d2f80f90b530167cb325170f168ebb37fbdd8a28a69fa",
+     "request_bytes": 4898,
      "response_sha256": "d3c29571a8351fe3888af5d1a4dfec8824aa4b9c6317c52cf92f20ec69a80d5b",
      "response_bytes": 593,
      "done_reason": "stop",
@@ -2625,16 +2630,16 @@
      "n": 3,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 295.3,
-     "ended_ms": 301.7,
+     "started_ms": 271.5,
+     "ended_ms": 273.1,
      "messages": 6,
      "tools": 0,
      "state": "complete",
-     "wall_ms": 1.2,
+     "wall_ms": 0.3,
      "status": 200,
      "error": null,
-     "request_sha256": "cf1aed9f9f8d5d6a58ab50541b8b95661a855227bc6561cc6ea87f2028ad99b1",
-     "request_bytes": 5322,
+     "request_sha256": "24bf5f3f9506426ffd639427ad21fdf3ba3c273fd36b50d19651786d48efcd71",
+     "request_bytes": 5348,
      "response_sha256": "3e1bb11917e6e254653e46154a5d85b1d0d324146098a8f114f10a2470b1343e",
      "response_bytes": 257,
      "done_reason": "stop",
@@ -2683,7 +2688,7 @@
      "limit": null,
      "message": "line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there.",
      "line": 1,
-     "wall_ms": 20.079,
+     "wall_ms": 11.723,
      "enforced": {
       "cpu": true,
       "memory": false
@@ -2719,7 +2724,7 @@
      "limit": null,
      "message": null,
      "line": null,
-     "wall_ms": 82.455,
+     "wall_ms": 65.049,
      "enforced": {
       "cpu": true,
       "memory": false
@@ -2736,7 +2741,7 @@
      "arguments": {},
      "source": "program",
      "repeat": false,
-     "at_ms": 233.5,
+     "at_ms": 210.8,
      "verdict": "ran",
      "result": {
       "datasets": [
@@ -2784,7 +2789,7 @@
      "arguments": {},
      "source": "program",
      "repeat": false,
-     "at_ms": 259.9,
+     "at_ms": 220.0,
      "verdict": "ran",
      "result": {
       "runs": [
@@ -2854,7 +2859,7 @@
      },
      "source": "program",
      "repeat": false,
-     "at_ms": 269.4,
+     "at_ms": 236.1,
      "verdict": "ran",
      "result": {
       "id": "run-c",
@@ -2904,7 +2909,7 @@
      },
      "source": "program",
      "repeat": false,
-     "at_ms": 274.3,
+     "at_ms": 250.0,
      "verdict": "ran",
      "result": {
       "id": "run-b",
@@ -2964,7 +2969,7 @@
      },
      "source": "program",
      "repeat": false,
-     "at_ms": 278.3,
+     "at_ms": 255.5,
      "verdict": "ran",
      "result": {
       "id": "run-a",
@@ -3075,8 +3080,8 @@
       "n": 1,
       "method": "tools/list",
       "tool": null,
-      "at_ms": 9.5,
-      "ms": 0.27,
+      "at_ms": 15.9,
+      "ms": 0.18,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -3095,8 +3100,8 @@
       "n": 2,
       "method": "tools/call",
       "tool": "list_datasets",
-      "at_ms": 216.0,
-      "ms": 0.19,
+      "at_ms": 208.2,
+      "ms": 0.1,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -3116,8 +3121,8 @@
       "n": 3,
       "method": "tools/call",
       "tool": "list_runs",
-      "at_ms": 259.1,
-      "ms": 0.17,
+      "at_ms": 217.8,
+      "ms": 0.22,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -3137,8 +3142,8 @@
       "n": 4,
       "method": "tools/call",
       "tool": "get_run",
-      "at_ms": 268.7,
-      "ms": 0.19,
+      "at_ms": 230.4,
+      "ms": 0.12,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -3158,8 +3163,8 @@
       "n": 5,
       "method": "tools/call",
       "tool": "get_run",
-      "at_ms": 273.1,
-      "ms": 0.18,
+      "at_ms": 244.8,
+      "ms": 0.09,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -3179,8 +3184,8 @@
       "n": 6,
       "method": "tools/call",
       "tool": "get_run",
-      "at_ms": 277.6,
-      "ms": 0.09,
+      "at_ms": 254.8,
+      "ms": 0.13,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -3201,7 +3206,7 @@
    "code_mode": {
     "interface": "def list_runs() -> list:\n    \"\"\"List the lab's newest training runs, with each run's id, status, steps and dataset id. Returns up to 50 runs. Takes no arguments. It gives no losses: use get_run with an id to read a run's losses.\n\n    Returns:\n        [{\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool}]\n    \"\"\"\n    ...\n\n\ndef get_run(run_id: str) -> dict:\n    \"\"\"Read one training run's settings and its recorded validation losses. Takes one argument, run_id: the run's id. Use list_runs first to find ids.\n\n    Arguments:\n        run_id: The id of a run, as list_runs gives it.\n\n    Returns:\n        {\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool, \"settings\": {\"n_layer\": float, \"n_head\": float, \"n_embd\": float, \"block_size\": float, \"batch_size\": float, \"learning_rate\": float, \"warmup_steps\": float, \"steps\": float, \"seed\": float, \"device\": str, \"tokeniser_id\": str, \"dataset_id\": str}, \"checkpoints\": int, \"evaluations\": [{\"step\": int | None, \"train_loss\": float | None, \"val_loss\": float | None}], \"last_step_loss\": float | None, \"error_code\": str | None}\n    \"\"\"\n    ...\n\n\ndef list_datasets() -> list:\n    \"\"\"List the lab's newest datasets, with each one's id, name and how many characters its training and validation splits hold. Returns up to 50 datasets. Takes no arguments. A private dataset is listed without its name.\n\n    Returns:\n        [{\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None}]\n    \"\"\"\n    ...\n\n\ndef get_dataset(dataset_id: str) -> dict:\n    \"\"\"Read one dataset's counts: characters, words, lines, records per split and what each cleaning step did. It never gives the text. Takes one argument, dataset_id: the dataset's id. Use list_datasets first to find ids.\n\n    Arguments:\n        dataset_id: The id of a dataset, as list_datasets gives it.\n\n    Returns:\n        {\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None, \"source_types\": [str], \"chars\": int | None, \"words\": int | None, \"lines\": int | None, \"split_rows\": {\"train\": int | None, \"validation\": int | None}, \"cleaning\": [{\"name\": str, \"passages_in\": int | None, \"passages_out\": int | None, \"chars_in\": int | None, \"chars_out\": int | None, \"changed\": int | None, \"dropped\": int | None}]}\n    \"\"\"\n    ...\n",
     "subset": "The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). It can define functions with def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there are no class, while, try or with.",
-    "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below and the built-ins listed; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
+    "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below, the built-ins listed and the functions it defines; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
     "extraction": "The program is the text of the first fenced block whose opening line is three or more backticks, or three or more tildes, followed by nothing or by python, py or python3 (in any case, spaces around allowed), up to the next line that holds only the same mark, at least as many times. Each line of it loses as much leading space as the opening line had. A block in another language, a block of blank lines and every block after the program are not run. A fence opened and never closed is not a program. The reply's text is searched as Ollama returned it, any <think> part in it included; thinking that Ollama returns apart from the text is not searched. If the first reply holds no program, the run ends (no program). Once a program has been tried, whether it ran, was refused or failed, a reply with no program is the final answer.",
     "rounds": 2
    },
@@ -3212,7 +3217,7 @@
     "repeats": 0,
     "prompt_tokens": 300,
     "output_tokens": 30,
-    "wall_ms": 303.2,
+    "wall_ms": 273.8,
     "mcp_calls": 5,
     "programs": 2,
     "program_steps": 155,
@@ -3221,6 +3226,7 @@
      "done"
     ],
     "refusals": 1,
+    "not_called": 0,
     "limits": 0,
     "program_errors": 0,
     "crashes": 0,
@@ -3229,13 +3235,13 @@
   },
   "both_loop": {
    "version": 1,
-   "id": "6a9fc64e4e774987940ca99098aeb511",
-   "group": "8ed3ae2be50b42d49733e805b69cb295",
+   "id": "9dd76ec8660e4ecea423140b5c07fd40",
+   "group": "36be642b7c3f43f6b02f9d278d277b51",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "tool_loop",
-   "created_at": "2026-12-26T18:30:16.033+00:00",
+   "created_at": "2026-12-26T22:17:30.370+00:00",
    "state": "complete",
    "ended": "answer",
    "ended_detail": "The model gave a final answer.",
@@ -3283,12 +3289,12 @@
      "n": 1,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 10.7,
-     "ended_ms": 12.0,
+     "started_ms": 11.6,
+     "ended_ms": 19.0,
      "messages": 2,
      "tools": 4,
      "state": "complete",
-     "wall_ms": 0.3,
+     "wall_ms": 0.6,
      "status": 200,
      "error": null,
      "request_sha256": "c2635f22922761af94d401abba44a3ee50dd2f29f5746a99e953fe48bbc43096",
@@ -3326,12 +3332,12 @@
      "n": 2,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 16.1,
-     "ended_ms": 18.6,
+     "started_ms": 50.4,
+     "ended_ms": 52.8,
      "messages": 4,
      "tools": 4,
      "state": "complete",
-     "wall_ms": 0.7,
+     "wall_ms": 0.3,
      "status": 200,
      "error": null,
      "request_sha256": "c3d78fbab7f8725e58774ac97c61d6ca57550f9f450747900b775e3dc5fe61f6",
@@ -3371,7 +3377,7 @@
      "arguments": {},
      "source": "native",
      "repeat": false,
-     "at_ms": 15.0,
+     "at_ms": 49.2,
      "verdict": "ran",
      "result": {
       "datasets": [
@@ -3449,7 +3455,7 @@
       "n": 1,
       "method": "tools/list",
       "tool": null,
-      "at_ms": 9.2,
+      "at_ms": 8.6,
       "ms": 0.09,
       "status": 200,
       "headers": {
@@ -3469,8 +3475,8 @@
       "n": 2,
       "method": "tools/call",
       "tool": "list_datasets",
-      "at_ms": 14.4,
-      "ms": 0.17,
+      "at_ms": 46.6,
+      "ms": 0.07,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -3495,19 +3501,19 @@
     "repeats": 0,
     "prompt_tokens": 200,
     "output_tokens": 20,
-    "wall_ms": 19.5,
+    "wall_ms": 54.6,
     "mcp_calls": 1
    }
   },
   "both_code": {
    "version": 1,
-   "id": "b5c83d3973d8467085a5b73cc4901230",
-   "group": "8ed3ae2be50b42d49733e805b69cb295",
+   "id": "81d281cbb93949149817707969bfb3ce",
+   "group": "36be642b7c3f43f6b02f9d278d277b51",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "code_mode",
-   "created_at": "2026-12-26T18:30:16.054+00:00",
+   "created_at": "2026-12-26T22:17:30.428+00:00",
    "state": "complete",
    "ended": "answer",
    "ended_detail": "The model gave a final answer.",
@@ -3555,16 +3561,16 @@
      "n": 1,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 2.9,
-     "ended_ms": 4.9,
+     "started_ms": 8.9,
+     "ended_ms": 13.1,
      "messages": 2,
      "tools": 0,
      "state": "complete",
-     "wall_ms": 0.5,
+     "wall_ms": 0.3,
      "status": 200,
      "error": null,
-     "request_sha256": "4056bc76d73c7b39d8fcf34bad41820e791b7a91d7fd3d9b014d5f9b809bd5bc",
-     "request_bytes": 4563,
+     "request_sha256": "e2f97baacb1fd85dfcf596d6eb15a177d936f1c3f85ac78f0d0d611f26d608f1",
+     "request_bytes": 4589,
      "response_sha256": "5d5dc1a62ea2c3ac88be75f0621200cf745e5fb3e97dc0c46ae0c87fdd539eaa",
      "response_bytes": 381,
      "done_reason": "stop",
@@ -3589,16 +3595,16 @@
      "n": 2,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 67.5,
-     "ended_ms": 68.9,
+     "started_ms": 106.1,
+     "ended_ms": 109.9,
      "messages": 4,
      "tools": 0,
      "state": "complete",
-     "wall_ms": 0.4,
+     "wall_ms": 0.8,
      "status": 200,
      "error": null,
-     "request_sha256": "bfaaca5109558498601a8ffbf5942713e606eb77e04f894f4d44e9747f2593bd",
-     "request_bytes": 4791,
+     "request_sha256": "7383f6256ac3ecb8b512f9be24ec0259978d74ee75592572122203f79da9f50f",
+     "request_bytes": 4817,
      "response_sha256": "ca641fcee2d2648af3e9de597dd7eefe551836711dddfe0c47307657e9f8db85",
      "response_bytes": 275,
      "done_reason": "stop",
@@ -3644,7 +3650,7 @@
      "limit": null,
      "message": null,
      "line": null,
-     "wall_ms": 19.829,
+     "wall_ms": 22.853,
      "enforced": {
       "cpu": true,
       "memory": false
@@ -3661,7 +3667,7 @@
      "arguments": {},
      "source": "program",
      "repeat": false,
-     "at_ms": 50.6,
+     "at_ms": 84.9,
      "verdict": "ran",
      "result": {
       "datasets": [
@@ -3740,8 +3746,8 @@
       "n": 1,
       "method": "tools/list",
       "tool": null,
-      "at_ms": 1.9,
-      "ms": 0.08,
+      "at_ms": 7.4,
+      "ms": 0.97,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -3760,8 +3766,8 @@
       "n": 2,
       "method": "tools/call",
       "tool": "list_datasets",
-      "at_ms": 49.9,
-      "ms": 0.2,
+      "at_ms": 82.9,
+      "ms": 0.11,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -3782,7 +3788,7 @@
    "code_mode": {
     "interface": "def list_runs() -> list:\n    \"\"\"List the lab's newest training runs, with each run's id, status, steps and dataset id. Returns up to 50 runs. Takes no arguments. It gives no losses: use get_run with an id to read a run's losses.\n\n    Returns:\n        [{\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool}]\n    \"\"\"\n    ...\n\n\ndef get_run(run_id: str) -> dict:\n    \"\"\"Read one training run's settings and its recorded validation losses. Takes one argument, run_id: the run's id. Use list_runs first to find ids.\n\n    Arguments:\n        run_id: The id of a run, as list_runs gives it.\n\n    Returns:\n        {\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool, \"settings\": {\"n_layer\": float, \"n_head\": float, \"n_embd\": float, \"block_size\": float, \"batch_size\": float, \"learning_rate\": float, \"warmup_steps\": float, \"steps\": float, \"seed\": float, \"device\": str, \"tokeniser_id\": str, \"dataset_id\": str}, \"checkpoints\": int, \"evaluations\": [{\"step\": int | None, \"train_loss\": float | None, \"val_loss\": float | None}], \"last_step_loss\": float | None, \"error_code\": str | None}\n    \"\"\"\n    ...\n\n\ndef list_datasets() -> list:\n    \"\"\"List the lab's newest datasets, with each one's id, name and how many characters its training and validation splits hold. Returns up to 50 datasets. Takes no arguments. A private dataset is listed without its name.\n\n    Returns:\n        [{\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None}]\n    \"\"\"\n    ...\n\n\ndef get_dataset(dataset_id: str) -> dict:\n    \"\"\"Read one dataset's counts: characters, words, lines, records per split and what each cleaning step did. It never gives the text. Takes one argument, dataset_id: the dataset's id. Use list_datasets first to find ids.\n\n    Arguments:\n        dataset_id: The id of a dataset, as list_datasets gives it.\n\n    Returns:\n        {\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None, \"source_types\": [str], \"chars\": int | None, \"words\": int | None, \"lines\": int | None, \"split_rows\": {\"train\": int | None, \"validation\": int | None}, \"cleaning\": [{\"name\": str, \"passages_in\": int | None, \"passages_out\": int | None, \"chars_in\": int | None, \"chars_out\": int | None, \"changed\": int | None, \"dropped\": int | None}]}\n    \"\"\"\n    ...\n",
     "subset": "The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). It can define functions with def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there are no class, while, try or with.",
-    "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below and the built-ins listed; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
+    "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below, the built-ins listed and the functions it defines; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
     "extraction": "The program is the text of the first fenced block whose opening line is three or more backticks, or three or more tildes, followed by nothing or by python, py or python3 (in any case, spaces around allowed), up to the next line that holds only the same mark, at least as many times. Each line of it loses as much leading space as the opening line had. A block in another language, a block of blank lines and every block after the program are not run. A fence opened and never closed is not a program. The reply's text is searched as Ollama returned it, any <think> part in it included; thinking that Ollama returns apart from the text is not searched. If the first reply holds no program, the run ends (no program). Once a program has been tried, whether it ran, was refused or failed, a reply with no program is the final answer.",
     "rounds": 1
    },
@@ -3793,7 +3799,7 @@
     "repeats": 0,
     "prompt_tokens": 200,
     "output_tokens": 20,
-    "wall_ms": 69.6,
+    "wall_ms": 111.5,
     "mcp_calls": 1,
     "programs": 1,
     "program_steps": 28,
@@ -3801,6 +3807,7 @@
      "done"
     ],
     "refusals": 0,
+    "not_called": 0,
     "limits": 0,
     "program_errors": 0,
     "crashes": 0,
@@ -3809,13 +3816,13 @@
   },
   "code_no_program": {
    "version": 1,
-   "id": "f1f781ca7e7a4fa789c21b47d230aad7",
-   "group": "2c2f0e501e434ad79658968ae2187d76",
+   "id": "a3bc45c852c14e178a2600da22bc6056",
+   "group": "cf189b145b99434c881071ba1574f9bd",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "code_mode",
-   "created_at": "2026-12-26T18:30:16.183+00:00",
+   "created_at": "2026-12-26T22:17:30.586+00:00",
    "state": "complete",
    "ended": "no_program",
    "ended_detail": "The model's first reply held no program, so the lab's interpreter ran nothing.",
@@ -3863,16 +3870,16 @@
      "n": 1,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 9.3,
-     "ended_ms": 10.8,
+     "started_ms": 20.1,
+     "ended_ms": 21.8,
      "messages": 2,
      "tools": 0,
      "state": "complete",
-     "wall_ms": 0.4,
+     "wall_ms": 0.3,
      "status": 200,
      "error": null,
-     "request_sha256": "4056bc76d73c7b39d8fcf34bad41820e791b7a91d7fd3d9b014d5f9b809bd5bc",
-     "request_bytes": 4563,
+     "request_sha256": "e2f97baacb1fd85dfcf596d6eb15a177d936f1c3f85ac78f0d0d611f26d608f1",
+     "request_bytes": 4589,
      "response_sha256": "887156d2c50bf6e2a935afc1e09690ffd6bdf88e7e5f7f2240f3679c9ce4ae99",
      "response_bytes": 297,
      "done_reason": "stop",
@@ -3962,8 +3969,8 @@
       "n": 1,
       "method": "tools/list",
       "tool": null,
-      "at_ms": 2.5,
-      "ms": 0.08,
+      "at_ms": 17.0,
+      "ms": 0.1,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -3983,7 +3990,7 @@
    "code_mode": {
     "interface": "def list_runs() -> list:\n    \"\"\"List the lab's newest training runs, with each run's id, status, steps and dataset id. Returns up to 50 runs. Takes no arguments. It gives no losses: use get_run with an id to read a run's losses.\n\n    Returns:\n        [{\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool}]\n    \"\"\"\n    ...\n\n\ndef get_run(run_id: str) -> dict:\n    \"\"\"Read one training run's settings and its recorded validation losses. Takes one argument, run_id: the run's id. Use list_runs first to find ids.\n\n    Arguments:\n        run_id: The id of a run, as list_runs gives it.\n\n    Returns:\n        {\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool, \"settings\": {\"n_layer\": float, \"n_head\": float, \"n_embd\": float, \"block_size\": float, \"batch_size\": float, \"learning_rate\": float, \"warmup_steps\": float, \"steps\": float, \"seed\": float, \"device\": str, \"tokeniser_id\": str, \"dataset_id\": str}, \"checkpoints\": int, \"evaluations\": [{\"step\": int | None, \"train_loss\": float | None, \"val_loss\": float | None}], \"last_step_loss\": float | None, \"error_code\": str | None}\n    \"\"\"\n    ...\n\n\ndef list_datasets() -> list:\n    \"\"\"List the lab's newest datasets, with each one's id, name and how many characters its training and validation splits hold. Returns up to 50 datasets. Takes no arguments. A private dataset is listed without its name.\n\n    Returns:\n        [{\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None}]\n    \"\"\"\n    ...\n\n\ndef get_dataset(dataset_id: str) -> dict:\n    \"\"\"Read one dataset's counts: characters, words, lines, records per split and what each cleaning step did. It never gives the text. Takes one argument, dataset_id: the dataset's id. Use list_datasets first to find ids.\n\n    Arguments:\n        dataset_id: The id of a dataset, as list_datasets gives it.\n\n    Returns:\n        {\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None, \"source_types\": [str], \"chars\": int | None, \"words\": int | None, \"lines\": int | None, \"split_rows\": {\"train\": int | None, \"validation\": int | None}, \"cleaning\": [{\"name\": str, \"passages_in\": int | None, \"passages_out\": int | None, \"chars_in\": int | None, \"chars_out\": int | None, \"changed\": int | None, \"dropped\": int | None}]}\n    \"\"\"\n    ...\n",
     "subset": "The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). It can define functions with def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there are no class, while, try or with.",
-    "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below and the built-ins listed; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
+    "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below, the built-ins listed and the functions it defines; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
     "extraction": "The program is the text of the first fenced block whose opening line is three or more backticks, or three or more tildes, followed by nothing or by python, py or python3 (in any case, spaces around allowed), up to the next line that holds only the same mark, at least as many times. Each line of it loses as much leading space as the opening line had. A block in another language, a block of blank lines and every block after the program are not run. A fence opened and never closed is not a program. The reply's text is searched as Ollama returned it, any <think> part in it included; thinking that Ollama returns apart from the text is not searched. If the first reply holds no program, the run ends (no program). Once a program has been tried, whether it ran, was refused or failed, a reply with no program is the final answer.",
     "rounds": 0
    },
@@ -3994,12 +4001,13 @@
     "repeats": 0,
     "prompt_tokens": 100,
     "output_tokens": 10,
-    "wall_ms": 11.4,
+    "wall_ms": 22.5,
     "mcp_calls": 0,
     "programs": 0,
     "program_steps": 0,
     "program_states": [],
     "refusals": 0,
+    "not_called": 0,
     "limits": 0,
     "program_errors": 0,
     "crashes": 0,
@@ -4008,13 +4016,13 @@
   },
   "code_limit": {
    "version": 1,
-   "id": "42fbeff6461f463a9dc1a5b6f1c020e4",
-   "group": "5842c00ae8c24b8f80d1056a5e01a05a",
+   "id": "f770fecd94064274a33388c257497b30",
+   "group": "67df01d4bc964ae788381ea3baa92607",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "code_mode",
-   "created_at": "2026-12-26T18:30:16.312+00:00",
+   "created_at": "2026-12-26T22:17:30.669+00:00",
    "state": "complete",
    "ended": "answer",
    "ended_detail": "The model gave a final answer.",
@@ -4062,16 +4070,16 @@
      "n": 1,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 7.4,
-     "ended_ms": 8.6,
+     "started_ms": 17.3,
+     "ended_ms": 20.6,
      "messages": 2,
      "tools": 0,
      "state": "complete",
      "wall_ms": 0.3,
      "status": 200,
      "error": null,
-     "request_sha256": "4056bc76d73c7b39d8fcf34bad41820e791b7a91d7fd3d9b014d5f9b809bd5bc",
-     "request_bytes": 4563,
+     "request_sha256": "e2f97baacb1fd85dfcf596d6eb15a177d936f1c3f85ac78f0d0d611f26d608f1",
+     "request_bytes": 4589,
      "response_sha256": "d3d8af5db1905a0019c4e45e326de1451306ab071f5d944aec924c13850103be",
      "response_bytes": 324,
      "done_reason": "stop",
@@ -4096,16 +4104,16 @@
      "n": 2,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 101.7,
-     "ended_ms": 103.4,
+     "started_ms": 82.2,
+     "ended_ms": 85.7,
      "messages": 4,
      "tools": 0,
      "state": "complete",
-     "wall_ms": 0.5,
+     "wall_ms": 2.1,
      "status": 200,
      "error": null,
-     "request_sha256": "e0aae9bd84dc3f25335cb151ec8407766822b80ff6876bf53cfc6c9658cadee2",
-     "request_bytes": 4789,
+     "request_sha256": "6c3b83e1aa1217658f8d6a4707e8d588c7c34ea2450d8f34d787fabe29556e1b",
+     "request_bytes": 4815,
      "response_sha256": "12fa021c8660f49b277f0674e34bfe592af4af1b8b5f016aad3bed2fe0af98df",
      "response_bytes": 264,
      "done_reason": "stop",
@@ -4149,7 +4157,7 @@
      "limit": "steps",
      "message": "line 3: the program took more than 20,000 steps",
      "line": 3,
-     "wall_ms": 24.271,
+     "wall_ms": 15.434,
      "enforced": {
       "cpu": true,
       "memory": false
@@ -4205,8 +4213,8 @@
       "n": 1,
       "method": "tools/list",
       "tool": null,
-      "at_ms": 6.1,
-      "ms": 0.32,
+      "at_ms": 11.1,
+      "ms": 0.08,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -4226,7 +4234,7 @@
    "code_mode": {
     "interface": "def list_runs() -> list:\n    \"\"\"List the lab's newest training runs, with each run's id, status, steps and dataset id. Returns up to 50 runs. Takes no arguments. It gives no losses: use get_run with an id to read a run's losses.\n\n    Returns:\n        [{\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool}]\n    \"\"\"\n    ...\n\n\ndef get_run(run_id: str) -> dict:\n    \"\"\"Read one training run's settings and its recorded validation losses. Takes one argument, run_id: the run's id. Use list_runs first to find ids.\n\n    Arguments:\n        run_id: The id of a run, as list_runs gives it.\n\n    Returns:\n        {\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool, \"settings\": {\"n_layer\": float, \"n_head\": float, \"n_embd\": float, \"block_size\": float, \"batch_size\": float, \"learning_rate\": float, \"warmup_steps\": float, \"steps\": float, \"seed\": float, \"device\": str, \"tokeniser_id\": str, \"dataset_id\": str}, \"checkpoints\": int, \"evaluations\": [{\"step\": int | None, \"train_loss\": float | None, \"val_loss\": float | None}], \"last_step_loss\": float | None, \"error_code\": str | None}\n    \"\"\"\n    ...\n\n\ndef list_datasets() -> list:\n    \"\"\"List the lab's newest datasets, with each one's id, name and how many characters its training and validation splits hold. Returns up to 50 datasets. Takes no arguments. A private dataset is listed without its name.\n\n    Returns:\n        [{\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None}]\n    \"\"\"\n    ...\n\n\ndef get_dataset(dataset_id: str) -> dict:\n    \"\"\"Read one dataset's counts: characters, words, lines, records per split and what each cleaning step did. It never gives the text. Takes one argument, dataset_id: the dataset's id. Use list_datasets first to find ids.\n\n    Arguments:\n        dataset_id: The id of a dataset, as list_datasets gives it.\n\n    Returns:\n        {\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None, \"source_types\": [str], \"chars\": int | None, \"words\": int | None, \"lines\": int | None, \"split_rows\": {\"train\": int | None, \"validation\": int | None}, \"cleaning\": [{\"name\": str, \"passages_in\": int | None, \"passages_out\": int | None, \"chars_in\": int | None, \"chars_out\": int | None, \"changed\": int | None, \"dropped\": int | None}]}\n    \"\"\"\n    ...\n",
     "subset": "The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). It can define functions with def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there are no class, while, try or with.",
-    "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below and the built-ins listed; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
+    "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below, the built-ins listed and the functions it defines; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
     "extraction": "The program is the text of the first fenced block whose opening line is three or more backticks, or three or more tildes, followed by nothing or by python, py or python3 (in any case, spaces around allowed), up to the next line that holds only the same mark, at least as many times. Each line of it loses as much leading space as the opening line had. A block in another language, a block of blank lines and every block after the program are not run. A fence opened and never closed is not a program. The reply's text is searched as Ollama returned it, any <think> part in it included; thinking that Ollama returns apart from the text is not searched. If the first reply holds no program, the run ends (no program). Once a program has been tried, whether it ran, was refused or failed, a reply with no program is the final answer.",
     "rounds": 1
    },
@@ -4237,7 +4245,7 @@
     "repeats": 0,
     "prompt_tokens": 200,
     "output_tokens": 20,
-    "wall_ms": 106.8,
+    "wall_ms": 90.7,
     "mcp_calls": 0,
     "programs": 1,
     "program_steps": 20001,
@@ -4245,6 +4253,7 @@
      "limit"
     ],
     "refusals": 0,
+    "not_called": 0,
     "limits": 1,
     "program_errors": 0,
     "crashes": 0,
@@ -4253,13 +4262,13 @@
   },
   "code_error": {
    "version": 1,
-   "id": "fa667786e6cc4139b17772c58dd54491",
-   "group": "b25fd51553254c80819b920bdc17ca9a",
+   "id": "47e0f39bd11647b3b574b9f4b5dbb5ec",
+   "group": "d91db9a5eca443a2b67d7c5afa21a98c",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "code_mode",
-   "created_at": "2026-12-26T18:30:16.500+00:00",
+   "created_at": "2026-12-26T22:17:30.827+00:00",
    "state": "complete",
    "ended": "answer",
    "ended_detail": "The model gave a final answer.",
@@ -4309,16 +4318,16 @@
      "n": 1,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 5.5,
-     "ended_ms": 11.6,
+     "started_ms": 15.6,
+     "ended_ms": 17.1,
      "messages": 2,
      "tools": 0,
      "state": "complete",
-     "wall_ms": 0.2,
+     "wall_ms": 0.4,
      "status": 200,
      "error": null,
-     "request_sha256": "75c4ff2dc07012d06e76fb685489e5952ad377e3c51c25573def09b89cead694",
-     "request_bytes": 4577,
+     "request_sha256": "5bf6ea9c3dd332ca5261d2eae47999d568778afcc8522623dbedeebee2edf52c",
+     "request_bytes": 4603,
      "response_sha256": "3f3a21275093a68f2e6ffdc925ea3736003cfb50f7b125623e310b8332226047",
      "response_bytes": 305,
      "done_reason": "stop",
@@ -4343,16 +4352,16 @@
      "n": 2,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 91.5,
-     "ended_ms": 93.0,
+     "started_ms": 87.5,
+     "ended_ms": 89.1,
      "messages": 4,
      "tools": 0,
      "state": "complete",
      "wall_ms": 0.4,
      "status": 200,
      "error": null,
-     "request_sha256": "83e1fd88f17b4abc52306f904fc568340128b34429fe943af527a70856fc9265",
-     "request_bytes": 4832,
+     "request_sha256": "2a686882cbc92db1821ba5549aec605c4d2b5b24a2cb83e4966ce8e350ac5d1a",
+     "request_bytes": 4858,
      "response_sha256": "0020e2439bcf3a0e5123851f3d2c8528cec9a8b312b0398f50f7fa566f70b8e9",
      "response_bytes": 258,
      "done_reason": "stop",
@@ -4398,7 +4407,7 @@
      "limit": null,
      "message": "line 1: the tool get_run failed: No run has that id, or it could not be read. Use list_runs to see the ids.",
      "line": 1,
-     "wall_ms": 22.667,
+     "wall_ms": 24.567,
      "enforced": {
       "cpu": true,
       "memory": false
@@ -4417,7 +4426,7 @@
      },
      "source": "program",
      "repeat": false,
-     "at_ms": 72.1,
+     "at_ms": 65.7,
      "verdict": "server_error",
      "error": "No run has that id, or it could not be read. Use list_runs to see the ids.",
      "content": "No run has that id, or it could not be read. Use list_runs to see the ids.",
@@ -4475,8 +4484,8 @@
       "n": 1,
       "method": "tools/list",
       "tool": null,
-      "at_ms": 4.2,
-      "ms": 0.1,
+      "at_ms": 13.3,
+      "ms": 0.2,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -4495,8 +4504,8 @@
       "n": 2,
       "method": "tools/call",
       "tool": "get_run",
-      "at_ms": 71.4,
-      "ms": 0.18,
+      "at_ms": 63.8,
+      "ms": 0.15,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -4517,7 +4526,7 @@
    "code_mode": {
     "interface": "def list_runs() -> list:\n    \"\"\"List the lab's newest training runs, with each run's id, status, steps and dataset id. Returns up to 50 runs. Takes no arguments. It gives no losses: use get_run with an id to read a run's losses.\n\n    Returns:\n        [{\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool}]\n    \"\"\"\n    ...\n\n\ndef get_run(run_id: str) -> dict:\n    \"\"\"Read one training run's settings and its recorded validation losses. Takes one argument, run_id: the run's id. Use list_runs first to find ids.\n\n    Arguments:\n        run_id: The id of a run, as list_runs gives it.\n\n    Returns:\n        {\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool, \"settings\": {\"n_layer\": float, \"n_head\": float, \"n_embd\": float, \"block_size\": float, \"batch_size\": float, \"learning_rate\": float, \"warmup_steps\": float, \"steps\": float, \"seed\": float, \"device\": str, \"tokeniser_id\": str, \"dataset_id\": str}, \"checkpoints\": int, \"evaluations\": [{\"step\": int | None, \"train_loss\": float | None, \"val_loss\": float | None}], \"last_step_loss\": float | None, \"error_code\": str | None}\n    \"\"\"\n    ...\n\n\ndef list_datasets() -> list:\n    \"\"\"List the lab's newest datasets, with each one's id, name and how many characters its training and validation splits hold. Returns up to 50 datasets. Takes no arguments. A private dataset is listed without its name.\n\n    Returns:\n        [{\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None}]\n    \"\"\"\n    ...\n\n\ndef get_dataset(dataset_id: str) -> dict:\n    \"\"\"Read one dataset's counts: characters, words, lines, records per split and what each cleaning step did. It never gives the text. Takes one argument, dataset_id: the dataset's id. Use list_datasets first to find ids.\n\n    Arguments:\n        dataset_id: The id of a dataset, as list_datasets gives it.\n\n    Returns:\n        {\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None, \"source_types\": [str], \"chars\": int | None, \"words\": int | None, \"lines\": int | None, \"split_rows\": {\"train\": int | None, \"validation\": int | None}, \"cleaning\": [{\"name\": str, \"passages_in\": int | None, \"passages_out\": int | None, \"chars_in\": int | None, \"chars_out\": int | None, \"changed\": int | None, \"dropped\": int | None}]}\n    \"\"\"\n    ...\n",
     "subset": "The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). It can define functions with def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there are no class, while, try or with.",
-    "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below and the built-ins listed; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
+    "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below, the built-ins listed and the functions it defines; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
     "extraction": "The program is the text of the first fenced block whose opening line is three or more backticks, or three or more tildes, followed by nothing or by python, py or python3 (in any case, spaces around allowed), up to the next line that holds only the same mark, at least as many times. Each line of it loses as much leading space as the opening line had. A block in another language, a block of blank lines and every block after the program are not run. A fence opened and never closed is not a program. The reply's text is searched as Ollama returned it, any <think> part in it included; thinking that Ollama returns apart from the text is not searched. If the first reply holds no program, the run ends (no program). Once a program has been tried, whether it ran, was refused or failed, a reply with no program is the final answer.",
     "rounds": 1
    },
@@ -4528,7 +4537,7 @@
     "repeats": 0,
     "prompt_tokens": 200,
     "output_tokens": 20,
-    "wall_ms": 94.3,
+    "wall_ms": 90.0,
     "mcp_calls": 1,
     "programs": 1,
     "program_steps": 4,
@@ -4536,21 +4545,22 @@
      "error"
     ],
     "refusals": 0,
+    "not_called": 0,
     "limits": 0,
     "program_errors": 1,
     "crashes": 0,
     "no_program": false
    }
   },
-  "loop_refusals": {
+  "code_not_called": {
    "version": 1,
-   "id": "c9dc8c3d83644c9897309253444a9ee4",
-   "group": "8abe6f73f1514ff1b76eab028b8e26a6",
+   "id": "c546ee06359a4b2e8ba93772e99f8990",
+   "group": "6f23504ca05e4b2b831feb411c93942a",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
-   "pattern": "tool_loop",
-   "created_at": "2026-12-26T18:30:16.694+00:00",
+   "pattern": "code_mode",
+   "created_at": "2026-12-26T22:17:30.961+00:00",
    "state": "complete",
    "ended": "answer",
    "ended_detail": "The model gave a final answer.",
@@ -4600,12 +4610,402 @@
      "n": 1,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 20.2,
-     "ended_ms": 22.8,
+     "started_ms": 18.2,
+     "ended_ms": 21.9,
+     "messages": 2,
+     "tools": 0,
+     "state": "complete",
+     "wall_ms": 0.3,
+     "status": 200,
+     "error": null,
+     "request_sha256": "5bf6ea9c3dd332ca5261d2eae47999d568778afcc8522623dbedeebee2edf52c",
+     "request_bytes": 4603,
+     "response_sha256": "984b738a7b14653c5282e5592dc378d3ca2798c298682ee7d7ca4edb554a64b2",
+     "response_bytes": 399,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "Here is the program.\n```python\ndef main():\n    e = get_run(\"run-b\")[\"evaluations\"]\n    print(round(e[0][\"val_loss\"] - e[-1][\"val_loss\"], 2))\n```\n",
+      "thinking": "",
+      "tool_calls": []
+     }
+    },
+    {
+     "n": 2,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 152.9,
+     "ended_ms": 158.0,
+     "messages": 4,
+     "tools": 0,
+     "state": "complete",
+     "wall_ms": 0.8,
+     "status": 200,
+     "error": null,
+     "request_sha256": "182b3030291a3130b8334e93d4802f0174921440525eb15adde0382e51ee45c0",
+     "request_bytes": 5052,
+     "response_sha256": "59255452712adfbf11ad05288ac6cbdf78fb8d068b37793ba75ddd115eb6ee83",
+     "response_bytes": 378,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "Here is the program.\n```python\ne = get_run(\"run-b\")[\"evaluations\"]\nprint(round(e[0][\"val_loss\"] - e[-1][\"val_loss\"], 2))\n```\n",
+      "thinking": "",
+      "tool_calls": []
+     }
+    },
+    {
+     "n": 3,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 319.7,
+     "ended_ms": 322.7,
+     "messages": 6,
+     "tools": 0,
+     "state": "complete",
+     "wall_ms": 0.8,
+     "status": 200,
+     "error": null,
+     "request_sha256": "6a15d888430539611fb113d3686ca42a0edc8000efe6788efeb5e2c90dc19775",
+     "request_bytes": 5275,
+     "response_sha256": "3d80115217c7d5f3aef97fb6453c00580e6d3066efbc9998f5f557116870e390",
+     "response_bytes": 255,
+     "done_reason": "stop",
+     "usage": {
+      "prompt_eval_count": 100,
+      "prompt_eval_cached_count": null,
+      "eval_count": 10
+     },
+     "timings_ns": {
+      "total_duration": 5000000,
+      "load_duration": 1000,
+      "prompt_eval_duration": 1000000,
+      "eval_duration": 2000000
+     },
+     "reply": {
+      "content": "It fell by 0.4.",
+      "thinking": "",
+      "tool_calls": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "kind": "model_call",
+     "call": 1,
+     "role": "agent"
+    },
+    {
+     "kind": "program",
+     "call": 1,
+     "round": 1,
+     "state": "not_called",
+     "source": "def main():\n    e = get_run(\"run-b\")[\"evaluations\"]\n    print(round(e[0][\"val_loss\"] - e[-1][\"val_loss\"], 2))",
+     "blocks": 1,
+     "unclosed": false,
+     "printed": "",
+     "calls": [],
+     "answered": 0,
+     "steps": 0,
+     "refusal": null,
+     "limit": null,
+     "message": "the program defines `main()` but never calls it, so nothing ran and nothing was printed. Call `main()` at the top level, or write its statements at the top level, outside any function.",
+     "line": null,
+     "wall_ms": 14.066,
+     "enforced": {
+      "cpu": true,
+      "memory": false
+     },
+     "sent": "The program's functions were never called: the program defines `main()` but never calls it, so nothing ran and nothing was printed. Call `main()` at the top level, or write its statements at the top level, outside any function.",
+     "capped": null,
+     "unfinished_calls": 0
+    },
+    {
+     "kind": "model_call",
+     "call": 2,
+     "role": "agent"
+    },
+    {
+     "kind": "program",
+     "call": 2,
+     "round": 2,
+     "state": "done",
+     "source": "e = get_run(\"run-b\")[\"evaluations\"]\nprint(round(e[0][\"val_loss\"] - e[-1][\"val_loss\"], 2))",
+     "blocks": 1,
+     "unclosed": false,
+     "printed": "0.4\n",
+     "calls": [
+      2
+     ],
+     "answered": 1,
+     "steps": 21,
+     "refusal": null,
+     "limit": null,
+     "message": null,
+     "line": null,
+     "wall_ms": 21.78,
+     "enforced": {
+      "cpu": true,
+      "memory": false
+     },
+     "sent": "Program output:\n0.4\n",
+     "capped": null,
+     "unfinished_calls": 0
+    },
+    {
+     "kind": "tool",
+     "call": 2,
+     "role": "agent",
+     "tool": "get_run",
+     "arguments": {
+      "run_id": "run-b"
+     },
+     "source": "program",
+     "repeat": false,
+     "at_ms": 292.5,
+     "verdict": "ran",
+     "result": {
+      "id": "run-b",
+      "kind": "gpt",
+      "status": "finished",
+      "step": 600,
+      "total_steps": 600,
+      "created_at": "2026-12-02T09:00:00+00:00",
+      "dataset_id": "ds-garden",
+      "trained_on_private": false,
+      "settings": {
+       "n_layer": 2,
+       "n_head": 2,
+       "n_embd": 64,
+       "block_size": 64,
+       "batch_size": 32,
+       "learning_rate": 0.001,
+       "warmup_steps": 20,
+       "steps": 600,
+       "seed": 0,
+       "device": "cpu",
+       "tokeniser_id": "tok-garden",
+       "dataset_id": "ds-garden"
+      },
+      "checkpoints": 3,
+      "evaluations": [
+       {
+        "step": 200,
+        "train_loss": 2.8,
+        "val_loss": 2.84
+       },
+       {
+        "step": 400,
+        "train_loss": 2.45,
+        "val_loss": 2.52
+       },
+       {
+        "step": 600,
+        "train_loss": 2.34,
+        "val_loss": 2.44
+       }
+      ],
+      "last_step_loss": 2.33,
+      "error_code": null
+     },
+     "content": "{\"id\":\"run-b\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-02T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":2,\"n_head\":2,\"n_embd\":64,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.001,\"warmup_steps\":20,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":3,\"evaluations\":[{\"step\":200,\"train_loss\":2.8,\"val_loss\":2.84},{\"step\":400,\"train_loss\":2.45,\"val_loss\":2.52},{\"step\":600,\"train_loss\":2.34,\"val_loss\":2.44}],\"last_step_loss\":2.33,\"error_code\":null}",
+     "mcp": 2,
+     "round": 2
+    },
+    {
+     "kind": "model_call",
+     "call": 3,
+     "role": "agent"
+    }
+   ],
+   "answer": "It fell by 0.4.",
+   "check": {
+    "passed": true,
+    "reasons": [],
+    "rule": "Passes when the answer contains the number 0.4, and the server answered get_run(run_id=run-b).",
+    "trajectory": {
+     "needed": [
+      {
+       "tool": "get_run",
+       "arguments": {
+        "run_id": "run-b"
+       }
+      }
+     ],
+     "missing": []
+    }
+   },
+   "mcp": {
+    "source": "practice",
+    "server": {
+     "name": "model-lab-practice",
+     "title": "Model lab practice records",
+     "version": "0.1.0"
+    },
+    "tools": [
+     "list_runs",
+     "get_run",
+     "list_datasets",
+     "get_dataset"
+    ],
+    "exchanges": [
+     {
+      "n": 1,
+      "method": "tools/list",
+      "tool": null,
+      "at_ms": 16.5,
+      "ms": 0.2,
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "mcp-protocol-version": "2026-07-28",
+       "mcp-method": "tools/list"
+      },
+      "request_bytes": 170,
+      "request_sha256": "cf6593c6adc60672c004b293075dadd9c15d3ee8f09f6d05f642ec77b51b072e",
+      "response_bytes": 8473,
+      "response_sha256": "8ca2421010fe988851ce6cf2a3f190a58221196e6c74716a9be91cc4886ee612",
+      "error": null,
+      "is_error": false
+     },
+     {
+      "n": 2,
+      "method": "tools/call",
+      "tool": "get_run",
+      "at_ms": 291.8,
+      "ms": 0.09,
+      "status": 200,
+      "headers": {
+       "content-type": "application/json",
+       "accept": "application/json",
+       "mcp-protocol-version": "2026-07-28",
+       "mcp-method": "tools/call",
+       "mcp-name": "get_run"
+      },
+      "request_bytes": 218,
+      "request_sha256": "42597e8c72898144b7b129501900bdc7447f9844a7a59aa4282e9753bac862f5",
+      "response_bytes": 1530,
+      "response_sha256": "16b33546b9997f686879b3f566d4c1df1485f690156163f14996d917b83e67b9",
+      "error": null,
+      "is_error": false
+     }
+    ]
+   },
+   "code_mode": {
+    "interface": "def list_runs() -> list:\n    \"\"\"List the lab's newest training runs, with each run's id, status, steps and dataset id. Returns up to 50 runs. Takes no arguments. It gives no losses: use get_run with an id to read a run's losses.\n\n    Returns:\n        [{\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool}]\n    \"\"\"\n    ...\n\n\ndef get_run(run_id: str) -> dict:\n    \"\"\"Read one training run's settings and its recorded validation losses. Takes one argument, run_id: the run's id. Use list_runs first to find ids.\n\n    Arguments:\n        run_id: The id of a run, as list_runs gives it.\n\n    Returns:\n        {\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool, \"settings\": {\"n_layer\": float, \"n_head\": float, \"n_embd\": float, \"block_size\": float, \"batch_size\": float, \"learning_rate\": float, \"warmup_steps\": float, \"steps\": float, \"seed\": float, \"device\": str, \"tokeniser_id\": str, \"dataset_id\": str}, \"checkpoints\": int, \"evaluations\": [{\"step\": int | None, \"train_loss\": float | None, \"val_loss\": float | None}], \"last_step_loss\": float | None, \"error_code\": str | None}\n    \"\"\"\n    ...\n\n\ndef list_datasets() -> list:\n    \"\"\"List the lab's newest datasets, with each one's id, name and how many characters its training and validation splits hold. Returns up to 50 datasets. Takes no arguments. A private dataset is listed without its name.\n\n    Returns:\n        [{\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None}]\n    \"\"\"\n    ...\n\n\ndef get_dataset(dataset_id: str) -> dict:\n    \"\"\"Read one dataset's counts: characters, words, lines, records per split and what each cleaning step did. It never gives the text. Takes one argument, dataset_id: the dataset's id. Use list_datasets first to find ids.\n\n    Arguments:\n        dataset_id: The id of a dataset, as list_datasets gives it.\n\n    Returns:\n        {\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None, \"source_types\": [str], \"chars\": int | None, \"words\": int | None, \"lines\": int | None, \"split_rows\": {\"train\": int | None, \"validation\": int | None}, \"cleaning\": [{\"name\": str, \"passages_in\": int | None, \"passages_out\": int | None, \"chars_in\": int | None, \"chars_out\": int | None, \"changed\": int | None, \"dropped\": int | None}]}\n    \"\"\"\n    ...\n",
+    "subset": "The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). It can define functions with def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there are no class, while, try or with.",
+    "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below, the built-ins listed and the functions it defines; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
+    "extraction": "The program is the text of the first fenced block whose opening line is three or more backticks, or three or more tildes, followed by nothing or by python, py or python3 (in any case, spaces around allowed), up to the next line that holds only the same mark, at least as many times. Each line of it loses as much leading space as the opening line had. A block in another language, a block of blank lines and every block after the program are not run. A fence opened and never closed is not a program. The reply's text is searched as Ollama returned it, any <think> part in it included; thinking that Ollama returns apart from the text is not searched. If the first reply holds no program, the run ends (no program). Once a program has been tried, whether it ran, was refused or failed, a reply with no program is the final answer.",
+    "rounds": 2
+   },
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 1,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 300,
+    "output_tokens": 30,
+    "wall_ms": 330.4,
+    "mcp_calls": 1,
+    "programs": 2,
+    "program_steps": 21,
+    "program_states": [
+     "not_called",
+     "done"
+    ],
+    "refusals": 0,
+    "not_called": 1,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   }
+  },
+  "loop_refusals": {
+   "version": 1,
+   "id": "d3219398947d4a47b1ebfa7e1556089e",
+   "group": "fd34da3466a14feba943a563de22f6b2",
+   "repeat": 1,
+   "of": 1,
+   "kind": "mcp",
+   "pattern": "tool_loop",
+   "created_at": "2026-12-26T22:17:31.511+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "ended_detail": "The model gave a final answer.",
+   "task": {
+    "id": "loss-drop",
+    "title": "One run, two numbers",
+    "question": "By how much did the validation loss of run-b fall from its first evaluation to its last?",
+    "answer": {
+     "kind": "val_loss_drop",
+     "run": "run-b"
+    },
+    "needs": "One get_run call for run-b, then a subtraction.",
+    "fewest_calls": {
+     "tool_loop": 2,
+     "code_mode": 2
+    },
+    "fewest_note": "Worked out from the task: one model call asks for get_run, a second answers.",
+    "why": "The id is in the question, so no list is needed; the model must subtract correctly.",
+    "check": {
+     "number": 0.4
+    },
+    "needs_calls": [
+     {
+      "tool": "get_run",
+      "arguments": {
+       "run_id": "run-b"
+      }
+     }
+    ],
+    "unanswerable": null
+   },
+   "model": {
+    "name": "qwen3:0.6b",
+    "digest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+   },
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "source": "practice",
+    "seed": 1
+   },
+   "calls": [
+    {
+     "n": 1,
+     "role": "agent",
+     "model": "qwen3:0.6b",
+     "started_ms": 17.5,
+     "ended_ms": 23.8,
      "messages": 2,
      "tools": 4,
      "state": "complete",
-     "wall_ms": 1.6,
+     "wall_ms": 1.7,
      "status": 200,
      "error": null,
      "request_sha256": "a16b48a068aefe722d5afdd2012758a752a22378d09ef40afd2d143758b33fae",
@@ -4645,12 +5045,12 @@
      "n": 2,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 32.5,
-     "ended_ms": 36.4,
+     "started_ms": 29.4,
+     "ended_ms": 36.3,
      "messages": 4,
      "tools": 4,
      "state": "complete",
-     "wall_ms": 0.9,
+     "wall_ms": 0.6,
      "status": 200,
      "error": null,
      "request_sha256": "dc6ab89b730c88b755701feded548dd09b9957484ca0c91b6e6735e2afa379a4",
@@ -4690,12 +5090,12 @@
      "n": 3,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 50.8,
-     "ended_ms": 59.0,
+     "started_ms": 49.7,
+     "ended_ms": 51.2,
      "messages": 6,
      "tools": 4,
      "state": "complete",
-     "wall_ms": 0.4,
+     "wall_ms": 0.3,
      "status": 200,
      "error": null,
      "request_sha256": "f1c384e5316f371867eab4977dc3005cd85435350cd80abedb6f860f4493c956",
@@ -4735,12 +5135,12 @@
      "n": 4,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 78.6,
-     "ended_ms": 83.0,
+     "started_ms": 61.9,
+     "ended_ms": 72.9,
      "messages": 8,
      "tools": 4,
      "state": "complete",
-     "wall_ms": 0.4,
+     "wall_ms": 0.9,
      "status": 200,
      "error": null,
      "request_sha256": "e7d641a3316d871f49684772f82b03fb0b8a4146b2409428ed43792571d2c288",
@@ -4782,7 +5182,7 @@
      },
      "source": "native",
      "repeat": false,
-     "at_ms": 28.0,
+     "at_ms": 25.1,
      "verdict": "bad_arguments",
      "error": "get_run takes these arguments: run_id (run_id needed).",
      "content": "{\"ok\": false, \"error\": \"get_run takes these arguments: run_id (run_id needed).\"}",
@@ -4803,7 +5203,7 @@
      },
      "source": "native",
      "repeat": false,
-     "at_ms": 49.7,
+     "at_ms": 41.8,
      "verdict": "server_error",
      "error": "No run has that id, or it could not be read. Use list_runs to see the ids.",
      "content": "No run has that id, or it could not be read. Use list_runs to see the ids.",
@@ -4824,7 +5224,7 @@
      },
      "source": "native",
      "repeat": false,
-     "at_ms": 70.0,
+     "at_ms": 55.8,
      "verdict": "ran",
      "result": {
       "id": "run-b",
@@ -4914,8 +5314,8 @@
       "n": 1,
       "method": "tools/list",
       "tool": null,
-      "at_ms": 10.7,
-      "ms": 0.1,
+      "at_ms": 14.7,
+      "ms": 0.2,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -4934,7 +5334,7 @@
       "n": 2,
       "method": "tools/call",
       "tool": "get_run",
-      "at_ms": 39.4,
+      "at_ms": 41.2,
       "ms": 0.04,
       "status": 200,
       "headers": {
@@ -4955,8 +5355,8 @@
       "n": 3,
       "method": "tools/call",
       "tool": "get_run",
-      "at_ms": 68.8,
-      "ms": 0.08,
+      "at_ms": 52.6,
+      "ms": 0.07,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -4981,19 +5381,19 @@
     "repeats": 0,
     "prompt_tokens": 400,
     "output_tokens": 40,
-    "wall_ms": 83.7,
+    "wall_ms": 77.0,
     "mcp_calls": 2
    }
   },
   "code_stopped": {
    "version": 1,
-   "id": "24be58d17cda4b4fbb24c430e472fe8f",
-   "group": "d2ae5a238096474abb0e581e9da0e4e5",
+   "id": "fb7b19e5014940e6b52e5d5e54932c7a",
+   "group": "933c5f5e12144a0381fec3f81e62f99d",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "code_mode",
-   "created_at": "2026-12-26T18:30:16.888+00:00",
+   "created_at": "2026-12-26T22:17:31.708+00:00",
    "state": "stopped",
    "ended": "stopped",
    "ended_detail": "The person pressed Stop.",
@@ -5066,16 +5466,16 @@
      "n": 1,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 8.8,
-     "ended_ms": 13.8,
+     "started_ms": 16.4,
+     "ended_ms": 27.7,
      "messages": 2,
      "tools": 0,
      "state": "complete",
-     "wall_ms": 0.3,
+     "wall_ms": 1.2,
      "status": 200,
      "error": null,
-     "request_sha256": "6599b388fe68849c781670157671172e540d8f5d6797e55edf6386d5842a5ce8",
-     "request_bytes": 4589,
+     "request_sha256": "610e78ddaa8f445c6caf3b1948e79cc5ba995a5c50822c33649acf508070a480",
+     "request_bytes": 4615,
      "response_sha256": "d3c29571a8351fe3888af5d1a4dfec8824aa4b9c6317c52cf92f20ec69a80d5b",
      "response_bytes": 593,
      "done_reason": "stop",
@@ -5121,7 +5521,7 @@
      "limit": null,
      "message": "Stopped while the program was running.",
      "line": null,
-     "wall_ms": 78.249,
+     "wall_ms": 144.378,
      "enforced": {
       "cpu": true,
       "memory": false
@@ -5138,7 +5538,7 @@
      "arguments": {},
      "source": "program",
      "repeat": false,
-     "at_ms": 409.8,
+     "at_ms": 542.9,
      "verdict": "ran",
      "result": {
       "datasets": [
@@ -5265,8 +5665,8 @@
       "n": 1,
       "method": "tools/list",
       "tool": null,
-      "at_ms": 7.0,
-      "ms": 0.18,
+      "at_ms": 5.8,
+      "ms": 0.19,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -5285,8 +5685,8 @@
       "n": 2,
       "method": "tools/call",
       "tool": "list_datasets",
-      "at_ms": 409.2,
-      "ms": 337.39,
+      "at_ms": 542.2,
+      "ms": 421.82,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -5307,7 +5707,7 @@
    "code_mode": {
     "interface": "def list_runs() -> list:\n    \"\"\"List the lab's newest training runs, with each run's id, status, steps and dataset id. Returns up to 50 runs. Takes no arguments. It gives no losses: use get_run with an id to read a run's losses.\n\n    Returns:\n        [{\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool}]\n    \"\"\"\n    ...\n\n\ndef get_run(run_id: str) -> dict:\n    \"\"\"Read one training run's settings and its recorded validation losses. Takes one argument, run_id: the run's id. Use list_runs first to find ids.\n\n    Arguments:\n        run_id: The id of a run, as list_runs gives it.\n\n    Returns:\n        {\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool, \"settings\": {\"n_layer\": float, \"n_head\": float, \"n_embd\": float, \"block_size\": float, \"batch_size\": float, \"learning_rate\": float, \"warmup_steps\": float, \"steps\": float, \"seed\": float, \"device\": str, \"tokeniser_id\": str, \"dataset_id\": str}, \"checkpoints\": int, \"evaluations\": [{\"step\": int | None, \"train_loss\": float | None, \"val_loss\": float | None}], \"last_step_loss\": float | None, \"error_code\": str | None}\n    \"\"\"\n    ...\n\n\ndef list_datasets() -> list:\n    \"\"\"List the lab's newest datasets, with each one's id, name and how many characters its training and validation splits hold. Returns up to 50 datasets. Takes no arguments. A private dataset is listed without its name.\n\n    Returns:\n        [{\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None}]\n    \"\"\"\n    ...\n\n\ndef get_dataset(dataset_id: str) -> dict:\n    \"\"\"Read one dataset's counts: characters, words, lines, records per split and what each cleaning step did. It never gives the text. Takes one argument, dataset_id: the dataset's id. Use list_datasets first to find ids.\n\n    Arguments:\n        dataset_id: The id of a dataset, as list_datasets gives it.\n\n    Returns:\n        {\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None, \"source_types\": [str], \"chars\": int | None, \"words\": int | None, \"lines\": int | None, \"split_rows\": {\"train\": int | None, \"validation\": int | None}, \"cleaning\": [{\"name\": str, \"passages_in\": int | None, \"passages_out\": int | None, \"chars_in\": int | None, \"chars_out\": int | None, \"changed\": int | None, \"dropped\": int | None}]}\n    \"\"\"\n    ...\n",
     "subset": "The lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). It can define functions with def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there are no class, while, try or with.",
-    "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below and the built-ins listed; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
+    "rules": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below, the built-ins listed and the functions it defines; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.",
     "extraction": "The program is the text of the first fenced block whose opening line is three or more backticks, or three or more tildes, followed by nothing or by python, py or python3 (in any case, spaces around allowed), up to the next line that holds only the same mark, at least as many times. Each line of it loses as much leading space as the opening line had. A block in another language, a block of blank lines and every block after the program are not run. A fence opened and never closed is not a program. The reply's text is searched as Ollama returned it, any <think> part in it included; thinking that Ollama returns apart from the text is not searched. If the first reply holds no program, the run ends (no program). Once a program has been tried, whether it ran, was refused or failed, a reply with no program is the final answer.",
     "rounds": 1
    },
@@ -5318,7 +5718,7 @@
     "repeats": 0,
     "prompt_tokens": 100,
     "output_tokens": 10,
-    "wall_ms": 415.4,
+    "wall_ms": 545.2,
     "mcp_calls": 1,
     "programs": 1,
     "program_steps": 0,
@@ -5326,6 +5726,7 @@
      "stopped"
     ],
     "refusals": 0,
+    "not_called": 0,
     "limits": 0,
     "program_errors": 0,
     "crashes": 0,
@@ -5334,13 +5735,13 @@
   },
   "lab_refused": {
    "version": 1,
-   "id": "6b45d33ad6d04bc5b5de241192a33673",
-   "group": "a300b65381504fa9bfe0e860d0e8b877",
+   "id": "640ce948e78648f299e8ac7c54b584dd",
+   "group": "779ec4b2bb4c4287a018cedb9976f535",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "tool_loop",
-   "created_at": "2026-12-26T18:30:17.448+00:00",
+   "created_at": "2026-12-26T22:17:32.322+00:00",
    "state": "complete",
    "ended": "answer",
    "ended_detail": "The model gave a final answer.",
@@ -5381,8 +5782,8 @@
      "n": 1,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 6.6,
-     "ended_ms": 9.4,
+     "started_ms": 5.0,
+     "ended_ms": 7.3,
      "messages": 2,
      "tools": 4,
      "state": "complete",
@@ -5424,12 +5825,12 @@
      "n": 2,
      "role": "agent",
      "model": "qwen3:0.6b",
-     "started_ms": 22.1,
-     "ended_ms": 23.4,
+     "started_ms": 14.1,
+     "ended_ms": 17.0,
      "messages": 4,
      "tools": 4,
      "state": "complete",
-     "wall_ms": 0.3,
+     "wall_ms": 0.9,
      "status": 200,
      "error": null,
      "request_sha256": "24408410f983f0b3050b19cd4d7780de38c56f2e52e3ae7b786b7ffa72d878be",
@@ -5469,7 +5870,7 @@
      "arguments": {},
      "source": "native",
      "repeat": false,
-     "at_ms": 21.4,
+     "at_ms": 12.9,
      "verdict": "protocol_error",
      "error": "The MCP server refused the call: The lab's MCP server is switched off, so this lab's records are not served. Switch it on in Settings to use them.",
      "content": "{\"ok\": false, \"error\": \"The MCP server refused the call: The lab's MCP server is switched off, so this lab's records are not served. Switch it on in Settings to use them.\"}",
@@ -5507,8 +5908,8 @@
       "n": 1,
       "method": "tools/list",
       "tool": null,
-      "at_ms": 6.0,
-      "ms": 0.19,
+      "at_ms": 3.9,
+      "ms": 0.18,
       "status": 200,
       "headers": {
        "content-type": "application/json",
@@ -5527,8 +5928,8 @@
       "n": 2,
       "method": "tools/call",
       "tool": "list_datasets",
-      "at_ms": 17.2,
-      "ms": 0.07,
+      "at_ms": 11.6,
+      "ms": 0.09,
       "status": 403,
       "headers": {
        "content-type": "application/json",
@@ -5558,7 +5959,7 @@
     "repeats": 0,
     "prompt_tokens": 200,
     "output_tokens": 20,
-    "wall_ms": 30.1,
+    "wall_ms": 18.8,
     "mcp_calls": 1
    }
   }
@@ -5682,6 +6083,16 @@
    "2": {
     "request": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"get_run\",\"arguments\":{\"run_id\":\"run-z\"},\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}",
     "response": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"resultType\":\"complete\",\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"model-lab-practice\",\"title\":\"Model lab practice records\",\"version\":\"0.1.0\"}},\"content\":[{\"type\":\"text\",\"text\":\"No run has that id, or it could not be read. Use list_runs to see the ids.\"}],\"isError\":true}}"
+   }
+  },
+  "code_not_called": {
+   "1": {
+    "request": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}",
+    "response": "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"resultType\":\"complete\",\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"model-lab-practice\",\"title\":\"Model lab practice records\",\"version\":\"0.1.0\"}},\"tools\":[{\"name\":\"list_runs\",\"title\":\"List training runs\",\"description\":\"List the lab's newest training runs, with each run's id, status, steps and dataset id. Returns up to 50 runs. Takes no arguments. It gives no losses: use get_run with an id to read a run's losses.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false},\"outputSchema\":{\"type\":\"object\",\"properties\":{\"runs\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The run's id.\"},\"kind\":{\"type\":[\"string\",\"null\"],\"description\":\"What kind of model it trains, for example gpt.\"},\"status\":{\"type\":[\"string\",\"null\"],\"description\":\"queued, running, paused, stopped, finished, failed or interrupted.\"},\"step\":{\"type\":[\"integer\",\"null\"],\"description\":\"The last training step reported.\"},\"total_steps\":{\"type\":[\"integer\",\"null\"],\"description\":\"How many steps the run was set to train for.\"},\"created_at\":{\"type\":[\"string\",\"null\"],\"description\":\"When the run was made (ISO 8601).\"},\"dataset_id\":{\"type\":[\"string\",\"null\"],\"description\":\"The id of the dataset it trains on.\"},\"trained_on_private\":{\"type\":\"boolean\",\"description\":\"True when it trained on private data, or when the lab cannot tell.\"}},\"required\":[\"id\",\"kind\",\"status\",\"step\",\"total_steps\",\"created_at\",\"dataset_id\",\"trained_on_private\"],\"additionalProperties\":false}}},\"required\":[\"runs\"],\"additionalProperties\":false},\"annotations\":{\"title\":\"List training runs\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false}},{\"name\":\"get_run\",\"title\":\"Read one training run\",\"description\":\"Read one training run's settings and its recorded validation losses. Takes one argument, run_id: the run's id. Use list_runs first to find ids.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"run_id\":{\"type\":\"string\",\"description\":\"The id of a run, as list_runs gives it.\"}},\"required\":[\"run_id\"],\"additionalProperties\":false},\"outputSchema\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The run's id.\"},\"kind\":{\"type\":[\"string\",\"null\"],\"description\":\"What kind of model it trains, for example gpt.\"},\"status\":{\"type\":[\"string\",\"null\"],\"description\":\"queued, running, paused, stopped, finished, failed or interrupted.\"},\"step\":{\"type\":[\"integer\",\"null\"],\"description\":\"The last training step reported.\"},\"total_steps\":{\"type\":[\"integer\",\"null\"],\"description\":\"How many steps the run was set to train for.\"},\"created_at\":{\"type\":[\"string\",\"null\"],\"description\":\"When the run was made (ISO 8601).\"},\"dataset_id\":{\"type\":[\"string\",\"null\"],\"description\":\"The id of the dataset it trains on.\"},\"trained_on_private\":{\"type\":\"boolean\",\"description\":\"True when it trained on private data, or when the lab cannot tell.\"},\"settings\":{\"type\":\"object\",\"description\":\"The run's numeric settings, the device and two ids, each only when the run has it.\",\"properties\":{\"n_layer\":{\"type\":\"number\"},\"n_head\":{\"type\":\"number\"},\"n_embd\":{\"type\":\"number\"},\"block_size\":{\"type\":\"number\"},\"batch_size\":{\"type\":\"number\"},\"learning_rate\":{\"type\":\"number\"},\"warmup_steps\":{\"type\":\"number\"},\"steps\":{\"type\":\"number\"},\"seed\":{\"type\":\"number\"},\"device\":{\"type\":\"string\"},\"tokeniser_id\":{\"type\":\"string\"},\"dataset_id\":{\"type\":\"string\"}},\"additionalProperties\":false},\"checkpoints\":{\"type\":\"integer\",\"description\":\"How many full checkpoints are saved.\"},\"evaluations\":{\"type\":\"array\",\"description\":\"Each evaluation in order (at most 100, evenly spaced, the first and last kept).\",\"items\":{\"type\":\"object\",\"properties\":{\"step\":{\"type\":[\"integer\",\"null\"]},\"train_loss\":{\"type\":[\"number\",\"null\"]},\"val_loss\":{\"type\":[\"number\",\"null\"]}},\"required\":[\"step\",\"train_loss\",\"val_loss\"],\"additionalProperties\":false}},\"last_step_loss\":{\"type\":[\"number\",\"null\"],\"description\":\"The training loss of the last step reported.\"},\"error_code\":{\"type\":[\"string\",\"null\"],\"description\":\"Why a failed run failed, as a short code.\"}},\"required\":[\"id\",\"kind\",\"status\",\"step\",\"total_steps\",\"created_at\",\"dataset_id\",\"trained_on_private\",\"settings\",\"checkpoints\",\"evaluations\",\"last_step_loss\",\"error_code\"],\"additionalProperties\":false},\"annotations\":{\"title\":\"Read one training run\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false}},{\"name\":\"list_datasets\",\"title\":\"List datasets\",\"description\":\"List the lab's newest datasets, with each one's id, name and how many characters its training and validation splits hold. Returns up to 50 datasets. Takes no arguments. A private dataset is listed without its name.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false},\"outputSchema\":{\"type\":\"object\",\"properties\":{\"datasets\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The dataset's id.\"},\"name\":{\"type\":[\"string\",\"null\"],\"description\":\"Its name; null when the dataset is private.\"},\"private\":{\"type\":\"boolean\",\"description\":\"True when the dataset is marked private.\"},\"status\":{\"type\":[\"string\",\"null\"],\"description\":\"ready, building or failed.\"},\"train_chars\":{\"type\":[\"integer\",\"null\"],\"description\":\"Characters in the training split.\"},\"val_chars\":{\"type\":[\"integer\",\"null\"],\"description\":\"Characters in the validation split.\"},\"files\":{\"type\":[\"integer\",\"null\"],\"description\":\"How many files it was read from.\"},\"created_at\":{\"type\":[\"string\",\"null\"],\"description\":\"When it was made (ISO 8601).\"}},\"required\":[\"id\",\"name\",\"private\",\"status\",\"train_chars\",\"val_chars\",\"files\",\"created_at\"],\"additionalProperties\":false}}},\"required\":[\"datasets\"],\"additionalProperties\":false},\"annotations\":{\"title\":\"List datasets\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false}},{\"name\":\"get_dataset\",\"title\":\"Read one dataset\",\"description\":\"Read one dataset's counts: characters, words, lines, records per split and what each cleaning step did. It never gives the text. Takes one argument, dataset_id: the dataset's id. Use list_datasets first to find ids.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"dataset_id\":{\"type\":\"string\",\"description\":\"The id of a dataset, as list_datasets gives it.\"}},\"required\":[\"dataset_id\"],\"additionalProperties\":false},\"outputSchema\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\",\"description\":\"The dataset's id.\"},\"name\":{\"type\":[\"string\",\"null\"],\"description\":\"Its name; null when the dataset is private.\"},\"private\":{\"type\":\"boolean\",\"description\":\"True when the dataset is marked private.\"},\"status\":{\"type\":[\"string\",\"null\"],\"description\":\"ready, building or failed.\"},\"train_chars\":{\"type\":[\"integer\",\"null\"],\"description\":\"Characters in the training split.\"},\"val_chars\":{\"type\":[\"integer\",\"null\"],\"description\":\"Characters in the validation split.\"},\"files\":{\"type\":[\"integer\",\"null\"],\"description\":\"How many files it was read from.\"},\"created_at\":{\"type\":[\"string\",\"null\"],\"description\":\"When it was made (ISO 8601).\"},\"source_types\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"The kinds of source it was made from, for example folder or url.\"},\"chars\":{\"type\":[\"integer\",\"null\"],\"description\":\"Characters in the text read.\"},\"words\":{\"type\":[\"integer\",\"null\"],\"description\":\"Words in the text read.\"},\"lines\":{\"type\":[\"integer\",\"null\"],\"description\":\"Lines in the text read.\"},\"split_rows\":{\"type\":\"object\",\"description\":\"Records in each split.\",\"properties\":{\"train\":{\"type\":[\"integer\",\"null\"]},\"validation\":{\"type\":[\"integer\",\"null\"]}},\"additionalProperties\":false},\"cleaning\":{\"type\":\"array\",\"description\":\"Each cleaning step applied, with what it counted.\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"passages_in\":{\"type\":[\"integer\",\"null\"]},\"passages_out\":{\"type\":[\"integer\",\"null\"]},\"chars_in\":{\"type\":[\"integer\",\"null\"]},\"chars_out\":{\"type\":[\"integer\",\"null\"]},\"changed\":{\"type\":[\"integer\",\"null\"]},\"dropped\":{\"type\":[\"integer\",\"null\"]}},\"required\":[\"name\",\"passages_in\",\"passages_out\",\"chars_in\",\"chars_out\",\"changed\",\"dropped\"],\"additionalProperties\":false}}},\"required\":[\"id\",\"name\",\"private\",\"status\",\"train_chars\",\"val_chars\",\"files\",\"created_at\",\"source_types\",\"chars\",\"words\",\"lines\",\"split_rows\",\"cleaning\"],\"additionalProperties\":false},\"annotations\":{\"title\":\"Read one dataset\",\"readOnlyHint\":true,\"destructiveHint\":false,\"idempotentHint\":true,\"openWorldHint\":false}}]}}"
+   },
+   "2": {
+    "request": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"get_run\",\"arguments\":{\"run_id\":\"run-b\"},\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}",
+    "response": "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"resultType\":\"complete\",\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"model-lab-practice\",\"title\":\"Model lab practice records\",\"version\":\"0.1.0\"}},\"content\":[{\"type\":\"text\",\"text\":\"{\\\"id\\\":\\\"run-b\\\",\\\"kind\\\":\\\"gpt\\\",\\\"status\\\":\\\"finished\\\",\\\"step\\\":600,\\\"total_steps\\\":600,\\\"created_at\\\":\\\"2026-12-02T09:00:00+00:00\\\",\\\"dataset_id\\\":\\\"ds-garden\\\",\\\"trained_on_private\\\":false,\\\"settings\\\":{\\\"n_layer\\\":2,\\\"n_head\\\":2,\\\"n_embd\\\":64,\\\"block_size\\\":64,\\\"batch_size\\\":32,\\\"learning_rate\\\":0.001,\\\"warmup_steps\\\":20,\\\"steps\\\":600,\\\"seed\\\":0,\\\"device\\\":\\\"cpu\\\",\\\"tokeniser_id\\\":\\\"tok-garden\\\",\\\"dataset_id\\\":\\\"ds-garden\\\"},\\\"checkpoints\\\":3,\\\"evaluations\\\":[{\\\"step\\\":200,\\\"train_loss\\\":2.8,\\\"val_loss\\\":2.84},{\\\"step\\\":400,\\\"train_loss\\\":2.45,\\\"val_loss\\\":2.52},{\\\"step\\\":600,\\\"train_loss\\\":2.34,\\\"val_loss\\\":2.44}],\\\"last_step_loss\\\":2.33,\\\"error_code\\\":null}\"}],\"structuredContent\":{\"id\":\"run-b\",\"kind\":\"gpt\",\"status\":\"finished\",\"step\":600,\"total_steps\":600,\"created_at\":\"2026-12-02T09:00:00+00:00\",\"dataset_id\":\"ds-garden\",\"trained_on_private\":false,\"settings\":{\"n_layer\":2,\"n_head\":2,\"n_embd\":64,\"block_size\":64,\"batch_size\":32,\"learning_rate\":0.001,\"warmup_steps\":20,\"steps\":600,\"seed\":0,\"device\":\"cpu\",\"tokeniser_id\":\"tok-garden\",\"dataset_id\":\"ds-garden\"},\"checkpoints\":3,\"evaluations\":[{\"step\":200,\"train_loss\":2.8,\"val_loss\":2.84},{\"step\":400,\"train_loss\":2.45,\"val_loss\":2.52},{\"step\":600,\"train_loss\":2.34,\"val_loss\":2.44}],\"last_step_loss\":2.33,\"error_code\":null},\"isError\":false}}"
    }
   },
   "loop_refusals": {
@@ -12558,12 +12969,12 @@
     "n": 2,
     "role": "agent",
     "model": "qwen3:0.6b",
-    "started_ms": 38.5,
-    "ended_ms": 39.7,
+    "started_ms": 24.5,
+    "ended_ms": 26.8,
     "messages": 5,
     "tools": 4,
     "state": "complete",
-    "wall_ms": 0.4,
+    "wall_ms": 0.9,
     "status": 200,
     "error": null,
     "request_sha256": "81e921a402ea46a8560977c6a14d10f6d0c5da8ace1a228d13ed4fe93afbc318",
@@ -12631,9 +13042,9 @@
      "kind": "system",
      "label": "Instructions, the interpreter's subset and the typed interface",
      "message": 0,
-     "text": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below and the built-ins listed; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.\n\nThe lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). It can define functions with def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there are no class, while, try or with.\n\nThe functions you can call:\n\ndef list_runs() -> list:\n    \"\"\"List the lab's newest training runs, with each run's id, status, steps and dataset id. Returns up to 50 runs. Takes no arguments. It gives no losses: use get_run with an id to read a run's losses.\n\n    Returns:\n        [{\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool}]\n    \"\"\"\n    ...\n\n\ndef get_run(run_id: str) -> dict:\n    \"\"\"Read one training run's settings and its recorded validation losses. Takes one argument, run_id: the run's id. Use list_runs first to find ids.\n\n    Arguments:\n        run_id: The id of a run, as list_runs gives it.\n\n    Returns:\n        {\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool, \"settings\": {\"n_layer\": float, \"n_head\": float, \"n_embd\": float, \"block_size\": float, \"batch_size\": float, \"learning_rate\": float, \"warmup_steps\": float, \"steps\": float, \"seed\": float, \"device\": str, \"tokeniser_id\": str, \"dataset_id\": str}, \"checkpoints\": int, \"evaluations\": [{\"step\": int | None, \"train_loss\": float | None, \"val_loss\": float | None}], \"last_step_loss\": float | None, \"error_code\": str | None}\n    \"\"\"\n    ...\n\n\ndef list_datasets() -> list:\n    \"\"\"List the lab's newest datasets, with each one's id, name and how many characters its training and validation splits hold. Returns up to 50 datasets. Takes no arguments. A private dataset is listed without its name.\n\n    Returns:\n        [{\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None}]\n    \"\"\"\n    ...\n\n\ndef get_dataset(dataset_id: str) -> dict:\n    \"\"\"Read one dataset's counts: characters, words, lines, records per split and what each cleaning step did. It never gives the text. Takes one argument, dataset_id: the dataset's id. Use list_datasets first to find ids.\n\n    Arguments:\n        dataset_id: The id of a dataset, as list_datasets gives it.\n\n    Returns:\n        {\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None, \"source_types\": [str], \"chars\": int | None, \"words\": int | None, \"lines\": int | None, \"split_rows\": {\"train\": int | None, \"validation\": int | None}, \"cleaning\": [{\"name\": str, \"passages_in\": int | None, \"passages_out\": int | None, \"chars_in\": int | None, \"chars_out\": int | None, \"changed\": int | None, \"dropped\": int | None}]}\n    \"\"\"\n    ...\n",
-     "bytes": 4076,
-     "tokens": 3884,
+     "text": "You answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below, the built-ins listed and the functions it defines; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.\n\nThe lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). It can define functions with def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there are no class, while, try or with.\n\nThe functions you can call:\n\ndef list_runs() -> list:\n    \"\"\"List the lab's newest training runs, with each run's id, status, steps and dataset id. Returns up to 50 runs. Takes no arguments. It gives no losses: use get_run with an id to read a run's losses.\n\n    Returns:\n        [{\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool}]\n    \"\"\"\n    ...\n\n\ndef get_run(run_id: str) -> dict:\n    \"\"\"Read one training run's settings and its recorded validation losses. Takes one argument, run_id: the run's id. Use list_runs first to find ids.\n\n    Arguments:\n        run_id: The id of a run, as list_runs gives it.\n\n    Returns:\n        {\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool, \"settings\": {\"n_layer\": float, \"n_head\": float, \"n_embd\": float, \"block_size\": float, \"batch_size\": float, \"learning_rate\": float, \"warmup_steps\": float, \"steps\": float, \"seed\": float, \"device\": str, \"tokeniser_id\": str, \"dataset_id\": str}, \"checkpoints\": int, \"evaluations\": [{\"step\": int | None, \"train_loss\": float | None, \"val_loss\": float | None}], \"last_step_loss\": float | None, \"error_code\": str | None}\n    \"\"\"\n    ...\n\n\ndef list_datasets() -> list:\n    \"\"\"List the lab's newest datasets, with each one's id, name and how many characters its training and validation splits hold. Returns up to 50 datasets. Takes no arguments. A private dataset is listed without its name.\n\n    Returns:\n        [{\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None}]\n    \"\"\"\n    ...\n\n\ndef get_dataset(dataset_id: str) -> dict:\n    \"\"\"Read one dataset's counts: characters, words, lines, records per split and what each cleaning step did. It never gives the text. Takes one argument, dataset_id: the dataset's id. Use list_datasets first to find ids.\n\n    Arguments:\n        dataset_id: The id of a dataset, as list_datasets gives it.\n\n    Returns:\n        {\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None, \"source_types\": [str], \"chars\": int | None, \"words\": int | None, \"lines\": int | None, \"split_rows\": {\"train\": int | None, \"validation\": int | None}, \"cleaning\": [{\"name\": str, \"passages_in\": int | None, \"passages_out\": int | None, \"chars_in\": int | None, \"chars_out\": int | None, \"changed\": int | None, \"dropped\": int | None}]}\n    \"\"\"\n    ...\n",
+     "bytes": 4102,
+     "tokens": 3906,
      "token_ids": [
       [
        89,
@@ -13560,20 +13971,8 @@
        "w"
       ],
       [
-       32,
-       "Ġ"
-      ],
-      [
-       97,
-       "a"
-      ],
-      [
-       110,
-       "n"
-      ],
-      [
-       100,
-       "d"
+       44,
+       ","
       ],
       [
        258,
@@ -13642,6 +14041,106 @@
       [
        100,
        "d"
+      ],
+      [
+       32,
+       "Ġ"
+      ],
+      [
+       97,
+       "a"
+      ],
+      [
+       110,
+       "n"
+      ],
+      [
+       100,
+       "d"
+      ],
+      [
+       258,
+       "Ġthe"
+      ],
+      [
+       32,
+       "Ġ"
+      ],
+      [
+       102,
+       "f"
+      ],
+      [
+       117,
+       "u"
+      ],
+      [
+       110,
+       "n"
+      ],
+      [
+       99,
+       "c"
+      ],
+      [
+       116,
+       "t"
+      ],
+      [
+       105,
+       "i"
+      ],
+      [
+       111,
+       "o"
+      ],
+      [
+       110,
+       "n"
+      ],
+      [
+       115,
+       "s"
+      ],
+      [
+       32,
+       "Ġ"
+      ],
+      [
+       105,
+       "i"
+      ],
+      [
+       116,
+       "t"
+      ],
+      [
+       32,
+       "Ġ"
+      ],
+      [
+       100,
+       "d"
+      ],
+      [
+       101,
+       "e"
+      ],
+      [
+       102,
+       "f"
+      ],
+      [
+       259,
+       "in"
+      ],
+      [
+       101,
+       "e"
+      ],
+      [
+       115,
+       "s"
       ],
       [
        59,
@@ -28176,8 +28675,8 @@
       {
        "what": "typed_interface",
        "label": "The typed interface",
-       "start": 1386,
-       "end": 4076
+       "start": 1412,
+       "end": 4102
       }
      ]
     },
@@ -30753,12 +31252,12 @@
     "recorded": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
     "installed": "5cb8b71e359a704e9f682378bd1b2d4b209edef462d77569ac4e0014ab72e238"
    },
-   "lab_total": 4587,
-   "lab_outside_tools": 4587,
+   "lab_total": 4609,
+   "lab_outside_tools": 4609,
    "tools_derived_tokens": null,
    "template_tokens": 78,
    "crossing_tokens": 1,
-   "rendered": "<|im_start|>system\n\nYou answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below and the built-ins listed; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.\n\nThe lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). It can define functions with def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there are no class, while, try or with.\n\nThe functions you can call:\n\ndef list_runs() -> list:\n    \"\"\"List the lab's newest training runs, with each run's id, status, steps and dataset id. Returns up to 50 runs. Takes no arguments. It gives no losses: use get_run with an id to read a run's losses.\n\n    Returns:\n        [{\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool}]\n    \"\"\"\n    ...\n\n\ndef get_run(run_id: str) -> dict:\n    \"\"\"Read one training run's settings and its recorded validation losses. Takes one argument, run_id: the run's id. Use list_runs first to find ids.\n\n    Arguments:\n        run_id: The id of a run, as list_runs gives it.\n\n    Returns:\n        {\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool, \"settings\": {\"n_layer\": float, \"n_head\": float, \"n_embd\": float, \"block_size\": float, \"batch_size\": float, \"learning_rate\": float, \"warmup_steps\": float, \"steps\": float, \"seed\": float, \"device\": str, \"tokeniser_id\": str, \"dataset_id\": str}, \"checkpoints\": int, \"evaluations\": [{\"step\": int | None, \"train_loss\": float | None, \"val_loss\": float | None}], \"last_step_loss\": float | None, \"error_code\": str | None}\n    \"\"\"\n    ...\n\n\ndef list_datasets() -> list:\n    \"\"\"List the lab's newest datasets, with each one's id, name and how many characters its training and validation splits hold. Returns up to 50 datasets. Takes no arguments. A private dataset is listed without its name.\n\n    Returns:\n        [{\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None}]\n    \"\"\"\n    ...\n\n\ndef get_dataset(dataset_id: str) -> dict:\n    \"\"\"Read one dataset's counts: characters, words, lines, records per split and what each cleaning step did. It never gives the text. Takes one argument, dataset_id: the dataset's id. Use list_datasets first to find ids.\n\n    Arguments:\n        dataset_id: The id of a dataset, as list_datasets gives it.\n\n    Returns:\n        {\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None, \"source_types\": [str], \"chars\": int | None, \"words\": int | None, \"lines\": int | None, \"split_rows\": {\"train\": int | None, \"validation\": int | None}, \"cleaning\": [{\"name\": str, \"passages_in\": int | None, \"passages_out\": int | None, \"chars_in\": int | None, \"chars_out\": int | None, \"changed\": int | None, \"dropped\": int | None}]}\n    \"\"\"\n    ...\n<|im_end|>\n<|im_start|>user\nOf the runs trained on \"Garden notes\", which has the lowest final validation loss, and what is it?<|im_end|>\n<|im_start|>assistant\nHere is the program.\n```python\nimport os\nprint(os.listdir('.'))\n```\n<|im_end|>\n<|im_start|>user\nThe program was refused: line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there.<|im_end|>\n<|im_start|>assistant\nHere is the program.\n```python\nds = [d for d in list_datasets() if d[\"name\"] == \"Garden notes\"][0]\nbest = None\nfor r in list_runs():\n    if r[\"dataset_id\"] == ds[\"id\"]:\n        last = get_run(r[\"id\"])[\"evaluations\"][-1][\"val_loss\"]\n        if best is None or last < best[1]:\n            best = (r[\"id\"], last)\nprint(best)\n```\n<|im_end|>\n<|im_start|>user\nProgram output:\n('run-a', 2.31)\n /no_think<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
+   "rendered": "<|im_start|>system\n\nYou answer questions about a model lab's training runs and datasets by writing one short program. Reply with the program in one fenced block that starts with a line ```python and ends with a line ```. The program can call only the functions below, the built-ins listed and the functions it defines; it must print what the answer needs. You will be sent what it printed. Then reply with the answer in one or two sentences, with no program. If a program is refused or fails, you are told why, and you may write another.\n\nThe lab's interpreter runs a small part of Python: assignments (also a, b = ... and +=), for loops over lists, tuples, range(...) and dicts, if / elif / else, break, continue, pass, list comprehensions with one for and at most one if, numbers, strings, True, False, None, lists, tuples and dicts, + - * / // % **, comparisons, and, or, not, in, is None, indexing and slices, and f-strings. It can call the tools listed and these built-ins: print, len, min, max, sum, sorted, round, abs, str, int, float, range, enumerate, list, dict; lambda only as key= to sorted, min or max; and the methods .append(), .get(), .items(), .join(), .keys(), .lower(), .split(), .startswith(), .upper(), .values(). It can define functions with def at the top level, taking plain parameters, and return from them. Nothing can be imported, and there are no class, while, try or with.\n\nThe functions you can call:\n\ndef list_runs() -> list:\n    \"\"\"List the lab's newest training runs, with each run's id, status, steps and dataset id. Returns up to 50 runs. Takes no arguments. It gives no losses: use get_run with an id to read a run's losses.\n\n    Returns:\n        [{\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool}]\n    \"\"\"\n    ...\n\n\ndef get_run(run_id: str) -> dict:\n    \"\"\"Read one training run's settings and its recorded validation losses. Takes one argument, run_id: the run's id. Use list_runs first to find ids.\n\n    Arguments:\n        run_id: The id of a run, as list_runs gives it.\n\n    Returns:\n        {\"id\": str, \"kind\": str | None, \"status\": str | None, \"step\": int | None, \"total_steps\": int | None, \"created_at\": str | None, \"dataset_id\": str | None, \"trained_on_private\": bool, \"settings\": {\"n_layer\": float, \"n_head\": float, \"n_embd\": float, \"block_size\": float, \"batch_size\": float, \"learning_rate\": float, \"warmup_steps\": float, \"steps\": float, \"seed\": float, \"device\": str, \"tokeniser_id\": str, \"dataset_id\": str}, \"checkpoints\": int, \"evaluations\": [{\"step\": int | None, \"train_loss\": float | None, \"val_loss\": float | None}], \"last_step_loss\": float | None, \"error_code\": str | None}\n    \"\"\"\n    ...\n\n\ndef list_datasets() -> list:\n    \"\"\"List the lab's newest datasets, with each one's id, name and how many characters its training and validation splits hold. Returns up to 50 datasets. Takes no arguments. A private dataset is listed without its name.\n\n    Returns:\n        [{\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None}]\n    \"\"\"\n    ...\n\n\ndef get_dataset(dataset_id: str) -> dict:\n    \"\"\"Read one dataset's counts: characters, words, lines, records per split and what each cleaning step did. It never gives the text. Takes one argument, dataset_id: the dataset's id. Use list_datasets first to find ids.\n\n    Arguments:\n        dataset_id: The id of a dataset, as list_datasets gives it.\n\n    Returns:\n        {\"id\": str, \"name\": str | None, \"private\": bool, \"status\": str | None, \"train_chars\": int | None, \"val_chars\": int | None, \"files\": int | None, \"created_at\": str | None, \"source_types\": [str], \"chars\": int | None, \"words\": int | None, \"lines\": int | None, \"split_rows\": {\"train\": int | None, \"validation\": int | None}, \"cleaning\": [{\"name\": str, \"passages_in\": int | None, \"passages_out\": int | None, \"chars_in\": int | None, \"chars_out\": int | None, \"changed\": int | None, \"dropped\": int | None}]}\n    \"\"\"\n    ...\n<|im_end|>\n<|im_start|>user\nOf the runs trained on \"Garden notes\", which has the lowest final validation loss, and what is it?<|im_end|>\n<|im_start|>assistant\nHere is the program.\n```python\nimport os\nprint(os.listdir('.'))\n```\n<|im_end|>\n<|im_start|>user\nThe program was refused: line 1: `import` is outside the lab's interpreter. Nothing can be imported: the tools and the built-ins are already there.<|im_end|>\n<|im_start|>assistant\nHere is the program.\n```python\nds = [d for d in list_datasets() if d[\"name\"] == \"Garden notes\"][0]\nbest = None\nfor r in list_runs():\n    if r[\"dataset_id\"] == ds[\"id\"]:\n        last = get_run(r[\"id\"])[\"evaluations\"][-1][\"val_loss\"]\n        if best is None or last < best[1]:\n            best = (r[\"id\"], last)\nprint(best)\n```\n<|im_end|>\n<|im_start|>user\nProgram output:\n('run-a', 2.31)\n /no_think<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n",
    "spans": [
     {
      "owner": "template",
@@ -30773,102 +31272,102 @@
     {
      "owner": "p0",
      "start": 20,
-     "end": 4096
+     "end": 4122
     },
     {
      "owner": "template",
-     "start": 4096,
-     "end": 4107
+     "start": 4122,
+     "end": 4133
     },
     {
      "owner": "template",
-     "start": 4107,
-     "end": 4124
+     "start": 4133,
+     "end": 4150
     },
     {
      "owner": "p1",
-     "start": 4124,
-     "end": 4222
+     "start": 4150,
+     "end": 4248
     },
     {
      "owner": "template",
-     "start": 4222,
-     "end": 4233
+     "start": 4248,
+     "end": 4259
     },
     {
      "owner": "template",
-     "start": 4233,
-     "end": 4255
+     "start": 4259,
+     "end": 4281
     },
     {
      "owner": "p2",
-     "start": 4255,
-     "end": 4323
+     "start": 4281,
+     "end": 4349
     },
     {
      "owner": "template",
-     "start": 4323,
-     "end": 4334
+     "start": 4349,
+     "end": 4360
     },
     {
      "owner": "template",
-     "start": 4334,
-     "end": 4351
+     "start": 4360,
+     "end": 4377
     },
     {
      "owner": "p3",
-     "start": 4351,
-     "end": 4498
+     "start": 4377,
+     "end": 4524
     },
     {
      "owner": "template",
-     "start": 4498,
-     "end": 4509
+     "start": 4524,
+     "end": 4535
     },
     {
      "owner": "template",
-     "start": 4509,
-     "end": 4531
+     "start": 4535,
+     "end": 4557
     },
     {
      "owner": "p4",
-     "start": 4531,
-     "end": 4857
+     "start": 4557,
+     "end": 4883
     },
     {
      "owner": "template",
-     "start": 4857,
-     "end": 4868
+     "start": 4883,
+     "end": 4894
     },
     {
      "owner": "template",
-     "start": 4868,
-     "end": 4885
+     "start": 4894,
+     "end": 4911
     },
     {
      "owner": "p5",
-     "start": 4885,
-     "end": 4917
+     "start": 4911,
+     "end": 4943
     },
     {
      "owner": "template",
-     "start": 4917,
-     "end": 4927
+     "start": 4943,
+     "end": 4953
     },
     {
      "owner": "template",
-     "start": 4927,
-     "end": 4938
+     "start": 4953,
+     "end": 4964
     },
     {
      "owner": "template",
-     "start": 4938,
-     "end": 4960
+     "start": 4964,
+     "end": 4986
     },
     {
      "owner": "template",
-     "start": 4960,
-     "end": 4979
+     "start": 4986,
+     "end": 5005
     }
    ],
    "reported": {
@@ -30878,28 +31377,28 @@
    },
    "check": {
     "state": "differ",
-    "difference": 4487
+    "difference": 4509
    },
    "window": {
     "requested_num_ctx": 4096,
     "requested_num_predict": 512,
     "trained_context_length": 40960
    },
-   "request_bytes": 5322,
+   "request_bytes": 5348,
    "call": {
     "n": 3,
     "role": "agent",
     "model": "qwen3:0.6b",
-    "started_ms": 295.3,
-    "ended_ms": 301.7,
+    "started_ms": 271.5,
+    "ended_ms": 273.1,
     "messages": 6,
     "tools": 0,
     "state": "complete",
-    "wall_ms": 1.2,
+    "wall_ms": 0.3,
     "status": 200,
     "error": null,
-    "request_sha256": "cf1aed9f9f8d5d6a58ab50541b8b95661a855227bc6561cc6ea87f2028ad99b1",
-    "request_bytes": 5322,
+    "request_sha256": "24bf5f3f9506426ffd639427ad21fdf3ba3c273fd36b50d19651786d48efcd71",
+    "request_bytes": 5348,
     "response_sha256": "3e1bb11917e6e254653e46154a5d85b1d0d324146098a8f114f10a2470b1343e",
     "response_bytes": 257,
     "done_reason": "stop",
@@ -30950,7 +31449,7 @@
     ],
     "batches": 1,
     "run_ids": [
-     "6b45d33ad6d04bc5b5de241192a33673"
+     "640ce948e78648f299e8ac7c54b584dd"
     ],
     "left_out": {
      "running": 0,
@@ -30984,10 +31483,10 @@
     },
     "unreported_calls": 0,
     "wall_ms": {
-     "median": 30.1,
-     "min": 30.1,
-     "max": 30.1,
-     "total": 30.1
+     "median": 18.8,
+     "min": 18.8,
+     "max": 18.8,
+     "total": 18.8
     },
     "code_mode": null
    },
@@ -31014,7 +31513,7 @@
     ],
     "batches": 1,
     "run_ids": [
-     "6a9fc64e4e774987940ca99098aeb511"
+     "9dd76ec8660e4ecea423140b5c07fd40"
     ],
     "left_out": {
      "running": 0,
@@ -31048,10 +31547,10 @@
     },
     "unreported_calls": 0,
     "wall_ms": {
-     "median": 19.5,
-     "min": 19.5,
-     "max": 19.5,
-     "total": 19.5
+     "median": 54.6,
+     "min": 54.6,
+     "max": 54.6,
+     "total": 54.6
     },
     "code_mode": null
    },
@@ -31080,9 +31579,9 @@
     ],
     "batches": 3,
     "run_ids": [
-     "42fbeff6461f463a9dc1a5b6f1c020e4",
-     "b5c83d3973d8467085a5b73cc4901230",
-     "f1f781ca7e7a4fa789c21b47d230aad7"
+     "81d281cbb93949149817707969bfb3ce",
+     "a3bc45c852c14e178a2600da22bc6056",
+     "f770fecd94064274a33388c257497b30"
     ],
     "left_out": {
      "running": 0,
@@ -31116,10 +31615,10 @@
     },
     "unreported_calls": 0,
     "wall_ms": {
-     "median": 69.6,
-     "min": 11.4,
-     "max": 106.8,
-     "total": 187.79999999999998
+     "median": 90.7,
+     "min": 22.5,
+     "max": 111.5,
+     "total": 224.7
     },
     "code_mode": {
      "programs": {
@@ -31135,6 +31634,7 @@
       "total": 20029
      },
      "refusals": 0,
+     "not_called": 0,
      "limits": 1,
      "program_errors": 0,
      "crashes": 0,
@@ -31164,7 +31664,7 @@
     ],
     "batches": 1,
     "run_ids": [
-     "deeffa6ebd584290b54b635229c165c5"
+     "83712c9150d04555936b4a5b6f10a0cf"
     ],
     "left_out": {
      "running": 0,
@@ -31198,10 +31698,10 @@
     },
     "unreported_calls": 0,
     "wall_ms": {
-     "median": 54.5,
-     "min": 54.5,
-     "max": 54.5,
-     "total": 54.5
+     "median": 44.5,
+     "min": 44.5,
+     "max": 44.5,
+     "total": 44.5
     },
     "code_mode": null
    },
@@ -31229,8 +31729,8 @@
     ],
     "batches": 2,
     "run_ids": [
-     "6aac13be4b3346e4bd63b118b98f42f4",
-     "78debe1598a546d2bea804bfaa5e1cdd"
+     "d164694679bb44ed9f7904466f0325b7",
+     "d5934d61c2614152ab3c798434a5e2d4"
     ],
     "left_out": {
      "running": 0,
@@ -31264,10 +31764,10 @@
     },
     "unreported_calls": 0,
     "wall_ms": {
-     "median": 219.2,
-     "min": 135.2,
-     "max": 303.2,
-     "total": 438.4
+     "median": 195.9,
+     "min": 118.0,
+     "max": 273.8,
+     "total": 391.8
     },
     "code_mode": {
      "programs": {
@@ -31283,6 +31783,7 @@
       "total": 310
      },
      "refusals": 1,
+     "not_called": 0,
      "limits": 0,
      "program_errors": 0,
      "crashes": 0,
@@ -31312,7 +31813,7 @@
     ],
     "batches": 1,
     "run_ids": [
-     "c9dc8c3d83644c9897309253444a9ee4"
+     "d3219398947d4a47b1ebfa7e1556089e"
     ],
     "left_out": {
      "running": 0,
@@ -31346,10 +31847,10 @@
     },
     "unreported_calls": 0,
     "wall_ms": {
-     "median": 83.7,
-     "min": 83.7,
-     "max": 83.7,
-     "total": 83.7
+     "median": 77.0,
+     "min": 77.0,
+     "max": 77.0,
+     "total": 77.0
     },
     "code_mode": null
    },
@@ -31367,16 +31868,18 @@
      "think": false,
      "source": "practice"
     },
-    "runs": 1,
-    "passed": 0,
+    "runs": 2,
+    "passed": 1,
     "not_checked": 0,
     "all_passed": false,
     "seeds": [
+     1,
      1
     ],
-    "batches": 1,
+    "batches": 2,
     "run_ids": [
-     "fa667786e6cc4139b17772c58dd54491"
+     "47e0f39bd11647b3b574b9f4b5dbb5ec",
+     "c546ee06359a4b2e8ba93772e99f8990"
     ],
     "left_out": {
      "running": 0,
@@ -31385,50 +31888,51 @@
     },
     "left_out_total": 0,
     "model_calls": {
-     "median": 2,
+     "median": 2.5,
      "min": 2,
-     "max": 2,
-     "total": 2
+     "max": 3,
+     "total": 5
     },
     "mcp_calls": {
-     "median": 1,
+     "median": 1.0,
      "min": 1,
      "max": 1,
-     "total": 1
+     "total": 2
     },
     "prompt_tokens": {
-     "median": 200,
+     "median": 250.0,
      "min": 200,
-     "max": 200,
-     "total": 200
+     "max": 300,
+     "total": 500
     },
     "output_tokens": {
-     "median": 20,
+     "median": 25.0,
      "min": 20,
-     "max": 20,
-     "total": 20
+     "max": 30,
+     "total": 50
     },
     "unreported_calls": 0,
     "wall_ms": {
-     "median": 94.3,
-     "min": 94.3,
-     "max": 94.3,
-     "total": 94.3
+     "median": 210.2,
+     "min": 90.0,
+     "max": 330.4,
+     "total": 420.4
     },
     "code_mode": {
      "programs": {
-      "median": 1,
+      "median": 1.5,
       "min": 1,
-      "max": 1,
-      "total": 1
+      "max": 2,
+      "total": 3
      },
      "program_steps": {
-      "median": 4,
+      "median": 12.5,
       "min": 4,
-      "max": 4,
-      "total": 4
+      "max": 21,
+      "total": 25
      },
      "refusals": 0,
+     "not_called": 1,
      "limits": 0,
      "program_errors": 1,
      "crashes": 0,
@@ -31494,6 +31998,10 @@
     "label": "counted by the lab",
     "how": "Programs refused before they ran."
    },
+   "not_called": {
+    "label": "counted by the lab",
+    "how": "Programs that only defined functions and called none of them, so nothing ran; the model was told, as it is told of a refusal."
+   },
    "limits": {
     "label": "counted by the lab",
     "how": "Programs ended by one of the interpreter's limits."
@@ -31507,13 +32015,13 @@
  },
  "summaries": [
   {
-   "id": "6b45d33ad6d04bc5b5de241192a33673",
-   "group": "a300b65381504fa9bfe0e860d0e8b877",
+   "id": "640ce948e78648f299e8ac7c54b584dd",
+   "group": "779ec4b2bb4c4287a018cedb9976f535",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "tool_loop",
-   "created_at": "2026-12-26T18:30:17.448+00:00",
+   "created_at": "2026-12-26T22:17:32.322+00:00",
    "state": "complete",
    "ended": "answer",
    "settings": {
@@ -31532,7 +32040,7 @@
     "repeats": 0,
     "prompt_tokens": 200,
     "output_tokens": 20,
-    "wall_ms": 30.1,
+    "wall_ms": 18.8,
     "mcp_calls": 1
    },
    "task_id": "one-dataset",
@@ -31546,13 +32054,13 @@
    "program_states": null
   },
   {
-   "id": "24be58d17cda4b4fbb24c430e472fe8f",
-   "group": "d2ae5a238096474abb0e581e9da0e4e5",
+   "id": "fb7b19e5014940e6b52e5d5e54932c7a",
+   "group": "933c5f5e12144a0381fec3f81e62f99d",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "code_mode",
-   "created_at": "2026-12-26T18:30:16.888+00:00",
+   "created_at": "2026-12-26T22:17:31.708+00:00",
    "state": "stopped",
    "ended": "stopped",
    "settings": {
@@ -31571,7 +32079,7 @@
     "repeats": 0,
     "prompt_tokens": 100,
     "output_tokens": 10,
-    "wall_ms": 415.4,
+    "wall_ms": 545.2,
     "mcp_calls": 1,
     "programs": 1,
     "program_steps": 0,
@@ -31579,6 +32087,7 @@
      "stopped"
     ],
     "refusals": 0,
+    "not_called": 0,
     "limits": 0,
     "program_errors": 0,
     "crashes": 0,
@@ -31597,13 +32106,13 @@
    ]
   },
   {
-   "id": "c9dc8c3d83644c9897309253444a9ee4",
-   "group": "8abe6f73f1514ff1b76eab028b8e26a6",
+   "id": "d3219398947d4a47b1ebfa7e1556089e",
+   "group": "fd34da3466a14feba943a563de22f6b2",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "tool_loop",
-   "created_at": "2026-12-26T18:30:16.694+00:00",
+   "created_at": "2026-12-26T22:17:31.511+00:00",
    "state": "complete",
    "ended": "answer",
    "settings": {
@@ -31622,7 +32131,7 @@
     "repeats": 0,
     "prompt_tokens": 400,
     "output_tokens": 40,
-    "wall_ms": 83.7,
+    "wall_ms": 77.0,
     "mcp_calls": 2
    },
    "task_id": "loss-drop",
@@ -31636,13 +32145,67 @@
    "program_states": null
   },
   {
-   "id": "fa667786e6cc4139b17772c58dd54491",
-   "group": "b25fd51553254c80819b920bdc17ca9a",
+   "id": "c546ee06359a4b2e8ba93772e99f8990",
+   "group": "6f23504ca05e4b2b831feb411c93942a",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "code_mode",
-   "created_at": "2026-12-26T18:30:16.500+00:00",
+   "created_at": "2026-12-26T22:17:30.961+00:00",
+   "state": "complete",
+   "ended": "answer",
+   "settings": {
+    "num_ctx": 4096,
+    "budget": 6,
+    "overflow": "refuse",
+    "num_predict": 512,
+    "think": false,
+    "source": "practice",
+    "seed": 1
+   },
+   "totals": {
+    "model_calls": 3,
+    "tool_requests": 1,
+    "refused": 0,
+    "repeats": 0,
+    "prompt_tokens": 300,
+    "output_tokens": 30,
+    "wall_ms": 330.4,
+    "mcp_calls": 1,
+    "programs": 2,
+    "program_steps": 21,
+    "program_states": [
+     "not_called",
+     "done"
+    ],
+    "refusals": 0,
+    "not_called": 1,
+    "limits": 0,
+    "program_errors": 0,
+    "crashes": 0,
+    "no_program": false
+   },
+   "task_id": "loss-drop",
+   "model": "qwen3:0.6b",
+   "passed": true,
+   "source": "practice",
+   "method": "code_mode",
+   "holds_lab_records": false,
+   "mcp_calls": 1,
+   "programs": 2,
+   "program_states": [
+    "not_called",
+    "done"
+   ]
+  },
+  {
+   "id": "47e0f39bd11647b3b574b9f4b5dbb5ec",
+   "group": "d91db9a5eca443a2b67d7c5afa21a98c",
+   "repeat": 1,
+   "of": 1,
+   "kind": "mcp",
+   "pattern": "code_mode",
+   "created_at": "2026-12-26T22:17:30.827+00:00",
    "state": "complete",
    "ended": "answer",
    "settings": {
@@ -31661,7 +32224,7 @@
     "repeats": 0,
     "prompt_tokens": 200,
     "output_tokens": 20,
-    "wall_ms": 94.3,
+    "wall_ms": 90.0,
     "mcp_calls": 1,
     "programs": 1,
     "program_steps": 4,
@@ -31669,6 +32232,7 @@
      "error"
     ],
     "refusals": 0,
+    "not_called": 0,
     "limits": 0,
     "program_errors": 1,
     "crashes": 0,
@@ -31687,13 +32251,13 @@
    ]
   },
   {
-   "id": "42fbeff6461f463a9dc1a5b6f1c020e4",
-   "group": "5842c00ae8c24b8f80d1056a5e01a05a",
+   "id": "f770fecd94064274a33388c257497b30",
+   "group": "67df01d4bc964ae788381ea3baa92607",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "code_mode",
-   "created_at": "2026-12-26T18:30:16.312+00:00",
+   "created_at": "2026-12-26T22:17:30.669+00:00",
    "state": "complete",
    "ended": "answer",
    "settings": {
@@ -31712,7 +32276,7 @@
     "repeats": 0,
     "prompt_tokens": 200,
     "output_tokens": 20,
-    "wall_ms": 106.8,
+    "wall_ms": 90.7,
     "mcp_calls": 0,
     "programs": 1,
     "program_steps": 20001,
@@ -31720,6 +32284,7 @@
      "limit"
     ],
     "refusals": 0,
+    "not_called": 0,
     "limits": 1,
     "program_errors": 0,
     "crashes": 0,
@@ -31738,13 +32303,13 @@
    ]
   },
   {
-   "id": "f1f781ca7e7a4fa789c21b47d230aad7",
-   "group": "2c2f0e501e434ad79658968ae2187d76",
+   "id": "a3bc45c852c14e178a2600da22bc6056",
+   "group": "cf189b145b99434c881071ba1574f9bd",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "code_mode",
-   "created_at": "2026-12-26T18:30:16.183+00:00",
+   "created_at": "2026-12-26T22:17:30.586+00:00",
    "state": "complete",
    "ended": "no_program",
    "settings": {
@@ -31763,12 +32328,13 @@
     "repeats": 0,
     "prompt_tokens": 100,
     "output_tokens": 10,
-    "wall_ms": 11.4,
+    "wall_ms": 22.5,
     "mcp_calls": 0,
     "programs": 0,
     "program_steps": 0,
     "program_states": [],
     "refusals": 0,
+    "not_called": 0,
     "limits": 0,
     "program_errors": 0,
     "crashes": 0,
@@ -31785,13 +32351,13 @@
    "program_states": []
   },
   {
-   "id": "b5c83d3973d8467085a5b73cc4901230",
-   "group": "8ed3ae2be50b42d49733e805b69cb295",
+   "id": "81d281cbb93949149817707969bfb3ce",
+   "group": "36be642b7c3f43f6b02f9d278d277b51",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "code_mode",
-   "created_at": "2026-12-26T18:30:16.054+00:00",
+   "created_at": "2026-12-26T22:17:30.428+00:00",
    "state": "complete",
    "ended": "answer",
    "settings": {
@@ -31810,7 +32376,7 @@
     "repeats": 0,
     "prompt_tokens": 200,
     "output_tokens": 20,
-    "wall_ms": 69.6,
+    "wall_ms": 111.5,
     "mcp_calls": 1,
     "programs": 1,
     "program_steps": 28,
@@ -31818,6 +32384,7 @@
      "done"
     ],
     "refusals": 0,
+    "not_called": 0,
     "limits": 0,
     "program_errors": 0,
     "crashes": 0,
@@ -31836,13 +32403,13 @@
    ]
   },
   {
-   "id": "6a9fc64e4e774987940ca99098aeb511",
-   "group": "8ed3ae2be50b42d49733e805b69cb295",
+   "id": "9dd76ec8660e4ecea423140b5c07fd40",
+   "group": "36be642b7c3f43f6b02f9d278d277b51",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "tool_loop",
-   "created_at": "2026-12-26T18:30:16.033+00:00",
+   "created_at": "2026-12-26T22:17:30.370+00:00",
    "state": "complete",
    "ended": "answer",
    "settings": {
@@ -31861,7 +32428,7 @@
     "repeats": 0,
     "prompt_tokens": 200,
     "output_tokens": 20,
-    "wall_ms": 19.5,
+    "wall_ms": 54.6,
     "mcp_calls": 1
    },
    "task_id": "one-dataset",
@@ -31875,13 +32442,13 @@
    "program_states": null
   },
   {
-   "id": "6aac13be4b3346e4bd63b118b98f42f4",
-   "group": "8ad026333b4d40c581cb598f8b833e14",
+   "id": "d5934d61c2614152ab3c798434a5e2d4",
+   "group": "46bae8a334fc42378ca09b138179bc20",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "code_mode",
-   "created_at": "2026-12-26T18:30:15.661+00:00",
+   "created_at": "2026-12-26T22:17:30.045+00:00",
    "state": "complete",
    "ended": "answer",
    "settings": {
@@ -31900,7 +32467,7 @@
     "repeats": 0,
     "prompt_tokens": 300,
     "output_tokens": 30,
-    "wall_ms": 303.2,
+    "wall_ms": 273.8,
     "mcp_calls": 5,
     "programs": 2,
     "program_steps": 155,
@@ -31909,6 +32476,7 @@
      "done"
     ],
     "refusals": 1,
+    "not_called": 0,
     "limits": 0,
     "program_errors": 0,
     "crashes": 0,
@@ -31928,13 +32496,13 @@
    ]
   },
   {
-   "id": "78debe1598a546d2bea804bfaa5e1cdd",
-   "group": "f1bbbabafd8d4e259d7e6b561d16871d",
+   "id": "d164694679bb44ed9f7904466f0325b7",
+   "group": "acf923dcfa2244feb1f6c66d5c4533ab",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "code_mode",
-   "created_at": "2026-12-26T18:30:15.433+00:00",
+   "created_at": "2026-12-26T22:17:29.788+00:00",
    "state": "complete",
    "ended": "answer",
    "settings": {
@@ -31953,7 +32521,7 @@
     "repeats": 0,
     "prompt_tokens": 200,
     "output_tokens": 20,
-    "wall_ms": 135.2,
+    "wall_ms": 118.0,
     "mcp_calls": 5,
     "programs": 1,
     "program_steps": 155,
@@ -31961,6 +32529,7 @@
      "done"
     ],
     "refusals": 0,
+    "not_called": 0,
     "limits": 0,
     "program_errors": 0,
     "crashes": 0,
@@ -31979,13 +32548,13 @@
    ]
   },
   {
-   "id": "deeffa6ebd584290b54b635229c165c5",
-   "group": "8fbc66a71b12461b88e244fbf1e27299",
+   "id": "83712c9150d04555936b4a5b6f10a0cf",
+   "group": "7801e12d572a4742b089101b0d393af0",
    "repeat": 1,
    "of": 1,
    "kind": "mcp",
    "pattern": "tool_loop",
-   "created_at": "2026-12-26T18:30:15.311+00:00",
+   "created_at": "2026-12-26T22:17:29.683+00:00",
    "state": "complete",
    "ended": "answer",
    "settings": {
@@ -32004,7 +32573,7 @@
     "repeats": 0,
     "prompt_tokens": 300,
     "output_tokens": 30,
-    "wall_ms": 54.5,
+    "wall_ms": 44.5,
     "mcp_calls": 5
    },
    "task_id": "best-run",

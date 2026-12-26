@@ -350,3 +350,62 @@ def test_the_call_limits_have_defaults_and_words():
     assert {"call_depth", "call_nesting"} <= interpreter.LIMIT_NAMES
     assert interpreter.limit_message("call_depth", Limits()) == (
         "Functions were called more than 20 deep, one inside another")
+
+
+# --- a program that only defines functions (lab-559) ------------------------------------
+# The rule: every statement at the program's top level is a `def` (or `pass`, or a bare
+# constant such as a docstring), and there is at least one `def`, so nothing could run. Such a program is not run; it ends
+# `NotCalled`, before anything runs, and the model is told, as it is told of a refusal.
+# A program whose top level does anything else (calls one of its functions, calls a tool,
+# assigns a name) runs as before, and so does one that prints nothing.
+
+@pytest.mark.parametrize("source, names, words", [
+    ('def main():\n    e = get_run("run-b")["evaluations"]\n    print(round(e[0]["val_loss"] - e[-1]["val_loss"]))',
+     ["main"], "defines `main()` but never calls it"),
+    ("def best(runs):\n    return min(runs)", ["best"], "defines `best(...)` but never calls it"),
+    ("def a():\n    pass\ndef b():\n    return 1", ["a", "b"], "defines `a()` and `b()` but calls neither of them"),
+    ("def a():\n    pass\ndef b():\n    pass\ndef c(x):\n    pass", ["a", "b", "c"],
+     "defines `a()`, `b()` and `c(...)` but calls none of them"),
+    ('"""Find the loss."""\ndef main():\n    pass\npass\n0', ["main"], "defines `main()` but never calls it"),
+])
+def test_a_program_that_only_defines_functions_runs_nothing_and_says_so(source, names, words):
+    log = []
+    with pytest.raises(interpreter.NotCalled) as raised:
+        run(source, log=log)
+    ending = raised.value
+    assert ending.functions == names and words in ending.message
+    assert "so nothing ran and nothing was printed" in ending.message
+    assert "at the top level, outside any function" in ending.message
+    assert log == [] and (ending.printed, ending.steps, ending.calls) == ("", 0, 0)
+    assert not isinstance(ending, Refused)
+
+
+def test_the_message_says_which_function_to_call_when_there_is_one():
+    with pytest.raises(interpreter.NotCalled) as raised:
+        run("def main():\n    print(1)")
+    assert raised.value.message == (
+        "the program defines `main()` but never calls it, so nothing ran and nothing was printed. Call `main()` "
+        "at the top level, or write its statements at the top level, outside any function.")
+
+
+@pytest.mark.parametrize("source, expected_calls", [
+    # It calls one of its functions, which prints nothing: it ran, so it is done, as before.
+    ('def main():\n    e = get_run("run-b")\nmain()', 1),
+    # Top-level statements that do work but print nothing: done, as before.
+    ('e = get_run("run-b")["evaluations"]\nd = e[0]["val_loss"] - e[-1]["val_loss"]', 1),
+    # Functions defined, none called, but the top level did work of its own: done, as before.
+    ('def show(x):\n    print(x)\nruns = list_runs()', 1),
+    ("x = 1", 0),
+])
+def test_a_program_with_anything_else_at_its_top_level_runs_as_before(source, expected_calls):
+    log = []
+    result = run(source, log=log)
+    assert result["printed"] == "" and len(log) == expected_calls == result["calls"]
+
+
+def test_a_refusal_in_a_program_of_functions_alone_is_still_a_refusal():
+    with pytest.raises(Refused) as raised:
+        run("def get_run(run_id):\n    return 1")
+    assert "a built-in or a tool" in raised.value.message
+    with pytest.raises(Refused):
+        run("def main():\n    import os")

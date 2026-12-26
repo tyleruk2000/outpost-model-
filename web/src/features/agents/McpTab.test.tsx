@@ -279,6 +279,23 @@ it("shows a refused program where it happened, in the interpreter's own words, t
   expect(screen.getByRole("region", { name: "The program of round 2, 8 lines" })).toBeVisible();
 });
 
+it("shows a program of functions alone as not run, apart from a refusal, with what the model was told", async () => {
+  const record = runs.code_not_called!;
+  fakeFetch(routes());
+  open(record);
+  const message = (record.steps.find(s => s.kind === "program") as { message: string }).message;
+  expect(message).toMatch(/^the program defines `main\(\)` but never calls it, so nothing ran and nothing was printed\./);
+  expect(await screen.findByLabelText("How program 1 ended")).toHaveTextContent(message);
+  expect(screen.getByText("Not run: its functions were never called")).toHaveClass("ag-verdict--danger");
+  expect(screen.queryByText("Refused before it ran")).toBeNull();
+  // Not run, so no line is marked as where the interpreter stopped, and nothing is said about what it printed.
+  expect(screen.queryByText(/the interpreter stopped here/)).toBeNull();
+  expect(screen.queryByLabelText("What program 1 printed")).toBeNull();
+  expect(screen.getByText("None: the program only defined functions and called none of them, so it was not run.")).toBeVisible();
+  expect(screen.getByLabelText("Sent to the model after program 1").textContent).toBe(`The program's functions were never called: ${message}`);
+  expect(screen.getByLabelText("What program 2 printed")).toHaveTextContent("0.4");
+});
+
 it("opens the context of a code-mode call with the typed interface in its system message", async () => {
   fakeFetch(routes());
   open(runs.code_refused!);

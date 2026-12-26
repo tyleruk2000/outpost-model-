@@ -23,7 +23,7 @@ from modellab import settings as lab_settings
 from modellab.agents import mcp_client
 from modellab.mcp_server import protocol
 from test_agents import agents, reply  # noqa: F401 - the fixture is used by name
-from test_agents_code_mode import ONE_DATASET, WORKED, fenced, says
+from test_agents_code_mode import LOSS_DROP, ONE_DATASET, WORKED, fenced, says
 from test_agents_mcp import script, start, switch
 
 REPO = Path(__file__).resolve().parents[2]
@@ -70,6 +70,10 @@ def _make(lab, fake, monkeypatch) -> dict:
     # A tool execution error reaches the program as its failure.
     fake.script = says(fenced('print(get_run("run-z"))'), "There is no run-z.")
     _, [runs["code_error"]] = start(lab, task_id="loss-drop", pattern="code_mode")
+    # A program that only defines a function and never calls it (lab-559): told so, then a program that runs.
+    uncalled = "def main():\n" + "\n".join("    " + line for line in LOSS_DROP.splitlines())
+    fake.script = says(fenced(uncalled), fenced(LOSS_DROP), "It fell by 0.4.")
+    _, [runs["code_not_called"]] = start(lab, task_id="loss-drop", pattern="code_mode")
     # The tool loop: the host refuses wrong arguments before any call; the server reports an error; then the answer.
     fake.script = script([("get_run", {"run": "run-b"})], [("get_run", {"run_id": "run-z"})],
                          [("get_run", {"run_id": "run-b"})], "It fell by 0.4.")
@@ -121,6 +125,7 @@ def test_the_web_fixture_is_made_by_the_server_against_the_fake(agents, monkeypa
     assert [p["state"] for p in programs("code_no_program")] == ["no_program"]
     assert [p["state"] for p in programs("code_limit")] == ["limit"]
     assert [p["state"] for p in programs("code_error")] == ["error"]
+    assert [p["state"] for p in programs("code_not_called")] == ["not_called", "done"]
     assert [p["state"] for p in programs("code_stopped")] == ["stopped"] and runs["code_stopped"]["state"] == "stopped"
     assert [s["verdict"] for s in runs["loop_refusals"]["steps"] if s["kind"] == "tool"] == [
         "bad_arguments", "server_error", "ran"]
@@ -130,7 +135,7 @@ def test_the_web_fixture_is_made_by_the_server_against_the_fake(agents, monkeypa
         ("one-dataset", "tool_loop", "lab", 1, 0), ("one-dataset", "tool_loop", "practice", 1, 0),
         ("one-dataset", "code_mode", "practice", 3, 0), ("best-run", "tool_loop", "practice", 1, 0),
         ("best-run", "code_mode", "practice", 2, 1), ("loss-drop", "tool_loop", "practice", 1, 0),
-        ("loss-drop", "code_mode", "practice", 1, 0)]
+        ("loss-drop", "code_mode", "practice", 2, 0)]
     if os.environ.get("MODELLAB_WRITE_MCP_FIXTURE") == "1":
         FIXTURE.write_text(json.dumps(made, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     saved = json.loads(FIXTURE.read_text(encoding="utf-8"))

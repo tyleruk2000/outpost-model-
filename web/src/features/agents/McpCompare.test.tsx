@@ -62,7 +62,8 @@ it("shows best-run by both methods with figures checked by hand, labelled with w
   expect(cell(table, "Code mode", "MCP calls")).toBe("5");
   expect(cell(table, "Code mode", "Prompt tokens")).toBe("250 (200 to 300)");
   expect(cell(table, "Code mode", "Programs tried")).toBe("1.5 (1 to 2)");
-  expect(cell(table, "Code mode", "How programs ended")).toBe("1 refused, 0 at a limit, 0 failed, 0 crashed, 0 with no program");
+  expect(cell(table, "Code mode", "How programs ended")).toBe(
+    "1 refused, 0 with functions never called, 0 at a limit, 0 failed, 0 crashed, 0 with no program");
   expect(cell(table, "Tool calls", "Programs tried")).toBe("—");
   // Fewest calls is worked out from the task: 3 against 2.
   expect(cell(table, "Tool calls", "Fewest model calls")).toBe("3");
@@ -87,8 +88,14 @@ it("says when a repeat failed its check, and opens a row's run by keyboard", asy
   show.focus();
   await userEvent.keyboard("{Enter}");
   expect(onShow).toHaveBeenCalledWith(compare.rows.find(r => r.task_id === "one-dataset" && r.method === "code_mode")!.run_ids[0]);
+  // loss-drop by code mode: code_error failed; code_not_called's first program defined main() and never called it.
+  const drop = screen.getByRole("table", { name: /^One run, two numbers · qwen3:0\.6b/ });
+  expect(cell(drop, "Code mode", "Passed")).toBe("1 of 2; not every repeat passed");
+  expect(cell(drop, "Code mode", "How programs ended")).toBe(
+    "0 refused, 1 with functions never called, 0 at a limit, 1 failed, 0 crashed, 0 with no program");
   fireEvent.click(screen.getByText("How each figure is got"));
   expect(screen.getByText("From the task's design, not from any run.")).toBeVisible();
+  expect(screen.getByText(/^Programs whose functions were never called/)).toBeVisible();
 });
 
 it("has loading, empty and error states with a retry", async () => {
