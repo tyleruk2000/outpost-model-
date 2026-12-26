@@ -52,6 +52,24 @@ what it found, unless a row says otherwise. Merge commits are on `main`.
 | Designs for lab-4gh.8, .9, .10 | 2b3745fb | `2026-12-26-gateway-lesson-design.md`, `2026-12-26-edge-inference-lesson-design.md`, `2026-12-26-train-here-run-there-design.md` in `docs/superpowers/specs/`, read by one reviewer against the code and corrected. | The reviewer's disagreements are for the builders: the edge lesson's phase order and its 60 s work limit; the train lesson's delete after a restart and its client with no overall limit. |
 | Ollama time limits (lab-zsv, checked) | 2b3745fb | `server/tests/test_ollama_silent_daemon.py`: against a daemon that takes the request and stays silent, every caller ends at its read wait (120 or 180 s), inside its overall limit, and reports "Ollama is not answering". | Headers sent a byte at a time outlast both limits (4.27 s against 3 s): a strict expected failure (lab-dte, approved). |
 
+### Gates on the evening's merges
+
+Run on the Mac with no agents working, on df947709: every source lock unchanged
+(`gpt2_product` at 95ea89d3); web 3,678 passed, typecheck and build clean; end to end
+224 passed and 10 skipped; the saved-file limit spec 1 passed; examples 629 passed and
+9 skipped. The server suite there failed one test of 9,646:
+`test_two_processes_for_one_actor_never_run_together`, which also failed 1 time in 5
+alone. It was a fault in the lab, from the sleeping-agent lesson of the morning: the
+first wake of an agent makes its `.lock`, and on macOS two processes creating one new
+name at once through a folder descriptor can have one told "no such file" (1,042 of
+6,000 opens in the reviewer's own script; none by plain path; never twice in a row).
+The loser wrote nothing but reported `actor_lock_unsupported` instead of `locked`.
+Fixed in `server/modellab/downloads/safefs.py`: a creating, non-exclusive open is tried
+up to three times on that error (c46b7a26, reviewed 0c18f926, which also fixed a
+second, test-only race; merged 2c8f34e3). The whole server suite then passed on
+2c8f34e3: 9,649 passed, 46 skipped, 1 expected failure. The web, end-to-end and
+examples gates were not run again after that merge; it changes two server files.
+
 ### The owner's second set of answers, the same evening
 
 The owner asked for all remaining work to be done in a fresh session. Work these, each
