@@ -312,6 +312,10 @@ example expression, offered to this lesson's model only, becomes `(3 + 4) * 2` i
 of the garden's own numbers `(48 + 36) * 0.5`, which the model copied. The tool-calls
 lesson's calculator description is unchanged.
 
+**Measured after the change (26 December 2026, five runs a model):** `qwen3:1.7b` passed
+1 of 5 and `qwen3:0.6b` 0 of 5; what the runs show is in the guide
+(`docs/concepts/agents-that-sleep.md`) and `actorEvidence.json`.
+
 ## What is measured and how it is labelled
 
 | Shown | How | Label |

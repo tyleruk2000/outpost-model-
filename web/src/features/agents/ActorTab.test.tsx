@@ -65,8 +65,8 @@ it("shows the real runs recorded on the Mac in their own section, before and aft
   const { unmount } = draw();
   expect(await screen.findByRole("heading", { name: "Recorded on the owner’s Mac" })).toBeVisible();
   const recorded = screen.getByRole("region", { name: "Recorded on the owner’s Mac" });
-  expect(within(recorded).getByText(/qwen3:1\.7b: the worked example’s code check did not pass/)).toBeVisible();
-  expect(recorded.querySelector(".ag-actor-gbs")?.textContent).toMatch(/18\.138 s awake × 128 MB \/ 1 GB = 2\.322 GB-s/);
+  expect(within(recorded).getByText(/qwen3:1\.7b: the worked example’s code check passed in 1 of 5 runs/)).toBeVisible();
+  expect(recorded.querySelector(".ag-actor-gbs")?.textContent).toMatch(/19\.972 s awake × 128 MB \/ 1 GB = 2\.556 GB-s/);
   expect(within(recorded).getByText(/not agents in this lab/)).toBeVisible();
   unmount();
   routes("crashed");
@@ -74,7 +74,7 @@ it("shows the real runs recorded on the Mac in their own section, before and aft
   expect(await screen.findByRole("heading", { name: "4. The state folder of greenhouse-keeper" })).toBeVisible();
   // Still there once the person has an agent of their own, kept apart from it and named from the list of their agents.
   const kept = screen.getByRole("region", { name: "Recorded on the owner’s Mac" });
-  expect(within(kept).getByText(/qwen3:1\.7b: the worked example’s code check did not pass/)).toBeVisible();
+  expect(within(kept).getByText(/qwen3:1\.7b: the worked example’s code check passed in 1 of 5 runs/)).toBeVisible();
   expect(within(kept).getByText(/not agents in this lab, even where a name is the same/)).toBeVisible();
   const make = screen.getByRole("region", { name: "3. Make an agent that sleeps" });
   expect(within(make).getByRole("link", { name: "Recorded on the owner’s Mac" })).toHaveAttribute("href", "#ag-actor-recorded");
@@ -191,7 +191,7 @@ it("while awake shows the process and Stop, announces only the wake's end, and k
     [`DELETE ${actors}/seed-keeper/process`]: () => { stops.push(1); return { body: { actor: view("awake") } }; },
   });
   draw("/agents/actor?actor=seed-keeper");
-  expect(await screen.findByText(/Awake: wake 1, process 46643\./)).toBeVisible();
+  expect(await screen.findByText(/Awake: wake 1, process 76637\./)).toBeVisible();
   const stop = screen.getByRole("button", { name: "Stop the process now" });
   expect(screen.getByRole("button", { name: "Send and wake" })).toBeDisabled();
   fireEvent.click(stop);
