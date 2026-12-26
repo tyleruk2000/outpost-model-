@@ -24,7 +24,10 @@ export interface ContextView {
   reported: { prompt_eval_count: number | null; eval_count: number | null; prompt_tokens: number | null };
   check: { state: "not_counted" | "no_report" | "match" | "differ" | "tools_derived"; difference?: number | null };
   window: { requested_num_ctx: number | null; requested_num_predict: number | null; trained_context_length: number | null };
-  request_bytes: number; request_sha256: string; exchange_state: string; stop_reason: string | null;
+  request_bytes: number; request_sha256: string;
+  /** Lone surrogate escapes in the request, each shown as U+FFFD. Absent where the view is built elsewhere (the agents lab). */
+  replaced_characters?: number;
+  exchange_state: string; stop_reason: string | null;
   truncate: unknown; shift: unknown; source_revision: string | null; recorded_digest: string | null;
 }
 

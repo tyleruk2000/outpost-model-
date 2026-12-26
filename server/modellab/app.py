@@ -1,5 +1,6 @@
 """The FastAPI application: shared state, error handling and every router."""
 
+import logging
 import os
 import platform
 import shutil
@@ -439,6 +440,12 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
     app.build_middleware_stack = lambda: SecurityHeadersMiddleware(build_stack())
     # Background work does not survive a restart; say so instead of showing it as running.
     fail_interrupted_training(data_dir)
+    # So is an Outpost chat comparison: one saved as running is saved as interrupted, its
+    # replies kept. A folder that cannot be read leaves them to read as interrupted.
+    try:
+        app.state.outpost_chat.settle_left_running()
+    except (LabError, OSError, ValueError):
+        logging.getLogger(__name__).warning("Could not settle Outpost chat comparisons left running", exc_info=True)
     # Uploads are kept only until a dataset is made from them (it keeps its own copy).
     sources.clear_stale_uploads(data_dir)
     # Encoded splits are announced on this app's bus; one cut short left a temporary file.
