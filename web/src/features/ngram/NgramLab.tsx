@@ -7,7 +7,7 @@ import { ContextHelp } from "../../components/ContextHelp";
 import { Explained } from "../../components/ControlHelp";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { typeLabel } from "../tokenisers/queries";
+import { typeLabel } from "../../api/tokeniserQueries";
 import { FitModel } from "./FitModel";
 import { Fingerprints, HeldBackScores } from "./HeldBackScores";
 import { InspectCounts } from "./InspectCounts";

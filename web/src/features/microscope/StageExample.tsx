@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { visibleText } from "../../components/TokenStrip";
 import { formatCount } from "../../components/format";
-import { typeLabel } from "../tokenisers/queries";
+import { typeLabel } from "../../api/tokeniserQueries";
 import { lessons } from "./lessons";
 import type { ModelManifest } from "./modelState";
 import { microscopeSearch, type StageId } from "./paths";

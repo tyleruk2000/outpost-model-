@@ -9,7 +9,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
 import { datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
 import { locationsQuery } from "../storage/locations";
-import { tokenisersQuery, typeLabel } from "../tokenisers/queries";
+import { tokenisersQuery, typeLabel } from "../../api/tokeniserQueries";
 import { JobProgress, useJob } from "./JobProgress";
 import type { Limits } from "./api";
 import { formatCount } from "../../components/format";

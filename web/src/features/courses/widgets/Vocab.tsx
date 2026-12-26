@@ -10,7 +10,7 @@ import { Link } from "react-router";
 import type { TokeniserInfo } from "../../../api/types";
 import { Explained } from "../../../components/ControlHelp";
 import { ErrorState, Loading } from "../../../components/StateViews";
-import { mergesQuery, vocabQuery } from "../../tokenisers/queries";
+import { mergesQuery, vocabQuery } from "../../../api/tokeniserQueries";
 import { TOKENISER_TYPES } from "../labData";
 import { shownToken } from "./Odds";
 

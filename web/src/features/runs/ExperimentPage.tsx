@@ -24,7 +24,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { capitalised, describeCheck, measureName, spread } from "../train/Experiments";
 import { catalogueQuery } from "../train/queries";
-import { typeLabel } from "../tokenisers/queries";
+import { typeLabel } from "../../api/tokeniserQueries";
 import { ordinal } from "../train/queue";
 import { brokenMeasureOf, checkHolds, isRiseMeasure, measureOf } from "./compare";
 import { ComparePhases } from "./WhereTimeGoes";

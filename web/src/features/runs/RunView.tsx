@@ -23,7 +23,7 @@ import { formatDate, formatLearningRate } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { archiveOffline } from "../../components/ArchiveNotice";
-import { tokeniserQuery } from "../tokenisers/queries";
+import { tokeniserQuery } from "../../api/tokeniserQueries";
 import { kindsQuery } from "../train/queries";
 import { LineChart } from "../../components/LineChart";
 import { microscopeSearch, readMicroscopeRoute, readSavedModelFormat } from "../microscope/paths";

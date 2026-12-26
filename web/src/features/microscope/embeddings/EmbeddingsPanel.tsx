@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { ErrorState, Loading } from "../../../components/StateViews";
 import { formatCount } from "../../../components/format";
 import { guideHref } from "../../../content/guideSlugs";
-import { typeLabel } from "../../tokenisers/queries";
+import { typeLabel } from "../../../api/tokeniserQueries";
 import { useMicroscopeSelection, type MicroscopeSelection, type MicroscopeSelectionPair } from "../selection";
 import { usePlaybackReadiness } from "../timeline/readiness";
 import type { PlaybackFrame } from "../timeline/useSavedPlayback";

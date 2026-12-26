@@ -11,7 +11,7 @@ import type { TokeniserInfo } from "../../../api/types";
 import { Explained } from "../../../components/ControlHelp";
 import { ErrorState, Loading } from "../../../components/StateViews";
 import { TokenStrip } from "../../../components/TokenStrip";
-import { encodeQuery } from "../../tokenisers/queries";
+import { encodeQuery } from "../../../api/tokeniserQueries";
 import { TOKENISER_TYPES } from "../labData";
 
 /** The longest text this box sends: far under the server's limit for tokeniser text. */

@@ -14,7 +14,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
 import { guideHref } from "../../content/guideSlugs";
 import { runQuery } from "../runs/queries";
-import { tokenisersQuery } from "../tokenisers/queries";
+import { tokenisersQuery } from "../../api/tokeniserQueries";
 import "./trainingLesson.css";
 
 const stages: FlowStep[] = [

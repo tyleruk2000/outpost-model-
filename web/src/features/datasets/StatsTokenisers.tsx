@@ -14,7 +14,7 @@ import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { TokenStrip } from "../../components/TokenStrip";
 import { shortId } from "../../components/recordNames";
-import { encodeQuery, tokenisersQuery, vocabQuery } from "../tokenisers/queries";
+import { encodeQuery, tokenisersQuery, vocabQuery } from "../../api/tokeniserQueries";
 
 /** How many of the commonest words are cut into pieces: enough to compare, few enough to read. */
 const WORDS_SHOWN = 10;

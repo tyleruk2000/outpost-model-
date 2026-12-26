@@ -9,7 +9,7 @@ import { Page } from "../../../components/Page";
 import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { guideHref } from "../../../content/guideSlugs";
 import { tokeniserName, useRecordNames, shortId } from "../../../components/recordNames";
-import { tokenisersQuery } from "../queries";
+import { tokenisersQuery } from "../../../api/tokeniserQueries";
 import { CompareResults } from "./CompareResults";
 import { compareTokenisers, MAX_CODE_POINTS, MAX_UTF8_BYTES, type Comparison } from "./compareApi";
 import "./compare.css";

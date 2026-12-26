@@ -19,7 +19,7 @@ import type { DatasetInfo, Device, KindInfo, RunInfo, SettingField, TokeniserInf
 import { formatCount } from "../../components/format";
 import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
 import { ErrorState } from "../../components/StateViews";
-import { typeLabel } from "../tokenisers/queries";
+import { typeLabel } from "../../api/tokeniserQueries";
 import { useDebounced } from "../tokenisers/useDebounced";
 import { BreakIt } from "./BreakIt";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";

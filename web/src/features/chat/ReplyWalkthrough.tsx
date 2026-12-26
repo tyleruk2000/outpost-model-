@@ -16,7 +16,7 @@ import { CHAT_HANDOFF_MS, type ChatDestination } from "./chatHandoff";
 import { OriginalReplyText } from "./OriginalReplyText";
 import "./ReplyWalkthrough.css";
 import { countNumber } from "../../components/partNumbers";
-import { tokeniserQuery, vocabQuery } from "../tokenisers/queries";
+import { tokeniserQuery, vocabQuery } from "../../api/tokeniserQueries";
 import { pieceName } from "../learning/TrainingExample";
 
 /**

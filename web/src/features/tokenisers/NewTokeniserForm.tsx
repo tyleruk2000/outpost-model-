@@ -12,7 +12,7 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { TokenStrip } from "../../components/TokenStrip";
 import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
 import { datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
-import { BPE_VOCAB, WORD_VOCAB, createTokeniser, tokenisersQuery, typeLabel } from "./queries";
+import { BPE_VOCAB, WORD_VOCAB, createTokeniser, tokenisersQuery, typeLabel } from "../../api/tokeniserQueries";
 import { exampleNewText, exampleTokens } from "./methodExample";
 import { OtherTokenisers } from "./OtherTokenisers";
 

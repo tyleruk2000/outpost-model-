@@ -11,7 +11,7 @@ import { TargetReadout } from "../microscope/targets/TargetReadout";
 import { CaptureStageData } from "../microscope/debugger/CapturedReplay";
 import { piecesForStrip } from "../microscope/prompt/promptPieces";
 import type { TargetRow } from "../microscope/targets/targetsApi";
-import { typeLabel } from "../tokenisers/queries";
+import { typeLabel } from "../../api/tokeniserQueries";
 import { ArithmeticReadout } from "./ArithmeticReadout";
 import { candidateNamer, unnamedReason, useLessonVocabulary } from "./candidates";
 import { ArchitectureEvidence } from "./ArchitectureEvidence";

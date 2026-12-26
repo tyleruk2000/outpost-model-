@@ -20,7 +20,7 @@ import type { EncodeResult, InspectResult, Neighbour, OneStepResult, RunInfo, Ru
 import type { Lesson } from "../../content/courses/types";
 import type { CourseProgress } from "./api";
 import { newest } from "../../components/newest";
-import { tokenisersQuery } from "../tokenisers/queries";
+import { tokenisersQuery } from "../../api/tokeniserQueries";
 
 export interface CourseLab {
   run: RunInfo | undefined;

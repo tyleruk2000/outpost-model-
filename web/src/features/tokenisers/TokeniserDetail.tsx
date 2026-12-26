@@ -20,7 +20,7 @@ import { EncodeBox } from "./EncodeBox";
 import { FittingInputCheck } from "./FittingInputCheck";
 import { MergeReplay } from "./MergeReplay";
 import { OtherTokenisers } from "./OtherTokenisers";
-import { originMergesQuery, originVocabQuery, tokeniserQuery, typeLabel } from "./queries";
+import { originMergesQuery, originVocabQuery, tokeniserQuery, typeLabel } from "../../api/tokeniserQueries";
 import { FALLBACK_TEXT, sampleSentence } from "./sampleText";
 import { StatusWord, TrainingProgress } from "./TokeniserStatus";
 import { useDebounced } from "./useDebounced";

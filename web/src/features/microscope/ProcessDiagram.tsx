@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import type { RunInfo, TrainedOn } from "../../api/types";
 import { TableScroll } from "../../components/TableScroll";
 import { formatCount } from "../../components/format";
-import { typeLabel } from "../tokenisers/queries";
+import { typeLabel } from "../../api/tokeniserQueries";
 import type { ModelManifest } from "./modelState";
 import { lessons } from "./lessons";
 import { stageIds, type StageId } from "./paths";

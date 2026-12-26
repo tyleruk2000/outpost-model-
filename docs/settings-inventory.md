@@ -765,7 +765,7 @@ Reached: `app/routes.tsx` `tokenisers/*` → `TokenisersScreen.tsx:18` index →
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Dataset | select | `features/tokenisers/NewTokeniserForm.tsx:83` | picks the dataset whose training split is fitted: `tokenisers/store.py:301` → `_train_on_dataset` `store.py:304` (word reads first 1,000,000 chars `store.py:51`, BPE 50,000,000 `store.py:49`) | `?dataset=` or newest usable (`NewTokeniserForm.tsx:57`) | usable datasets only (`:54`); server `using_dataset` refuses a missing one | P | – | N | P | Y·g✓ | – | n1 |
 | Tokeniser type | radio ×3 | `features/tokenisers/NewTokeniserForm.tsx:118` | chooses the class: `store.py:288` (`TOKENISER_CLASSES`), then `char.py`, `word.py:82`, `bpe.py:107` | byte-pair (`NewTokeniserForm.tsx:35`) | char / word / bpe; server refuses others `store.py:289` | Y | P | N | Y | Y·g✓ | N | n2 |
-| Vocabulary size (byte-pair) | number | `features/tokenisers/NewTokeniserForm.tsx:137` | merges learned = size − 256: loop `bpe.py:132`, early stop `bpe.py:136-137` | 1,024 (`tokenisers/queries.ts:67`, `bpe.py:24`) | 257–8,192: input min/max `:141`, server `bpe.py:50` | Y | N | N | Y | Y·g✓ | N | n3 |
+| Vocabulary size (byte-pair) | number | `features/tokenisers/NewTokeniserForm.tsx:137` | merges learned = size − 256: loop `bpe.py:132`, early stop `bpe.py:136-137` | 1,024 (`api/tokeniserQueries.ts:67`, `bpe.py:24`) | 257–8,192: input min/max `:141`, server `bpe.py:50` | Y | N | N | Y | Y·g✓ | N | n3 |
 | Maximum vocabulary size (whole-word) | number | `features/tokenisers/NewTokeniserForm.tsx:137` (same input, word type) | keeps the size − 1 most frequent tokens plus unknown ID 0: `word.py:91` | 1,024 (`queries.ts:68`, `word.py:13`) | 2–8,192: input `:141`, server `word.py:19` | Y | N | N | P | Y·g✓ | – | n4 |
 
 Notes:
@@ -819,7 +819,7 @@ Notes:
 | Button | Where | What it does in the code (file:line) | Says what it will do | Says if undoable | Connects out? / stated | Notes |
 |---|---|---|---|---|---|---|
 | Verify fitting text | `features/tokenisers/FittingInputCheck.tsx:76` | POST `/api/tokenisers/{id}/fitting-input/verify` `routes.py:108` → `fitting_input.py:460`; read-only | Y | – | No / N | note `FittingInputCheck.tsx:65` |
-| Find this text in the current training split | `features/tokenisers/TokeniserOrigin.tsx:101` | POST `/api/datasets/{id}/search` (`tokenisers/queries.ts:152`); read-only | Y | – | No / N | |
+| Find this text in the current training split | `features/tokenisers/TokeniserOrigin.tsx:101` | POST `/api/datasets/{id}/search` (`api/tokeniserQueries.ts:152`); read-only | Y | – | No / N | |
 | Start search again | `features/tokenisers/TokeniserOrigin.tsx:109` | same search from the first part | P | – | No / N | after `search_page_changed` |
 | Reload saved tokens | `features/tokenisers/TokeniserOrigin.tsx:251` | refetches the saved tokens after the tokeniser changed | P | – | No / N | alert above says why |
 

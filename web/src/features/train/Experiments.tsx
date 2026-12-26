@@ -18,7 +18,7 @@ import { formatCount } from "../../components/format";
 import { ReadyDatasetOption, UnavailableDatasets } from "../datasets/DatasetPickerOptions";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { locationsQuery } from "../storage/locations";
-import { typeLabel } from "../tokenisers/queries";
+import { typeLabel } from "../../api/tokeniserQueries";
 import { switchIsOn } from "./form";
 import { catalogueQuery, experimentPath, startExperiment } from "./queries";
 import { queuePlace, shortId } from "./queue";

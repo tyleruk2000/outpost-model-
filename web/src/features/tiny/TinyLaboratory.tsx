@@ -10,7 +10,7 @@ import { visibleText } from "../../components/TokenStrip";
 import { useAccessRequired } from "../../api/accessSession";
 import { datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
 import { guideForScreen, guideHref } from "../../content/guideSlugs";
-import { tokenisersQuery, typeLabel } from "../tokenisers/queries";
+import { tokenisersQuery, typeLabel } from "../../api/tokeniserQueries";
 import { TinyEvidence } from "./TinyEvidence";
 import { percentage } from "./TinyTeaching";
 import { active, base, count, type Depth, type Detail, type Run, type Trace, type Receipt } from "./types";

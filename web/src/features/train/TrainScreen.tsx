@@ -15,7 +15,7 @@ import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { UnavailableDatasets } from "../datasets/DatasetPickerOptions";
 import { datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
-import { tokenisersQuery } from "../tokenisers/queries";
+import { tokenisersQuery } from "../../api/tokeniserQueries";
 import { Experiments } from "./Experiments";
 import { MiniLMTrainForm } from "./MiniLMTrainForm";
 import { EmbeddingTrainForm } from "./EmbeddingTrainForm";

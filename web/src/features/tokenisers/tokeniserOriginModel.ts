@@ -1,7 +1,7 @@
 import type { DatasetInfo, Merge, Token } from "../../api/types";
 import { decodeCompleteUtf8 } from "../learn/tokeniserLessonOrigin";
 import { BYTE_COUNT } from "./bpe";
-import type { RevisionEncoded } from "./queries";
+import type { RevisionEncoded } from "../../api/tokeniserQueries";
 
 export type SourceSplit = "train" | "val";
 

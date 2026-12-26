@@ -10,7 +10,7 @@ import {
   byteHex, bytesOf, documentLabel, literalPiece, pieceCaption, pieceIsPartial, pieceLength,
   type EncodedOriginPick, type InputSpan, type OriginPick, type RuleIndex,
 } from "./tokeniserOriginModel";
-import { originOccurrenceQuery } from "./queries";
+import { originOccurrenceQuery } from "../../api/tokeniserQueries";
 
 const BYTE_PREVIEW = 64;
 const utf8 = new TextEncoder();

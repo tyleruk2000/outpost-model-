@@ -5,7 +5,7 @@ import { ApiError } from "../../api/client";
 import type { TokeniserInfo } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { ErrorState, Loading } from "../../components/StateViews";
-import { checkFittingInput, type FittingCheck } from "./queries";
+import { checkFittingInput, type FittingCheck } from "../../api/tokeniserQueries";
 
 const unavailable: Record<string, string> = {
   tokeniser_unavailable: "The saved tokeniser could not be read within the check’s limits.",
