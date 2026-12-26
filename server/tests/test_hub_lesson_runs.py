@@ -505,10 +505,31 @@ def test_a_held_slot_after_a_confirmed_exit_can_be_cleared_after_a_restart(tmp_p
         hub = make_runs(data, FakeWorker(), tmp=tmp_path)
         summary = hub.start(runs.parse_request(header(["a cat"])), png(), "image/png")
         wait_until(lambda: not hub._current.thread.is_alive())
-    assert hub.summary()["state"] == "teardown_unconfirmed"
-    assert hub.summary()["error"]["code"] == "hub_run_teardown_unconfirmed"
+    # Before the restart (lab-4dn): the slot is still held, so the run is not cleared and
+    # nothing new starts, but its words say the model process ended and nothing is running.
+    before = hub.summary()
+    assert before["state"] == "teardown_unconfirmed" and before["stage"] is None
+    assert before["error"] == runs.slot_still_held() == {
+        "code": "hub_run_slot_still_held",
+        "message": "The model process ended, but the lab could not confirm that the model slot was free, "
+                   "so it is holding the slot. Nothing is running.",
+        "hint": "Restart the lab to free the slot."}
     job = jobs.job_dir(data, summary["id"])
     assert jobs.confirmed(job)  # the child's exit was confirmed; only the slot was held
+    assert json.loads((job / jobs.STATE).read_text())["error"]["code"] == "hub_run_slot_still_held"
+    assert hub.busy()
+    with pytest.raises(LabError) as not_cleared:
+        hub.clear(summary["id"])
+    assert (not_cleared.value.code, not_cleared.value.message, not_cleared.value.hint) == (
+        "hub_run_not_clearable", "This run cannot be cleared while the lab holds its model slot.",
+        "Restart the lab to free the slot.")
+    with pytest.raises(LabError) as not_started:
+        hub.start(runs.parse_request(header(["a dog"])), png(), "image/png")
+    assert (not_started.value.code, not_started.value.message, not_started.value.hint) == (
+        "hub_run_slot_still_held", "The model process of the last run ended, but the lab could not confirm "
+        "that the model slot was free, so it is holding the slot. Nothing is running.",
+        "Restart the lab to free the slot.")
+    assert job.is_dir() and hub.summary() == before
     for fd in hub._kept_flocks:  # the lab restarts: its process, and so its flock, ends
         os.close(fd)
 

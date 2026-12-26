@@ -141,6 +141,7 @@ const REFUSAL_TITLES: Record<string, string> = {
   hub_environment_relative: "MODELLAB_HUB_MODELS_PYTHON is not a full path",
   unsupported_platform: "Not available on this computer",
   hub_run_teardown_unconfirmed: "The model slot is still held",
+  hub_run_slot_still_held: "The model slot is still held",
   hub_model_not_downloaded: "CLIPSeg is not downloaded yet",
   hub_model_downloading: "CLIPSeg is still downloading",
   hub_model_files_changed: "CLIPSeg’s files changed after they were checked",
@@ -189,6 +190,14 @@ function Ending({ run }: { run: RunResult }) {
     return <div className="hub-outcome">
       <h4>Stopped</h4>
       <p>{run.error ? `${run.error.message} ` : "The model process was ended. "}No result is kept from a stopped run.</p>
+    </div>;
+  }
+  if (run.state === "teardown_unconfirmed" && run.error?.code === "hub_run_slot_still_held") {
+    // The model process's exit was confirmed; only the slot could not be given back (lab-4dn).
+    return <div className="hub-outcome">
+      <h4>The model slot is held until the lab restarts</h4>
+      <ErrorState error={asError(run.error)} />
+      <p>Until then, no other model work starts.</p>
     </div>;
   }
   if (run.state === "teardown_unconfirmed") {
