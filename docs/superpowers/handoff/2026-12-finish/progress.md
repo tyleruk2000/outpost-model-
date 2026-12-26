@@ -9,6 +9,29 @@ per ticket or item, corrected in place where a fact was wrong. Evidence is the c
 and, where one exists, a short report next to the work. Earlier hand-over folders are
 history; nothing new is added to them.
 
+## The owner's answers of 26 December 2026 (evening)
+
+The owner answered the questions at the end of the run of 26 December. This section
+records the answers; rows are added below as each is carried out.
+
+- **lab-26g:** heading "The model slot was held until the lab restarted", with the
+  proposed message and hint.
+- **Sleeping-agent worked example:** change the message and the calculator tool's
+  example; commit only a wording that passes on real runs, with its pass rate.
+- **Recorded sleeping-agent runs:** keep them visible after the person makes an agent.
+- **Code mode interpreter:** add `def` only; measure the child's memory again.
+- **List tools' descriptions:** reword "(at most 50)" and run both methods again.
+- **A program found only in thinking text:** keep running it; no change.
+- **lab-539:** move the 2 December pins and record the comparison again.
+- **GPT-2 product supervisor's exit grace:** raise from 2 to 5 seconds (a
+  source-locked edit, approved; needs a fresh acceptance).
+- **Time limits:** keep 15, 3 and 4 minutes; a debugger child that never starts gets
+  its own message.
+- **lab-o2c:** build the new fleet protocol version. **lab-wxd:** add the temporary
+  worker-count matrix on GitHub, record the timings, remove it.
+- **Table restyle:** keep.
+- **Next:** draft designs for lab-4gh.8, lab-4gh.9 and lab-4gh.10; start lab-ne4.
+
 ## The run of 26 December 2026
 
 **What the owner asked.** Work every open ticket that needs no owner decision, hardware
