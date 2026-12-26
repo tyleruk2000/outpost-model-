@@ -349,6 +349,58 @@ def test_a_warm_up_reply_that_is_not_an_object_is_a_clean_error(chat):
     assert record["models"][0]["warm_up_result"]["error"]["code"] == "ollama_reply"
 
 
+def test_a_lone_surrogate_escape_in_a_streamed_reply_is_kept_in_the_bytes_and_read_as_a_replacement_character(chat):
+    # lab-bl5: "\ud800" (half of a UTF-16 pair) is valid JSON but no character UTF-8 can
+    # hold. Saving the record used to raise, and the comparison never finished. The
+    # response bytes keep the escape; the lab's reading of the reply reads it as U+FFFD.
+    lab, fake = chat
+    escaped = '{"message":{"role":"assistant","content":"Opens at 16:30 XX","tool_calls":[{"function":{"name":"XX"}}]},"done":false}\n' \
+              '{"message":{"role":"assistant","content":""},"done":true,"done_reason":"stop"}\n'
+    fake.script = lambda body: escaped.replace("XX", "\\ud800").encode()
+    set_id = make_set(lab)
+    record = wait(lab, lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]}).json()["id"])
+    assert record["state"] == "complete" and record["error"] is None
+    [result] = record["results"]
+    assert result["state"] == "complete"
+    assert result["reply"]["content"] == "Opens at 16:30 �"
+    assert result["reply"]["tool_calls"] == [{"function": {"name": "�"}}]
+    received = lab.client.get(f"/api/outpost-chat/runs/{record['id']}/evidence/1/response").content
+    assert received == escaped.replace("XX", "\\ud800").encode()
+
+
+def test_a_comparison_whose_record_cannot_be_saved_ends_failed_with_a_stated_error(chat, monkeypatch):
+    # lab-bl5: a write that fails while the comparison runs used to fail again when the
+    # failure was saved, so the thread ended without marking the comparison finished and the
+    # screen waited for ever. Now the last record that was saved is marked failed instead.
+    lab, _ = chat
+    from modellab.outpost_chat import replay, store
+    real = store.save_run
+    monkeypatch.setattr(replay.store, "save_run", lambda data_dir, record: (
+        (_ for _ in ()).throw(OSError("disk full")) if record["results"] else real(data_dir, record)))
+    set_id = make_set(lab)
+    record = wait(lab, lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]}).json()["id"])
+    assert record["state"] == "failed" and record["error"]["code"] == "outpost_chat_unsaved"
+    assert record["error"]["message"] == "The lab could not save this comparison, so it stopped. Replies saved before that are kept."
+    assert record["results"] == [] and record["progress"]["state"] == "failed"
+
+
+def test_a_comparison_that_cannot_be_saved_at_all_still_says_it_failed(chat, monkeypatch):
+    lab, _ = chat
+    from modellab.outpost_chat import replay, store
+    real, calls = store.save_run, []
+
+    def save_once(data_dir, record):
+        calls.append(record["state"])
+        if len(calls) > 1:
+            raise OSError("disk gone")
+        real(data_dir, record)
+    monkeypatch.setattr(replay.store, "save_run", save_once)
+    set_id = make_set(lab)
+    record = wait(lab, lab.client.post(f"/api/outpost-chat/sets/{set_id}/runs", json={"models": ["qwen3:0.6b"]}).json()["id"])
+    assert record["state"] == "failed" and record["error"]["code"] == "outpost_chat_unsaved"
+    assert record["progress"]["state"] == "failed"
+
+
 # Deleting case sets and comparisons is tested in test_deletion_outpost_chat.py.
 
 def test_a_lone_surrogate_escape_is_written_back_as_the_same_escape():
