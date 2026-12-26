@@ -94,6 +94,40 @@ describe.each(charts)("$name width", ({ fallback, svg, draw }) => {
   });
 });
 
+// A chart that starts empty draws its frame only when data comes; the frame must still be observed.
+const startsEmpty = [
+  {
+    name: "LineChart",
+    svg: "svg.chart__svg",
+    draw: (filled: boolean) => <LineChart series={filled ? series : [{ name: "Training loss", points: [] }]} xLabel="Step" yLabel="Loss" />,
+  },
+  {
+    name: "VocabScatter",
+    svg: "svg.vocab-map__svg",
+    draw: (filled: boolean) => <VocabScatter points={filled ? points : []} tokens={tokens} position={0} />,
+  },
+];
+
+describe.each(startsEmpty)("$name that starts empty", ({ svg, draw }) => {
+  it("follows its container once its data comes", () => {
+    const fake = installResizeObserver();
+    const { container, rerender } = render(draw(false));
+    expect(container.querySelector(svg)).toBeNull();
+    rerender(draw(true));
+    const element = container.querySelector(svg)!;
+    expect(fake.observers.filter((observer) => !observer.disconnected).map((observer) => observer.observed)).toEqual([[element.parentElement]]);
+    fake.resize(361.2);
+    expect(element).toHaveAttribute("width", "361");
+  });
+
+  it("stops observing when its data goes", () => {
+    const fake = installResizeObserver();
+    const { rerender } = render(draw(true));
+    rerender(draw(false));
+    expect(fake.observers.every((observer) => observer.disconnected)).toBe(true);
+  });
+});
+
 describe("VocabScatter", () => {
   it("names the map and its keys, and pans, zooms and returns by keyboard", () => {
     vi.stubGlobal("ResizeObserver", undefined);

@@ -19,7 +19,8 @@
 import { select } from "d3-selection";
 import { linkHorizontal } from "d3-shape";
 import { type ZoomBehavior, type ZoomTransform, zoom, zoomIdentity } from "d3-zoom";
-import { type CSSProperties, type KeyboardEvent, memo, useCallback, type RefObject, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useWidth } from "../../components/useWidth";
 import { type FlowLayout, type FlowLink, type FlowNode } from "./flow";
 
 const curve = linkHorizontal<unknown, [number, number]>()
@@ -39,24 +40,6 @@ const MIN_VIEW_HEIGHT = 260;
 
 function prefersReducedMotion(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-/** The width of `element`, kept up to date as it changes. */
-function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
-  const ref = useRef<T>(null);
-  const [width, setWidth] = useState(800);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    if (element.clientWidth > 0) setWidth(element.clientWidth);
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      if (element.clientWidth > 0) setWidth(element.clientWidth);
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, width];
 }
 
 const Links = memo(function Links({ links }: { links: FlowLink[] }) {
@@ -165,7 +148,7 @@ export interface FlowViewProps {
 }
 
 export function FlowView({ layout, currentStep, head, onChoose }: FlowViewProps) {
-  const [frameRef, viewWidth] = useWidth<HTMLDivElement>();
+  const [frameRef, viewWidth] = useWidth(800);
   const svgRef = useRef<SVGSVGElement>(null);
   const groupRef = useRef<SVGGElement>(null);
   const zoomRef = useRef<ZoomBehavior<SVGSVGElement, unknown> | null>(null);
