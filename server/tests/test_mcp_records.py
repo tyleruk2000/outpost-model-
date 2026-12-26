@@ -296,3 +296,17 @@ def test_a_dataset_manifest_whose_privacy_mark_is_not_a_boolean_is_private(tmp_p
         path.write_text(json.dumps({**stored, "private": mark}), encoding="utf-8")
         listed = next(d for d in LabRecords(data_dir).datasets() if d["id"] == dataset_ids[1])
         assert listed["private"] is True and listed["name"] is None
+
+
+def test_the_labs_answers_conform_to_the_output_schemas(tmp_path):
+    from modellab.mcp_server import tools
+    from tests.test_mcp_protocol import _conforms
+
+    data_dir, run_ids, dataset_ids = _marked_lab(tmp_path)
+    r = LabRecords(data_dir)
+    calls = [("list_runs", {}), ("list_datasets", {}), *[("get_run", {"run_id": i}) for i in run_ids],
+             *[("get_dataset", {"dataset_id": i}) for i in dataset_ids]]
+    for name, arguments in calls:
+        result = protocol.call_tool(name, arguments, r)
+        schema = next(tool["outputSchema"] for tool in tools.DEFINITIONS if tool["name"] == name)
+        assert result["isError"] is False and _conforms(result["structuredContent"], schema) == [], name
