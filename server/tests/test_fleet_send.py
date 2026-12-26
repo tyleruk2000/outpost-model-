@@ -1200,6 +1200,28 @@ def test_a_mark_kept_in_memory_is_dropped_when_the_machine_is_removed_and_added_
     assert fake.requests
 
 
+def test_a_change_the_store_could_not_keep_stops_a_confirmed_send_before_its_next_step(pair, monkeypatch):
+    # A send already announced: the change, found elsewhere while the store could not be
+    # written, ends it at the next advance without another exchange.
+    from fleet_fake_peer import OTHER_MACHINE
+
+    from modellab.fleet import machines
+
+    run_id = make_run(pair.control)
+    shown = preview(pair, run_id).json()
+    assert confirm(pair, shown).status_code == 200
+    assert advance(pair, shown["request_id"])["step"] == "upload"
+    monkeypatch.setattr(machines, "_write_record", lambda folder, record: (_ for _ in ()).throw(OSError("full")))
+    with pytest.raises(Exception) as unwritten:
+        machines.remember(pair.control.data_dir, pair.machine, now=int(time.time()),
+                          state="fleet_identity_changed", answered=OTHER_MACHINE)
+    assert unwritten.value.code == "unsafe_fleet_store"
+    asked = len(pair.exchanges())
+    ended = advance(pair, shown["request_id"])
+    assert ended["error"]["code"] == "fleet_identity_changed", ended
+    assert len(pair.exchanges()) == asked
+
+
 def test_an_answer_with_a_bad_signature_does_not_mark_the_machine(fake_pair):
     # Only an answer signed with the machine's key can say another identity answers: one
     # who does not hold the key cannot stop the lab following the real machine.
