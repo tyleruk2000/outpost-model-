@@ -14,7 +14,7 @@ from uuid import uuid4
 from modellab.errors import LabError
 from modellab.outpost_chat.context import describe
 
-from . import browser_runs, durable, store, tasks, workflows
+from . import browser_runs, durable, mcp_runs, store, tasks, workflows
 from .ollama_tools import AgentOllama, local_only
 from .runner import NUM_PREDICT, PATTERNS, Run, execute
 from .team import finish_team, run_team
@@ -63,6 +63,11 @@ def summary(record: dict) -> dict:
             info = record["durable"]
             out.update(durable={"mode": info["mode"], "attempts": len(info["attempts"]), "copy_of": info.get("copy_of"),
                                 "replayed": sum(len(a["replayed"]) for a in info["attempts"])})
+    if record.get("kind") == "mcp":
+        exchanges = (record.get("mcp") or {}).get("exchanges") or []
+        out.update(source=record["settings"].get("source"), method=record.get("pattern"),
+                   holds_lab_records=record["settings"].get("source") == "lab",
+                   mcp_calls=sum(1 for e in exchanges if e.get("method") == "tools/call"))
     return out
 
 
@@ -174,7 +179,7 @@ class AgentsLab:
     def start(self, *, kind: str, task_id: str, pattern: str | None, model: str | None, digest: str | None, repeats: int,
               num_ctx: int, budget: int, overflow: str, judge_model: str | None = None, votes: int = 3, rounds: int = 3,
               fault: bool = False, interrupt_at: str | None = None, keep: str = "all", warn: bool = True,
-              several: str = "first") -> dict:
+              several: str = "first", source: str = "practice") -> dict:
         """Check everything, then start the batch in the background. Contacts Ollama to confirm the model.
 
         A browser task run by the fixed script calls no model, so it needs neither Ollama nor a model."""
@@ -202,6 +207,10 @@ class AgentsLab:
                                "Set Repeats to 1.", 422)
             if interrupt_at is not None and (pattern != "durable" or interrupt_at not in durable.POINTS):
                 raise LabError("agents_settings", "Only the durable steps workflow can be interrupted at a chosen point.", status=422)
+        elif kind == "mcp":
+            task = mcp_runs.task_for(task_id, source, self.data_dir)
+            if pattern not in mcp_runs.METHODS:
+                raise LabError("agents_pattern", "Choose one of the methods this tab runs.", status=422)
         else:
             task = tasks.team_task() if kind == "team" else tasks.task(task_id)
         if kind == "pattern" and pattern not in PATTERNS:
@@ -239,6 +248,8 @@ class AgentsLab:
             settings.update(votes=votes, rounds=rounds, fault=fault)
             if pattern == "durable":
                 settings["interrupt_at"] = interrupt_at
+        if kind == "mcp":
+            settings["source"] = source
         model_info = {"name": model, "digest": digest} if model else {"name": "No model (fixed script)", "digest": None}
         args = (task, kind, pattern, model_info, judge_model or model, settings, group, repeats)
         threading.Thread(target=self._batch, args=args, name="agents-run", daemon=True).start()
@@ -266,6 +277,8 @@ class AgentsLab:
                         workflows.execute(run, task)
                     elif kind == "browser":
                         browser_runs.execute(run, task)
+                    elif kind == "mcp":
+                        mcp_runs.execute(run, task)
                     else:
                         execute(run, task)
                 except Exception as error:  # Saved with everything that happened before it.

@@ -642,12 +642,15 @@ def _agent_run_name(record: dict | None) -> str:
     if record is None:
         return "Agents lab run (its record could not be read)"
     try:
-        words = {"pattern": "pattern", "team": "team", "workflow": "workflow", "browser": "browser"}.get(record.get("kind"), "run")
+        words = {"pattern": "pattern", "team": "team", "workflow": "workflow", "browser": "browser",
+                 "mcp": "MCP"}.get(record.get("kind"), "run")
         model = record["model"]["name"]
         # A browser run by the fixed script saves "No model (fixed script)" as its model's name.
         used = "with no model (a fixed script)" if str(model).startswith("No model") else f"with {model}"
+        # An MCP run on this lab's own records keeps what its server sent of them (counts, losses, names).
+        holds = ", holding what this lab's MCP server sent of your records" if record.get("holds_lab_records") else ""
         return (f"Agents lab run: {words} {record.get('pattern') or ''} on task {record['task']['id']} {used}, "
-                f"{str(record['created_at'])[:16].replace('T', ' ')}").replace("  ", " ")
+                f"{str(record['created_at'])[:16].replace('T', ' ')}{holds}").replace("  ", " ")
     except (KeyError, TypeError):
         return "Agents lab run (its record could not be read)"
 

@@ -21,11 +21,11 @@ router = APIRouter(prefix="/api/agents")
 class StartRequest(BaseModel):
     """One batch: a pattern (or the team) on a task, with one installed model, repeated."""
     model_config = ConfigDict(extra="forbid")
-    kind: Literal["pattern", "team", "workflow", "browser"]
+    kind: Literal["pattern", "team", "workflow", "browser", "mcp"]
     task_id: str = Field(default="three-questions", min_length=1, max_length=40, pattern="^[a-z-]+$")
     pattern: Literal["fixed", "tool_loop", "react", "plan_execute",
                      "single", "chain", "routing", "sections", "votes", "evaluator", "approval", "durable",
-                     "script", "agent"] | None = None
+                     "script", "agent", "code_mode"] | None = None
     # Left out only by a browser task's fixed script, which calls no model; the service refuses it otherwise.
     model: str | None = Field(default=None, min_length=3, max_length=256)
     digest: str | None = Field(default=None, pattern=r"^(?:sha256:)?[a-f0-9]{64}$")
@@ -41,6 +41,8 @@ class StartRequest(BaseModel):
     keep: Literal["all", "last"] = "all"
     warn: bool = True
     several: Literal["first", "in_order"] = "first"
+    # An MCP run's server: the practice records, or this lab's own while its MCP server is switched on.
+    source: Literal["practice", "lab"] = "practice"
 
 
 class Resume(BaseModel):
