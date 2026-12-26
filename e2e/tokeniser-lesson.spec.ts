@@ -225,6 +225,12 @@ test("links accent and emoji from practice text to code points, bytes and Charac
   await expect(characters.getByText("U+00E9")).toBeVisible();
   await expect(characters.getByText("11000011")).toBeVisible();
   await expect(characters.getByRole("figure").locator("mark")).toHaveText(["é", "é"]);
+  // The byte table keeps fixed columns: on a phone its headings wrap inside them, not past them.
+  await page.setViewportSize({ width: 390, height: 900 });
+  const headings = characters.getByRole("table", { name: "One row per byte in this character" }).locator("thead th");
+  await expect(headings).toHaveCount(3);
+  expect(await headings.evaluateAll(cells => cells.filter(cell => cell.scrollWidth > cell.clientWidth).map(cell => cell.textContent))).toEqual([]);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await characters.getByRole("option", { name: /🙂 / }).press("Enter");
   await expect(characters.getByText("U+1F642")).toBeVisible();
   await expect(characters.getByText("11110000")).toBeVisible();
