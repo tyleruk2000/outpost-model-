@@ -11,7 +11,11 @@ from fastapi import APIRouter, Request
 from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict
 
+from modellab.errors import LabError
+
 from . import mcp_runs, store, tools
+from .code_mode import pattern as code_mode
+from .code_mode.interpreter import SUBSET, Limits
 from .mcp_client import MAX_REPLY_BYTES, call_log, switch_on
 from .mcp_tools import MAX_RESULT_CHARS
 from .service import MAX_BUDGET, MAX_REPEATS
@@ -31,6 +35,8 @@ def overview(request: Request):
     return {
         "tasks": [{**t, "rule": mcp_runs.describe(t)} for t in mcp_runs.tasks()],
         "methods": mcp_runs.METHODS, "system": mcp_runs.SYSTEM, "verdicts": tools.VERDICTS,
+        "code_mode": {"rules": code_mode.RULES, "subset": SUBSET, "extraction": code_mode.EXTRACTION,
+                      "limits": Limits().to_dict()},
         "limits": {"repeats": MAX_REPEATS, "budget": MAX_BUDGET, "max_reply_bytes": MAX_REPLY_BYTES,
                    "max_result_chars": MAX_RESULT_CHARS},
         "sources": {"practice": True, "lab": switch_on(request.app.state.data_dir)},
@@ -47,3 +53,16 @@ def list_tools(body: ListRequest, request: Request):
 def raw(run_id: str, number: int, side: Literal["request", "response"], request: Request):
     """The exact bytes of one MCP exchange of a saved run, as sent or received."""
     return Response(store.load_mcp(request.app.state.data_dir, run_id, number, side), media_type="application/json")
+
+
+@router.get("/mcp/compare")
+def compare(request: Request):
+    """The two methods compared over this lab's saved MCP runs; reads files only."""
+    data_dir = request.app.state.data_dir
+    records = []
+    for name in store.names(data_dir):
+        try:
+            records.append(store.load_record(data_dir, name))
+        except LabError:
+            continue
+    return mcp_runs.compare(records)

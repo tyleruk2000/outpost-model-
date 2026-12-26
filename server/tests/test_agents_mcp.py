@@ -117,9 +117,9 @@ def test_this_labs_records_are_refused_while_the_switch_is_off(agents, monkeypat
     assert fake.chats == []
 
 
-def test_code_mode_is_not_run_yet(agents):
+def test_an_mcp_run_refuses_a_pattern_that_is_not_one_of_its_methods(agents):
     lab, fake = agents
-    body = {"kind": "mcp", "task_id": "one-dataset", "pattern": "code_mode", "model": "qwen3:0.6b", "digest": DIGEST,
+    body = {"kind": "mcp", "task_id": "one-dataset", "pattern": "react", "model": "qwen3:0.6b", "digest": DIGEST,
             "repeats": 1, "num_ctx": 4096, "budget": 6, "overflow": "refuse"}
     assert lab.client.post("/api/agents/runs", json=body).status_code == 422 and fake.chats == []
 

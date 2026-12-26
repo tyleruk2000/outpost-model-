@@ -12,7 +12,7 @@ export type Verdict = "ran" | "unknown_tool" | "bad_arguments" | "refused" | "to
   | "server_error" | "protocol_error" | "bad_reply";
 export type EndReason = "answer" | "call_budget" | "context" | "invalid_output" | "ollama_error" | "stopped"
   | "gate" | "no_majority" | "rounds" | "rejected" | "approved" | "interrupted" | "journal_changed"
-  | "script_done" | "script_failed" | "order_approved" | "order_rejected" | "mcp_unavailable";
+  | "script_done" | "script_failed" | "order_approved" | "order_rejected" | "mcp_unavailable" | "no_program";
 /** `passed` is null when the run has no check to apply (an MCP run on records that cannot answer its task). */
 export interface Check { passed: boolean | null; reasons?: string[]; rule: string }
 export interface Rule { number?: number; text?: string[]; forbid_calls?: { tool: string; arguments: Record<string, string> }[] }

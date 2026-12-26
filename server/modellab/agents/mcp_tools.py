@@ -162,7 +162,7 @@ class McpTools:
                 # The cap bit: the reply was not read, so nothing of it reached the model.
                 outcome["capped"] = {"reply_bytes": len(exchange["response"]), "limit": MAX_REPLY_BYTES}
             return outcome
-        sent, capped = _capped(text)
+        sent, capped = cap_for_model(text)
         if result.get("isError") is True:
             # The server's own words, as it sent them: a tool execution error the model can act on.
             outcome = {"verdict": "server_error", "error": text, "content": sent, "mcp": number}
@@ -173,7 +173,7 @@ class McpTools:
         return outcome
 
 
-def _capped(text: str) -> tuple[str, dict | None]:
+def cap_for_model(text: str) -> tuple[str, dict | None]:
     """The text sent to the model: whole, or its first `MAX_RESULT_CHARS` characters and a
     note saying the rest was not sent, with what the step records of the cut."""
     if len(text) <= MAX_RESULT_CHARS:
