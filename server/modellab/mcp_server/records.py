@@ -19,6 +19,8 @@ import re
 from pathlib import Path
 from typing import Protocol
 
+from modellab.paths import PACKAGE
+
 # The newest this many are listed; an evaluation history is thinned to at most this many.
 MAX_LISTED = 50
 MAX_EVALUATIONS = 100
@@ -174,7 +176,7 @@ class PracticeRecords:
     """The authored practice records: five runs and three datasets, one of them private."""
 
     IDS = _PRACTICE_ID
-    PATH = Path(__file__).resolve().parents[1] / "agents" / "fixtures" / "practice_records.json"
+    PATH = PACKAGE / "agents" / "fixtures" / "practice_records.json"
 
     def __init__(self) -> None:
         stored = json.loads(self.PATH.read_text(encoding="utf-8"))
