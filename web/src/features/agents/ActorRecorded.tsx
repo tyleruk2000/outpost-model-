@@ -146,7 +146,8 @@ export function ActorRecorded() {
       greenhouse A first and none looked up <code>water-per-plant</code>, although the note named it: four runs went on to the calculator with a
       number of their own for the water per plant (0.15, 1.5, 1.5 and, in the run that passed, 0.5, which is the note’s value though it was never
       read), one stopped after the look-up, and two posted a line. On qwen3:0.6b every run used no tool: it wrote what look like tool calls as
-      text in its reply, so nothing ran, no timer was set, and there was nothing to deliver. The prompt was not changed to make it pass.</p>
+      text in its reply, so nothing ran, no timer was set, and there was nothing to deliver. The code check reads the agent’s files, not its steps,
+      so it passed that one run although the look-up the note asked for was never made. The prompt was not changed to make it pass.</p>
     <ExampleRuns model="qwen3:1.7b" />
     <ExampleRuns model="qwen3:0.6b" />
     {lates.length > 0 && <p className="ag-note">The 1.7b runs’ timers were delivered {formatNumber(Math.min(...lates), { digits: 0 })} to

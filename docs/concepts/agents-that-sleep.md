@@ -110,8 +110,11 @@ the calculator's example (on this tab only) is `(3 + 4) * 2`. Each change was ma
 before these runs, and not tuned to them.
 
 Each model ran the example five times, each time as a new agent. Each turn sends its turn
-number as the seed, so all five runs sent seed 1 for the message and seed 2 for the timer:
-the runs differ only where Ollama's answers to the same request differed. Every timer was
+number as the seed, so all five runs sent seed 1 for the message and seed 2 for the timer.
+Their requests differed only in the agent's name, the ids Ollama gave the tool calls, the
+timer's due time and the model's own earlier replies; two 1.7b runs whose timer requests
+matched apart from the name did the same thing. So the five runs are close to one run made
+five times, and 1 of 5 is what these runs did, not a pass rate. Every timer was
 delivered with the crash point **after the line is written, before the journal records it**,
 and a wake that crashed there was carried on.
 

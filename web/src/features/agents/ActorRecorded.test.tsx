@@ -22,6 +22,7 @@ describe("the evidence file", () => {
     expect(evidence.about.models.every(m => /^[a-f0-9]{64}$/.test(m.digest))).toBe(true);
     expect(evidence.about.busy).toMatch(/load average/);
     expect(evidence.about.seeds).toMatch(/all five runs of a model sent seed 1 for the message and seed 2 for the timer/);
+    expect(evidence.about.seeds).toMatch(/close to one run made five times, and 1 of 5 is what these runs did, not a pass rate/);
     for (const step of evidence.steps) expect(step.loadavg_1m).toBeGreaterThan(0);
   });
 
@@ -60,6 +61,8 @@ describe("Recorded on the owner’s Mac", () => {
     expect(small.textContent).toContain("<remember key=\"greenhouse-a\"");
     expect(screen.getByText(/The prompt was not changed to make it pass/)).toBeVisible();
     expect(screen.getByText(/none looked up/)).toBeVisible();
+    expect(screen.getByText(/The code check reads the agent’s files, not its steps, so it passed that one run although the look-up/)).toBeVisible();
+    expect(screen.getByText(/not a pass rate/)).toBeVisible();
   });
 
   it("shows the crash at the chosen point carried on with one board line, and the later turns in the model's own words", () => {

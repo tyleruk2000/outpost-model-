@@ -22,7 +22,7 @@
   ],
   "rule": "One tool runs per reply: the first request of a reply runs; each other one is answered 'Not run'.",
   "message": "Greenhouse A's tomatoes were just planted. Use remember to keep that. Then use set_timer for 2 minutes with a note saying what to do: look up greenhouse A and water-per-plant, work out the litres with calculate, and post them on the noticeboard.",
-  "seeds": "Each turn sends its turn number as the seed, so all five runs of a model sent seed 1 for the message and seed 2 for the timer: the runs differ only where Ollama's answers to the same request differed.",
+  "seeds": "Each turn sends its turn number as the seed, so all five runs of a model sent seed 1 for the message and seed 2 for the timer. Their requests differed only in the agent's name, the ids Ollama gave the tool calls, the timer's due time and the model's own earlier replies; two 1.7b runs whose timer requests matched apart from the name did the same thing. So the five runs are close to one run made five times, and 1 of 5 is what these runs did, not a pass rate.",
   "made_by": "Each step is a request to the lab's own routes, saved with its reply; this file is built from those replies by a script and nothing in it is typed by hand except these words."
  },
  "example_runs": {

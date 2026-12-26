@@ -118,9 +118,10 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   by its key ([agents that sleep](concepts/agents-that-sleep.md)). One tool runs per
   reply: a reply asking for several runs the first and is told the others were not run.
   In five real runs a model on 26 December, after that change, `qwen3:1.7b` passed the
-  worked example once (every run remembered and set the timer; none looked up the water
-  per plant, and the pass used the right figure without reading it) and `qwen3:0.6b`
-  never (it wrote tool calls as text); a crash after the board line was written was
+  worked example's code check in 1 of 5 (every run remembered and set the timer; none
+  looked up the water per plant, and the pass used the right figure without reading it,
+  since the check reads the files, not the steps) and `qwen3:0.6b` in none (it wrote tool
+  calls as text); the five runs sent the same seeds, so 1 of 5 is not a pass rate; a crash after the board line was written was
   carried on with the line written once; in two stops, Ollama 0.40.16's runner stopped
   working within two readings (about 0.7 s), with the model reloading. Timers are
   delivered only by a button; they survive a lab restart, which sends nothing.
