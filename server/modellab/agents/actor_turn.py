@@ -203,6 +203,16 @@ def apply_effect(data_dir, actor: str, name: str, arguments: dict, key: str, pre
 # [/excerpt: actor_turn_effect]
 
 
+def _record_step(run: Run, step: str, name, arguments, call_n: int, key: str | None, outcome: dict) -> None:
+    """Add a tool step to the run's record for the trajectory, once (an earlier attempt may have saved it)."""
+    with run.lock:
+        if any(s["kind"] == "tool" and s.get("step") == step for s in run.record["steps"]):
+            return
+        run.record["steps"].append({"kind": "tool", "call": call_n, "role": "agent", "tool": name if isinstance(name, str) else str(name),
+                                    "arguments": arguments, "source": "native", "repeat": False, "at_ms": run.clock(),
+                                    "step": step, "key": key, **outcome})
+
+
 def _tool_step(run: Run, journal: TurnJournal, step: str, name, arguments, *, actor: str, prefix: str, state: WakeState,
                crash_at: str | None, first_attempt: bool, call_n: int) -> str:
     """One tool request: replayed from the journal, or checked, run and journalled."""
@@ -212,6 +222,10 @@ def _tool_step(run: Run, journal: TurnJournal, step: str, name, arguments, *, ac
         raise Ended("journal_changed", f"The journal holds {step} for a different tool request, so it was not replayed.")
     if found is not None and found["state"] in (None, "done"):
         journal.replayed.append(step)
+        # The journal is written before the run's record; a process that died between the
+        # two left the step out of the record, so the trajectory takes it from the journal.
+        _record_step(run, step, name, arguments, call_n, found["key"],
+                     {"verdict": found["verdict"], "content": found["content"], "replayed": True})
         return found["content"]
     outcome, key = check_tool(name, arguments), None
     if outcome is None and name in EFFECTS:
@@ -221,7 +235,7 @@ def _tool_step(run: Run, journal: TurnJournal, step: str, name, arguments, *, ac
         chosen = first_attempt and first_post
         if found is None:
             journal.put({"step": step, "kind": "tool", "inputs_sha256": inputs, "verdict": "ran", "content": "",
-                         "key": key, "state": "intent", "at": store.now()})
+                         "key": key, "state": "intent", "at": _at(state)})
             if chosen and crash_at == "effect_key":
                 crash(crash_at)
         outcome = apply_effect(run.data_dir, actor, name, arguments, key, prefix, state)
@@ -229,12 +243,9 @@ def _tool_step(run: Run, journal: TurnJournal, step: str, name, arguments, *, ac
             crash(crash_at)
     elif outcome is None:
         outcome = tools.run_tool(name, arguments)
-    with run.lock:
-        run.record["steps"].append({"kind": "tool", "call": call_n, "role": "agent", "tool": name if isinstance(name, str) else str(name),
-                                    "arguments": arguments, "source": "native", "repeat": False, "at_ms": run.clock(),
-                                    "step": step, "key": key, **outcome})
+    _record_step(run, step, name, arguments, call_n, key, outcome)
     journal.put({"step": step, "kind": "tool", "inputs_sha256": inputs, "verdict": outcome["verdict"],
-                 "content": outcome["content"], "key": key, "state": "done" if key else None, "at": store.now()})
+                 "content": outcome["content"], "key": key, "state": "done" if key else None, "at": _at(state)})
     run.save()
     return outcome["content"]
 
@@ -295,12 +306,20 @@ def _loop(run: Run, journal: TurnJournal, *, actor: str, number: int, message: d
             journal.replayed.append(step)
             attempt["replayed"] += 1
         else:
-            reply = run.call("agent", messages, TOOLS)
+            # Counted before the call, so the record Run.call saves once Ollama answers already
+            # holds it: a process killed before the journal entry still shows the call as sent.
+            before = len(run.record["calls"])
+            attempt["sent"] += 1
+            try:
+                reply = run.call("agent", messages, TOOLS)
+            except Ended:
+                if len(run.record["calls"]) == before:  # stopped or over budget before anything was sent
+                    attempt["sent"] -= 1
+                raise
             call = run.record["calls"][-1]
             call_n = call["n"]
-            attempt["sent"] += 1
             journal.put({"step": step, "kind": "call", "inputs_sha256": inputs, "message": reply,
-                         "usage": {**call.get("usage", {}), **call.get("timings_ns", {})}, "call_n": call_n, "at": store.now()})
+                         "usage": {**call.get("usage", {}), **call.get("timings_ns", {})}, "call_n": call_n, "at": _at(state)})
             if first_attempt and crash_at == f"call:{k_call}":
                 crash(crash_at)
         requests = native_calls(reply)
@@ -316,7 +335,7 @@ def _loop(run: Run, journal: TurnJournal, *, actor: str, number: int, message: d
 
 def _new_record(actor: dict, message: dict, number: int, state: WakeState) -> dict:
     return {"version": 1, "id": uuid4().hex, "group": uuid4().hex, "repeat": 1, "of": 1, "kind": "actor",
-            "pattern": "actor_turn", "created_at": store.now(), "state": "running", "ended": None, "ended_detail": None,
+            "pattern": "actor_turn", "created_at": _at(state), "state": "running", "ended": None, "ended_detail": None,
             "task": {"id": "actor", "question": user_text(message)}, "model": actor["model"],
             "settings": {"num_ctx": NUM_CTX, "budget": BUDGET, "overflow": "refuse", "num_predict": NUM_PREDICT,
                          "think": False, "seed": number},
@@ -339,12 +358,21 @@ def run_turn(data_dir, name: str, message: dict, client, *, crash_at: str | None
     if entry is None:
         number = max((t["turn"] for t in turns), default=0) + 1
         record = _new_record(actor, message, number, state)
-        store.save_record(data_dir, record)
+        # turns.json names the run before the run exists, so no run is ever left that the
+        # actor's files do not name (deleting the actor finds every one).
         entry = {"message": message["id"], "run_id": record["id"], "turn": number, "attempt": 1, "state": "open",
                  "started_at": _at(state), "ended": None}
         actor_state.write(data_dir, name, "turns.json", [*turns, entry])
+        store.save_record(data_dir, record)
     else:
-        record = store.load_record(data_dir, entry["run_id"])
+        try:
+            record = store.load_record(data_dir, entry["run_id"])
+        except LabError as error:
+            if error.code != store.missing().code:
+                raise
+            # The process ended after naming the run and before making it: nothing was sent.
+            record = {**_new_record(actor, message, entry["turn"], state), "id": entry["run_id"]}
+            store.save_record(data_dir, record)
         entry = {**entry, "attempt": entry["attempt"] + 1}
         _save_turn(data_dir, name, entry)
     number = entry["turn"]
@@ -361,6 +389,13 @@ def run_turn(data_dir, name: str, message: dict, client, *, crash_at: str | None
     except Ended as end:
         answer = None
         record.update(state="stopped" if end.reason == "stopped" else "complete", ended=end.reason, ended_detail=end.detail)
+    except LabError as error:
+        # A turn with more steps than its journal holds would replay to the same point on
+        # every later attempt, so it ends here rather than holding up the mailbox.
+        if error.code != "agents_journal_large":
+            raise
+        answer = None
+        record.update(state="complete", ended="journal_large", ended_detail=error.message)
     attempt.update(ended=record["ended"], replayed_steps=list(journal.replayed), ended_at=_at(state))
     calls = record["calls"]
     record["totals"] = {

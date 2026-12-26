@@ -169,6 +169,7 @@ def _check_board(value) -> None:
 def _check_turns(value) -> None:
     for item in _list(value, "The turns"):
         if not isinstance(item.get("message"), str) or not isinstance(item.get("run_id"), str) \
+                or not store.ID.fullmatch(item["run_id"]) \
                 or not isinstance(item.get("turn"), int) or not isinstance(item.get("attempt"), int) \
                 or item.get("state") not in TURN_STATES:
             raise _Bad("A turn names its message, its run, its number, its attempt and its state.")
@@ -191,7 +192,12 @@ def _encode(file: str, value) -> bytes:
 
 def _decode(file: str, raw: bytes):
     if file == "board.txt":
-        return raw.decode("utf-8").splitlines()
+        # Every line the lab writes ends with a newline, so a board that does not was cut
+        # short. Split on newlines only: a line may hold other line separators (U+2028).
+        text = raw.decode("utf-8")
+        if text and not text.endswith("\n"):
+            raise ValueError("board.txt was cut short")
+        return text.split("\n")[:-1]
     return json.loads(raw)
 
 
@@ -341,11 +347,16 @@ def due(data_dir, name: str, now: datetime) -> list[dict]:
 
 
 def deliver(data_dir, name: str, now: datetime) -> list[str]:
-    """Put one mailbox message per due timer, oldest first, and record each delivery. Wakes nothing."""
+    """Put one mailbox message per due timer, oldest first, and record each delivery. Wakes nothing.
+
+    The message is written before the delivery is recorded. If the lab stopped between the
+    two, the timer's message is in the mailbox already: it is recorded, not posted again."""
     ids = []
+    posted = {m.get("timer"): m["id"] for m in _mailbox(data_dir, name) if m.get("kind") == "timer"}
     for item in due(data_dir, name, now):
-        ident = post(data_dir, name, {"kind": "timer", "text": item["note"], "timer": item["id"], "due_at": item["due_at"],
-                                      "at": now.isoformat(timespec="milliseconds")})
+        ident = posted.get(item["id"]) or post(
+            data_dir, name, {"kind": "timer", "text": item["note"], "timer": item["id"], "due_at": item["due_at"],
+                             "at": now.isoformat(timespec="milliseconds")})
         deliveries = read(data_dir, name, "deliveries.json")
         write(data_dir, name, "deliveries.json",
               [*deliveries, {"timer": item["id"], "message": ident, "at": now.isoformat(timespec="milliseconds")}])

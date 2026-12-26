@@ -125,6 +125,14 @@ def test_a_missing_file_reads_as_its_empty_value(data):
     raises("actor_file", 404, actor_state.read, data, NAME, "../record.json")
 
 
+def test_a_turn_naming_something_other_than_a_run_is_damaged(data):
+    made(data)
+    for run_id in ("../../settings", "a" * 31, "A" * 32):
+        (actor_folder(data) / "turns.json").write_text(json.dumps(
+            [{"message": "000001", "run_id": run_id, "turn": 1, "attempt": 1, "state": "open"}]))
+        assert actor_state.damaged_files(data, NAME) == ["turns.json"]
+
+
 @pytest.mark.parametrize("raw", [b"not json", b"[]", b'{"Bad Key": {"text": "x", "set_by": null, "at": "t"}}', b"x" * 40_000])
 def test_a_damaged_file_is_named(data, raw):
     made(data)
@@ -513,3 +521,131 @@ def test_ollama_not_answering_leaves_the_message_waiting(data, ollama):
     fake.script = queue(reply("Hello to you."))
     report = wake(data, client)
     assert [(t["state"], t["attempt"]) for t in report["turns"]] == [("handled", 2)]
+
+
+def test_a_turn_that_fills_its_journal_ends_failed_and_the_next_message_is_handled(data, ollama):
+    # A journal holds at most 40 steps. A turn that needs more cannot be carried on later
+    # either (it would replay to the same point), so it ends instead of blocking the mailbox.
+    fake, client = ollama
+    made(data)
+    say(data, "Look everything up.")
+    say(data, "Hello.")
+    fake.script = queue(reply(calls=[("lookup_note", {"key": "greenhouse-a"})] * 41), reply("Hello to you."))
+    report = wake(data, client)
+    assert report["outcome"] == "slept"
+    assert [(t["state"], t["ended"]) for t in report["turns"]] == [("failed", "journal_large"), ("handled", "answer")]
+    assert actor_state.pending(data, NAME) == [] and len(fake.chats) == 2
+
+
+@pytest.mark.parametrize("bad", ["..", "../x", "a/b", "/tmp/x", "ab\x00c", "ab\n", "x" * 33, "a" * 10_000, "Greenhouse-keeper",
+                                 "greenhouse‐keeper", "gréenhouse", "éclair", "ｇreenhouse", "Kkelvin", None, 7])
+def test_a_name_cannot_leave_the_actors_folder(data, bad):
+    made(data)
+    before = sorted(p.relative_to(data).as_posix() for p in data.rglob("*"))
+    raises("actor_name", 422, actor_state.create, data, bad, MODEL, T0.isoformat())
+    for call in (actor_state.read, actor_state.write):
+        args = (data, bad, "memory.json") + (({},) if call is actor_state.write else ())
+        raises("actor_name", 422, call, *args)
+    raises("actor_name", 422, actor_state.post, data, bad, {"text": "hello"})
+    assert sorted(p.relative_to(data).as_posix() for p in data.rglob("*")) == before
+
+
+def test_a_board_cut_short_is_damaged(data):
+    made(data)
+    actor_state.write(data, NAME, "board.txt", ["First notice.  [key a/1/t1]", "Second notice.  [key a/2/t1]"])
+    path = actor_folder(data) / "board.txt"
+    path.write_bytes(path.read_bytes()[:-10])
+    with pytest.raises(actor_state.StateDamaged):
+        actor_state.read(data, NAME, "board.txt")
+
+
+def test_a_timer_message_already_in_the_mailbox_is_recorded_not_posted_again(data):
+    # The lab stopped after the timer's message was written and before its delivery was recorded.
+    made(data)
+    actor_state.write(data, NAME, "timers.json", [timer(1, T0)])
+    actor_state.post(data, NAME, {"kind": "timer", "text": "water", "timer": f"{NAME}/1/t1", "due_at": T0.isoformat(),
+                                  "at": T0.isoformat()})
+    assert actor_state.deliver(data, NAME, T0) == ["000001"]
+    assert [m["id"] for m in actor_state.mailbox(data, NAME)] == ["000001"]
+    assert actor_state.read(data, NAME, "deliveries.json")[0]["message"] == "000001"
+    assert actor_state.due(data, NAME, T0) == [] and actor_state.deliver(data, NAME, T0) == []
+
+
+def test_a_message_left_during_a_wake_is_handled_once_in_it_or_the_next(data, ollama):
+    fake, client = ollama
+    made(data)
+    for k in range(1, 4):
+        say(data, f"message {k}")
+    posted = []
+
+    def script(body):
+        last = body["messages"][-1]["content"]
+        if last == "message 1":
+            posted.append(say(data, "arrived during message 1"))  # room in this wake: handled in it
+        if last == "message 3":
+            posted.append(say(data, "arrived during message 3"))  # the wake's fourth and last
+        if last == "arrived during message 1":
+            posted.append(say(data, "arrived during the fourth"))  # no room: waits for the next wake
+        return reply(f"reply to {last}")
+    fake.script = script
+    report = wake(data, client)
+    handled = [t["message"] for t in report["turns"]]
+    assert handled == ["000001", "000002", "000003", "000004"] and posted == ["000004", "000005", "000006"]
+    assert [m["id"] for m in actor_state.pending(data, NAME)] == ["000005", "000006"]
+    report = wake(data, client)
+    assert [t["message"] for t in report["turns"]] == ["000005", "000006"]
+    asked = [c["messages"][-1]["content"] for c in fake.chats]
+    assert len(asked) == len(set(asked)) == 6 and actor_state.pending(data, NAME) == []
+
+
+def test_a_replaced_memory_entry_keeps_one_earlier_value_and_later_turns_see_only_the_new(data, ollama):
+    fake, client = ollama
+    made(data)
+    actor_state.write(data, NAME, "memory.json", {"greenhouse-a": entry("empty")})
+    say(data, "Plant tomatoes.")
+    say(data, "Now beans.")
+    fake.script = queue(
+        reply(calls=[("remember", {"key": "greenhouse-a", "text": "tomatoes"}), ("remember", {"key": "greenhouse-a", "text": "tomatoes, staked"})]),
+        reply("Noted."),
+        reply(calls=[("remember", {"key": "greenhouse-a", "text": "beans"})]),
+        reply("Noted."))
+    wake(data, client)
+    saved = actor_state.read(data, NAME, "memory.json")["greenhouse-a"]
+    assert saved["text"] == "beans" and saved["set_by"] == f"{NAME}/2/t1"
+    # One earlier value only: turn 1's last, not the chain back to "empty".
+    assert saved["replaced"] == {"text": "tomatoes, staked", "set_by": f"{NAME}/1/t2", "at": T0.isoformat(timespec="milliseconds")}
+    systems = [c["messages"][0]["content"] for c in fake.chats]
+    assert "greenhouse-a: empty" in systems[0] and "greenhouse-a: empty" in systems[1]  # turn 1 began with "empty"
+    assert "greenhouse-a: tomatoes, staked" in systems[2] and "replaced" not in systems[2]
+    say(data, "What is in greenhouse A?")
+    fake.script = queue(reply("Beans."))
+    wake(data, client)
+    assert "greenhouse-a: beans" in fake.chats[-1]["messages"][0]["content"]
+    assert "staked" not in fake.chats[-1]["messages"][0]["content"]
+
+
+def test_a_board_line_with_another_line_separator_reads_back_as_one_line(data, ollama):
+    fake, client = ollama
+    made(data)
+    say(data, "Post it.")
+    line = "Water first then weed."
+    fake.script = queue(reply(calls=[("post_to_board", {"text": line})]), reply("Done."))
+    wake(data, client)
+    assert actor_state.read(data, NAME, "board.txt") == [f"{line}  [key {NAME}/1/t1]"]
+
+
+def test_a_turn_record_with_another_model_digest_refuses_replay(data, ollama, crashes):
+    # The digest is part of every call's inputs: a turn begun on other weights is not replayed.
+    fake, client = ollama
+    made(data)
+    say(data, "How much water does greenhouse A need today? Post it on the board.")
+    fake.script = queue(*WAKE_2)
+    with pytest.raises(actor_turn.Crashed):
+        wake(data, client, crash_at="call:2")
+    [open_turn] = actor_state.read(data, NAME, "turns.json")
+    record = store.load_record(data, open_turn["run_id"])
+    assert record["actor"]["attempts"][0]["sent"] == 2  # counted although the process died before reporting
+    record["model"]["digest"] = "e" * 64
+    store.save_record(data, record)
+    [turn] = wake(data, client)["turns"]
+    assert (turn["state"], turn["ended"], turn["sent"]) == ("failed", "journal_changed", 0) and len(fake.chats) == 2
