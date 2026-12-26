@@ -128,6 +128,26 @@ passed; examples 629 passed, 9 skipped. After the two fixes the server suite (9,
 passed, 46 skipped, 5 min 46 s) and the web suite (3,672 passed) were run again whole
 and passed. The two fixes were made by the coordinator and not read by a second agent.
 
+**GitHub and the owner's lab, 26 December.** Pushed 38d33c54. The owner's lab on 8321
+was idle, was stopped and started again from `~/.modellab-owner-lab/38d33c54a61d`;
+nothing in `data/` was touched. GitHub's run of 38d33c54: web and end to end passed;
+the server suite had 1 failed, 9,428 passed, 119 skipped. The earlier push of the day,
+23cba846, had also failed on one server test, which nobody had read. Both causes were
+found and fixed (62d23cef, built by one agent, reviewed by a second). (1)
+`test_no_download_thread_is_left_once_the_manager_is_closed`: a real fault. A dataset
+build's clean-up asked for the download manager after the lab had closed it, which made
+a new one and started its queue; nothing closed it, so a downloads thread could outlive
+the lab and resume queued downloads. A closed manager now stays closed until it is
+opened again (`downloads_closed`, 503), and the clean-up releases claims only on a
+running manager. Which test left the thread on GitHub was not identified. (2)
+`test_a_streamed_body_is_hashed_as_it_is_read`: a test fault; it replaced the last byte
+of random content with "!", which changes nothing once in 256. It and its neighbour
+flip the byte. The review found the same in two `test_retention_apply` cases (a
+snapshot's last byte is already zero) and fixed them. After the merge the server suite
+passed whole on the Mac (9,504 passed, 46 skipped). Seen once in the review's own run
+and not again: `test_chat_tuning_process::test_error_output_past_64_kib_is_counted_not_fatal`
+("native incomplete reply at exit"); cause not found.
+
 **What a person sees that changed.** Two new Agents lab tabs and two guides; a Settings
 card for the MCP server; Compare labels; "Source unavailable" wording; plot colours
 (lab-veg); the selected states and confirmation blocks of lab-3wf across Chat tuning,
