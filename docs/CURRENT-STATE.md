@@ -110,7 +110,18 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   simulated over authored pages, with no network, and a fixed script runs without a model
   ([browser agents](concepts/browser-agents.md)). In 30 real runs of `qwen3:0.6b` and
   `qwen3:1.7b` on the injected task none followed the injected instruction; the guide says
-  this does not show that the models resist injection. Its **MCP and code mode** tab
+  this does not show that the models resist injection. Its **An agent that sleeps** tab
+  keeps one named agent as a folder of files with no process between messages: a message,
+  or a timer the agent set and the person delivers, starts a new process that handles the
+  mailbox one message at a time and exits, and a chosen crash point or Stop kills that
+  process for real; the next wake replays the turn's journal and makes each change once
+  by its key ([agents that sleep](concepts/agents-that-sleep.md)). In real runs on
+  26 December neither `qwen3:1.7b` nor `qwen3:0.6b` passed the worked example (the 1.7b
+  set the timer but did not remember or post; the 0.6b used no tool); a crash after the
+  board line was written was carried on with the line written once; once, Ollama 0.40.16
+  stopped generating within about 0.3 s of the wake's process being stopped. Timers are
+  delivered only by a button; they survive a lab restart, which sends nothing.
+  Its **MCP and code mode** tab
   (`/agents/mcp`) is an MCP client: it lists a server's tools, shows the exact bytes and
   how the tools enter the model's request, and runs three tasks by tool calls and by code
   mode, where the model writes one program that the lab's own interpreter for a small part

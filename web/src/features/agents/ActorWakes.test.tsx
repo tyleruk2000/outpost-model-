@@ -68,7 +68,7 @@ describe("the measurements of each wake", () => {
 });
 
 describe("the totals", () => {
-  it("shows the server's totals of awake and asleep, and no figure taken from a provider", () => {
+  it("shows the server's totals of awake and asleep, and the duration worked out as the pricing page's examples do", () => {
     renderWithApp(<ActorWakes view={view("carried_on")} />);
     const totals = screen.getByRole("heading", { name: "Totals over the agent’s life" }).nextElementSibling as HTMLElement;
     const value = (name: RegExp) => within(totals).getByText(name).nextElementSibling?.textContent;
@@ -80,8 +80,15 @@ describe("the totals", () => {
     expect(value(/^Model calls sent/)).toBe("6");
     expect(value(/^Replayed from a journal/)).toBe("3");
     expect(value(/^Tokens read, written/)).toBe("600, 60");
-    // Phase 4 checks the providers' pages word for word; until then no figure from them is on the page.
-    expect(document.body.textContent).not.toMatch(/GB-s|128 MB|0\.125 GB|Durable Object would/);
+    // The pricing page's examples: seconds * 128 MB / 1 GB, so 1.044 s × 0.128 = 0.133632 GB-s. Labelled worked out, with no price.
+    expect(document.querySelector(".ag-actor-gbs")?.textContent).toMatch(/1\.044 s awake × 128 MB \/ 1 GB = 0\.134 GB-s, beside 0\.513 s of processor time/);
+    expect(screen.getByText(/Duration as Cloudflare’s Durable Objects pricing page counts it/).textContent).toMatch(/worked out/);
+    const basis = screen.getByText(/Worked out the way the/);
+    expect(basis.textContent).toContain("“1,000,000 seconds * 128 MB / 1 GB = 128,000 GB-s.”");
+    expect(basis.textContent).toMatch(/counts 128 MB as 0\.128 GB/);
+    expect(basis.textContent).toMatch(/128 MB is the memory the page says each object is billed for, whatever it\s+uses/);
+    expect(basis.textContent).toMatch(/It is not a bill and has no price/);
+    expect(document.body.textContent).not.toMatch(/[$£€]|USD|per million/);
   });
 
   it("draws awake against asleep and gives the same intervals as a table", () => {

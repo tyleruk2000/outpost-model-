@@ -631,6 +631,10 @@ A pause in training to measure without learning: the loss averaged over 20 batch
 each split, a 200-token sample, and every parameter's size and spread. See
 [loss and gradients](concepts/loss-and-gradients.md).
 
+### Eviction (evicted)
+
+A platform taking something out of memory to free room, keeping only what it had stored. An object or actor that is evicted is built again from its stored state when it is next needed. The Agents lab does not evict anything: its agent that sleeps has no process to evict between wakes. See [Agents that sleep](concepts/agents-that-sleep.md).
+
 ### EXIF (picture metadata)
 
 Data a camera or phone stores in a JPEG (and sometimes a PNG) beside its pixels: when and
@@ -727,6 +731,10 @@ request by hand. SAM 3 (`facebook/sam3`) is gated by hand and needs a newer vers
 transformers than the lab has, so the lesson Use a model from the Hub explains its code
 without running it and runs CLIPSeg, which is not gated. The lab handles no Hub access
 token.
+
+### GB-second (GB-s)
+
+A unit for memory held over time: one gigabyte for one second. Cloudflare's Durable Objects pricing page bills duration in it, counting the 128 MB an object is allocated rather than the memory it uses, and its own examples work it out as seconds × 128 MB / 1 GB (so 0.128 GB a second). The Agents lab works out the same figure from its wakes' seconds awake; it is not a bill. See [Agents that sleep](concepts/agents-that-sleep.md).
 
 ### GELU
 
@@ -923,9 +931,9 @@ does not: it gives one grid of scores for each phrase.
 
 Further training on examples that pair a request with a desired response, so a model practises following that kind of instruction. Plain next-token training on documents is a different data setup. The standalone LoRA example trains on local text and does not itself provide an instruction dataset. See [standard tools](standard-tools.md).
 
-### Isolate
+### Isolate (V8 isolate)
 
-A separate instance of a JavaScript engine such as V8, with its own memory, in which a platform can run one program apart from others. Cloudflare's documentation describes running code-mode programs in such isolated workers (<https://developers.cloudflare.com/agents/api-reference/codemode/>, read by the design on 26 December 2026, not checked word for word). The lab's interpreter is not an isolate. See [agents and MCP](concepts/agents-and-mcp.md).
+A separate instance of a JavaScript engine's runtime, such as V8, with its own memory, inside one operating-system process, in which a platform can run one program apart from others. Cloudflare's Workers limits and Durable Objects pricing pages describe Workers and Durable Objects running in isolates, and its code mode documentation describes running code-mode programs in isolated workers (<https://developers.cloudflare.com/agents/api-reference/codemode/>, read by the design on 26 December 2026, not checked word for word). The Agents lab did not measure an isolate and runs none: an agent's wakes are Python processes, which start differently, and the [lab's interpreter](#labs-interpreter-the-labs-interpreter) for code mode walks a program's parse tree in a Python child process. See [agents that sleep](concepts/agents-that-sleep.md) and [agents and MCP](concepts/agents-and-mcp.md).
 
 ### JSON lines (JSONL)
 
@@ -964,7 +972,7 @@ quantised copy's bytes on the Model tree, are written in KiB. A decimal kilobyte
 
 ### Lab's interpreter (the lab's interpreter)
 
-The lab's own code that runs a [code mode](#code-mode) program: it reads the program with Python's parser and walks the tree itself, accepting only a small part of Python, in a separate process with step, size, time and tool-call limits. It can use only the tools it was offered and a few built-ins; nothing at the operating-system level stops it reading files, so that rests on the interpreter offering no way to name one. It is not Python itself and not an [isolate](#isolate) (`server/modellab/agents/code_mode/interpreter.py`). See [agents and MCP](concepts/agents-and-mcp.md).
+The lab's own code that runs a [code mode](#code-mode) program: it reads the program with Python's parser and walks the tree itself, accepting only a small part of Python, in a separate process with step, size, time and tool-call limits. It can use only the tools it was offered and a few built-ins; nothing at the operating-system level stops it reading files, so that rests on the interpreter offering no way to name one. It is not Python itself and not an [isolate](#isolate-v8-isolate) (`server/modellab/agents/code_mode/interpreter.py`). See [agents and MCP](concepts/agents-and-mcp.md).
 
 ### Lakeflow Jobs
 
