@@ -2,7 +2,7 @@ import { useId, useState, type KeyboardEvent } from "react";
 import type { Merge } from "../../api/types";
 import { exactText, TokenStrip, visibleText, VisibleWhitespace, type TokenStripProps } from "../../components/TokenStrip";
 import { Explained } from "../../components/ControlHelp";
-import { BYTE_COUNT, bytesText } from "../tokenisers/bpe";
+import { BYTE_COUNT, bytesText } from "../tokenisers/index.bpe";
 import type { SourceOccurrence } from "./tokeniserLessonApi";
 import { byteSpan, completeUtf8, intersects, interval, pieceAncestry,
   type AncestryNode, type ByteSpan, type PositionedId, type SourceCharacter } from "./tokeniserLessonOrigin";

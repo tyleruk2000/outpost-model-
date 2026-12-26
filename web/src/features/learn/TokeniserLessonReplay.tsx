@@ -4,7 +4,7 @@ import type { Merge, Token } from "../../api/types";
 import { niceTicks } from "../../components/chart";
 import { exactText, visibleText } from "../../components/TokenStrip";
 import { Explained } from "../../components/ControlHelp";
-import { BYTE_COUNT } from "../tokenisers/bpe";
+import { BYTE_COUNT } from "../tokenisers/index.bpe";
 import type { PairCount, TokeniserLessonResult, TrainingRound } from "./tokeniserLessonApi";
 import { byteSpan, interval, pairPlaces, placeIds, type PositionedId, type SourceCharacter } from "./tokeniserLessonOrigin";
 import { CharacterNumbers, LessonTokenStrip, OccurrenceSelect, SourceTrace } from "./TokeniserLessonTrace";

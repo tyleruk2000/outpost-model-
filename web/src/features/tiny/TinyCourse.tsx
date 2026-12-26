@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { Explained } from "../../components/ControlHelp";
-import { ReadingPlayback } from "../learning/ReadingPlayback";
+import { ReadingPlayback } from "../learning/index.readingPlayback";
 import { ActivationLesson, LearningStory, percentage } from "./TinyTeaching";
 import { AttentionRelationships, FeedForwardRelationships, type FeedForwardArray } from "./TinyRelationships";
 import { TinyNetwork, tokenText, type NodeId } from "./TinyVisualsNetwork";

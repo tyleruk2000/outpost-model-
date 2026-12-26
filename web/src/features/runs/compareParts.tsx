@@ -14,7 +14,7 @@ import { ContextHelp } from "../../components/ContextHelp";
 import { ControlHelp, Explained, useExplained } from "../../components/ControlHelp";
 import { formatCount, formatLearningRate } from "../../components/format";
 import { LineChart } from "../../components/LineChart";
-import { switchIsOn } from "../train/form";
+import { switchIsOn } from "../train/index.form";
 import { type LossAxis, lossSeries, nearestEval } from "./compare";
 import { formatLoss, lossesQuery } from "../../api/runQueries";
 

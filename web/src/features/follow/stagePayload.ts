@@ -4,7 +4,7 @@ import { partNumber } from "../../components/partNumbers";
 import { visibleText } from "../../components/TokenStrip";
 import { typeLabel } from "../../api/tokeniserQueries";
 import type { Piece } from "../microscope";
-import { pieceName } from "../learning/TrainingExample";
+import { pieceName } from "../learning/index.trainingExample";
 import type { Lesson } from "./session";
 import { shortId } from "../../components/recordNames";
 

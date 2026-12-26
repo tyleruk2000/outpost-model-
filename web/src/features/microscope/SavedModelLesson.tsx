@@ -4,7 +4,7 @@ import { LearningFlow } from "../../components/LearningFlow";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { ArchitectureEvidence } from "../follow";
 import type { ReadingMode } from "../learning";
-import { pieceName } from "../learning/TrainingExample";
+import { pieceName } from "../learning/index.trainingExample";
 import type { ModelManifest } from "./modelState";
 import type { PromptObservation } from "./prompt/promptApi";
 import { lessons } from "./lessons";

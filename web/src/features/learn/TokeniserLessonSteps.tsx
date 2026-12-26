@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Merge, Token } from "../../api/types";
 import { exactText, type TokenMark } from "../../components/TokenStrip";
-import { BYTE_COUNT, chunks } from "../tokenisers/bpe";
+import { BYTE_COUNT, chunks } from "../tokenisers/index.bpe";
 import type { Comparison, TokeniserLessonResult } from "./tokeniserLessonApi";
 import { beforeRule, intersects, interval, pairPlaces, pieceAncestry, placeIds, sourceCharacters,
   type PositionedId, type SourceCharacter } from "./tokeniserLessonOrigin";

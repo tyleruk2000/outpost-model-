@@ -1,7 +1,7 @@
 import type { RunInfo, RunStepRow } from "../../../api/types";
 import { formatValue } from "../../../components/chart";
 import { formatCount } from "../../../components/format";
-import { roughDuration } from "../../train/estimateHelpers";
+import { roughDuration } from "../../train/index.estimates";
 import { updateWork } from "./evidence";
 
 export function RecentWork({ run, updates }: { run: RunInfo; updates: RunStepRow[] }) {

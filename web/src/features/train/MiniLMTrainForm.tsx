@@ -5,7 +5,7 @@ import { runsQuery } from "../../api/queries";
 import type { KindInfo } from "../../api/types";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { catalogueKey, corpusApi, volatileReads, type Summary, MiniLMSetup, MiniLMPreparation } from "../embeddings";
-import { miniLMApi, miniLMSetupQuery } from "../embeddings/minilmApi";
+import { miniLMApi, miniLMSetupQuery } from "../embeddings/index.minilm";
 import { locationsQuery } from "../../api/locationQueries";
 import { ControlHelp, useExplained } from "../../components/ControlHelp";
 import type { EncoderAdmission } from "./EncoderAdmission";

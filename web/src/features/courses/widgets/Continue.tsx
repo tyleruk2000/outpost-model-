@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RunInfo } from "../../../api/types";
 import { Explained } from "../../../components/ControlHelp";
 import { ErrorState, Loading } from "../../../components/StateViews";
-import { generate } from "../../explore/queries";
+import { generate } from "../../explore/index.generate";
 import { savedAt } from "./Odds";
 
 export const NEW_TOKENS = 40;

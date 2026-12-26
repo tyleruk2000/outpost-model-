@@ -17,7 +17,7 @@ import { OriginalReplyText } from "./OriginalReplyText";
 import "./ReplyWalkthrough.css";
 import { countNumber } from "../../components/partNumbers";
 import { tokeniserQuery, vocabQuery } from "../../api/tokeniserQueries";
-import { pieceName } from "../learning/TrainingExample";
+import { pieceName } from "../learning/index.trainingExample";
 
 /**
  * The last input piece by name, and the IDs that are the unknown token. A character

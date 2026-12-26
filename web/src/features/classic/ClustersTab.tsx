@@ -7,7 +7,7 @@ import { ExplainPanel } from "../../components/ExplainPanel";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { LineChart } from "../../components/LineChart";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { savedSteps } from "../explore/state";
+import { savedSteps } from "../explore/index.state";
 import { figure, percent, useClassicJob, visible, type ClusterResult, type Clustered, type Limits } from "./api";
 import { JobStatus } from "./JobStatus";
 import { Scatter } from "./Scatter";

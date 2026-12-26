@@ -25,7 +25,7 @@ import { TableScroll } from "../../components/TableScroll";
 import { capitalised, describeCheck, measureName, spread } from "../train";
 import { catalogueQuery } from "../../api/trainQueries";
 import { typeLabel } from "../../api/tokeniserQueries";
-import { ordinal } from "../train/queue";
+import { ordinal } from "../train/index.queue";
 import { brokenMeasureOf, checkHolds, isRiseMeasure, measureOf } from "./compare";
 import { ComparePhases } from "./WhereTimeGoes";
 import { CompareView } from "./CompareRuns";

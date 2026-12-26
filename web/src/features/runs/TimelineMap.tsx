@@ -16,7 +16,7 @@ import type { Token, VocabPoint } from "../../api/types";
 import { formatProbability, formatCount } from "../../components/format";
 import { ReproduceThis } from "../../components/ReproduceThis";
 import { LineChart } from "../../components/LineChart";
-import { boundsOf, VocabScatter } from "../explore/VocabMap";
+import { boundsOf, VocabScatter } from "../explore/index.vocabMap";
 import type { MapFrame, MapMeta } from "./timelineHelpers";
 
 /** A fit above this means the frame shares little with the reference: its placement is a best guess. */

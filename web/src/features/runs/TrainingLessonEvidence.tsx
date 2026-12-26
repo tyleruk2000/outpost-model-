@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import { TokenStrip, exactText } from "../../components/TokenStrip";
-import { pieceName } from "../learning/TrainingExample";
+import { pieceName } from "../learning/index.trainingExample";
 import type { LessonComparison, LessonEvaluation } from "./trainingLessonModel";
 
 function percentage(probability: number): string {

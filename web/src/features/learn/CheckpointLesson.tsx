@@ -11,7 +11,7 @@ import { ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { TokenStrip } from "../../components/TokenStrip";
-import { savedSteps } from "../explore/state";
+import { savedSteps } from "../explore/index.state";
 import { RUN_STATUS_LABELS, runPath } from "../../api/runQueries";
 import { runOptionLabel, useRecordNames } from "../../components/recordNames";
 import { ArchiveNotice, archiveOffline } from "../../components/ArchiveNotice";

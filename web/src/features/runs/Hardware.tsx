@@ -9,7 +9,7 @@
  * figures above say the rest.
  */
 
-import { isEncoderRun } from "../embeddings/minilmApi";
+import { isEncoderRun } from "../embeddings/index.minilm";
 import { memo, useMemo } from "react";
 import type { HardwareSummary, RunHardwareRow, RunInfo, RunStepRow } from "../../api/types";
 import type { Point } from "../../components/chart";
@@ -18,7 +18,7 @@ import { LineChart, type ChartMarker } from "../../components/LineChart";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
-import { roughDuration } from "../train/estimateHelpers";
+import { roughDuration } from "../train/index.estimates";
 import { summariseSoFar, trainingDeviceName, useRunHardware } from "./hardwareHelpers";
 import { isActive } from "../../api/runQueries";
 

@@ -16,7 +16,7 @@ import type { RunInfo } from "../../api/types";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { inspectEncoderPath, isEncoderRun } from "../embeddings";
-import { chooseRun, chooseStep, readParams, savedSteps } from "../explore/state";
+import { chooseRun, chooseStep, readParams, savedSteps } from "../explore/index.state";
 import { shortId } from "../../api/runQueries";
 import { formatCount } from "../../components/format";
 import { kindsQuery } from "../../api/trainQueries";

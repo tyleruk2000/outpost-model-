@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { ContextHelp } from "../../components/ContextHelp";
 import { guideHref } from "../../content/guideSlugs";
-import type { SourceSplit } from "../tokenisers/tokeniserOriginModel";
+import type { SourceSplit } from "../tokenisers";
 
 export const splitMeaning: Record<SourceSplit, string> = {
   train: "Training text supplies practice examples. During training, prediction errors guide changes to the model’s learned weights, its adjustable numbers.",

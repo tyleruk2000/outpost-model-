@@ -5,7 +5,7 @@
  */
 
 import { GlossedText } from "../../components/GlossedText";
-import { isEncoderRun } from "../embeddings/minilmApi";
+import { isEncoderRun } from "../embeddings/index.minilm";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
