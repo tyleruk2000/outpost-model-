@@ -171,8 +171,10 @@ Each task by both methods, qwen3:0.6b (digest `7df6b6e0…`) and qwen3:1.7b (`8f
 5 repeats (seeds 1 to 5), window 4096, call budget 6, overflow refuse, practice records.
 Apple M2 Max, 32 GB, Ollama 0.40.16, 26 December 2026. These are the second set of 60 runs
 of that day, made after the lab's interpreter learnt `def` and the list tools' descriptions
-were reworded to "Returns up to 50 runs. Takes no arguments." (and the same for datasets);
-no other prompt changed. The first set is in the repository's history. The machine was busy
+were reworded to "Returns up to 50 runs. Takes no arguments." (and the same for datasets).
+Code mode's system message changed with them: its paragraph on the subset now says a program
+can define functions with `def` at the top level and return from them, where it said there
+was no `def`. No other prompt changed. The first set is in the repository's history. The machine was busy
 with other work (one-minute load average 3.8 to 6.4 on 12 cores), which affects the wall
 times. Each cell is the median, with the range over the five runs when they differ. Passes,
 model calls and MCP calls are counted by the lab; tokens are reported by Ollama; wall time is
@@ -215,8 +217,9 @@ What the saved runs show, read from their steps:
 - **Five passes out of 60 runs.** qwen3:1.7b passed `one-dataset` by tool calls 5 times out
   of 5; nothing else passed. On `best-run`, the one task where code mode can save model
   calls, no run of either method passed.
-- **No model sent a `limit` argument.** In the first 60 runs, three tool requests carried
-  `{"limit": 50}` after the description said "(at most 50)"; with "Takes no arguments." no
+- **No model sent a `limit` argument.** In the first set of runs, three tool requests (two in
+  the 60 and one in the run on this lab's records) carried `{"limit": 50}` after the
+  description said "(at most 50)"; with "Takes no arguments." no
   request in these runs carried an argument a tool does not take. Every tool request a
   qwen3:1.7b tool-loop run sent was `list_runs` or `list_datasets` with no arguments, or
   `get_dataset` with the name "Recipe cards" as its id (3 of the 5 passes on `one-dataset`
@@ -227,7 +230,8 @@ What the saved runs show, read from their steps:
   qwen3:0.6b, and none of qwen3:1.7b on `loss-drop`, sent an MCP call; each answered on its
   first call.
 - **`def` was accepted, and it did not help these runs.** Four of qwen3:1.7b's five code-mode
-  runs of `loss-drop` wrote `def main():` around the right steps and never called `main()`:
+  runs of `loss-drop` wrote `def main():` around steps that read `run-b` and printed the
+  difference passed through `round()`, which would have printed 0, and never called `main()`:
   each program ran to the end in 1 step with no tool call and printed nothing, and each
   answer gave a small number the model had not read (0.0012 to 0.012). The fifth wrote the
   subtraction without `print`. In the first 60 runs, with `def` refused, this row passed
