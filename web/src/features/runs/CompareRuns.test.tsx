@@ -149,11 +149,13 @@ describe("Compare runs", () => {
     const loss = await screen.findByRole("region", { name: "Loss" });
     await waitFor(() => expect(loss.querySelectorAll("path[data-series]")).toHaveLength(4));
     const names = [...loss.querySelectorAll("path[data-series]")].map((path) => path.getAttribute("data-series"));
-    expect(names).toEqual(["Built-in sample · aaaaaa training", "Built-in sample · aaaaaa validation", "Built-in sample · bbbbbb training", "Built-in sample · bbbbbb validation"]);
+    // Both runs trained on the same text: they are named by their short ids, and the name they share is given once.
+    expect(names).toEqual(["Run aaaaaa training", "Run aaaaaa validation", "Run bbbbbb training", "Run bbbbbb validation"]);
+    expect(screen.getByText("Every run here trained on Built-in sample, so each is named by its short id.")).toBeVisible();
     // The legend is the text alternative: every series with its last value.
-    expect(within(loss).getByRole("list", { name: "Latest values" })).toHaveTextContent("Built-in sample · bbbbbb validation 2.3 at step 500");
+    expect(within(loss).getByRole("list", { name: "Latest values" })).toHaveTextContent("Run bbbbbb validation 2.3 at step 500");
     await userEvent.click(within(loss).getByRole("radio", { name: "Tokens seen" }));
-    expect(within(loss).getByRole("list", { name: "Latest values" })).toHaveTextContent("Built-in sample · bbbbbb validation 2.3 at tokens seen 1,024,000");
+    expect(within(loss).getByRole("list", { name: "Latest values" })).toHaveTextContent("Run bbbbbb validation 2.3 at tokens seen 1,024,000");
     expect(within(loss).getByText(/same next-token targets on the same text/)).toBeVisible();
     const help = within(loss).getByRole("button", { name: "Help with comparing loss" });
     await userEvent.click(help);
@@ -202,6 +204,18 @@ describe("Compare runs", () => {
     expect(warning).toHaveTextContent(/trained on different data/);
     const table = screen.getByRole("table", { name: "Settings that differ" });
     expect(within(table).getByRole("rowheader", { name: "Dataset fingerprint" })).toBeInTheDocument();
+  });
+
+  it("names each run in full when they trained on differently named data, the tokeniser from the list", async () => {
+    const other = compareRun(B, { config: { ...tinyConfig, tokeniser_id: "t1", trained_on: trainedOn({ dataset_name: "Notes" }) } });
+    fakeFetch(compareRoutes([compareRun(A, { config: { ...tinyConfig, tokeniser_id: "t1" } }), other], {
+      "/api/tokenisers": { body: [{ id: "t1", type: "bpe", vocab_size: 300, dataset_id: "d1", status: "ready", created_at: "", error: null }] },
+    }));
+    renderAt(`/runs/compare?ids=${A},${B}`);
+    const table = await screen.findByRole("table", { name: "Final losses and speed" });
+    expect(await within(table).findByRole("rowheader", { name: "Notes · byte-pair tokeniser · bbbbbb" })).toBeInTheDocument();
+    expect(within(table).getByRole("rowheader", { name: "Built-in sample · byte-pair tokeniser · aaaaaa" })).toBeInTheDocument();
+    expect(screen.queryByText(/Every run here trained on/)).not.toBeInTheDocument();
   });
 
   it("does not invent generation settings for historical comparison samples", async () => {

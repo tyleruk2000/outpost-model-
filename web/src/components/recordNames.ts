@@ -82,10 +82,18 @@ export function runName(run: Pick<RunInfo, "config">, names: RecordNames): strin
  * A run as a person reads it wherever it is named on its own (Compare runs, the storage
  * space picture), as its picker names it: "Review hen story · byte-pair tokeniser · 3e7327",
  * or "Run 3e7327" when it has no name. A run of a guided experiment adds its part in it
- * ("· variant ·"), since the two runs of one experiment usually share a name.
+ * ("· variant ·"), since the two runs of one experiment usually share a name. `unnamed`
+ * replaces the word "Run" before an unnamed run's id ("Embedding run 3e7327"), for a
+ * screen that names a run's kind; `idOnly` names every run as if unnamed, for a screen
+ * that gives the name the runs share once (Compare runs).
  */
-export function runLabel(run: Pick<RunInfo, "id" | "config" | "experiment">, names: RecordNames): string {
-  return runOptionLabel(run, names, run.experiment ? [run.experiment.role] : []);
+export function runLabel(
+  run: Pick<RunInfo, "id" | "config" | "experiment">, names: RecordNames,
+  { unnamed = "Run", idOnly = false }: { unnamed?: string; idOnly?: boolean } = {},
+): string {
+  const details = run.experiment ? [run.experiment.role] : [];
+  if (idOnly || runName(run, names) === null) return [`${unnamed} ${shortId(run.id, "run")}`, ...details].join(" · ");
+  return runOptionLabel(run, names, details);
 }
 
 /** A run picker's option: its name, then `details`, then the short id ("Run 3e7327" first when it has no name). */

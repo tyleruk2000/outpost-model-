@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunInfo, RunLosses } from "../../api/types";
-import { brokenMeasureOf, checkHolds, lossSeries, matchedLossWindows, parseCompareIds, measureOf, nearestEval, settingsDiff, trainedOnDiff } from "./compare";
+import { brokenMeasureOf, checkHolds, compareLabels, lossSeries, matchedLossWindows, parseCompareIds, measureOf, nearestEval, settingsDiff, trainedOnDiff } from "./compare";
 import { trainedOn } from "./compareFixtures";
 
 function run(id: string, config: Record<string, unknown>, extra: Partial<RunInfo> = {}): RunInfo {
@@ -223,7 +223,25 @@ describe("checkHolds", () => {
   });
 });
 
-
+describe("compareLabels", () => {
+  const names = {
+    dataset: (id: unknown) => ({ d1: "Review hen story", d2: "Notes" } as Record<string, string>)[id as string] ?? null,
+    tokeniser: () => undefined,
+  };
+  it("names the runs by short id when they all share one name, and gives that name once", () => {
+    const runs = [run("123456789abc", { dataset_id: "d1" }), run("abcdef123456", { dataset_id: "d1" }, { experiment: { id: "e", name: "No MLP", role: "variant" } })];
+    expect(compareLabels(runs, names)).toEqual({ shared: "Review hen story", labels: ["Run 123456", "Run abcdef · variant"] });
+    // The name a run recorded when it started counts the same as one from the lists.
+    const recorded = [run("123456789abc", { trained_on: trainedOn() }), run("abcdef123456", { trained_on: trainedOn() })];
+    expect(compareLabels(recorded, names).labels).toEqual(["Run 123456", "Run abcdef"]);
+  });
+  it("names each run in full when their names differ, or one has none", () => {
+    expect(compareLabels([run("123456789abc", { dataset_id: "d1" }), run("abcdef123456", { dataset_id: "d2" })], names))
+      .toEqual({ shared: null, labels: ["Review hen story · 123456", "Notes · abcdef"] });
+    expect(compareLabels([run("123456789abc", { dataset_id: "d1" }), run("abcdef123456", {})], names))
+      .toEqual({ shared: null, labels: ["Review hen story · 123456", "Run abcdef"] });
+  });
+});
 
 describe("matchedLossWindows", () => {
   // As the server records it (`datasets/provenance.py trained_on`): the splits are

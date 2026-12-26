@@ -76,6 +76,19 @@ it.each([
   expect(runLabel(record as Parameters<typeof runLabel>[0], names)).toBe(label);
 });
 
+it("starts an unnamed run with the word it is given, so a screen can keep the run's kind", () => {
+  expect(runLabel(run("123456789abc", {}), noNames, { unnamed: "Embedding run" })).toBe("Embedding run 123456");
+  expect(runLabel({ ...run("123456789abc", {}), experiment: { id: "e", name: "No MLP", role: "variant" } }, noNames, { unnamed: "GPT run" }))
+    .toBe("GPT run 123456 · variant");
+  // A named run reads as everywhere else.
+  expect(runLabel(run("3e7327cbc2c4", { dataset_id: "d1" }), names, { unnamed: "GPT run" })).toBe("Review hen story · 3e7327");
+});
+
+it("names a run by its id alone when asked, for a screen that gives the name elsewhere", () => {
+  const named = { ...run("3e7327cbc2c4", { dataset_id: "d1", trained_on: { dataset_name: "Recorded name" } }), experiment: { id: "e", name: "No MLP", role: "variant" as const } };
+  expect(runLabel(named, names, { idOnly: true })).toBe("Run 3e7327 · variant");
+});
+
 it("reads both lists once and answers names from them", async () => {
   fakeFetch({
     "/api/datasets": { body: [{ id: "d1", name: "Review hen story" }] },

@@ -19,17 +19,22 @@ const groups: Record<Exclude<SpaceKind, "run" | "knowledge" | "outpost_chat" | "
   dataset: "Datasets", tokeniser: "Tokenisers", upload: "Uploads",
 };
 
-/** A stored run's label, from its record in the runs list; by its id alone while that list does not hold it, or its record carries no settings. */
+/**
+ * A stored run's label, from its record in the runs list. One it cannot name (the list
+ * does not hold it yet, or its record names no dataset) keeps its kind, as the storage
+ * list names it: "Embedding run 3e7327".
+ */
 function storedRunLabel(item: StorageItem, runs: RunInfo[] | undefined, names: RecordNames): string {
   const run = runs?.find((one) => one.id === item.id);
-  return runLabel({ id: item.id, config: run?.config ?? {}, experiment: run?.experiment ?? null }, names);
+  const kind = item.name.charAt(0).toUpperCase() + item.name.slice(1).replaceAll("_", " ");
+  return runLabel({ id: item.id, config: run?.config ?? {}, experiment: run?.experiment ?? null }, names, { unnamed: kind });
 }
 
 /**
  * The recorded sizes from `/api/storage`, as shares of their sum: each run on its own,
  * the other kinds added together, and each other entry of the data folder (`rest`), largest
  * first. An item without a size is counted apart. A run is labelled as everywhere else
- * (`recordNames.runLabel`); one the runs list does not (yet) hold, by its id alone.
+ * (`recordNames.runLabel`); one it cannot name, by its kind and id.
  */
 export function spaceShares(items: StorageItem[], runs: RunInfo[] | undefined, rest: StorageRest[] = [], names: RecordNames = noNames) {
   const parts: SpacePart[] = [];

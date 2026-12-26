@@ -24,17 +24,17 @@ describe("where the space goes", () => {
     expect(shares.unmeasured).toBe(1);
     expect(shares.parts.map((part) => [part.label, part.bytes, part.archived])).toEqual([
       ["Hen story · aaaaaa", 6_000_000, 2_000_000],
-      ["Run bbbbbb", 3_000_000, 0],
+      ["Embedding run bbbbbb", 3_000_000, 0],
       ["Datasets (2)", 1_000_000, 0],
       ["Tokenisers (1)", 0, 0],
     ]);
   });
 
-  it("labels a run as Compare runs and the pickers do, from the dataset and tokeniser lists", () => {
+  it("labels a run as the pickers do, from the dataset and tokeniser lists, keeping the kind of a run it cannot name", () => {
     const listed = [{ id: "aaaaaaaaaaaa", status: "finished", kind: "gpt", config: { dataset_id: "d1", tokeniser_id: "t1" } }];
     const names = { dataset: (id: unknown) => (id === "d1" ? "Hen story" : null), tokeniser: (id: unknown) => (id === "t1" ? { type: "bpe" } as never : undefined) };
     expect(spaceShares([...items], listed as never, [], names).parts.slice(0, 2).map((part) => part.label))
-      .toEqual(["Hen story · byte-pair tokeniser · aaaaaa", "Run bbbbbb"]);
+      .toEqual(["Hen story · byte-pair tokeniser · aaaaaa", "Embedding run bbbbbb"]);
   });
 
   it("draws the shares as one bar with a written list beside it", async () => {

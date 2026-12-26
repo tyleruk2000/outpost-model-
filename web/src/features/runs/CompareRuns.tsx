@@ -19,13 +19,13 @@ import { RunTrainingByHand } from "../../components/RunTrainingByHand";
 import { ExplainPanel } from "../../components/ExplainPanel";
 import { formatBytes, formatCount } from "../../components/format";
 import { Page } from "../../components/Page";
-import { runLabel, useRecordNames } from "../../components/recordNames";
+import { useRecordNames } from "../../components/recordNames";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { evaluateEncoderPath } from "../embeddings";
 import { kindsQuery } from "../../api/trainQueries";
-import { matchedLossWindows, parseCompareIds, settingsDiff, trainedOnDiff } from "./compare";
+import { compareLabels, matchedLossWindows, parseCompareIds, settingsDiff, trainedOnDiff } from "./compare";
 import { formatSetting, LossChart, SampleSet, Section, useRunLosses } from "./compareParts";
 import { FleetComparisonView } from "./FleetComparison";
 import { formatLoss, isActive, runQuery, shortId } from "../../api/runQueries";
@@ -196,8 +196,8 @@ export function CompareView({ ids, offerTerminalLesson = false }: CompareViewPro
 
 function CompareLosses({ ids, runs, fields }: { ids: string[]; runs: RunInfo[]; fields: SettingField[] | null }) {
   const lossQueries = useRunLosses(ids);
-  const names = useRecordNames();
-  const labels = runs.map((run) => runLabel(run, names));
+  // The dataset and tokeniser lists only name the runs: until they arrive, or if they fail, runs are named by what their records hold.
+  const { shared, labels } = compareLabels(runs, useRecordNames());
   const warnings = trainedOnDiff(runs).warnings;
 
   const failedLosses = lossQueries.find((query) => query.isError && query.data === undefined);
@@ -226,6 +226,7 @@ function CompareLosses({ ids, runs, fields }: { ids: string[]; runs: RunInfo[]; 
 
   return (
     <div className="compare">
+      {shared !== null && <p className="section__note">Every run here trained on {shared}, so each is named by its short id.</p>}
       {warnings.length > 0 ? (
         <aside className="note compare-warnings" role="note" aria-label="Before you compare">
           <p className="compare-warnings__title">Before you compare</p>
