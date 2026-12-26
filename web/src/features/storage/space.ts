@@ -1,5 +1,5 @@
 import type { RunInfo, StorageItem, StorageRest } from "../../api/types";
-import { shortId, trainedOnName } from "../runs/queries";
+import { shortId, trainedOnName } from "../../api/runQueries";
 
 export type SpaceKind = StorageItem["type"] | StorageRest["type"];
 

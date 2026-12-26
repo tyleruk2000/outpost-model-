@@ -9,7 +9,7 @@ import { Link } from "react-router";
 import type { RunEvalRow } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { oneStepPath } from "./oneStepHelpers";
-import { formatLoss } from "./queries";
+import { formatLoss } from "../../api/runQueries";
 import { TableScroll } from "../../components/TableScroll";
 import { evaluateEncoderPath, inspectEncoderPath } from "../embeddings/scratchLinks";
 import { microscopePath, microscopeSearch } from "../microscope/paths";

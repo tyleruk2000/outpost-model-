@@ -21,7 +21,7 @@ import { useRecentUpdates } from "../microscope/metrics/recentUpdates";
 import { switchesOn } from "../train/form";
 import { kindsQuery } from "../train/queries";
 import { metricsKey } from "./metrics";
-import { isActive, RESUMABLE, type RunAction, runAction, runActionKey, stoppedByLab } from "./queries";
+import { isActive, RESUMABLE, type RunAction, runAction, runActionKey, stoppedByLab } from "../../api/runQueries";
 import { queueStart, queueWords } from "./RunList";
 import { RunStatusWord } from "./RunStatusWord";
 import { useNarrowScreen } from "./useNarrowScreen";

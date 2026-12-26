@@ -4,9 +4,9 @@
  * list, each run and its metrics together.
  */
 
-import { api } from "../../api/client";
-import type { ExperimentRecord, RunInfo, RunLosses } from "../../api/types";
-import { shortId as shortIdOf } from "../../components/recordNames";
+import { api } from "./client";
+import type { ExperimentRecord, RunInfo, RunLosses } from "./types";
+import { shortId as shortIdOf } from "../components/recordNames";
 
 type Signal = { signal: AbortSignal };
 

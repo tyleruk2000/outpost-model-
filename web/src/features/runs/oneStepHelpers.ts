@@ -10,7 +10,7 @@
 
 import { api } from "../../api/client";
 import type { OneStepRequest, OneStepResult, OneStepUpdate, OneStepWeight, RunConfig } from "../../api/types";
-import { runPath } from "./queries";
+import { runPath } from "../../api/runQueries";
 
 /** The most steps the server takes in one request (`training/one_step.py` `MAX_STEPS`). */
 export const MAX_STEPS = 20;

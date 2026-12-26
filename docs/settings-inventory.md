@@ -1271,7 +1271,7 @@ Reached: `RunsScreen.tsx:21` `RunView` → `RunHeader` (`RunView.tsx:281`), `Los
 ### Settings
 | Control | Type | Where | What it does in the code | Default | Range / limits | a | b | c | d | e | f | Notes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Confirm continuing with private training data | checkbox | `features/runs/RunHeader.tsx` | sends `confirm_private: true` with Continue (`runs/queries.ts:66`); server refuses private MiniLM and private native fine-tuning continuation without it, `server/modellab/training/worker.py` `start` | off, reset after continue | shown when the run's `continue_confirmation` (`server/modellab/training/continue_confirmation.py`) is set (lab-zd9) | P | N | N | – | N·g✓ | – | n2 |
+| Confirm continuing with private training data | checkbox | `features/runs/RunHeader.tsx` | sends `confirm_private: true` with Continue (`api/runQueries.ts:66`); server refuses private MiniLM and private native fine-tuning continuation without it, `server/modellab/training/worker.py` `start` | off, reset after continue | shown when the run's `continue_confirmation` (`server/modellab/training/continue_confirmation.py`) is set (lab-zd9) | P | N | N | – | N·g✓ | – | n2 |
 | Log scale | checkbox·view | `features/runs/RunCharts.tsx:174` | client only: `logY` on `LineChart` (`RunCharts.tsx:187`) | off (`RunCharts.tsx:118`) | on/off | N | N | – | – | N·g✓ | – | n3 |
 | Sample at evaluation | range·view | `features/runs/SampleViewer.tsx:77` | client only: which saved evaluation sample is shown (`SampleViewer.tsx:28`) | latest (`SampleViewer.tsx:28`, null = latest) | 0 to evaluations−1 | Y | – | – | Y | – | – | step and loss shown beside it (`:86`) |
 | Parameter | select·view | `features/runs/LayerStats.tsx:105` | client only: parameter whose weight and gradient norms are charted (`LayerStats.tsx:57`) | `defaultParameter(names)` (`LayerStats.tsx:57`) | recorded parameter names | P | – | N | Y | N·g✓ | – | n4 |
@@ -1292,7 +1292,7 @@ Notes:
 ### Buttons that act
 | Button | Where | What it does in the code (file:line) | Says what it will do | Says if undoable | Connects out? / stated | Notes |
 |---|---|---|---|---|---|---|
-| Pause | `features/runs/RunHeader.tsx:97` (called `:129`) | `POST /api/runs/{id}/pause` (`runs/queries.ts:68`) → `server/modellab/training/worker.py:1803` sets paused after the current step | Y (`RunHeader.tsx:107`) | Y (Resume, `:107`) | No | |
+| Pause | `features/runs/RunHeader.tsx:97` (called `:129`) | `POST /api/runs/{id}/pause` (`api/runQueries.ts:68`) → `server/modellab/training/worker.py:1803` sets paused after the current step | Y (`RunHeader.tsx:107`) | Y (Resume, `:107`) | No | |
 | Resume | `RunHeader.tsx:97` (called `:130`) | `POST …/resume` → `worker.py:1811` | Y (`:107`) | – | No | |
 | Stop | `RunHeader.tsx:97` (called `:131`) | `POST …/stop` → `worker.py:1820`: save a checkpoint and stop after the step; a queued run leaves the queue | Y (`:107`, `:120`) | P (Continue offered after; not said beside Stop) | No | |
 | Continue from step N / Start again from step 0 | `RunHeader.tsx:97` (called `:134`) | `POST …/continue` (`queries.ts:66-68`) → `server/modellab/training/routes.py:245` `carry_on` → `worker.py:989` `start(resume=True)`: rows and snapshots after that checkpoint are dropped (`worker.py:995-997`) | P (label gives the step) | N (dropping later rows and snapshots is not stated) | No | n8 |

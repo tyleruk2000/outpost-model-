@@ -14,7 +14,7 @@ import type { ControlExplanation } from "./types";
 
 const NO_REASON = "The code records no reason for this default.";
 const CONTRACT = "server/modellab/tuning/chat_lesson_contract.py RECIPE";
-const LIFECYCLE = "web/src/features/runs/queries.ts runAction; server/modellab/tuning/chat_run.py";
+const LIFECYCLE = "web/src/api/runQueries.ts runAction; server/modellab/tuning/chat_run.py";
 
 export const tuningControls = {
   "tuning.setup.use_local": {

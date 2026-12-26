@@ -23,7 +23,7 @@ import { useEffect, useRef } from "react";
 import { api } from "../../api/client";
 import { useLiveEvents } from "../../api/events";
 import type { LabEvent, RunEvalRow, RunMetrics, RunStepRow } from "../../api/types";
-import { runPath } from "./queries";
+import { runPath } from "../../api/runQueries";
 
 /** How often gathered events are written to the cache. */
 export const FLUSH_MS = 150;

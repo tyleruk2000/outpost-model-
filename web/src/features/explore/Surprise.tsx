@@ -32,7 +32,7 @@ import { exactText, spokenText, type TokenMark, type TokenShade, TokenStrip } fr
 import { ApiError } from "../../api/client";
 import { CheckpointPicker } from "./CheckpointPicker";
 import { Panel } from "./Panel";
-import { shortId } from "../runs/queries";
+import { shortId } from "../../api/runQueries";
 import { type SurpriseInput, splitSampleQuery, surpriseQuery } from "./queries";
 import { type ExploreParams, parseCheckpoint, savedSteps, type SurpriseSource } from "./state";
 import "./surprise.css";

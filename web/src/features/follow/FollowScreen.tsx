@@ -11,7 +11,7 @@ import { runPrivacyWarning, usePrivateModelConsent } from "../../components/Priv
 import { StagePayloadFlow } from "./StagePayloadFlow";
 import { formatCount } from "../../components/format";
 import { runOptionLabel, useRecordNames } from "../../components/recordNames";
-import { RUN_STATUS_LABELS } from "../runs/queries";
+import { RUN_STATUS_LABELS } from "../../api/runQueries";
 import { datasetQuery } from "../../api/datasetQueries";
 import { savedSteps } from "../explore/state";
 import { observeStep } from "../microscope/modelState";

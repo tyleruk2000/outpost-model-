@@ -38,7 +38,7 @@ import { WhereTimeGoes } from "./WhereTimeGoes";
 import { Hardware } from "./Hardware";
 import { useRunMetrics } from "./metrics";
 import { removedCheckpointsFor } from "./RemovedSaves";
-import { describeShape, isActive, runQuery, shortId, trainedOnName } from "./queries";
+import { describeShape, isActive, runQuery, shortId, trainedOnName } from "../../api/runQueries";
 import { latestSavedEvaluation, LossChart } from "./RunCharts";
 import { RunSummary } from "./RunSummary";
 import { RunTiles } from "./RunTiles";

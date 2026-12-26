@@ -14,7 +14,7 @@ import { accessRequired, sessionGeneration, useAccessRequired } from '../../api/
 import { datasetsQuery, datasetIsUsable } from '../../api/datasetQueries';
 import { observeStep } from '../microscope/modelState';
 import { savedChoices, type SaveChoice } from '../runs/savedComparison';
-import { shortId, trainedOnName } from '../runs/queries';
+import { shortId, trainedOnName } from '../../api/runQueries';
 import { archiveOffline } from '../../components/ArchiveNotice';
 import { guideHref } from '../../content/guideSlugs';
 import { previewNative, startNative, type NativePreview, type NativeSelection } from './nativeApi';

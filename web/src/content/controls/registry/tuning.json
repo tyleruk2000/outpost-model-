@@ -115,7 +115,7 @@
    "does": "Stops the run once the update in progress has finished. If that step has no scheduled save (the recipe saves steps 0, 1, 4, 8 and 12), the run saves it first, so no completed update is lost.",
    "undo": "Continue from latest save carries on from that save.",
    "connectsOut": false,
-   "source": "web/src/features/runs/queries.ts runAction; server/modellab/tuning/chat_run.py"
+   "source": "web/src/api/runQueries.ts runAction; server/modellab/tuning/chat_run.py"
   },
   "tuning.run.pause": {
    "kind": "action",
@@ -123,7 +123,7 @@
    "does": "Holds the run after the update it is on. Nothing is saved, and the model stays open in its process while paused.",
    "undo": "Resume paused training carries on from there.",
    "connectsOut": false,
-   "source": "web/src/features/runs/queries.ts runAction; server/modellab/tuning/chat_run.py"
+   "source": "web/src/api/runQueries.ts runAction; server/modellab/tuning/chat_run.py"
   },
   "tuning.run.resume": {
    "kind": "action",
@@ -131,7 +131,7 @@
    "does": "Lets the paused run take its next update. Nothing is reloaded.",
    "undo": "Pause it again.",
    "connectsOut": false,
-   "source": "web/src/features/runs/queries.ts runAction; server/modellab/tuning/chat_run.py"
+   "source": "web/src/api/runQueries.ts runAction; server/modellab/tuning/chat_run.py"
   },
   "tuning.run.continue": {
    "kind": "action",
@@ -139,7 +139,7 @@
    "does": "Queues the stopped run again from its latest save (a scheduled save or the one made at Stop), with its optimiser state, and repeats any updates made after it. It does not use the step selected for reading.",
    "undo": "It can be stopped again; saved steps are kept.",
    "connectsOut": false,
-   "source": "web/src/features/runs/queries.ts runAction; server/modellab/tuning/chat_run.py (restore_before_rewind)"
+   "source": "web/src/api/runQueries.ts runAction; server/modellab/tuning/chat_run.py (restore_before_rewind)"
   },
   "tuning.run.step": {
    "kind": "setting",

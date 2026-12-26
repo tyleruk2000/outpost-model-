@@ -17,7 +17,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import { useLiveEvents } from "../../api/events";
 import type { HardwareSummary, LabEvent, RunHardwareRow, RunStepRow } from "../../api/types";
-import { runPath } from "./queries";
+import { runPath } from "../../api/runQueries";
 
 const DEVICE_NAMES: Record<string, string> = { cpu: "the CPU", mps: "Apple's GPU (mps)", cuda: "an NVIDIA GPU (cuda)" };
 

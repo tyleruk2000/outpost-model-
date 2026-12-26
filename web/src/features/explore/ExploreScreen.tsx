@@ -18,7 +18,7 @@ import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { inspectEncoderPath } from "../embeddings/scratchLinks";
 import { microscopePath, microscopeSearch } from "../microscope/paths";
-import { shortId } from "../runs/queries";
+import { shortId } from "../../api/runQueries";
 import { MissingChatHandoff } from "../chat/HistoricalChat";
 import { ExploreView } from "./ExploreView";
 import { RecordedExplore } from "./RecordedExplore";

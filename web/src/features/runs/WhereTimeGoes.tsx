@@ -5,7 +5,7 @@ import type { RunInfo, RunPhaseRow, TrainingPhase } from "../../api/types";
 import type { ChartMarker } from "../../components/LineChart";
 import { Explained } from "../../components/ControlHelp";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { isActive } from "./queries";
+import { isActive } from "../../api/runQueries";
 import { trainingDeviceName } from "./hardwareHelpers";
 import { phases, totalPhases, usePhases, type PhaseTotal } from "./phaseTimings";
 import "./phaseTimings.css";

@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { api } from "../../api/client";
 import { useLiveEvents } from "../../api/events";
 import type { RunPhaseRow, TrainingPhase } from "../../api/types";
-import { runPath } from "./queries";
+import { runPath } from "../../api/runQueries";
 
 export const phases: { key: TrainingPhase; label: string; meaning: string; colour: string }[] = [
   { key: "data", label: "Preparing the batch", meaning: "Choose windows of text, read their token numbers and assemble the inputs and next-token targets.", colour: "var(--series-1)" },

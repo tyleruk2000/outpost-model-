@@ -10,7 +10,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { RunInfo, TokeniserInfo } from "../api/types";
 import { datasetsQuery } from "../api/datasetQueries";
-import { trainedOnName } from "../features/runs/queries";
+import { trainedOnName } from "../api/runQueries";
 import { tokenisersQuery, typeLabel } from "../api/tokeniserQueries";
 
 export interface RecordNames {

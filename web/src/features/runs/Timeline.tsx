@@ -35,7 +35,7 @@ import { evaluateEncoderPath } from "../embeddings/scratchLinks";
 import { defaultPrompt } from "../explore/state";
 import { trainFieldId, twentySnapshots } from "../train/form";
 import { kindsQuery } from "../train/queries";
-import { isActive, lossesQuery, runQuery, shortId } from "./queries";
+import { isActive, lossesQuery, runQuery, shortId } from "../../api/runQueries";
 import { FRAME_MS, Scrubber, type Speed } from "./Scrubber";
 import {
   type Assembled,

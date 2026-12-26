@@ -11,7 +11,7 @@ import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
 import { runPrivacyWarning, usePrivateModelConsent } from "../../components/PrivateModelConsent";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { archiveOffline } from "../../components/ArchiveNotice";
-import { isActive, runActionKey, runPath, runQuery } from "./queries";
+import { isActive, runActionKey, runPath, runQuery } from "../../api/runQueries";
 import { timelinePath } from "./Timeline";
 import { TrainingLessonEvidence } from "./TrainingLessonEvidence";
 import type { LessonComparison } from "./trainingLessonModel";

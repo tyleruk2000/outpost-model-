@@ -25,7 +25,7 @@ import { ConfirmDeletion, serverDeletion } from "../../components/ConfirmDeletio
 import { Explained } from "../../components/ControlHelp";
 import { formatBytes, formatCount } from "../../components/format";
 import { archiveOffline } from "../../components/ArchiveNotice";
-import { isActive, shortId } from "./queries";
+import { isActive, shortId } from "../../api/runQueries";
 
 function plural(count: number, one: string, many: string): string {
   return count === 0 ? `no ${many}` : `${formatCount(count)} ${count === 1 ? one : many}`;

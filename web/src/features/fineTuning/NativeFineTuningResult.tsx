@@ -11,7 +11,7 @@ import { accessRequired, sessionGeneration, useAccessRequired } from '../../api/
 import { observeStep, type SavedObservation } from '../microscope/modelState';
 import { ComparedPrompts } from '../runs/ComparedPrompts';
 import { MatchedValidation } from '../runs/MatchedValidation';
-import { isActive, runAction } from '../runs/queries';
+import { isActive, runAction } from '../../api/runQueries';
 import { savedChoices, type SaveChoice } from '../runs/savedComparison';
 import { archiveOffline } from '../../components/ArchiveNotice';
 import '../runs/runs.css';

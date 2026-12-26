@@ -18,7 +18,7 @@ import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { inspectEncoderPath } from "../embeddings/scratchLinks";
 import { chooseRun, chooseStep, readParams, savedSteps } from "../explore/state";
-import { shortId } from "../runs/queries";
+import { shortId } from "../../api/runQueries";
 import { formatCount } from "../../components/format";
 import { kindsQuery } from "../train/queries";
 import { ChatView } from "./ChatView";

@@ -29,7 +29,7 @@ import { ordinal } from "../train/queue";
 import { brokenMeasureOf, checkHolds, isRiseMeasure, measureOf } from "./compare";
 import { ComparePhases } from "./WhereTimeGoes";
 import { CompareView } from "./CompareRuns";
-import { experimentQuery, formatLoss, lossesQuery, shortId } from "./queries";
+import { experimentQuery, formatLoss, lossesQuery, shortId } from "../../api/runQueries";
 import { RunStatusWord } from "./RunStatusWord";
 import "./runs.css";
 

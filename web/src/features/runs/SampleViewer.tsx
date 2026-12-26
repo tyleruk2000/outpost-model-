@@ -9,7 +9,7 @@ import type { RunEvalRow } from "../../api/types";
 import { Explained } from "../../components/ControlHelp";
 import { ReproduceThis } from "../../components/ReproduceThis";
 import { formatCount } from "../../components/format";
-import { formatLoss } from "./queries";
+import { formatLoss } from "../../api/runQueries";
 
 /** How long each evaluation's sample stays on screen while playing. */
 export const PLAY_MS = 900;

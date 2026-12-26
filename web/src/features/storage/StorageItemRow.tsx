@@ -7,7 +7,7 @@ import { ConfirmDeletion, serverDeletion } from "../../components/ConfirmDeletio
 import { formatBytes } from "../../components/format";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState } from "../../components/StateViews";
-import { isActive, trainedOnName } from "../runs/queries";
+import { isActive, trainedOnName } from "../../api/runQueries";
 import { storageKey } from "./queries";
 import { RetentionPreview } from "./RetentionPreview";
 

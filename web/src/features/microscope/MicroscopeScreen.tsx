@@ -18,7 +18,7 @@ import { matchesRecordedChatConsent } from "../chat/RecordedChatConsent";
 import { accessRequired, sessionGeneration, useAccessRequired } from "../../api/accessSession";
 import { inspectEncoderPath } from "../embeddings/scratchLinks";
 import { chooseRun, savedSteps } from "../explore/state";
-import { RUN_STATUS_LABELS, shortId } from "../runs/queries";
+import { RUN_STATUS_LABELS, shortId } from "../../api/runQueries";
 import { archiveOffline } from "../../components/ArchiveNotice";
 import type { SavedSource as EmbeddingSource } from "./embeddings/embeddingsApi";
 import { observeStep } from "./modelState";

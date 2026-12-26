@@ -12,7 +12,7 @@ import { evaluateEncoderPath, inspectEncoderPath } from "../embeddings/scratchLi
 import { observeStep, type SavedObservation } from "../microscope/modelState";
 import { microscopeSearch } from "../microscope/paths";
 import { archiveOffline } from "../../components/ArchiveNotice";
-import { shortId } from "./queries";
+import { shortId } from "../../api/runQueries";
 import { ComparedArrays, ComparedPrompts } from "./ComparedPrompts";
 import { MatchedValidation } from "./MatchedValidation";
 import { savedChoices, sameSave, type SaveChoice } from "./savedComparison";

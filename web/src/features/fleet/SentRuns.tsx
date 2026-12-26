@@ -14,7 +14,7 @@ import { useLayoutEffect, useRef } from "react";
 import { Link, useLocation } from "react-router";
 import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { ErrorState } from "../../components/StateViews";
-import { RUN_STATUS_LABELS } from "../runs/queries";
+import { RUN_STATUS_LABELS } from "../../api/runQueries";
 import { type RemoteRunView, remoteRunPath, remoteRunsQuery } from "./api";
 import { stateWords } from "./fleetWords";
 import { shown, when } from "./MachineCard";

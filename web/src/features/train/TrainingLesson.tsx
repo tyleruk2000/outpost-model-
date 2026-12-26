@@ -13,7 +13,7 @@ import { LearningFlow, type FlowStep } from "../../components/LearningFlow";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { datasetIsUsable, datasetsQuery } from "../../api/datasetQueries";
 import { guideHref } from "../../content/guideSlugs";
-import { runQuery } from "../runs/queries";
+import { runQuery } from "../../api/runQueries";
 import { tokenisersQuery } from "../../api/tokeniserQueries";
 import "./trainingLesson.css";
 

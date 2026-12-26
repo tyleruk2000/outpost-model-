@@ -36,7 +36,7 @@ import { GlossaryTerm } from "../../components/GlossaryTerm";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { LossChart } from "../runs/RunCharts";
-import { comparePath, formatLoss, RUN_STATUS_LABELS, runQuery } from "../runs/queries";
+import { comparePath, formatLoss, RUN_STATUS_LABELS, runQuery } from "../../api/runQueries";
 import { RunStatusWord } from "../runs/RunStatusWord";
 import { fetchCopy, followRemoteRun, type RemoteRunView, remoteRunQuery, remoteRunsQuery, stopRemoteRun } from "./api";
 import { usePageVisible } from "./autoCheck";

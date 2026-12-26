@@ -18,7 +18,7 @@ import { Hardware } from "./Hardware";
 import { LayerGradientsChart } from "./LayerGradientsChart";
 import { LayerStats } from "./LayerStats";
 import { LossComparison } from "./LossComparison";
-import { formatLoss, isActive } from "./queries";
+import { formatLoss, isActive } from "../../api/runQueries";
 import { type EvaluationSelection, LearningRateChart, SpeedCharts, UpdateSpeedChart } from "./RunCharts";
 import { SampleViewer } from "./SampleViewer";
 import { WhereTimeGoes } from "./WhereTimeGoes";

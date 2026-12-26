@@ -27,7 +27,7 @@ import { kindsQuery } from "../train/queries";
 import { matchedLossWindows, parseCompareIds, runLabel, settingsDiff, trainedOnDiff } from "./compare";
 import { formatSetting, LossChart, SampleSet, Section, useRunLosses } from "./compareParts";
 import { FleetComparisonView } from "./FleetComparison";
-import { formatLoss, isActive, runQuery, shortId } from "./queries";
+import { formatLoss, isActive, runQuery, shortId } from "../../api/runQueries";
 import { RunStatusWord } from "./RunStatusWord";
 import { SavedModelComparison } from "./SavedModelComparison";
 

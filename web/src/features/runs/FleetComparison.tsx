@@ -40,7 +40,7 @@ import {
   readComparison, reasonWords,
 } from "./compare";
 import { formatSetting, LossChart, SampleSet, Section, useRunLosses } from "./compareParts";
-import { formatLoss } from "./queries";
+import { formatLoss } from "../../api/runQueries";
 import { RunStatusWord } from "./RunStatusWord";
 import { shortId } from "../../components/recordNames";
 

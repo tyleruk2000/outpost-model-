@@ -33,7 +33,7 @@ import { switchesOn } from "../train/form";
 import { experimentPath, kindsQuery } from "../train/queries";
 import { guideHref } from "../../content/guideSlugs";
 import { ordinal } from "../train/queue";
-import { comparePath, describeShape, formatLoss, stoppedByLab, trainedOnName } from "./queries";
+import { comparePath, describeShape, formatLoss, stoppedByLab, trainedOnName } from "../../api/runQueries";
 import { RunStatusWord } from "./RunStatusWord";
 import { SentRuns } from "../fleet/SentRuns";
 import { useNarrowScreen } from "./useNarrowScreen";

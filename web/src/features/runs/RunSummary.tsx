@@ -10,7 +10,7 @@ import type { RunEvalRow, RunInfo, RunStepRow } from "../../api/types";
 import { formatCount } from "../../components/format";
 import { SummaryStrip, type SummaryItem } from "../../components/SummaryStrip";
 import { sessionTime } from "./Hardware";
-import { describeShape, formatLoss, isActive, trainedOnName } from "./queries";
+import { describeShape, formatLoss, isActive, trainedOnName } from "../../api/runQueries";
 import { queueStart, queueWords } from "./RunList";
 import { RunStatusWord } from "./RunStatusWord";
 import { useNarrowScreen } from "./useNarrowScreen";

@@ -20,7 +20,7 @@ import { HeatLegend } from "../../components/Heatmap";
 import { ReproduceThis, snippetPrompt } from "../../components/ReproduceThis";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { exactText, TokenStrip, visibleText } from "../../components/TokenStrip";
-import { shortId } from "../runs/queries";
+import { shortId } from "../../api/runQueries";
 import { causalMaskOf, HeadGrid, SHARE } from "./AttentionPanel";
 import { ArchiveNotice, archiveOffline } from "../../components/ArchiveNotice";
 import { CheckpointPicker } from "./CheckpointPicker";
