@@ -721,9 +721,64 @@ def test_no_download_thread_is_left_once_the_manager_is_closed(site, manager):
     service = manager()
     made = service.start(site.url("f.bin"), "F", "f.bin", expected_bytes=400_000)
     until(lambda: service.get(made["id"])["received_bytes"] > 0)
+    # This manager's own threads, not any thread of the same name: another test's
+    # manager in the same process must not decide this test.
+    threads = [service._thread, service._workers[made["id"]].thread]
     service.close()
-    names = {thread.name for thread in threading.enumerate() if thread.is_alive()}
-    assert "downloads" not in names and f"download-{made['id']}" not in names
+    assert not any(thread.is_alive() for thread in threads)
+
+
+def test_a_closed_manager_is_not_made_again_by_work_that_comes_late(tmp_path):
+    """Once the lab has closed a data folder's download manager (it is stopping), work
+    that finishes late, such as a dataset build's clean-up, is told downloads are closed:
+    no new manager is made, and no queue starts, until the lab opens it again."""
+    data = tmp_path / "data"
+    first = dl.open_service(data, None, **FAST_OPTIONS)
+    first.start_scheduler()
+    dl.close_service(data)
+    with pytest.raises(LabError) as refused:
+        dl.service_for(data)
+    assert refused.value.code == "downloads_closed" and refused.value.status == 503
+    assert dl.running_service(data) is None and dl.available(data) is None
+    again = dl.open_service(data, None, **FAST_OPTIONS)  # the lab starting again
+    try:
+        assert dl.service_for(data) is again and again._thread.is_alive()
+    finally:
+        dl.close_service(data)
+
+
+def test_a_build_that_ends_after_the_lab_stops_leaves_no_download_manager_running(site, api, small_limits, monkeypatch):
+    """A build says it is ready before its clean-up has run. If the lab stops in between
+    (here held there until it has), the clean-up must not make the folder's download
+    manager again, with its queue running, after the lab has closed it."""
+    import shutil
+
+    from modellab.datasets import builds
+
+    lab, _, _ = api
+    site.files["f.txt"] = Served(story_text(80_000, seed=3))  # large: fetched through a download
+    holding, release = threading.Event(), threading.Event()
+    held = {}
+    real_rmtree = shutil.rmtree
+
+    def rmtree(path, *args, **kwargs):
+        if threading.current_thread().name.startswith("dataset-") and "thread" not in held:
+            held["thread"] = threading.current_thread()
+            holding.set()
+            release.wait(10)
+        return real_rmtree(path, *args, **kwargs)
+
+    monkeypatch.setattr(builds.shutil, "rmtree", rmtree)
+    before = {thread for thread in threading.enumerate() if thread.name == "downloads"}
+    source = {"type": "url", "url": site.url("f.txt"), "confirmed_bytes": len(site.files["f.txt"].data)}
+    dataset_id = lab.client.post("/api/datasets", json={"name": "late", "sources": [source]}).json()["id"]
+    assert holding.wait(20) and made(lab, dataset_id).status == "ready"
+    dl.close_service(lab.data_dir)  # the lab stops while the build is still clearing up
+    release.set()
+    held["thread"].join(10)
+    assert not held["thread"].is_alive()
+    assert dl.running_service(lab.data_dir) is None
+    assert not any(thread.is_alive() for thread in threading.enumerate() if thread.name == "downloads" and thread not in before)
 
 
 def test_a_downloaded_file_is_moved_into_its_dataset_not_copied(site, api, small_limits):

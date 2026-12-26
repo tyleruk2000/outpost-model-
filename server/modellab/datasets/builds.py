@@ -1369,8 +1369,9 @@ def _run(data_dir: Path, info: DatasetInfo, sources: list, bus, build: _Build, c
                 shutil.rmtree(staging, ignore_errors=True)
         finally:
             lifetime.close()
-        if used:
-            service = downloads.service_for(data_dir)
+        # Claims are held only by the running manager; once the lab has closed it (it is
+        # stopping), there is nothing to give back, and no manager is made to do so.
+        if used and (service := downloads.running_service(data_dir)) is not None:
             for item in used:
                 service.release(item.download_id)
         # Leaving the register and saying how it ended are one step: once this build is
