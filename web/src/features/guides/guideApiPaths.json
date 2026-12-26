@@ -1,6 +1,10 @@
 [
   "/api/agents",
   "/api/agents/active",
+  "/api/agents/actors",
+  "/api/agents/actors/{name}",
+  "/api/agents/actors/{name}/check",
+  "/api/agents/actors/{name}/files/{file}",
   "/api/agents/runs/{run_id}",
   "/api/agents/runs/{run_id}/calls/{number}/context",
   "/api/agents/runs/{run_id}/calls/{number}/{side}",
