@@ -275,8 +275,12 @@ test("Machines shows a hostile or broken fake machine's every state in true word
     await atBothWidths(page, async () => {
       await expect(card.getByText(`A different machine now answers at this address: its identity is ${other}, not ${machine}, the one added. Nothing will be sent to it.`)).toBeVisible();
     });
-    // Pressing Check again asks nothing: the pinned identity stops all work.
+    // Pressing Check again asks nothing: the pinned identity stops all work. Its words are
+    // already on the card, so wait for the lab's answer to this press before reading what
+    // reached the machine.
+    const checked = page.waitForResponse(response => response.url().endsWith(`/api/fleet/machines/${machine}/check`));
     await checkShows("Identity changed");
+    expect((await (await checked).json()).state).toBe("fleet_identity_changed");
     expect(await fake.requests()).toEqual(["POST hello"]);
 
     // Still usable by keyboard: Remove opens its question and Escape closes it.
