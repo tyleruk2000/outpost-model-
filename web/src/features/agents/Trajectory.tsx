@@ -68,7 +68,7 @@ export function Trajectory({ record, selectedCall, onInspect }: { record: RunRec
         {record.check && <p className="ag-note">{record.check.rule}{record.check.reasons?.length ? ` ${record.check.reasons.join(" ")}` : ""}</p>}
         {record.totals && <p className="ag-note">{formatCount(record.totals.model_calls)} model calls, {formatCount(record.totals.prompt_tokens)} prompt tokens read
           and {formatCount(record.totals.output_tokens)} written (Ollama’s counts, added up), {ms(record.totals.wall_ms)} on the lab’s clock.</p>}
-        {record.error && <p className="note">{record.error.message}</p>}
+        {record.error && <p className="note">{[record.error.message, record.error.hint].filter(Boolean).join(" ")}</p>}
       </li>
     </ol>
   </div>;
