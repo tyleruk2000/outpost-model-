@@ -31,7 +31,7 @@ import { Page } from "../../components/Page";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { datasetQuery } from "../../api/datasetQueries";
-import { evaluateEncoderPath } from "../embeddings/scratchLinks";
+import { evaluateEncoderPath } from "../embeddings";
 import { defaultPrompt } from "../explore/state";
 import { trainFieldId, twentySnapshots } from "../train/form";
 import { kindsQuery } from "../../api/trainQueries";

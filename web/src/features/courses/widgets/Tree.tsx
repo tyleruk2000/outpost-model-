@@ -7,7 +7,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { ErrorState, Loading } from "../../../components/StateViews";
-import { treeQuery, treesQuery } from "../../modelTree/api";
+import { treeQuery, treesQuery } from "../../modelTree";
 
 /** Short names that fit beside a bar at 390 px; the Model tree screen has the full ones. */
 const SHORT: Record<string, string> = {

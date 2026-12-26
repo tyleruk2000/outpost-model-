@@ -27,7 +27,7 @@ import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
 import { inputEvidence } from "../embeddings/scratchApi";
 import { isEncoderRun, miniLMInput } from "../embeddings/minilmApi";
-import { evaluateEncoderPath } from "../embeddings/scratchLinks";
+import { evaluateEncoderPath } from "../embeddings";
 import { archiveOffline } from "../../components/ArchiveNotice";
 import { switchesOn } from "../train/form";
 import { experimentPath, kindsQuery } from "../../api/trainQueries";

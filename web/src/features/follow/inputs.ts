@@ -1,5 +1,5 @@
 import { readTargets, type TargetData, type TargetSelection } from "../microscope/targets/targetsApi";
-import type { MicroscopeSelection } from "../microscope/selection";
+import type { MicroscopeSelection } from "../microscope";
 
 /** Join verified display pages before using an input for any calculation. */
 export async function readLessonInputs(source: MicroscopeSelection, selection: TargetSelection,

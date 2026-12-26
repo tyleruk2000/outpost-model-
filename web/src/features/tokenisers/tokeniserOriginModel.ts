@@ -1,5 +1,5 @@
 import type { DatasetInfo, Merge, Token } from "../../api/types";
-import { decodeCompleteUtf8 } from "../learn/tokeniserLessonOrigin";
+import { decodeCompleteUtf8 } from "../learn";
 import { BYTE_COUNT } from "./bpe";
 import type { RevisionEncoded } from "../../api/tokeniserQueries";
 

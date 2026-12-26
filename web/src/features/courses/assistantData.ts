@@ -5,8 +5,8 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../api/client";
-import type { Overview } from "../agents/api";
-import type { Catalogue, SearchReceipt, Snapshot } from "../knowledge/types";
+import type { Overview } from "../agents";
+import type { Catalogue, SearchReceipt, Snapshot } from "../knowledge";
 
 export const agentsOverviewQuery = {
   queryKey: ["courses", "agents-overview"] as const,

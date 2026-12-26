@@ -31,7 +31,7 @@ import { formatCount } from "../../components/format";
 import { Page } from "../../components/Page";
 import { ReproduceThis } from "../../components/ReproduceThis";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
-import { inspectEncoderPath } from "../embeddings/scratchLinks";
+import { inspectEncoderPath } from "../embeddings";
 import { kindsQuery } from "../../api/trainQueries";
 import { MAX_STEPS, oneStepQuery, readRequest, sameWeight, writeRequest } from "./oneStepHelpers";
 import { isActive, runQuery, shortId } from "../../api/runQueries";

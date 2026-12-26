@@ -7,7 +7,7 @@ import { Page } from "../../components/Page";
 import { Explained } from "../../components/ControlHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { CaptureDetail } from "./CaptureDetail";
-import { CompareView } from "../outpostChat/CompareView";
+import { CompareView } from "../outpostChat";
 import { RecorderQuestion } from "./RecorderQuestion";
 import { RecorderSetup } from "./RecorderSetup";
 import { turnPath, useRecorderStatus } from "./queries";

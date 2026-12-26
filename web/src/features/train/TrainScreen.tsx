@@ -26,7 +26,7 @@ import { TrainForm } from "./TrainForm";
 import { TrainingDiagrams } from "./TrainingDiagrams";
 import { TrainingLesson } from "./TrainingLesson";
 import "./train.css";
-import { FineTuning } from "../fineTuning/FineTuning";
+import { FineTuning } from "../fineTuning";
 
 const ChatTuning = lazy(() => import("../tuning/ChatTuning"));
 

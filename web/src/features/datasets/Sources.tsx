@@ -9,7 +9,7 @@ import { formatCount } from "../../components/format";
 import { describedBy } from "../../components/GenerationSettings";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { measuredProblem, measureText, TextLimitNote, textLimitProblem } from "../../components/TextLimitNote";
-import { FolderPicker } from "../access/FolderPicker";
+import { FolderPicker } from "../access";
 import { OutpostMcpSource } from "./OutpostMcpSource";
 import { HubSource } from "./HubSource";
 import { RemoteSource } from "./RemoteSource";

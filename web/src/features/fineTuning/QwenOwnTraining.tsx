@@ -10,7 +10,7 @@ import type { ExamplesInfo } from './qwenTypes';
 import { type TrainingInfo, qwenExamplesApi } from './qwenExamplesApi';
 import { waitForPoll } from './gpt2Api';
 import { QwenOwnComparison } from './QwenOwnComparison';
-import { ChatTuningExport } from '../tuning/ChatTuningExport';
+import { ChatTuningExport } from '../tuning';
 import { shortId } from "../../components/recordNames";
 
 const glossary = (slug: string, text: string) => <Link to={guideHref('docs/glossary.md', slug)}>{text}</Link>;

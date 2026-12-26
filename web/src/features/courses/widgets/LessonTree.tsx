@@ -9,8 +9,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../../api/client";
 import { ErrorState, Loading } from "../../../components/StateViews";
-import type { Tree, TreeSummary } from "../../modelTree/api";
-import { ChangePicture } from "../../modelTree/TreeView";
+import { type Tree, type TreeSummary, ChangePicture } from "../../modelTree";
 import { formatAnswer } from "../compute";
 import { RECORDED_TREE, RECORDED_TREE_SOURCE } from "../treeRecording";
 

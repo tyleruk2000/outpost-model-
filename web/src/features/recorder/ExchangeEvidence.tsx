@@ -4,7 +4,7 @@ import { ErrorState, Loading } from "../../components/StateViews";
 import { guideHref } from "../../content/guideSlugs";
 import { DataText, Facts, object } from "./Display";
 import { readReply, recognisePack, requestFields, unpack } from "./evidence";
-import { ContextView } from "../outpostChat/ContextView";
+import { ContextView } from "../outpostChat";
 import { bodyPath, useBody } from "./queries";
 import type { BodyPreview, Exchange } from "./types";
 

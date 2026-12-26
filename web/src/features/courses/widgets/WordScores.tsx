@@ -17,7 +17,7 @@ import { Empty, ErrorState, Loading } from "../../../components/StateViews";
 import { useSearchFor } from "../assistantData";
 import { moveBetween } from "../exercises/Choice";
 import { Feedback } from "../exercises/shared";
-import type { SearchReceipt, Snapshot } from "../../knowledge/types";
+import type { SearchReceipt, Snapshot } from "../../knowledge";
 
 export interface WordPart { term: string; count: number; score: number }
 export interface ScoredPassage { chunk_id: string; rank: number; score: number; position: number; text: string; length: number; length_correction: number | null; words: WordPart[] }

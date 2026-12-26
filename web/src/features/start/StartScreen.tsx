@@ -18,7 +18,7 @@ import { FIRST_COURSE } from "../../content/courses";
 import { lessonsOf } from "../../content/courses/types";
 import { COMMON } from "../../content/courses/strings";
 import { progressQuery } from "../courses/api";
-import { ContinueLink } from "../courses/CoursesScreen";
+import { ContinueLink } from "../courses";
 import { continuePlace, lessonDone, lessonHref } from "../courses/progress";
 import { followJourney, journeySteps, useJourneyLab, useJourneyState } from "./journey";
 import "./start.css";

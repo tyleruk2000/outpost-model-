@@ -7,7 +7,7 @@
 
 import type { MeasuredCheck, RunConfig, RunInfo, RunLossEval, RunLosses, TrainedOn } from "../../api/types";
 import type { ChartSeries } from "../../components/LineChart";
-import { shown } from "../fleet/MachineCard";
+import { shown } from "../fleet";
 import { shortId } from "../../api/runQueries";
 import { shortId as shortIdOf } from "../../components/recordNames";
 

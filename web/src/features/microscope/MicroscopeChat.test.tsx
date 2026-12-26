@@ -9,8 +9,7 @@ import { fakeEventSource, fakeFetch, type Route, type Routes } from "../../test/
 import { testQueryClient } from "../../test/render";
 import { requireAccess } from "../../api/accessSession";
 import { clearChatHandoff, getChatHandoff, openChatHandoff } from "../chat/chatHandoff";
-import { RecordedChatEvidence } from "../chat/RecordedChatEvidence";
-import type { Reply } from "../chat/conversation";
+import { RecordedChatEvidence, type Reply } from "../chat";
 import type { ModelManifest } from "./modelState";
 import { expectEveryControlExplained } from "../../test/explained";
 

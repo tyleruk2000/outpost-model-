@@ -10,7 +10,7 @@ import { api } from "../../../api/client";
 import { Explained } from "../../../components/ControlHelp";
 import { OllamaLocalOnly } from "../../../components/OllamaLocalOnly";
 import { Loading } from "../../../components/StateViews";
-import type { Connection } from "../../agents/api";
+import type { Connection } from "../../agents";
 
 export function OllamaCheck() {
   const look = useMutation({ mutationFn: () => api.post<Connection>("/api/agents/connect") });

@@ -8,7 +8,7 @@ import { runPrivacyWarning, usePrivateModelConsent } from "../../components/Priv
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { accessRequired, sessionGeneration, useAccessRequired } from "../../api/accessSession";
 import { isEncoderRun } from "../embeddings/minilmApi";
-import { evaluateEncoderPath, inspectEncoderPath } from "../embeddings/scratchLinks";
+import { evaluateEncoderPath, inspectEncoderPath } from "../embeddings";
 import { observeStep, type SavedObservation } from "../microscope/modelState";
 import { microscopeSearch } from "../microscope/paths";
 import { archiveOffline } from "../../components/ArchiveNotice";

@@ -24,7 +24,7 @@ import { readCatalogue } from "../microscope/tensors/tensorApi";
 import { CapturedReplay } from "../microscope/debugger/CapturedReplay";
 import { ProbeControls, lessonProbe } from "./ProbeControls";
 import { StageEvidence } from "./StageEvidence";
-import { ReadingModes } from "../learning/ReadingModes";
+import { ReadingModes } from "../learning";
 import { ReadingPlayback } from "../learning/ReadingPlayback";
 import { TrainingExample, pieceName } from "../learning/TrainingExample";
 import { ArchitectureEvidence } from "./ArchitectureEvidence";

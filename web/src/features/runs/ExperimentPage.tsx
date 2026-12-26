@@ -22,7 +22,7 @@ import { formatCount } from "../../components/format";
 import { Page } from "../../components/Page";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
-import { capitalised, describeCheck, measureName, spread } from "../train/Experiments";
+import { capitalised, describeCheck, measureName, spread } from "../train";
 import { catalogueQuery } from "../../api/trainQueries";
 import { typeLabel } from "../../api/tokeniserQueries";
 import { ordinal } from "../train/queue";

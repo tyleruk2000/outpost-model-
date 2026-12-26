@@ -31,8 +31,7 @@ import { Explained } from "../../components/ControlHelp";
 import { formatBytes, formatCount } from "../../components/format";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
-import { machinesQuery } from "../fleet/api";
-import { when } from "../fleet/MachineCard";
+import { machinesQuery, when } from "../fleet";
 import { guideHref } from "../../content/guideSlugs";
 import { kindsQuery } from "../../api/trainQueries";
 import {

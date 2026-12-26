@@ -8,7 +8,7 @@ import { Explained } from "../../components/ControlHelp";
 import { ErrorState, Loading } from "../../components/StateViews";
 import { CalculationSteps } from "./CalculationSteps";
 import { RecordedDraw } from "./RecordedDraw";
-import { TraceValue } from "../explore/TraceValue";
+import { TraceValue } from "../explore";
 import { guideHref } from "../../content/guideSlugs";
 import { exactText, spokenText } from "../../components/TokenStrip";
 import { decisionWindow, replyText, type Reply } from "./conversation";

@@ -9,10 +9,10 @@ import { ControlHelp, Explained, useExplained } from '../../components/ControlHe
 import { Empty, ErrorState, Loading } from '../../components/StateViews';
 import { accessRequired, sessionGeneration, useAccessRequired } from '../../api/accessSession';
 import { observeStep, type SavedObservation } from '../microscope/modelState';
-import { ComparedPrompts } from '../runs/ComparedPrompts';
-import { MatchedValidation } from '../runs/MatchedValidation';
+import { ComparedPrompts } from '../runs';
+import { MatchedValidation } from '../runs';
 import { isActive, runAction } from '../../api/runQueries';
-import { savedChoices, type SaveChoice } from '../runs/savedComparison';
+import { savedChoices, type SaveChoice } from '../runs';
 import { archiveOffline } from '../../components/ArchiveNotice';
 import '../runs/runs.css';
 

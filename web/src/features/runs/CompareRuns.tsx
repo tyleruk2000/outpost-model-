@@ -22,7 +22,7 @@ import { Page } from "../../components/Page";
 import { SeeElsewhere } from "../../components/SeeElsewhere";
 import { Empty, ErrorState, Loading } from "../../components/StateViews";
 import { TableScroll } from "../../components/TableScroll";
-import { evaluateEncoderPath } from "../embeddings/scratchLinks";
+import { evaluateEncoderPath } from "../embeddings";
 import { kindsQuery } from "../../api/trainQueries";
 import { matchedLossWindows, parseCompareIds, runLabel, settingsDiff, trainedOnDiff } from "./compare";
 import { formatSetting, LossChart, SampleSet, Section, useRunLosses } from "./compareParts";

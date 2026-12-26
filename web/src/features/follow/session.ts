@@ -5,7 +5,7 @@ import type { CapturedStep, Probe } from "../microscope/debugger/debuggerApi";
 import type { TensorCatalogue } from "../microscope/tensors/tensorApi";
 import type { PromptObservation, PromptGeneration } from "../microscope/prompt/promptApi";
 
-import type { ReadingMode } from "../learning/ReadingModes";
+import type { ReadingMode } from "../learning";
 
 export const LESSON_TTL = 15 * 60 * 1000;
 export type Lesson = Readonly<{

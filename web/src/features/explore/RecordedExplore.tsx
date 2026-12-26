@@ -11,11 +11,7 @@ import {
   authoriseChatHandoff, chatReturnPath, exploreChatPath, microscopeChatPath, playbackChatPath, readChatHandoffKey,
   revokeChatHandoff, type ChatHandoff, useChatHandoff,
 } from "../chat/chatHandoff";
-import { idsUpTo } from "../chat/conversation";
-import { MissingChatHandoff } from "../chat/HistoricalChat";
-import { PortableReplyExport } from "../chat/PortableReplyActions";
-import { matchesRecordedChatConsent, RecordedChatConsent } from "../chat/RecordedChatConsent";
-import { RecordedChatEvidence } from "../chat/RecordedChatEvidence";
+import { idsUpTo, MissingChatHandoff, PortableReplyExport, matchesRecordedChatConsent, RecordedChatConsent, RecordedChatEvidence } from "../chat";
 import { ReplyPlayback } from "../chat/ReplyPlayback";
 import { MeasuredPath } from "../chat/ReplyWalkthrough";
 import { archiveOffline } from "../../components/ArchiveNotice";
