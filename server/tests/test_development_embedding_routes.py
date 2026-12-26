@@ -253,7 +253,8 @@ def test_a_stand_in_child_writes_inside_its_job_and_is_refused_outside(tmp_path)
         assert ran.returncode == 0, ran.stderr
         assert ran.stdout.split() == ["written", "written", "written", "refused", "refused", "offline"]
         assert (job / "inside.txt").read_text() == "x" and not outside.exists() and not shared.exists()
-        # The same child under offline.sb, as the rerun runs today: offline, but writes anywhere.
+        # The same child under offline.sb, as evaluate.py run by hand starts its tools: offline,
+        # but writes anywhere.
         today = _stand_in(["/usr/bin/sandbox-exec", "-f", str(development_routes._PROFILE)], outside)
         assert today.stdout.split() == ["written", "offline"]
     finally:
@@ -321,14 +322,15 @@ _REAL_RERUN = pytest.mark.skipif(
 
 
 @_REAL_RERUN
-def test_the_real_rerun_completes_with_writes_confined_to_its_job(lab, monkeypatch):
-    """The proof `_CONFINE_WRITES` waits for: the real tools, offline, writing only in the
-    job. Run it on the machine with the prerequisites; if it fails, the sandbox's refusals
-    in the system log (log show --predicate 'sender == \"Sandbox\"') name what was written."""
+def test_the_real_rerun_completes_with_writes_confined_to_its_job(lab):
+    """The check `_CONFINE_WRITES` was switched on after: the real tools, offline, writing
+    only in the job, with the sandbox the route starts as shipped. Run it on the machine with
+    the prerequisites; if it fails, the sandbox's refusals in the system log
+    (/usr/bin/log show --predicate 'sender == \"Sandbox\"') name what was written."""
     from modellab.embeddings import development_routes
 
     assert development_routes._local_config() is not None, "MODELLAB_DEVELOPMENT_EVAL_CONFIG is set but not usable"
-    monkeypatch.setattr(development_routes, "_CONFINE_WRITES", True)
+    assert development_routes._CONFINE_WRITES is True
     reply = lab.client.post("/api/embeddings/development/rerun", json={})
     assert reply.status_code == 200, reply.text
     assert reply.json()["configured"] is True and len(reply.json()["revision"]) == 64

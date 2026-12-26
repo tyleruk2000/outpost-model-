@@ -276,7 +276,10 @@ Run by hand, `evaluate.py` starts each tool under
 file writes. Started from the lab, the whole rerun runs under a profile that
 also refuses file writes outside the rerun's own job folder
 (`confined_profile` in `server/modellab/embeddings/development_routes.py`,
-switched by `_CONFINE_WRITES`). To check it again with the real tools, with
+switched by `_CONFINE_WRITES`). The profile limits what the rerun's own
+processes write; a macOS service they ask to save something, such as the
+preferences service, writes as itself and is not limited. The rerun is
+offered only on macOS. To check it again with the real tools, with
 the configuration above set, run from `server/`:
 
 ```sh

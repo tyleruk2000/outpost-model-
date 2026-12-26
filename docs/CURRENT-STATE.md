@@ -608,11 +608,17 @@ review (records in the ledger):
   rerun (MiniLM, node and the staged Outpost app) passed under it on the owner's Mac with
   the same ranks and metrics as unconfined; the writes it refused were temporary-file
   probes of `/private/tmp` and `/private/var/tmp`, libomp's marker file and
-  `/dev/dtracehelper`, which the tools do without. `MODELLAB_TEST_REAL_CONFINED_RERUN=1`
-  with `MODELLAB_DEVELOPMENT_EVAL_CONFIG` runs that check again. The 2 December pins of
-  the comparison (the Outpost stage receipt, the passing q8 worker report, the tuned
-  model's ID and lineage) were moved to that Mac's files of 21 December the same day.
-  test). The container image's missing files (`lab-9bu`) were fixed on 6 December.
+  `/dev/dtracehelper`, which the tools do without. The profile limits the rerun's own
+  processes; a macOS service they ask to save something (the preferences service, for
+  example) writes as itself. The rerun is offered only on macOS; elsewhere the page says
+  so. `MODELLAB_TEST_REAL_CONFINED_RERUN=1` with `MODELLAB_DEVELOPMENT_EVAL_CONFIG` runs
+  that check again. The 2 December pins of the comparison (the Outpost stage receipt, the
+  passing q8 worker report, the tuned model's ID and lineage) were moved to that Mac's
+  files of 21 December the same day. The recorded example bundled with the lab
+  (`development-example.json`) is still the 2 December measurement: it names the earlier
+  q8 candidate (`minilm-onnx-4f387c37…`) and scratch run (`b40d42a02317`), and its ranks
+  and metrics are the same as the 26 December rerun's. The container image's missing
+  files (`lab-9bu`) were fixed on 6 December.
 - **The owner's list of next projects, 6 December.** Built: thinking models, Outpost
   chat through the lab (the recorder's context view, case sets and model comparison),
   more data sources (Parquet and JSON tables, Notion export snapshots, the One format
