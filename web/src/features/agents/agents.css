@@ -212,3 +212,34 @@
 .br-growth__bar { fill: var(--series-1); }
 .br-growth__window { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 4 3; }
 .br-claim { margin: 0; font-style: italic; overflow-wrap: anywhere; }
+
+/* An agent that sleeps (ActorTab and its parts). Tokens only; every colour here has its word beside it. */
+/* The tab's sections stay the page's own children for its spacing; the wrapper only marks them. */
+.ag-actor { display: contents; }
+
+.ag-actor__process { margin: 0; max-inline-size: var(--measure); }
+.ag-actor-neutral { color: var(--ink-2); background: var(--surface-sunken); border-color: var(--line-2); }
+.ag-actor-label { font-weight: var(--weight-regular); color: var(--ink-2); }
+.ag-actor-totals dd { font-size: var(--text-md); }
+.ag-actor-wakes { min-inline-size: 60rem; }
+/* Wide enough that a timer's key is not broken letter by letter at 390 px; TableScroll scrolls it. */
+.ag-actor-timers { min-inline-size: 36rem; }
+.ag-actor-life { display: block; inline-size: 100%; block-size: var(--space-5); border: var(--line-width) solid var(--line-2); border-radius: var(--radius-sm); }
+.ag-actor-life__asleep, .ag-actor-swatch--asleep { fill: var(--surface-sunken); background: var(--surface-sunken); }
+.ag-actor-life__awake, .ag-actor-swatch--awake { fill: var(--series-1); background: var(--series-1); }
+.ag-actor-life__unknown, .ag-actor-swatch--unknown { fill: var(--status-idle); background: var(--status-idle); }
+.ag-actor-swatch--asleep { border: var(--line-width) solid var(--line-2); }
+.ag-actor-cycle { display: block; inline-size: 100%; max-inline-size: 44rem; block-size: auto; }
+.ag-actor-cycle__box { fill: var(--surface-raised); stroke: var(--line-2); stroke-width: 1.5; }
+.ag-actor-cycle__box--files { fill: var(--diagram-input-wash); stroke: var(--diagram-input); }
+.ag-actor-cycle__box--process { fill: var(--diagram-operation-wash); stroke: var(--diagram-operation); }
+.ag-actor-cycle__box--fixed { fill: var(--surface-sunken); stroke: var(--line-2); stroke-dasharray: 5 4; }
+.ag-actor-cycle__title { fill: var(--ink-1); font-size: var(--text-sm); font-weight: var(--weight-bold); }
+.ag-actor-cycle__text { fill: var(--ink-2); font-size: var(--text-xs); }
+.ag-actor-cycle__edge { stroke: var(--ink-2); stroke-width: 1.5; fill: none; }
+.ag-actor-cycle__head { fill: var(--ink-2); }
+.ag-actor-steps { margin: 0; padding-inline-start: var(--space-6); display: grid; gap: var(--space-2); max-inline-size: var(--measure); }
+.ag-actor-said { margin: 0; padding: var(--space-3); border: var(--line-width) solid var(--line-1); border-radius: var(--radius-md);
+  background: var(--surface-sunken); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.ag-actor-said code { overflow-wrap: anywhere; }
+.ag-actor-message { inline-size: 100%; min-block-size: 5rem; max-inline-size: var(--measure); }
