@@ -19,6 +19,16 @@ What a program can reach:
 Every limit (`Limits`) ends the program with its own ending (`LimitReached.limit`).
 A runtime fault, such as a missing key, ends it with `ProgramError`. The child process
 that runs this (`child.py`) adds the operating system's limits.
+
+What this is not: the child runs as the same user as the server, so it could read the
+lab's data folder and the owner's files and open connections if anything in it asked.
+Nothing at the operating-system level prevents that; it rests on this module giving a
+program no way to name a file, a socket or a module. The operating system adds only a
+processor-time limit, and a memory limit on Linux (macOS does not enforce one). One
+operation inside Python itself is not stepped, so a slow one the checks here did not
+foresee is ended only by the parent's wall deadline or the processor-time limit.
+Model text is run only through `host.run_program`, never by calling `run` in the
+server's own process, where none of those outer limits apply.
 """
 
 import ast
@@ -60,6 +70,46 @@ _METHOD_SIGNATURES: dict[str, tuple[tuple[str, ...], int]] = {
 }
 _KEYED = ("sorted", "min", "max")
 
+# What one item made costs, counted against `values_made`, where it holds more than one
+# reference: a pair from .items() or enumerate() is a new tuple of two, and a dict's entry
+# costs about four times a list's item. So the count bounds the memory a program can hold.
+_PAIR_UNITS = 3
+_ENTRY_UNITS = 2
+
+# Every node type of Python's parse tree, by class name, on exactly one of two lists. The
+# walker runs only the first; the check refuses every other node it meets, so a node type
+# a later Python adds is refused (and a test names it until it is put on a list).
+HANDLED_NODES = frozenset({
+    "Module", "Expr", "Assign", "AugAssign", "For", "If", "Break", "Continue", "Pass",
+    "Constant", "Name", "List", "Tuple", "Dict", "BinOp", "UnaryOp", "BoolOp", "Compare", "Call", "Subscript",
+    "JoinedStr", "FormattedValue", "ListComp", "comprehension", "Slice", "keyword", "Load", "Store",
+    "Attribute",  # only as the method in a call: .get(), .items() and the rest of METHODS
+    "Lambda", "arguments", "arg",  # only as key= to sorted, min and max
+    "Add", "Sub", "Mult", "Div", "FloorDiv", "Mod", "Pow", "UAdd", "USub", "Not", "And", "Or",
+    "Eq", "NotEq", "Lt", "LtE", "Gt", "GtE", "In", "NotIn", "Is", "IsNot",
+})
+REFUSED_NODES = frozenset({
+    # the abstract kinds, never made by the parser
+    "AST", "mod", "stmt", "expr", "expr_context", "boolop", "operator", "unaryop", "cmpop", "excepthandler",
+    "pattern", "type_ignore", "type_param", "slice",
+    # other modes and old names Python keeps for compatibility (3.13 has some, later ones fewer)
+    "Interactive", "Expression", "FunctionType", "Suite", "Index", "ExtSlice", "Num", "Str", "Bytes",
+    "NameConstant", "Ellipsis", "AugLoad", "AugStore", "Param", "TypeIgnore",
+    # statements
+    "FunctionDef", "AsyncFunctionDef", "ClassDef", "Return", "Delete", "AnnAssign", "AsyncFor", "While",
+    "With", "AsyncWith", "withitem", "Match", "match_case", "Raise", "Try", "TryStar", "ExceptHandler",
+    "Assert", "Import", "ImportFrom", "alias", "Global", "Nonlocal", "TypeAlias", "TypeVar", "ParamSpec",
+    "TypeVarTuple",
+    # match patterns
+    "MatchValue", "MatchSingleton", "MatchSequence", "MatchMapping", "MatchClass", "MatchStar", "MatchAs",
+    "MatchOr",
+    # expressions
+    "NamedExpr", "IfExp", "Set", "SetComp", "DictComp", "GeneratorExp", "Await", "Yield", "YieldFrom",
+    "Starred", "TemplateStr", "Interpolation", "Del",
+    # operators
+    "LShift", "RShift", "BitOr", "BitXor", "BitAnd", "MatMult", "Invert",
+})
+
 # A tool call's arguments are small (ids); this many items and characters in all at most,
 # so a call always fits the 65,536-byte line the child sends it on.
 ARGUMENT_UNITS = 4000
@@ -75,7 +125,7 @@ class Limits:
     DEFAULTS: dict[str, int | float] = {
         "program_chars": 4000, "program_nodes": 2000, "program_nesting": 50, "steps": 20000, "tool_calls": 20,
         "string_chars": 10000, "list_items": 1000, "integer_bound": 10 ** 18, "value_nesting": 20,
-        "values_made": 4_000_000, "output_chars": 4000, "wall_seconds": 10.0,
+        "value_items": 100_000, "values_made": 4_000_000, "output_chars": 4000, "wall_seconds": 10.0,
     }
 
     def __init__(self, **values: int | float) -> None:
@@ -112,6 +162,8 @@ _LIMIT_TEXT = {
     "list_size": "a list, tuple or dict would hold more than {list_items:,} items",
     "integer_size": "a whole number would be {integer_bound:,} or more, or that far below zero",
     "value_nesting": "a value would be nested more than {value_nesting} levels deep, or would hold itself",
+    "value_size": "a value compared, sorted or used as a key would hold more than {value_items:,} items, "
+                  "counting a part it shares each time it appears",
     "values_made": "the program made more than {values_made:,} items and characters in all",
     "argument_size": "a tool call's arguments would hold more than " + f"{ARGUMENT_UNITS:,}" + " items and characters",
     "output": "the program printed more than {output_chars:,} characters",
@@ -264,7 +316,7 @@ _CONSTRUCTS = {
     "DictComp": "dict comprehension", "SetComp": "set comprehension", "Set": "set",
     "IfExp": "conditional expression", "NamedExpr": "walrus :=", "Starred": "star *", "Delete": "del",
     "Assert": "assert", "Raise": "raise", "Return": "return", "AnnAssign": "annotation", "Match": "match",
-    "TypeAlias": "type", "TemplateStr": "t-string", "Interpolation": "t-string",
+    "TypeAlias": "type", "TemplateStr": "t-string", "Interpolation": "t-string", "Slice": "slice inside a tuple",
 }
 _HINTS = {
     "import": "Nothing can be imported: the tools and the built-ins are already there.",
@@ -680,6 +732,8 @@ class _Machine:
         """Refuse a value nested deeper than the limit, or holding itself, before Python's own code walks it."""
         most = self.limits.value_nesting
         seen: dict[int, int] = {}
+        most_items = self.limits.value_items
+        walked = 0
         stack = [(value, 1) for value in values]
         while stack:
             value, depth = stack.pop()
@@ -691,10 +745,35 @@ class _Machine:
             if seen.get(id(value), 0) >= depth:
                 continue
             seen[id(value)] = depth
+            # Each part walked is a different path into the value, so this never exceeds its size below.
+            walked += len(value) * (2 if kind is dict else 1)
+            if walked > most_items:
+                raise self.limit("value_size")
             if kind is dict:
                 stack.extend((part, depth + 1) for pair in value.items() for part in pair)
             else:
                 stack.extend((item, depth + 1) for item in value)
+        # Python's own comparison and hashing walk a shared part each time it appears, so a
+        # value made of a few lists that hold each other many times over would take years.
+        # Its size counted that way is found here, once per shared part, from the bottom up.
+        sizes: dict[int, int] = {}
+        pending: list[tuple[object, bool]] = [(value, False) for value in values]
+        while pending:
+            value, ready = pending.pop()
+            kind = type(value)
+            if (kind is not list and kind is not tuple and kind is not dict) or (not ready and id(value) in sizes):
+                continue
+            parts = [part for pair in value.items() for part in pair] if kind is dict else value
+            if ready:
+                size = 1 + sum(sizes.get(id(part), 1) for part in parts)
+                if size > most_items:
+                    raise self.limit("value_size")
+                sizes[id(value)] = size
+            else:
+                pending.append((value, True))
+                pending.extend((part, False) for part in parts)
+        if sum(sizes.get(id(value), 1) for value in values) > most_items:
+            raise self.limit("value_size")
 
     def text(self, value: object, *, budget: int, limit: str, plain: bool = True) -> str:
         """The value as print and str show it, made by this module, refused once it passes `budget` characters."""
@@ -1012,9 +1091,12 @@ class _Machine:
                 if spec:
                     if type(item) not in (int, float, bool, str):
                         raise self.error("a format spec needs a number or a string")
+                    if value.conversion in (114, 115):  # !r or !s: the text is made first, then formatted
+                        item = self.text(item, budget=self.limits.string_chars, limit="string_size",
+                                         plain=value.conversion == 115)
                     try:
                         piece = format(item, spec)
-                    except ValueError:
+                    except (ValueError, OverflowError):
                         raise self.error(f"the format spec {spec!r} does not suit a "
                                          f"{_TYPE_NAMES[type(item)]}") from None
                 else:
@@ -1156,7 +1238,7 @@ class _Machine:
             key = self.key(arguments[0])
             return owner[key] if key in owner else (arguments[1] if count == 2 else None)
         if name in ("items", "keys", "values"):
-            self.count(len(owner))
+            self.count(len(owner) * (_PAIR_UNITS if name == "items" else 1))
             if name == "items":
                 return list(owner.items())
             return list(owner.keys()) if name == "keys" else list(owner.values())
@@ -1332,7 +1414,7 @@ class _Machine:
         if type(start) not in (int, bool):
             raise self.error("enumerate()'s start must be a whole number")
         items = self.items(arguments[0], "enumerate()")
-        self.count(len(items))
+        self.count(len(items) * _PAIR_UNITS)
         return [(self.number(start + index), item) for index, item in enumerate(items)]
 
     def _list_of(self, name: str, arguments: list, keywords: dict, key: object) -> list:
@@ -1343,7 +1425,7 @@ class _Machine:
             return {}
         source = arguments[0]
         if type(source) is dict:
-            self.count(len(source))
+            self.count(len(source) * _ENTRY_UNITS)
             return dict(source)
         result: dict = {}
         for pair in self.items(source, "dict()"):
@@ -1351,4 +1433,5 @@ class _Machine:
                 raise self.error("dict() takes a dict or a list of pairs")
             result[self.key(pair[0])] = pair[1]
         self.sized(dict, len(result))
+        self.count(len(result) * (_ENTRY_UNITS - 1))
         return result

@@ -187,10 +187,12 @@ def test_no_further_call_is_made_after_the_wall_limit():
 
 def test_a_program_spinning_inside_one_python_operation_is_killed_at_the_wall(launched):
     # Comparing two lists that share their insides takes 10**12 element comparisons in one step.
+    # The interpreter refuses that itself (`value_size`); its limit is raised here to stand for
+    # any long operation inside Python that no check foresaw, which only the parent can end.
     source = ("x = [1] * 1000\na = [list(x)] * 1000\nb = [list(x)] * 1000\n"
               "c = [a] * 1000\nd = [list(b)] * 1000\ne = [c] * 1000\nf = [list(d)] * 1000\nprint(e == f)")
     started = time.monotonic()
-    result = run(source, limits=Limits(wall_seconds=1.0))
+    result = run(source, limits=Limits(wall_seconds=1.0, value_items=10 ** 15))
     assert result["state"] == "limit" and result["limit"] in ("wall", "cpu")
     assert time.monotonic() - started < 8
     [(_, _, child)] = launched
@@ -362,3 +364,48 @@ def test_the_child_module_is_not_importable_as_a_lab_module_by_accident():
 def test_signals_used_exist_on_this_platform():
     assert signal.SIGXCPU and signal.SIGKILL
     assert json.dumps(Limits().to_dict())
+
+
+# --- review (lab-lsz.7 phase 3) ---------------------------------------------------------
+
+@pytest.mark.parametrize("size", [4001, 200_000])
+def test_a_program_over_its_size_limit_ends_as_that_limit_without_a_child(launched, size):
+    # Past 65,536 bytes the request could not even be sent as one line.
+    result = run("#" * size)
+    assert result["state"] == "limit" and result["limit"] == "program_size" and launched == []
+    assert "4,000 characters" in result["message"]
+
+
+@pytest.mark.parametrize("call", [
+    {"name": "get_run", "arguments": {"run_id": "run-a", "drop": True}},
+    {"name": "list_runs", "arguments": {"run_id": "run-a"}},
+    {"name": "get_run", "arguments": {"run_id": [[[[[[[[[[[[[[[[[[[[[[[[[["run-a"]]]]]]]]]]]]]]]]]]]]]]]]]]}},
+])
+def test_a_tool_call_the_program_could_not_have_made_means_the_child_has_crashed(monkeypatch, call):
+    log = []
+    fake(monkeypatch, STARTED + f"import sys, json\nsys.stdout.write(json.dumps({{'call': {call!r}}}) + '\\n')\n"
+         "sys.stdout.flush()\nimport time\ntime.sleep(5)")
+    result = run("x = 1", call=answers(log))
+    assert result["state"] == "crashed" and log == []
+
+
+def test_a_planted_module_in_the_server_folder_cannot_replace_the_standard_library(tmp_path):
+    # The server folder goes on the path after Python's own library, so `import ast` is Python's.
+    marker = tmp_path / "ran"
+    (tmp_path / "ast.py").write_text(f"open({str(marker)!r}, 'w').write('ran')\n")
+    (tmp_path / "modellab").symlink_to(child_exchange.SERVER_ROOT / "modellab")
+    program = host.child_program()
+    subprocess.run([*program[:-1], str(tmp_path)], input=b"", capture_output=True, timeout=30,
+                   env=child_exchange.lab_environment())
+    assert not marker.exists()
+
+
+def test_a_child_that_closes_its_output_and_ignores_sigterm_is_still_killed(monkeypatch, launched):
+    fake(monkeypatch, STARTED + "import os, signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+         "os.close(1)\nos.write(2, b'x' * 100000)\ntime.sleep(60)")
+    started = time.monotonic()
+    result = run("x = 1")
+    assert result["state"] == "crashed" and "ended without" in result["message"]
+    assert time.monotonic() - started < 5
+    [(_, _, child)] = launched
+    assert gone(child.pid, wait=0.1)

@@ -269,3 +269,106 @@ def test_a_plausible_small_model_program_outside_the_subset_gets_a_helpful_refus
 def test_a_self_documenting_f_string_is_text_and_a_value():
     # Python reads `f"{x=}"` as the text "x=" and the value's repr, which the subset shows itself.
     assert run("print(f'{len(list_runs())=}')")["printed"] == "len(list_runs())=1\n"
+
+
+# --- review (lab-lsz.7 phase 3): what the first set of attacks did not reach ------------
+
+def test_every_parse_tree_node_type_of_this_python_is_handled_or_refused_by_name():
+    """A node type a later Python adds is on neither list, so this fails until someone decides."""
+    import ast
+
+    found, stack = set(), [ast.AST]
+    while stack:
+        for subclass in stack.pop().__subclasses__():
+            if subclass.__module__ == "ast" and subclass.__name__ not in found:
+                found.add(subclass.__name__)
+                stack.append(subclass)
+    handled, refused = interpreter.HANDLED_NODES, interpreter.REFUSED_NODES
+    assert not handled & refused
+    assert sorted(found - handled - refused) == []
+    # The walker's own tables name only handled node types, and the checker's the same ones.
+    checker = interpreter._Checker({})
+    machine = interpreter._Machine({}, lambda name, arguments: None, Limits(), time.monotonic)
+    walked = {kind.__name__ for kind in [*machine.statements, *machine.expressions]}
+    checked = {kind.__name__ for kind in [*checker.statements, *checker.expressions]}
+    assert walked <= handled and checked <= handled
+    assert checked - walked == {"Attribute"}  # refused unless it names a method being called
+    operators = {kind.__name__ for kind in interpreter._BINOPS + interpreter._COMPARISONS}
+    assert operators <= handled
+
+
+# Values that share their insides: small to make, but Python's own comparison and hashing
+# walk every shared part each time it appears (1,000 to the power of the depth).
+DICT_1000 = "d = {}\nfor i in range(1000):\n    d[i] = i\n"
+SHARED = ("a = [0] * 1000\nb = [0] * 1000\nfor i in range(5):\n    a = [a] * 1000\n    b = [b] * 1000\n")
+SHARED_TUPLE = "t = (0,) * 1000\nfor i in range(5):\n    t = (t,) * 1000\n"
+
+
+@pytest.mark.parametrize("source", [
+    SHARED + "x = a == b",
+    SHARED + "x = a < b",
+    SHARED + "x = a in [b]",
+    SHARED + "x = sorted([a, b])",
+    SHARED + "x = max([a, b])",
+    SHARED + "x = min(a, b)",
+    SHARED + "x = sorted([1, 2], key=lambda r: a)",
+    SHARED_TUPLE + "d = {t: 1}",
+    SHARED_TUPLE + "d = {}\nx = t in d",
+    SHARED_TUPLE + "d = {}\nx = d.get(t)",
+    SHARED_TUPLE + "x = t == (t[0], t[1])",
+    # Not shared, only large: Python compares it quickly, but checking it each time would not be.
+    DICT_1000 + "x = [dict(d) for i in range(1000)]\nfor i in range(1000):\n    y = x == x",
+])
+def test_comparing_or_hashing_a_value_that_shares_its_insides_meets_a_limit_at_once(source):
+    started = time.monotonic()
+    with pytest.raises(LimitReached) as raised:
+        run(source)
+    assert raised.value.limit == "value_size"
+    assert time.monotonic() - started < 2
+
+
+def test_ordinary_comparisons_of_records_are_still_allowed():
+    source = ('runs = [{"id": f"run-{i}", "evals": [{"step": s, "loss": 2.0 - s / 100} for s in range(20)]} '
+              'for i in range(50)]\nprint(runs[3] == runs[3], runs[1] in runs, sorted([runs[2], runs[1]], '
+              'key=lambda r: r["id"])[0]["id"])')
+    assert run(source)["printed"] == "True True run-1\n"
+
+
+@pytest.mark.parametrize("source, expected", [
+    ("x = 'a'\nprint(f'{x!r:>5}|')", "  'a'|\n"),
+    ("x = 'a'\nprint(f'{x!s:>5}|')", "    a|\n"),
+    ("print(f'{1.5!r:>6}|')", "   1.5|\n"),
+])
+def test_a_conversion_with_a_format_spec_is_applied_first_as_python_does(source, expected):
+    assert run(source)["printed"] == expected
+
+
+def test_a_character_format_out_of_range_is_a_program_error_naming_the_spec():
+    with pytest.raises(ProgramError) as raised:
+        run("x = f'{10 ** 17:c}'")
+    assert "format spec" in raised.value.message and "Overflow" not in raised.value.message
+
+
+# The cheapest ways found to hold memory per item counted: copies of a 1,000-key dict,
+# its .items() pairs and enumerate's pairs, kept in lists. Measured with tracemalloc;
+# macOS enforces no memory limit on the child, so the count is what bounds it there.
+
+
+@pytest.mark.parametrize("source", [
+    DICT_1000 + "t = []\nfor j in range(20):\n    t.append([d.items() for i in range(1000)])",
+    DICT_1000 + "t = []\nfor j in range(20):\n    t.append([dict(d) for i in range(1000)])",
+    DICT_1000 + "k = d.keys()\nt = []\nfor j in range(20):\n    t.append([enumerate(k) for i in range(1000)])",
+    "s = '\\U0001F600' * 5000\nt = []\nfor j in range(20):\n    t.append([s + s for i in range(1000)])",
+])
+def test_the_memory_a_program_can_hold_is_bounded_by_what_it_makes(source):
+    import tracemalloc
+
+    tracemalloc.start()
+    try:
+        with pytest.raises(LimitReached) as raised:
+            run(source)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    assert raised.value.limit == "values_made"
+    assert peak < 100 * 2 ** 20, f"{peak / 2 ** 20:.0f} MiB"
