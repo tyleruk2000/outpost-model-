@@ -1078,8 +1078,8 @@ feature's index only where every module stays in the chunk it was in (chat's ind
 one 37-byte chunk, fetched on Explore and the microscope); the other imports across
 features name the file. `web/src/importBoundaries.test.ts` lists the existing cases,
 each with its reason, and fails on a case that is not listed and on a listed case that
-has gone. A case names the importing area and the imported file, so a new file in an
-area that already has a case for that file is not caught. `api/runQueries.ts` and
+has gone. A case names the importing file and the imported file, so the list can only
+shrink. `api/runQueries.ts` and
 `components/recordNames.ts` import each other, as they did before the queries moved.
 `node web/src/test/importGraph.ts` prints the counts.
 
