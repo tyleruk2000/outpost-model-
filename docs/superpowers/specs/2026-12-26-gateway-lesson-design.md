@@ -5,6 +5,10 @@ design agent with the owner away, after his evening answers asked for this draft
 approved; nothing in it is built. Calls made for him are marked **(call)** and listed
 under "Decisions for the owner" with the options, a recommendation and the reason.
 
+**Later the same day:** the owner approved building it, with each decision's
+recommendation taken. Phase 1 (the server core) is built; where building it settled or
+corrected something, the section says so in a note marked "phase 1".
+
 Every statement about the lab is read from the code at `f1ab4991` (the commit after it on
 `main`, `33316d83`, changes only the ledger and tickets). The agent had no network
 connection and opened no outside page. **Every statement about an outside product,
@@ -227,6 +231,21 @@ messages, each at most 8,000 characters; roles `system`, `user`, `assistant`; `n
 one of the agents lab's `CONTEXT_CHOICES` (1024, 2048, 4096, 8192); `num_predict` 1 to
 512 (`runner.NUM_PREDICT`); body at most 256 KiB.
 
+**Settled in phase 1** (`gateway/request.py`): 1 to 32 messages, each only `role` and
+`content` (any other message field is refused); `seed` 0 to 2³¹ − 1, `temperature` 0 to 2,
+`top_k` 1 to 1000, `top_p` 0 to 1, `stop` at most 4 texts of 1 to 64 characters; any other
+option is refused; a boolean is never read as a number. `stream` may be left out: the
+gateway always sends `stream: false`, from its own serialisation of the checked fields
+with the attempt's model (so a fallback attempt names the fallback). A field left out is
+not the same as one given: no `options` and `"options": {}` are two keys, as are `1` and
+`1.0`. A message holding half of a UTF-16 pair (`"\ud800"`) is refused, since no UTF-8
+text can carry it. A refused request takes no permit.
+
+**Two identical requests at once (settled in phase 1).** Both are misses and both go to
+the model: no request waits for another's reply (no request coalescing). The later reply
+replaces the earlier entry. The page's sends are one at a time and the burst's questions
+all differ, so the lesson never shows this case; a test asserts it.
+
 **What a cache can get wrong, said on the page.** A hit returns the first reply again.
 Without the cache, a model sampling at random might have written another. With a fixed
 `seed` Ollama is expected to repeat itself, but that is **not verified** here: the
@@ -251,7 +270,11 @@ as the transport's `monotonic` is):
 - With no permit, the answer is 429 at once, `Retry-After` set to the whole seconds until
   the next permit, and the log line says `limited`. No waiting queue **(call; decision 6)**.
 - At most 16 buckets (callers) are kept; a 17th caller name is refused with 429 and the
-  reason, so a script cannot grow memory by inventing names.
+  reason, so a script cannot grow memory by inventing names. **Corrected in phase 1:** a
+  new name when 16 are kept first forgets the buckets that are full again (a full bucket
+  is the same as a new one, so nothing is lost); it is refused only if none is full.
+  Without this, the 17th name ever used would be refused until the lab restarted.
+- Buckets are kept in memory only: a lab restart starts every caller's bucket full.
 - Separately, at most 8 attempts may be in flight to Ollama at once; a ninth is answered
   503 "the gateway is full". This is a guard, not the lesson, and is said once.
 
@@ -274,15 +297,23 @@ second left, no further attempt is made. 180 s keeps every gateway request insid
 `read_seconds` and `overall_seconds` both `t` (so `httpx.Timeout(t, connect=5)`: read,
 write and pool `t`; `client` fixes the connect wait at `CONNECT_SECONDS`, and the
 transport is not edited), and catches `httpx.TimeoutException` as **timed out** rather
-than "not answering". So an attempt that receives no byte ends at its limit plus the
-connect and the write (a loopback connect is immediate or refused, and the body is at
-most 256 KiB). One whose body arrives in pieces ends within `2t`; one whose headers
-arrive a byte at a time is bounded by neither (the transport's known gap). Ollama writes
-its headers at once and a `stream: false` body as soon as it is finished. This is a new
-function, `gateway/upstream.py` `send`, built on the transport's
-`client`, `stream_chat` and guards; `AgentOllama.chat` is not changed. The tests measure
-the overshoot against a real slow loopback server, and the page shows the measured end
-time beside the limit, never the limit alone.
+than "not answering". Those waits alone would leave two gaps: a body that arrives in
+pieces would end only within `2t`, and headers that arrive a byte at a time would be
+bounded by neither (the transport's known gap, ticket `lab-dte`). **Corrected in phase 1
+(26 December 2026):** `send` therefore has its own **watchdog**, inside the gateway's
+module (the transport is not edited). The attempt's connection is opened through a
+network backend of its own (`httpcore.ConnectionPool(network_backend=...)`, with a small
+transport over it in place of `httpx.HTTPTransport`) that keeps the socket; a timer started
+with the attempt shuts that socket down (`shutdown(SHUT_RDWR)`, which wakes a read blocked
+on it, where closing it from another thread does not on Linux) when `t` has passed, and the
+connect wait is cut to what is left of `t`. So every attempt through a real socket ends
+within `t` plus the time the system takes to run the timer and wake the read, whether the
+daemon is silent, drips its body or drips its headers; the socket tests measured about
+`t + 0.02 s` on the Mac for each and assert `t + 2 s`. An attempt the watchdog ended is
+`timed_out` even if its reply then looked complete (a reply that ends at a closed
+connection may be cut short). This is a new function, `gateway/upstream.py` `send`, built
+on the transport's `client`, `stream_chat` and guards; `AgentOllama.chat` is not changed.
+The page shows the measured end time beside the limit, never the limit alone.
 
 **When the gateway falls back** (each with its reason in the log):
 
@@ -294,6 +325,8 @@ time beside the limit, never the limit alone.
 | Ollama answered 4xx: context too long (`CONTEXT_OVERFLOW`), model not found | No | The request itself is wrong; a second model gets the same request. "Model not found" is the exception a real multi-provider gateway would fall back on; here both models are checked at Connect. |
 | Injected failure (experiment only, labelled "the lab refused this attempt itself, before sending it") | Yes | Measures the fallback's own cost without waiting for a timeout. |
 | 200 | No | |
+| Reply over the 2 MiB budget (`too_large`), or a 200 that is not a JSON object (`bad_reply`) | No (added in phase 1) | Neither is a failure a second model is known to fix; the request fails with 502. |
+| The local-only statement missing (`local_only_required`) | No (added in phase 1) | Nothing was sent; the answer is the transport's 403. |
 
 **What fallback costs, measured.** The time spent on the failed attempt; the fallback
 model's `load_duration` (a second model may have to load, and may push the first out of
@@ -330,6 +363,16 @@ include waiting. The exact bytes of each attempt's request and reply are kept fo
 newest 200 requests in `agents/gateway/bodies/<id>-<n>-request.json` and
 `-response.json`; older lines keep their SHA-256 and sizes only.
 
+**As built in phase 1** (`gateway/log.py`, `gateway/core.py`): when an append makes 2,001
+lines the file is replaced by its newest 1,501. A line also holds `error` (the error's
+code only, never its text), `retry_after`, and per attempt `wall_ms`, `request_sha256` and
+`response_sha256`; `cache` may also be `off`, `skip` or `damaged`, and an attempt's
+`ended` may be `injected` or `refused_by_lab`. A line never holds message or reply text:
+only the caller's name, the models and digests, the key, counts, times, statuses and the
+bytes' SHA-256 and sizes, at most 16 KiB. Ids count on per day of `at` (UTC) from the log as
+read at start. A line that cannot be read (a crash mid-append) is skipped and counted,
+and the next append starts on a new line.
+
 ## The cache's storage
 
 `agents/gateway/cache/index.json` (at most 64 entries **(call)**: key, model, digest, the
@@ -340,6 +383,16 @@ removed when next looked up and by **Empty the cache**. The cache survives a lab
 (the files are read again at start) **(call; decision 3)**. Changing the route or a model's
 digest does not delete entries; they simply stop matching, and the cache view marks them
 "for a model digest no longer routed".
+
+**As built in phase 1** (`gateway/cache.py`): the index also holds each reply's SHA-256;
+`created`, `expires` and `last_hit` are seconds since 1970 on the wall clock (entries
+outlast a restart, which a monotonic clock does not); an entry expires when
+`now >= expires`. The reply file is written before the index, both whole through
+`safefs`; at start, reply files no index names and temporary files are removed. A reply
+file that is missing or whose size or SHA-256 differs from the index is a miss and its
+entry is dropped. A damaged index makes the cache read as empty and keep nothing (the
+log's `cache` is `damaged`) until **Empty the cache** removes it; it is left on disk for
+the person to see.
 
 `agents/gateway/settings.json`: `{"v": 1, "cache": {"on": true, "ttl_seconds": 600},
 "limit": {"capacity": 3, "refill_seconds": 10}, "route": {"first": {"name", "digest"},
@@ -492,12 +545,17 @@ colour and type tokens only, reduced motion respected.
   start; damaged index read as empty with the damage reported.
 - `gateway/upstream.py`: `send(body_bytes, seconds, transport=None) -> Attempt` on the
   transport's `client`, `stream_chat` and `local_only_required`; outcomes `ok`,
-  `timed_out`, `not_answering`, `refused` (4xx), `server_error` (5xx), `too_large`; keeps
-  both sides' bytes.
+  `timed_out`, `not_answering`, `refused` (4xx), `server_error` (5xx), `too_large`, and
+  (phase 1) `bad_reply`; keeps both sides' bytes; its own watchdog (see "How a time limit
+  is enforced, exactly").
 - `gateway/log.py`: append, bound, read pages, read one, bodies kept for the newest 200.
 - `gateway/core.py`: `Gateway(data_dir, lab, clock=..., upstream=...)`: settings,
   `handle(raw_body, caller, source, experiment=None, cache_mode=None) -> Answer`, the
-  in-flight bound, `other_ollama_work`.
+  in-flight bound, `other_ollama_work`. As built: `Gateway(data_dir, lab=None, *,
+  clock=perf_counter, wall=time.time, upstream=send)` and `handle(..., check_rule=None,
+  overrides=None)`, where an experiment's `overrides` set `attempt_seconds` and
+  `overall_seconds` (1 to 180 s), `fallback` and `inject_failure`; `save_settings` validates
+  and writes; a route of `null` (nothing chosen yet) answers 409.
 - `gateway/experiments.py`: one experiment at a time in a thread named
   `agents-gateway-experiment` (so the data reset refuses while it runs); a burst's
   requests in threads named `agents-gateway-burst-<k>` released together by a
@@ -581,9 +639,9 @@ alone), `GatewayElsewhere.tsx` with `gatewaySources.ts` (address, read date, quo
   and offers the injected failure. It never presents an injected failure as a real one.
 - **Time-limit overshoot.** The read wait is per socket read; a daemon that dripped body
   bytes could stretch an attempt to the overall limit's next check (at most `2t`), and
-  one that dripped its headers could stretch it without bound. Ollama does neither with a
-  `stream: false` reply; the tests cover a server that drips its body, and the measured
-  end time is shown.
+  one that dripped its headers could stretch it without bound. The gateway's own watchdog
+  (phase 1) ends both at `t` plus the time to wake the read; the tests cover a silent
+  daemon and both drips, and the measured end time is shown.
 - **Shared files with `lab-4gh.9` and `lab-4gh.10`.** Both may touch `patterns.ts`,
   `glossary.md` and the Agents lab or Guides; each edit is a few lines.
 
@@ -600,10 +658,9 @@ alone), `GatewayElsewhere.tsx` with `gatewaySources.ts` (address, read date, quo
   experiment; local-only refusal; no Ollama contact from any GET or settings save
   (the fake counts requests).
 - **Server, real sockets** (`server/tests/test_gateway_sockets.py`): a loopback
-  `ThreadingHTTPServer` that answers after a set delay or drips body bytes: an attempt to
-  a silent server ends within its limit plus a stated tolerance, one to a dripping server
-  within twice its limit plus that tolerance (measured in the test, with the reason in a
-  comment), and each is reported `timed_out`, not `not_answering`; connection refused is
+  server (a plain socket listener, as built) that answers after a set delay, stays silent,
+  or drips its body or its headers: an attempt to each slow server ends within its limit
+  plus a stated tolerance (with the reason in a comment), and each is reported `timed_out`, not `not_answering`; connection refused is
   `not_answering`; a burst of 8 through `Barrier`-released threads gives exactly
   capacity-many admitted; the in-flight bound gives 503; the front door's headers.
 - **Fixture drift**: `gatewayFixture.json` regenerated by the server code against the fake
