@@ -12,6 +12,9 @@ from modellab.inspect.model_debugger_frames import (
 )
 from modellab.inspect.model_debugger_protocol import LENGTHS, READY, exchange_failure, failure
 
+# Failures that, before the child has written `READY`, mean it never started.
+_BEFORE_READY = frozenset({child_exchange.TIMEOUT, child_exchange.EXIT, child_exchange.IO})
+
 # The update's own work in the child: reading the save, one training step and the frames.
 # The child's start (Python and PyTorch importing) is not counted in it, as for the
 # continued-training proof (lab-l23): that start took 3 to 6 seconds on the owner's Mac
@@ -25,13 +28,37 @@ _WORKER = "modellab.inspect.model_debugger_worker"
 
 def _exchange(packet: bytes, archive: bytes, check_stop: Callable[[], None], timeout: float, *,
               startup: float = STARTUP_SECONDS, on_ready: Callable[[], None] | None = None) -> bytes:
-    """`timeout` counts from when the worker has started (`READY`); its start has `startup` seconds."""
+    """`timeout` counts from when the worker has started (`READY`); its start has `startup` seconds.
+
+    A child that never started has its own code, `debugger_not_started`: it could not be
+    launched (START), or it was launched and then, before writing `READY`, passed its
+    start-up limit, ended, wrote something else or could not be read. Failures before the
+    launch (a spent limit, too much input) and after `READY` keep their own codes, and a
+    stop raised by `check_stop` reaches the caller unchanged.
+    """
+    launched = ready = False
+
+    def on_start(_pid: int) -> None:
+        nonlocal launched
+        launched = True
+
+    def started() -> None:
+        nonlocal ready
+        ready = True
+        if on_ready is not None:
+            on_ready()
+
+    def errors(kind: str) -> LabError:
+        if kind == child_exchange.START or (launched and not ready and kind in _BEFORE_READY):
+            return failure("debugger_not_started")
+        return exchange_failure(kind)
+
     # Only the installed interpreter and the lab source path select the worker module.
     return child_exchange.exchange(
         child_exchange.module_program(_WORKER), (LENGTHS.pack(len(packet), len(archive)), packet, archive),
         check_stop=check_stop, timeout=timeout, max_input=LENGTHS.size + MAX_PACKET_BYTES + MAX_ARCHIVE_BYTES,
-        max_output=MAX_RECORD_BYTES, errors=exchange_failure, env=child_exchange.lab_environment(),
-        ready=READY, startup=startup, on_ready=on_ready,
+        max_output=MAX_RECORD_BYTES, errors=errors, env=child_exchange.lab_environment(),
+        ready=READY, startup=startup, on_ready=started, on_start=on_start,
     )
 
 
