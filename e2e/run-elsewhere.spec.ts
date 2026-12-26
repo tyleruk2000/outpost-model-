@@ -1,8 +1,9 @@
 /**
  * Train → Run elsewhere (lab-4gh.10, phase 1) through the real server: the answer comes
  * first, every check opens by keyboard, the page has no sideways scroll at 390 px in
- * either theme, and nothing is sent anywhere: no request leaves the lab's own origin and
- * the page makes no write.
+ * either theme, and nothing is sent anywhere: the page asks for nothing from another
+ * origin (not even an attempt the content security policy blocks) and makes no write.
+ * That the server's route connects to nothing is checked in server/tests/test_remote_run_*.py.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { noPageOverflow } from "./helpers/layout";
@@ -21,6 +22,18 @@ test("says first that nothing the lab trains can run there, by keyboard, at both
   const writes: string[] = [];
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
+  // The lab's content security policy blocks a request to another origin before it reaches
+  // page.route, so a blocked attempt is caught here instead: as a request the browser saw,
+  // and as the policy's own violation report.
+  page.on("request", request => {
+    if (new URL(request.url()).origin !== new URL(baseURL!).origin) outward.push(request.url());
+  });
+  await page.addInitScript(() => document.addEventListener("securitypolicyviolation", event => {
+    console.error(`blocked by the content security policy: ${event.blockedURI}`);
+  }));
+  page.on("console", message => {
+    if (message.type() === "error" && /content security policy/i.test(message.text())) outward.push(message.text());
+  });
   await page.route("**/*", async route => {
     const request = route.request();
     if (new URL(request.url()).origin !== new URL(baseURL!).origin) {
