@@ -450,6 +450,20 @@ describe("a run that ended without a result", () => {
     expect(screen.queryByRole("button", { name: "Clear this run" })).toBeNull();
   });
 
+  it("says, after a restart, that the slot was held although the model process ended, and offers Clear (lab-26g)", async () => {
+    const run = result({ state: "failed", reply: null, maps: null, error: {
+      code: "hub_run_slot_held",
+      message: "The model process ended, but the lab could not confirm that the model slot was free, so it held the slot until it restarted. Nothing is running now.",
+      hint: "Clear this run, or run again." } });
+    mount({ latest_run: summary(run) }, { "/api/hub-lesson/runs/latest": { body: run } });
+    expect(await screen.findByRole("heading", { name: "The model slot was held until the lab restarted" })).toBeInTheDocument();
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("The model process ended, but the lab could not confirm that the model slot was free, so it held the slot until it restarted. Nothing is running now.");
+    expect(alert).toHaveTextContent("Clear this run, or run again.");
+    expect(screen.queryByText(/may still be running/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Clear this run" })).toBeInTheDocument();
+  });
+
   it("says an earlier run may still be ending", async () => {
     const run = result({ state: "teardown_unconfirmed", reply: null, maps: null, error: {
       code: "hub_run_still_ending", message: "An earlier Hub run may still be ending: its model process was not confirmed to have ended.",

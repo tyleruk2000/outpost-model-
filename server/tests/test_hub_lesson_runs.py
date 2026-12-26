@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from conftest import running_lab
-from hub_lesson_support import FakeWorker, ended, gone, header, make_runs, png, wait_until
+from hub_lesson_support import FakeLease, FakeWorker, ended, gone, header, make_runs, png, wait_until
 from modellab.errors import LabError
 from modellab.hub_lesson import catalogue, jobs, process, runs
 from modellab.hub_lesson.process import Limits
@@ -488,6 +488,59 @@ def test_a_run_requested_after_the_earlier_child_ended_clears_its_kept_folder(tm
             chat_ownership.assert_jobs_settled(lab.data_dir)
         finally:
             hub.close()
+
+
+def test_a_held_slot_after_a_confirmed_exit_can_be_cleared_after_a_restart(tmp_path, monkeypatch):
+    """lab-26g: the child's exit was confirmed but the lease refused to give the slot back,
+    so the lab held it until it restarted. After the restart nothing is running: the run
+    says so in its own words, is saved so, and can be cleared."""
+    data = tmp_path / "data"
+    data.mkdir()
+
+    def refused(self):
+        raise RuntimeError("Auxiliary custody is not settled")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(FakeLease, "confirm_teardown", refused)
+        hub = make_runs(data, FakeWorker(), tmp=tmp_path)
+        summary = hub.start(runs.parse_request(header(["a cat"])), png(), "image/png")
+        wait_until(lambda: not hub._current.thread.is_alive())
+    assert hub.summary()["state"] == "teardown_unconfirmed"
+    assert hub.summary()["error"]["code"] == "hub_run_teardown_unconfirmed"
+    job = jobs.job_dir(data, summary["id"])
+    assert jobs.confirmed(job)  # the child's exit was confirmed; only the slot was held
+    for fd in hub._kept_flocks:  # the lab restarts: its process, and so its flock, ends
+        os.close(fd)
+
+    restarted = make_runs(data, FakeWorker(), tmp=tmp_path)
+    after = restarted.summary()
+    assert after["state"] == "failed" and after["stage"] is None
+    assert after["error"] == {
+        "code": "hub_run_slot_held",
+        "message": "The model process ended, but the lab could not confirm that the model slot was free, "
+                   "so it held the slot until it restarted. Nothing is running now.",
+        "hint": "Clear this run, or run again."}
+    assert json.loads((job / jobs.STATE).read_text())["error"]["code"] == "hub_run_slot_held"
+    assert not restarted.busy()
+    assert restarted.clear(summary["id"]) == {"id": summary["id"], "cleared": True}
+    assert not job.exists() and restarted.summary() is None
+
+
+def test_an_unconfirmed_exit_kept_by_the_sweep_still_says_it_may_be_ending(tmp_path):
+    """lab-26g: a run whose child's exit was not confirmed keeps its earlier words and no Clear."""
+    data = tmp_path / "data"
+    job = _settled_job(data, "e" * 32, state="teardown_unconfirmed")
+    jobs.write_json(job / jobs.RECEIPT, {"child_exit_confirmed": False, "return_code": None})
+    fd = jobs.take_flock(tmp_path / "native.lock")  # as an orphaned child would hold it
+    try:
+        hub = make_runs(data, FakeWorker(), tmp=tmp_path)
+        summary = hub.summary()
+        assert summary["state"] == "teardown_unconfirmed" and summary["error"]["code"] == "hub_run_still_ending"
+        with pytest.raises(LabError) as refused:
+            hub.clear("e" * 32)
+        assert refused.value.code == "hub_run_not_clearable"
+    finally:
+        os.close(fd)
 
 
 def test_the_still_ending_hint_says_run_again_then_restart_the_computer():

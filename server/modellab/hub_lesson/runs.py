@@ -163,6 +163,13 @@ def interrupted() -> dict:
             "hint": "Run again."}
 
 
+def slot_held() -> dict:
+    return {"code": "hub_run_slot_held",
+            "message": "The model process ended, but the lab could not confirm that the model slot was free, "
+                       "so it held the slot until it restarted. Nothing is running now.",
+            "hint": "Clear this run, or run again."}
+
+
 def still_ending() -> dict:
     return {"code": "hub_run_still_ending",
             "message": "An earlier Hub run may still be ending: its model process was not confirmed to have ended.",
@@ -328,6 +335,13 @@ class HubRuns:
             return
         if run.state == "running":  # the lab stopped mid-run; the child's exit was confirmed or never started
             run.state, run.stage, run.error, run.reply = "stopped", None, interrupted(), None
+            self._save(run)
+        elif run.state == "teardown_unconfirmed" and jobs.settled(latest):
+            # Settled: the child's exit was confirmed (or none started), and only the lease
+            # refused to give the slot back. That lease ended with the earlier lab (lab-26g).
+            # A folder whose exit was not confirmed is never `latest`: the sweep keeps it as
+            # unsettled while its flock is held, and removes it otherwise.
+            run.state, run.stage, run.error, run.reply = "failed", None, slot_held(), None
             self._save(run)
         self._current = run
 
