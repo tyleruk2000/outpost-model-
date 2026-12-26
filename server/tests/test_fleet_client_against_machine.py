@@ -86,7 +86,7 @@ def test_hello_status_and_have_against_a_real_machine(machine):
     adding = fleet(client, peer.key)
     hello = adding.hello("Laptop")
     assert hello.machine == peer.machine and adding.machine == peer.machine
-    assert hello.protocol == 1 and hello.kinds == ("gpt",)
+    assert hello.protocol == 2 and hello.kinds == ("gpt",)
     pinned = fleet(client, peer.key, machine=peer.machine)
     status = pinned.status()
     assert isinstance(status, schemas.Status) and status.queued == 0 and status.active is None
@@ -155,10 +155,11 @@ def test_clock_too_far_out_names_the_difference(machine, monkeypatch):
 
 def test_protocol_mismatch_names_both_versions(machine, monkeypatch):
     app, client = machine
-    monkeypatch.setattr(peer_auth, "FLEET_PROTOCOL", 2)
+    monkeypatch.setattr(peer_auth, "FLEET_PROTOCOL", 1)  # a machine on the older version
     error = refusal(lambda: fleet(client, app.state.fleet.key).hello("Laptop"))
     assert error.code == "fleet_protocol_mismatch"
-    assert error.detail == {"machine_protocol": 2, "lab_protocol": 1, "verified": False}
+    assert error.detail == {"machine_protocol": 1, "lab_protocol": 2, "verified": False}
+    assert error.hint == "Update the lab on that machine (git pull, then restart it) and check again."
 
 
 def test_wrong_method_is_the_machines_signed_refusal(machine):
@@ -184,7 +185,7 @@ def test_every_refusal_is_distinct(env, tmp_path, monkeypatch):
             patch.setattr(peer_auth, "_now", lambda: int(time.time()) + 400)
             codes["clock"] = refusal(lambda: fleet(client, key).hello("Laptop")).code
         with monkeypatch.context() as patch:
-            patch.setattr(peer_auth, "FLEET_PROTOCOL", 2)
+            patch.setattr(peer_auth, "FLEET_PROTOCOL", 1)
             codes["protocol"] = refusal(lambda: fleet(client, key).hello("Laptop")).code
     env.delenv("MODELLAB_FLEET_PEER")
     plain = create_app(_data(tmp_path, "plain"), allowed_hosts=TEST_HOSTS)

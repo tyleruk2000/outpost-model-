@@ -15,18 +15,19 @@ import pytest
 from fastapi.testclient import TestClient
 
 from conftest import TEST_HOSTS
-from fleet_fake_peer import FakeMachine
+from fleet_fake_peer import MACHINE, OTHER_MACHINE, FakeMachine
 from fleet_signing import sign_request
 from modellab import access
 from modellab.app import create_app
+from modellab.fleet.identity import MACHINE_FILE
 
 HOST = "127.0.0.1:18421"
 HELLO = json.dumps({"controller_name": "Laptop"}).encode()
 RUN = "0a1b2c3d4e5f"
 
 
-def _request(key, *, method="POST", op="hello", body=HELLO, host=HOST, length=True, **kwargs):
-    signed = sign_request(key, method=method, op=op, body=body, host=host, **kwargs)
+def _request(key, *, method="POST", op="hello", body=HELLO, host=HOST, length=True, target=MACHINE, **kwargs):
+    signed = sign_request(key, target=target, method=method, op=op, body=body, host=host, **kwargs)
     headers = [(name.lower().encode(), value.encode()) for name, value in signed.headers.items() if name.lower() != "host"]
     headers.append((b"host", host.encode()))
     if length and (method != "GET" or body):
@@ -64,9 +65,23 @@ VARIANTS = {
     "undeclared_path_with_a_body": (lambda key: _request(key, op="nothing", body=b"{}"), (413, "fleet_too_large")),
     "stop_with_a_body": (lambda key: _request(key, op=f"runs/{RUN}/stop", body=b"{}"), (413, "fleet_too_large")),
     "wrong_key_id_and_no_length": (lambda key: _request(key, key_id="0" * 12, length=False), (401, "fleet_signature")),
-    "wrong_protocol_and_bad_length": (lambda key: _replace(_request(key, protocol_header="2"), b"content-length", b"x"),
+    "wrong_protocol_and_bad_length": (lambda key: _replace(_request(key, protocol_header="1"), b"content-length", b"x"),
                                       (401, "fleet_signature")),
-    "wrong_protocol": (lambda key: _request(key, protocol_header="2"), (409, "fleet_protocol_mismatch")),
+    "wrong_protocol": (lambda key: _request(key, protocol_header="1"), (409, "fleet_protocol_mismatch")),
+    # The target (protocol 2): both machines have the identity MACHINE.
+    "hello_without_a_target": (lambda key: _request(key, target=None), (200, None)),
+    "status_without_a_target": (lambda key: _request(key, method="GET", op="status", body=b"", target=None),
+                                (409, "fleet_wrong_machine")),
+    "for_another_machine": (lambda key: _request(key, method="GET", op="status", body=b"", target=OTHER_MACHINE),
+                            (409, "fleet_wrong_machine")),
+    "for_another_machine_at_an_old_time": (lambda key: _request(key, target=OTHER_MACHINE, time=1),
+                                           (409, "fleet_wrong_machine")),
+    "malformed_target": (lambda key: _request(key, target=MACHINE, target_header=MACHINE.upper()),
+                         (401, "fleet_signature")),
+    "target_not_the_signed_one": (lambda key: _request(key, target=MACHINE, target_header=OTHER_MACHINE),
+                                  (401, "fleet_signature")),
+    "two_targets": (lambda key: _add(_request(key), (b"x-modellab-fleet-target", MACHINE.encode())),
+                    (401, "fleet_signature")),
     "wrong_key_id": (lambda key: _request(key, key_id="0" * 12), (401, "fleet_key_rejected")),
     "bad_signature": (lambda key: _replace(_request(key), b"x-modellab-fleet-signature", b"0" * 64),
                       (401, "fleet_signature")),
@@ -96,6 +111,8 @@ def real(tmp_path_factory):
         patch.setattr(access, "DELAY_SECONDS", 0)
         data = tmp_path_factory.mktemp("parity") / "machine"
         data.mkdir(mode=0o700)
+        (data / MACHINE_FILE).write_text(MACHINE + "\n")  # the fake's identity, so one request suits both
+        (data / MACHINE_FILE).chmod(0o600)
         app = create_app(data, allowed_hosts=TEST_HOSTS)
         with TestClient(app) as client:
             yield client, app.state.fleet.key

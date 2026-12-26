@@ -91,6 +91,15 @@ describe("Machines: the guide", () => {
     expect(within(intro).getByRole("link", { name: "A fleet of machines" })).toHaveAttribute("href", GUIDE);
   });
 
+  it("how a check is protected says a request names the machine it is for (fleet protocol 2)", async () => {
+    lab({ [LIST]: { body: [] } });
+    renderWithApp(<Machines />);
+    await screen.findByRole("heading", { name: "What a fleet is for" });
+    const details = screen.getByText("How a check is protected").closest("details")!;
+    expect(details).toHaveTextContent(
+      "Every request after the add also names that identity, so another machine that holds the same key refuses it.");
+  });
+
   it("the purpose text links the fleet guide beside the list of machines", async () => {
     hidePage();
     lab({ [LIST]: { body: [machineView()] } });
@@ -202,8 +211,9 @@ describe("Machines: checking", () => {
     ["fleet_identity_changed", { pinned: MACHINE, answered: OTHER }, /A different machine now answers at this address/, /remove this machine and add it again/],
     ["fleet_clock", { difference_s: 412, machine_time: HEARD }, /clock is 412 seconds ahead of this one/, /Set the machine's clock/],
     ["fleet_clock", { difference_s: -330 }, /clock is 330 seconds behind this one/, /Set the machine's clock/],
-    ["fleet_protocol_mismatch", { machine_protocol: 2, lab_protocol: 1, verified: false }, /answered that it speaks fleet protocol 2; this lab speaks 1.*not signed, so this is the machine's own claim/, /git pull/],
-    ["fleet_protocol_mismatch", { machine_protocol: 2, lab_protocol: 1, verified: true }, /That machine speaks fleet protocol 2; this lab speaks 1\./, /git pull/],
+    ["fleet_protocol_mismatch", { machine_protocol: 1, lab_protocol: 2, verified: false }, /answered that it speaks fleet protocol 1; this lab speaks 2.*not signed, so this is the machine's own claim/, /^Update the lab on that machine \(git pull, then restart it\), then check again\./],
+    ["fleet_protocol_mismatch", { machine_protocol: 3, lab_protocol: 2, verified: true }, /That machine speaks fleet protocol 3; this lab speaks 2\./, /^Update this lab \(git pull, then restart it\), then check again\./],
+    ["fleet_protocol_mismatch", {}, /answered that it speaks an unknown fleet protocol; this lab speaks 2\./, /^Update the older lab \(git pull, then restart it\), then check again\./],
     ["fleet_busy_here", {}, /already waiting on 8 answers from machines/, /Try again in a moment/],
     ["fleet_busy_here", { waiting_on: "names", limit: 32 }, /already waiting on 32 machine names to be found, the most it looks up at once, so the machine was not asked/, /Try again in a moment/],
     ["fleet_answer_unsigned", { check: "signature" }, /did not verify with this machine's key/, /Check again/],

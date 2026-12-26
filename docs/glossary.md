@@ -3440,10 +3440,10 @@ control lab makes a machine train. Separate from the access token.
 
 ### Fleet protocol version
 
-A whole number naming the shape of the messages labs exchange as a fleet: 1 in this
-version. Two labs work together only when theirs are the same; if they differ, the
-Machines screen names both and says to update the older lab. Their lab versions may
-differ.
+A whole number naming the shape of the messages labs exchange as a fleet: 2 in this
+version (version 2 added the identity of the machine a request is for to what each request
+signs). Two labs work together only when theirs are the same; if they differ, the
+Machines screen names both and says which lab to update. Their lab versions may differ.
 
 ### Lab version
 
@@ -3462,7 +3462,9 @@ commit, and that it cannot tell when either does not.
 A random 128-bit number, kept as 32 hex characters in the file `fleet-machine-id` in a
 lab's data folder, made once. A control lab pins a machine's identity when it adds it; if a
 different identity later answers at that address, the control lab sends it nothing more
-and says the identity changed. A copied data folder copies the identity too.
+and says the identity changed. Every request after the add names the identity it is for,
+and a machine with another identity refuses it. A copied data folder copies the identity
+too.
 
 ### Message signature (HMAC)
 

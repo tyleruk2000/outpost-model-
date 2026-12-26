@@ -84,7 +84,7 @@ def test_add_answers_without_the_key(lab, fake):
     assert KEY not in response.text
     shown = response.json()
     assert shown["machine"] == MACHINE and shown["name"] == "Desk"
-    assert shown["short_key_id"] == protocol.short_key_id(KEY) and shown["protocol"] == 1
+    assert shown["short_key_id"] == protocol.short_key_id(KEY) and shown["protocol"] == 2
     assert shown["reported"]["operating_system"] == "Linux" and shown["last_state"] == "reachable"
     assert "key" not in shown
 
@@ -184,7 +184,7 @@ def test_every_refusal_of_the_machine_reaches_the_page_with_its_detail(lab, fake
     for mode, expected, status in (("key_rejected", "fleet_key_rejected", 502),
                                    ("access_off_404", "fleet_access_off", 502),
                                    ("not_a_lab_html", "fleet_not_a_lab", 502),
-                                   ("protocol_2", "fleet_protocol_mismatch", 409),
+                                   ("protocol_1", "fleet_protocol_mismatch", 409),
                                    ("clock_ahead_400", "fleet_clock", 409),
                                    ("bad_identity", "fleet_answer_invalid", 502)):
         fake.mode = mode

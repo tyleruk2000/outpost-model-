@@ -6,7 +6,9 @@ built from the message's fields, so the key itself never crosses the network and
 byte that the text covers can change unnoticed.
 
 This module is normative to the byte: it follows the section "The signature" of
-`docs/superpowers/specs/2026-12-20-fleet-of-machines-design.md`, and the test vectors
+`docs/superpowers/specs/2026-12-20-fleet-of-machines-design.md` as protocol 2 changes it
+(`docs/superpowers/specs/2026-12-26-fleet-protocol-target-binding-design.md`: a request
+names the machine it is for), and the test vectors
 in `server/tests/fleet_vectors.json` let another implementation check itself. It is
 pure: standard library only, no files, no network, no logging.
 
@@ -27,10 +29,13 @@ import time
 from collections import OrderedDict
 from typing import Literal
 
-FLEET_PROTOCOL = 1
-"""The shape of the machine API; two labs work together only when theirs are equal."""
+FLEET_PROTOCOL = 2
+"""The shape of the machine API; two labs work together only when theirs are equal.
+Protocol 2 added the target (the machine a request is for) to the request text."""
 
 PEER_PREFIX = "/api/fleet/peer/v1/"
+"""Kept at v1 in protocol 2: a protocol-1 machine refuses any other path as a bad
+signature, but on this one it reaches its protocol check and says which protocol it speaks."""
 TIME_WINDOW_S = 300
 """A request whose time differs from the machine's clock by more than this is refused."""
 NONCE_TTL_S = 660
@@ -47,6 +52,8 @@ H_NONCE = "x-modellab-fleet-nonce"
 H_BODY = "x-modellab-fleet-body"
 H_SIGNATURE = "x-modellab-fleet-signature"
 H_MACHINE = "x-modellab-fleet-machine"
+H_TARGET = "x-modellab-fleet-target"
+"""On a request: the identity of the machine it is for (absent only on an add's first hello)."""
 
 # Alphabets. Use these only with `fullmatch`: `match` or `search` would accept a
 # longer value, and `$` would accept a trailing newline.
@@ -54,6 +61,8 @@ KEY_TEXT = re.compile(r"[0-9a-f]{64}")
 SHORT_ID = re.compile(r"[0-9a-f]{12}")
 IDENTITY = re.compile(r"[0-9a-f]{32}")
 NONCE = re.compile(r"[0-9a-f]{32}")
+TARGET = re.compile(r"(?:[0-9a-f]{32})?")
+"""A request text's target field: a machine identity, or empty before it is known."""
 TIME = re.compile(r"0|[1-9][0-9]{0,11}")
 HEX64 = re.compile(r"[0-9a-f]{64}")
 PATH = re.compile(r"/api/fleet/peer/v1/[a-z0-9]+(?:/[a-z0-9-]+)*")
@@ -132,14 +141,17 @@ def request_text(
     time: str,
     nonce: str,
     controller: str,
+    target: str,
     body_sha256: str,
 ) -> bytes:
-    """The canonical text a request's signature covers: ten fields joined by newlines.
+    """The canonical text a request's signature covers: eleven fields joined by newlines.
 
-    The fields, in order: `modellab-fleet-request`, the protocol (`1`), the method, the
+    The fields, in order: `modellab-fleet-request`, the protocol (`2`), the method, the
     Host header as sent, the raw path, the raw query without `?` (or empty), the time
-    header's text, the nonce, the controller's identity and the body's SHA-256. There
-    is no trailing newline. Raises ValueError if any field is outside its alphabet.
+    header's text, the nonce, the controller's identity, the target (the identity of
+    the machine the request is for, or empty for an add's first hello, sent before it is
+    known) and the body's SHA-256. There is no trailing newline. Raises ValueError if
+    any field is outside its alphabet.
     """
     if type(method) is not str or method not in METHODS:
         raise ValueError("fleet message field method is malformed")
@@ -154,6 +166,7 @@ def request_text(
         _checked(time, TIME, "time"),
         _checked(nonce, NONCE, "nonce"),
         _checked(controller, IDENTITY, "controller"),
+        _checked(target, TARGET, "target"),
         _checked(body_sha256, HEX64, "body_sha256"),
     )
     return "\n".join(fields).encode("ascii")
@@ -170,7 +183,7 @@ def answer_text(
 ) -> bytes:
     """The canonical text an answer's signature covers: eight fields joined by newlines.
 
-    The fields, in order: `modellab-fleet-answer`, the protocol (`1`), the machine's
+    The fields, in order: `modellab-fleet-answer`, the protocol (`2`), the machine's
     identity, the controller id from the request, the request's nonce, the request's
     signature, the HTTP status as three digits and the answer body's SHA-256. Covering
     the request's nonce and signature binds the answer to that one request. Raises

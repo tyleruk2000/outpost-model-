@@ -88,7 +88,7 @@ def machine(fleet_env, tmp_path):
 
 
 def signed(machine, method, op, body=b"", *, query="", controller=CONTROLLER, signed_body=None):
-    request = sign_request(machine.key, method=method, op=op, body=body, query=query, controller=controller,
+    request = sign_request(machine.key, target=machine.machine, method=method, op=op, body=body, query=query, controller=controller,
                            signed_body=signed_body)
     response = request.send(machine.client)
     assert answer_is_signed(response, key=machine.key, machine=machine.machine, request=request), response.text

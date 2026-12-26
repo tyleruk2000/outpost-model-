@@ -38,7 +38,7 @@ def assert_recorded(lab, run_id: str) -> dict:
     assert tuple(record) == FIELDS
     assert record["version"] == 1 and record["when"] == "admitted"
     assert record["lab_version"] == software_version()
-    assert record["fleet_protocol"] == 1 == protocol.FLEET_PROTOCOL
+    assert record["fleet_protocol"] == 2 == protocol.FLEET_PROTOCOL
     assert get_run(lab.client, run_id)["environment"] == record
     return record
 

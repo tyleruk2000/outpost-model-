@@ -9,8 +9,8 @@ an `own_port` that is not the fake's.
 
 It verifies every request the way the design's "Verifying a request" says, in that
 order, by calling the T1 module (`modellab.fleet.protocol`): header syntax, protocol,
-key id and signature (refusals unsigned), then time, nonce and the body's hash
-(refusals signed). Answers are signed with `protocol.answer_text` and `protocol.sign`.
+key id and signature (refusals unsigned), then the target (protocol 2), time, nonce and
+the body's hash (refusals signed). Answers are signed with `protocol.answer_text` and `protocol.sign`.
 It is as strict as the real machine (`peer_auth._check_syntax`), which
 `test_fleet_fake_parity.py` checks request by request: at most 64 headers and 16 KiB
 of them, ASCII only, no `Transfer-Encoding`, `Content-Length` written plainly and
@@ -30,8 +30,9 @@ Use:
 
 - `good`: an honest machine with a small in-memory state (datasets, tokenisers, runs).
 - Unsigned answers: `unsigned` (a good body without signature headers), `access_off_404`
-  (the lab's own 404 for an unknown route), `not_a_lab_html` (a web page), `protocol_2`
-  (an unsigned 409 `fleet_protocol_mismatch` claiming protocol 2), `key_rejected`
+  (the lab's own 404 for an unknown route), `not_a_lab_html` (a web page), `protocol_1`
+  (an unsigned 409 `fleet_protocol_mismatch` claiming protocol 1: a machine on the
+  older version), `key_rejected`
   (unsigned 401), `redirect` (302 to `redirect_to`), `unsigned_lies` (an unsigned 401
   with hostile text in its message).
 - Signed, but not for this request or not by this machine: `bad_signature`,
@@ -41,8 +42,8 @@ Use:
 - Signed but hostile content: `bad_identity` (`machine` in hello's body is `../../x`),
   `bad_run_id` (run ids `../../x`), `not_json`, `nan`, `duplicate_keys`, `long_strings`,
   `bidi_strings`, `script_strings`, `endless_pages` (`more` always true), `bad_cursor`
-  (`next` one past where it should be), `server_error` (a signed 500), `protocol_answer_2`
-  (a signed hello saying protocol 2), `clock_ahead_400` (the machine's clock is 400 s
+  (`next` one past where it should be), `server_error` (a signed 500), `protocol_answer_3`
+  (a signed hello saying protocol 3), `clock_ahead_400` (the machine's clock is 400 s
   ahead, so it refuses with a signed `fleet_clock`), `wrong_status` (200 where 202 is due).
 - Size and time: `oversized` (a declared body far past every cap), `oversized_undeclared`
   (no Content-Length, the body runs until the connection closes), `gzip_bomb` (a small
@@ -96,7 +97,7 @@ _REQUEST_CAPS = tuple(
         ("PUT", "datasets/{id}", 50_000_000), ("PUT", "tokenisers", 8 * 1024 * 1024), ("POST", "runs", 64 * 1024),
     )
 )
-_UNSIGNED_MODES = {"unsigned", "access_off_404", "not_a_lab_html", "protocol_2", "key_rejected", "redirect", "unsigned_lies"}
+_UNSIGNED_MODES = {"unsigned", "access_off_404", "not_a_lab_html", "protocol_1", "key_rejected", "redirect", "unsigned_lies"}
 
 
 def _error(code: str, message: str, hint: str | None = None, **extra) -> dict:
@@ -231,7 +232,7 @@ class FakeMachine:
         return int(time.time()) + (400 if self.mode == "clock_ahead_400" else 0)
 
     def _hello(self) -> dict:
-        return {"machine": self.machine, "name": "Fake machine", "protocol": 1, "lab_version": "0.1.0+fake",
+        return {"machine": self.machine, "name": "Fake machine", "protocol": protocol.FLEET_PROTOCOL, "lab_version": "0.1.0+fake",
                 "torch_version": "2.9.0", "operating_system": "Linux", "container": False, "devices": ["cpu"],
                 "memory_bytes": 8 * 2**30, "free_disk_bytes": 100 * 2**30, "max_dataset_bytes": 50_000_000,
                 "queue_room": 10, "kinds": ["gpt"], "time": self._now()}
@@ -286,6 +287,10 @@ class _Handler(BaseHTTPRequestHandler):
         if problem is not None:
             return self._send(*problem, signed=None)
         values = {name: self.headers.get(name) for name in _REQUEST_HEADERS}
+        named = self.headers.get(protocol.H_TARGET)
+        if (named != fake.machine if named is not None
+                else (self.command, path) != ("POST", protocol.PEER_PREFIX + "hello")):
+            return self._signed(409, _error("fleet_wrong_machine", "Not signed for this machine."), values)
         sent = int(values[protocol.H_TIME])
         if protocol.check_time(sent, fake._now()) is not None:
             return self._signed(401, _error("fleet_clock", "The clocks differ.", machine_time=fake._now()), values)
@@ -319,6 +324,9 @@ class _Handler(BaseHTTPRequestHandler):
         # 1. Syntax and caps, from the headers alone.
         if self.command not in protocol.METHODS:
             return refusal
+        targets = self.headers.get_all(protocol.H_TARGET) or []
+        if len(targets) > 1 or (targets and protocol.IDENTITY.fullmatch(targets[0]) is None):
+            return refusal
         items = self.headers.items()
         if len(items) > MAX_HEADERS:
             return refusal
@@ -351,15 +359,15 @@ class _Handler(BaseHTTPRequestHandler):
         if declared > cap:
             return 413, _error("fleet_too_large", "Larger than this machine accepts for that operation.")
         # 2. Protocol. 3. Key id. 4. Signature.
-        if self.headers.get(protocol.H_PROTOCOL) != "1":
-            return 409, _error("fleet_protocol_mismatch", "Another protocol.", machine_protocol=1)
+        if self.headers.get(protocol.H_PROTOCOL) != str(protocol.FLEET_PROTOCOL):
+            return 409, _error("fleet_protocol_mismatch", "Another protocol.", machine_protocol=protocol.FLEET_PROTOCOL)
         if self.headers.get(protocol.H_KEY) != protocol.short_key_id(fake.key):
             return 401, _error("fleet_key_rejected", "Not this machine's key.")
         hosts = self.headers.get_all("Host")
         text = protocol.request_text(
             method=self.command, host=hosts[0], path=path, query=query, time=self.headers.get(protocol.H_TIME),
             nonce=self.headers.get(protocol.H_NONCE), controller=self.headers.get(protocol.H_CONTROLLER),
-            body_sha256=self.headers.get(protocol.H_BODY),
+            target=targets[0] if targets else "", body_sha256=self.headers.get(protocol.H_BODY),
         )
         if not protocol.verify(fake.key, text, self.headers.get(protocol.H_SIGNATURE)):
             return refusal
@@ -376,8 +384,8 @@ class _Handler(BaseHTTPRequestHandler):
         if mode == "not_a_lab_html":
             return self._send(200, b"<!doctype html><title>Router</title><h1>Welcome</h1>", signed=None,
                               content_type="text/html")
-        if mode == "protocol_2":
-            return self._send(409, _error("fleet_protocol_mismatch", "Protocol 2 here.", machine_protocol=2), signed=None)
+        if mode == "protocol_1":
+            return self._send(409, _error("fleet_protocol_mismatch", "Protocol 1 here.", machine_protocol=1), signed=None)
         if mode == "key_rejected":
             return self._send(401, _error("fleet_key_rejected", "Not this machine's key."), signed=None)
         if mode == "unsigned_lies":
@@ -417,8 +425,8 @@ class _Handler(BaseHTTPRequestHandler):
             return {**answer, "more": True}
         if mode == "bad_cursor" and isinstance(answer, dict) and "next" in answer:
             return {**answer, "next": answer["next"] + 1}
-        if mode == "protocol_answer_2" and path.endswith("/hello"):
-            return {**answer, "protocol": 2}
+        if mode == "protocol_answer_3" and path.endswith("/hello"):
+            return {**answer, "protocol": 3}
         if mode == "wrong_status" and status == 202:
             return _InStatus(200, answer)
         if mode in ("oversized", "oversized_undeclared"):
@@ -449,7 +457,7 @@ class _Handler(BaseHTTPRequestHandler):
             signature = ("0" if signature[0] != "0" else "1") + signature[1:]
         if mode == "body_changed":
             body = body.replace(b"Fake", b"Fakf") if b"Fake" in body else body + b" "
-        headers = {protocol.H_PROTOCOL: "1", protocol.H_MACHINE: machine, protocol.H_BODY: digest,
+        headers = {protocol.H_PROTOCOL: str(protocol.FLEET_PROTOCOL), protocol.H_MACHINE: machine, protocol.H_BODY: digest,
                    protocol.H_SIGNATURE: signature}
         if mode == "missing_header":
             del headers[protocol.H_BODY]

@@ -26,7 +26,7 @@ from fleet_signing import answer_is_signed, is_unsigned, sign_request
 from modellab import access
 from modellab.app import create_app
 from modellab.fleet import peer_auth, peer_mount, protocol
-from modellab.fleet.identity import KEY_FILE
+from modellab.fleet.identity import KEY_FILE, MACHINE_FILE
 from modellab.fleet.peer_auth import FailureLimiter, PeerRoutes
 from modellab.fleet.protocol import H_SIGNATURE, PEER_PREFIX
 
@@ -50,7 +50,7 @@ class Machine:
     machine: str
 
     def hello(self, **kwargs):
-        request = sign_request(self.key, method="POST", op="hello", body=HELLO, **kwargs)
+        request = sign_request(self.key, target=self.machine, method="POST", op="hello", body=HELLO, **kwargs)
         return request, request.send(self.client)
 
     def signed(self, response, request) -> bool:
@@ -188,25 +188,46 @@ def test_loopback_does_not_bypass_signature(machine):
         assert client.get(PEER_PREFIX + "status").status_code == 401
 
 
-@pytest.mark.parametrize("value", ["2", "01", "1.0", "x", "v1", "", "1234567"])
-def test_protocol_two_is_refused_with_machine_protocol(machine, value):
-    # The design's header table: any value other than `1` is the protocol refusal.
-    request = sign_request(machine.key, op="status", protocol_header=value)
+@pytest.mark.parametrize("value", ["1", "3", "02", "2.0", "x", "v2", "", "1234567"])
+def test_another_protocol_is_refused_with_machine_protocol(machine, value):
+    # Any value other than `2` is the protocol refusal (protocol 2's design).
+    request = sign_request(machine.key, target=machine.machine, op="status", protocol_header=value)
     response = request.send(machine.client)
     assert (response.status_code, _code(response)) == (409, "fleet_protocol_mismatch")
-    assert response.json()["error"]["machine_protocol"] == 1
+    assert response.json()["error"]["machine_protocol"] == 2
     assert is_unsigned(response)
+
+
+def test_a_protocol_1_request_is_refused_with_words_to_update(machine):
+    """What a lab on the older version sends: protocol 1, no target header, signed over
+    protocol 1's ten fields. It is refused before its key id or signature is looked at,
+    unsigned, with the machine's protocol and words that say to update the older lab."""
+    now = str(int(time.time()))
+    nonce = protocol.new_nonce()
+    digest = protocol.body_hash(b"")
+    old_text = "\n".join(["modellab-fleet-request", "1", "GET", "testserver", PEER_PREFIX + "status", "", now, nonce,
+                          "c0" * 16, digest]).encode()
+    headers = {protocol.H_PROTOCOL: "1", protocol.H_KEY: protocol.short_key_id(machine.key),
+               protocol.H_CONTROLLER: "c0" * 16, protocol.H_TIME: now, protocol.H_NONCE: nonce,
+               protocol.H_BODY: digest, protocol.H_SIGNATURE: protocol.sign(machine.key, old_text)}
+    response = machine.client.get(PEER_PREFIX + "status", headers=headers)
+    assert (response.status_code, _code(response)) == (409, "fleet_protocol_mismatch")
+    assert is_unsigned(response)
+    error = response.json()["error"]
+    assert error["machine_protocol"] == 2
+    assert error["message"] == "This machine speaks fleet protocol 2."
+    assert error["hint"].startswith("Update the older lab (git pull, then restart it)")
 
 
 def test_wrong_key_id_is_key_rejected(machine):
     other = "ab" * 32
-    response = sign_request(other, op="status").send(machine.client)
+    response = sign_request(other, target=machine.machine, op="status").send(machine.client)
     assert (response.status_code, _code(response)) == (401, "fleet_key_rejected")
     assert is_unsigned(response)
 
 
 def test_right_key_id_with_a_wrong_key_is_a_signature_refusal(machine):
-    request = sign_request("ab" * 32, op="status", key_id=protocol.short_key_id(machine.key))
+    request = sign_request("ab" * 32, target=machine.machine, op="status", key_id=protocol.short_key_id(machine.key))
     response = request.send(machine.client)
     assert (response.status_code, _code(response)) == (401, "fleet_signature")
     assert is_unsigned(response)
@@ -214,20 +235,21 @@ def test_right_key_id_with_a_wrong_key_is_a_signature_refusal(machine):
 
 def test_bad_signature_with_bad_time_gets_no_signed_answer(machine):
     stale = int(time.time()) - 400
-    good = sign_request(machine.key, op="status", time=stale)
-    forged = sign_request("ab" * 32, op="status", time=stale, nonce=good.nonce, key_id=protocol.short_key_id(machine.key))
+    good = sign_request(machine.key, target=machine.machine, op="status", time=stale)
+    forged = sign_request("ab" * 32, target=machine.machine, op="status", time=stale, nonce=good.nonce,
+                          key_id=protocol.short_key_id(machine.key))
     response = forged.send(machine.client)
     # No oracle: the clock is never compared for a caller whose signature fails.
     assert (response.status_code, _code(response)) == (401, "fleet_signature")
     assert is_unsigned(response)
     # And its nonce was not admitted: the same nonce with a good signature and time works.
-    fresh = sign_request(machine.key, op="status", nonce=good.nonce)
+    fresh = sign_request(machine.key, target=machine.machine, op="status", nonce=good.nonce)
     answer = fresh.send(machine.client)
     assert answer.status_code == 200 and machine.signed(answer, fresh)
 
 
 def test_unsigned_refusals_are_identical_whatever_failed(machine):
-    good = sign_request(machine.key, op="status")
+    good = sign_request(machine.key, target=machine.machine, op="status")
     variants = [
         {},  # no headers at all
         {**good.headers, protocol.H_NONCE: "A" * 32},
@@ -253,8 +275,8 @@ def test_duplicate_or_malformed_headers_are_refused(machine, change):
         query = "a=1&a=2"
     if change == "query_with_name_in_digits":
         query = "sha256=1"
-    request = sign_request(machine.key, method="GET", op=op) if not query else None
-    headers = list((request or sign_request(machine.key, op=op)).headers.items())
+    request = sign_request(machine.key, target=machine.machine, method="GET", op=op) if not query else None
+    headers = list((request or sign_request(machine.key, target=machine.machine, op=op)).headers.items())
     url = PEER_PREFIX + op
     replace = {
         "nonce_with_newline": (protocol.H_NONCE, "ab" * 16 + "\n"),
@@ -300,7 +322,7 @@ def test_duplicate_or_malformed_headers_are_refused(machine, change):
 
 
 def test_percent_encoded_raw_path_is_refused(machine):
-    request = sign_request(machine.key, op="status")
+    request = sign_request(machine.key, target=machine.machine, op="status")
     receive, asked = _counting_receive([(b"", False)])
     status, headers, body = _raw(machine.client, method="GET", path=PEER_PREFIX + "status",
                                  raw_path=PEER_PREFIX + "st%61tus", headers=request.header_list() + [("host", "testserver")],
@@ -356,7 +378,7 @@ def test_the_route_is_chosen_by_the_path_that_was_signed(test_machine):
     # ever differ (another server, or something between them), the request is refused
     # rather than routed somewhere its signature does not cover.
     machine, seen = test_machine
-    request = sign_request(machine.key, op="echo/signed")
+    request = sign_request(machine.key, target=machine.machine, op="echo/signed")
     receive, asked = _counting_receive([(b"", False)])
     status, _, body = _raw(machine.client, method="GET", path=PEER_PREFIX + "echo/routed",
                            raw_path=PEER_PREFIX + "echo/signed", headers=request.header_list() + [("host", "testserver")],
@@ -367,7 +389,7 @@ def test_the_route_is_chosen_by_the_path_that_was_signed(test_machine):
 
 
 def test_non_ascii_header_bytes_are_refused(machine):
-    request = sign_request(machine.key, op="status")
+    request = sign_request(machine.key, target=machine.machine, op="status")
     receive, asked = _counting_receive([(b"", False)])
     headers = request.header_list() + [("host", "testserver"), ("user-agent", b"caf\xc3\xa9")]
     status, _, body = _raw(machine.client, method="GET", path=PEER_PREFIX + "status", headers=headers, receive=receive)
@@ -380,7 +402,7 @@ def test_non_ascii_header_bytes_are_refused(machine):
 
 
 def test_oversized_headers_are_refused(machine):
-    request = sign_request(machine.key, op="status")
+    request = sign_request(machine.key, target=machine.machine, op="status")
     response = machine.client.get(PEER_PREFIX + "status", headers=[*request.header_list(), ("x-padding", "a" * 20_000)])
     assert (response.status_code, _code(response)) == (401, "fleet_signature")
     many = [*request.header_list(), *((f"x-extra-{index}", "a") for index in range(100))]
@@ -389,19 +411,19 @@ def test_oversized_headers_are_refused(machine):
 
 
 def test_chunked_or_oversized_requests_are_refused(machine):
-    request = sign_request(machine.key, method="POST", op="hello", body=HELLO)
+    request = sign_request(machine.key, target=machine.machine, method="POST", op="hello", body=HELLO)
     chunked = machine.client.post(PEER_PREFIX + "hello", content=iter([HELLO]), headers=request.headers)
     assert chunked.request.headers.get("transfer-encoding") == "chunked"
     assert (chunked.status_code, _code(chunked)) == (401, "fleet_signature")
     big = b'{"controller_name":"' + b"a" * 5000 + b'"}'
-    request = sign_request(machine.key, method="POST", op="hello", body=big)
+    request = sign_request(machine.key, target=machine.machine, method="POST", op="hello", body=big)
     response = request.send(machine.client)
     assert (response.status_code, _code(response)) == (413, "fleet_too_large")
     assert is_unsigned(response)
 
 
 def test_absent_content_length_on_a_post_is_refused(machine):
-    request = sign_request(machine.key, method="POST", op="hello", body=HELLO)
+    request = sign_request(machine.key, target=machine.machine, method="POST", op="hello", body=HELLO)
     receive, asked = _counting_receive([(HELLO, False)])
     status, _, body = _raw(machine.client, method="POST", path=PEER_PREFIX + "hello",
                            headers=request.header_list() + [("host", "testserver")], receive=receive)
@@ -410,14 +432,14 @@ def test_absent_content_length_on_a_post_is_refused(machine):
 
 
 def test_a_get_with_a_body_is_refused(machine):
-    request = sign_request(machine.key, op="status", body=b"{}")
+    request = sign_request(machine.key, target=machine.machine, op="status", body=b"{}")
     response = request.send(machine.client)
     assert (response.status_code, _code(response)) == (401, "fleet_signature")
 
 
 def test_unsigned_upload_is_refused_before_the_body_is_read(machine):
     before = _tree(machine.data_dir)
-    forged = sign_request("ab" * 32, method="PUT", op="datasets/" + "0" * 32, body=b"x",
+    forged = sign_request("ab" * 32, target=machine.machine, method="PUT", op="datasets/" + "0" * 32, body=b"x",
                           key_id=protocol.short_key_id(machine.key))
     for declared in (4000, 50_000_000):
         for path, request in ((PEER_PREFIX + "hello", forged), (PEER_PREFIX + "datasets/" + "0" * 32, forged)):
@@ -443,7 +465,7 @@ def test_signed_hello_answers_with_identity_and_signed_answer(machine):
     answer = response.json()
     assert answer.keys() == HELLO_FIELDS
     assert answer["machine"] == machine.machine
-    assert answer["protocol"] == 1 and answer["kinds"] == ["gpt"]
+    assert answer["protocol"] == 2 and answer["kinds"] == ["gpt"]
     assert answer["queue_room"] == 10
     assert answer["max_dataset_bytes"] == 50_000_000
     assert abs(answer["time"] - time.time()) < 5
@@ -455,30 +477,42 @@ def test_answer_signature_binds_the_request(machine):
     second, _ = machine.hello()
     assert machine.signed(answer, first)
     assert not machine.signed(answer, second)
-    shifted = sign_request(machine.key, method="POST", op="hello", body=HELLO, nonce=first.nonce)
+    shifted = sign_request(machine.key, target=machine.machine, method="POST", op="hello", body=HELLO, nonce=first.nonce)
     shifted.signature = second.signature
     assert not machine.signed(answer, shifted)
-    other = sign_request(machine.key, method="POST", op="hello", body=HELLO, nonce=first.nonce, controller=OTHER_CONTROLLER)
+    other = sign_request(machine.key, target=machine.machine, method="POST", op="hello", body=HELLO, nonce=first.nonce, controller=OTHER_CONTROLLER)
     other.signature = first.signature
     assert not machine.signed(answer, other)
 
 
-def test_vector_a_is_accepted_byte_for_byte(fleet_env, tmp_path, monkeypatch):
-    """The design's request A, sent with its own headers, verifies on a machine holding its key."""
-    vector = next(item for item in VECTORS if item["kind"] == "request" and item["fields"]["path"].endswith("/hello"))
+def _private(path: Path, text: str) -> None:
+    path.write_text(text + "\n")
+    path.chmod(0o600)
+
+
+@pytest.mark.parametrize("which", [0, 3], ids=["request A, no target", "request C, for machine a1a1"])
+def test_vectors_a_and_c_are_accepted_byte_for_byte(fleet_env, tmp_path, monkeypatch, which):
+    """The design's hello vectors, sent with their own headers, verify on a machine holding
+    their key whose identity is the one request C names."""
+    vector = VECTORS[which]
+    assert vector["kind"] == "request" and vector["fields"]["path"].endswith("/hello")
     data = _data(tmp_path)
-    (data / KEY_FILE).write_text(vector["key"] + "\n")
-    (data / KEY_FILE).chmod(0o600)
+    _private(data / KEY_FILE, vector["key"])
+    _private(data / MACHINE_FILE, VECTORS[1]["fields"]["machine"])
     fields = vector["fields"]
     monkeypatch.setattr(peer_auth, "_now", lambda: int(fields["time"]))
     app = create_app(data, allowed_hosts=(*TEST_HOSTS, "192.168.1.20"))
     body = bytes.fromhex(vector["body_hex"])
+    headers = {
+        protocol.H_PROTOCOL: "2", protocol.H_KEY: protocol.short_key_id(vector["key"]),
+        protocol.H_CONTROLLER: fields["controller"], protocol.H_TIME: fields["time"],
+        protocol.H_NONCE: fields["nonce"], protocol.H_BODY: protocol.body_hash(body),
+        protocol.H_SIGNATURE: vector["signature"]}
+    if fields["target"]:
+        headers[protocol.H_TARGET] = fields["target"]
     with TestClient(app, base_url="http://192.168.1.20:8321", client=LOCAL) as client:
-        response = client.post(fields["path"], content=body, headers={
-            protocol.H_PROTOCOL: "1", protocol.H_KEY: protocol.short_key_id(vector["key"]),
-            protocol.H_CONTROLLER: fields["controller"], protocol.H_TIME: fields["time"],
-            protocol.H_NONCE: fields["nonce"], protocol.H_BODY: protocol.body_hash(body),
-            protocol.H_SIGNATURE: vector["signature"]})
+        assert app.state.fleet.machine == VECTORS[1]["fields"]["machine"]
+        response = client.post(fields["path"], content=body, headers=headers)
         assert response.request.headers["host"] == fields["host"]
         assert response.status_code == 200, response.text
         text = protocol.answer_text(machine=app.state.fleet.machine, controller=fields["controller"],
@@ -495,21 +529,124 @@ def test_replayed_request_is_refused(machine):
     assert machine.signed(again, request)
 
 
+# ---------------------------------------------------------------- the target (protocol 2)
+
+
+@pytest.fixture
+def twins(fleet_env, tmp_path):
+    """Two machines, A and B, holding the same fleet key, each with its own identity."""
+    first, second = _data(tmp_path, "a"), _data(tmp_path, "b")
+    app_a, client_a = _machine(first)
+    with client_a:
+        _private(second / KEY_FILE, app_a.state.fleet.key)
+        app_b, client_b = _machine(second)
+        with client_b:
+            a = Machine(app_a, client_a, app_a.state.data_dir, app_a.state.fleet.key, app_a.state.fleet.machine)
+            b = Machine(app_b, client_b, app_b.state.data_dir, app_b.state.fleet.key, app_b.state.fleet.machine)
+            assert a.key == b.key and a.machine != b.machine
+            yield a, b
+
+
+def test_a_request_signed_for_machine_a_is_refused_by_machine_b_with_the_same_key(twins):
+    a, b = twins
+    for method, op, body in (("GET", "status", b""), ("POST", "hello", HELLO),
+                             ("POST", "have", json.dumps({"pairs": [{"train": "1" * 64, "validation": "2" * 64,
+                                                                     "tokeniser": "3" * 64}]}).encode())):
+        request = sign_request(a.key, target=a.machine, method=method, op=op, body=body)
+        refused = request.send(b.client)
+        assert (refused.status_code, _code(refused)) == (409, "fleet_wrong_machine"), op
+        # Signed by B, so the control lab sees which identity answered.
+        assert b.signed(refused, request) and refused.headers[protocol.H_MACHINE] == b.machine
+        # B did not admit the nonce: the same nonce, signed for B, is accepted there.
+        assert sign_request(b.key, target=b.machine, method=method, op=op, body=body,
+                            nonce=request.nonce).send(b.client).status_code == 200, op
+        # And A, which the request was signed for, accepts it as before.
+        accepted = request.send(a.client)
+        assert accepted.status_code == 200 and a.signed(accepted, request), op
+
+
+def test_a_replay_to_the_right_machine_inside_the_window_is_refused_as_before(twins):
+    a, b = twins
+    request = sign_request(a.key, target=a.machine, op="status", time=int(time.time()) - 200)
+    assert request.send(a.client).status_code == 200
+    again = request.send(a.client)
+    assert (again.status_code, _code(again)) == (401, "fleet_replay") and a.signed(again, request)
+    moved = request.send(b.client)
+    assert (moved.status_code, _code(moved)) == (409, "fleet_wrong_machine") and b.signed(moved, request)
+
+
+def test_a_request_without_a_target_is_accepted_only_as_hello(machine):
+    hello = sign_request(machine.key, target=None, method="POST", op="hello", body=HELLO)
+    assert protocol.H_TARGET not in hello.headers
+    answer = hello.send(machine.client)
+    assert answer.status_code == 200 and machine.signed(answer, hello)
+    assert answer.json()["machine"] == machine.machine
+    for method, op, body in (("GET", "status", b""), ("POST", "have", b"{}"), ("GET", "runs/0a1b2c3d4e5f", b""),
+                             ("GET", "nothing", b"")):
+        request = sign_request(machine.key, target=None, method=method, op=op, body=body)
+        refused = request.send(machine.client)
+        assert (refused.status_code, _code(refused)) == (409, "fleet_wrong_machine"), op
+        assert machine.signed(refused, request)
+        error = refused.json()["error"]
+        assert error["message"] == "This request was not signed for this machine."
+
+
+@pytest.mark.parametrize("sent", ["A1" * 16, "a1" * 15, "", " " + "a1" * 16])
+def test_a_malformed_target_header_is_refused_unsigned(machine, sent):
+    request = sign_request(machine.key, target=machine.machine, op="status", target_header=sent)
+    response = request.send(machine.client)
+    assert (response.status_code, _code(response)) == (401, "fleet_signature") and is_unsigned(response)
+
+
+def test_a_repeated_target_header_is_refused_unsigned(machine):
+    request = sign_request(machine.key, target=machine.machine, op="status")
+    request.extra_headers.append((protocol.H_TARGET, machine.machine))
+    response = request.send(machine.client)
+    assert (response.status_code, _code(response)) == (401, "fleet_signature") and is_unsigned(response)
+
+
+def test_a_target_header_other_than_the_one_signed_fails_the_signature(twins):
+    a, b = twins
+    # Signed for A, the header changed to name B: the signature no longer covers it.
+    request = sign_request(a.key, target=a.machine, op="status", target_header=b.machine)
+    response = request.send(b.client)
+    assert (response.status_code, _code(response)) == (401, "fleet_signature") and is_unsigned(response)
+    # Signed for A, the header left out: the same.
+    request = sign_request(a.key, target=a.machine, op="status", target_header=None)
+    response = request.send(a.client)
+    assert (response.status_code, _code(response)) == (401, "fleet_signature") and is_unsigned(response)
+
+
+def test_an_upload_for_another_machine_is_refused_before_its_body_is_read(twins):
+    a, b = twins
+    before = _tree(b.data_dir)
+    request = sign_request(a.key, target=a.machine, method="PUT", op="datasets/" + "0" * 32, body=b"x" * 4000)
+    receive, asked = _counting_receive([(b"x" * 1000, True)] * 3 + [(b"x" * 1000, False)])
+    headers = [*request.header_list(), ("host", "testserver"), ("content-length", "4000")]
+    status, answer_headers, body = _raw(b.client, method="PUT", path=PEER_PREFIX + "datasets/" + "0" * 32,
+                                        headers=headers, receive=receive)
+    answer = _RawAnswer(status, answer_headers, body)
+    assert (status, answer.json()["error"]["code"]) == (409, "fleet_wrong_machine")
+    assert b.signed(answer, request)
+    assert asked == []
+    assert _tree(b.data_dir) == before
+
+
 @pytest.mark.parametrize("offset", [-400, 400])
 def test_clock_refusal_is_signed_and_names_the_difference(machine, offset):
     now = int(time.time())
-    request = sign_request(machine.key, op="status", time=now + offset)
+    request = sign_request(machine.key, target=machine.machine, op="status", time=now + offset)
     response = request.send(machine.client)
     assert (response.status_code, _code(response)) == (401, "fleet_clock")
     assert machine.signed(response, request)
     assert abs(response.json()["error"]["machine_time"] - now) < 5
     # A clock refusal admits no nonce: the same nonce at the right time is accepted.
-    again = sign_request(machine.key, op="status", nonce=request.nonce).send(machine.client)
+    again = sign_request(machine.key, target=machine.machine, op="status", nonce=request.nonce).send(machine.client)
     assert again.status_code == 200
 
 
 def test_time_inside_the_window_is_accepted(machine):
-    request = sign_request(machine.key, op="status", time=int(time.time()) - 290)
+    request = sign_request(machine.key, target=machine.machine, op="status", time=int(time.time()) - 290)
     assert request.send(machine.client).status_code == 200
 
 
@@ -517,7 +654,7 @@ def test_time_inside_the_window_is_accepted(machine):
 def test_the_time_window_at_its_edges(machine, monkeypatch, offset, accepted):
     now = 1_766_232_000
     monkeypatch.setattr(peer_auth, "_now", lambda: now)
-    request = sign_request(machine.key, op="status", time=now + offset)
+    request = sign_request(machine.key, target=machine.machine, op="status", time=now + offset)
     response = request.send(machine.client)
     assert machine.signed(response, request)
     if accepted:
@@ -528,7 +665,7 @@ def test_the_time_window_at_its_edges(machine, monkeypatch, offset, accepted):
 
 
 def test_changed_body_fails(machine):
-    request = sign_request(machine.key, method="POST", op="hello", body=b'{"a":1}', signed_body=b"{}")
+    request = sign_request(machine.key, target=machine.machine, method="POST", op="hello", body=b'{"a":1}', signed_body=b"{}")
     response = request.send(machine.client)
     assert (response.status_code, _code(response)) == (400, "fleet_body_mismatch")
     assert machine.signed(response, request)
@@ -539,7 +676,7 @@ def test_changed_body_fails(machine):
     [(HELLO[:10], False)],  # shorter than declared
 ])
 def test_a_body_shorter_or_longer_than_declared_is_refused(machine, chunks):
-    request = sign_request(machine.key, method="POST", op="hello", body=HELLO)
+    request = sign_request(machine.key, target=machine.machine, method="POST", op="hello", body=HELLO)
     receive, _ = _counting_receive(chunks)
     headers = request.header_list() + [("host", "testserver"), ("content-length", str(len(HELLO)))]
     status, answer_headers, body = _raw(machine.client, method="POST", path=PEER_PREFIX + "hello",
@@ -555,7 +692,7 @@ def test_a_slow_body_is_cut_off_at_the_deadline(machine, monkeypatch):
 
     called = []
     monkeypatch.setattr(peer_routes, "hello_answer", lambda *args: called.append(args))
-    request = sign_request(machine.key, method="POST", op="hello", body=HELLO)
+    request = sign_request(machine.key, target=machine.machine, method="POST", op="hello", body=HELLO)
     receive, asked = _counting_receive([(HELLO[:5], True)], hang=True)  # then never another byte
     headers = request.header_list() + [("host", "testserver"), ("content-length", str(len(HELLO)))]
     threads = threading.active_count()
@@ -576,15 +713,15 @@ def test_nonce_cache_full_refuses_with_busy(fleet_env, tmp_path, monkeypatch):
     with client:
         key, machine = app.state.fleet.key, app.state.fleet.machine
         for _ in range(2):
-            assert sign_request(key, op="status").send(client).status_code == 200
-        request = sign_request(key, op="status")
+            assert sign_request(key, target=machine, op="status").send(client).status_code == 200
+        request = sign_request(key, target=machine, op="status")
         response = request.send(client)
         assert (response.status_code, _code(response)) == (503, "fleet_busy")
         assert answer_is_signed(response, key=key, machine=machine, request=request)
 
 
 def test_one_nonce_is_admitted_once_under_threads(machine):
-    request = sign_request(machine.key, op="status")
+    request = sign_request(machine.key, target=machine.machine, op="status")
     statuses = []
     barrier = threading.Barrier(12)
 
@@ -616,23 +753,23 @@ def test_failed_signatures_are_rate_limited_per_address(fleet_env, tmp_path, mon
     monkeypatch.setattr(peer_auth.asyncio, "sleep", sleep)
     app, client = _machine(_data(tmp_path), client=REMOTE)
     with client:
-        key = app.state.fleet.key
+        key, identity = app.state.fleet.key, app.state.fleet.machine
         forged_id = protocol.short_key_id(key)
         for _ in range(access.ATTEMPTS):
-            assert sign_request("ab" * 32, op="status", key_id=forged_id).send(client).status_code == 401
+            assert sign_request("ab" * 32, target=identity, op="status", key_id=forged_id).send(client).status_code == 401
         assert slept[0] == 0.01
         slept.clear()
-        assert sign_request("cd" * 32, op="status").send(client).status_code == 401  # a wrong key id counts too
+        assert sign_request("cd" * 32, target=identity, op="status").send(client).status_code == 401  # a wrong key id counts too
         assert slept == [0.01 * 30]
         # A right signature from the locked address is still accepted, without waiting.
         slept.clear()
-        request = sign_request(key, op="status")
+        request = sign_request(key, target=identity, op="status")
         assert request.send(client).status_code == 200
         assert slept == []
         # Another address has its own budget.
         with TestClient(app, client=("192.168.1.6", 50000)) as other:
             slept.clear()
-            sign_request("ab" * 32, op="status", key_id=forged_id).send(other)
+            sign_request("ab" * 32, target=identity, op="status", key_id=forged_id).send(other)
             assert slept == [0.01]
 
 
@@ -646,7 +783,7 @@ def test_loopback_failures_are_not_limited(fleet_env, tmp_path, monkeypatch):
     app, client = _machine(_data(tmp_path))
     with client:
         for _ in range(access.ATTEMPTS + 3):
-            sign_request("ab" * 32, op="status").send(client)
+            sign_request("ab" * 32, target=app.state.fleet.machine, op="status").send(client)
     assert all(seconds == 0 for seconds in slept)
 
 
@@ -696,7 +833,7 @@ def test_peer_routes_are_404_when_fleet_access_is_off(fleet_env, tmp_path):
         key = "ab" * 32
         for method, op, body in (("POST", "hello", HELLO), ("GET", "status", b""), ("POST", "have", b"{}"),
                                  ("GET", "nothing", b"")):
-            response = sign_request(key, method=method, op=op, body=body).send(client)
+            response = sign_request(key, target="a1" * 16, method=method, op=op, body=body).send(client)
             assert (response.status_code, _code(response)) == (404, "not_found"), op
             assert is_unsigned(response)
         assert client.get("/api/fleet/peer").status_code == 404
@@ -714,7 +851,7 @@ def test_cookie_or_bearer_does_not_open_peer_routes(network_machine):
 
 
 def test_signed_requests_work_from_another_computer_without_the_access_token(network_machine):
-    request = sign_request(network_machine.key, op="status", host="lab.test")
+    request = sign_request(network_machine.key, target=network_machine.machine, op="status", host="lab.test")
     response = request.send(network_machine.client)
     assert response.status_code == 200, response.text
     assert network_machine.signed(response, request)
@@ -726,7 +863,7 @@ def test_access_token_still_guards_everything_else_with_fleet_on(network_machine
         response = client.get(path)
         assert (response.status_code, _code(response)) == (401, "access_required"), path
     # A signature does not open the browser API either.
-    request = sign_request(network_machine.key, path="/api/fleet/peer/v1/status", host="lab.test")
+    request = sign_request(network_machine.key, target=network_machine.machine, path="/api/fleet/peer/v1/status", host="lab.test")
     response = client.get("/api/runs", headers=request.headers)
     assert (response.status_code, _code(response)) == (401, "access_required")
 
@@ -737,7 +874,7 @@ def test_data_folder_check_still_runs_for_peer_routes(network_machine):
     data.rename(moved)
     data.mkdir()
     try:
-        request = sign_request(network_machine.key, op="status", host="lab.test")
+        request = sign_request(network_machine.key, target=network_machine.machine, op="status", host="lab.test")
         response = request.send(network_machine.client)
         assert (response.status_code, _code(response)) == (403, "path_not_allowed")
         assert network_machine.signed(response, request)
@@ -747,13 +884,13 @@ def test_data_folder_check_still_runs_for_peer_routes(network_machine):
 
 
 def test_host_and_cross_site_checks_still_apply(machine):
-    request = sign_request(machine.key, op="status", host="evil.example")
+    request = sign_request(machine.key, target=machine.machine, op="status", host="evil.example")
     response = machine.client.get(PEER_PREFIX + "status", headers=request.headers)
     assert (response.status_code, _code(response)) == (400, "bad_host")
     assert is_unsigned(response)
     for extra, code in (({"Sec-Fetch-Site": "cross-site"}, "cross_site_request"),
                         ({"Origin": "http://evil.example"}, "bad_origin")):
-        request = sign_request(machine.key, op="status")
+        request = sign_request(machine.key, target=machine.machine, op="status")
         response = machine.client.get(PEER_PREFIX + "status", headers={**request.headers, **extra})
         assert (response.status_code, _code(response)) == (403, code)
         assert is_unsigned(response)
@@ -782,7 +919,7 @@ def test_hello_and_status_hide_data_dir_roots_and_own_run_names(machine):
     run_id = run.json()["id"]
     try:
         wait_for(lambda: machine.client.get(f"/api/runs/{run_id}").json()["status"] == "running", timeout=60)
-        request = sign_request(machine.key, op="status")
+        request = sign_request(machine.key, target=machine.machine, op="status")
         response = request.send(machine.client)
         assert response.status_code == 200 and machine.signed(response, request)
         status = response.json()
@@ -806,7 +943,7 @@ def test_hello_and_status_hide_data_dir_roots_and_own_run_names(machine):
 
 
 def test_status_with_nothing_running(machine):
-    request = sign_request(machine.key, op="status")
+    request = sign_request(machine.key, target=machine.machine, op="status")
     status = request.send(machine.client).json()
     assert status["active"] is None and status["queued"] == 0
     assert isinstance(status["free_disk_bytes"], int) and isinstance(status["memory_bytes"], int)
@@ -815,14 +952,14 @@ def test_status_with_nothing_running(machine):
 def test_hello_cleans_and_bounds_the_controller_name(machine):
     for name in ("a‮b\nc", "x" * 200, ""):
         body = json.dumps({"controller_name": name}).encode()
-        request = sign_request(machine.key, method="POST", op="hello", body=body)
+        request = sign_request(machine.key, target=machine.machine, method="POST", op="hello", body=body)
         assert request.send(machine.client).status_code == 200
 
 
 @pytest.mark.parametrize("body", [b"", b"[]", b"not json", b'{"controller_name": 3}', b'{"controller_name": "a", "x": 1}',
                                   b'{"controller_name": NaN}', b"\xff\xfe"])
 def test_hello_refuses_a_body_of_the_wrong_shape(machine, body):
-    request = sign_request(machine.key, method="POST", op="hello", body=body)
+    request = sign_request(machine.key, target=machine.machine, method="POST", op="hello", body=body)
     response = request.send(machine.client)
     assert (response.status_code, _code(response)) == (422, "invalid_request")
     assert machine.signed(response, request)
@@ -856,7 +993,7 @@ def _split_hashes(machine, dataset_id) -> tuple[str, str]:
 
 def _have(machine, pairs):
     body = json.dumps({"pairs": pairs}).encode()
-    request = sign_request(machine.key, method="POST", op="have", body=body)
+    request = sign_request(machine.key, target=machine.machine, method="POST", op="have", body=body)
     response = request.send(machine.client)
     assert machine.signed(response, request)
     return response
@@ -966,7 +1103,7 @@ def test_machine(fleet_env, tmp_path, monkeypatch):
 
 def test_a_verified_request_reaches_its_route_with_the_controller_and_query(test_machine):
     machine, seen = test_machine
-    request = sign_request(machine.key, op="echo/abc-1", query="after=40&b=ff", controller=OTHER_CONTROLLER)
+    request = sign_request(machine.key, target=machine.machine, op="echo/abc-1", query="after=40&b=ff", controller=OTHER_CONTROLLER)
     response = request.send(machine.client)
     assert response.status_code == 200 and machine.signed(response, request)
     assert response.json() == {"word": "abc-1", "query": {"after": "40", "b": "ff"}}
@@ -977,7 +1114,7 @@ def test_a_verified_request_reaches_its_route_with_the_controller_and_query(test
                                                  ("after=a", None), ("", None), ("after=" + "9" * 20, None)])
 def test_query_integer_refuses_leading_zeros(test_machine, query, expected):
     machine, _ = test_machine
-    request = sign_request(machine.key, op="pages", query=query)
+    request = sign_request(machine.key, target=machine.machine, op="pages", query=query)
     response = request.send(machine.client)
     assert machine.signed(response, request)
     if expected is None:
@@ -988,7 +1125,7 @@ def test_query_integer_refuses_leading_zeros(test_machine, query, expected):
 
 def test_an_answer_over_its_cap_is_a_signed_500(test_machine):
     machine, _ = test_machine
-    request = sign_request(machine.key, op="large")
+    request = sign_request(machine.key, target=machine.machine, op="large")
     response = request.send(machine.client)
     assert (response.status_code, _code(response)) == (500, "fleet_answer_too_large")
     assert machine.signed(response, request)
@@ -997,7 +1134,7 @@ def test_an_answer_over_its_cap_is_a_signed_500(test_machine):
 
 def test_an_unexpected_error_is_a_signed_500(test_machine, caplog):
     machine, _ = test_machine
-    request = sign_request(machine.key, op="broken")
+    request = sign_request(machine.key, target=machine.machine, op="broken")
     response = request.send(machine.client)
     assert (response.status_code, _code(response)) == (500, "internal_error")
     assert machine.signed(response, request)
@@ -1007,11 +1144,11 @@ def test_an_unexpected_error_is_a_signed_500(test_machine, caplog):
 
 def test_an_unknown_operation_is_a_signed_404_for_a_key_holder(test_machine):
     machine, _ = test_machine
-    request = sign_request(machine.key, op="nothinghere")
+    request = sign_request(machine.key, target=machine.machine, op="nothinghere")
     response = request.send(machine.client)
     assert (response.status_code, _code(response)) == (404, "not_found")
     assert machine.signed(response, request)
-    body = sign_request(machine.key, method="POST", op="nothinghere", body=b"{}")
+    body = sign_request(machine.key, target=machine.machine, method="POST", op="nothinghere", body=b"{}")
     response = body.send(machine.client)
     assert (response.status_code, _code(response)) == (413, "fleet_too_large")  # no body without a declared cap
 
@@ -1019,12 +1156,12 @@ def test_an_unknown_operation_is_a_signed_404_for_a_key_holder(test_machine):
 def test_a_streamed_body_is_hashed_as_it_is_read(test_machine):
     machine, seen = test_machine
     content = os.urandom(300_000)
-    request = sign_request(machine.key, method="PUT", op="upload", body=content)
+    request = sign_request(machine.key, target=machine.machine, method="PUT", op="upload", body=content)
     response = request.send(machine.client)
     assert response.status_code == 200 and machine.signed(response, request)
     assert seen["upload"] == hashlib.sha256(content).hexdigest()
     seen.clear()
-    request = sign_request(machine.key, method="PUT", op="upload", body=content, signed_body=_last_byte_changed(content))
+    request = sign_request(machine.key, target=machine.machine, method="PUT", op="upload", body=content, signed_body=_last_byte_changed(content))
     response = request.send(machine.client)
     assert (response.status_code, _code(response)) == (400, "fleet_body_mismatch")
     assert machine.signed(response, request)
@@ -1034,10 +1171,10 @@ def test_a_streamed_body_is_hashed_as_it_is_read(test_machine):
 def test_a_streamed_route_can_ask_whether_its_body_was_verified(test_machine):
     machine, seen = test_machine
     content = os.urandom(200_000)
-    request = sign_request(machine.key, method="PUT", op="checked", body=content)
+    request = sign_request(machine.key, target=machine.machine, method="PUT", op="checked", body=content)
     assert request.send(machine.client).status_code == 200
     assert seen["verified"][0] is False and seen["verified"][-1] is True
-    request = sign_request(machine.key, method="PUT", op="checked", body=content, signed_body=_last_byte_changed(content))
+    request = sign_request(machine.key, target=machine.machine, method="PUT", op="checked", body=content, signed_body=_last_byte_changed(content))
     response = request.send(machine.client)
     assert (response.status_code, _code(response)) == (400, "fleet_body_mismatch")
     assert True not in seen["verified"]
@@ -1047,7 +1184,7 @@ def test_a_streamed_route_can_ask_whether_its_body_was_verified(test_machine):
 
 def test_a_streamed_route_cannot_succeed_without_reading_the_body(test_machine):
     machine, _ = test_machine
-    request = sign_request(machine.key, method="PUT", op="lazy", body=b"x" * 100, signed_body=b"y" * 100)
+    request = sign_request(machine.key, target=machine.machine, method="PUT", op="lazy", body=b"x" * 100, signed_body=b"y" * 100)
     response = request.send(machine.client)
     assert (response.status_code, _code(response)) == (400, "fleet_body_mismatch")
     assert machine.signed(response, request)
@@ -1071,14 +1208,17 @@ def test_key_never_in_any_reply_or_log(machine, caplog):
             replies.append(machine.client.get(path))
         except Exception:
             continue
-    replies += [machine.hello()[1], sign_request(machine.key, op="status").send(machine.client),
+    replies += [machine.hello()[1], sign_request(machine.key, target=machine.machine, op="status").send(machine.client),
                 _have(machine, [{"train": "1" * 64, "validation": "2" * 64, "tokeniser": "3" * 64}])]
     # And every kind of refusal.
-    replies += [sign_request("ab" * 32, op="status").send(machine.client),
-                sign_request("ab" * 32, op="status", key_id=protocol.short_key_id(key)).send(machine.client),
-                sign_request(key, op="status", time=1).send(machine.client),
-                sign_request(key, method="POST", op="hello", body=b"{}", signed_body=b"[]").send(machine.client),
-                sign_request(key, op="status", protocol_header="2").send(machine.client)]
+    target = machine.machine
+    replies += [sign_request("ab" * 32, target=target, op="status").send(machine.client),
+                sign_request("ab" * 32, target=target, op="status", key_id=protocol.short_key_id(key)).send(machine.client),
+                sign_request(key, target=target, op="status", time=1).send(machine.client),
+                sign_request(key, target=target, method="POST", op="hello", body=b"{}",
+                             signed_body=b"[]").send(machine.client),
+                sign_request(key, target=target, op="status", protocol_header="1").send(machine.client),
+                sign_request(key, target="b2" * 16, op="status").send(machine.client)]
     request, _ = machine.hello()
     replies.append(request.send(machine.client))
     assert any(reply.request.url.path == PEER_PREFIX + "status" for reply in replies)

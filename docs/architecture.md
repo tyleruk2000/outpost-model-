@@ -274,8 +274,12 @@ run staging commands. [Corpus lesson](embedding-lab.md)
 Two sides, in `server/modellab/fleet/`. A lab started with `MODELLAB_FLEET_PEER=1` is a
 machine: `peer_auth.FleetPeerMiddleware` checks every request under
 `/api/fleet/peer/v1/` (header syntax, protocol, key id, the HMAC-SHA256 signature over the
-headers and the body's hash, then time and nonce) before any body is read, and signs every
-answer after that. The operations are `hello`, `status`, `have` (`peer_routes.py`),
+headers and the body's hash, then the target, time and nonce) before any body is read, and
+signs every answer after that. Fleet protocol 2 signs the target, the identity of the
+machine a request is for, so a machine refuses a request signed for another
+(`fleet_wrong_machine`); only an add's first `hello` names none
+(`docs/superpowers/specs/2026-12-26-fleet-protocol-target-binding-design.md`). The path
+keeps `v1` so that a lab on protocol 1 answers with its protocol mismatch. The operations are `hello`, `status`, `have` (`peer_routes.py`),
 receiving a dataset export and a tokeniser (`peer_data_routes.py`, `peer_receive.py`), and
 queuing, reading and stopping the runs a control lab sent (`peer_run_routes.py`,
 `received.py`); a sent run joins the machine's own queue through the same admission checks
