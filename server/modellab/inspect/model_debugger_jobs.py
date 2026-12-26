@@ -1,11 +1,12 @@
 """One per-app capture slot, with exclusive reauthorisation and consume-once claim."""
 
-from collections.abc import Callable
-from contextlib import AbstractContextManager, ExitStack, nullcontext
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, ExitStack, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from secrets import compare_digest, token_urlsafe
 from threading import Event, Lock, Thread, Timer
 from time import monotonic
+from typing import Protocol
 
 from modellab.catalogue import owner as catalogue_owner
 from modellab.errors import LabError
@@ -16,6 +17,8 @@ from modellab.inspect.model_debugger_job_types import (
 from modellab.inspect.model_debugger_protocol import failure
 
 READY_TTL_SECONDS = 120
+# The whole capture's time, apart from the child's start (see `_StopCheck`), which has its
+# own limit of `model_debugger_process.STARTUP_SECONDS`.
 CAPTURE_DEADLINE_SECONDS = 45
 SHUTDOWN_SECONDS = 2
 
@@ -27,7 +30,7 @@ class CompletedCapture:
     protect_claim: Callable[[], AbstractContextManager] = nullcontext
 
 
-type Producer = Callable[[CaptureStart, Callable[[], None], Callable[[WorkerPhase], None]], CompletedCapture]
+type Producer = Callable[[CaptureStart, "StopCheck", Callable[[WorkerPhase], None]], CompletedCapture]
 type Admission = Callable[[], AbstractContextManager[Producer]]
 
 
@@ -54,6 +57,49 @@ class _Job:
     def status(self) -> CaptureStatus:
         phase = "verifying" if self.claiming and self.phase == "ready" else self.phase
         return CaptureStatus(token=self.token, phase=phase, error=self.problem)
+
+
+class StopCheck(Protocol):
+    def __call__(self) -> None: ...
+
+    def child_start(self) -> AbstractContextManager[Callable[[], None]]: ...
+
+
+class _StopCheck:
+    """The job's stop check: a cancel, or the job's deadline passing, raises.
+
+    The capture child's start (Python and PyTorch importing) is not the capture's work
+    (lab-016). Inside `child_start` only a cancel is checked; calling the callable it gives
+    (when the child is ready) moves the deadline on by the time the start took. The child's
+    start has its own limit in the exchange (`model_debugger_process.STARTUP_SECONDS`), and
+    leaving without the child ready ends the exemption with the deadline unchanged.
+    Only the job's worker thread calls it.
+    """
+
+    def __init__(self, job: _Job):
+        self._job = job
+        self._starting = False
+
+    def __call__(self) -> None:
+        if self._job.stop.is_set():
+            raise LabError("debugger_cancelled", "The training capture was cancelled.", status=409)
+        if not self._starting and monotonic() >= self._job.deadline:
+            raise failure("debugger_timeout")
+
+    @contextmanager
+    def child_start(self) -> Iterator[Callable[[], None]]:
+        asked = monotonic()
+        self._starting = True
+
+        def child_ready() -> None:
+            if self._starting:
+                self._job.deadline += monotonic() - asked
+                self._starting = False
+
+        try:
+            yield child_ready
+        finally:
+            self._starting = False
 
 
 def _busy() -> LabError:
@@ -135,11 +181,7 @@ class CaptureJobs:
                 return job.status()
 
     def _run(self, job: _Job, produce: Producer, lease: ExitStack) -> None:
-        def check_stop() -> None:
-            if job.stop.is_set():
-                raise LabError("debugger_cancelled", "The training capture was cancelled.", status=409)
-            if monotonic() >= job.deadline:
-                raise failure("debugger_timeout")
+        check_stop = _StopCheck(job)
 
         def phase(value: WorkerPhase) -> None:
             with self._lock:

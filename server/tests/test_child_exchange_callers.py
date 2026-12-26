@@ -53,16 +53,22 @@ def assert_reaped(launched):
 THREADS = {"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}
 
 
+# Workers that say they have started (`READY`) before they read: the debugger and the continuation proof
+
+STARTED = "import sys; sys.stdout.buffer.write(b'R'); sys.stdout.buffer.flush(); "
+
+
 # The model debugger
 
-def debugger(check_stop=lambda: None, timeout=5.0):
+def debugger(check_stop=lambda: None, timeout=5.0, startup=10.0):
     from modellab.inspect.model_debugger_process import _exchange
-    return _exchange(b'{"packet":1}', b"archive", check_stop, timeout)
+    return _exchange(b'{"packet":1}', b"archive", check_stop, timeout, startup=startup)
 
 
 def test_debugger_sends_framed_packet_and_archive(substitute):
-    from modellab.inspect.model_debugger_protocol import LENGTHS
-    launched = substitute(ECHO)
+    from modellab.inspect.model_debugger_protocol import LENGTHS, READY
+    assert READY == b"R"
+    launched = substitute(STARTED + ECHO)
     assert debugger() == LENGTHS.pack(12, 7) + b'{"packet":1}' + b"archive"
     program, options, _child = launched[0]
     assert program == [sys.executable, "-B", "-P", "-m", "modellab.inspect.model_debugger_worker"]
@@ -74,23 +80,40 @@ def test_debugger_sends_framed_packet_and_archive(substitute):
 
 
 @pytest.mark.parametrize("script,code", [
-    (FAIL, "debugger_failed"), (flood(1024 * 1024 + 1), "debugger_budget"),
-])
+    (STARTED + FAIL, "debugger_failed"), (STARTED + flood(1024 * 1024 + 1), "debugger_budget"),
+    ("import sys; sys.exit(3)", "debugger_failed"), (ECHO, "debugger_timeout"),
+], ids=["exit", "budget", "exits-before-ready", "never-ready"])
 def test_debugger_failures(substitute, script, code):
     launched = substitute(script)
     with pytest.raises(LabError) as caught:
-        debugger()
+        debugger(startup=1.0)
     assert caught.value.code == code
     assert_reaped(launched)
 
 
-def test_debugger_deadline(substitute):
-    launched = substitute(HANG)
+@pytest.mark.parametrize("script,options", [(HANG, {"startup": 0.5}), (STARTED + HANG, {"timeout": 0.5})],
+                         ids=["never-starts", "starts-then-hangs"])
+def test_debugger_deadline(substitute, script, options):
+    launched = substitute(script)
     start = time.monotonic()
     with pytest.raises(LabError) as caught:
-        debugger(timeout=0.5)
+        debugger(**options)
     assert caught.value.code == "debugger_timeout" and time.monotonic() - start < 3
     assert_reaped(launched)
+
+
+def test_debugger_start_up_is_not_taken_from_the_update_time(substitute):
+    """A worker that takes longer to start than the update's whole time still replies (lab-016)."""
+    from modellab.inspect.model_debugger_protocol import LENGTHS
+    launched = substitute("import time; time.sleep(1.0); " + STARTED + ECHO)
+    assert debugger(timeout=0.5) == LENGTHS.pack(12, 7) + b'{"packet":1}' + b"archive"
+    assert_reaped(launched)
+
+
+def test_debugger_start_up_has_its_own_stated_limit():
+    from modellab.inspect import model_debugger_process
+    assert model_debugger_process.TIMEOUT_SECONDS == 20
+    assert model_debugger_process.STARTUP_SECONDS == 120
 
 
 def test_debugger_start_failure(monkeypatch):
@@ -100,9 +123,7 @@ def test_debugger_start_failure(monkeypatch):
     assert caught.value.code == "debugger_failed"
 
 
-# The continuation proof in retention: its worker says it has started (`READY`) before it reads
-
-STARTED = "import sys; sys.stdout.buffer.write(b'R'); sys.stdout.buffer.flush(); "
+# The continuation proof in retention
 
 
 def retention(**options):

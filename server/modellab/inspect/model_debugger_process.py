@@ -10,28 +10,42 @@ from modellab import child_exchange
 from modellab.inspect.model_debugger_frames import (
     MAX_ARCHIVE_BYTES, MAX_PACKET_BYTES, MAX_RECORD_BYTES, CapturePacket, CapturedStep, checksum,
 )
-from modellab.inspect.model_debugger_protocol import LENGTHS, exchange_failure, failure
+from modellab.inspect.model_debugger_protocol import LENGTHS, READY, exchange_failure, failure
 
+# The update's own work in the child: reading the save, one training step and the frames.
+# The child's start (Python and PyTorch importing) is not counted in it, as for the
+# continued-training proof (lab-l23): that start took 3 to 6 seconds on the owner's Mac
+# under a load average of 30 to 56 on 25 December 2026, and longer on a slow or cold
+# machine, where it would have refused a capture with nothing wrong (lab-016). The start
+# has a limit of its own, STARTUP_SECONDS, so a child that never starts is still stopped.
 TIMEOUT_SECONDS = 20
+STARTUP_SECONDS = 120
 _WORKER = "modellab.inspect.model_debugger_worker"
 
 
-def _exchange(packet: bytes, archive: bytes, check_stop: Callable[[], None], timeout: float) -> bytes:
+def _exchange(packet: bytes, archive: bytes, check_stop: Callable[[], None], timeout: float, *,
+              startup: float = STARTUP_SECONDS, on_ready: Callable[[], None] | None = None) -> bytes:
+    """`timeout` counts from when the worker has started (`READY`); its start has `startup` seconds."""
     # Only the installed interpreter and the lab source path select the worker module.
     return child_exchange.exchange(
         child_exchange.module_program(_WORKER), (LENGTHS.pack(len(packet), len(archive)), packet, archive),
         check_stop=check_stop, timeout=timeout, max_input=LENGTHS.size + MAX_PACKET_BYTES + MAX_ARCHIVE_BYTES,
         max_output=MAX_RECORD_BYTES, errors=exchange_failure, env=child_exchange.lab_environment(),
+        ready=READY, startup=startup, on_ready=on_ready,
     )
 
 
 def capture_in_child(packet: CapturePacket, archive: bytes, *, check_stop: Callable[[], None] = lambda: None,
-                     timeout: float = TIMEOUT_SECONDS) -> CapturedStep:
-    """Run one explicitly provided, already authorised capture packet in a fresh child."""
+                     timeout: float = TIMEOUT_SECONDS, startup: float = STARTUP_SECONDS,
+                     on_ready: Callable[[], None] | None = None) -> CapturedStep:
+    """Run one explicitly provided, already authorised capture packet in a fresh child.
+
+    `timeout` counts from when the child has started; `on_ready` is called at that moment.
+    """
     data = packet.model_dump_json().encode("utf-8")
     if not 1 <= len(data) <= MAX_PACKET_BYTES or not 1 <= len(archive) <= MAX_ARCHIVE_BYTES:
         raise failure("debugger_budget")
-    output = _exchange(data, archive, check_stop, timeout)
+    output = _exchange(data, archive, check_stop, timeout, startup=startup, on_ready=on_ready)
     try:
         error = json.loads(output).get("error")
         if isinstance(error, str):
