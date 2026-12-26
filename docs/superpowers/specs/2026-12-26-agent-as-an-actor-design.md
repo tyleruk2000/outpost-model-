@@ -274,7 +274,8 @@ unchanged. Their behaviour and their recorded evidence stay as they are.
    message in the next request, in order, so the model's reply (kept whole, every
    `tool_calls` entry as it wrote them) is followed by one result per request: the first's
    real result, then for each of the others `{"ok": false, "error": "Not run: only one
-   tool runs per reply. ..."}` naming how many it asked for and which one ran, and telling
+   tool runs per reply. ..."}` naming how many it asked for and the first one, saying
+   whether it ran or was refused (reviewer's fix, lab-05p), and telling
    it to ask again in its next reply, now that it has seen that result. Nothing is dropped
    silently.
 3. **The journal** records the split on the call's own entry (`c<k>`), which is written

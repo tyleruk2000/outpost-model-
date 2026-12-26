@@ -227,13 +227,16 @@ def apply_effect(data_dir, actor: str, name: str, arguments: dict, key: str, pre
 # [/excerpt: actor_turn_effect]
 
 
-def not_run_outcome(requests: list, index: int) -> dict:
+def not_run_outcome(requests: list, index: int, first_verdict: str = "ran") -> dict:
     """The result sent back for request ``index`` (counted from 1) of a reply that asked for
-    several tools: not checked and not run, because only the first one runs."""
+    several tools: not checked and not run, because only the first one runs. It says whether
+    the first one ran (``ran``, or ``tool_error``: it ran and reported an error) or was refused."""
     first = requests[0][0]
+    first = first if isinstance(first, str) else str(first)
+    what = "ran" if first_verdict in ("ran", "tool_error") else "was refused"
     return _outcome("not_run", error=(
         f"Not run: only one tool runs per reply. This reply asked for {len(requests)} tools; "
-        f"only the first, {first if isinstance(first, str) else str(first)}, ran, and its result is above. "
+        f"only the first, {first}, {what}, and its result is above. "
         "If you still need this one, ask for it again in your next reply, now that you have seen that result."))
 
 
@@ -377,8 +380,9 @@ def _loop(run: Run, journal: TurnJournal, *, actor: str, number: int, message: d
         content = _tool_step(run, journal, f"t{k_tool}", name, arguments, actor=actor, prefix=prefix, state=state,
                              crash_at=crash_at, first_attempt=first_attempt, call_n=call_n)
         messages.append({"role": "tool", "tool_name": str(name), "content": content})
+        first_verdict = next(s["verdict"] for s in run.record["steps"] if s["kind"] == "tool" and s.get("step") == f"t{k_tool}")
         for index, (name, arguments) in enumerate(requests[TOOLS_PER_REPLY:], start=TOOLS_PER_REPLY + 1):
-            outcome = not_run_outcome(requests, index)
+            outcome = not_run_outcome(requests, index, first_verdict)
             _record_step(run, f"{step}.r{index}", name, arguments, call_n, None, outcome)
             messages.append({"role": "tool", "tool_name": str(name), "content": outcome["content"]})
         if len(requests) > TOOLS_PER_REPLY:

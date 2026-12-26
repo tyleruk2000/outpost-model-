@@ -542,6 +542,51 @@ def test_a_crash_after_a_several_tool_reply_replays_the_same_not_run_results(dat
     assert [s["step"] for s in record["steps"] if s["kind"] == "tool"] == ["t1", "c1.r2", "c1.r3"]
 
 
+def test_a_refused_first_request_is_not_called_run_and_no_later_request_is_made(data, ollama):
+    # The first request is checked as a lone one is; when it is refused, the "not run"
+    # results must not tell the model that it ran.
+    fake, client = ollama
+    made(data)
+    say(data, "Post it and remind me.")
+    fake.script = queue(reply(calls=[("read_file", {"name": "rota.txt"}), ("post_to_board", {"text": "Water greenhouse A."}),
+                                     ("set_timer", {"minutes": "2", "note": "water"}), ("remember", {"key": "a", "text": "b"})]),
+                        reply("I could not."))
+    [turn] = wake(data, client)["turns"]
+    assert turn["state"] == "handled"
+    results = [json.loads(m["content"]) for m in fake.chats[1]["messages"] if m["role"] == "tool"]
+    assert len(results) == 4 and "There is no tool called 'read_file'" in results[0]["error"]
+    for body in results[1:]:
+        assert body["ok"] is False and body["error"].startswith("Not run: only one tool runs per reply.")
+        assert "the first, read_file, was refused" in body["error"] and " ran," not in body["error"]
+    assert actor_state.read(data, NAME, "board.txt") == [] and actor_state.read(data, NAME, "timers.json") == []
+    assert actor_state.read(data, NAME, "memory.json") == {}
+    record = store.load_record(data, turn["run_id"])
+    assert [(s["step"], s["verdict"]) for s in record["steps"] if s["kind"] == "tool"] == [
+        ("t1", "unknown_tool"), ("c1.r2", "not_run"), ("c1.r3", "not_run"), ("c1.r4", "not_run")]
+    assert record["totals"]["refused"] == 1 and record["totals"]["not_run"] == 3
+
+
+def test_a_journal_written_before_one_tool_per_reply_still_loads_and_replays(data, ollama, crashes):
+    # Call entries written before lab-05p have no ``requests`` or ``not_run``; a turn whose
+    # replies each asked for one tool replays from such a journal as before.
+    fake, client = ollama
+    made(data)
+    say(data, EXAMPLE["message"])
+    fake.script = queue(*WAKE_1)
+    with pytest.raises(actor_turn.Crashed):
+        wake(data, client, crash_at="call:2")
+    [open_turn] = actor_state.read(data, NAME, "turns.json")
+    journal = TurnJournal.load(data, open_turn["run_id"])
+    for entry in [e for e in journal.entries if e["kind"] == "call"]:
+        old = {k: v for k, v in entry.items() if k not in ("requests", "not_run", "sha256")}
+        journal.put(old)
+    reloaded = TurnJournal.load(data, open_turn["run_id"])
+    assert all("not_run" not in e and "requests" not in e for e in reloaded.entries if e["kind"] == "call")
+    [turn] = wake(data, client)["turns"]
+    assert (turn["state"], turn["attempt"], turn["replayed"], turn["sent"]) == ("handled", 2, 2, 1)
+    assert len(actor_state.read(data, NAME, "timers.json")) == 1 and len(fake.chats) == 3
+
+
 def test_the_calculator_example_is_changed_for_this_lesson_only():
     actor_calc = next(d for d in actor_turn.TOOLS if d["function"]["name"] == "calculate")
     garden_calc = next(d for d in tools.definitions() if d["function"]["name"] == "calculate")
