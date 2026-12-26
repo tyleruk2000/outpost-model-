@@ -62,6 +62,17 @@ def child_program() -> list[str]:
     return [sys.executable, "-I", "-S", "-B", str(CHILD), str(child_exchange.SERVER_ROOT)]
 
 
+def _clean(value: object) -> object:
+    """Text from the program made valid UTF-8: a lone surrogate, which JSON carries but UTF-8 cannot, becomes "?"."""
+    if type(value) is str:
+        return value.encode("utf-8", "replace").decode("utf-8")
+    if type(value) is list:
+        return [_clean(item) for item in value]
+    if type(value) is dict:
+        return {_clean(key): _clean(item) for key, item in value.items()}
+    return value
+
+
 def _refuse_constant(name: str) -> None:
     raise ValueError(f"{name} is not plain data")
 
@@ -119,7 +130,7 @@ class _Channel:
         line = bytes(self.buffer[:end])
         del self.buffer[:end + 1]
         try:
-            frame = json.loads(line, parse_constant=_refuse_constant)
+            frame = _clean(json.loads(line, parse_constant=_refuse_constant))
         except (ValueError, RecursionError):
             raise _Crashed("the program's process sent a line that is not JSON") from None
         if type(frame) is not dict:

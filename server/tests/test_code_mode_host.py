@@ -112,6 +112,16 @@ def test_a_program_error_and_a_tool_error_end_as_error_with_what_was_printed():
     assert "No run has that id." in result["message"] and result["line"] == 2
 
 
+def test_text_from_the_program_is_always_valid_utf_8():
+    # A lone surrogate in a string literal would break saving the record as UTF-8 later.
+    result = run('print("a\\ud800b")\nget_run("\\udfff")')
+    assert result["printed"] == "a?b\n"
+    result["printed"].encode("utf-8")
+    assert result["calls"][0]["arguments"] == {"run_id": "?"}
+    refused = run('x = y\ud800')
+    refused["message"].encode("utf-8")
+
+
 def test_a_limit_ends_as_limit_naming_it():
     result = run("for i in range(10 ** 6):\n    pass")
     assert result["state"] == "limit" and result["limit"] == "steps"
