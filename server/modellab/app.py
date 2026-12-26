@@ -484,8 +484,9 @@ def _build_app(data_dir, web_dist, allowed_hosts, allowed_storage_folders, netwo
 
 
 def _include_routers(app: FastAPI, web_dist: Path) -> None:
-    """Register every router, in the order a request is matched against them: the lab's
-    own system route, a machine's fleet routes, each feature's, and the web app last."""
+    """Register the routers that come after the access routes (`_build_app` adds those
+    first), in the order a request is matched against them: the lab's own system route,
+    a machine's fleet routes, each feature's, and the web app last."""
     from modellab.fine_tuning import (qwen_evaluation_routes, qwen_export_routes, qwen_prepare_routes, qwen_routes,
                                       qwen_train_routes)
 
