@@ -7,7 +7,8 @@ import { useCallback, useRef, useState } from "react";
  * none, that first reading stays. A zero measurement (the element hidden) keeps the
  * last width. The frames it measures have no padding, so `clientWidth` and the
  * observer's content width agree. The charts whose width follows their container use
- * it: LineChart, Histogram, the vocabulary map and the walkthrough's flow view.
+ * it: LineChart, Histogram, the vocabulary map, the walkthrough's flow view and the
+ * Tiny laboratory's function plot.
  *
  * `ref` is a callback ref, so the observer follows the element itself: a chart that
  * starts empty draws its frame only once its data comes, and an element that goes or
