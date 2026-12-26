@@ -234,6 +234,19 @@ After `scripts/start.sh`, on the CPU, with the built-in sample text:
   (`modellab.tuning.chat_export_check`), and with a fake Ollama in tests; it has not been
   run against the owner's own Ollama store. Storage deletes a step's export under
   Other saved records; an imported model stays in Ollama (`ollama rm <name>` removes it).
+- **Run an adapter elsewhere.** Train's sixth tab, **Run elsewhere**
+  (`/train/run-elsewhere`), asks whether an adapter trained here could run on Cloudflare
+  Workers AI, and answers first: nothing the lab trains today can, because Workers AI
+  applies adapters only to its own accepted bases (four models, recorded from Cloudflare's
+  pages on 26 December 2026) and the lab's adapters are for Qwen3-0.6B, GPT-2 or the
+  lab's own GPT. It checks each kind of adapter the lab trains, and each saved one, by the
+  recipe that made it (base, `model_type`, rank, worked-out size; the number type is shown
+  as not stated by Cloudflare), shows the smallest real path (a rank-8 adapter on Mistral 7B
+  Instruct v0.2, worked out, not measured, and not yet possible here) and every quotation
+  each rule rests on, from a dated record in the repository
+  (`server/modellab/remote_run/workers_ai_rules.json`, due for a fresh check on 26 March
+  2027). Nothing on the tab connects out: the lab never fetches Cloudflare's pages, and
+  it has no account, deploy or upload step.
 - **Every environment variable.** [Environment variables](environment-variables.md),
   generated from the code; a test fails when it is out of date.
 - **One set of limits.** `GET /api/limits` reports every sampling and text limit the
