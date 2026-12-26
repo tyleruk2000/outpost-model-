@@ -86,6 +86,7 @@ describe("the totals", () => {
     const basis = screen.getByText(/Worked out the way the/);
     expect(basis.textContent).toContain("“1,000,000 seconds * 128 MB / 1 GB = 128,000 GB-s.”");
     expect(basis.textContent).toMatch(/counts 128 MB as 0\.128 GB/);
+    expect(basis.textContent).toMatch(/128 MB is the memory the page says each object is billed for, whatever it\s+uses/);
     expect(basis.textContent).toMatch(/It is not a bill and has no price/);
     expect(document.body.textContent).not.toMatch(/[$£€]|USD|per million/);
   });

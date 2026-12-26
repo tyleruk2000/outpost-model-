@@ -76,9 +76,9 @@ only what the files say.
 
 Two processes can never hold one agent on one computer: each wake takes an exclusive file
 lock (`flock`) on the agent's `.lock` file before it reads anything. That is shown on one
-machine only. If the lab itself is killed while a wake runs, the wake's process notices its
-parent has gone at its next step and ends itself; the lock is what stops a new wake
-overlapping it in the meantime.
+machine only. If the lab itself is killed while a wake runs, the wake's process finds its
+parent gone (it checks every 50 ms) and ends itself, so it can go on writing for up to about
+50 ms after the lab dies; the lock is what stops a new wake overlapping it in the meantime.
 
 ## The worked example, as it ran
 
@@ -90,6 +90,12 @@ line to the noticeboard. A code check (`GET …/check`, the rule in
 `server/modellab/agents/fixtures/actor_example.json`) then reads the files: a memory entry
 containing "tomato", one timer set and delivered once, and one board line written while
 handling the timer containing "24" and "greenhouse a".
+
+The message itself asks only for the memory and the reminder. It does not ask for the
+look-up, the sum or the board line: the example expects the agent to decide on those when
+the reminder comes, from "water them" and the tools it has. Both small models tried on the Mac failed it.
+Failing looks like the rows below: a tool not used, a reminder repeated back instead of acted
+on, and the code check listing what is missing.
 
 Neither model passed. Shown as it happened; the prompt was not changed to make it pass.
 
@@ -146,6 +152,8 @@ is left at most a quarter of a second later. A call that was being answered has 
 entry, so the next wake sends it again and counts it as sent, not replayed. In the run,
 turn 4 asked for forty winter jobs; the stop came 1.6 s into wake 5 (signal 15), and wake 6
 sent the call again and counted it as sent: Ollama reports 504 tokens written and 6.28 s for the call.
+The measurement below is wake 7: the same message sent again (turn 5) and stopped 2.15 s in;
+that unfinished turn was then discarded.
 
 Whether Ollama stops generating when the process waiting for it is killed was not known
 before these runs. It was measured once, on Ollama 0.40.16, whose runner here has one slot:
@@ -159,8 +167,8 @@ before these runs. It was measured once, on Ollama 0.40.16, whose runner here ha
 | 5.03 | 25.34 s |
 
 While the call ran, the runner's processor time (read with `ps -o cputime` about every
-0.26 s) rose by about 0.7 s a reading; after the stop it rose by 0.11 s once and then
-stayed flat. A one-token request straight to Ollama took 59.0 ms after the stop and 68.9 ms
+0.26 s) rose by about 0.7 s a reading; after the stop it rose by 0.11 s once and then by
+0.01 s over the next 2.6 s. A one-token request straight to Ollama took 59.0 ms after the stop and 68.9 ms
 before it; a generation still going would have held the one slot. Uninterrupted, the same
 request took 6.76 s for 512 tokens. So in this run Ollama stopped within one reading of the
 stop. It was not measured on another version, at another moment, or for a SIGKILL at a
@@ -196,7 +204,8 @@ reading the agent's few kilobytes and building the first request takes about 4 m
 wake's start is almost all the process starting. And the wake's own processor was busy for
 about a ninth of its wall time: the rest was waiting for Ollama. All timings are of a busy
 machine: other agents were running tests on it and also using Ollama, and the 1-minute load
-average, saved with every step, was between 3.17 and 10.18.
+average, saved with every step, was between 3.17 and 10.18 (10.77 during the stop
+measurement).
 
 ## What waiting costs on a real platform
 
@@ -217,7 +226,8 @@ reads, or database queries) does not count toward CPU time."
 (<https://developers.cloudflare.com/workers/platform/limits/>, read 26 December 2026.)
 
 That is the difference the lab's processor-against-wall figure shows. The pricing page
-works duration out in its own examples as seconds × 128 MB / 1 GB ("1,000,000 seconds * 128
+works duration out in its own examples as seconds × 128 MB / 1 GB, 128 MB being the memory
+it bills each object for whatever the object uses ("1,000,000 seconds * 128
 MB / 1 GB = 128,000 GB-s."), which counts 128 MB as 0.128 GB. Worked out the same way from
 the run, 18.138 s awake × 0.128 = 2.322 GB-s, beside 1.397 s of the process's own processor
 time. That is not a bill and has no price, and the lab's awake time is how long a Python

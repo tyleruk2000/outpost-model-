@@ -24,7 +24,7 @@ export function ProcessLine({ view }: { view: ActorView }) {
     {" "}It reads the files, writes each change back as it goes, and exits when the mailbox is empty or it has handled 4 messages.</p>;
   if (view.state === "locked") return <p className="ag-actor__process"><strong>Held by another process
     {view.lock.pid ? ` (process ${view.lock.pid})` : ""}.</strong> It holds this agent’s <code>.lock</code> file, so the lab starts no wake of it.
-    A wake started by a lab that stopped ends itself at its next step; wait for it, then wake the agent.</p>;
+    A wake started by a lab that stopped checks every 50 ms for that lab and ends itself once it is gone; wait for it, then wake the agent.</p>;
   return <p className="ag-actor__process"><strong>Held by a process: none.</strong>{" "}
     {view.state === "damaged" ? "No process exists for this agent, and a wake is refused until the damaged file is dealt with."
       : <>The agent is <GlossaryTerm term="Hibernation">asleep</GlossaryTerm>: no process exists for it, and the lab’s server holds nothing of it beyond its files.</>}</p>;

@@ -86,6 +86,9 @@ export function ActorRecorded() {
       during those runs. {about.busy}</p>
 
     <h3>The worked example: neither model passed</h3>
+    <p>The message asks only for the memory and the reminder. It does not ask for the look-up, the sum or the board line: the example expects the agent
+      to decide on those when the reminder comes, from “water them” and the tools it has. Failing looks like what follows: a tool not used, a reminder
+      repeated back instead of acted on, and the code check listing what is missing.</p>
     <p>On qwen3:1.7b the agent set the 2-minute timer but did not use <code>remember</code>. When the timer was delivered it repeated the note and used no
       tool, so the crash point chosen for that wake (after the line is written) was never reached and no line was posted. On qwen3:0.6b the agent used no
       tool at all and replied that none had been called, so no timer was set and there was nothing to deliver. The page shows that as it happened; the

@@ -20,7 +20,7 @@
     "digest": "7df6b6e09427a769808717c0a93cadc4ae99ed4eb8bf5ca557c90846becea435"
    }
   ],
-  "kill_seen": "Ollama stopped generating within one reading of Stop the process now. While the agent's long call ran, the runner's processor time rose by about 0.7 s every 0.26 s (20.78 s to 25.22 s); at the first reading after the stop it was 25.33 s, and 25.34 s at the last reading, 2.9 s after the stop. A one-token probe straight after took 59.0 ms (68.9 ms before); the runner has one slot, so a generation still going would have held it up. Uninterrupted, the same request ran 6.76 s for 512 tokens. One run, on Ollama 0.40.16, stopped 2.15 s after the message was sent; not shown for another version, another moment or a SIGKILL at a chosen point.",
+  "kill_seen": "In one run, Ollama stopped generating within one reading of Stop the process now. While the agent's long call ran, the runner's processor time rose by about 0.7 s every 0.26 s (20.78 s to 25.22 s); at the first reading after the stop it was 25.33 s, and 25.34 s at the last reading, 2.9 s after the stop. A one-token probe straight after took 59.0 ms (68.9 ms before); the runner has one slot, so a generation still going would have held it up. Uninterrupted, the same request ran 6.76 s for 512 tokens. One run, on Ollama 0.40.16, stopped 2.15 s after the message was sent; not shown for another version, another moment or a SIGKILL at a chosen point.",
   "made_by": "Each step is a request to the lab's own routes, saved with its reply; this file is built from those replies by a script and nothing in it is typed by hand except these words."
  },
  "actors": {

@@ -41,6 +41,8 @@ describe("Recorded on the Mac", () => {
     expect(screen.getAllByText(/Not passed: No entry in memory\.json contains 'tomato'\./)).toHaveLength(2);
     expect(screen.getByText(/Passed: 1 timer set \(wanted 1\)/)).toBeVisible();
     expect(screen.getByText(/the prompt was not changed to make it pass/)).toBeVisible();
+    // Said before the results: the message does not ask for the board line the check wants.
+    expect(screen.getByText(/It does not ask for the look-up, the sum or the board line/)).toBeVisible();
   });
 
   it("shows each turn in the model's own words and the crash carried on with one board line", () => {
@@ -72,7 +74,7 @@ describe("Recorded on the Mac", () => {
     const stop = rows.find(r => r.textContent?.includes("(the stop)"))!;
     expect(stop.querySelector("th")?.textContent).toBe("2.15 (the stop)");
     expect(rows.at(-1)!.textContent).toContain("25.34 s");
-    expect(screen.getByText(/Ollama stopped generating within one reading of Stop the process now/)).toBeVisible();
+    expect(screen.getByText(/^In one run, Ollama stopped generating within one reading of Stop the process now/)).toBeVisible();
     expect(screen.getByText(/took 68\.9 ms before and 59\.0 ms after the stop/)).toBeVisible();
   });
 

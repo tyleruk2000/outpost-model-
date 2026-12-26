@@ -145,7 +145,8 @@ export function ActorWakes({ view, recorded = false }: { view: ActorView; record
       {secs(totals.awake_s)} awake × 128 MB / 1 GB = {formatNumber(gbSeconds(totals.awake_s), { digits: 3, minDigits: 3 })}{" "}
       <GlossaryTerm term="GB-second">GB-s</GlossaryTerm>, beside {secs(totals.cpu_s)} of processor time.</p>
     <p className="ag-note">Worked out the way the <a href={DURATION_BASIS.href}>pricing page</a>’s own examples do (“{DURATION_BASIS.example}”, read
-      {" "}{DURATION_BASIS.read}), which counts 128 MB as {formatNumber(DURABLE_OBJECT_GB, { digits: 3 })} GB, from the seconds awake measured here. It is not a
+      {" "}{DURATION_BASIS.read}), which counts 128 MB as {formatNumber(DURABLE_OBJECT_GB, { digits: 3 })} GB; 128 MB is the memory the page says each object is billed for, whatever it
+      uses. Worked out from the seconds awake measured here. It is not a
       bill and has no price. The page says an object is billed for duration only while it is running or cannot hibernate, and the lab’s awake time is how long
       its process lived. The lab’s wake is a Python process on this computer, which starts differently from a Cloudflare isolate; the lab did not measure one.</p>
   </div>;
